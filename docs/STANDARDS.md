@@ -1,33 +1,27 @@
-# cvkit 工程规范
+# cvkit 工程与设计规范总纲
 
-## 1. 唯一基线与命名纪律
-- 项目正式名称统一为 **`cvkit`**，不再使用 `replica` 或 `v2` 作为品牌名或文档称谓。
-- **根目录即主工程**：所有开发统一在 `web/`、`functions/`、`shared/`、`services/renderer/`、`scripts/` 下进行，不保留历史归档代码在 git 主树内。
-- **统一身份源**：一律接入 Z Account（`https://account.zalize.com`），禁止在业务库自建密码表、会话表或前端模拟支付；所有用户表统一以 Z Account `sub`（`TEXT`）作为 `user_id`。
-- **免登录优先原则**：核心模板浏览、简历编辑、母库管理与导出路径禁止强制跳转登录；仅在触发云端 AI / 云同步 / 公开分享 / 互动等服务端能力时展示轻量登录引导。
+本文件是 `cvkit` 前后端工程规范、设计系统与接口契约的单一入口。任何新增功能、组件改动或接口演进，开工前须对照对应子规范并遵守自动化门禁（`npm run gate`）。
 
-## 2. 包管理与技术栈
-- 统一在仓库根目录使用 **`npm`**（唯一 lockfile：`package-lock.json`），禁止混用 `pnpm` / `yarn`。
-- 前端：React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + CodeMirror 6 + Milkdown + dnd-kit。
-- 后端：Cloudflare Pages Functions + Hono 单体路由 + Drizzle ORM + Zod + `shared/zalize-auth`（零依赖 Web Crypto）。
-- 渲染：独立 Worker `services/renderer`（Cloudflare Browser Rendering），严禁将客户端原始 HTML 直接传入无头浏览器。
-- 测试：Vitest + jsdom + `scripts/gate.mjs` 三道验收门。
+## 核心基线
+- **唯一品牌与线上域名**：`cvkit` / `https://codecv.zalize.com`
+- **唯一包管理器**：根目录 `npm`（`package-lock.json`），禁止混用 `pnpm`/`yarn`
+- **唯一身份源**：Z Account（`https://account.zalize.com`，Ed25519 JWKS 无状态验签）；核心路径坚持 **免登录本地优先（Local-First）**
+- **同构单一事实源**：`shared/mth/`、`shared/compose.ts`、`shared/types.ts`、`shared/schemas.ts`、`shared/zalize-auth/`
 
-## 3. 域名与 Cloudflare 资源规范
-- **唯一对外域名**：`https://codecv.zalize.com`（水印、canonical、文档一律使用该域名）。
-- **Pages 项目**：`cvkit`（Service Bindings：`RENDERER -> cvkit-render`、`ZACCOUNT -> zalize-account`）。
-- **D1 数据库**：`codecv-db`（所有 schema 变更必须新增 `migrations/*.sql` 并同步 `functions/schema.ts`）。
-- **KV 命名空间**：`UPSTASH_KV`。
+## 子规范目录
+| 规范 | 文档 | 覆盖范围 |
+|---|---|---|
+| **01 设计系统** | [docs/standards/01-design-system.md](./standards/01-design-system.md) | Warm Paper Atelier 设计语言、3 层 Token、色彩对比度、字阶、栅格、14 原语与 SVG 图标 |
+| **02 前端工程** | [docs/standards/02-frontend-engineering.md](./standards/02-frontend-engineering.md) | 目录边界、History 路由、严格 TS（0 `any`）、Biome、性能预算、`ErrorBoundary` |
+| **03 无障碍** | [docs/standards/03-accessibility.md](./standards/03-accessibility.md) | WCAG 2.2 AA 对比度、`:focus-visible`、弹窗焦点陷阱、44px 触控、减弱动效 |
+| **04 后端与 API** | [docs/standards/04-backend-api.md](./standards/04-backend-api.md) | RFC 9457 错误信封、错误码字典、全 `camelCase`、100% Zod、`execBatch` 原子写入 |
+| **05 可观测与安全** | [docs/standards/05-observability-security.md](./standards/05-observability-security.md) | `X-Request-Id` 透传、`logJson`、`ops_events`、CSP、沙箱渲染、隐私红线 |
+| **06 MCP 对齐** | [docs/standards/06-mcp-parity.md](./standards/06-mcp-parity.md) | Web UI ↔ `/api/mcp` 能力、配额、水印、`paper_opts` 与 `isError` 契约 |
+| **API 契约** | [docs/api/openapi.yaml](./api/openapi.yaml) | OpenAPI 3.1 全量 REST 接口与错误模型 |
+| **架构决策 (ADR)** | [docs/standards/adr/](./standards/adr/) | 重大技术与视觉决策不可变记录 |
 
-## 4. 同构共享与 MCP 契约规范
-- Markdown 渲染引擎（`shared/mth/`）、简历合成器（`shared/compose.ts`）与 Z Account SDK（`shared/zalize-auth/`）作为前后端唯一事实源，禁止复制双份维护。
-- 新增简历或母库能力时同步评估 `functions/api/_mcp.ts`，确保 Web UI 与 Agent 遵守同一套数据模型、会员配额与水印规则。
-- 所有外部入参校验统一使用 `zod`。
-
-## 5. 提交与发布前检查
-- Commit 遵循 Conventional Commits：`feat(scope):` / `fix(scope):` / `refactor(scope):` / `docs(scope):` / `chore(scope):`。
-- 发布前必须通过：
-  1. `npm run gate`（含 Vitest 全套与 114 套模板渲染零回归）
-  2. `npm run build` 与 `npx wrangler pages functions build --outdir=.cache/functions-bundle`
-  3. `cd services/renderer && npm run typecheck`
-  4. 确认工作区无调试缓存、临时数据库或硬编码密钥。
+## 发布前强制门禁
+1. `npm run gate`（esbuild 渲染包 + Biome 静态校验 + `tsc --noEmit` [`noImplicitAny: true`] + Vitest 全套 + 114/114 `verify-render.mjs` 零回归）
+2. `npm run build`（主包预算 `index.js <= 90kB`、`EditorPage.js <= 60kB`）
+3. `npx wrangler pages functions build --outdir=.cache/functions-bundle`
+4. `cd services/renderer && npm run typecheck`

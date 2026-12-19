@@ -1,0 +1,445 @@
+openapi: 3.1.0
+info:
+  title: cvkit HTTP API
+  version: 2.1.0
+  description: >
+    cvkit 在线简历系统 REST API 契约（统一 camelCase JSON、100% Zod 校验、RFC 9457 Problem Details 错误信封与全链路 X-Request-Id）。
+    AI Agent 直连请使用 Streamable HTTP MCP 端点 `/api/mcp`。
+servers:
+  - url: https://codecv.zalize.com
+    description: Production
+components:
+  securitySchemes:
+    ZAccountJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Z Account 颁发的 15 分钟 Ed25519 JWT
+    McpToken:
+      type: http
+      scheme: bearer
+      description: 仅用于 `/api/mcp` 的个人长期令牌（`cvk_*`）
+  schemas:
+    ProblemDetails:
+      type: object
+      required: [type, title, status, code, detail, requestId]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - not_found
+            - validation_error
+            - quota_exceeded
+            - rate_limited
+            - llm_not_configured
+            - llm_upstream_error
+            - render_failed
+            - timeout
+            - internal_error
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    SectionKey:
+      type: string
+      enum: [education, internship, project, award, skill, selfeval, other]
+    ProgressStage:
+      type: string
+      enum: [已投递, 筛选中, 笔试, 一面, 二面, 三面, Offer, 流程终止]
+    MasterSummary:
+      type: object
+      required: [id, name, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        createdAt: { type: integer }
+        updatedAt: { type: integer }
+    MasterItem:
+      type: object
+      required: [id, masterId, section, title, sort]
+      properties:
+        id: { type: string }
+        masterId: { type: string }
+        section: { $ref: '#/components/schemas/SectionKey' }
+        title: { type: string }
+        sort: { type: integer }
+    ItemVariant:
+      type: object
+      required: [id, itemId, label, contentMd]
+      properties:
+        id: { type: string }
+        itemId: { type: string }
+        label: { type: string }
+        contentMd: { type: string }
+        createdAt: { type: integer }
+    ResumeSummary:
+      type: object
+      required: [id, templateId, title, shared, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        masterId: { type: [string, 'null'] }
+        templateId: { type: string }
+        title: { type: string }
+        targetJd: { type: string }
+        contentMd: { type: string }
+        targetPages: { type: [integer, 'null'] }
+        shared: { type: boolean }
+        createdAt: { type: integer }
+        updatedAt: { type: integer }
+    ProgressRecord:
+      type: object
+      required: [id, name, post, workLocation, status, channel, link, mark, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        post: { type: string }
+        workLocation: { type: string }
+        status: { $ref: '#/components/schemas/ProgressStage' }
+        channel: { type: string }
+        link: { type: string }
+        mark: { type: string }
+        resumeId: { type: [string, 'null'] }
+        updatedAt: { type: integer }
+paths:
+  /api/health:
+    get:
+      summary: 服务健康探针
+      responses:
+        '200': { description: Healthy }
+  /api/thumb/{tpl}:
+    get:
+      summary: 获取模板封面（直连静态 WebP + Edge Cache）
+      parameters:
+        - name: tpl
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: WebP/PNG image }
+        '404': { description: Unknown template }
+  /api/export:
+    post:
+      summary: 服务端安全渲染导出 PDF / PNG（访客按 IP 限流）
+      responses:
+        '200': { description: Binary PDF or PNG }
+        '400': { description: Validation error }
+        '429': { description: Rate limited }
+  /api/measure:
+    post:
+      summary: 无头测量 A4 高度与溢出诊断
+      responses:
+        '200': { description: Page metrics JSON }
+  /api/posts:
+    get:
+      summary: 公开社区帖子列表（camelCase）
+      responses:
+        '200': { description: Post list }
+  /api/posts/{id}:
+    get:
+      summary: 公开社区帖子详情与评论
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Post detail }
+        '404': { description: Not found }
+  /api/mianjing:
+    get:
+      summary: 公开面经列表（camelCase）
+      responses:
+        '200': { description: Mianjing list }
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 投稿面经
+      responses:
+        '201': { description: Created }
+  /api/me:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 当前登录用户身份、实时会员权益、AI 额度与 RBAC 标志
+      responses:
+        '200': { description: User profile & entitlements }
+  /api/checkin:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 每日签到领取 +3 AI 额度
+      responses:
+        '200': { description: Check-in result }
+  /api/mcp-tokens:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 列出个人 MCP 令牌
+      responses:
+        '200': { description: Token metadata list }
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 生成新个人 MCP 令牌（cvk_*）
+      responses:
+        '201': { description: Created token (shown once) }
+  /api/mcp-tokens/{id}:
+    delete:
+      security: [{ ZAccountJwt: [] }]
+      summary: 吊销个人 MCP 令牌
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Revoked }
+        '404': { description: Not found }
+  /api/master:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 获取用户大简历母库列表（无则自动创建默认母库）
+      responses:
+        '200': { description: Master list }
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 新建大简历母库
+      responses:
+        '201': { description: Created master }
+  /api/master/import:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 解析 PDF/DOCX/MD/TXT 并原子建库
+      responses:
+        '201': { description: Created master with items }
+  /api/master/{id}:
+    patch:
+      security: [{ ZAccountJwt: [] }]
+      summary: 重命名母库
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+        '404': { description: Not found }
+    delete:
+      security: [{ ZAccountJwt: [] }]
+      summary: 删除母库并自动解除关联简历的 masterId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+        '404': { description: Not found }
+  /api/master/{id}/bundle:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 聚合拉取母库全部条目及多版本（消除 N+1）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Items and variantsByItem }
+        '404': { description: Not found }
+  /api/resumes:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 获取当前用户简历列表（含 shared 公开状态）
+      responses:
+        '200': { description: Resume list }
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 创建简历（执行会员配额与 templateId 白名单校验）
+      responses:
+        '201': { description: Created resume }
+        '403': { description: Quota exceeded }
+  /api/resumes/{id}:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 获取简历详情（含 selections 与 extras）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Resume detail }
+        '404': { description: Not found }
+    patch:
+      security: [{ ZAccountJwt: [] }]
+      summary: 更新简历（正文变更自动留存最多 30 版云端快照）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+        '404': { description: Not found }
+    delete:
+      security: [{ ZAccountJwt: [] }]
+      summary: 删除简历
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+        '404': { description: Not found }
+  /api/resumes/{id}/selections:
+    put:
+      security: [{ ZAccountJwt: [] }]
+      summary: 原子替换简历勾选条目（强跨租户归属校验）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Saved }
+  /api/resumes/{id}/extras:
+    put:
+      security: [{ ZAccountJwt: [] }]
+      summary: 原子替换白名单扩展字段（photo <= 512KB / paper_opts <= 4KB / share_on）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Saved }
+  /api/resumes/{id}/versions:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 获取简历历史快照列表
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Version summaries }
+  /api/ai:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: AI 润色/扩写/校对/评分/翻译/补全/改写/修复/超页精简（condense）
+      responses:
+        '200': { description: Generated text }
+  /api/jd/select:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 按 JD 智能推荐母库条目与版本
+      responses:
+        '200': { description: Recommended selections }
+  /api/jd/generate:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 按 JD 一键原子生成定制简历
+      responses:
+        '201': { description: Created tailored resume }
+  /api/jd/batch:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 批量海投生成多份定制简历（最多 5 份）
+      responses:
+        '200': { description: Batch results }
+  /api/jd/gap:
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 大简历素材与目标 JD 差距分析
+      responses:
+        '200': { description: Gap report markdown }
+  /api/progress:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 投递进度列表（camelCase）
+      responses:
+        '200': { description: Progress list }
+    post:
+      security: [{ ZAccountJwt: [] }]
+      summary: 新增投递记录
+      responses:
+        '201': { description: Created }
+  /api/progress/{id}:
+    patch:
+      security: [{ ZAccountJwt: [] }]
+      summary: 更新投递状态/备注/链接（仅状态变化时记入时间线）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+        '404': { description: Not found }
+    delete:
+      security: [{ ZAccountJwt: [] }]
+      summary: 删除投递记录
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted }
+        '404': { description: Not found }
+  /api/progress/{id}/events:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 投递状态变更时间线（严格按 userId 隔离）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Timeline events }
+        '404': { description: Not found }
+  /api/admin/stats:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 运营统计看板（需 Staff RBAC 读权限）
+      responses:
+        '200': { description: Counters }
+  /api/admin/users:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 活跃用户列表（需 Staff RBAC 读权限）
+      responses:
+        '200': { description: Users }
+  /api/admin/users/{id}:
+    patch:
+      security: [{ ZAccountJwt: [] }]
+      summary: 调整用户免费 AI 余额（需 Staff RBAC 写权限）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+  /api/admin/events:
+    get:
+      security: [{ ZAccountJwt: [] }]
+      summary: 服务端异常与 AI 告警流水
+      responses:
+        '200': { description: Ops events }
+  /api/mcp:
+    post:
+      security: [{ ZAccountJwt: [] }, { McpToken: [] }]
+      summary: Streamable HTTP MCP Server（AI Agent 闭环入口）
+      responses:
+        '200': { description: MCP JSON-RPC response }
