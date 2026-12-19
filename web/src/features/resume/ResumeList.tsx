@@ -81,13 +81,27 @@ export default function ResumeList({
     return map
   }, [progress])
 
+  const pickAllowedExtras = (extras?: Array<{ fieldKey: string; valueMd: string }>): Record<string, string> => {
+    const out: Record<string, string> = {}
+    for (const ex of extras ?? []) {
+      if (ex.fieldKey === 'photo' || ex.fieldKey === 'paper_opts' || ex.fieldKey === 'share_on') {
+        out[ex.fieldKey] = ex.valueMd
+      }
+    }
+    return out
+  }
+
   const rename = async (r: ResumeSummary) => {
     const fallbackName = templateMeta(r.templateId)?.name ?? r.templateId
     const t = await prompt('重命名简历', r.title || fallbackName, '输入新的简历标题')
     if (t === null || !t.trim()) return
-    await repo.updateResume(r.id, { title: t.trim() })
-    toast('已重命名', 'success')
-    load()
+    try {
+      await repo.updateResume(r.id, { title: t.trim() })
+      toast('已重命名', 'success')
+      load()
+    } catch (e: unknown) {
+      toast(`重命名失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const copy = async (r: ResumeSummary) => {
@@ -131,9 +145,13 @@ export default function ResumeList({
       danger: true,
     })
     if (!ok) return
-    await repo.deleteResume(r.id)
-    toast('已删除简历')
-    load()
+    try {
+      await repo.deleteResume(r.id)
+      toast('已删除简历')
+      load()
+    } catch (e: unknown) {
+      toast(`删除失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const setShareState = async (r: ResumeSummary, nextOn: boolean) => {
@@ -142,21 +160,25 @@ export default function ResumeList({
       return
     }
     if (isLocalId(r.id)) {
-      toast('这份简历还在本地草稿中，请先点击「同步云端」再生成公开链接', 'error')
+      toast('这份简历还在本地草稿中，请先点击「上云」再生成公开链接', 'error')
       return
     }
-    const src = await repo.resume(r.id)
-    const map = Object.fromEntries((src.extras ?? []).map(e => [e.fieldKey, e.valueMd]))
-    map.share_on = nextOn ? '1' : '0'
-    await repo.saveExtras(r.id, map)
-    if (nextOn) {
-      const link = `${location.origin}/r/${r.id}`
-      const copied = await copyTextSafe(link)
-      toast(copied ? '已开启公开分享，链接已复制到剪贴板' : `已开启公开分享：${link}`, copied ? 'success' : 'info')
-    } else {
-      toast('已关闭公开分享，外链将立即失效')
+    try {
+      const src = await repo.resume(r.id)
+      const map = pickAllowedExtras(src.extras)
+      map.share_on = nextOn ? '1' : '0'
+      await repo.saveExtras(r.id, map)
+      if (nextOn) {
+        const link = `${location.origin}/r/${r.id}`
+        const copied = await copyTextSafe(link)
+        toast(copied ? '已开启公开分享，链接已复制到剪贴板' : `已开启公开分享：${link}`, copied ? 'success' : 'info')
+      } else {
+        toast('已关闭公开分享，外链将立即失效')
+      }
+      load()
+    } catch (e: unknown) {
+      toast(`更新分享状态失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
-    load()
   }
 
   const copyShareLink = async (r: ResumeSummary) => {
@@ -229,15 +251,24 @@ export default function ResumeList({
                     return
                   }
                   let okCount = 0
+                  let failCount = 0
                   for (const id of sel) {
                     if (isLocalId(id)) continue
-                    const src = await repo.resume(id)
-                    const map = Object.fromEntries((src.extras ?? []).map(e => [e.fieldKey, e.valueMd]))
-                    map.share_on = '1'
-                    await repo.saveExtras(id, map)
-                    okCount++
+                    try {
+                      const src = await repo.resume(id)
+                      const map = pickAllowedExtras(src.extras)
+                      map.share_on = '1'
+                      await repo.saveExtras(id, map)
+                      okCount++
+                    } catch {
+                      failCount++
+                    }
                   }
-                  toast(`已开启 ${okCount} 份云端简历公开分享`, 'success')
+                  if (failCount) {
+                    toast(`已开启 ${okCount} 份公开分享，${failCount} 份失败`, 'error')
+                  } else {
+                    toast(`已开启 ${okCount} 份云端简历公开分享`, 'success')
+                  }
                   setSel(new Set())
                   load()
                 }}
@@ -254,9 +285,17 @@ export default function ResumeList({
                     danger: true,
                   })
                   if (!ok) return
-                  for (const id of sel) await repo.deleteResume(id)
+                  let okCount = 0
+                  for (const id of sel) {
+                    try {
+                      await repo.deleteResume(id)
+                      okCount++
+                    } catch {
+                      // continue remaining deletions
+                    }
+                  }
                   setSel(new Set())
-                  toast(`已删除 ${sel.size} 份简历`)
+                  toast(okCount === sel.size ? `已删除 ${okCount} 份简历` : `已删除 ${okCount}/${sel.size} 份简历`, okCount === sel.size ? 'info' : 'error')
                   load()
                 }}
               >
@@ -303,9 +342,9 @@ export default function ResumeList({
             const tplDisplay = tpl?.name ?? `模板 ${r.templateId}`
             const boundJobs = progressCountByResume.get(r.id) ?? 0
             return (
-              <Card key={r.id} interactive padding="none" className="overflow-hidden flex flex-col">
-                {/* 顶部 WebP 缩略封面 + 状态 Badge + 批量勾选 */}
-                <div className="relative h-44 bg-[var(--surface-subtle)] border-b border-[var(--border-default)] overflow-hidden">
+              <Card key={r.id} interactive padding="none" className="flex flex-col">
+                {/* 顶部 WebP 缩略封面 + 状态 Badge + 批量勾选（仅封面区域 overflow-hidden，不裁切底部 ••• 菜单） */}
+                <div className="relative h-44 bg-[var(--surface-subtle)] border-b border-[var(--border-default)] overflow-hidden rounded-t-[var(--radius-lg)]">
                   <button
                     type="button"
                     aria-label={`继续编辑 ${r.title || tplDisplay}`}

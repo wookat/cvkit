@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
-import { Button, Dialog } from './index'
+import { Button, Dialog, Drawer, Tabs } from './index'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -169,5 +169,101 @@ describe('Warm Paper Atelier design system tokens & primitives', () => {
     act(() => root.unmount())
     host.remove()
     trigger.remove()
+  })
+
+  it('stacked Drawer + Dialog only closes topmost on Escape and cleanly releases body scroll lock', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const closeDrawer = vi.fn()
+    const closeDialog = vi.fn()
+
+    act(() => {
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(
+            Drawer,
+            { open: true, onClose: closeDrawer, title: '外层抽屉' },
+            React.createElement('button', { type: 'button' }, '抽屉按钮'),
+          ),
+          React.createElement(
+            Dialog,
+            { open: true, onClose: closeDialog, title: '顶层确认弹窗' },
+            React.createElement('button', { type: 'button' }, '确认'),
+          ),
+        ),
+      )
+    })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // Escape must close ONLY the topmost Dialog, not the underlying Drawer
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(closeDialog).toHaveBeenCalledTimes(1)
+    expect(closeDrawer).toHaveBeenCalledTimes(0)
+
+    // Even if Drawer closes before Dialog unmounts, once both close overflow must be restored
+    act(() => {
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(Drawer, { open: false, onClose: closeDrawer, title: '外层抽屉' }, null),
+          React.createElement(Dialog, { open: true, onClose: closeDialog, title: '顶层确认弹窗' }, null),
+        ),
+      )
+    })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    act(() => {
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(Drawer, { open: false, onClose: closeDrawer, title: '外层抽屉' }, null),
+          React.createElement(Dialog, { open: false, onClose: closeDialog, title: '顶层确认弹窗' }, null),
+        ),
+      )
+    })
+    expect(document.body.style.overflow).toBe('')
+
+    act(() => root.unmount())
+    host.remove()
+  })
+
+  it('Tabs ArrowRight updates selection AND moves DOM focus to the next tab', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    let cur: 'a' | 'b' = 'a'
+    const rerender = () => {
+      root.render(
+        React.createElement(Tabs<'a' | 'b'>, {
+          value: cur,
+          onChange: v => {
+            cur = v
+            rerender()
+          },
+          options: [
+            { value: 'a', label: '源码' },
+            { value: 'b', label: '内容模式' },
+          ],
+        }),
+      )
+    }
+    act(() => rerender())
+    const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    tabs[0].focus()
+    act(() => {
+      tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(cur).toBe('b')
+    expect(document.activeElement).toBe(tabs[1])
+
+    act(() => root.unmount())
+    host.remove()
   })
 })

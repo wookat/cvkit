@@ -51,9 +51,13 @@ export default function AdminPage() {
 
   const addCredits = async (u: AdminUser, delta: number) => {
     if (!canWrite) return
-    await api.adminUpdateUser(u.userId, { aiCredits: Math.max(0, Number(u.aiCredits || 0) + delta) })
-    setUsers(await api.adminUsers())
-    toast(`已为 ${u.email || u.userId} 增加 ${delta} 次 AI 额度`, 'success')
+    try {
+      await api.adminUpdateUser(u.userId, { aiCredits: Math.max(0, Number(u.aiCredits || 0) + delta) })
+      setUsers(await api.adminUsers())
+      toast(`已为 ${u.email || u.userId} 增加 ${delta} 次 AI 额度`, 'success')
+    } catch (e: unknown) {
+      toast(`调整额度失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   return (

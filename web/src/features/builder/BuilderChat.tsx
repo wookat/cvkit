@@ -65,20 +65,26 @@ export default function BuilderChat({
 
   const commit = async () => {
     if (!items || !masterId) return
-    for (const it of items) {
-      const row = await repo.createItem(masterId, {
-        section: it.section || 'other',
-        title: it.title || '未命名',
-      })
-      const vars = it.variants?.length ? it.variants : [{ label: '默认', contentMd: '-' }]
-      for (const v of vars) {
-        await repo.createVariant(row.id, { label: v.label || '默认', contentMd: v.contentMd || '-' })
+    setSaved(0)
+    try {
+      for (const it of items) {
+        const row = await repo.createItem(masterId, {
+          section: it.section || 'other',
+          title: it.title || '未命名',
+        })
+        const vars = it.variants?.length ? it.variants : [{ label: '默认', contentMd: '-' }]
+        for (const v of vars) {
+          await repo.createVariant(row.id, { label: v.label || '默认', contentMd: v.contentMd || '-' })
+        }
+        setSaved(n => n + 1)
       }
-      setSaved(n => n + 1)
+      toast(`已入库 ${items.length} 条经历`, 'success')
+      setItems(null)
+      onDone()
+    } catch (e: unknown) {
+      setSaved(0)
+      toast(`写入母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
-    toast(`已入库 ${items.length} 条经历`, 'success')
-    setItems(null)
-    onDone()
   }
 
   return (

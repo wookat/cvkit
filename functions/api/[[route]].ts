@@ -64,6 +64,9 @@ app.onError((err, c) => {
     const issues = err instanceof z.ZodError ? zodFieldErrors(err) : []
     return problem(c, 400, 'validation_error', issues[0]?.message || '请求参数格式无效', { errors: issues })
   }
+  if (err instanceof SyntaxError || err?.name === 'SyntaxError') {
+    return problem(c, 400, 'validation_error', '请求体不是有效的 JSON 格式')
+  }
   const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(String(err?.message))
   logJson('error', 'unhandled_error', {
     requestId,

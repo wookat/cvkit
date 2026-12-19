@@ -38,6 +38,7 @@ export default function EditorPage({
   exampleId,
   masterId: initMasterId,
   resumeId: initRid,
+  onDraftCreated,
   onResumeIdChange,
   onBack,
 }: {
@@ -45,6 +46,7 @@ export default function EditorPage({
   exampleId?: string
   masterId: string
   resumeId?: string
+  onDraftCreated?: (id: string) => void
   onResumeIdChange?: (id: string) => void
   onBack: () => void
 }) {
@@ -140,7 +142,11 @@ export default function EditorPage({
             })),
           )
           extrasRef.current = {}
-          for (const e of r.extras ?? []) extrasRef.current[e.fieldKey] = e.valueMd
+          for (const e of r.extras ?? []) {
+            if (e.fieldKey === 'photo' || e.fieldKey === 'paper_opts' || e.fieldKey === 'share_on') {
+              extrasRef.current[e.fieldKey] = e.valueMd
+            }
+          }
           if (extrasRef.current.photo) setPhoto(extrasRef.current.photo)
           if (extrasRef.current.paper_opts) {
             const saved = parseStoredPaperOpts(extrasRef.current.paper_opts)
@@ -169,6 +175,7 @@ export default function EditorPage({
           setRid(r.id)
           hydratedIdRef.current = r.id
           hydratedRef.current = true
+          onDraftCreated?.(r.id)
           try {
             history.replaceState({}, '', buildRouteUrl({ page: 'editor', resumeId: r.id, exampleId }))
           } catch {
@@ -379,6 +386,11 @@ export default function EditorPage({
     if (!targetPages || fitting) return
     setFitting(true)
     setFitHint('')
+    // 移动端若当前不在预览页，先切换至预览页确保测量高度准确
+    if (typeof window !== 'undefined' && window.innerWidth < 768 && mobilePane !== 'preview') {
+      setMobilePane('preview')
+      await waitFrames()
+    }
     const targetH = targetPages * A4_HEIGHT_PX
     let curFont = opts.fontSize ?? 14
     let curLh = opts.lineHeight ?? 1.5
@@ -623,6 +635,16 @@ export default function EditorPage({
         onBack={() => void handleBack()}
       />
 
+      {/* 保存错误横幅（不挤压 52px 顶栏） */}
+      {saveErr && (
+        <div className="px-3 sm:px-4 py-1.5 border-b border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs flex items-center justify-between gap-2 shrink-0" role="alert">
+          <span className="truncate">{saveErr}</span>
+          <Button variant="ghost" size="sm" onClick={() => setSaveErr('')}>
+            关闭
+          </Button>
+        </div>
+      )}
+
       {/* 超页提示条（语义 Warning Alert + 一键 AI 精简闭环） */}
       {fitHint && (
         <div className="px-3 sm:px-4 py-2 border-b border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
@@ -694,14 +716,17 @@ export default function EditorPage({
             </Button>
           )}
         </div>
-        <div className="flex-1 min-h-0 overflow-hidden">
-          {mobilePane === 'master' ? (
-            <div className="h-full overflow-y-auto bg-[var(--surface-card)]">{masterNode}</div>
-          ) : mobilePane === 'edit' ? (
-            <div className="h-full overflow-hidden bg-[var(--surface-card)]">{editorNode}</div>
-          ) : (
-            previewNode
-          )}
+        <div className="flex-1 min-h-0 overflow-hidden relative">
+          <div className={mobilePane === 'master' ? 'h-full overflow-y-auto bg-[var(--surface-card)]' : 'hidden'}>
+            {masterNode}
+          </div>
+          <div className={mobilePane === 'edit' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
+            {editorNode}
+          </div>
+          {/* 保持预览常驻挂载，确保移动端任意 Tab 下点击打印/PDF与测量均立即可用 */}
+          <div className={mobilePane === 'preview' ? 'h-full overflow-hidden' : 'hidden'}>
+            {previewNode}
+          </div>
         </div>
       </div>
 
@@ -761,10 +786,17 @@ export default function EditorPage({
         versions={hist}
         onRestore={async vid => {
           if (!rid) return
-          const r = await repo.restoreVersion(rid, vid)
-          setMd(r.contentMd)
-          setHistOpen(false)
-          toast('已恢复历史版本', 'success')
+          clearTimeout(saveTimer.current)
+          dirtyRef.current = false
+          try {
+            const r = await repo.restoreVersion(rid, vid)
+            manualEditRef.current = true
+            setMd(r.contentMd)
+            setHistOpen(false)
+            toast('已恢复历史版本', 'success')
+          } catch (e: unknown) {
+            toast(`恢复历史版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+          }
         }}
         onClose={() => setHistOpen(false)}
       />

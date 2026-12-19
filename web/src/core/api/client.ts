@@ -60,15 +60,17 @@ async function parseError(res: Response, fallbackPrefix = ''): Promise<ApiError>
   let code = ''
   let requestId = res.headers.get('x-request-id') || undefined
   let errors: ProblemFieldError[] | undefined
-  try {
-    const body = (await res.json()) as Partial<ApiProblem> & { error?: string }
-    msg = body.detail || body.error || body.title || msg
-    code = body.code || ''
-    if (body.requestId) requestId = body.requestId
-    if (Array.isArray(body.errors)) errors = body.errors
-  } catch {
-    const txt = await res.text().catch(() => '')
-    if (txt) msg = `${res.status} ${txt.slice(0, 120)}`
+  const raw = await res.text().catch(() => '')
+  if (raw) {
+    try {
+      const body = JSON.parse(raw) as Partial<ApiProblem> & { error?: string }
+      msg = body.detail || body.error || body.title || msg
+      code = body.code || ''
+      if (body.requestId) requestId = body.requestId
+      if (Array.isArray(body.errors)) errors = body.errors
+    } catch {
+      msg = `${res.status} ${raw.slice(0, 120)}`
+    }
   }
   return new ApiError(msg, res.status, code, requestId, errors)
 }

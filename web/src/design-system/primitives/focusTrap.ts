@@ -1,4 +1,4 @@
-// 弹窗/抽屉通用焦点陷阱、Escape 关闭与焦点恢复 Hook
+// 弹窗/抽屉通用焦点陷阱、嵌套栈顶调度、引用计数滚动锁、Escape 关闭与焦点恢复 Hook
 import { useEffect, useRef, type RefObject } from 'react'
 
 const FOCUSABLE_SELECTOR = [
@@ -10,10 +10,20 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ')
 
+const activeStack: symbol[] = []
+let scrollLockCount = 0
+let savedBodyOverflow = ''
+
+export function hasActiveDialog(): boolean {
+  return activeStack.length > 0
+}
+
 export function getFocusables(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    el => !el.hasAttribute('aria-hidden') && el.tabIndex !== -1,
-  )
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(el => {
+    if (el.tabIndex === -1) return false
+    if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) return false
+    return true
+  })
 }
 
 export function useDialogFocus(
@@ -26,10 +36,18 @@ export function useDialogFocus(
 
   useEffect(() => {
     if (!open) return
+    const token = Symbol('dialog')
+    activeStack.push(token)
+
+    if (scrollLockCount === 0) {
+      savedBodyOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    scrollLockCount++
+
     const prevActive = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const container = containerRef.current
 
-    // 若内部尚无焦点元素，则聚焦第一个可聚焦控件或容器本身
     if (container && !container.contains(document.activeElement)) {
       const list = getFocusables(container)
       if (list[0]) list[0].focus()
@@ -37,6 +55,9 @@ export function useDialogFocus(
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // 仅允许栈顶弹窗响应 Escape 与 Tab，避免嵌套 Drawer + Dialog 同时被关闭或双焦点陷阱冲突
+      if (activeStack[activeStack.length - 1] !== token) return
+
       if (e.key === 'Escape') {
         e.preventDefault()
         onCloseRef.current()
@@ -64,13 +85,18 @@ export function useDialogFocus(
       }
     }
 
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = prevOverflow
-      if (prevActive && prevActive.isConnected) {
+      const idx = activeStack.lastIndexOf(token)
+      if (idx >= 0) activeStack.splice(idx, 1)
+
+      scrollLockCount = Math.max(0, scrollLockCount - 1)
+      if (scrollLockCount === 0) {
+        document.body.style.overflow = savedBodyOverflow
+      }
+
+      if (prevActive && prevActive.isConnected && activeStack.length === 0) {
         prevActive.focus()
       }
     }

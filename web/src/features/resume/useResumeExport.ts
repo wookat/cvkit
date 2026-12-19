@@ -91,7 +91,10 @@ export function useResumeExport(params: {
 
   const printPdf = () => {
     const body = params.previewRef.current?.paperHTML()
-    if (!body) return
+    if (!body) {
+      toast('预览尚未渲染完成，请稍候再试', 'error')
+      return
+    }
     const showBrand = !params.isPro
     const w = window.open('', '_blank')
     if (!w) {

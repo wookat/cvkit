@@ -1,11 +1,13 @@
-// Popover & DropdownMenu 原语：点击触发、外部点击与 Escape 关闭、自动对齐
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+// Popover & DropdownMenu 原语：点击触发、外部点击与 Escape 关闭（感知弹窗栈）、移动端安全居中定位
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { hasActiveDialog } from './focusTrap'
 import { Icon, type IconName } from './Icon'
 
 export interface PopoverProps {
   trigger: (opts: { open: boolean; toggle: () => void }) => ReactNode
   children: (close: () => void) => ReactNode
   align?: 'left' | 'right'
+  mobileSheet?: boolean
   panelClassName?: string
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -15,16 +17,23 @@ export function Popover({
   trigger,
   children,
   align = 'right',
+  mobileSheet = false,
   panelClassName = 'w-72',
   open: controlledOpen,
   onOpenChange,
 }: PopoverProps) {
   const [innerOpen, setInnerOpen] = useState(false)
   const open = controlledOpen !== undefined ? controlledOpen : innerOpen
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInnerOpen(next)
-    onOpenChange?.(next)
-  }
+  const onOpenChangeRef = useRef(onOpenChange)
+  onOpenChangeRef.current = onOpenChange
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) setInnerOpen(next)
+      onOpenChangeRef.current?.(next)
+    },
+    [controlledOpen],
+  )
 
   const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -36,7 +45,7 @@ export function Popover({
       }
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !hasActiveDialog()) {
         e.preventDefault()
         setOpen(false)
         const btn = wrapRef.current?.querySelector<HTMLElement>('button')
@@ -49,7 +58,13 @@ export function Popover({
       document.removeEventListener('mousedown', onPointer)
       window.removeEventListener('keydown', onKey)
     }
-  })
+  }, [open, setOpen])
+
+  const posCls = mobileSheet
+    ? `fixed inset-x-3 top-[58px] max-h-[calc(100vh-76px)] overflow-y-auto sm:absolute sm:inset-x-auto sm:top-full sm:mt-1.5 sm:max-h-[calc(100vh-80px)] ${
+        align === 'right' ? 'sm:right-0' : 'sm:left-0'
+      }`
+    : `absolute top-full mt-1.5 ${align === 'right' ? 'right-0' : 'left-0'}`
 
   return (
     <div ref={wrapRef} className="relative inline-flex">
@@ -57,9 +72,7 @@ export function Popover({
       {open && (
         <div
           style={{ animation: 'atelierPopIn var(--dur-fast) var(--ease-out)' }}
-          className={`absolute top-full mt-1.5 z-[var(--z-popover)] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] ${
-            align === 'right' ? 'right-0' : 'left-0'
-          } ${panelClassName}`}
+          className={`${posCls} z-[var(--z-popover)] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] ${panelClassName}`}
         >
           {children(() => setOpen(false))}
         </div>

@@ -60,7 +60,10 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
   }, [tab, mj])
 
   const open = (id: string) => {
-    void api.post(id).then(setCur)
+    void api
+      .post(id)
+      .then(setCur)
+      .catch((e: unknown) => toast(`加载帖子失败：${e instanceof Error ? e.message : String(e)}`, 'error'))
   }
 
   const like = async () => {
@@ -69,8 +72,12 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
       onRequireLogin?.('点赞帖子需先登录 Zalize 账号。')
       return
     }
-    await api.likePost(cur.id)
-    open(cur.id)
+    try {
+      await api.likePost(cur.id)
+      open(cur.id)
+    } catch (e: unknown) {
+      toast(`点赞失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const comment = async () => {
@@ -80,10 +87,14 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
       return
     }
     if (!cmt.trim()) return
-    await api.commentPost(cur.id, cmt.trim())
-    setCmt('')
-    toast('评论已发布', 'success')
-    open(cur.id)
+    try {
+      await api.commentPost(cur.id, cmt.trim())
+      setCmt('')
+      toast('评论已发布', 'success')
+      open(cur.id)
+    } catch (e: unknown) {
+      toast(`发表评论失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   if (cur) {

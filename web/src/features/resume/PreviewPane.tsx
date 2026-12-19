@@ -180,7 +180,8 @@ const PreviewPane = forwardRef<
       if (seed.avatar && (photo || seed.avatar.url)) {
         const avatar = document.createElement('img')
         avatar.alt = '个人头像'
-        avatar.src = photo || seed.avatar.url || ''
+        const rawUrl = photo || seed.avatar.url || ''
+        avatar.src = rawUrl === 'avatar.jpg' ? '/images/avatar-placeholder.svg' : rawUrl
         avatar.style.cssText = `position:absolute;top:${seed.avatar.top}px;left:${seed.avatar.left}px;z-index:3;border-radius:${AVATAR_RADII[seed.avatar.type || 'square'] || '0'}`
         if (seed.avatar.width) avatar.style.width = `${seed.avatar.width}px`
         paper.appendChild(avatar)

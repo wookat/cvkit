@@ -125,18 +125,26 @@ export default function MasterManagerPage({
   const handleCreateMaster = async () => {
     const name = await prompt('新建大简历母库名称', `大简历 ${masters.length + 1}`, '如 2026 秋招主库 / 前端方向')
     if (!name?.trim()) return
-    const m = await repo.createMaster(name.trim())
-    onMastersChanged(m.id)
-    toast(`已新建母库「${m.name}」`, 'success')
+    try {
+      const m = await repo.createMaster(name.trim())
+      onMastersChanged(m.id)
+      toast(`已新建母库「${m.name}」`, 'success')
+    } catch (e: unknown) {
+      toast(`新建母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleRenameMaster = async () => {
     if (!currentMaster) return
     const name = await prompt('重命名母库', currentMaster.name)
     if (!name?.trim() || name.trim() === currentMaster.name) return
-    await repo.renameMaster(currentMaster.id, name.trim())
-    onMastersChanged(currentMaster.id)
-    toast('母库名称已更新', 'success')
+    try {
+      await repo.renameMaster(currentMaster.id, name.trim())
+      onMastersChanged(currentMaster.id)
+      toast('母库名称已更新', 'success')
+    } catch (e: unknown) {
+      toast(`重命名失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleDeleteMaster = async () => {
@@ -150,10 +158,14 @@ export default function MasterManagerPage({
       { title: '删除大简历母库', danger: true },
     )
     if (!ok) return
-    await repo.deleteMaster(currentMaster.id)
-    const fallback = masters.find(m => m.id !== currentMaster.id)?.id
-    onMastersChanged(fallback)
-    toast('已删除母库')
+    try {
+      await repo.deleteMaster(currentMaster.id)
+      const fallback = masters.find(m => m.id !== currentMaster.id)?.id
+      onMastersChanged(fallback)
+      toast('已删除母库')
+    } catch (e: unknown) {
+      toast(`删除母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleAddItem = async () => {
@@ -178,9 +190,13 @@ export default function MasterManagerPage({
   }
 
   const handleSaveItem = async (itemId: string, title: string, section: SectionKey) => {
-    await repo.updateItem(itemId, { title, section })
-    setItems(prev => prev.map(x => (x.id === itemId ? { ...x, title, section } : x)))
-    toast('已保存条目信息', 'success')
+    try {
+      await repo.updateItem(itemId, { title, section })
+      setItems(prev => prev.map(x => (x.id === itemId ? { ...x, title, section } : x)))
+      toast('已保存条目信息', 'success')
+    } catch (e: unknown) {
+      toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleDeleteItem = async (it: MasterItem) => {
@@ -189,34 +205,50 @@ export default function MasterManagerPage({
       danger: true,
     })
     if (!ok) return
-    await repo.deleteItem(it.id)
-    setItems(prev => prev.filter(x => x.id !== it.id))
-    if (editingId === it.id) setEditingId(null)
-    toast('已删除条目')
+    try {
+      await repo.deleteItem(it.id)
+      setItems(prev => prev.filter(x => x.id !== it.id))
+      if (editingId === it.id) setEditingId(null)
+      toast('已删除条目')
+    } catch (e: unknown) {
+      toast(`删除失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleAddVariant = async (itemId: string, label: string, contentMd: string) => {
-    const v = await repo.createVariant(itemId, { label, contentMd })
-    setVariants(prev => ({ ...prev, [itemId]: [...(prev[itemId] ?? []), v] }))
-    toast('已添加写法版本', 'success')
+    try {
+      const v = await repo.createVariant(itemId, { label, contentMd })
+      setVariants(prev => ({ ...prev, [itemId]: [...(prev[itemId] ?? []), v] }))
+      toast('已添加写法版本', 'success')
+    } catch (e: unknown) {
+      toast(`添加版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleSaveVariant = async (itemId: string, v: ItemVariant, label: string, contentMd: string) => {
-    await repo.updateVariant(v.id, { label, contentMd })
-    setVariants(prev => ({
-      ...prev,
-      [itemId]: (prev[itemId] ?? []).map(x => (x.id === v.id ? { ...x, label, contentMd } : x)),
-    }))
-    toast('版本已保存', 'success')
+    try {
+      await repo.updateVariant(v.id, { label, contentMd })
+      setVariants(prev => ({
+        ...prev,
+        [itemId]: (prev[itemId] ?? []).map(x => (x.id === v.id ? { ...x, label, contentMd } : x)),
+      }))
+      toast('版本已保存', 'success')
+    } catch (e: unknown) {
+      toast(`保存版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleDeleteVariant = async (itemId: string, vid: string) => {
-    await repo.deleteVariant(vid)
-    setVariants(prev => ({
-      ...prev,
-      [itemId]: (prev[itemId] ?? []).filter(x => x.id !== vid),
-    }))
-    toast('已删除写法版本')
+    try {
+      await repo.deleteVariant(vid)
+      setVariants(prev => ({
+        ...prev,
+        [itemId]: (prev[itemId] ?? []).filter(x => x.id !== vid),
+      }))
+      toast('已删除写法版本')
+    } catch (e: unknown) {
+      toast(`删除版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   return (

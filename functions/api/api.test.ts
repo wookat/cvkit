@@ -883,5 +883,17 @@ describe('overhauled /api/* and /api/mcp', () => {
     }), env)
     const mcpBody = await mcpMiss.text()
     expect(mcpBody).toContain('"isError":true')
+
+    // 6. Malformed JSON body returns RFC 9457 400 validation_error and does NOT pollute ops_events with api_500
+    const badJson = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: '{invalid-json',
+    }), env)
+    expect(badJson.status).toBe(400)
+    expect(badJson.headers.get('content-type')).toContain('application/problem+json')
+    const badJsonProb = (await badJson.json()) as { code: string }
+    expect(badJsonProb.code).toBe('validation_error')
+    expect(tables.ops_events.filter(e => e.kind === 'api_500')).toHaveLength(0)
   })
 })

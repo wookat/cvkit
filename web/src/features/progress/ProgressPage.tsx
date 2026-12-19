@@ -135,10 +135,14 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   }
 
   const changeStatus = async (p: ProgressRecord, nextStatus: ProgressStage) => {
-    await repo.updateProgress(p.id, { status: nextStatus })
-    load()
-    if (openTimeline[p.id]) await loadTimeline(p.id)
-    toast(`「${p.name || p.post}」已更新为 ${nextStatus}`, 'success')
+    try {
+      await repo.updateProgress(p.id, { status: nextStatus })
+      load()
+      if (openTimeline[p.id]) await loadTimeline(p.id)
+      toast(`「${p.name || p.post}」已更新为 ${nextStatus}`, 'success')
+    } catch (e: unknown) {
+      toast(`更新阶段失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleDelete = async (p: ProgressRecord) => {
@@ -147,9 +151,13 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       danger: true,
     })
     if (!ok) return
-    await repo.delProgress(p.id)
-    toast('已删除投递记录')
-    load()
+    try {
+      await repo.delProgress(p.id)
+      toast('已删除投递记录')
+      load()
+    } catch (e: unknown) {
+      toast(`删除失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const handleAdd = async () => {
@@ -157,28 +165,32 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       toast('请至少填写公司或岗位', 'error')
       return
     }
-    await repo.addProgress({
-      name: f.name.trim(),
-      post: f.post.trim(),
-      workLocation: f.workLocation.trim(),
-      channel: f.channel.trim(),
-      link: f.link.trim(),
-      mark: f.mark.trim(),
-      status: f.status,
-      resumeId: f.resumeId || null,
-    })
-    setF({
-      name: '',
-      post: '',
-      workLocation: '',
-      channel: '',
-      link: '',
-      mark: '',
-      status: '已投递',
-      resumeId: '',
-    })
-    toast('已记录投递', 'success')
-    load()
+    try {
+      await repo.addProgress({
+        name: f.name.trim(),
+        post: f.post.trim(),
+        workLocation: f.workLocation.trim(),
+        channel: f.channel.trim(),
+        link: f.link.trim(),
+        mark: f.mark.trim(),
+        status: f.status,
+        resumeId: f.resumeId || null,
+      })
+      setF({
+        name: '',
+        post: '',
+        workLocation: '',
+        channel: '',
+        link: '',
+        mark: '',
+        status: '已投递',
+        resumeId: '',
+      })
+      toast('已记录投递', 'success')
+      load()
+    } catch (e: unknown) {
+      toast(`添加投递失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const renderCard = (p: ProgressRecord) => {
@@ -234,8 +246,12 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             className="h-8 py-1 text-xs"
             value={p.resumeId || ''}
             onChange={async e => {
-              await repo.updateProgress(p.id, { resumeId: e.target.value || null })
-              load()
+              try {
+                await repo.updateProgress(p.id, { resumeId: e.target.value || null })
+                load()
+              } catch (err: unknown) {
+                toast(`更新绑定简历失败：${err instanceof Error ? err.message : String(err)}`, 'error')
+              }
             }}
           >
             <option value="">未绑定简历</option>
@@ -297,10 +313,14 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 variant="primary"
                 size="sm"
                 onClick={async () => {
-                  await repo.updateProgress(p.id, { link: editLink.trim(), mark: editMark.trim() })
-                  setEditingId(null)
-                  toast('已保存备注与链接', 'success')
-                  load()
+                  try {
+                    await repo.updateProgress(p.id, { link: editLink.trim(), mark: editMark.trim() })
+                    setEditingId(null)
+                    toast('已保存备注与链接', 'success')
+                    load()
+                  } catch (e: unknown) {
+                    toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                  }
                 }}
               >
                 保存

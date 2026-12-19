@@ -130,7 +130,7 @@ export default function EditorToolbar({
         />
       )}
 
-      {/* 左区：返回 + 行内标题 + 换模板 */}
+      {/* 左区：返回 + 弹性标题（390px 绝不溢出） + 换模板 */}
       <IconButton icon="arrow-left" label="返回上一页" size="sm" onClick={onBack} />
       <input
         aria-label="简历标题"
@@ -139,19 +139,19 @@ export default function EditorToolbar({
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
         onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-        className="h-8 w-28 sm:w-40 md:w-44 px-2.5 rounded-[var(--radius-md)] border border-transparent hover:border-[var(--border-default)] focus:border-[var(--accent-fg)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate focus:outline-none transition-colors"
+        className="h-8 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-40 px-2 rounded-[var(--radius-md)] border border-transparent hover:border-[var(--border-default)] focus:border-[var(--accent-fg)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate focus:outline-none transition-colors"
       />
       <Button
         variant="secondary"
         size="sm"
         icon="layout-grid"
-        className="hidden sm:inline-flex max-w-[144px]"
+        className="hidden sm:inline-flex max-w-[132px]"
         onClick={onOpenTemplateDrawer}
       >
         <span className="truncate">{tplName}</span>
       </Button>
 
-      {/* 中区（桌面）：母库折叠开关 + 源码/内容切换 + 排版 Popover */}
+      {/* 中区（桌面）：母库折叠开关 + 源码/内容切换 */}
       <div className="hidden md:flex items-center gap-1.5 pl-1 border-l border-[var(--border-default)]">
         <Button
           variant={libOpen ? 'accent' : 'ghost'}
@@ -175,10 +175,11 @@ export default function EditorToolbar({
         />
       </div>
 
-      {/* 排版 Popover（桌面与移动端均可用） */}
+      {/* 排版 Popover（移动端自动使用安全全宽浮层，绝不裁切左右边缘） */}
       <Popover
         align="right"
-        panelClassName="w-[310px] sm:w-[336px] p-4 space-y-4"
+        mobileSheet
+        panelClassName="sm:w-[336px] p-4 space-y-4"
         trigger={({ open, toggle }) => (
           <Button
             variant={needsFit ? 'accent' : open ? 'secondary' : 'ghost'}
@@ -196,7 +197,7 @@ export default function EditorToolbar({
         {close => (
           <div className="space-y-4 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[var(--ink-primary)] text-[13px]">排版与页数设置</span>
+              <span className="font-semibold text-[var(--ink-primary)] text-[13px]">排版与工具</span>
               <button
                 type="button"
                 className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
@@ -210,13 +211,12 @@ export default function EditorToolbar({
               </button>
             </div>
 
-            {/* 移动端快捷：换模板 & 传照片 */}
-            <div className="flex sm:hidden gap-2">
+            {/* 移动端快捷工具条：换模板 / 传照片 / 历史 / AI / 明暗切换 / 同步云端 */}
+            <div className="grid grid-cols-2 gap-2 sm:hidden pb-2 border-b border-[var(--border-default)]">
               <Button
                 variant="secondary"
                 size="sm"
                 icon="layout-grid"
-                className="flex-1"
                 onClick={() => {
                   close()
                   onOpenTemplateDrawer()
@@ -224,18 +224,63 @@ export default function EditorToolbar({
               >
                 换模板
               </Button>
+              <Button
+                variant={aiOpen ? 'accent' : 'secondary'}
+                size="sm"
+                icon="sparkles"
+                onClick={() => {
+                  close()
+                  onToggleAi()
+                }}
+              >
+                AI 助手
+              </Button>
+              {rid && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="history"
+                  onClick={() => {
+                    close()
+                    onOpenHistory()
+                  }}
+                >
+                  版本历史
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={dark ? 'sun' : 'moon'}
+                onClick={toggleDark}
+              >
+                {dark ? '浅色模式' : '深色模式'}
+              </Button>
               {hasAvatar && (
                 <Button
                   variant="secondary"
                   size="sm"
                   icon="image"
-                  className="flex-1"
                   onClick={() => {
                     close()
                     fileRef.current?.click()
                   }}
                 >
-                  {hasPhoto ? '换照片' : '传照片'}
+                  {hasPhoto ? '更换照片' : '上传照片'}
+                </Button>
+              )}
+              {isAuthed && rid && isLocalId(rid) && (
+                <Button
+                  variant="accent"
+                  size="sm"
+                  icon="cloud"
+                  loading={syncingOne}
+                  onClick={() => {
+                    close()
+                    onSyncOne()
+                  }}
+                >
+                  同步云端
                 </Button>
               )}
             </div>
@@ -413,14 +458,10 @@ export default function EditorToolbar({
         )}
       </Popover>
 
-      <div className="flex-1" />
+      <div className="hidden sm:block flex-1" />
 
-      {/* 右区：静默保存态 + 照片 + 历史 + AI + 明暗切换 + 同步 + 主导出 Dropdown */}
-      {saveErr ? (
-        <Badge tone="danger" className="hidden lg:inline-flex max-w-[180px] truncate" title={saveErr}>
-          {saveErr}
-        </Badge>
-      ) : rid ? (
+      {/* 右区：静默保存态 + 照片 + 历史 + AI + 明暗切换 + 同步 + 主导出 Dropdown（sm 以下仅保留主导出，其余收进排版浮层） */}
+      {!saveErr && rid ? (
         <span
           className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--ink-muted)] mr-1"
           title="按 Ctrl/Cmd + S 立即保存"
@@ -435,34 +476,44 @@ export default function EditorToolbar({
           variant="ghost"
           size="sm"
           icon="image"
-          className="hidden sm:inline-flex"
+          className="hidden xl:inline-flex"
           onClick={() => fileRef.current?.click()}
         >
           {hasPhoto ? '换照片' : '照片'}
         </Button>
       )}
 
-      {rid && <IconButton icon="history" label="版本历史" size="sm" onClick={onOpenHistory} />}
+      {rid && (
+        <IconButton
+          icon="history"
+          label="版本历史"
+          size="sm"
+          className="hidden sm:inline-flex"
+          onClick={onOpenHistory}
+        />
+      )}
 
       <Button
         variant={aiOpen ? 'accent' : 'ghost'}
         size="sm"
         icon="sparkles"
         aria-pressed={aiOpen}
+        className="hidden sm:inline-flex"
         onClick={onToggleAi}
       >
-        <span className="hidden sm:inline">AI</span>
+        <span className="hidden lg:inline">AI</span>
       </Button>
 
       <IconButton
         icon={dark ? 'sun' : 'moon'}
         label={dark ? '切换至浅色暖纸模式' : '切换至深色曜石模式'}
         size="sm"
+        className="hidden sm:inline-flex"
         onClick={toggleDark}
       />
 
       {!isAuthed && (
-        <Button variant="ghost" size="sm" icon="cloud" className="hidden lg:inline-flex" onClick={onLogin}>
+        <Button variant="ghost" size="sm" icon="cloud" className="hidden xl:inline-flex" onClick={onLogin}>
           登录同步
         </Button>
       )}
@@ -472,7 +523,7 @@ export default function EditorToolbar({
           size="sm"
           icon="cloud"
           loading={syncingOne}
-          className="hidden sm:inline-flex"
+          className="hidden xl:inline-flex"
           onClick={onSyncOne}
         >
           同步云端

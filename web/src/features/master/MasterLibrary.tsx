@@ -195,10 +195,14 @@ export default function MasterLibrary({
   }
 
   const saveEditItem = async (it: MasterItem, title: string, section: SectionKey) => {
-    await repo.updateItem(it.id, { title, section })
-    setItems(prev => prev.map(x => (x.id === it.id ? { ...x, title, section } : x)))
-    setSels(prev => prev.map(s => (s.itemId === it.id ? { ...s, title, section } : s)))
-    toast('已保存条目标题', 'success')
+    try {
+      await repo.updateItem(it.id, { title, section })
+      setItems(prev => prev.map(x => (x.id === it.id ? { ...x, title, section } : x)))
+      setSels(prev => prev.map(s => (s.itemId === it.id ? { ...s, title, section } : s)))
+      toast('已保存条目标题', 'success')
+    } catch (e: unknown) {
+      toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const removeItem = async (it: MasterItem) => {
@@ -207,42 +211,58 @@ export default function MasterLibrary({
       danger: true,
     })
     if (!ok) return
-    await repo.deleteItem(it.id)
-    setItems(prev => prev.filter(x => x.id !== it.id))
-    if (sels.some(s => s.itemId === it.id)) emit(sels.filter(s => s.itemId !== it.id))
-    toast('已删除条目')
+    try {
+      await repo.deleteItem(it.id)
+      setItems(prev => prev.filter(x => x.id !== it.id))
+      if (sels.some(s => s.itemId === it.id)) emit(sels.filter(s => s.itemId !== it.id))
+      toast('已删除条目')
+    } catch (e: unknown) {
+      toast(`删除失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const addVariantToItem = async (itemId: string, label: string, contentMd: string) => {
-    const v = await repo.createVariant(itemId, { label, contentMd })
-    setVariants(prev => ({ ...prev, [itemId]: [...(prev[itemId] ?? []), v] }))
-    toast('已添加写法版本', 'success')
+    try {
+      const v = await repo.createVariant(itemId, { label, contentMd })
+      setVariants(prev => ({ ...prev, [itemId]: [...(prev[itemId] ?? []), v] }))
+      toast('已添加写法版本', 'success')
+    } catch (e: unknown) {
+      toast(`添加版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
   }
 
   const saveVariant = async (itemId: string, v: ItemVariant, nextLabel: string, nextMd: string) => {
-    await repo.updateVariant(v.id, { label: nextLabel, contentMd: nextMd })
-    setVariants(prev => ({
-      ...prev,
-      [itemId]: (prev[itemId] ?? []).map(x => (x.id === v.id ? { ...x, label: nextLabel, contentMd: nextMd } : x)),
-    }))
-    if (sels.some(s => s.itemId === itemId && s.variantId === v.id)) {
-      emit(sels.map(s => (s.itemId === itemId && s.variantId === v.id ? { ...s, contentMd: nextMd } : s)))
+    try {
+      await repo.updateVariant(v.id, { label: nextLabel, contentMd: nextMd })
+      setVariants(prev => ({
+        ...prev,
+        [itemId]: (prev[itemId] ?? []).map(x => (x.id === v.id ? { ...x, label: nextLabel, contentMd: nextMd } : x)),
+      }))
+      if (sels.some(s => s.itemId === itemId && s.variantId === v.id)) {
+        emit(sels.map(s => (s.itemId === itemId && s.variantId === v.id ? { ...s, contentMd: nextMd } : s)))
+      }
+    } catch (e: unknown) {
+      toast(`保存版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
   const removeVariant = async (itemId: string, variantId: string) => {
-    await repo.deleteVariant(variantId)
-    const remaining = (variants[itemId] ?? []).filter(x => x.id !== variantId)
-    setVariants(prev => ({ ...prev, [itemId]: remaining }))
-    if (sels.some(s => s.itemId === itemId && s.variantId === variantId)) {
-      const fallback = remaining[0]
-      emit(
-        sels.map(s =>
-          s.itemId === itemId && s.variantId === variantId
-            ? { ...s, variantId: fallback?.id ?? null, contentMd: fallback?.contentMd ?? '' }
-            : s,
-        ),
-      )
+    try {
+      await repo.deleteVariant(variantId)
+      const remaining = (variants[itemId] ?? []).filter(x => x.id !== variantId)
+      setVariants(prev => ({ ...prev, [itemId]: remaining }))
+      if (sels.some(s => s.itemId === itemId && s.variantId === variantId)) {
+        const fallback = remaining[0]
+        emit(
+          sels.map(s =>
+            s.itemId === itemId && s.variantId === variantId
+              ? { ...s, variantId: fallback?.id ?? null, contentMd: fallback?.contentMd ?? '' }
+              : s,
+          ),
+        )
+      }
+    } catch (e: unknown) {
+      toast(`删除版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
@@ -375,15 +395,19 @@ export default function MasterLibrary({
           disabled={!masterId || !newItem.title.trim()}
           onClick={async () => {
             if (!masterId || !newItem.title.trim()) return
-            const it = await repo.createItem(masterId, {
-              section: newItem.section,
-              title: newItem.title.trim(),
-            })
-            const v = await repo.createVariant(it.id, { label: '默认', contentMd: '- 核心职责与量化成果…' })
-            setItems(prev => [...prev, it])
-            setVariants(prev => ({ ...prev, [it.id]: [v] }))
-            setNewItem({ ...newItem, title: '' })
-            toast('已添加母库条目', 'success')
+            try {
+              const it = await repo.createItem(masterId, {
+                section: newItem.section,
+                title: newItem.title.trim(),
+              })
+              const v = await repo.createVariant(it.id, { label: '默认', contentMd: '- 核心职责与量化成果…' })
+              setItems(prev => [...prev, it])
+              setVariants(prev => ({ ...prev, [it.id]: [v] }))
+              setNewItem({ ...newItem, title: '' })
+              toast('已添加母库条目', 'success')
+            } catch (e: unknown) {
+              toast(`添加失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+            }
           }}
         >
           添加到母库

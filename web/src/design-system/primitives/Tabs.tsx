@@ -1,4 +1,5 @@
-// Tabs 分段与下划线标签切换原语（WAI-ARIA tablist + 方向键导航）
+// Tabs 分段与下划线标签切换原语（WAI-ARIA tablist + 方向键 roving-tabindex 焦点同步）
+import { useRef } from 'react'
 import { Icon, type IconName } from './Icon'
 
 export interface TabOption<T extends string> {
@@ -29,11 +30,15 @@ export function Tabs<T extends string>({
   className = '',
   fullWidth = false,
 }: TabsProps<T>) {
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([])
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
     e.preventDefault()
-    const nextIdx = e.key === 'ArrowRight' ? (idx + 1) % options.length : (idx - 1 + options.length) % options.length
+    const nextIdx =
+      e.key === 'ArrowRight' ? (idx + 1) % options.length : (idx - 1 + options.length) % options.length
     onChange(options[nextIdx].value)
+    btnRefs.current[nextIdx]?.focus()
   }
 
   if (variant === 'underline') {
@@ -48,6 +53,9 @@ export function Tabs<T extends string>({
           return (
             <button
               key={opt.value}
+              ref={el => {
+                btnRefs.current[idx] = el
+              }}
               type="button"
               role="tab"
               aria-selected={active}
@@ -88,6 +96,9 @@ export function Tabs<T extends string>({
         return (
           <button
             key={opt.value}
+            ref={el => {
+              btnRefs.current[idx] = el
+            }}
             type="button"
             role="tab"
             aria-selected={active}
@@ -104,9 +115,7 @@ export function Tabs<T extends string>({
           >
             {opt.icon && <Icon name={opt.icon} size={14} />}
             <span>{opt.label}</span>
-            {opt.badge !== undefined && (
-              <span className="text-[11px] text-[var(--ink-muted)]">{opt.badge}</span>
-            )}
+            {opt.badge !== undefined && <span className="text-[11px] text-[var(--ink-muted)]">{opt.badge}</span>}
           </button>
         )
       })}

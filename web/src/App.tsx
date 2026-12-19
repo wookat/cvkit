@@ -141,6 +141,9 @@ export default function App() {
             exampleId={route.exampleId}
             masterId={masterId}
             resumeId={route.resumeId}
+            onDraftCreated={newId => {
+              setLastEditor({ templateId: route.templateId, resumeId: newId })
+            }}
             onResumeIdChange={nextId => {
               setLastEditor({ templateId: route.templateId, resumeId: nextId })
               navigate({ page: 'editor', resumeId: nextId }, { replace: true })
@@ -200,13 +203,13 @@ export default function App() {
             cvkit
           </button>
 
-          {/* 移动端当前页名 */}
-          <span className="md:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
+          {/* 移动端与窄平板当前页名（<1024px 切紧凑顶栏 + 底部导航，避免 768-1023px 顶栏拥挤） */}
+          <span className="lg:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
             {PAGE_TITLE[route.page]}
           </span>
 
-          {/* 桌面端 4 核心 Tab + 发现下拉 + 管理员后台 */}
-          <nav aria-label="主导航" className="hidden md:flex items-center gap-1">
+          {/* 桌面端（>=1024px）4 核心 Tab + 发现下拉 + 管理员后台 */}
+          <nav aria-label="主导航" className="hidden lg:flex items-center gap-1">
             {CORE_TABS.map(tab => {
               const active = route.page === tab.key
               return (
@@ -443,8 +446,8 @@ export default function App() {
         </div>
       )}
 
-      {/* 主内容区（移动端底部预留 64px 避免被底部导航遮挡） */}
-      <main aria-label="主要内容" className="flex-1 pb-20 md:pb-8">
+      {/* 主内容区（<1024px 底部预留 64px 避免被底部导航遮挡） */}
+      <main aria-label="主要内容" className="flex-1 pb-20 lg:pb-8">
         <ErrorBoundary>
           <Suspense fallback={PAGE_FALLBACK}>
             {route.page === 'templates' ? (
@@ -493,10 +496,10 @@ export default function App() {
         </ErrorBoundary>
       </main>
 
-      {/* 移动端固定 56px 底部 4-Tab 导航栏（每项触控区 >= 48x48px，尊重安全区） */}
+      {/* 移动端/平板（<1024px）固定 56px 底部 4-Tab 导航栏（每项触控区 >= 48x48px，尊重安全区） */}
       <nav
         aria-label="移动端主导航"
-        className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 h-14">
           {CORE_TABS.map(tab => {

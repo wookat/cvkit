@@ -509,9 +509,13 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                             { title: '吊销令牌', danger: true },
                           )
                           if (!ok) return
-                          await api.deleteMcpToken(t.id)
-                          toast('令牌已吊销')
-                          loadTokens()
+                          try {
+                            await api.deleteMcpToken(t.id)
+                            toast('令牌已吊销')
+                            loadTokens()
+                          } catch (e: unknown) {
+                            toast(`吊销失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                          }
                         }}
                       >
                         吊销
