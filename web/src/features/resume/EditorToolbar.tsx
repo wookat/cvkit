@@ -1,25 +1,45 @@
-// 编辑器顶部工具栏：行内标题编辑、换肤、双模式、排版样式、控页、同步与导出
-import { useEffect, useState } from 'react'
-import catalog from '../templates/catalog.json'
+// 编辑器 52px 静谧单行顶栏：返回 + 行内标题 + 换模板 + 母库开关 + 源码/内容分段 + 排版 Popover + 历史/AI/主题 + 导出 Dropdown
+import { useRef } from 'react'
 import { isLocalId } from '../../core/localStore'
+import { useTheme } from '../../core/theme'
+import { Badge, Button, DropdownMenu, Icon, IconButton, Popover, Select, Tabs } from '../../design-system'
 import type { PageMetrics } from './PreviewPane'
 import type { PaperOptions, TemplateSeed } from './renderContract'
 
 const LINE_HEIGHTS = [1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.7, 1.8, 2.0]
-const ZOOMS = [0.5, 0.7, 0.85, 1, 1.25, 1.5]
-const CATALOG_ENTRIES = Object.entries(catalog as Record<string, any>)
+const CURATED_COLORS = [
+  { hex: '#1C1917', label: '曜石墨' },
+  { hex: '#1E40AF', label: '靛青蓝' },
+  { hex: '#0F766E', label: '松石青' },
+  { hex: '#065F46', label: '森黛绿' },
+  { hex: '#7C2D12', label: '胡桃棕' },
+  { hex: '#9F1239', label: '绛梅红' },
+  { hex: '#4338CA', label: '藏青紫' },
+  { hex: '#374151', label: '石板灰' },
+] as const
+
+const ZOOM_PRESETS = [
+  { value: 'auto', label: '自适应' },
+  { value: '0.7', label: '70%' },
+  { value: '0.85', label: '85%' },
+  { value: '1', label: '100%' },
+  { value: '1.25', label: '125%' },
+] as const
 
 export default function EditorToolbar({
   title,
   onTitleChange,
   onTitleCommit,
-  tplId,
-  onTemplateChange,
-  fontLabel,
+  tplName,
+  onOpenTemplateDrawer,
+  libOpen,
+  onToggleLib,
   mode,
   onModeChange,
   opts,
   onOptsChange,
+  autoFitZoom,
+  onAutoFitZoomChange,
   seed,
   colorInputVal,
   targetPages,
@@ -48,13 +68,16 @@ export default function EditorToolbar({
   title: string
   onTitleChange: (v: string) => void
   onTitleCommit: () => void
-  tplId: string
-  onTemplateChange: (next: string) => void
-  fontLabel?: string
+  tplName: string
+  onOpenTemplateDrawer: () => void
+  libOpen: boolean
+  onToggleLib: () => void
   mode: 'md' | 'rich'
   onModeChange: (m: 'md' | 'rich') => void
   opts: PaperOptions
   onOptsChange: (next: PaperOptions) => void
+  autoFitZoom: boolean
+  onAutoFitZoomChange: (v: boolean) => void
   seed?: TemplateSeed
   colorInputVal: string
   targetPages: number | null
@@ -74,144 +97,436 @@ export default function EditorToolbar({
   onLogin: () => void
   syncingOne: boolean
   onSyncOne: () => void
-  exporting: string
+  exporting: '' | 'pdf' | 'png'
   onPrintPdf: () => void
   onExportCloud: (kind: 'pdf' | 'png') => void
   onExportMd: () => void
   onBack: () => void
 }) {
-  const [fsDraft, setFsDraft] = useState(() => String(opts.fontSize ?? 14))
-  useEffect(() => {
-    setFsDraft(String(opts.fontSize ?? 14))
-  }, [opts.fontSize])
+  const { dark, toggleDark } = useTheme()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const curFontSize = opts.fontSize ?? 14
+  const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
+
+  const stepFont = (delta: number) => {
+    const next = Math.min(24, Math.max(8, Number((curFontSize + delta).toFixed(1))))
+    onOptsChange({ ...opts, fontSize: next })
+  }
 
   return (
-    <div className="border-b px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-2.5 flex-wrap bg-white">
-      <button onClick={onBack} className="text-sm text-neutral-500 hover:text-black cursor-pointer">← 返回</button>
+    <header className="h-[52px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 sm:px-4 flex items-center gap-1.5 sm:gap-2">
+      {/* 隐藏照片上传 input（选中后重置 value 保证可重复上传同名文件） */}
+      {hasAvatar && (
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={e => {
+            const f = e.target.files?.[0]
+            if (f) onUploadPhoto(f)
+            e.target.value = ''
+          }}
+        />
+      )}
+
+      {/* 左区：返回 + 行内标题 + 换模板 */}
+      <IconButton icon="arrow-left" label="返回上一页" size="sm" onClick={onBack} />
       <input
         aria-label="简历标题"
-        className="cv-input text-xs font-medium w-32 sm:w-40"
-        placeholder="简历标题"
+        placeholder="未命名简历"
         value={title}
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
-        onKeyDown={e => e.key === 'Enter' && (e.currentTarget.blur())}
+        onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+        className="h-8 w-28 sm:w-40 md:w-44 px-2.5 rounded-[var(--radius-md)] border border-transparent hover:border-[var(--border-default)] focus:border-[var(--accent-fg)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate focus:outline-none transition-colors"
       />
-      <select aria-label="换肤" className="cv-input max-w-[150px]" value={tplId} onChange={e => onTemplateChange(e.target.value)}>
-        {CATALOG_ENTRIES.map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
-      </select>
-      {fontLabel && <span className="text-xs text-neutral-400 hidden xl:inline">{fontLabel}</span>}
-      <div className="flex cv-card overflow-hidden text-xs p-0.5 gap-0.5">
-        <button className={mode === 'md' ? 'cv-nav cv-nav-on px-2 py-0.5' : 'cv-nav px-2 py-0.5'} onClick={() => onModeChange('md')}>md</button>
-        <button className={mode === 'rich' ? 'cv-nav cv-nav-on px-2 py-0.5' : 'cv-nav px-2 py-0.5'} onClick={() => onModeChange('rich')}>内容模式</button>
-      </div>
-      <label className="text-xs text-neutral-500">字号
-        <input
-          type="number"
-          min={8}
-          max={24}
-          step={0.5}
-          className="cv-input w-14 ml-1"
-          value={fsDraft}
-          onChange={e => {
-            const raw = e.target.value
-            setFsDraft(raw)
-            const n = Number(raw)
-            if (raw.trim() !== '' && Number.isFinite(n) && n >= 8 && n <= 24) {
-              onOptsChange({ ...opts, fontSize: n })
-            }
-          }}
-          onBlur={() => setFsDraft(String(opts.fontSize ?? 14))}
+      <Button
+        variant="secondary"
+        size="sm"
+        icon="layout-grid"
+        className="hidden sm:inline-flex max-w-[144px]"
+        onClick={onOpenTemplateDrawer}
+      >
+        <span className="truncate">{tplName}</span>
+      </Button>
+
+      {/* 中区（桌面）：母库折叠开关 + 源码/内容切换 + 排版 Popover */}
+      <div className="hidden md:flex items-center gap-1.5 pl-1 border-l border-[var(--border-default)]">
+        <Button
+          variant={libOpen ? 'accent' : 'ghost'}
+          size="sm"
+          icon="sidebar"
+          aria-pressed={libOpen}
+          onClick={onToggleLib}
+        >
+          母库
+        </Button>
+
+        <Tabs
+          size="sm"
+          ariaLabel="编辑模式"
+          value={mode}
+          onChange={onModeChange}
+          options={[
+            { value: 'md', label: '源码' },
+            { value: 'rich', label: '内容模式' },
+          ]}
         />
-      </label>
-      <label className="text-xs text-neutral-500">行距
-        <select
-          aria-label="行距"
-          className="cv-input ml-1"
-          value={opts.lineHeight ?? ''}
-          onChange={e => onOptsChange({ ...opts, lineHeight: e.target.value ? +e.target.value : undefined })}
-        >
-          <option value="">默认（{seed?.lineHeight ?? 25}px）</option>
-          {LINE_HEIGHTS.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-      </label>
-      <label className="text-xs text-neutral-500">主题色
-        <input type="color" className="w-7 h-6 ml-1 align-middle" value={colorInputVal} onChange={e => onOptsChange({ ...opts, color: e.target.value })} />
-      </label>
-      <label className="text-xs text-neutral-500">目标页数
-        <select
-          aria-label="目标页数"
-          className="cv-input ml-1"
-          value={targetPages ?? ''}
-          onChange={e => onTargetPagesChange(e.target.value ? Number(e.target.value) : null)}
-        >
-          <option value="">自适应</option>
-          <option value="1">1 页</option>
-          <option value="2">2 页</option>
-          <option value="3">3 页</option>
-        </select>
-      </label>
-      {targetPages && pageMetrics && !pageMetrics.fits && (
-        <button
-          className="cv-btn cv-btn-ghost text-xs text-amber-700 border-amber-300"
-          disabled={fitting}
-          onClick={onAutoFit}
-        >
-          {fitting ? '适配中…' : `一键适配 ${targetPages} 页`}
-        </button>
-      )}
-      <label className="text-xs text-neutral-500">缩放
-        <select aria-label="缩放" className="cv-input ml-1" value={opts.zoom ?? 1} onChange={e => onOptsChange({ ...opts, zoom: +e.target.value })}>
-          {ZOOMS.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-      </label>
-      <label className="text-xs text-neutral-500">字体
-        <select aria-label="字体" className="cv-input ml-1" value={opts.fontFamily || ''} onChange={e => onOptsChange({ ...opts, fontFamily: e.target.value || undefined })}>
-          <option value="">模板默认</option>
-          <option value="'Noto Sans SC', sans-serif">黑体</option>
-          <option value="'Noto Serif SC', serif">宋体</option>
-          <option value="'LXGW WenKai', 'Kaiti SC', serif">楷体</option>
-          <option value="Arial, 'Helvetica Neue', sans-serif">英文无衬线</option>
-          <option value="Georgia, 'Times New Roman', serif">英文衬线</option>
-        </select>
-      </label>
-      {hasAvatar && (
-        <label className="cv-btn cv-btn-ghost text-xs cursor-pointer">
-          {hasPhoto ? '更换照片' : '上传照片'}
-          <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && onUploadPhoto(e.target.files[0])} />
-        </label>
-      )}
-      {rid && (
-        <button className="cv-btn cv-btn-ghost text-xs" onClick={onOpenHistory}>历史</button>
-      )}
-      <button className={`cv-btn cv-btn-ghost text-xs ${aiOpen ? 'cv-nav-on' : ''}`} onClick={onToggleAi}>AI</button>
+      </div>
+
+      {/* 排版 Popover（桌面与移动端均可用） */}
+      <Popover
+        align="right"
+        panelClassName="w-[310px] sm:w-[336px] p-4 space-y-4"
+        trigger={({ open, toggle }) => (
+          <Button
+            variant={needsFit ? 'accent' : open ? 'secondary' : 'ghost'}
+            size="sm"
+            icon="sliders"
+            iconRight="chevron-down"
+            aria-expanded={open}
+            onClick={toggle}
+          >
+            <span>排版</span>
+            {needsFit && <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-warning-fg)]" />}
+          </Button>
+        )}
+      >
+        {close => (
+          <div className="space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-[var(--ink-primary)] text-[13px]">排版与页数设置</span>
+              <button
+                type="button"
+                className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                onClick={() => {
+                  onOptsChange({ zoom: opts.zoom, color: '' })
+                  onTargetPagesChange(null)
+                  onAutoFitZoomChange(true)
+                }}
+              >
+                恢复默认
+              </button>
+            </div>
+
+            {/* 移动端快捷：换模板 & 传照片 */}
+            <div className="flex sm:hidden gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="layout-grid"
+                className="flex-1"
+                onClick={() => {
+                  close()
+                  onOpenTemplateDrawer()
+                }}
+              >
+                换模板
+              </Button>
+              {hasAvatar && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="image"
+                  className="flex-1"
+                  onClick={() => {
+                    close()
+                    fileRef.current?.click()
+                  }}
+                >
+                  {hasPhoto ? '换照片' : '传照片'}
+                </Button>
+              )}
+            </div>
+
+            {/* 字号步进器 + 行距 */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <span className="text-[11px] font-medium text-[var(--ink-secondary)]">正文字号</span>
+                <div className="flex items-center rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-canvas)] overflow-hidden">
+                  <button
+                    type="button"
+                    aria-label="减小字号"
+                    onClick={() => stepFont(-0.5)}
+                    className="h-8 w-8 flex items-center justify-center hover:bg-[var(--surface-hover)] cursor-pointer"
+                  >
+                    <Icon name="minus" size={13} />
+                  </button>
+                  <span className="flex-1 text-center font-atelier-mono text-xs font-medium">
+                    {curFontSize}px
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="增大字号"
+                    onClick={() => stepFont(0.5)}
+                    className="h-8 w-8 flex items-center justify-center hover:bg-[var(--surface-hover)] cursor-pointer"
+                  >
+                    <Icon name="plus" size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <Select
+                label="行距"
+                value={opts.lineHeight ?? ''}
+                onChange={e =>
+                  onOptsChange({ ...opts, lineHeight: e.target.value ? Number(e.target.value) : undefined })
+                }
+              >
+                <option value="">默认 ({seed?.lineHeight ?? 25}px)</option>
+                {LINE_HEIGHTS.map(v => (
+                  <option key={v} value={v}>
+                    {v} 倍
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            {/* 字体 */}
+            <Select
+              label="正文字体"
+              value={opts.fontFamily || ''}
+              onChange={e => onOptsChange({ ...opts, fontFamily: e.target.value || undefined })}
+            >
+              <option value="">模板默认</option>
+              <option value="'Noto Sans SC', sans-serif">思源黑体（现代无衬线）</option>
+              <option value="'Noto Serif SC', serif">思源宋体（人文衬线）</option>
+              <option value="'LXGW WenKai', 'Kaiti SC', serif">楷体（手写温润）</option>
+              <option value="Arial, 'Helvetica Neue', sans-serif">英文无衬线</option>
+              <option value="Georgia, 'Times New Roman', serif">英文衬线</option>
+            </Select>
+
+            {/* 精选 8 色 + 自定义取色器 */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-medium text-[var(--ink-secondary)]">主题色</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {CURATED_COLORS.map(c => {
+                  const active = colorInputVal.toLowerCase() === c.hex.toLowerCase()
+                  return (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      aria-label={`选择主题色 ${c.label}`}
+                      title={c.label}
+                      onClick={() => onOptsChange({ ...opts, color: c.hex })}
+                      className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform ${
+                        active ? 'scale-110 border-[var(--accent-fg)]' : 'border-transparent hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                    />
+                  )
+                })}
+                <label
+                  title="自定义主题色"
+                  className="inline-flex items-center gap-1 px-2 h-6 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[11px] text-[var(--ink-secondary)] cursor-pointer"
+                >
+                  <span>自选</span>
+                  <input
+                    type="color"
+                    aria-label="自定义主题色"
+                    className="w-4 h-4 border-0 p-0 bg-transparent cursor-pointer"
+                    value={colorInputVal}
+                    onChange={e => onOptsChange({ ...opts, color: e.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* 目标页数 + 一键适配 */}
+            <div className="space-y-1.5 pt-2 border-t border-[var(--border-default)]">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-[var(--ink-secondary)]">目标页数控制</span>
+                {targetPages && pageMetrics && (
+                  <Badge tone={pageMetrics.fits ? 'success' : 'warning'}>
+                    {pageMetrics.fits ? '已贴合' : `超出 ${pageMetrics.overflowPx}px`}
+                  </Badge>
+                )}
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {([null, 1, 2, 3] as const).map(n => {
+                  const active = targetPages === n
+                  return (
+                    <button
+                      key={String(n)}
+                      type="button"
+                      onClick={() => onTargetPagesChange(n)}
+                      className={`h-8 rounded-[var(--radius-md)] border text-xs font-medium cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
+                          : 'bg-[var(--surface-canvas)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      {n === null ? '自适应' : `${n} 页`}
+                    </button>
+                  )
+                })}
+              </div>
+              {needsFit && (
+                <Button
+                  variant="accent"
+                  size="sm"
+                  icon="wand"
+                  loading={fitting}
+                  className="w-full mt-1"
+                  onClick={() => {
+                    close()
+                    onAutoFit()
+                  }}
+                >
+                  一键自动适配 {targetPages} 页
+                </Button>
+              )}
+            </div>
+
+            {/* 预览缩放 */}
+            <div className="space-y-1.5 pt-2 border-t border-[var(--border-default)]">
+              <span className="text-[11px] font-medium text-[var(--ink-secondary)]">预览缩放</span>
+              <div className="grid grid-cols-5 gap-1">
+                {ZOOM_PRESETS.map(z => {
+                  const active = z.value === 'auto' ? autoFitZoom : !autoFitZoom && String(opts.zoom ?? 1) === z.value
+                  return (
+                    <button
+                      key={z.value}
+                      type="button"
+                      onClick={() => {
+                        if (z.value === 'auto') {
+                          onAutoFitZoomChange(true)
+                        } else {
+                          onAutoFitZoomChange(false)
+                          onOptsChange({ ...opts, zoom: Number(z.value) })
+                        }
+                      }}
+                      className={`h-7 rounded-[var(--radius-sm)] border text-[11px] font-medium cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
+                          : 'bg-[var(--surface-canvas)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      {z.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </Popover>
 
       <div className="flex-1" />
 
-      {saveErr && <span className="text-xs text-red-500" role="alert">{saveErr}</span>}
-      {!saveErr && rid && (
-        <span className="text-[11px] text-neutral-400" title="按 Ctrl/Cmd + S 立即保存">
+      {/* 右区：静默保存态 + 照片 + 历史 + AI + 明暗切换 + 同步 + 主导出 Dropdown */}
+      {saveErr ? (
+        <Badge tone="danger" className="hidden lg:inline-flex max-w-[180px] truncate" title={saveErr}>
+          {saveErr}
+        </Badge>
+      ) : rid ? (
+        <span
+          className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--ink-muted)] mr-1"
+          title="按 Ctrl/Cmd + S 立即保存"
+        >
+          <Icon name="check" size={12} />
           {isLocalId(rid) ? '本地自动保存' : '云端已保存'}
         </span>
+      ) : null}
+
+      {hasAvatar && (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="image"
+          className="hidden sm:inline-flex"
+          onClick={() => fileRef.current?.click()}
+        >
+          {hasPhoto ? '换照片' : '照片'}
+        </Button>
       )}
+
+      {rid && <IconButton icon="history" label="版本历史" size="sm" onClick={onOpenHistory} />}
+
+      <Button
+        variant={aiOpen ? 'accent' : 'ghost'}
+        size="sm"
+        icon="sparkles"
+        aria-pressed={aiOpen}
+        onClick={onToggleAi}
+      >
+        <span className="hidden sm:inline">AI</span>
+      </Button>
+
+      <IconButton
+        icon={dark ? 'sun' : 'moon'}
+        label={dark ? '切换至浅色暖纸模式' : '切换至深色曜石模式'}
+        size="sm"
+        onClick={toggleDark}
+      />
+
       {!isAuthed && (
-        <button className="cv-btn cv-btn-ghost text-xs text-[var(--cv-brand)]" onClick={onLogin}>
-          登录同步云端
-        </button>
+        <Button variant="ghost" size="sm" icon="cloud" className="hidden lg:inline-flex" onClick={onLogin}>
+          登录同步
+        </Button>
       )}
       {isAuthed && rid && isLocalId(rid) && (
-        <button className="cv-btn cv-btn-primary text-xs" disabled={syncingOne} onClick={onSyncOne}>
-          {syncingOne ? '同步中…' : '同步此简历到云端'}
-        </button>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="cloud"
+          loading={syncingOne}
+          className="hidden sm:inline-flex"
+          onClick={onSyncOne}
+        >
+          同步云端
+        </Button>
       )}
-      <button className="cv-btn cv-btn-primary text-xs" onClick={onPrintPdf}>打印 / PDF</button>
-      <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting} onClick={() => onExportCloud('pdf')}>
-        {exporting === 'pdf' ? '渲染中…' : '云端 PDF'}
-      </button>
-      <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting} onClick={() => onExportCloud('png')}>
-        {exporting === 'png' ? '渲染中…' : '导出 PNG'}
-      </button>
-      <button className="cv-btn cv-btn-ghost text-xs" onClick={onExportMd}>导出 .md</button>
-    </div>
+
+      <DropdownMenu
+        align="right"
+        widthClass="min-w-[200px]"
+        trigger={({ open, toggle }) => (
+          <Button
+            variant="primary"
+            size="sm"
+            icon="download"
+            iconRight="chevron-down"
+            loading={Boolean(exporting)}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            onClick={toggle}
+          >
+            {exporting ? '渲染中' : '导出'}
+          </Button>
+        )}
+        items={[
+          {
+            id: 'print-pdf',
+            label: '打印 / 导出 PDF',
+            hint: '推荐',
+            icon: 'printer',
+            onSelect: onPrintPdf,
+          },
+          {
+            id: 'cloud-pdf',
+            label: '云端高清 PDF',
+            icon: 'download',
+            disabled: Boolean(exporting),
+            onSelect: () => onExportCloud('pdf'),
+          },
+          {
+            id: 'cloud-png',
+            label: '导出高清 PNG',
+            icon: 'image',
+            disabled: Boolean(exporting),
+            onSelect: () => onExportCloud('png'),
+          },
+          {
+            id: 'md',
+            label: '下载 Markdown (.md)',
+            icon: 'file-text',
+            dividerBefore: true,
+            onSelect: onExportMd,
+          },
+        ]}
+      />
+    </header>
   )
 }

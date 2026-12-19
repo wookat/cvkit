@@ -1,9 +1,24 @@
-// 编辑器 AI 面板：生成/润色/校对/评分/按评分修复/补缺/翻译（修复评分结果显示 Bug + 访客引导登录）
+// 编辑器 AI 助手面板：Warm Paper Atelier 令牌 + 评分后一键修复 + 访客引导登录
 import { useState } from 'react'
-import { api } from '../../core/api/client'
+import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { Alert, Badge, Button, Icon, IconButton, Input } from '../../design-system'
 
-export default function AiPanel({ md, onApply, onClose }: {
+const ACTIONS = [
+  ['gen', '生成'],
+  ['perf', '润色'],
+  ['proof', '校对'],
+  ['score', '评分'],
+  ['fix', '按评分修复'],
+  ['fill', '补缺'],
+  ['translate', '翻译'],
+] as const
+
+export default function AiPanel({
+  md,
+  onApply,
+  onClose,
+}: {
   md: string
   onApply: (md: string, mode: 'replace' | 'append') => void
   onClose: () => void
@@ -16,103 +31,137 @@ export default function AiPanel({ md, onApply, onClose }: {
   const [err, setErr] = useState('')
   const [lastAction, setLastAction] = useState('')
 
-  const run = async (a: string) => {
-    setBusy(a); setErr('')
-    if (a !== 'fix') setOut('')
+  const run = async (action: string) => {
+    setBusy(action)
+    setErr('')
+    if (action !== 'fix') setOut('')
     try {
-      const arg = a === 'edit' ? cmd : (a === 'fix' ? (lastAction === 'score' && out ? out.slice(0, 2000) : jd) : jd)
-      const res = await api.ai(a, md, arg)
+      const arg =
+        action === 'edit'
+          ? cmd
+          : action === 'fix'
+            ? lastAction === 'score' && out
+              ? out.slice(0, 2000)
+              : jd
+            : jd
+      const res = await api.ai(action, md, arg)
       setOut(res.text)
-      setLastAction(a)
-      refreshMe()
-    } catch (e: any) {
-      setErr(
-        e?.code === 'llm_not_configured'
-          ? '站点暂未配置 AI 密钥（LLM_API_KEY），请联系管理员在 Cloudflare Pages Secrets 中配置后重试。'
-          : '失败：' + String(e?.message || e).slice(0, 120),
-      )
+      setLastAction(action)
+      void refreshMe()
+    } catch (e: unknown) {
+      if (e instanceof ApiError && e.code === 'llm_not_configured') {
+        setErr('站点暂未配置 AI 密钥（LLM_API_KEY），请联系管理员在 Cloudflare Pages Secrets 中配置。')
+      } else {
+        const msg = e instanceof Error ? e.message : String(e)
+        setErr(`请求失败：${msg.slice(0, 120)}`)
+      }
+    } finally {
+      setBusy('')
     }
-    setBusy('')
   }
 
   return (
-    <div className="fixed right-4 bottom-4 w-96 max-w-[92vw] border rounded-xl shadow-lg p-3.5 bg-white text-sm space-y-2.5 z-50">
+    <aside
+      aria-label="AI 助手"
+      style={{ animation: 'atelierPopIn var(--dur-base) var(--ease-out)' }}
+      className="fixed right-3 sm:right-5 bottom-3 sm:bottom-5 w-[min(400px,94vw)] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] p-4 space-y-3 z-[var(--z-popover)]"
+    >
       <div className="flex items-center gap-2">
-        <b>AI 助手</b>
+        <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
+        <h3 className="text-sm font-semibold">AI 简历助手</h3>
         {isAuthed && me && (
-          <span className="text-[11px] cv-sub">
+          <Badge tone={me.isPro ? 'accent' : 'neutral'}>
             {me.isPro ? 'Pro 无限次' : `剩余 ${me.aiCredits} 次`}
-          </span>
+          </Badge>
         )}
-        <button className="text-xs text-neutral-400 ml-auto cursor-pointer" onClick={onClose}>收起</button>
+        <IconButton icon="x" label="收起 AI 助手" size="sm" className="ml-auto" onClick={onClose} />
       </div>
 
       {!isAuthed ? (
-        <div className="space-y-2.5 py-2 text-xs cv-sub">
-          <p>登录 Zalize 账号即可使用 AI 润色、简历评分、按评分修复、补缺与翻译（新用户赠送 10 次免费额度，每日签到再领 +3 次）。</p>
-          <button className="cv-btn cv-btn-primary w-full justify-center" onClick={() => login()}>
-            登录 Zalize 账号使用 AI →
-          </button>
+        <div className="space-y-3 py-1">
+          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+            登录 Zalize 账号即可使用 AI 润色、简历评分、按评分一键修复、补缺与翻译（新用户立享 10 次免费额度，每日签到再领 +3 次）。
+          </p>
+          <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={() => login()}>
+            登录 Zalize 账号使用 AI
+          </Button>
         </div>
       ) : (
         <>
-          <input
-            className="w-full border rounded px-2 py-1 text-xs"
+          <Input
+            aria-label="目标岗位 JD 或翻译目标语言"
             placeholder="目标岗位 JD（生成 / 翻译语言可选）"
             value={jd}
             onChange={e => setJd(e.target.value)}
           />
           <div className="flex gap-2">
-            <input
-              className="flex-1 border rounded px-2 py-1 text-xs"
-              placeholder="说句话就改：如「项目改成突出高并发」"
+            <Input
+              aria-label="一句话改稿指令"
+              wrapperClassName="flex-1"
+              placeholder="说句话就改：如「项目突出高并发指标」"
               value={cmd}
               onChange={e => setCmd(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && cmd.trim() && !busy) void run('edit')
+              }}
             />
-            <button
-              className="bg-green-600 text-white rounded px-2.5 py-1 text-xs cursor-pointer disabled:opacity-50"
-              disabled={!!busy || !cmd.trim()}
-              onClick={() => run('edit')}
+            <Button
+              variant="primary"
+              size="md"
+              loading={busy === 'edit'}
+              disabled={Boolean(busy) || !cmd.trim()}
+              onClick={() => void run('edit')}
             >
-              {busy === 'edit' ? '…' : '改稿'}
-            </button>
+              改稿
+            </Button>
           </div>
           <div className="flex gap-1.5 flex-wrap">
-            {[['gen', '生成'], ['perf', '润色'], ['proof', '校对'], ['score', '评分'], ['fix', '按评分修复'], ['fill', '补缺'], ['translate', '翻译']].map(([a, l]) => (
-              <button
-                key={a}
-                className="border rounded px-2 py-1 text-xs hover:bg-neutral-50 cursor-pointer disabled:opacity-50"
-                disabled={!!busy}
-                onClick={() => run(a)}
+            {ACTIONS.map(([act, label]) => (
+              <Button
+                key={act}
+                variant="secondary"
+                size="sm"
+                loading={busy === act}
+                disabled={Boolean(busy)}
+                onClick={() => void run(act)}
               >
-                {busy === a ? '…' : l}
-              </button>
+                {label}
+              </Button>
             ))}
           </div>
-          {err && <div className="text-xs text-red-500">{err}</div>}
+
+          {err && <Alert tone="danger">{err}</Alert>}
+
           {out && (
-            <>
-              <pre className="whitespace-pre-wrap border rounded p-2 text-xs max-h-52 overflow-auto bg-neutral-50">{out}</pre>
+            <div className="space-y-2.5">
+              <pre className="whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 text-xs leading-relaxed max-h-52 overflow-auto font-atelier-mono text-[var(--ink-primary)]">
+                {out}
+              </pre>
               {lastAction === 'score' ? (
-                <div className="flex gap-2">
-                  <button
-                    className="bg-blue-600 text-white rounded px-3 py-1 text-xs cursor-pointer disabled:opacity-50"
-                    disabled={!!busy}
-                    onClick={() => run('fix')}
-                  >
-                    {busy === 'fix' ? '修复中…' : '按此评分一键修复'}
-                  </button>
-                </div>
+                <Button
+                  variant="accent"
+                  size="sm"
+                  icon="wand"
+                  loading={busy === 'fix'}
+                  disabled={Boolean(busy)}
+                  onClick={() => void run('fix')}
+                >
+                  按此评分一键修复
+                </Button>
               ) : (
-                <div className="flex gap-2">
-                  <button className="bg-black text-white rounded px-2.5 py-1 text-xs cursor-pointer" onClick={() => onApply(out, 'replace')}>替换全文</button>
-                  <button className="border rounded px-2.5 py-1 text-xs cursor-pointer" onClick={() => onApply(out, 'append')}>追加到末尾</button>
+                <div className="flex items-center gap-2">
+                  <Button variant="primary" size="sm" onClick={() => onApply(out, 'replace')}>
+                    替换全文
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => onApply(out, 'append')}>
+                    追加到末尾
+                  </Button>
                 </div>
               )}
-            </>
+            </div>
           )}
         </>
       )}
-    </div>
+    </aside>
   )
 }

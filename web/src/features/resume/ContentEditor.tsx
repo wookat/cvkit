@@ -1,30 +1,34 @@
-// 内容模式编辑器：Milkdown(ProseMirror) 所见即所得视图
-// 回写不用引擎整文序列化——基准块按 remark mdast 顶层子节点切源（与 PM children 1:1 对齐），
-// 逐节点序列化与源块比对，未变化块原样回写，守住 surgical 不变量
+// 内容模式编辑器：Milkdown(ProseMirror) 所见即所得视图 + 96px 头像上限 + ::: 低干扰保护 + 轻量微工具栏
 import { useEffect, useRef } from 'react'
-import { Editor, rootCtx, defaultValueCtx, serializerCtx } from '@milkdown/kit/core'
-import { commonmark } from '@milkdown/kit/preset/commonmark'
-import { gfm } from '@milkdown/kit/preset/gfm'
-import { history } from '@milkdown/kit/plugin/history'
+import { type CmdKey, commandsCtx, defaultValueCtx, Editor, rootCtx, serializerCtx } from '@milkdown/kit/core'
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener'
+import { history } from '@milkdown/kit/plugin/history'
+import {
+  commonmark,
+  toggleEmphasisCommand,
+  toggleStrongCommand,
+  wrapInBulletListCommand,
+  wrapInHeadingCommand,
+} from '@milkdown/kit/preset/commonmark'
+import { gfm } from '@milkdown/kit/preset/gfm'
 import type { Node as PMNode } from '@milkdown/kit/prose/model'
 import '@milkdown/kit/prose/view/style/prosemirror.css'
 import { splitBlocks } from '../../core/serial/blocks'
 import { normalizeMd } from '../../core/serial/normalize'
+import { Button } from '../../design-system'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-// ::: 指令行的原子壳：入编辑器前包成 ```cvdir 围栏（PM 里是独立 code 节点，不能被段落吞并），
-// 序列化后剥回 ::: 行。根治「打字污染指令行/指令被并进相邻段落」。
+// ::: 指令行的原子壳：入编辑器前包成 ```cvdir 围栏，序列化后剥回 ::: 行
 const CV_DIR = 'cvdir'
 const wrapDirectives = (md: string) =>
-  md.split('\n').map(l => (/^\s*:::/.test(l) ? `\n\`\`\`${CV_DIR}\n${l.trim()}\n\`\`\`\n` : l)).join('\n')
+  md
+    .split('\n')
+    .map(l => (/^\s*:::/.test(l) ? `\n\`\`\`${CV_DIR}\n${l.trim()}\n\`\`\`\n` : l))
+    .join('\n')
 const unwrapDirectives = (ser: string) =>
   ser.replace(/^```cvdir\n([\s\S]*?)\n```$/gm, (_m, body: string) => body.trim())
 
-// 外科回写：PM doc → 逐节点序列化 → normalizeMd → 按 ::: 切块与源块顺序比对
-// 内容相等的块回写源原文（surgical 不变量）；不等的（真编辑过）保留序列化结果。
-// 不依赖索引对齐——插入/删除/合并节点都不会漂。
 function writeback(source: string, serializeAll: () => string): string {
   const ser = normalizeMd(unwrapDirectives(serializeAll()))
   const serBlocks = splitBlocks(ser)
@@ -32,13 +36,23 @@ function writeback(source: string, serializeAll: () => string): string {
   const out: string[] = []
   let si = 0
   for (const sb of serBlocks) {
-    if (sb.kind === 'directive') { out.push(sb.source); continue }
+    if (sb.kind === 'directive') {
+      out.push(sb.source)
+      continue
+    }
     let hit = -1
     for (let j = si; j < srcBlocks.length; j++) {
-      if (srcBlocks[j].kind === 'chunk' && norm(normalizeMd(srcBlocks[j].source)) === norm(sb.source)) { hit = j; break }
+      if (srcBlocks[j].kind === 'chunk' && norm(normalizeMd(srcBlocks[j].source)) === norm(sb.source)) {
+        hit = j
+        break
+      }
     }
-    if (hit >= 0) { out.push(srcBlocks[hit].source); si = hit + 1 }
-    else out.push(sb.source)
+    if (hit >= 0) {
+      out.push(srcBlocks[hit].source)
+      si = hit + 1
+    } else {
+      out.push(sb.source)
+    }
   }
   return out.join('\n')
 }
@@ -50,7 +64,7 @@ export default function ContentEditor({ md, onMd }: { md: string; onMd: (md: str
   const editorRef = useRef<Editor | null>(null)
 
   useEffect(() => {
-    if (md === lastOut.current) return // 自己写出的 md 回流，不重建
+    if (md === lastOut.current) return
     sourceRef.current = md
     let destroyed = false
     Editor.make()
@@ -60,21 +74,82 @@ export default function ContentEditor({ md, onMd }: { md: string; onMd: (md: str
         ctx.get(listenerCtx).updated((ctx2, doc) => {
           if (destroyed) return
           const schema = doc.type.schema
-          const ser = (n: PMNode) =>
-            ctx2.get(serializerCtx)(schema.topNodeType.create(null, [n]))
+          const ser = (n: PMNode) => ctx2.get(serializerCtx)(schema.topNodeType.create(null, [n]))
           const out = writeback(sourceRef.current, () => doc.children.map(ser).join('\n\n'))
-          // 本轮输出成为下一轮的比对基准
           sourceRef.current = out
           lastOut.current = out
           onMd(out)
         })
       })
-      .use(commonmark).use(gfm).use(history).use(listener)
+      .use(commonmark)
+      .use(gfm)
+      .use(history)
+      .use(listener)
       .create()
-      .then(ed => { if (destroyed) ed.destroy(); else editorRef.current = ed })
-    return () => { destroyed = true; editorRef.current?.destroy(); editorRef.current = null }
+      .then(ed => {
+        if (destroyed) ed.destroy()
+        else editorRef.current = ed
+      })
+    return () => {
+      destroyed = true
+      editorRef.current?.destroy()
+      editorRef.current = null
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [md])
 
-  return <div ref={host} className="content-editor h-full overflow-auto p-3 text-sm [&_.ProseMirror]:outline-none" />
+  const runCmd = <T,>(key: CmdKey<T>, payload?: T) => {
+    editorRef.current?.action(ctx => {
+      ctx.get(commandsCtx).call(key, payload)
+    })
+  }
+
+  return (
+    <div className="h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
+      {/* 轻量富文本微工具栏 + ::: 指令保护提示 */}
+      <div className="flex items-center gap-1 px-3 py-1.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 shrink-0 flex-wrap">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 font-bold"
+          onClick={() => runCmd(toggleStrongCommand.key)}
+        >
+          B
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 italic"
+          onClick={() => runCmd(toggleEmphasisCommand.key)}
+        >
+          I
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2"
+          onClick={() => runCmd(wrapInHeadingCommand.key, 2)}
+        >
+          H2
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2"
+          onClick={() => runCmd(wrapInBulletListCommand.key)}
+        >
+          列表
+        </Button>
+        <span className="ml-auto text-[11px] text-[var(--ink-muted)] truncate">
+          虚线框 ::: 为排版指令，请保留勿删
+        </span>
+      </div>
+
+      {/* 所见即所得画布：严格限制头像 96x96、弱化 ::: 指令块、适配亮/暗双主题 */}
+      <div
+        ref={host}
+        className="content-editor flex-1 min-h-0 overflow-auto p-4 text-[13px] leading-relaxed [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:pt-2 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h3]:text-[13px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_img]:max-w-[96px] [&_img]:max-h-[96px] [&_img]:object-cover [&_img]:rounded-[var(--radius-md)] [&_img]:border [&_img]:border-[var(--border-default)] [&_pre]:bg-[var(--surface-subtle)] [&_pre]:text-[var(--ink-muted)] [&_pre]:text-[11px] [&_pre]:font-mono [&_pre]:py-1 [&_pre]:px-2.5 [&_pre]:rounded-[var(--radius-sm)] [&_pre]:border [&_pre]:border-dashed [&_pre]:border-[var(--border-default)] [&_pre]:my-1"
+      />
+    </div>
+  )
 }
