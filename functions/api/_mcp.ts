@@ -9,7 +9,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, asc, inArray } from 'drizzle-orm'
 import { tokenUser, bearerToken } from '../_auth'
 import * as s from '../schema'
-import { composeResumeMd, SECTION_TITLE } from '../_compose'
+import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
 import { renderPaper, templateSeed } from '../_paper'
 import { renderWithMetrics, type RenderOutput } from './_export'
 
@@ -229,9 +229,7 @@ async function renderKind(c: any, md: string, templateId: string, kind: 'pdf' | 
   return renderWithMetrics(c, html, skin, kind, false, true, targetPages)
 }
 
-export function skinHref(templateId: string) {
-  return `/css/style_${templateId.replace(/^cv-/, '')}.css`
-}
+export { skinHref }
 
 function b64(buf: Uint8Array): string {
   let s = ''

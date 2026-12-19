@@ -9,7 +9,7 @@ import { renderSelfContained, measurePaper } from './_export'
 import * as s from '../schema'
 import exportRoute from './_export'
 import mcpRoute from './_mcp'
-import { composeResumeMd } from '../_compose'
+import { composeResumeMd } from '../../shared/compose'
 import { extractText as extractPdfText } from 'unpdf'
 import mammoth from 'mammoth'
 
