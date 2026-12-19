@@ -152,9 +152,28 @@ function makeEnv(opts: {
           let hit = tables.job_progress
           if (/WHERE id\s*=\s*\? AND user_id\s*=\s*\?/i.test(norm)) hit = hit.filter(p => p.id === args[0] && p.user_id === args[1])
           else if (/WHERE user_id\s*=\s*\?/i.test(norm)) hit = hit.filter(p => p.user_id === args[0])
+          if (/AS updatedAt/i.test(norm)) {
+            const mapped = hit.map(p => ({
+              id: p.id,
+              name: p.name,
+              post: p.post,
+              workLocation: p.work_location ?? p.workLocation ?? '',
+              status: p.status,
+              channel: p.channel ?? '',
+              link: p.link ?? '',
+              mark: p.mark ?? '',
+              resumeId: p.resume_id ?? p.resumeId ?? null,
+              updatedAt: p.updated_at ?? p.updatedAt ?? 0,
+            }))
+            return { cols: ['id', 'name', 'post', 'workLocation', 'status', 'channel', 'link', 'mark', 'resumeId', 'updatedAt'], rows: mapped }
+          }
           return { cols: ['id', 'user_id', 'name', 'post', 'status'], rows: hit }
         }
         if (/FROM ops_events/i.test(norm)) {
+          if (/AS createdAt/i.test(norm)) {
+            const mapped = tables.ops_events.map(e => ({ kind: e.kind, detail: e.detail, username: e.username, createdAt: e.created_at }))
+            return { cols: ['kind', 'detail', 'username', 'createdAt'], rows: mapped }
+          }
           return { cols: ['kind', 'detail', 'username', 'created_at'], rows: tables.ops_events }
         }
         return { cols: [], rows: [] }
@@ -235,7 +254,12 @@ function makeEnv(opts: {
             }
             return { meta: { changes } }
           }
-          if (/^INSERT INTO "?resume"?/i.test(norm)) {
+          if (/^DELETE FROM (?:"resume"|resume)\s+WHERE/i.test(norm)) {
+            const before = tables.resume.length
+            tables.resume = tables.resume.filter(r => !(r.id === args[0] && r.user_id === args[1]))
+            return { meta: { changes: before - tables.resume.length } }
+          }
+          if (/^INSERT INTO (?:"resume"|resume)\s*\(/i.test(norm)) {
             const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
             const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
             const obj: any = { content_md: '', target_pages: null, target_jd: '', title: '' }
@@ -261,6 +285,11 @@ function makeEnv(opts: {
             }
             tables.resume_selection.push({ resume_id, item_id, variant_id, ord, overrides_json })
             return { meta: { changes: 1 } }
+          }
+          if (/^DELETE FROM job_progress\b/i.test(norm)) {
+            const before = tables.job_progress.length
+            tables.job_progress = tables.job_progress.filter(p => !(p.id === args[0] && p.user_id === args[1]))
+            return { meta: { changes: before - tables.job_progress.length } }
           }
           if (/^UPDATE job_progress SET/i.test(norm)) {
             const pid = args[args.length - 2]
@@ -779,5 +808,80 @@ describe('overhauled /api/* and /api/mcp', () => {
     } finally {
       globalThis.fetch = origFetch
     }
+  })
+
+  it('enforces RFC 9457 Problem Details, X-Request-Id, extras allowlist/512KB cap, honest 404s, uniform camelCase, and MCP isError', async () => {
+    const key = await makeKey('k-rfc')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-rfc', {
+      sub: 'u_rfc', email: 'rfc@zalize.com', name: 'RFC', email_verified: true,
+      role: 'user', permissions: [], tier: 'pro',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { u_rfc: 'pro' } })
+    tables.resume.push({ id: 'r_own', user_id: 'u_rfc', master_id: null, template_id: '22', title: 'Own', target_jd: '', content_md: '## A', target_pages: null, created_at: 1, updated_at: 1 })
+    tables.job_progress.push({ id: 'p_own', user_id: 'u_rfc', name: '公司A', post: 'FE', work_location: '北京', status: '一面', channel: '内推', link: '', mark: '', resume_id: null, updated_at: 55555 })
+
+    // 1. RFC 9457 Problem Details + X-Request-Id on Zod failure
+    const badRes = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}`, 'x-request-id': 'req_custom_123' },
+      body: JSON.stringify({ templateId: 'invalid_tpl' }),
+    }), env)
+    expect(badRes.status).toBe(400)
+    expect(badRes.headers.get('content-type')).toContain('application/problem+json')
+    expect(badRes.headers.get('x-request-id')).toBe('req_custom_123')
+    const prob = await badRes.json() as any
+    expect(prob.status).toBe(400)
+    expect(prob.code).toBe('validation_error')
+    expect(prob.requestId).toBe('req_custom_123')
+    expect(Array.isArray(prob.errors)).toBe(true)
+
+    // 2. PUT /resumes/:id/extras rejects unknown keys and photo > 512_000 chars
+    const badKey = await app.fetch(new Request('https://codecv.zalize.com/api/resumes/r_own/extras', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ evil_key: '1' }),
+    }), env)
+    expect(badKey.status).toBe(400)
+
+    const hugePhoto = await app.fetch(new Request('https://codecv.zalize.com/api/resumes/r_own/extras', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ photo: 'data:image/png;base64,' + 'A'.repeat(520_000) }),
+    }), env)
+    expect(hugePhoto.status).toBe(400)
+
+    // 3. Honest 404 on missing/foreign PATCH/DELETE
+    const delMissRes = await app.fetch(new Request('https://codecv.zalize.com/api/resumes/no_such_id', {
+      method: 'DELETE', headers: { Authorization: `Bearer ${jwt}` },
+    }), env)
+    expect(delMissRes.status).toBe(404)
+    const delMissProg = await app.fetch(new Request('https://codecv.zalize.com/api/progress/no_such_id', {
+      method: 'DELETE', headers: { Authorization: `Bearer ${jwt}` },
+    }), env)
+    expect(delMissProg.status).toBe(404)
+    const delMissTok = await app.fetch(new Request('https://codecv.zalize.com/api/mcp-tokens/no_such_id', {
+      method: 'DELETE', headers: { Authorization: `Bearer ${jwt}` },
+    }), env)
+    expect(delMissTok.status).toBe(404)
+
+    // 4. Uniform camelCase on GET /api/progress (updatedAt instead of update_time)
+    const progRes = await app.fetch(new Request('https://codecv.zalize.com/api/progress', {
+      headers: { Authorization: `Bearer ${jwt}` },
+    }), env)
+    expect(progRes.status).toBe(200)
+    const progList = await progRes.json() as any[]
+    expect(progList[0].updatedAt).toBe(55555)
+    expect(progList[0].update_time).toBeUndefined()
+
+    // 5. MCP resume_inspect on foreign/missing resume returns isError: true
+    const mcpMiss = await app.fetch(new Request('https://codecv.zalize.com/api/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'resume_inspect', arguments: { resumeId: 'foreign_r' } } }),
+    }), env)
+    const mcpBody = await mcpMiss.text()
+    expect(mcpBody).toContain('"isError":true')
   })
 })

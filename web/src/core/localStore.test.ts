@@ -168,5 +168,18 @@ describe('web/src/core/localStore', () => {
     const snap = store.snapshot()
     snap.resumes.length = 0
     expect(store.resumes()).toHaveLength(1)
+
+    // Legacy v1 backup with snake_case update_time migrates cleanly to camelCase updatedAt
+    const legacyBackup = JSON.stringify({
+      version: 1,
+      masters: [{ id: 'local_m_leg', name: '旧母库', createdAt: 100, updatedAt: 100 }],
+      items: [],
+      variants: [],
+      resumes: [],
+      favorites: [],
+      progress: [{ id: 'local_p_leg', name: '旧公司', post: '前端', status: '一面', update_time: 1700000000000 }],
+    })
+    store.importBackup(legacyBackup)
+    expect(store.progressList()[0].updatedAt).toBe(1700000000000)
   })
 })

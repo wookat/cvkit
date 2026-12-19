@@ -31,6 +31,8 @@ describe('web/src/core/mdImport', () => {
     expect(items.find(i => i.section === 'project')?.contentMd).toContain('cvkit')
     expect(items.find(i => i.section === 'skill')?.contentMd).toContain('TypeScript')
     expect(items.find(i => i.section === 'award')?.contentMd).toContain('ACM')
+    // Preamble before first ## (name & contact) must be preserved
+    expect(items.some(i => i.contentMd.includes('张三') && i.contentMd.includes('13800000000'))).toBe(true)
     for (const it of items) {
       expect(it.contentMd).not.toMatch(/^\s*:::/m)
     }

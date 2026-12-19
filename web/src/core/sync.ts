@@ -7,11 +7,20 @@ export interface CloudSyncApi {
   createItem: (masterId: string, b: { section: string; title: string; sort?: number }) => Promise<{ id: string }>
   createVariant: (itemId: string, b: { label: string; contentMd: string }) => Promise<{ id: string }>
   createResume: (b: { masterId?: string | null; templateId: string; title?: string; targetJd?: string; contentMd?: string; targetPages?: number | null }) => Promise<{ id: string }>
-  updateResume: (id: string, b: { contentMd?: string; targetPages?: number | null }) => Promise<any>
-  saveSelections: (id: string, list: Array<{ itemId: string; variantId?: string | null; ord: number }>) => Promise<any>
-  saveExtras: (id: string, map: Record<string, string>) => Promise<any>
-  setFavorite: (tplId: string, on: boolean) => Promise<any>
-  addProgress: (b: any) => Promise<{ id: string }>
+  updateResume: (id: string, b: { contentMd?: string; targetPages?: number | null }) => Promise<unknown>
+  saveSelections: (id: string, list: Array<{ itemId: string; variantId: string | null; ord: number }>) => Promise<unknown>
+  saveExtras: (id: string, map: Record<string, string>) => Promise<unknown>
+  setFavorite: (tplId: string, on: boolean) => Promise<unknown>
+  addProgress: (b: {
+    name?: string
+    post?: string
+    workLocation?: string
+    status?: string
+    channel?: string
+    link?: string
+    mark?: string
+    resumeId?: string | null
+  }) => Promise<{ id: string }>
 }
 
 export interface SyncResult {
@@ -138,9 +147,6 @@ export async function syncAllLocalToCloud(
         contentMd: r.contentMd,
         targetPages: r.targetPages,
       })
-      if (r.contentMd) {
-        await cloudApi.updateResume(cr.id, { contentMd: r.contentMd, targetPages: r.targetPages })
-      }
       const mappedSels = (r.selections ?? [])
         .map((s, idx) => ({
           itemId: idMap[s.itemId],
@@ -158,8 +164,9 @@ export async function syncAllLocalToCloud(
       syncedResumes++
       store.remapProgressResume(r.id, cr.id)
       store.removeSynced({ resumeIds: [r.id] })
-    } catch (e: any) {
-      if (e?.status === 403 || e?.code === 'quota') {
+    } catch (e: unknown) {
+      const err = e as { status?: number; code?: string }
+      if (err?.status === 403 || err?.code === 'quota' || err?.code === 'quota_exceeded') {
         quotaReached = true
         skippedResumes++
       } else {
@@ -245,9 +252,6 @@ export async function syncSingleResumeToCloud(
     contentMd: r.contentMd,
     targetPages: r.targetPages,
   })
-  if (r.contentMd) {
-    await cloudApi.updateResume(cr.id, { contentMd: r.contentMd, targetPages: r.targetPages })
-  }
   const mappedSels = r.selections
     .map((s, idx) => ({
       itemId: idMap[s.itemId],

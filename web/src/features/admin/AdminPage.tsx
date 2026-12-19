@@ -124,7 +124,7 @@ export default function AdminPage() {
                   <td className="p-2">{e.kind}</td>
                   <td className="p-2 max-w-xs truncate">{e.detail}</td>
                   <td className="p-2 text-center font-mono text-[11px]">{e.username}</td>
-                  <td className="p-2 text-center">{new Date(e.created_at).toLocaleString()}</td>
+                  <td className="p-2 text-center">{new Date(e.createdAt).toLocaleString()}</td>
                 </tr>
               ))}
               {events === null && <tr><td colSpan={4} className="p-4 text-center text-neutral-400">加载中…</td></tr>}

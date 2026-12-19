@@ -1,4 +1,4 @@
-// 免登录本地 Markdown / 纯文本简历结构化拆分（按 ## 小节自动归类并剥离 ::: 布局指令）
+// 免登录本地 Markdown / 纯文本简历结构化拆分（保留首个 ## 之前的个人信息序言，按 ## 小节归类并剥离 ::: 指令）
 import type { SectionKey } from '../../../shared/types'
 
 export interface ParsedMasterItem {
@@ -37,6 +37,7 @@ export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
   if (!text) return []
 
   const lines = text.split('\n')
+  const preamble: string[] = []
   const blocks: Array<{ heading: string; lines: string[] }> = []
   let current: { heading: string; lines: string[] } | null = null
 
@@ -47,11 +48,25 @@ export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
       current = { heading: h2[1].trim(), lines: [] }
     } else if (current) {
       current.lines.push(line)
+    } else {
+      preamble.push(line)
     }
   }
   if (current) blocks.push(current)
 
   const out: ParsedMasterItem[] = []
+  if (blocks.length && preamble.length) {
+    const preBody = stripDirectives(preamble)
+    if (preBody) {
+      const h1 = /^#\s+(.+)$/m.exec(preBody)?.[1]?.trim()
+      out.push({
+        section: 'other',
+        title: (h1 ? `${h1} · 基本信息` : '基本信息').slice(0, 60),
+        contentMd: preBody,
+      })
+    }
+  }
+
   for (const blk of blocks) {
     const body = stripDirectives(blk.lines)
     if (!body) continue

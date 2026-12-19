@@ -5,7 +5,7 @@ import type { ItemVariant, MasterItem, SelItem } from '../../../../shared/types'
 
 function formatAiErr(e: any, prefix: string): string {
   if (e?.code === 'llm_not_configured') return '服务端尚未配置 AI 密钥（LLM_API_KEY），请联系管理员'
-  if (e?.code === 'quota') return String(e.message || '云端简历额度已达上限')
+  if (e?.code === 'quota' || e?.code === 'quota_exceeded') return String(e.message || '云端简历额度已达上限')
   return `${prefix}：${String(e?.message || e).slice(0, 80)}`
 }
 

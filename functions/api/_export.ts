@@ -1,15 +1,12 @@
-// POST /api/export — 云原生安全渲染适配器（服务端生成 HTML + Service Binding 调用 cvkit-render）
-import { z } from 'zod'
+// POST /api/export — 云原生安全渲染适配器（透传 X-Request-Id、复用 rateLimit、RFC 9457、零内部细节泄漏）
 import { skinHref } from '../../shared/compose'
+import { ExportBodySchema } from '../../shared/schemas'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
-import { resolveEffectiveEntitlements, resolvePrincipal, type AuthEnv } from '../_auth'
+import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { isPaidTier } from '../_quota'
-
-interface RenderEnv extends AuthEnv {
-  RENDERER?: Fetcher
-  ASSETS?: { fetch: (r: Request) => Promise<Response> }
-}
+import { rateLimit, rl429, type ApiContext } from './_ctx'
+import { logJson, problem, zodFieldErrors } from './_errors'
 
 export interface RenderMetrics {
   pageCount: number
@@ -25,22 +22,7 @@ export interface RenderOutput {
   metrics: RenderMetrics
 }
 
-const ExportBodySchema = z.object({
-  md: z.string().max(120_000),
-  templateId: z.string().min(1).max(64),
-  opts: z.unknown().optional(),
-  photo: z.string().optional(),
-  name: z.string().max(120).optional(),
-  type: z.enum(['pdf', 'png']).default('pdf'),
-  targetPages: z.number().int().min(1).max(10).nullable().optional(),
-})
-
-function buildRenderHtml(
-  origin: string,
-  paperHtml: string,
-  style: string,
-  brand: boolean,
-): string {
+function buildRenderHtml(origin: string, paperHtml: string, style: string, brand: boolean): string {
   const safeSkin = /^\/css\/style_[A-Za-z0-9_-]+\.css$/.test(style) ? style : ''
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${origin}/"><title>resume</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
@@ -56,28 +38,35 @@ ${brand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:
 }
 
 export async function renderWithMetrics(
-  c: any,
+  c: ApiContext,
   paperHtml: string,
   style: string,
   type: 'pdf' | 'png',
   brand = false,
   targetPages?: number | null,
 ): Promise<RenderOutput | null> {
-  const env = c.env as RenderEnv
-  if (!env.RENDERER) {
-    ;(c as any).__render_err = 'renderer_binding_missing'
+  const requestId = c.get('requestId') || c.req.header('x-request-id') || `req_${crypto.randomUUID()}`
+  if (!c.env.RENDERER) {
+    logJson('error', 'renderer_binding_missing', { requestId })
     return null
   }
   try {
     const origin = new URL(c.req.url).origin
     const html = buildRenderHtml(origin, paperHtml, style, brand)
-    const r = await env.RENDERER.fetch('https://cvkit-render/render', {
+    const r = await c.env.RENDERER.fetch('https://cvkit-render/render', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-request-id': requestId,
+      },
       body: JSON.stringify({ html, type, targetPages: targetPages ?? null, fullPage: true, allowedOrigin: origin }),
     })
     if (!r.ok) {
-      ;(c as any).__render_err = `status ${r.status} ${(await r.text()).slice(0, 200)}`
+      logJson('error', 'renderer_upstream_error', {
+        requestId,
+        status: r.status,
+        detail: (await r.text()).slice(0, 200),
+      })
       return null
     }
     const bytes = new Uint8Array(await r.arrayBuffer())
@@ -92,14 +81,14 @@ export async function renderWithMetrics(
         fits: r.headers.get('x-fits') !== 'false',
       },
     }
-  } catch (e: any) {
-    ;(c as any).__render_err = String(e?.message || e).slice(0, 240)
+  } catch (e: unknown) {
+    logJson('error', 'renderer_fetch_exception', { requestId, err: String(e).slice(0, 240) })
     return null
   }
 }
 
 export async function renderResume(
-  c: any,
+  c: ApiContext,
   input: {
     md: string
     templateId: string
@@ -111,12 +100,17 @@ export async function renderResume(
   },
 ): Promise<RenderOutput | null> {
   const seed = await templateSeed(c.env, c.req.url, input.templateId)
-  const paperHtml = renderPaper(input.md || '', seed, sanitizePaperOptions(input.opts), sanitizePhotoDataUrl(input.photo))
+  const paperHtml = renderPaper(
+    input.md || '',
+    seed,
+    sanitizePaperOptions(input.opts),
+    sanitizePhotoDataUrl(input.photo),
+  )
   return renderWithMetrics(c, paperHtml, skinHref(input.templateId), input.type, input.brand, input.targetPages)
 }
 
 export async function measureResume(
-  c: any,
+  c: ApiContext,
   input: {
     md: string
     templateId: string
@@ -125,61 +119,70 @@ export async function measureResume(
     targetPages?: number | null
   },
 ): Promise<RenderMetrics | null> {
-  const env = c.env as RenderEnv
-  if (!env.RENDERER) {
-    ;(c as any).__render_err = 'renderer_binding_missing'
+  const requestId = c.get('requestId') || c.req.header('x-request-id') || `req_${crypto.randomUUID()}`
+  if (!c.env.RENDERER) {
+    logJson('error', 'renderer_binding_missing', { requestId })
     return null
   }
   try {
     const origin = new URL(c.req.url).origin
     const seed = await templateSeed(c.env, c.req.url, input.templateId)
-    const paperHtml = renderPaper(input.md || '', seed, sanitizePaperOptions(input.opts), sanitizePhotoDataUrl(input.photo))
+    const paperHtml = renderPaper(
+      input.md || '',
+      seed,
+      sanitizePaperOptions(input.opts),
+      sanitizePhotoDataUrl(input.photo),
+    )
     const html = buildRenderHtml(origin, paperHtml, skinHref(input.templateId), false)
-    const r = await env.RENDERER.fetch('https://cvkit-render/measure', {
+    const r = await c.env.RENDERER.fetch('https://cvkit-render/measure', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-request-id': requestId,
+      },
       body: JSON.stringify({ html, targetPages: input.targetPages ?? null, allowedOrigin: origin }),
     })
     if (!r.ok) {
-      ;(c as any).__render_err = `status ${r.status} ${(await r.text()).slice(0, 200)}`
+      logJson('error', 'measure_upstream_error', {
+        requestId,
+        status: r.status,
+        detail: (await r.text()).slice(0, 200),
+      })
       return null
     }
     return (await r.json()) as RenderMetrics
-  } catch (e: any) {
-    ;(c as any).__render_err = String(e?.message || e).slice(0, 240)
+  } catch (e: unknown) {
+    logJson('error', 'measure_fetch_exception', { requestId, err: String(e).slice(0, 240) })
     return null
   }
 }
 
 export default function exportRoute() {
-  return async (c: any) => {
+  return async (c: ApiContext) => {
     let rawBody: unknown
     try {
       rawBody = await c.req.json()
     } catch {
-      return c.json({ error: '无效的 JSON 请求体', code: 'bad_json' }, 400)
+      return problem(c, 400, 'validation_error', '无效的 JSON 请求体')
     }
 
     const parsed = ExportBodySchema.safeParse(rawBody)
     if (!parsed.success) {
-      return c.json({ error: '导出参数无效（仅支持 PDF 或 PNG）', code: 'invalid_params' }, 400)
+      return problem(c, 400, 'validation_error', '导出参数无效（仅支持 PDF 或 PNG）', {
+        errors: zodFieldErrors(parsed.error),
+      })
     }
     const body = parsed.data
 
     const principal = await resolvePrincipal(c.req.raw, c.env)
-    const ip = c.req.header('cf-connecting-ip') || 'anon'
-    const limit = principal ? 10 : 3
-    const rlKey = principal ? `rl:exp:u:${principal.userId}` : `rl:exp:guest:${ip}`
-    const n = Number((await c.env.UPSTASH_KV.get(rlKey)) || 0) + 1
-    await c.env.UPSTASH_KV.put(rlKey, String(n), { expirationTtl: 60 })
-    if (n > limit) {
-      return c.json(
-        {
-          error: principal ? '操作太频繁，请稍后再试' : '访客导出太频繁（每分钟限 3 次），登录 Zalize 账号可享更高额度',
-          code: 'rate',
-        },
-        429,
-      )
+    if (principal) {
+      c.set('principal', principal)
+      c.set('userId', principal.userId)
+      if (!(await rateLimit(c, 'exp:u', 10))) return rl429(c)
+    } else {
+      if (!(await rateLimit(c, 'exp:guest', 3))) {
+        return rl429(c, '访客导出太频繁（每分钟限 3 次），登录 Zalize 账号可享更高额度')
+      }
     }
 
     let brand = true
@@ -199,12 +202,12 @@ export default function exportRoute() {
         brand,
         targetPages: body.targetPages ?? null,
       })
-    } catch (e: any) {
-      return c.json({ error: String(e?.message || '模板不可用'), code: 'template_error' }, 400)
+    } catch {
+      return problem(c, 400, 'validation_error', '模板不可用或不存在')
     }
 
     if (!out) {
-      return c.json({ error: '渲染服务暂不可用', code: 'render_failed', detail: (c as any).__render_err }, 502)
+      return problem(c, 502, 'render_failed', '渲染服务暂不可用，请稍后重试')
     }
 
     const rawName = String(body.name || 'resume').replace(/[\r\n"\\]/g, '').trim() || 'resume'

@@ -173,7 +173,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                       {[p.post, p.workLocation].filter(Boolean).join(' · ') || '—'}
                     </div>
                     <div className="text-[10px] text-neutral-400">
-                      {[p.channel, `更新 ${new Date(p.update_time || Date.now()).toLocaleDateString()}`].filter(Boolean).join(' · ')}
+                      {[p.channel, `更新 ${new Date(p.updatedAt || Date.now()).toLocaleDateString()}`].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                   {href && (

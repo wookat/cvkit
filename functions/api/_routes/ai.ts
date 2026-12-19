@@ -1,23 +1,33 @@
-// AI 建库访谈、按 JD 智能选取/成稿/批量海投/差距分析、AI 改稿与超页精简（condense）
+// AI 建库访谈、按 JD 智能选取/原子成稿/批量海投/差距分析、AI 改稿与超页精简（100% Zod + RFC 9457 + execBatch）
 import { Hono } from 'hono'
-import { eq } from 'drizzle-orm'
 import { composeResumeMd } from '../../../shared/compose'
+import {
+  AiRequestSchema,
+  JdBatchSchema,
+  JdGapSchema,
+  JdGenerateSchema,
+  JdSelectSchema,
+  MasterChatSchema,
+} from '../../../shared/schemas'
 import { resolveEffectiveEntitlements } from '../../_auth'
 import { callLlm, extractJsonObject } from '../../_llm'
 import { enforceResumeQuota, refundAiCredit } from '../../_quota'
 import * as s from '../../schema'
 import {
   dbOf,
-  forbid,
+  execBatch,
   guardAi,
   isValidTemplateId,
   loadMasterBundle,
+  notFound,
   now,
   ownMaster,
   safeWaitUntil,
   uid,
+  type ApiContext,
   type ApiEnv,
 } from '../_ctx'
+import { logJson, problem } from '../_errors'
 
 const CHAT_SYS = `你是 cvkit 简历建库访谈官。目标：通过对话收集用户的教育背景、实习/工作经历、项目、奖项、技能，建大简历条目库。
 规则：
@@ -27,25 +37,43 @@ const CHAT_SYS = `你是 cvkit 简历建库访谈官。目标：通过对话收�
 3. 同一经历若可区分侧重（偏前端/偏后端/偏算法/偏管理），给 2 个 variant，label 写明侧重。
 4. 信息不足时只输出下一个问题，不要输出 DONE。`
 
+interface LlmPick {
+  itemId: string
+  variantId?: string
+  section?: string
+  contentMd?: string
+  reason?: string
+}
+
+class GenError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'quota' | 'empty' | 'llm',
+    readonly status: 400 | 403 | 502 | 503 | 504 = 502,
+  ) {
+    super(message)
+  }
+}
+
 async function genResume(
-  c: any,
+  c: ApiContext,
   masterId: string,
   jd: string,
   templateId: string,
   title: string | undefined,
   targetPages: number | null,
   preloaded?: { bundle: Awaited<ReturnType<typeof loadMasterBundle>>; checkQuota: boolean },
-) {
+): Promise<{ id: string; title: string; count: number }> {
   if (preloaded?.checkQuota !== false) {
     const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
     const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
-    if (!q.ok) throw Object.assign(new Error('quota'), { quota: true })
+    if (!q.ok) throw new GenError('云端简历份数已达上限，升级会员可建更多', 'quota', 403)
   }
-  const bundle = preloaded?.bundle ?? await loadMasterBundle(dbOf(c), masterId)
+  const bundle = preloaded?.bundle ?? (await loadMasterBundle(dbOf(c), masterId))
   const { items, variantsByItem } = bundle
-  if (!items.length) throw Object.assign(new Error('empty'), { empty: true })
+  if (!items.length) throw new GenError('大简历为空，先用 AI 建库或导入简历', 'empty', 400)
 
-  const vMap = new Map<string, any>()
+  const vMap = new Map<string, typeof s.itemVariant.$inferSelect>()
   for (const vs of Object.values(variantsByItem)) {
     for (const v of vs) vMap.set(v.id, v)
   }
@@ -53,14 +81,19 @@ async function genResume(
     itemId: it.id,
     section: it.section,
     title: it.title,
-    variants: (variantsByItem[it.id] ?? []).map(v => ({ variantId: v.id, label: v.label, contentMd: v.contentMd.slice(0, 500) })),
+    variants: (variantsByItem[it.id] ?? []).map(v => ({
+      variantId: v.id,
+      label: v.label,
+      contentMd: v.contentMd.slice(0, 500),
+    })),
   }))
 
-  const pageConstraint = typeof targetPages === 'number' && targetPages >= 1
-    ? targetPages === 1
-      ? '目标篇幅严格控制在 1 页 A4：精选 4-6 条最相关经历，每段正文精炼至 2-4 条要点，严禁啰嗦超页。'
-      : `目标篇幅为 ${targetPages} 页 A4：精选约 ${Math.min(10, targetPages * 5)} 条高相关经历，合理展开量化细节以充实 ${targetPages} 页版面。`
-    : '典型 4-8 条，最多 9 条。'
+  const pageConstraint =
+    typeof targetPages === 'number' && targetPages >= 1
+      ? targetPages === 1
+        ? '目标篇幅严格控制在 1 页 A4：精选 4-6 条最相关经历，每段正文精炼至 2-4 条要点，严禁啰嗦超页。'
+        : `目标篇幅为 ${targetPages} 页 A4：精选约 ${Math.min(10, targetPages * 5)} 条高相关经历，合理展开量化细节以充实 ${targetPages} 页版面。`
+      : '典型 4-8 条，最多 9 条。'
 
   const prompt = `你是顶级简历写手。下面候选人的「大简历条目池」（每条含多版本写法）和目标「岗位 JD」。
 请完成：1) 选最合适的条目与版本（覆盖池中存在的每一种 section，按简历顺序）；2) ${pageConstraint} 3) 把每段内容按 JD 改写成最终简历文本（突出 JD 关键词、量化成果、删无关）；4) 起简历标题。
@@ -75,61 +108,77 @@ JD：${jd.slice(0, 2000)}
     userId: c.get('userId'),
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!llm.ok) throw Object.assign(new Error(llm.error), { llm: true, status: llm.status })
+  if (!llm.ok) {
+    const st: 502 | 503 | 504 = llm.status === 504 ? 504 : llm.status === 503 ? 503 : 502
+    throw new GenError(llm.error, 'llm', st)
+  }
 
-  const j = extractJsonObject<{ title?: string; selections?: any[] }>(llm.text)
-  if (!j) throw Object.assign(new Error('AI JSON 解析失败'), { llm: true })
+  const j = extractJsonObject<{ title?: string; selections?: LlmPick[] }>(llm.text)
+  if (!j) throw new GenError('AI JSON 解析失败', 'llm', 502)
 
   const byItem = new Map(items.map(x => [x.id, x]))
-  const firstVar = new Map<string, any>()
+  const firstVar = new Map<string, { variantId: string }>()
   for (const p of pool) if (p.variants.length) firstVar.set(p.itemId, p.variants[0])
 
-  const rawPicks = (j.selections || []).map((p: any) => {
-    if (vMap.get(p.variantId)?.itemId === p.itemId) return p
-    if (byItem.has(p.itemId)) {
-      const v = firstVar.get(p.itemId)
-      return v ? { ...p, variantId: v.variantId } : null
-    }
-    return null
-  }).filter(Boolean)
-  // 按 itemId 去重，避免 LLM 返回重复项触发 resume_selection 主键冲突留下孤儿行
+  const rawPicks = (j.selections || [])
+    .map(p => {
+      if (p.variantId && vMap.get(p.variantId)?.itemId === p.itemId) return { ...p, variantId: p.variantId }
+      if (byItem.has(p.itemId)) {
+        const v = firstVar.get(p.itemId)
+        return v ? { ...p, variantId: v.variantId } : null
+      }
+      return null
+    })
+    .filter((x): x is LlmPick & { variantId: string } => Boolean(x))
+
   const seenItemIds = new Set<string>()
-  const picks = rawPicks.filter((p: any) => {
+  const picks = rawPicks.filter(p => {
     if (seenItemIds.has(p.itemId)) return false
     seenItemIds.add(p.itemId)
     return true
   })
-  if (!picks.length) throw new Error('AI 未产出有效选取')
+  if (!picks.length) throw new GenError('AI 未产出有效选取', 'llm', 502)
 
   const rid = uid()
   const ts = now()
-  const resumeTitle = title || j.title || `定制简历-${jd.slice(0, 12)}`
-  await dbOf(c).insert(s.resume).values({
-    id: rid, userId: c.get('userId'), masterId, templateId, title: resumeTitle,
-    targetJd: jd.slice(0, 500), targetPages: targetPages ?? null, contentMd: '', createdAt: ts, updatedAt: ts,
-  })
-  const composeItems: any[] = []
-  for (const [i, p] of picks.entries()) {
+  const resumeTitle = (title || j.title || `定制简历-${jd.slice(0, 12)}`).slice(0, 120)
+  const composeItems = picks.map((p, i) => {
     const it = byItem.get(p.itemId)!
     const v = vMap.get(p.variantId)
-    await dbOf(c).insert(s.resumeSelection).values({ resumeId: rid, itemId: p.itemId, variantId: p.variantId, ord: i, overridesJson: '{}' })
-    composeItems.push({ section: p.section || it.section, title: it.title, contentMd: p.contentMd || v?.contentMd || '', ord: i })
-  }
+    return { section: p.section || it.section, title: it.title, contentMd: p.contentMd || v?.contentMd || '', ord: i }
+  })
   const contentMd = composeResumeMd({ title: resumeTitle, items: composeItems })
-  await dbOf(c).update(s.resume).set({ contentMd }).where(eq(s.resume.id, rid))
+
+  // 原子批量写入简历主表与勾选明细，消除半写入孤儿行
+  const stmts: D1PreparedStatement[] = [
+    c.env.DB.prepare(
+      'INSERT INTO resume (id, user_id, master_id, template_id, title, target_jd, content_md, target_pages, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    ).bind(rid, c.get('userId'), masterId, templateId, resumeTitle, jd.slice(0, 500), contentMd, targetPages ?? null, ts, ts),
+    ...picks.map((p, i) =>
+      c.env.DB.prepare(
+        'INSERT INTO resume_selection (resume_id, item_id, variant_id, ord, overrides_json) VALUES (?,?,?,?,?)',
+      ).bind(rid, p.itemId, p.variantId, i, '{}'),
+    ),
+  ]
+  await execBatch(c.env.DB, stmts)
   return { id: rid, title: resumeTitle, count: picks.length }
+}
+
+function llmFailureResponse(c: ApiContext, llm: { error: string; status: number; code?: string }) {
+  const st = llm.status === 504 ? 504 : llm.status === 503 ? 503 : 502
+  const code = llm.code === 'llm_not_configured' ? 'llm_not_configured' : st === 504 ? 'timeout' : 'llm_upstream_error'
+  return problem(c, st, code, llm.error)
 }
 
 export function registerAiRoutes(app: Hono<ApiEnv>) {
   app.post('/master/chat', async c => {
-    const { messages } = await c.req.json().catch(() => ({})) as any
-    if (!Array.isArray(messages)) return c.json({ error: 'missing messages' }, 400)
+    const { messages } = MasterChatSchema.parse(await c.req.json())
     const g = await guardAi(c, 'chat', 15)
     if (!g.ok) return g.res
     const llm = await callLlm(c.env, {
       messages: [
         { role: 'system', content: CHAT_SYS },
-        ...messages.slice(-20).map((m: any) => ({ role: (m.role === 'assistant' ? 'assistant' : 'user') as 'assistant' | 'user', content: String(m.content).slice(0, 3000) })),
+        ...messages.slice(-20).map(m => ({ role: m.role, content: m.content.slice(0, 3000) })),
       ],
       temperature: 0.4,
       tag: 'chat',
@@ -138,11 +187,11 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
     })
     if (!llm.ok) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
-      return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+      return llmFailureResponse(c, llm)
     }
-    let items: any[] | null = null
+    let items: unknown[] | null = null
     if (llm.text.includes('DONE')) {
-      const parsed = extractJsonObject<{ items?: any[] }>(llm.text)
+      const parsed = extractJsonObject<{ items?: unknown[] }>(llm.text)
       if (Array.isArray(parsed?.items)) items = parsed.items
     }
     const reply = llm.text.split('DONE')[0].trim() || (items ? '已整理完成，可一键入库。' : llm.text)
@@ -150,23 +199,30 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
   })
 
   app.post('/jd/select', async c => {
-    const { masterId, jd, targetPages } = await c.req.json().catch(() => ({})) as any
-    if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
-    if (!await ownMaster(c, masterId)) return forbid(c)
+    const { masterId, jd, targetPages } = JdSelectSchema.parse(await c.req.json())
+    if (!(await ownMaster(c, masterId))) return notFound(c, '大简历母库不存在')
     const { items, variantsByItem } = await loadMasterBundle(dbOf(c), masterId)
-    if (!items.length) return c.json({ error: '大简历为空，先建条目' }, 400)
+    if (!items.length) return problem(c, 400, 'validation_error', '大简历为空，先建条目')
     const g = await guardAi(c, 'jdselect', 10)
     if (!g.ok) return g.res
+
     const pool = items.map(it => ({
-      itemId: it.id, section: it.section, title: it.title,
-      variants: (variantsByItem[it.id] ?? []).map(v => ({ variantId: v.id, label: v.label, preview: v.contentMd.slice(0, 200) })),
+      itemId: it.id,
+      section: it.section,
+      title: it.title,
+      variants: (variantsByItem[it.id] ?? []).map(v => ({
+        variantId: v.id,
+        label: v.label,
+        preview: v.contentMd.slice(0, 200),
+      })),
     }))
-    const pageHint = typeof targetPages === 'number' && targetPages >= 1
-      ? `目标篇幅为 ${targetPages} 页 A4：${targetPages === 1 ? '严格精选 4-6 条最相关经历与精简版本，确保一页装下' : `精选约 ${Math.min(10, targetPages * 5)} 条高相关条目，充分利用 ${targetPages} 页篇幅`}。`
-      : '典型 4-8 条。'
+    const pageHint =
+      typeof targetPages === 'number' && targetPages >= 1
+        ? `目标篇幅为 ${targetPages} 页 A4：${targetPages === 1 ? '严格精选 4-6 条最相关经历与精简版本，确保一页装下' : `精选约 ${Math.min(10, targetPages * 5)} 条高相关条目，充分利用 ${targetPages} 页篇幅`}。`
+        : '典型 4-8 条。'
     const prompt = `你是求职简历顾问。下面是一个候选人的大简历条目池（每条含多个版本写法）和目标岗位 JD。
 请为该岗位挑选最合适的条目与版本。要求：覆盖池中存在的每一种 section（education/internship/project/award/skill/selfeval 有几类就至少各选一条），${pageHint}输出严格 JSON：{"selections":[{"itemId":"...","variantId":"...","reason":"一句话理由"}]}，按简历出现顺序排列，只从给出的 id 中选，最多 10 条。
-JD：${String(jd).slice(0, 2000)}
+JD：${jd.slice(0, 2000)}
 条目池：${JSON.stringify(pool).slice(0, 14000)}`
     const llm = await callLlm(c.env, {
       messages: [{ role: 'user', content: prompt }],
@@ -177,63 +233,67 @@ JD：${String(jd).slice(0, 2000)}
     })
     if (!llm.ok) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
-      return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+      return llmFailureResponse(c, llm)
     }
-    const parsed = extractJsonObject<{ selections?: any[] }>(llm.text)
+    const parsed = extractJsonObject<{ selections?: LlmPick[] }>(llm.text)
     if (!parsed || !Array.isArray(parsed.selections)) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
-      return c.json({ error: 'AI JSON 解析失败' }, 502)
+      return problem(c, 502, 'llm_upstream_error', 'AI JSON 解析失败，请重试')
     }
-    const vIds = new Map(pool.flatMap(p => p.variants.map((v: any) => [v.variantId, p.itemId])))
+    const vIds = new Map(pool.flatMap(p => p.variants.map(v => [v.variantId, p.itemId] as const)))
     const selections = parsed.selections
-      .filter((p: any) => vIds.get(p.variantId) === p.itemId)
-      .map((p: any, i: number) => ({ itemId: p.itemId, variantId: p.variantId, ord: i, reason: String(p.reason || '') }))
+      .filter((p): p is LlmPick & { variantId: string } => Boolean(p.variantId) && vIds.get(p.variantId!) === p.itemId)
+      .map((p, i) => ({ itemId: p.itemId, variantId: p.variantId, ord: i, reason: String(p.reason || '') }))
     return c.json({ selections })
   })
 
   app.post('/jd/generate', async c => {
-    const { masterId, jd, templateId, title, targetPages } = await c.req.json().catch(() => ({})) as any
-    if (!masterId || !jd || !templateId) return c.json({ error: 'missing masterId/jd/templateId' }, 400)
-    if (!isValidTemplateId(String(templateId))) return c.json({ error: 'invalid templateId' }, 400)
-    if (!await ownMaster(c, masterId)) return forbid(c)
+    const { masterId, jd, templateId, title, targetPages } = JdGenerateSchema.parse(await c.req.json())
+    if (!isValidTemplateId(templateId)) return problem(c, 400, 'validation_error', 'templateId 不在有效模板列表中')
+    if (!(await ownMaster(c, masterId))) return notFound(c, '大简历母库不存在')
     const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
     const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
-    if (!q.ok) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
+    if (!q.ok) return problem(c, 403, 'quota_exceeded', '云端简历份数已达上限，升级会员可建更多')
     const bundle = await loadMasterBundle(dbOf(c), masterId)
-    if (!bundle.items.length) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
+    if (!bundle.items.length) return problem(c, 400, 'validation_error', '大简历为空，先用 AI 建库或导入简历')
     const g = await guardAi(c, 'gen', 5)
     if (!g.ok) return g.res
-    const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
     try {
-      return c.json(await genResume(c, masterId, String(jd), String(templateId), title, tp, { bundle, checkQuota: false }), 201)
-    } catch (e: any) {
+      return c.json(await genResume(c, masterId, jd, templateId, title, targetPages ?? null, { bundle, checkQuota: false }), 201)
+    } catch (e: unknown) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
-      if (e?.quota) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
-      if (e?.empty) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
-      if (e?.forbid) return forbid(c)
-      return c.json({ error: String(e?.message || e) }, (e?.status || 502) as any)
+      if (e instanceof GenError) {
+        const code = e.kind === 'quota' ? 'quota_exceeded' : e.kind === 'empty' ? 'validation_error' : e.status === 504 ? 'timeout' : 'llm_upstream_error'
+        return problem(c, e.status, code, e.message)
+      }
+      logJson('error', 'jd_generate_failed', { requestId: c.get('requestId'), err: String(e).slice(0, 200) })
+      return problem(c, 502, 'llm_upstream_error', 'AI 成稿失败，请稍后重试')
     }
   })
 
   app.post('/jd/batch', async c => {
-    const { masterId, templateId, jds, targetPages } = await c.req.json().catch(() => ({})) as any
-    if (!masterId || !templateId || !Array.isArray(jds) || !jds.length) return c.json({ error: 'missing params' }, 400)
-    if (!isValidTemplateId(String(templateId))) return c.json({ error: 'invalid templateId' }, 400)
-    if (!await ownMaster(c, masterId)) return forbid(c)
+    const { masterId, templateId, jds, targetPages } = JdBatchSchema.parse(await c.req.json())
+    if (!isValidTemplateId(templateId)) return problem(c, 400, 'validation_error', 'templateId 不在有效模板列表中')
+    if (!(await ownMaster(c, masterId))) return notFound(c, '大简历母库不存在')
     const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
     const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
-    if (!q.ok) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
+    if (!q.ok) return problem(c, 403, 'quota_exceeded', '云端简历份数已达上限，升级会员可建更多')
     const bundle = await loadMasterBundle(dbOf(c), masterId)
-    if (!bundle.items.length) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
-    const list = jds.slice(0, 5).map(x => String(x).trim()).filter(Boolean)
-    if (!list.length) return c.json({ error: 'missing params' }, 400)
+    if (!bundle.items.length) return problem(c, 400, 'validation_error', '大简历为空，先用 AI 建库或导入简历')
     const g = await guardAi(c, 'gen', 5)
     if (!g.ok) return g.res
-    const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
-    const results: any[] = []
-    for (const jd of list) {
-      try { results.push({ jd: jd.slice(0, 40), ok: true, ...(await genResume(c, masterId, jd, templateId, undefined, tp, { bundle, checkQuota: true })) }) }
-      catch (e: any) { results.push({ jd: jd.slice(0, 40), ok: false, error: e?.quota ? '份数达上限' : String(e?.message || e).slice(0, 80) }) }
+
+    const results: Array<
+      | { jd: string; ok: true; id: string; title: string; count: number }
+      | { jd: string; ok: false; error: string }
+    > = []
+    for (const jd of jds) {
+      try {
+        results.push({ jd: jd.slice(0, 40), ok: true, ...(await genResume(c, masterId, jd, templateId, undefined, targetPages ?? null, { bundle, checkQuota: true })) })
+      } catch (e: unknown) {
+        const msg = e instanceof GenError ? (e.kind === 'quota' ? '份数达上限' : e.message) : '生成失败'
+        results.push({ jd: jd.slice(0, 40), ok: false, error: msg })
+      }
     }
     if (results.length && results.every(r => !r.ok)) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
@@ -242,13 +302,16 @@ JD：${String(jd).slice(0, 2000)}
   })
 
   app.post('/jd/gap', async c => {
-    const { masterId, jd } = await c.req.json().catch(() => ({})) as any
-    if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
-    if (!await ownMaster(c, masterId)) return forbid(c)
+    const { masterId, jd } = JdGapSchema.parse(await c.req.json())
+    if (!(await ownMaster(c, masterId))) return notFound(c, '大简历母库不存在')
     const g = await guardAi(c, 'jdgap', 10)
     if (!g.ok) return g.res
     const { items, variantsByItem } = await loadMasterBundle(dbOf(c), masterId)
-    const pool = items.map(it => ({ section: it.section, title: it.title, previews: (variantsByItem[it.id] ?? []).map(v => v.contentMd.slice(0, 120)) }))
+    const pool = items.map(it => ({
+      section: it.section,
+      title: it.title,
+      previews: (variantsByItem[it.id] ?? []).map(v => v.contentMd.slice(0, 120)),
+    }))
     const prompt = `你是求职顾问。对照候选人「大简历素材库」和目标「岗位 JD」，输出差距分析报告，markdown 格式：
 ## 匹配现状
 - 已覆盖的 JD 要点（最多5条，各一行）
@@ -257,7 +320,7 @@ JD：${String(jd).slice(0, 2000)}
 ## 改写建议
 - 现有素材如何向该 JD 靠拢表达（最多3条）
 大简历素材库：${JSON.stringify(pool).slice(0, 10000) || '（空）'}
-岗位 JD：${String(jd).slice(0, 2000)}`
+岗位 JD：${jd.slice(0, 2000)}`
     const llm = await callLlm(c.env, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.3,
@@ -267,16 +330,16 @@ JD：${String(jd).slice(0, 2000)}
     })
     if (!llm.ok) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
-      return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+      return llmFailureResponse(c, llm)
     }
     return c.json({ report: llm.text })
   })
 
   app.post('/ai', async c => {
-    const { action, text, jd } = await c.req.json().catch(() => ({})) as any
-    const safeText = String(text ?? '').slice(0, 20_000)
-    const safeJd = String(jd ?? '').slice(0, 3_000)
-    const prompts: Record<string, string> = {
+    const { action, text, jd } = AiRequestSchema.parse(await c.req.json())
+    const safeText = text.slice(0, 20_000)
+    const safeJd = (jd ?? '').slice(0, 3_000)
+    const prompts: Record<typeof action, string> = {
       perf: `润色下面这段简历内容，使其更专业、有结果导向（保留 markdown 格式，只返回润色后文本）：\n${safeText}`,
       gen: `根据下面信息写一段简历 markdown（小节 ##、要点 -、加粗 **）：\n${safeText}${safeJd ? `\n目标岗位：${safeJd}` : ''}`,
       proof: `校对下面简历文本的错别字与语病，返回修正后的文本（保留 markdown 格式）：\n${safeText}`,
@@ -300,9 +363,6 @@ ${safeText}`,
 简历文本：
 ${safeText}`,
     }
-    if (typeof action !== 'string' || !Object.hasOwn(prompts, action)) {
-      return c.json({ error: 'unknown action' }, 400)
-    }
     const prompt = prompts[action]
     const g = await guardAi(c, 'ai', 20)
     if (!g.ok) return g.res
@@ -315,7 +375,7 @@ ${safeText}`,
     })
     if (!llm.ok) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
-      return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+      return llmFailureResponse(c, llm)
     }
     return c.json({ text: llm.text })
   })

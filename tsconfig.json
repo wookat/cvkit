@@ -10,7 +10,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "strict": true,
-    "noImplicitAny": false,
+    "noImplicitAny": true,
     "skipLibCheck": true
   },
   "include": ["shared/**/*.ts", "web/src/**/*.ts", "web/src/**/*.tsx", "functions/**/*.ts"],

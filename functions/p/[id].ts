@@ -1,24 +1,44 @@
-// /p/:id 帖子详情 SEO 页：安全转义 + 不泄露内部堆栈
+// /p/:id 帖子详情 SEO 页：安全转义 + nosniff + 不泄露内部堆栈
 import { CSP_HEADER, esc } from '../_seo/render'
 
-const mdLite = (md: string) => esc(md)
-  .replace(/^###### (.*)$/gm, '<h6>$1</h6>').replace(/^##### (.*)$/gm, '<h5>$1</h5>')
-  .replace(/^#### (.*)$/gm, '<h4>$1</h4>').replace(/^### (.*)$/gm, '<h3>$1</h3>')
-  .replace(/^## (.*)$/gm, '<h2>$1</h2>').replace(/^# (.*)$/gm, '<h1>$1</h1>')
-  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>')
+interface PostSsrRow {
+  _id: string
+  title: string
+  content: string
+  author: string | null
+  tag: string | null
+  views: number | null
+  created_at: number
+}
 
-export const onRequestGet: PagesFunction = async (context) => {
-  const env: any = context.env
+const mdLite = (md: string) =>
+  esc(md)
+    .replace(/^###### (.*)$/gm, '<h6>$1</h6>')
+    .replace(/^##### (.*)$/gm, '<h5>$1</h5>')
+    .replace(/^#### (.*)$/gm, '<h4>$1</h4>')
+    .replace(/^### (.*)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.*)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.*)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/\n{2,}/g, '</p><p>')
+    .replace(/\n/g, '<br>')
+
+export const onRequestGet: PagesFunction = async context => {
+  const env = context.env as { DB: D1Database }
   const id = String(context.params.id || '')
   try {
-    const p: any = await env.DB.prepare("SELECT _id, title, content_md AS content, author, category AS tag, view_count AS views, created_at FROM posts WHERE _id=? AND deleted=0 AND status='published'").bind(id).first()
-    if (!p) return new Response('帖子不存在', { status: 404 })
+    const p = await env.DB.prepare(
+      "SELECT _id, title, content_md AS content, author, category AS tag, view_count AS views, created_at FROM posts WHERE _id=? AND deleted=0 AND status='published'",
+    )
+      .bind(id)
+      .first<PostSsrRow>()
+    if (!p) return new Response('帖子不存在', { status: 404, headers: { 'x-content-type-options': 'nosniff' } })
     const origin = new URL(context.request.url).origin
     const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(p.title)} | cvkit 社区</title>
 <meta name="description" content="${esc((p.content || '').slice(0, 150))}">
-<link rel="canonical" href="${esc(origin + '/p/' + encodeURIComponent(id))}">
+<link rel="canonical" href="${esc(`${origin}/p/${encodeURIComponent(id)}`)}">
 <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:32px 16px;color:#222;line-height:1.8}
 h1{font-size:24px}h2{font-size:18px;margin-top:24px}h3{font-size:16px}
 .meta{color:#595959;font-size:13px;margin-bottom:16px}
@@ -37,6 +57,9 @@ article{border-top:1px solid #eee;padding-top:16px}</style></head><body>
       },
     })
   } catch {
-    return new Response('服务暂时不可用，请稍后再试', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+    return new Response('服务暂时不可用，请稍后再试', {
+      status: 500,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' },
+    })
   }
 }

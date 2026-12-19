@@ -50,8 +50,8 @@ export default function ResumeList({
         masterId: r.masterId ?? undefined,
         targetPages: r.targetPages ?? null,
       })
-      if (src.content_md || src.contentMd) {
-        await repo.updateResume(n.id, { contentMd: src.content_md ?? src.contentMd })
+      if (src.contentMd) {
+        await repo.updateResume(n.id, { contentMd: src.contentMd })
       }
       if (src.selections?.length) {
         await repo.saveSelections(n.id, src.selections.map((x: any) => ({ itemId: x.itemId, variantId: x.variantId, ord: x.ord })))
@@ -210,7 +210,7 @@ export default function ResumeList({
                 {shared && <span className="cv-chip bg-emerald-100 text-emerald-700 shrink-0">已公开</span>}
               </div>
               <div className="text-xs text-neutral-400 mt-1">
-                {r.templateId} · {new Date(r.updatedAt || r.updated_at || 0).toLocaleString()}
+                {r.templateId} · {new Date(r.updatedAt || 0).toLocaleString()}
               </div>
               <div className="flex gap-1.5 mt-3 text-xs flex-wrap">
                 <button className="cv-btn cv-btn-primary" onClick={() => onEdit(r.id)}>继续编辑</button>

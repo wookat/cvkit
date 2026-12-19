@@ -118,6 +118,7 @@ export default {
 
     const width = Math.min(1600, Math.max(320, Number(body.width) || A4_WIDTH_PX))
     const allowedOrigin = inferAllowedOrigin(body)
+    const requestId = req.headers.get('x-request-id') || undefined
     const t0 = Date.now()
     let browser: any = null
 
@@ -142,7 +143,7 @@ export default {
       const metrics = await measureDom(page, body.targetPages)
 
       if (url.pathname === '/measure') {
-        logJson('info', 'measure_ok', { durationMs: Date.now() - t0, pageCount: metrics.pageCount, overflowPx: metrics.overflowPx })
+        logJson('info', 'measure_ok', { requestId, durationMs: Date.now() - t0, pageCount: metrics.pageCount, overflowPx: metrics.overflowPx })
         return jsonResp(metrics)
       }
 
@@ -170,6 +171,7 @@ export default {
       }
 
       logJson('info', 'render_ok', {
+        requestId,
         type,
         bytes: outBytes.byteLength,
         durationMs: Date.now() - t0,
@@ -189,7 +191,7 @@ export default {
         },
       })
     } catch (err: any) {
-      logJson('error', 'render_error', { path: url.pathname, err: String(err?.message || err).slice(0, 300) })
+      logJson('error', 'render_error', { requestId, path: url.pathname, err: String(err?.message || err).slice(0, 300) })
       return jsonResp({ error: 'render failed', detail: String(err?.message || err).slice(0, 200) }, 502)
     } finally {
       if (browser) {

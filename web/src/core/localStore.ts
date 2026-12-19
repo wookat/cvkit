@@ -47,7 +47,7 @@ export interface LocalSelection {
 export interface LocalVersion {
   id: string
   contentMd: string
-  created_at: number
+  createdAt: number
 }
 
 export interface LocalResume {
@@ -76,7 +76,7 @@ export interface LocalProgress {
   link: string
   mark: string
   resumeId: string | null
-  update_time: number
+  updatedAt: number
   createdAt: number
   storage: 'local'
 }
@@ -141,11 +141,23 @@ export function createLocalStore(backing?: StorageLike) {
   }
 
   function cloneResume(r: LocalResume): LocalResume {
+    const rawVersions = Array.isArray(r.versions) ? r.versions : []
     return {
       ...r,
       selections: Array.isArray(r.selections) ? r.selections.map(s => ({ ...s })) : [],
       extras: r.extras && typeof r.extras === 'object' ? { ...r.extras } : {},
-      versions: Array.isArray(r.versions) ? r.versions.map(v => ({ ...v })) : [],
+      versions: rawVersions.map(v => {
+        const leg = v as unknown as { created_at?: number; createdAt?: number }
+        return { id: v.id, contentMd: v.contentMd, createdAt: leg.createdAt ?? leg.created_at ?? Date.now() }
+      }),
+    }
+  }
+
+  function normalizeProgress(p: LocalProgress): LocalProgress {
+    const leg = p as unknown as { update_time?: number; updatedAt?: number }
+    return {
+      ...p,
+      updatedAt: Number.isFinite(leg.updatedAt) ? leg.updatedAt! : Number.isFinite(leg.update_time) ? leg.update_time! : Date.now(),
     }
   }
 
@@ -157,15 +169,15 @@ export function createLocalStore(backing?: StorageLike) {
       variants: d.variants.map(v => ({ ...v })),
       resumes: d.resumes.map(cloneResume),
       favorites: [...d.favorites],
-      progress: d.progress.map(p => ({ ...p })),
+      progress: d.progress.map(normalizeProgress),
     }
   }
 
-  function isPlainObj(v: unknown): v is Record<string, any> {
+  function isPlainObj(v: unknown): v is Record<string, unknown> {
     return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
   }
 
-  function validateBackupPayload(payload: any): GuestStoreData {
+  function validateBackupPayload(payload: unknown): GuestStoreData {
     if (
       !isPlainObj(payload) ||
       payload.version !== 1 ||
@@ -179,20 +191,20 @@ export function createLocalStore(backing?: StorageLike) {
       throw new Error('备份文件结构无效或版本不兼容')
     }
     const ts = Date.now()
-    const masters: LocalMaster[] = payload.masters.map((m: any) => {
+    const masters: LocalMaster[] = payload.masters.map((m: unknown) => {
       if (!isPlainObj(m) || typeof m.id !== 'string' || !isLocalId(m.id) || typeof m.name !== 'string') {
         throw new Error('备份文件中的母库记录无效（ID 必须为本地 local_* 格式）')
       }
       return {
         id: m.id,
         name: m.name,
-        createdAt: Number.isFinite(m.createdAt) ? m.createdAt : ts,
-        updatedAt: Number.isFinite(m.updatedAt) ? m.updatedAt : ts,
+        createdAt: typeof m.createdAt === 'number' && Number.isFinite(m.createdAt) ? m.createdAt : ts,
+        updatedAt: typeof m.updatedAt === 'number' && Number.isFinite(m.updatedAt) ? m.updatedAt : ts,
         storage: 'local',
         ...(typeof m.syncedCloudId === 'string' ? { syncedCloudId: m.syncedCloudId } : {}),
       }
     })
-    const items: LocalItem[] = payload.items.map((it: any) => {
+    const items: LocalItem[] = payload.items.map((it: unknown) => {
       if (
         !isPlainObj(it) || typeof it.id !== 'string' || !isLocalId(it.id) ||
         typeof it.masterId !== 'string' || !isLocalId(it.masterId) ||
@@ -205,14 +217,14 @@ export function createLocalStore(backing?: StorageLike) {
         masterId: it.masterId,
         section: it.section,
         title: it.title,
-        sort: Number.isFinite(it.sort) ? it.sort : 0,
+        sort: typeof it.sort === 'number' && Number.isFinite(it.sort) ? it.sort : 0,
         metaJson: typeof it.metaJson === 'string' ? it.metaJson : '{}',
-        createdAt: Number.isFinite(it.createdAt) ? it.createdAt : ts,
-        updatedAt: Number.isFinite(it.updatedAt) ? it.updatedAt : ts,
+        createdAt: typeof it.createdAt === 'number' && Number.isFinite(it.createdAt) ? it.createdAt : ts,
+        updatedAt: typeof it.updatedAt === 'number' && Number.isFinite(it.updatedAt) ? it.updatedAt : ts,
         ...(typeof it.syncedCloudId === 'string' ? { syncedCloudId: it.syncedCloudId } : {}),
       }
     })
-    const variants: LocalVariant[] = payload.variants.map((v: any) => {
+    const variants: LocalVariant[] = payload.variants.map((v: unknown) => {
       if (
         !isPlainObj(v) || typeof v.id !== 'string' || !isLocalId(v.id) ||
         typeof v.itemId !== 'string' || !isLocalId(v.itemId) ||
@@ -225,11 +237,11 @@ export function createLocalStore(backing?: StorageLike) {
         itemId: v.itemId,
         label: v.label,
         contentMd: v.contentMd,
-        createdAt: Number.isFinite(v.createdAt) ? v.createdAt : ts,
+        createdAt: typeof v.createdAt === 'number' && Number.isFinite(v.createdAt) ? v.createdAt : ts,
         ...(typeof v.syncedCloudId === 'string' ? { syncedCloudId: v.syncedCloudId } : {}),
       }
     })
-    const resumes: LocalResume[] = payload.resumes.map((r: any) => {
+    const resumes: LocalResume[] = payload.resumes.map((r: unknown) => {
       if (
         !isPlainObj(r) || typeof r.id !== 'string' || !isLocalId(r.id) ||
         typeof r.templateId !== 'string' ||
@@ -252,34 +264,44 @@ export function createLocalStore(backing?: StorageLike) {
         targetJd: typeof r.targetJd === 'string' ? r.targetJd : '',
         contentMd: typeof r.contentMd === 'string' ? r.contentMd : '',
         targetPages: typeof r.targetPages === 'number' && r.targetPages >= 1 && r.targetPages <= 10 ? r.targetPages : null,
-        selections: r.selections.map((s: any, idx: number) => {
+        selections: r.selections.map((s: unknown, idx: number) => {
           if (!isPlainObj(s) || typeof s.itemId !== 'string') throw new Error('备份文件中的简历选取记录无效')
           return {
             itemId: s.itemId,
             variantId: typeof s.variantId === 'string' ? s.variantId : null,
-            ord: Number.isFinite(s.ord) ? s.ord : idx,
+            ord: typeof s.ord === 'number' && Number.isFinite(s.ord) ? s.ord : idx,
           }
         }),
         extras,
-        versions: r.versions.slice(0, MAX_VERSIONS).map((v: any) => {
+        versions: r.versions.slice(0, MAX_VERSIONS).map((v: unknown) => {
           if (!isPlainObj(v) || typeof v.id !== 'string' || typeof v.contentMd !== 'string') {
             throw new Error('备份文件中的历史版本记录无效')
           }
-          return { id: v.id, contentMd: v.contentMd, created_at: Number.isFinite(v.created_at) ? v.created_at : ts }
+          const cAt = typeof v.createdAt === 'number' && Number.isFinite(v.createdAt)
+            ? v.createdAt
+            : typeof v.created_at === 'number' && Number.isFinite(v.created_at)
+              ? v.created_at
+              : ts
+          return { id: v.id, contentMd: v.contentMd, createdAt: cAt }
         }),
-        createdAt: Number.isFinite(r.createdAt) ? r.createdAt : ts,
-        updatedAt: Number.isFinite(r.updatedAt) ? r.updatedAt : ts,
+        createdAt: typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : ts,
+        updatedAt: typeof r.updatedAt === 'number' && Number.isFinite(r.updatedAt) ? r.updatedAt : ts,
         storage: 'local',
       }
     })
-    const favorites: string[] = payload.favorites.map((f: any) => {
+    const favorites: string[] = payload.favorites.map((f: unknown) => {
       if (typeof f !== 'string') throw new Error('备份文件中的收藏列表无效')
       return f
     })
-    const progress: LocalProgress[] = payload.progress.map((p: any) => {
+    const progress: LocalProgress[] = payload.progress.map((p: unknown) => {
       if (!isPlainObj(p) || typeof p.id !== 'string' || !isLocalId(p.id) || typeof p.status !== 'string') {
         throw new Error('备份文件中的投递记录无效')
       }
+      const uAt = typeof p.updatedAt === 'number' && Number.isFinite(p.updatedAt)
+        ? p.updatedAt
+        : typeof p.update_time === 'number' && Number.isFinite(p.update_time)
+          ? p.update_time
+          : ts
       return {
         id: p.id,
         name: typeof p.name === 'string' ? p.name : '',
@@ -290,8 +312,8 @@ export function createLocalStore(backing?: StorageLike) {
         link: typeof p.link === 'string' ? p.link : '',
         mark: typeof p.mark === 'string' ? p.mark : '',
         resumeId: typeof p.resumeId === 'string' ? p.resumeId : null,
-        update_time: Number.isFinite(p.update_time) ? p.update_time : ts,
-        createdAt: Number.isFinite(p.createdAt) ? p.createdAt : ts,
+        updatedAt: uAt,
+        createdAt: typeof p.createdAt === 'number' && Number.isFinite(p.createdAt) ? p.createdAt : ts,
         storage: 'local',
       }
     })
@@ -327,7 +349,7 @@ export function createLocalStore(backing?: StorageLike) {
           variants: Array.isArray(parsed.variants) ? (parsed.variants.filter(isPlainObj) as LocalVariant[]) : [],
           resumes: Array.isArray(parsed.resumes) ? (parsed.resumes.filter(isPlainObj) as LocalResume[]).map(cloneResume) : [],
           favorites: Array.isArray(parsed.favorites) ? parsed.favorites.filter((x): x is string => typeof x === 'string') : [],
-          progress: Array.isArray(parsed.progress) ? (parsed.progress.filter(isPlainObj) as LocalProgress[]) : [],
+          progress: Array.isArray(parsed.progress) ? (parsed.progress.filter(isPlainObj) as unknown as LocalProgress[]).map(normalizeProgress) : [],
         }
         memCache = data
         return data
@@ -342,8 +364,9 @@ export function createLocalStore(backing?: StorageLike) {
     try {
       storage.setItem(KEY, JSON.stringify(data))
       memCache = data
-    } catch (err: any) {
-      if (err?.name === 'QuotaExceededError' || /quota/i.test(String(err?.message))) {
+    } catch (err: unknown) {
+      const e = err as { name?: string; message?: string }
+      if (e?.name === 'QuotaExceededError' || /quota/i.test(String(e?.message))) {
         throw new Error('本地存储空间已满，请压缩照片、删除旧草稿或登录 Zalize 账号同步到云端')
       }
       throw err
@@ -393,13 +416,13 @@ export function createLocalStore(backing?: StorageLike) {
     },
 
     importBackup(rawJson: string): { masters: number; items: number; resumes: number; progress: number } {
-      let parsed: any
+      let parsed: unknown
       try {
         parsed = JSON.parse(rawJson)
       } catch {
         throw new Error('备份文件不是合法的 JSON 格式')
       }
-      const next = validateBackupPayload(parsed?.data ?? parsed)
+      const next = validateBackupPayload(isPlainObj(parsed) && 'data' in parsed ? parsed.data : parsed)
       write(next)
       return {
         masters: next.masters.length,
@@ -645,7 +668,7 @@ export function createLocalStore(backing?: StorageLike) {
         if (!r) return
         const ts = Date.now()
         if (b.contentMd !== undefined && r.contentMd && r.contentMd !== b.contentMd) {
-          r.versions.unshift({ id: genId('ver'), contentMd: r.contentMd, created_at: ts })
+          r.versions.unshift({ id: genId('ver'), contentMd: r.contentMd, createdAt: ts })
           if (r.versions.length > MAX_VERSIONS) r.versions = r.versions.slice(0, MAX_VERSIONS)
         }
         if (b.title !== undefined) r.title = b.title
@@ -661,9 +684,9 @@ export function createLocalStore(backing?: StorageLike) {
         d.resumes = d.resumes.filter(x => x.id !== id)
       })
     },
-    resumeVersions(id: string): Array<{ id: string; preview: string; created_at: number }> {
+    resumeVersions(id: string): Array<{ id: string; preview: string; createdAt: number }> {
       const r = read().resumes.find(x => x.id === id)
-      return (r?.versions ?? []).map(v => ({ id: v.id, preview: v.contentMd.slice(0, 60), created_at: v.created_at }))
+      return (r?.versions ?? []).map(v => ({ id: v.id, preview: v.contentMd.slice(0, 60), createdAt: v.createdAt }))
     },
     restoreVersion(id: string, vid: string): { ok: true; contentMd: string } {
       return mutate(d => {
@@ -707,7 +730,7 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Progress ----
     progressList(): LocalProgress[] {
-      return read().progress.slice().sort((a, b) => b.update_time - a.update_time).map(p => ({ ...p }))
+      return read().progress.slice().sort((a, b) => b.updatedAt - a.updatedAt).map(p => ({ ...p }))
     },
     addProgress(b: Partial<LocalProgress>): LocalProgress {
       return mutate(d => {
@@ -722,7 +745,7 @@ export function createLocalStore(backing?: StorageLike) {
           link: b.link || '',
           mark: b.mark || '',
           resumeId: b.resumeId || null,
-          update_time: ts,
+          updatedAt: ts,
           createdAt: ts,
           storage: 'local',
         }
@@ -734,7 +757,7 @@ export function createLocalStore(backing?: StorageLike) {
       mutate(d => {
         const p = d.progress.find(x => x.id === id)
         if (!p) return
-        Object.assign(p, b, { update_time: Date.now() })
+        Object.assign(p, b, { updatedAt: Date.now() })
       })
     },
     delProgress(id: string): void {

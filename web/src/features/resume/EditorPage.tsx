@@ -96,11 +96,11 @@ export default function EditorPage({
       repo.resume(initRid).then((r: any) => {
         if (cancelled) return
         setRid(r.id)
-        setMd(r.contentMd ?? r.content_md ?? '')
+        setMd(r.contentMd ?? '')
         if (r.title) setTitle(r.title)
         if (r.templateId) setTplId(r.templateId)
         if (r.masterId) setActiveMasterId(r.masterId)
-        setTargetPages(r.targetPages ?? r.target_pages ?? null)
+        setTargetPages(r.targetPages ?? null)
         setInitSelRefs((r.selections ?? []).map((x: any, idx: number) => ({
           itemId: x.itemId,
           variantId: x.variantId ?? null,

@@ -44,15 +44,15 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
       <div className="p-6 max-w-3xl mx-auto">
         <button className="text-sm text-neutral-500 mb-3 cursor-pointer" onClick={() => setCur(null)}>← 返回列表</button>
         <h2 className="text-xl font-bold">{cur.title}</h2>
-        <div className="text-xs text-neutral-400 my-2">{cur.author} · {new Date(cur.created_at).toLocaleDateString()}</div>
-        <article className="prose prose-sm max-w-none whitespace-pre-wrap cv-card p-4">{cur.content_md}</article>
+        <div className="text-xs text-neutral-400 my-2">{cur.author} · {new Date(cur.createdAt).toLocaleDateString()}</div>
+        <article className="prose prose-sm max-w-none whitespace-pre-wrap cv-card p-4">{cur.contentMd}</article>
         <button className="cv-btn cv-btn-ghost mt-3 text-sm" onClick={like}>♥ {cur.likes}</button>
         <div className="mt-6 space-y-3">
           <h3 className="font-medium text-sm">评论 {cur.comments.length}</h3>
           {cur.comments.map((x: any) => (
             <div key={x.id} className="text-sm border-b pb-2">
-              <b className="text-xs">{x.nickname}</b> {x.content}
-              <span className="text-[10px] text-neutral-400 ml-2">{new Date(x.created_at).toLocaleDateString()}</span>
+              <b className="text-xs">{x.authorName}</b> {x.content}
+              <span className="text-[10px] text-neutral-400 ml-2">{new Date(x.createdAt).toLocaleDateString()}</span>
             </div>
           ))}
           <div className="flex gap-2">
@@ -91,7 +91,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
             {(mj ?? []).map(m => (
               <tr key={m.id} className="border-t">
                 <td className="p-2">{m.title}</td>
-                <td className="text-center">{m.company_name}</td>
+                <td className="text-center">{m.companyName}</td>
                 <td className="text-center">{m.batch}</td>
                 <td className="text-center">{m.round}</td>
                 <td className="text-center">{m.result}</td>
@@ -104,10 +104,10 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
       )}
       {tab === 'submit' && (
         <div className="space-y-2 max-w-md text-sm">
-          {[['title', '标题'], ['company_name', '公司'], ['grade', '年级'], ['batch', '批次(如 2026秋招)'], ['round', '轮次'], ['result', '结果'], ['school', '学校'], ['major', '专业']].map(([k, l]) => (
+          {[['title', '标题'], ['companyName', '公司'], ['grade', '年级'], ['batch', '批次(如 2026秋招)'], ['round', '轮次'], ['result', '结果'], ['school', '学校'], ['major', '专业']].map(([k, l]) => (
             <input key={k} className="cv-input w-full" placeholder={l} value={form[k] || ''} onChange={e => setForm({ ...form, [k]: e.target.value })} />
           ))}
-          <textarea className="cv-input w-full h-32" placeholder="面经内容…" value={form.content || ''} onChange={e => setForm({ ...form, content: e.target.value })} />
+          <textarea className="cv-input w-full h-32" placeholder="面经内容…" value={form.contentMd || ''} onChange={e => setForm({ ...form, contentMd: e.target.value })} />
           <label className="text-xs block">
             <input type="checkbox" checked={form.anonymous} onChange={e => setForm({ ...form, anonymous: e.target.checked })} /> 匿名
           </label>

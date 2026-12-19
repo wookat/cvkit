@@ -1,0 +1,208 @@
+// cvkit 前后端共享 Zod 校验契约（100% 覆盖全部 API 写入口与枚举边界）
+import { z } from 'zod'
+
+export const SECTION_KEYS = [
+  'education',
+  'internship',
+  'project',
+  'award',
+  'skill',
+  'selfeval',
+  'other',
+] as const
+
+export const PROGRESS_STAGES = [
+  '已投递',
+  '筛选中',
+  '笔试',
+  '一面',
+  '二面',
+  '三面',
+  'Offer',
+  '流程终止',
+] as const
+
+export const AI_ACTIONS = [
+  'perf',
+  'gen',
+  'proof',
+  'score',
+  'translate',
+  'fill',
+  'edit',
+  'fix',
+  'condense',
+] as const
+
+export const MAX_PHOTO_CHARS = 512_000
+
+export const SectionEnum = z.enum(SECTION_KEYS)
+export const ProgressStageEnum = z.enum(PROGRESS_STAGES)
+export const AiActionEnum = z.enum(AI_ACTIONS)
+
+const SafeLinkSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(v => v === '' || /^https?:\/\//i.test(v), '链接必须以 http:// 或 https:// 开头')
+
+// ---- Master & Items & Variants ----
+export const MasterNameSchema = z.object({
+  name: z.string().trim().min(1, '请输入母库名称').max(80).default('我的大简历'),
+})
+
+export const MasterImportSchema = z.object({
+  name: z.string().trim().max(80).optional(),
+  filename: z.string().trim().min(1).max(160).default('resume.txt'),
+  data: z.string().min(1, '缺少文件内容').max(10_000_000, '文件过大，请控制在 6MB 以内'),
+})
+
+export const ItemCreateSchema = z.object({
+  section: SectionEnum.default('other'),
+  title: z.string().trim().min(1, '请输入条目标题').max(120),
+  sort: z.number().int().min(0).max(10_000).optional(),
+  meta: z.record(z.string(), z.unknown()).optional(),
+})
+
+export const ItemPatchSchema = ItemCreateSchema.partial()
+
+export const VariantCreateSchema = z.object({
+  label: z.string().trim().min(1).max(60).default('默认'),
+  contentMd: z.string().max(40_000),
+})
+
+export const VariantPatchSchema = VariantCreateSchema.partial()
+
+// ---- Resumes ----
+export const SelectionSaveListSchema = z.array(
+  z.object({
+    itemId: z.string().min(1).max(128),
+    variantId: z.string().min(1).max(128).nullable().optional(),
+    ord: z.number().int().min(0).max(10_000),
+    overrides: z.record(z.string(), z.unknown()).optional(),
+  }),
+).max(200)
+
+// 仅放行白名单扩展字段，且 photo 上限与 functions/_paper.ts MAX_PHOTO_CHARS = 512_000 严格一致
+export const ResumeExtrasSchema = z.strictObject({
+  photo: z.string().max(MAX_PHOTO_CHARS, '照片数据不能超过 512KB').optional(),
+  paper_opts: z.string().max(4_096, '排版参数过长').optional(),
+  share_on: z.enum(['0', '1']).optional(),
+})
+
+// ---- AI & JD ----
+export const MasterChatSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(3_000),
+      }),
+    )
+    .min(1)
+    .max(40),
+})
+
+export const JdSelectSchema = z.object({
+  masterId: z.string().min(1).max(128),
+  jd: z.string().trim().min(1, '请填写目标岗位 JD').max(6_000),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
+
+export const JdGenerateSchema = z.object({
+  masterId: z.string().min(1).max(128),
+  jd: z.string().trim().min(1, '请填写目标岗位 JD').max(6_000),
+  templateId: z.string().min(1).max(64),
+  title: z.string().trim().max(120).optional(),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
+
+export const JdBatchSchema = z.object({
+  masterId: z.string().min(1).max(128),
+  templateId: z.string().min(1).max(64),
+  jds: z.array(z.string().trim().min(1).max(6_000)).min(1).max(5),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
+
+export const JdGapSchema = z.object({
+  masterId: z.string().min(1).max(128),
+  jd: z.string().trim().min(1, '请填写目标岗位 JD').max(6_000),
+})
+
+export const AiRequestSchema = z.object({
+  action: AiActionEnum,
+  text: z.string().max(20_000).default(''),
+  jd: z.string().max(3_000).optional(),
+})
+
+// ---- Workspace (Favorites, Progress, Community) ----
+export const FavoriteSetSchema = z.object({
+  tplId: z.string().min(1).max(64),
+  on: z.boolean(),
+})
+
+export const ProgressCreateSchema = z.object({
+  name: z.string().trim().max(120).default(''),
+  post: z.string().trim().max(120).default(''),
+  workLocation: z.string().trim().max(80).default(''),
+  status: ProgressStageEnum.default('已投递'),
+  channel: z.string().trim().max(80).default(''),
+  link: SafeLinkSchema.default(''),
+  mark: z.string().trim().max(1_000).default(''),
+  resumeId: z.string().max(128).nullable().optional(),
+})
+
+export const ProgressPatchSchema = z.object({
+  name: z.string().trim().max(120).optional(),
+  post: z.string().trim().max(120).optional(),
+  workLocation: z.string().trim().max(80).optional(),
+  status: ProgressStageEnum.optional(),
+  channel: z.string().trim().max(80).optional(),
+  link: SafeLinkSchema.optional(),
+  mark: z.string().trim().max(1_000).optional(),
+  resumeId: z.string().max(128).nullable().optional(),
+})
+
+export const CommentCreateSchema = z.object({
+  content: z.string().trim().min(1, '评论内容不能为空').max(1_000),
+})
+
+export const MianjingCreateSchema = z.object({
+  title: z.string().trim().min(1, '请填写面经标题').max(120),
+  companyName: z.string().trim().max(80).default(''),
+  grade: z.string().trim().max(40).default(''),
+  batch: z.string().trim().max(60).default(''),
+  round: z.string().trim().max(40).default(''),
+  result: z.string().trim().max(40).default(''),
+  school: z.string().trim().max(80).default(''),
+  major: z.string().trim().max(80).default(''),
+  anonymous: z.boolean().default(true),
+  contentMd: z.string().trim().max(20_000).default(''),
+})
+
+// ---- Account & Admin & Export ----
+export const McpTokenCreateSchema = z.object({
+  name: z.string().trim().min(1).max(60).default('默认令牌'),
+})
+
+export const AdminUpdateUserSchema = z.object({
+  aiCredits: z.number().int().min(0).max(100_000),
+})
+
+export const MeasureBodySchema = z.object({
+  md: z.string().max(120_000),
+  templateId: z.string().min(1).max(64),
+  opts: z.unknown().optional(),
+  photo: z.string().max(MAX_PHOTO_CHARS).optional(),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
+
+export const ExportBodySchema = z.object({
+  md: z.string().max(120_000),
+  templateId: z.string().min(1).max(64),
+  opts: z.unknown().optional(),
+  photo: z.string().max(MAX_PHOTO_CHARS).optional(),
+  name: z.string().max(120).optional(),
+  type: z.enum(['pdf', 'png']).default('pdf'),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})

@@ -1,5 +1,15 @@
-// cvkit 前后端共享领域类型（单一事实源，消除组件间重复定义）
+// cvkit 前后端共享领域类型（100% 统一 camelCase 单一事实源）
 export type SectionKey = 'education' | 'internship' | 'project' | 'award' | 'skill' | 'selfeval' | 'other'
+
+export type ProgressStage =
+  | '已投递'
+  | '筛选中'
+  | '笔试'
+  | '一面'
+  | '二面'
+  | '三面'
+  | 'Offer'
+  | '流程终止'
 
 export interface SelectionRef {
   itemId: string
@@ -45,6 +55,11 @@ export interface MasterBundle {
   variantsByItem: Record<string, ItemVariant[]>
 }
 
+export interface ResumeExtraItem {
+  fieldKey: string
+  valueMd: string
+}
+
 export interface ResumeSummary {
   id: string
   masterId: string | null
@@ -54,9 +69,20 @@ export interface ResumeSummary {
   contentMd?: string
   targetPages?: number | null
   shared?: boolean
-  createdAt?: number
-  updatedAt?: number
+  createdAt: number
+  updatedAt: number
   storage?: 'local' | 'cloud'
+}
+
+export interface ResumeDetail extends ResumeSummary {
+  selections: SelectionRef[]
+  extras: ResumeExtraItem[]
+}
+
+export interface ResumeVersion {
+  id: string
+  preview: string
+  createdAt: number
 }
 
 export interface ProgressRecord {
@@ -69,7 +95,7 @@ export interface ProgressRecord {
   link: string
   mark: string
   resumeId: string | null
-  update_time: number
+  updatedAt: number
   storage?: 'local' | 'cloud'
 }
 
@@ -77,4 +103,121 @@ export interface ProgressEvent {
   id?: number
   status: string
   time: number
+}
+
+export interface PostSummary {
+  id: string
+  title: string
+  category: string
+  tags: string
+  summary: string
+  author: string
+  createdAt: number
+}
+
+export interface PostComment {
+  id: string
+  authorName: string
+  content: string
+  createdAt: number
+}
+
+export interface PostDetail {
+  id: string
+  title: string
+  contentMd: string
+  category: string
+  tags: string
+  author: string
+  createdAt: number
+  likes: number
+  comments: PostComment[]
+}
+
+export interface MianjingEntry {
+  id: string
+  title: string
+  companyName: string
+  grade: string
+  batch: string
+  round: string
+  result: string
+  school: string
+  major: string
+  createdAt: number
+}
+
+export interface GalleryResumeSummary {
+  id: string
+  title: string
+  templateId: string
+  updatedAt: number
+}
+
+export interface McpTokenMeta {
+  id: string
+  name: string
+  prefix: string
+  lastUsedAt: number | null
+  createdAt: number
+}
+
+export interface MeProfile {
+  userId: string
+  email: string
+  name: string
+  tier: 'free' | 'pro' | 'max'
+  isPro: boolean
+  plan: string | null
+  expiresAt: string | null
+  isLifetime: boolean
+  resumeCount: number
+  cvQuota: number
+  aiCredits: number
+  checkedToday: boolean
+  streak: number
+  canReadAdmin: boolean
+  canWriteAdmin: boolean
+}
+
+export interface AdminStats {
+  users: number
+  resumes: number
+  masters: number
+  progress: number
+  mcpTokens: number
+  posts: number
+  mianjing: number
+}
+
+export interface AdminUser {
+  userId: string
+  email: string
+  name: string
+  aiCredits: number
+  cachedTier: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AdminEvent {
+  kind: string
+  detail: string
+  username: string
+  createdAt: number
+}
+
+export interface ProblemFieldError {
+  field: string
+  message: string
+}
+
+export interface ApiProblem {
+  type: string
+  title: string
+  status: number
+  code: string
+  detail: string
+  requestId?: string
+  errors?: ProblemFieldError[]
 }

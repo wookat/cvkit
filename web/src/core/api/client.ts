@@ -1,19 +1,76 @@
-// 单一云端 API client —— 动态携带 Z Account EdDSA JWT，过期自动刷新一次
+// 单一云端 API client —— 强类型零 any、动态携带 Z Account JWT、401 自动刷新重试、RFC 9457 错误解析
+import type {
+  AdminEvent,
+  AdminStats,
+  AdminUser,
+  ApiProblem,
+  GalleryResumeSummary,
+  ItemVariant,
+  MasterBundle,
+  MasterItem,
+  MasterSummary,
+  McpTokenMeta,
+  MeProfile,
+  MianjingEntry,
+  PostDetail,
+  PostSummary,
+  ProblemFieldError,
+  ProgressEvent,
+  ProgressRecord,
+  ResumeDetail,
+  ResumeSummary,
+  ResumeVersion,
+  SelectionRef,
+} from '../../../../shared/types'
 import { zalizeAuth } from '../zalize'
 import type { PaperOptions } from '../../features/resume/renderContract'
 
 const BASE = '/api'
 
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly requestId?: string
+  readonly errors?: ProblemFieldError[]
+
+  constructor(message: string, status: number, code: string, requestId?: string, errors?: ProblemFieldError[]) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.requestId = requestId
+    this.errors = errors
+  }
+}
+
 async function doFetch(path: string, init: RequestInit | undefined, forceRefresh: boolean): Promise<Response> {
   const token = await zalizeAuth.getToken({ forceRefresh }).catch(() => null)
-  return fetch(BASE + path, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
-    },
-  })
+  const method = (init?.method || 'GET').toUpperCase()
+  const hasBody = init?.body !== undefined && method !== 'GET' && method !== 'HEAD'
+  const headers: Record<string, string> = {
+    ...(hasBody ? { 'content-type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(init?.headers as Record<string, string> | undefined),
+  }
+  return fetch(BASE + path, { ...init, headers })
+}
+
+async function parseError(res: Response, fallbackPrefix = ''): Promise<ApiError> {
+  let msg = fallbackPrefix ? `${fallbackPrefix} (${res.status})` : `${res.status}`
+  let code = ''
+  let requestId = res.headers.get('x-request-id') || undefined
+  let errors: ProblemFieldError[] | undefined
+  try {
+    const body = (await res.json()) as Partial<ApiProblem> & { error?: string }
+    msg = body.detail || body.error || body.title || msg
+    code = body.code || ''
+    if (body.requestId) requestId = body.requestId
+    if (Array.isArray(body.errors)) errors = body.errors
+  } catch {
+    const txt = await res.text().catch(() => '')
+    if (txt) msg = `${res.status} ${txt.slice(0, 120)}`
+  }
+  return new ApiError(msg, res.status, code, requestId, errors)
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -21,113 +78,158 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401) {
     res = await doFetch(path, init, true)
   }
-  if (!res.ok) {
-    let msg = `${res.status}`
-    let code = ''
-    try {
-      const body = await res.json()
-      msg = body.error || msg
-      code = body.code || ''
-    } catch {
-      msg = `${res.status} ${(await res.text()).slice(0, 120)}`
-    }
-    const e: any = new Error(msg)
-    e.status = res.status
-    e.code = code
-    throw e
-  }
-  return res.json()
+  if (!res.ok) throw await parseError(res)
+  return (await res.json()) as T
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface ChatStructuredItem {
+  section?: string
+  title?: string
+  variants?: Array<{ label?: string; contentMd?: string }>
+}
+
+export interface JdBatchItemResult {
+  jd: string
+  ok: boolean
+  id?: string
+  title?: string
+  count?: number
+  error?: string
 }
 
 export const api = {
-  me: (refresh = false) => req<any>(refresh ? '/me?refresh=1' : '/me'),
-  checkin: () => req<any>('/checkin', { method: 'POST', body: '{}' }),
+  me: (refresh = false) => req<MeProfile>(refresh ? '/me?refresh=1' : '/me'),
+  checkin: () => req<{ ok: true; first: boolean; aiCredits: number; streak: number }>('/checkin', { method: 'POST', body: '{}' }),
 
   // MCP 个人长期令牌
-  mcpTokens: () => req<Array<{ id: string; name: string; prefix: string; lastUsedAt: number | null; createdAt: number }>>('/mcp-tokens'),
+  mcpTokens: () => req<McpTokenMeta[]>('/mcp-tokens'),
   createMcpToken: (name: string) =>
     req<{ id: string; name: string; token: string; prefix: string; createdAt: number }>('/mcp-tokens', {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
-  deleteMcpToken: (id: string) => req<any>(`/mcp-tokens/${id}`, { method: 'DELETE' }),
+  deleteMcpToken: (id: string) => req<{ ok: true }>(`/mcp-tokens/${id}`, { method: 'DELETE' }),
 
   // 投递进度
-  progressList: () => req<any[]>('/progress'),
-  progressEvents: (id: string) => req<Array<{ id: number; status: string; time: number }>>(`/progress/${id}/events`),
-  addProgress: (b: any) => req<any>('/progress', { method: 'POST', body: JSON.stringify(b) }),
-  updateProgress: (id: string, b: any) => req<any>(`/progress/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
-  delProgress: (id: string) => req<any>(`/progress/${id}`, { method: 'DELETE' }),
+  progressList: () => req<ProgressRecord[]>('/progress'),
+  progressEvents: (id: string) => req<ProgressEvent[]>(`/progress/${id}/events`),
+  addProgress: (b: Partial<Omit<ProgressRecord, 'id' | 'updatedAt' | 'storage'>>) =>
+    req<{ id: string }>('/progress', { method: 'POST', body: JSON.stringify(b) }),
+  updateProgress: (id: string, b: Partial<Omit<ProgressRecord, 'id' | 'updatedAt' | 'storage'>>) =>
+    req<{ ok: true }>(`/progress/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  delProgress: (id: string) => req<{ ok: true }>(`/progress/${id}`, { method: 'DELETE' }),
 
   // 广场 & 社区
-  gallery: () => req<any[]>('/gallery'),
-  posts: () => req<any[]>('/posts'),
-  post: (id: string) => req<any>(`/posts/${id}`),
-  commentPost: (id: string, content: string) => req<any>(`/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ content }) }),
-  likePost: (id: string) => req<any>(`/posts/${id}/like`, { method: 'POST' }),
-  mianjing: () => req<any[]>('/mianjing'),
-  submitMianjing: (b: any) => req<any>('/mianjing', { method: 'POST', body: JSON.stringify(b) }),
+  gallery: () => req<GalleryResumeSummary[]>('/gallery'),
+  posts: () => req<PostSummary[]>('/posts'),
+  post: (id: string) => req<PostDetail>(`/posts/${id}`),
+  commentPost: (id: string, content: string) =>
+    req<{ ok: true }>(`/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ content }) }),
+  likePost: (id: string) => req<{ liked: boolean }>(`/posts/${id}/like`, { method: 'POST' }),
+  mianjing: () => req<MianjingEntry[]>('/mianjing'),
+  submitMianjing: (b: {
+    title: string
+    companyName?: string
+    grade?: string
+    batch?: string
+    round?: string
+    result?: string
+    school?: string
+    major?: string
+    anonymous?: boolean
+    contentMd?: string
+  }) => req<{ ok: true }>('/mianjing', { method: 'POST', body: JSON.stringify(b) }),
 
   // Admin（Z Account Staff RBAC）
-  adminStats: () => req<any>('/admin/stats'),
-  adminUsers: () => req<any[]>('/admin/users'),
+  adminStats: () => req<AdminStats>('/admin/stats'),
+  adminUsers: () => req<AdminUser[]>('/admin/users'),
   adminUpdateUser: (userId: string, b: { aiCredits: number }) =>
-    req<any>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify(b) }),
-  adminEvents: () => req<any[]>('/admin/events'),
+    req<{ ok: true }>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  adminEvents: () => req<AdminEvent[]>('/admin/events'),
 
   // 收藏
   favorites: () => req<string[]>('/favorites'),
-  setFavorite: (tplId: string, on: boolean) => req<any>('/favorites', { method: 'PUT', body: JSON.stringify({ tplId, on }) }),
+  setFavorite: (tplId: string, on: boolean) =>
+    req<{ ok: true }>('/favorites', { method: 'PUT', body: JSON.stringify({ tplId, on }) }),
 
   // 大简历母库 & AI
-  masters: () => req<any[]>('/master'),
-  createMaster: (name: string) => req<any>('/master', { method: 'POST', body: JSON.stringify({ name }) }),
-  renameMaster: (id: string, name: string) => req<any>(`/master/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
-  deleteMaster: (id: string) => req<any>(`/master/${id}`, { method: 'DELETE' }),
-  masterBundle: (masterId: string) => req<{ items: any[]; variantsByItem: Record<string, any[]> }>(`/master/${masterId}/bundle`),
+  masters: () => req<MasterSummary[]>('/master'),
+  createMaster: (name: string) => req<MasterSummary>('/master', { method: 'POST', body: JSON.stringify({ name }) }),
+  renameMaster: (id: string, name: string) =>
+    req<{ ok: true }>(`/master/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  deleteMaster: (id: string) => req<{ ok: true }>(`/master/${id}`, { method: 'DELETE' }),
+  masterBundle: (masterId: string) => req<MasterBundle>(`/master/${masterId}/bundle`),
   importMaster: (b: { name?: string; filename: string; data: string }) =>
-    req<any>('/master/import', { method: 'POST', body: JSON.stringify(b) }),
-  masterChat: (messages: any[]) => req<any>('/master/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
-  items: (masterId: string) => req<any[]>(`/master/${masterId}/items`),
+    req<{ id: string; name: string; items: number }>('/master/import', { method: 'POST', body: JSON.stringify(b) }),
+  masterChat: (messages: ChatTurn[]) =>
+    req<{ reply: string; items: ChatStructuredItem[] | null }>('/master/chat', {
+      method: 'POST',
+      body: JSON.stringify({ messages }),
+    }),
+  items: (masterId: string) => req<MasterItem[]>(`/master/${masterId}/items`),
   createItem: (masterId: string, b: { section: string; title: string; sort?: number }) =>
-    req<any>(`/master/${masterId}/items`, { method: 'POST', body: JSON.stringify(b) }),
+    req<MasterItem>(`/master/${masterId}/items`, { method: 'POST', body: JSON.stringify(b) }),
   updateItem: (itemId: string, b: { section?: string; title?: string; sort?: number }) =>
-    req<any>(`/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(b) }),
-  deleteItem: (itemId: string) => req<any>(`/items/${itemId}`, { method: 'DELETE' }),
-  variants: (itemId: string) => req<any[]>(`/items/${itemId}/variants`),
+    req<{ ok: true }>(`/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  deleteItem: (itemId: string) => req<{ ok: true }>(`/items/${itemId}`, { method: 'DELETE' }),
+  variants: (itemId: string) => req<ItemVariant[]>(`/items/${itemId}/variants`),
   createVariant: (itemId: string, b: { label: string; contentMd: string }) =>
-    req<any>(`/items/${itemId}/variants`, { method: 'POST', body: JSON.stringify(b) }),
+    req<ItemVariant>(`/items/${itemId}/variants`, { method: 'POST', body: JSON.stringify(b) }),
   updateVariant: (variantId: string, b: { label?: string; contentMd?: string }) =>
-    req<any>(`/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(b) }),
-  deleteVariant: (variantId: string) => req<any>(`/variants/${variantId}`, { method: 'DELETE' }),
+    req<{ ok: true }>(`/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  deleteVariant: (variantId: string) => req<{ ok: true }>(`/variants/${variantId}`, { method: 'DELETE' }),
 
   // JD 智能选取 / 成稿 / 批量 / 差距 / AI 助手
   jdBatch: (masterId: string, templateId: string, jds: string[], targetPages?: number | null) =>
-    req<any>('/jd/batch', { method: 'POST', body: JSON.stringify({ masterId, templateId, jds, targetPages: targetPages ?? null }) }),
+    req<{ results: JdBatchItemResult[] }>('/jd/batch', {
+      method: 'POST',
+      body: JSON.stringify({ masterId, templateId, jds, targetPages: targetPages ?? null }),
+    }),
   jdGenerate: (masterId: string, jd: string, templateId: string, targetPages?: number | null) =>
-    req<any>('/jd/generate', { method: 'POST', body: JSON.stringify({ masterId, jd, templateId, targetPages: targetPages ?? null }) }),
-  jdGap: (masterId: string, jd: string) => req<any>('/jd/gap', { method: 'POST', body: JSON.stringify({ masterId, jd }) }),
+    req<{ id: string; title: string; count: number }>('/jd/generate', {
+      method: 'POST',
+      body: JSON.stringify({ masterId, jd, templateId, targetPages: targetPages ?? null }),
+    }),
+  jdGap: (masterId: string, jd: string) =>
+    req<{ report: string }>('/jd/gap', { method: 'POST', body: JSON.stringify({ masterId, jd }) }),
   jdSelect: (masterId: string, jd: string, targetPages?: number | null) =>
-    req<any>('/jd/select', { method: 'POST', body: JSON.stringify({ masterId, jd, targetPages: targetPages ?? null }) }),
+    req<{ selections: Array<{ itemId: string; variantId: string; ord: number; reason: string }> }>('/jd/select', {
+      method: 'POST',
+      body: JSON.stringify({ masterId, jd, targetPages: targetPages ?? null }),
+    }),
   ai: (action: string, text: string, jd?: string) =>
     req<{ text: string }>('/ai', { method: 'POST', body: JSON.stringify({ action, text, jd }) }),
 
   // 简历 CRUD
-  resumes: () => req<any[]>('/resumes'),
-  resume: (id: string) => req<any>(`/resumes/${id}`),
-  createResume: (b: { masterId?: string | null; templateId: string; title?: string; targetJd?: string; contentMd?: string; targetPages?: number | null }) =>
-    req<any>('/resumes', { method: 'POST', body: JSON.stringify(b) }),
-  resumeVersions: (id: string) => req<any[]>(`/resumes/${id}/versions`),
-  restoreVersion: (id: string, vid: string) => req<any>(`/resumes/${id}/versions/${vid}/restore`, { method: 'POST' }),
-  updateResume: (id: string, b: { title?: string; contentMd?: string; templateId?: string; targetJd?: string; targetPages?: number | null }) =>
-    req<any>(`/resumes/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
-  deleteResume: (id: string) => req<any>(`/resumes/${id}`, { method: 'DELETE' }),
+  resumes: () => req<ResumeSummary[]>('/resumes'),
+  resume: (id: string) => req<ResumeDetail>(`/resumes/${id}`),
+  createResume: (b: {
+    masterId?: string | null
+    templateId: string
+    title?: string
+    targetJd?: string
+    contentMd?: string
+    targetPages?: number | null
+  }) => req<ResumeSummary>('/resumes', { method: 'POST', body: JSON.stringify(b) }),
+  resumeVersions: (id: string) => req<ResumeVersion[]>(`/resumes/${id}/versions`),
+  restoreVersion: (id: string, vid: string) =>
+    req<{ ok: true; contentMd: string }>(`/resumes/${id}/versions/${vid}/restore`, { method: 'POST' }),
+  updateResume: (
+    id: string,
+    b: { title?: string; contentMd?: string; templateId?: string; targetJd?: string; targetPages?: number | null },
+  ) => req<{ ok: true }>(`/resumes/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  deleteResume: (id: string) => req<{ ok: true }>(`/resumes/${id}`, { method: 'DELETE' }),
   saveExtras: (id: string, map: Record<string, string>) =>
-    req<any>(`/resumes/${id}/extras`, { method: 'PUT', body: JSON.stringify(map) }),
-  saveSelections: (id: string, list: { itemId: string; variantId?: string | null; ord: number }[]) =>
-    req<any>(`/resumes/${id}/selections`, { method: 'PUT', body: JSON.stringify(list) }),
+    req<{ ok: true }>(`/resumes/${id}/extras`, { method: 'PUT', body: JSON.stringify(map) }),
+  saveSelections: (id: string, list: SelectionRef[]) =>
+    req<{ ok: true }>(`/resumes/${id}/selections`, { method: 'PUT', body: JSON.stringify(list) }),
 
-  // 服务端安全导出（免登录按 IP 限流可用）与测量
+  // 服务端安全导出（免登录按 IP 限流可用，已登录自动 401 刷新重试）与测量
   measure: (b: { md: string; templateId: string; opts?: PaperOptions; photo?: string; targetPages?: number | null }) =>
     req<{ pageCount: number; contentHeightPx: number; overflowPx: number; fits: boolean }>('/measure', {
       method: 'POST',
@@ -142,20 +244,10 @@ export const api = {
     type: 'pdf' | 'png'
     targetPages?: number | null
   }): Promise<Blob> => {
-    const token = await zalizeAuth.getToken().catch(() => null)
-    const r = await fetch(`${BASE}/export`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(b),
-    })
-    if (!r.ok) {
-      let msg = `导出失败 (${r.status})`
-      try { msg = (await r.json()).error || msg } catch {}
-      throw new Error(msg)
-    }
+    const init: RequestInit = { method: 'POST', body: JSON.stringify(b) }
+    let r = await doFetch('/export', init, false)
+    if (r.status === 401) r = await doFetch('/export', init, true)
+    if (!r.ok) throw await parseError(r, '导出失败')
     return r.blob()
   },
 }
