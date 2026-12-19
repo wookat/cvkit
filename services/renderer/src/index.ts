@@ -1,0 +1,152 @@
+// cvkit-render — 无状态云原生渲染与排版测量 Worker（仅通过 Service Binding 被 cvkit Pages 调用）
+import puppeteer from '@cloudflare/puppeteer'
+
+export interface Env {
+  BROWSER: Fetcher
+}
+
+const A4_WIDTH_PX = 794
+const A4_HEIGHT_PX = 1123
+
+interface RenderBody {
+  html: string
+  type?: 'pdf' | 'png'
+  targetPages?: number | null
+  width?: number
+  fullPage?: boolean
+}
+
+function logJson(level: 'info' | 'error', event: string, extra: Record<string, unknown> = {}) {
+  const fn = level === 'error' ? console.error : console.log
+  fn(JSON.stringify({ service: 'cvkit-render', level, event, ts: Date.now(), ...extra }))
+}
+
+function jsonResp(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  })
+}
+
+async function measureDom(page: any, targetPages?: number | null) {
+  const metrics = await page.evaluate(() => {
+    const paper = (document.querySelector('.markdown-transform-html') || document.body) as HTMLElement
+    const rect = paper.getBoundingClientRect()
+    const scrollH = Math.ceil(Math.max(paper.scrollHeight, rect.height, document.body.scrollHeight))
+    const sectionHeights = Array.from(paper.querySelectorAll('.resume-module')).map((el) => {
+      const h2 = el.querySelector('h2')
+      return {
+        title: (h2?.textContent || '').trim().slice(0, 40),
+        heightPx: Math.ceil(el.getBoundingClientRect().height),
+      }
+    })
+    return { contentHeightPx: scrollH, sectionHeights }
+  })
+
+  const pageCount = Math.max(1, Math.ceil((metrics.contentHeightPx - 4) / A4_HEIGHT_PX))
+  const target = typeof targetPages === 'number' && targetPages >= 1 ? Math.round(targetPages) : null
+  const overflowPx = target ? metrics.contentHeightPx - target * A4_HEIGHT_PX : 0
+
+  return {
+    pageCount,
+    contentHeightPx: metrics.contentHeightPx,
+    targetPages: target,
+    overflowPx,
+    fits: target ? metrics.contentHeightPx <= target * A4_HEIGHT_PX + 4 : true,
+    sectionHeights: metrics.sectionHeights,
+  }
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url)
+
+    if (url.pathname === '/health') {
+      return jsonResp({ ok: true, service: 'cvkit-render', ts: Date.now() })
+    }
+
+    if (req.method !== 'POST' || (url.pathname !== '/render' && url.pathname !== '/measure')) {
+      return jsonResp({ error: 'not found' }, 404)
+    }
+
+    let body: RenderBody
+    try {
+      body = (await req.json()) as RenderBody
+    } catch {
+      return jsonResp({ error: 'invalid json' }, 400)
+    }
+
+    if (!body?.html || typeof body.html !== 'string') {
+      return jsonResp({ error: 'missing html' }, 400)
+    }
+
+    const width = Math.min(1600, Math.max(320, Number(body.width) || A4_WIDTH_PX))
+    const t0 = Date.now()
+    let browser: any = null
+
+    try {
+      browser = await puppeteer.launch(env.BROWSER)
+      const page = await browser.newPage()
+      await page.setViewport({ width, height: A4_HEIGHT_PX, deviceScaleFactor: 2 })
+      await page.setContent(body.html, { waitUntil: 'networkidle0', timeout: 20000 })
+      await page.evaluate(() => document.fonts?.ready)
+
+      const metrics = await measureDom(page, body.targetPages)
+
+      if (url.pathname === '/measure') {
+        logJson('info', 'measure_ok', { durationMs: Date.now() - t0, pageCount: metrics.pageCount, overflowPx: metrics.overflowPx })
+        return jsonResp(metrics)
+      }
+
+      const type = body.type === 'png' ? 'png' : 'pdf'
+      let outBytes: Uint8Array
+      let contentType: string
+
+      if (type === 'png') {
+        const clipHeight = body.fullPage === false ? A4_HEIGHT_PX : Math.max(A4_HEIGHT_PX, metrics.contentHeightPx)
+        const shot = await page.screenshot({
+          type: 'png',
+          clip: { x: 0, y: 0, width, height: Math.min(clipHeight, A4_HEIGHT_PX * 6) },
+        })
+        outBytes = shot instanceof Uint8Array ? shot : new Uint8Array(shot as ArrayBuffer)
+        contentType = 'image/png'
+      } else {
+        const pdf = await page.pdf({
+          format: 'A4',
+          printBackground: true,
+          margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
+          preferCSSPageSize: true,
+        })
+        outBytes = pdf instanceof Uint8Array ? pdf : new Uint8Array(pdf as ArrayBuffer)
+        contentType = 'application/pdf'
+      }
+
+      logJson('info', 'render_ok', {
+        type,
+        bytes: outBytes.byteLength,
+        durationMs: Date.now() - t0,
+        pageCount: metrics.pageCount,
+        overflowPx: metrics.overflowPx,
+      })
+
+      return new Response(outBytes, {
+        status: 200,
+        headers: {
+          'content-type': contentType,
+          'x-page-count': String(metrics.pageCount),
+          'x-content-height': String(metrics.contentHeightPx),
+          'x-overflow-px': String(metrics.overflowPx),
+          'x-fits': String(metrics.fits),
+          'x-target-pages': metrics.targetPages ? String(metrics.targetPages) : '',
+        },
+      })
+    } catch (err: any) {
+      logJson('error', 'render_error', { path: url.pathname, err: String(err?.message || err).slice(0, 300) })
+      return jsonResp({ error: 'render failed', detail: String(err?.message || err).slice(0, 200) }, 502)
+    } finally {
+      if (browser) {
+        try { await browser.close() } catch {}
+      }
+    }
+  },
+}

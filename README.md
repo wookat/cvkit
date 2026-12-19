@@ -29,9 +29,11 @@ cvkit/
 │   └── _seo/           # SSR 模板与结构化数据
 ├── shared/mth/         # 共享 Markdown → Resume DOM 渲染引擎
 ├── public/             # 共享皮肤 CSS、字体、模板 seeds
+├── services/renderer/  # cvkit-render 无状态云原生渲染 Worker（Cloudflare Browser Rendering）
 ├── scripts/            # 验收门与渲染一致性校验（gate.mjs / verify-render.mjs）
 ├── migrations/         # D1 数据库迁移 SQL
-├── docs/               # 架构说明与工程规范（ARCHITECTURE.md / STANDARDS.md）
+├── .agents/skills/     # Agent Skill 编排规范（cvkit）
+├── docs/               # 架构、渲染重构、规范与新会话交接（HANDOFF.md）
 └── legacy/             # 全量归档区（旧版 v1、nuxt-app、server、functions、mcp-do、.testdb、旧项目仓库）
 ```
 
@@ -55,6 +57,8 @@ npm run deploy
 
 ## 文档
 
+- [新会话交接总览（docs/HANDOFF.md）](./docs/HANDOFF.md)
 - [架构设计（docs/ARCHITECTURE.md）](./docs/ARCHITECTURE.md)
 - [渲染服务重构设计（docs/RENDER_REDESIGN.md）](./docs/RENDER_REDESIGN.md)
 - [工程规范（docs/STANDARDS.md）](./docs/STANDARDS.md)
+- [Agent Skill 规范（.agents/skills/cvkit/SKILL.md）](./.agents/skills/cvkit/SKILL.md)

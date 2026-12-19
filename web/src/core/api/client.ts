@@ -63,11 +63,13 @@ export const api = {
   masterChat: (messages: any[]) => req<any>('/master/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
   jdBatch: (masterId: string, templateId: string, jds: string[]) =>
     req<any>('/jd/batch', { method: 'POST', body: JSON.stringify({ masterId, templateId, jds }) }),
-  jdGenerate: (masterId: string, jd: string, templateId: string) =>
-    req<any>('/jd/generate', { method: 'POST', body: JSON.stringify({ masterId, jd, templateId }) }),
+  jdGenerate: (masterId: string, jd: string, templateId: string, targetPages?: number | null) =>
+    req<any>('/jd/generate', { method: 'POST', body: JSON.stringify({ masterId, jd, templateId, targetPages: targetPages ?? null }) }),
   jdGap: (masterId: string, jd: string) => req<any>('/jd/gap', { method: 'POST', body: JSON.stringify({ masterId, jd }) }),
-  jdSelect: (masterId: string, jd: string) => req<any>('/jd/select', { method: 'POST', body: JSON.stringify({ masterId, jd }) }),
-  me: () => req<any>('/me'),
+  jdSelect: (masterId: string, jd: string, targetPages?: number | null) =>
+    req<any>('/jd/select', { method: 'POST', body: JSON.stringify({ masterId, jd, targetPages: targetPages ?? null }) }),
+  measure: (b: { content: string; style: string; targetPages?: number | null; fullPaper?: boolean }) =>
+    req<{ pageCount: number; contentHeightPx: number; overflowPx: number; fits: boolean }>('/measure', { method: 'POST', body: JSON.stringify(b) }),
   ai: (action: string, text: string, jd?: string) =>
     req<{ text: string }>('/ai', { method: 'POST', body: JSON.stringify({ action, text, jd }) }),
   importMaster: (b: { name?: string; filename: string; data: string }) =>
@@ -80,11 +82,11 @@ export const api = {
     req<any>(`/items/${itemId}/variants`, { method: 'POST', body: JSON.stringify(b) }),
   resumes: () => req<any[]>('/resumes'),
   resume: (id: string) => req<any>(`/resumes/${id}`),
-  createResume: (b: { masterId?: string; templateId: string; title?: string; targetJd?: string }) =>
+  createResume: (b: { masterId?: string; templateId: string; title?: string; targetJd?: string; targetPages?: number | null }) =>
     req<any>('/resumes', { method: 'POST', body: JSON.stringify(b) }),
   resumeVersions: (id: string) => req<any[]>(`/resumes/${id}/versions`),
   restoreVersion: (id: string, vid: string) => req<any>(`/resumes/${id}/versions/${vid}/restore`, { method: 'POST' }),
-  updateResume: (id: string, b: { title?: string; contentMd?: string; templateId?: string; targetJd?: string }) =>
+  updateResume: (id: string, b: { title?: string; contentMd?: string; templateId?: string; targetJd?: string; targetPages?: number | null }) =>
     req<any>(`/resumes/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
   deleteResume: (id: string) => req<any>(`/resumes/${id}`, { method: 'DELETE' }),
   saveExtras: (id: string, map: Record<string, string>) =>

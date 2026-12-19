@@ -5,7 +5,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { getStore } from '../../core/storage'
 import { api } from '../../core/api/client'
 import { composeMd, skinHref, templateMeta, type SelItem } from './composer'
-import PreviewPane, { type PreviewHandle } from './PreviewPane'
+import PreviewPane, { A4_HEIGHT_PX, type PageMetrics, type PreviewHandle } from './PreviewPane'
 import { FONT_STYLESHEETS, PAPER_RESET, type PaperOptions } from './renderContract'
 import { useTemplateSeed } from './useTemplateSeed'
 import ContentEditor from './ContentEditor'
@@ -22,6 +22,8 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
   const [exporting, setExporting] = useState('')
   const [mode, setMode] = useState<'md' | 'rich'>('md')   // 排版控件状态：字号/行距/主题色/缩放
   const [opts, setOpts] = useState<PaperOptions>({ zoom: 1, color: '' })
+  const [targetPages, setTargetPages] = useState<number | null>(null)
+  const [pageMetrics, setPageMetrics] = useState<PageMetrics | null>(null)
   const { seed, error: seedError } = useTemplateSeed(tplId)
   const avatar = seed?.avatar
   const preview = useRef<PreviewHandle>(null)
@@ -41,6 +43,7 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
       api.resume(initRid).then(r => {
         setMd(r.contentMd ?? r.content_md ?? '')
         if (r.templateId) setTplId(r.templateId)
+        setTargetPages(r.targetPages ?? r.target_pages ?? null)
         for (const e of r.extras ?? []) extrasRef.current[e.fieldKey] = e.valueMd
         if (extrasRef.current.photo) setPhoto(extrasRef.current.photo)
       }).catch(() => {})
@@ -119,7 +122,7 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
       const r = await fetch('/api/export', {
         method: 'POST', headers: { 'content-type': 'application/json', 'authorization': `Bearer ${getStore('token') ?? ''}` },
         body: JSON.stringify({
-          content: body, fullPaper: true, style: skinHref(meta?.slug ?? tplId), name: meta?.name ?? 'resume', type: kind,
+          content: body, fullPaper: true, style: skinHref(meta?.slug ?? tplId), name: meta?.name ?? 'resume', type: kind, targetPages,
         }),
       })
       if (!r.ok) throw new Error(await r.text())
@@ -172,6 +175,29 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
         <label className="text-xs text-neutral-500">主题色
           <input type="color" className="w-7 h-6 ml-1 align-middle" value={(() => { const c = opts.color || seed?.primaryBgColor || ''; const m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i); return m ? (m[1].length===3 ? '#' + [...m[1]].map(x => x + x).join('') : c) : '#333333' })()}
             onChange={e => setOpts({ ...opts, color: e.target.value })} /></label>
+        <label className="text-xs text-neutral-500">目标页数
+          <select aria-label="目标页数" className="cv-input ml-1" value={targetPages ?? ''}
+            onChange={e => {
+              const v = e.target.value ? Number(e.target.value) : null
+              setTargetPages(v)
+              if (rid) api.updateResume(rid, { targetPages: v }).catch(() => setSaveErr('页数设置保存失败'))
+            }}>
+            <option value="">自适应</option>
+            <option value="1">1 页</option>
+            <option value="2">2 页</option>
+            <option value="3">3 页</option>
+          </select></label>
+        {targetPages && pageMetrics && !pageMetrics.fits && (
+          <button className="cv-btn cv-btn-ghost text-xs text-amber-700" onClick={() => {
+            const targetH = targetPages * A4_HEIGHT_PX
+            const ratio = targetH / Math.max(pageMetrics.contentHeightPx, targetH + 1)
+            const curFont = opts.fontSize ?? 14
+            const nextFont = Math.max(10.5, Math.round(curFont * Math.max(0.82, Math.sqrt(ratio)) * 2) / 2)
+            const curLh = opts.lineHeight ?? 1.5
+            const nextLh = Math.max(1.2, Math.round((curLh - 0.1) * 10) / 10)
+            setOpts({ ...opts, fontSize: nextFont, lineHeight: nextLh })
+          }}>一键适配 {targetPages} 页</button>
+        )}
         <label className="text-xs text-neutral-500">缩放
           <select aria-label="缩放" className="cv-input ml-1" value={opts.zoom}
             onChange={e => setOpts({ ...opts, zoom: +e.target.value })}>
@@ -226,7 +252,7 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
       </div>}
       <div className="cv-light-zone flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
         <div className="md:w-80 w-full md:border-r border-b bg-neutral-50 md:overflow-y-auto">
-          <MasterPick masterId={masterId} onSelect={setSels} templateId={tplId} />
+          <MasterPick masterId={masterId} onSelect={setSels} templateId={tplId} targetPages={targetPages} />
         </div>
         <div className="md:w-[420px] w-full md:border-r border-b min-h-[300px]">
           {mode === 'md'
@@ -236,7 +262,7 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
         </div>
         <div className="flex-1">
           {seedError && <p role="alert">{seedError}</p>}
-          <PreviewPane ref={preview} md={md} skinCss={skinHref(meta?.slug ?? tplId)} seed={seed} opts={opts} photo={photo} />
+          <PreviewPane ref={preview} md={md} skinCss={skinHref(meta?.slug ?? tplId)} seed={seed} opts={opts} photo={photo} targetPages={targetPages} onMetrics={setPageMetrics} />
         </div>
         {aiOpen && <AiPanel md={md} onClose={() => setAiOpen(false)}
           onApply={(t, m) => { dirtyRef.current = true; setMd(m === 'replace' ? t : md + '\n' + t); setAiOpen(false) }} />}
@@ -246,6 +272,6 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
 }
 
 import MasterLibrary from '../master/MasterLibrary'
-function MasterPick(props: { masterId: string; onSelect: (s: SelItem[]) => void; templateId?: string }) {
+function MasterPick(props: { masterId: string; onSelect: (s: SelItem[]) => void; templateId?: string; targetPages?: number | null }) {
   return <MasterLibrary {...props} />
 }

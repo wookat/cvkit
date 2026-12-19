@@ -36,6 +36,7 @@ export const resume = sqliteTable('resume', {
   title: text('title').notNull().default(''),
   targetJd: text('target_jd').notNull().default(''),
   contentMd: text('content_md').notNull().default(''),
+  targetPages: integer('target_pages'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })

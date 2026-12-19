@@ -31,10 +31,11 @@ function VariantSelect({ itemId, value, onChange }: { itemId: string; value: str
   </select>
 }
 
-export default function MasterLibrary({ masterId, onSelect, templateId }: {
+export default function MasterLibrary({ masterId, onSelect, templateId, targetPages }: {
   masterId: string
   onSelect: (sel: Sel[]) => void
   templateId?: string
+  targetPages?: number | null
 }) {
   const [items, setItems] = useState<any[]>([])
   const [variants, setVariants] = useState<Record<string, any[]>>({})
@@ -87,7 +88,7 @@ export default function MasterLibrary({ masterId, onSelect, templateId }: {
     if (!jd.trim()) return
     setJdBusy(true); setJdMsg('')
     try {
-      const { selections } = await api.jdSelect(masterId, jd)
+      const { selections } = await api.jdSelect(masterId, jd, targetPages)
       if (!selections?.length) { setJdMsg('AI 没选出条目，请补充 JD 或先充实大简历'); return }
       const next: Sel[] = []
       for (const p of selections) {
@@ -119,7 +120,7 @@ export default function MasterLibrary({ masterId, onSelect, templateId }: {
               {jdBusy ? '处理中…' : 'AI 推荐并替换已选'}</button>
             {templateId && !batchMode && <button className="text-xs bg-green-600 text-white rounded px-3 py-1" disabled={jdBusy} onClick={async () => {
               if (!jd.trim()) return; setJdBusy(true); setJdMsg('')
-              try { const r = await api.jdGenerate(masterId, jd, templateId); location.href = `/?r=${r.id}` }
+              try { const r = await api.jdGenerate(masterId, jd, templateId, targetPages); location.href = `/?r=${r.id}` }
               catch (e: any) { setJdMsg(e?.code === 'quota' ? '简历份数达上限，升级会员可建更多' : '成稿失败：' + String(e).slice(0, 60)) }
               setJdBusy(false)
             }}>一键成稿</button>}

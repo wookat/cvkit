@@ -10,3 +10,7 @@ id = "46c91ca210d1493b8a0861d993503840"
 binding = "DB"
 database_name = "codecv-db"
 database_id = "24d8d8d3-d530-4362-b3ea-6050a47dce05"
+
+[[services]]
+binding = "RENDERER"
+service = "cvkit-render"

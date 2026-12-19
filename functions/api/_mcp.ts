@@ -11,7 +11,7 @@ import { tokenUser, bearerToken } from '../_auth'
 import * as s from '../schema'
 import { composeResumeMd, SECTION_TITLE } from '../_compose'
 import { renderPaper, templateSeed } from '../_paper'
-import { renderSelfContained } from './_export'
+import { renderWithMetrics, type RenderOutput } from './_export'
 
 const uid = () => crypto.randomUUID()
 const now = () => Date.now()
@@ -120,18 +120,28 @@ export default function mcpRoute() {
       (await db.select({ id: s.resume.id }).from(s.resume).where(and(eq(s.resume.id, rid), eq(s.resume.userId, userId)))).length > 0
 
     // ---- ② 按 JD 选取建简历：AI 自己读大简历→决定选取→此工具落库并合成 md ----
-    server.tool('resume_select', '为大简历按 JD 建一份岗位简历：写选取清单并返回合成 md', {
+    server.tool('resume_select', '为大简历按 JD 与目标页数建一份岗位简历：写选取清单并返回合成 md', {
       masterId: z.string(), templateId: z.string(), title: z.string().optional(), targetJd: z.string(),
+      targetPages: z.number().int().min(1).max(10).nullable().optional(),
       selections: z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number() })),
-    }, async ({ masterId, templateId, title, targetJd, selections }) => {
+    }, async ({ masterId, templateId, title, targetJd, targetPages, selections }) => {
       if (!await ownM(masterId)) return text(JSON.stringify({ error: 'not found' }))
-      const row = { id: uid(), userId, masterId, templateId, title: title ?? '', targetJd: targetJd ?? '', contentMd: '', createdAt: now(), updatedAt: now() }
+      const row = { id: uid(), userId, masterId, templateId, title: title ?? '', targetJd: targetJd ?? '', targetPages: targetPages ?? null, contentMd: '', createdAt: now(), updatedAt: now() }
       await db.insert(s.resume).values(row)
       for (const it of selections)
         await db.insert(s.resumeSelection).values({ resumeId: row.id, itemId: it.itemId, variantId: it.variantId ?? null, ord: it.ord, overridesJson: '{}' })
       const md = await composeFor(db, row.id, title ?? '')
       await db.update(s.resume).set({ contentMd: md }).where(eq(s.resume.id, row.id))
-      return text(JSON.stringify({ resumeId: row.id, md }))
+      return text(JSON.stringify({ resumeId: row.id, targetPages: row.targetPages, md }))
+    })
+
+    server.tool('resume_set_pages', '设置简历目标 A4 页数（NULL 表示自适应不限制）', {
+      resumeId: z.string(), targetPages: z.number().int().min(1).max(10).nullable(),
+    }, async ({ resumeId, targetPages }) => {
+      if (!await ownR(resumeId)) return text(JSON.stringify({ error: 'not found' }))
+      await db.update(s.resume).set({ targetPages, updatedAt: now() })
+        .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+      return text(JSON.stringify({ ok: true, resumeId, targetPages }))
     })
 
     // ---- ③ 简历 md 读写 ----
@@ -149,30 +159,45 @@ export default function mcpRoute() {
         return text(JSON.stringify({ ok: true }))
       })
 
-    // ---- ④ 视觉回传：渲染成 PNG 回给 AI 自查样式 ----
-    server.tool('resume_inspect', '把简历 md 套皮肤渲染成 PNG 回传（视觉自查）', {
+    // ---- ④ 视觉回传：渲染成 PNG + 页数/溢出指标回给 AI 自查 ----
+    server.tool('resume_inspect', '把简历 md 套皮肤渲染成 PNG 并返回真实页数/溢出像素（视觉自查闭环）', {
       resumeId: z.string().optional(), md: z.string().optional(), templateId: z.string(),
-    }, async ({ resumeId, md, templateId }) => {
+      targetPages: z.number().int().min(1).max(10).nullable().optional(),
+    }, async ({ resumeId, md, templateId, targetPages }) => {
       let contentMd = md ?? ''
-      if (!contentMd && resumeId) {
+      let tp = targetPages ?? null
+      if (resumeId) {
         const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-        if (r) contentMd = r.contentMd || await composeFor(db, resumeId, r.title)
+        if (r) {
+          if (!contentMd) contentMd = r.contentMd || await composeFor(db, resumeId, r.title)
+          if (tp === null) tp = r.targetPages ?? null
+        }
       }
-      const png = await renderPng(c, contentMd, templateId)
-      if (!png) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
-      return { content: [{ type: 'image' as const, data: b64(png), mimeType: 'image/png' }] }
+      const out = await renderKind(c, contentMd, templateId, 'png', tp)
+      if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
+      return {
+        content: [
+          { type: 'image' as const, data: b64(out.bytes), mimeType: 'image/png' },
+          { type: 'text' as const, text: JSON.stringify(out.metrics) },
+        ],
+      }
     })
 
     // ---- ⑤ 导出 PDF ----
-    server.tool('resume_export', '导出简历 PDF（新渲染服务接口，见 docs/RENDER_REDESIGN.md）', {
+    server.tool('resume_export', '导出简历 PDF 并返回实际页数指标（cvkit-render 云原生渲染）', {
       resumeId: z.string(), filename: z.string().optional(),
     }, async ({ resumeId, filename }) => {
       const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
       if (!r) return text(JSON.stringify({ error: 'not found' }))
       const contentMd = r.contentMd || await composeFor(db, resumeId, r.title)
-      const pdf = await renderKind(c, contentMd, r.templateId, 'pdf')
-      if (!pdf) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
-      return { content: [{ type: 'resource' as const, resource: { uri: `file:///${encodeURIComponent(filename || r.title || 'resume')}.pdf`, mimeType: 'application/pdf', blob: b64(pdf) } }] }
+      const out = await renderKind(c, contentMd, r.templateId, 'pdf', r.targetPages ?? null)
+      if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
+      return {
+        content: [
+          { type: 'resource' as const, resource: { uri: `file:///${encodeURIComponent(filename || r.title || 'resume')}.pdf`, mimeType: 'application/pdf', blob: b64(out.bytes) } },
+          { type: 'text' as const, text: JSON.stringify(out.metrics) },
+        ],
+      }
     })
 
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
@@ -198,14 +223,10 @@ async function composeFor(db: any, resumeId: string, title: string): Promise<str
   return composeResumeMd({ title, items: out })
 }
 
-async function renderKind(c: any, md: string, templateId: string, kind: 'pdf' | 'png'): Promise<Uint8Array | null> {
+async function renderKind(c: any, md: string, templateId: string, kind: 'pdf' | 'png', targetPages?: number | null): Promise<RenderOutput | null> {
   const html = renderPaper(md, await templateSeed(c.env, c.req.url, templateId))
   const skin = skinHref(templateId)
-  return renderSelfContained(c, html, skin, kind, false, true)
-}
-
-async function renderPng(c: any, md: string, templateId: string) {
-  return renderKind(c, md, templateId, 'png')
+  return renderWithMetrics(c, html, skin, kind, false, true, targetPages)
 }
 
 export function skinHref(templateId: string) {

@@ -5,14 +5,16 @@ import { eq, and, asc, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { pbkdf2, hashPassword, issueToken, tokenUser, bearerToken } from '../_auth'
 import { renderPaper, templateSeed } from '../_paper'
-import { renderSelfContained } from './_export'
+import { renderSelfContained, measurePaper } from './_export'
 import * as s from '../schema'
 import exportRoute from './_export'
 import mcpRoute from './_mcp'
 import { composeResumeMd } from '../_compose'
+import { extractText as extractPdfText } from 'unpdf'
+import mammoth from 'mammoth'
 
 type Env = {
-  Bindings: { DB: D1Database; UPSTASH_KV: KVNamespace }
+  Bindings: { DB: D1Database; UPSTASH_KV: KVNamespace; RENDERER?: Fetcher; ASSETS?: { fetch: (r: Request) => Promise<Response> } }
   Variables: { userId: string }
 }
 const app = new Hono<Env>().basePath('/api')
@@ -110,22 +112,30 @@ app.use('*', async (c, next) => {
 // ---- 大简历 ----
 app.get('/master', async c =>
   c.json(await db(c).select().from(s.masterResume).where(eq(s.masterResume.userId, c.get('userId')))))
-// POST /master/import — 扔一份简历（md/txt 直接解析；pdf/docx 待新提取服务接入后启用）→ LLM 结构化建库
+// POST /master/import — 扔一份简历（pdf/docx/md/txt，边缘端 unpdf/mammoth 直解）→ LLM 结构化建库
 app.post('/master/import', async c => {
   const { name, filename, data } = await c.req.json() as any
   if (!data) return c.json({ error: 'no file' }, 400)
   const extName = (filename || '').toLowerCase().split('.').pop() || ''
   let text = ''
-  if (['pdf', 'docx'].includes(extName)) {
-    return c.json({
-      error: '旧文档提取服务已下线，重构中（见 docs/RENDER_REDESIGN.md），暂请上传 .md / .txt',
-      code: 'extractor_unconfigured',
-    }, 501)
+  const bin = atob(data)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  if (extName === 'pdf') {
+    try {
+      const pdfRes = await extractPdfText(bytes, { mergePages: true })
+      text = Array.isArray(pdfRes.text) ? pdfRes.text.join('\n') : String(pdfRes.text || '')
+    } catch (e: any) {
+      return c.json({ error: 'PDF 解析失败：' + String(e?.message || e).slice(0, 120) }, 422)
+    }
+  } else if (extName === 'docx') {
+    try {
+      const docxRes = await mammoth.extractRawText({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })
+      text = docxRes.value || ''
+    } catch (e: any) {
+      return c.json({ error: 'DOCX 解析失败：' + String(e?.message || e).slice(0, 120) }, 422)
+    }
   } else {
-    // txt/md 直接解码
-    const bin = atob(data)
-    const bytes = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
     text = new TextDecoder().decode(bytes)
   }
   if (!text || text.length < 20) return c.json({ error: '提取不到文本' }, 422)
@@ -255,7 +265,14 @@ app.delete('/variants/:id', async c => {
 })
 
 // ---- 简历 ----
-const ResumeBody = z.object({ masterId: z.string().optional(), templateId: z.string(), title: z.string().optional(), targetJd: z.string().optional(), contentMd: z.string().optional() })
+const ResumeBody = z.object({
+  masterId: z.string().optional(),
+  templateId: z.string(),
+  title: z.string().optional(),
+  targetJd: z.string().optional(),
+  contentMd: z.string().optional(),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
 app.get('/resumes', async c =>
   c.json(await db(c).select().from(s.resume).where(eq(s.resume.userId, c.get('userId')))))
 app.post('/resumes', async c => {
@@ -269,7 +286,7 @@ app.post('/resumes', async c => {
     }
   }
   const b = ResumeBody.parse(await c.req.json())
-  const row = { id: uid(), userId: c.get('userId'), masterId: b.masterId || null, templateId: b.templateId, title: b.title ?? '', targetJd: b.targetJd ?? '', createdAt: now(), updatedAt: now() }
+  const row = { id: uid(), userId: c.get('userId'), masterId: b.masterId || null, templateId: b.templateId, title: b.title ?? '', targetJd: b.targetJd ?? '', targetPages: b.targetPages ?? null, createdAt: now(), updatedAt: now() }
   await db(c).insert(s.resume).values(row)
   return c.json(row, 201)
 })
@@ -349,7 +366,7 @@ app.post('/master/chat', async c => {
 })
 // POST /jd/select — 页面端按 JD 智能选取：LLM 从大简历挑 item×variant
 app.post('/jd/select', async c => {
-  const { masterId, jd } = await c.req.json() as any
+  const { masterId, jd, targetPages } = await c.req.json() as any
   if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
   if (!await ownMaster(c, masterId)) return forbid(c)
   const items = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
@@ -362,8 +379,11 @@ app.post('/jd/select', async c => {
     const vs = vsByItem.get(it.id) ?? []
     pool.push({ itemId: it.id, section: it.section, title: it.title, variants: vs.map(v => ({ variantId: v.id, label: v.label, preview: v.contentMd.slice(0, 200) })) })
   }
+  const pageHint = typeof targetPages === 'number' && targetPages >= 1
+    ? `目标篇幅为 ${targetPages} 页 A4：${targetPages === 1 ? '严格精选 4-6 条最相关经历与精简版本，确保一页装下' : `精选约 ${Math.min(10, targetPages * 5)} 条高相关条目，充分利用 ${targetPages} 页篇幅`}。`
+    : '典型 4-8 条。'
   const prompt = `你是求职简历顾问。下面是一个候选人的大简历条目池（每条含多个版本写法）和目标岗位 JD。
-请为该岗位挑选最合适的条目与版本。要求：覆盖池中存在的每一种 section（education/internship/project/award/skill/selfeval 有几类就至少各选一条，不能只选同类条目），典型 4-8 条。输出严格 JSON：{"selections":[{"itemId":"...","variantId":"...","reason":"一句话理由"}]}，按简历出现顺序排列，只从给出的 id 中选，最多 10 条。
+请为该岗位挑选最合适的条目与版本。要求：覆盖池中存在的每一种 section（education/internship/project/award/skill/selfeval 有几类就至少各选一条，不能只选同类条目），${pageHint}输出严格 JSON：{"selections":[{"itemId":"...","variantId":"...","reason":"一句话理由"}]}，按简历出现顺序排列，只从给出的 id 中选，最多 10 条。
 JD：${jd.slice(0, 2000)}
 条目池：${JSON.stringify(pool).slice(0, 14000)}`
   const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
@@ -380,7 +400,7 @@ JD：${jd.slice(0, 2000)}
   return c.json({ selections })
 })
 // 一键成稿公共逻辑：选条目×版本 + 按 JD 改写 → 建简历落库
-async function genResume(c: any, masterId: string, jd: string, templateId: string, title?: string) {
+async function genResume(c: any, masterId: string, jd: string, templateId: string, title?: string, targetPages?: number | null) {
   {
     const u = await meRow(c)
     const t = u ? tier(u) : null
@@ -426,7 +446,7 @@ JD：${jd.slice(0, 2000)}
   if (!picks.length) throw new Error('AI 未产出有效选取')
   const rid = crypto.randomUUID(); const nowT = Date.now()
   const resumeTitle = title || j.title || `定制简历-${jd.slice(0, 12)}`
-  await db(c).insert(s.resume).values({ id: rid, userId: c.get('userId'), masterId, templateId, title: resumeTitle, targetJd: jd.slice(0, 500), contentMd: '', createdAt: nowT, updatedAt: nowT })
+  await db(c).insert(s.resume).values({ id: rid, userId: c.get('userId'), masterId, templateId, title: resumeTitle, targetJd: jd.slice(0, 500), targetPages: targetPages ?? null, contentMd: '', createdAt: nowT, updatedAt: nowT })
   const composeItems: any[] = []
   for (const [i, p] of picks.entries()) {
     const it = items.find(x => x.id === p.itemId)!
@@ -440,9 +460,10 @@ JD：${jd.slice(0, 2000)}
 }
 app.post('/jd/generate', async c => {
   if (!await rateLimit(c, 'gen', 5)) return rl429(c)
-  const { masterId, jd, templateId, title } = await c.req.json() as any
+  const { masterId, jd, templateId, title, targetPages } = await c.req.json() as any
   if (!masterId || !jd || !templateId) return c.json({ error: 'missing masterId/jd/templateId' }, 400)
-  try { const r = await genResume(c, masterId, jd, templateId, title); return c.json(r, 201) }
+  const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
+  try { const r = await genResume(c, masterId, jd, templateId, title, tp); return c.json(r, 201) }
   catch (e: any) {
     if (e?.quota) return c.json({ error: '简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
     if (e?.empty) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
@@ -797,6 +818,12 @@ app.delete('/progress/:id', async c => {
   const u = await meRow(c)
   await c.env.DB.prepare('DELETE FROM progress WHERE id=? AND user_id=?').bind(c.req.param('id'), u.id).run()
   return c.json({ ok: true })
+})
+app.post('/measure', async c => {
+  const { content, style, targetPages, fullPaper } = await c.req.json() as any
+  const metrics = await measurePaper(c, content || '', style || '', targetPages ?? null, fullPaper !== false)
+  if (!metrics) return c.json({ error: '测量服务暂不可用', detail: (c as any).__render_err }, 502)
+  return c.json(metrics)
 })
 app.post('/export', exportRoute())
 app.all('/mcp', mcpRoute())
