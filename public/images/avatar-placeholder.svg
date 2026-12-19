@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="300" viewBox="0 0 240 300" role="img" aria-label="简历证件照占位">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EDE8DE"/>
+      <stop offset="100%" stop-color="#DDD5C6"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="300" fill="url(#bg)"/>
+  <circle cx="120" cy="108" r="44" fill="#A89F8F"/>
+  <path d="M48 268c6-48 36-74 72-74s66 26 72 74H48z" fill="#8C8375"/>
+  <path d="M98 196l22 22 22-22" fill="none" stroke="#EDE8DE" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

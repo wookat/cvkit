@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { TemplateSeed } from './renderContract'
 
+export type { TemplateSeed }
+
 const seeds = new Map<string, Promise<TemplateSeed>>()
 
 export function loadTemplateSeed(templateId: string): Promise<TemplateSeed> {

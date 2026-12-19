@@ -2,6 +2,19 @@ import catalog from '../templates/catalog.json'
 import { composeResumeMd, coverHref, SECTION_TITLE, skinHref } from '../../../../shared/compose'
 import type { SelItem } from '../../../../shared/types'
 
+export interface CatalogEntry {
+  name: string
+  slug: string
+  tags?: string[]
+  category?: string
+  primaryColor?: string
+  primaryBgColor?: string
+  font?: string
+  lineHeight?: number
+}
+
+export const CATALOG_MAP = catalog as Readonly<Record<string, CatalogEntry>>
+
 export { coverHref, SECTION_TITLE, skinHref, type SelItem }
 
 export function composeMd(opts: {
@@ -12,6 +25,6 @@ export function composeMd(opts: {
   return composeResumeMd(opts)
 }
 
-export function templateMeta(id: string) {
-  return (catalog as any)[id] ?? null
+export function templateMeta(id: string): CatalogEntry | null {
+  return CATALOG_MAP[id] ?? null
 }

@@ -1,18 +1,28 @@
-// cvkit 主应用壳：免登录本地优先 + Z Account 静默 SSO + 独立母库中心 + 免登录 .md/.txt 导入 + 一键云同步
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
-import { api } from './core/api/client'
+// cvkit 主应用壳：52px 单行桌面 App Shell + 56px 移动端底部 4-Tab 导航 + SPA History 路由 + 静默 SSO
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import type { MasterSummary } from '../../shared/types'
+import { useFeedback } from './components/Feedback'
+import LoginPromptModal from './components/LoginPromptModal'
 import { useAuth } from './core/auth'
 import { localStore } from './core/localStore'
-import { useRepo } from './core/useRepo'
-import { parseMarkdownToMasterItems } from './core/mdImport'
+import { navigate, useAppRoute, type PageKey } from './core/router'
 import { syncAllLocalToCloud } from './core/sync'
-import { getStore, setStore } from './core/storage'
-import LoginPromptModal from './components/LoginPromptModal'
-import { useFeedback } from './components/Feedback'
-import TemplateGallery from './features/templates/TemplateGallery'
-import ResumeList from './features/resume/ResumeList'
-import Landing from './features/landing/Landing'
-
+import { useTheme } from './core/theme'
+import { useRepo } from './core/useRepo'
+import {
+  Alert,
+  Badge,
+  Button,
+  DropdownMenu,
+  ErrorBoundary,
+  Icon,
+  IconButton,
+  Skeleton,
+  type IconName,
+} from './design-system'
+const Landing = lazy(() => import('./features/landing/Landing'))
+const ResumeList = lazy(() => import('./features/resume/ResumeList'))
+const TemplateGallery = lazy(() => import('./features/templates/TemplateGallery'))
 const EditorPage = lazy(() => import('./features/resume/EditorPage'))
 const MasterManagerPage = lazy(() => import('./features/master/MasterManagerPage'))
 const AccountPage = lazy(() => import('./features/account/AccountPage'))
@@ -20,29 +30,50 @@ const AdminPage = lazy(() => import('./features/admin/AdminPage'))
 const CommunityPage = lazy(() => import('./features/community/CommunityPage'))
 const ProgressPage = lazy(() => import('./features/progress/ProgressPage'))
 const BuilderChat = lazy(() => import('./features/builder/BuilderChat'))
-const L = <div className="p-10 text-center text-neutral-400 text-sm">加载中…</div>
 
-type PageKey = 'templates' | 'editor' | 'resumes' | 'master' | 'account' | 'admin' | 'community' | 'progress' | 'builder'
+const PAGE_FALLBACK = (
+  <div className="max-w-5xl mx-auto p-6 space-y-4">
+    <Skeleton className="h-7 w-48" />
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <Skeleton className="h-44" />
+      <Skeleton className="h-44" />
+      <Skeleton className="h-44" />
+    </div>
+  </div>
+)
+
+const CORE_TABS: ReadonlyArray<{ key: PageKey; label: string; mobileLabel: string; icon: IconName }> = [
+  { key: 'templates', label: '模板中心', mobileLabel: '模板', icon: 'layout-grid' },
+  { key: 'resumes', label: '我的简历', mobileLabel: '简历', icon: 'file-text' },
+  { key: 'master', label: '大简历母库', mobileLabel: '母库', icon: 'layers' },
+  { key: 'progress', label: '投递进度', mobileLabel: '投递', icon: 'briefcase' },
+]
+
+const PAGE_TITLE: Readonly<Record<PageKey, string>> = {
+  landing: 'cvkit',
+  templates: '模板中心',
+  editor: '简历编辑器',
+  resumes: '我的简历',
+  master: '大简历母库',
+  progress: '投递进度',
+  community: '社区讨论',
+  account: '账号与会员',
+  admin: '管理后台',
+  builder: 'AI 访谈建库',
+}
 
 export default function App() {
   const { status, isAuthed, me, login, logout, refreshMe } = useAuth()
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
+  const { dark, toggleDark } = useTheme()
 
-  const initParams = useMemo(() => new URLSearchParams(location.search), [])
-  const initTpl = initParams.get('tpl') || ''
-  const exampleId = initParams.get('ex') || ''
-  const initRid = initParams.get('r') || undefined
+  const [entered, setEntered] = useState(() => localStore.hasSyncableData())
+  const route = useAppRoute(entered || isAuthed)
+  const [lastEditor, setLastEditor] = useState<{ templateId: string; resumeId?: string } | null>(null)
 
-  const [entered, setEntered] = useState(() => Boolean(initTpl || initRid || localStore.hasSyncableData()))
-  const [page, setPage] = useState<PageKey>(() => (initTpl || initRid ? 'editor' : 'templates'))
-  const [templateId, setTemplateId] = useState(initTpl)
-  const [resumeId, setResumeId] = useState<string | undefined>(initRid)
-
-  const [masters, setMasters] = useState<any[]>([])
+  const [masters, setMasters] = useState<MasterSummary[]>([])
   const [masterId, setMasterId] = useState('')
-  const [dark, setDark] = useState(() => getStore('theme') === 'dark')
-  const [importing, setImporting] = useState(false)
   const [err, setErr] = useState('')
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
@@ -50,54 +81,77 @@ export default function App() {
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
 
   useEffect(() => {
-    document.documentElement.classList.toggle('cv-dark', dark)
-    setStore('theme', dark ? 'dark' : 'light')
-  }, [dark])
-
-  useEffect(() => {
     if (isAuthed) setEntered(true)
   }, [isAuthed])
 
-  const loadMasters = useCallback((preferredId?: string) => {
-    repo.masters().then(ms => {
-      setMasters(ms)
-      setMasterId(cur => {
-        if (preferredId && ms.some((m: any) => m.id === preferredId)) return preferredId
-        if (ms.length && !ms.some((m: any) => m.id === cur)) return ms[0].id
-        return cur
-      })
-    }).catch(e => setErr(String(e?.message || e)))
-  }, [repo])
+  useEffect(() => {
+    if (route.page === 'editor' && (route.resumeId || route.templateId)) {
+      setLastEditor({ templateId: route.templateId, resumeId: route.resumeId })
+    }
+  }, [route.page, route.resumeId, route.templateId])
+
+  const loadMasters = useCallback(
+    (preferredId?: string) => {
+      repo
+        .masters()
+        .then(ms => {
+          setMasters(ms)
+          setMasterId(cur => {
+            if (preferredId && ms.some(m => m.id === preferredId)) return preferredId
+            if (ms.length && !ms.some(m => m.id === cur)) return ms[0].id
+            return cur
+          })
+        })
+        .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
+    },
+    [repo],
+  )
 
   useEffect(() => {
     if (status === 'loading') return
     loadMasters()
   }, [status, isAuthed, syncTick, loadMasters])
 
-  if (location.pathname === '/' && !entered && !isAuthed && !initTpl && !initRid) {
-    return <Landing onEnter={() => setEntered(true)} onLogin={() => login()} />
-  }
-
-  if (page === 'editor' && (templateId || resumeId)) {
+  // 首访无草稿落地页
+  if (route.page === 'landing') {
     return (
-      <Suspense fallback={L}>
-        <EditorPage
-          templateId={templateId || ''}
-          exampleId={exampleId}
-          masterId={masterId}
-          resumeId={resumeId}
-          onResumeIdChange={nextId => {
-            setResumeId(nextId)
-            setSyncTick(t => t + 1)
+      <Suspense fallback={PAGE_FALLBACK}>
+        <Landing
+          onEnter={() => {
+            setEntered(true)
+            navigate({ page: 'templates' })
           }}
-          onBack={() => {
-            const hadResume = Boolean(resumeId)
-            setResumeId(undefined)
-            setPage(hadResume ? 'resumes' : 'templates')
-            try { history.replaceState({}, '', '/') } catch {}
+          onPickTemplate={tplId => {
+            setEntered(true)
+            navigate({ page: 'editor', templateId: tplId })
           }}
+          onLogin={() => login()}
         />
       </Suspense>
+    )
+  }
+
+  // 全屏沉浸式编辑器工作台
+  if (route.page === 'editor' && (route.templateId || route.resumeId)) {
+    return (
+      <ErrorBoundary fallbackTitle="编辑器渲染遇到意外错误">
+        <Suspense fallback={PAGE_FALLBACK}>
+          <EditorPage
+            templateId={route.templateId}
+            exampleId={route.exampleId}
+            masterId={masterId}
+            resumeId={route.resumeId}
+            onResumeIdChange={nextId => {
+              setLastEditor({ templateId: route.templateId, resumeId: nextId })
+              navigate({ page: 'editor', resumeId: nextId }, { replace: true })
+              setSyncTick(t => t + 1)
+            }}
+            onBack={() => {
+              navigate({ page: route.resumeId ? 'resumes' : 'templates' })
+            }}
+          />
+        </Suspense>
+      </ErrorBoundary>
     )
   }
 
@@ -115,234 +169,355 @@ export default function App() {
         res.syncedMasters ? `${res.syncedMasters} 份母库` : '',
         res.syncedProgress ? `${res.syncedProgress} 条投递` : '',
       ].filter(Boolean)
-      const tail = res.quotaReached ? `（剩余 ${res.skippedResumes} 份超出免费云端额度，已继续保留在本地草稿中）` : ''
+      const tail = res.quotaReached
+        ? `（剩余 ${res.skippedResumes} 份超出免费云端额度，已继续保留在本地草稿中）`
+        : ''
       const msg = `同步完成：已上传 ${parts.join('、') || '本地收藏'}${tail}`
       setSyncMsg(msg)
       toast(msg, 'success')
       setSyncTick(t => t + 1)
       await refreshMe()
-    } catch (e: any) {
-      setErr('同步失败：' + String(e?.message || e).slice(0, 120))
+    } catch (e: unknown) {
+      setErr(`同步失败：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`)
+    } finally {
+      setSyncing(false)
     }
-    setSyncing(false)
   }
 
-  const handleHeaderImport = async (f: File) => {
-    const lower = f.name.toLowerCase()
-    setImporting(true)
-    try {
-      if (lower.endsWith('.md') || lower.endsWith('.txt')) {
-        const parsed = parseMarkdownToMasterItems(await f.text())
-        if (!parsed.length) {
-          toast('未从文件中识别到正文内容', 'error')
-          setImporting(false)
-          return
-        }
-        const m = await repo.createMaster(f.name.replace(/\.[^.]+$/, '') || 'Markdown 导入母库')
-        for (const p of parsed) {
-          const it = await repo.createItem(m.id, { section: p.section, title: p.title })
-          await repo.createVariant(it.id, { label: '导入默认', contentMd: p.contentMd })
-        }
-        loadMasters(m.id)
-        setPage('master')
-        setErr('')
-        toast(`已免登录导入 ${parsed.length} 条经历到「${m.name}」`, 'success')
-      } else {
-        if (!isAuthed) {
-          setLoginPrompt({
-            open: true,
-            reason: '导入 PDF/DOCX 简历并由 AI 结构化建库需先登录 Zalize 账号；.md / .txt 文件可直接免登录导入。',
-          })
-          setImporting(false)
-          return
-        }
-        const buf = new Uint8Array(await f.arrayBuffer())
-        let bin = ''
-        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
-        const m = await api.importMaster({ filename: f.name, data: btoa(bin) })
-        loadMasters(m.id)
-        setPage('master')
-        setErr('')
-        toast(`已导入并创建母库「${m.name}」`, 'success')
-      }
-    } catch (ex: any) {
-      setErr('导入失败：' + String(ex?.message || ex).slice(0, 120))
-    }
-    setImporting(false)
-  }
+  const userInitial = (me?.name || me?.email || 'Z').slice(0, 1).toUpperCase()
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--cv-bg)' }}>
-      <header className="border-b border-[var(--cv-line)] bg-white px-3 sm:px-6 py-2.5 flex items-center gap-1 sm:gap-2 flex-wrap sticky top-0 z-30">
-        <button className="font-bold text-base mr-2 cursor-pointer" onClick={() => setPage('templates')}>cvkit</button>
-        <button className={`cv-nav ${page === 'templates' ? 'cv-nav-on' : ''}`} onClick={() => setPage('templates')}>模板中心</button>
-        <button className={`cv-nav ${page === 'resumes' ? 'cv-nav-on' : ''}`} onClick={() => setPage('resumes')}>我的简历</button>
-        <button className={`cv-nav ${page === 'master' ? 'cv-nav-on' : ''}`} onClick={() => setPage('master')}>母库</button>
-        <button className={`cv-nav ${page === 'progress' ? 'cv-nav-on' : ''}`} onClick={() => setPage('progress')}>投递</button>
-        <button className={`cv-nav ${page === 'community' ? 'cv-nav-on' : ''}`} onClick={() => setPage('community')}>社区</button>
-        <a href="/gallery" className="cv-nav">简历广场 ↗</a>
-        <button className={`cv-nav ${page === 'account' ? 'cv-nav-on' : ''}`} onClick={() => setPage('account')}>账号与会员</button>
-        {me?.canReadAdmin && (
-          <button className={`cv-nav ${page === 'admin' ? 'cv-nav-on' : ''}`} onClick={() => setPage('admin')}>后台</button>
-        )}
-        {templateId && page !== 'editor' && (
-          <button className="cv-nav cv-nav-on" onClick={() => setPage('editor')}>继续编辑</button>
-        )}
+    <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      {/* 52px 静谧单行 App Shell（桌面 & 移动端均绝不折行） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[52px] border-b border-[var(--border-default)] bg-[var(--surface-card)]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto h-full px-3.5 sm:px-6 flex items-center gap-2">
+          {/* 品牌字标 */}
+          <button
+            type="button"
+            onClick={() => navigate({ page: 'templates' })}
+            className="font-atelier-serif font-bold text-[18px] tracking-tight text-[var(--ink-primary)] mr-1 sm:mr-3 cursor-pointer shrink-0"
+          >
+            cvkit
+          </button>
 
-        <select aria-label="选择大简历" className="cv-input" value={masterId} onChange={e => setMasterId(e.target.value)}>
-          {masters.map(m => (
-            <option key={m.id} value={m.id}>
-              {m.name}{m.storage === 'local' && isAuthed ? ' (本地)' : ''}
-            </option>
-          ))}
-        </select>
-        <button
-          className="cv-btn cv-btn-primary"
-          onClick={() => {
-            if (!isAuthed) {
-              setLoginPrompt({ open: true, reason: 'AI 访谈建库需要调用云端大模型，登录 Zalize 账号即可免费使用。' })
-              return
-            }
-            setPage('builder')
-          }}
-        >
-          AI 建库
-        </button>
-        <label className="cv-btn cv-btn-ghost cursor-pointer" title="支持免登录导入 .md/.txt，或登录后 AI 解析 PDF/DOCX">
-          {importing ? '导入中…' : '导入简历建库'}
-          <input
-            type="file"
-            accept=".md,.txt,.pdf,.docx"
-            className="hidden"
-            onChange={async e => {
-              const f = e.target.files?.[0]
-              if (f) await handleHeaderImport(f)
-              e.target.value = ''
-            }}
-          />
-        </label>
+          {/* 移动端当前页名 */}
+          <span className="md:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
+            {PAGE_TITLE[route.page]}
+          </span>
 
-        <div className="flex-1" />
+          {/* 桌面端 4 核心 Tab + 发现下拉 + 管理员后台 */}
+          <nav aria-label="主导航" className="hidden md:flex items-center gap-1">
+            {CORE_TABS.map(tab => {
+              const active = route.page === tab.key
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => navigate({ page: tab.key })}
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                  }`}
+                >
+                  <Icon name={tab.icon} size={14} />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
 
-        <button className="cv-btn cv-btn-ghost" title="切换深色模式" onClick={() => setDark(!dark)}>
-          {dark ? '☀️' : '🌙'}
-        </button>
+            <DropdownMenu
+              align="left"
+              trigger={({ open, toggle }) => (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  onClick={toggle}
+                  className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                    route.page === 'community'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                  }`}
+                >
+                  <span>发现</span>
+                  <Icon name="chevron-down" size={13} />
+                </button>
+              )}
+              items={[
+                {
+                  id: 'community',
+                  label: '社区讨论与面经',
+                  icon: 'book-open',
+                  onSelect: () => navigate({ page: 'community' }),
+                },
+                {
+                  id: 'gallery',
+                  label: '公开简历广场',
+                  icon: 'external-link',
+                  href: '/gallery',
+                  external: true,
+                },
+              ]}
+            />
 
-        {isAuthed && me ? (
-          <div className="flex items-center gap-2 text-xs">
-            <button
-              className="cv-chip cursor-pointer"
-              title="查看账号与会员"
-              onClick={() => setPage('account')}
-            >
-              {me.name || me.email} · {me.tier.toUpperCase()}
-            </button>
-            <button className="cv-btn cv-btn-ghost text-xs" onClick={() => logout()}>退出</button>
+            {me?.canReadAdmin && (
+              <button
+                type="button"
+                aria-current={route.page === 'admin' ? 'page' : undefined}
+                onClick={() => navigate({ page: 'admin' })}
+                className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  route.page === 'admin'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                }`}
+              >
+                <Icon name="shield" size={14} />
+                <span>后台</span>
+              </button>
+            )}
+          </nav>
+
+          <div className="flex-1" />
+
+          {/* 右侧紧凑操作区：继续编辑（按需） + 明暗切换 + 单一账号胶囊 */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {lastEditor && (
+              <Button
+                variant="accent"
+                size="sm"
+                icon="edit"
+                className="hidden sm:inline-flex"
+                onClick={() =>
+                  navigate({
+                    page: 'editor',
+                    resumeId: lastEditor.resumeId,
+                    templateId: lastEditor.templateId,
+                  })
+                }
+              >
+                继续编辑
+              </Button>
+            )}
+
+            <IconButton
+              icon={dark ? 'sun' : 'moon'}
+              label={dark ? '切换至浅色暖纸模式' : '切换至深色曜石模式'}
+              size="sm"
+              onClick={toggleDark}
+            />
+
+            {isAuthed && me ? (
+              <DropdownMenu
+                align="right"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-haspopup="menu"
+                    aria-label="账号菜单"
+                    onClick={toggle}
+                    className="inline-flex items-center gap-2 h-8 pl-1.5 pr-2.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold flex items-center justify-center">
+                      {userInitial}
+                    </span>
+                    <span className="hidden sm:inline text-xs font-medium text-[var(--ink-primary)] max-w-[110px] truncate">
+                      {me.name || me.email}
+                    </span>
+                    <Badge tone={me.tier === 'free' ? 'neutral' : 'accent'}>{me.tier.toUpperCase()}</Badge>
+                  </button>
+                )}
+                items={[
+                  {
+                    id: 'account',
+                    label: '账号与会员',
+                    icon: 'user',
+                    onSelect: () => navigate({ page: 'account' }),
+                  },
+                  {
+                    id: 'community-m',
+                    label: '社区与面经',
+                    icon: 'book-open',
+                    onSelect: () => navigate({ page: 'community' }),
+                  },
+                  ...(me.canReadAdmin
+                    ? [
+                        {
+                          id: 'admin-m',
+                          label: '管理后台',
+                          icon: 'shield' as const,
+                          onSelect: () => navigate({ page: 'admin' }),
+                        },
+                      ]
+                    : []),
+                  {
+                    id: 'logout',
+                    label: '退出登录',
+                    icon: 'log-out',
+                    danger: true,
+                    dividerBefore: true,
+                    onSelect: () => logout(),
+                  },
+                ]}
+              />
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <IconButton
+                  icon="user"
+                  label="账号方案与本地备份"
+                  size="sm"
+                  onClick={() => navigate({ page: 'account' })}
+                />
+                <Button variant="primary" size="sm" onClick={() => login()}>
+                  <span className="hidden sm:inline">本地模式 · 登录</span>
+                  <span className="sm:hidden">登录</span>
+                </Button>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="flex items-center gap-1.5">
-            <span className="cv-chip hidden sm:inline">本地免登录</span>
-            <button className="cv-btn cv-btn-primary text-xs" onClick={() => login()}>
-              登录 / 同步云端
-            </button>
-          </div>
-        )}
+        </div>
       </header>
 
-      {hasLocalToSync && localSum && (
-        <div className="bg-blue-50 border-b border-blue-200 px-4 py-2 text-xs flex items-center justify-center gap-3 flex-wrap text-blue-900">
-          <span>
-            检测到本地草稿：
-            {[
-              localSum.resumes ? `${localSum.resumes} 份简历` : '',
-              localSum.items ? `${localSum.items} 条母库经历` : '',
-              localSum.favorites ? `${localSum.favorites} 个模板收藏` : '',
-              localSum.progress ? `${localSum.progress} 条投递记录` : '',
-              localSum.extraMasters ? `${localSum.extraMasters} 个新建母库` : '',
-            ].filter(Boolean).join('、') || '未同步内容'}
-          </span>
-          <button className="cv-btn cv-btn-primary text-xs py-1" disabled={syncing} onClick={runSyncAll}>
-            {syncing ? '同步中…' : '一键同步到云端'}
-          </button>
-          <button
-            className="text-neutral-500 hover:text-red-500 underline cursor-pointer"
-            onClick={async () => {
-              const ok = await confirm('确认丢弃全部未同步的本地草稿？丢弃后无法找回。', {
-                title: '丢弃本地草稿',
-                danger: true,
-              })
-              if (!ok) return
-              localStore.clearAll()
-              setSyncTick(t => t + 1)
-              toast('已清空未同步的本地草稿')
-            }}
-          >
-            丢弃本地草稿
-          </button>
+      {/* 状态与同步横幅（Warm Paper 语义 Alert，零暗色白块） */}
+      {(hasLocalToSync || syncMsg || err) && (
+        <div className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 space-y-2">
+          {hasLocalToSync && localSum && (
+            <Alert
+              tone="info"
+              action={
+                <div className="flex items-center gap-2">
+                  <Button variant="primary" size="sm" loading={syncing} onClick={() => void runSyncAll()}>
+                    一键同步云端
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      const ok = await confirm('确认丢弃全部未同步的本地草稿？丢弃后无法找回。', {
+                        title: '丢弃本地草稿',
+                        danger: true,
+                      })
+                      if (!ok) return
+                      localStore.clearAll()
+                      setSyncTick(t => t + 1)
+                      toast('已清空未同步的本地草稿')
+                    }}
+                  >
+                    丢弃
+                  </Button>
+                </div>
+              }
+            >
+              检测到本地草稿：
+              {[
+                localSum.resumes ? `${localSum.resumes} 份简历` : '',
+                localSum.items ? `${localSum.items} 条母库经历` : '',
+                localSum.favorites ? `${localSum.favorites} 个模板收藏` : '',
+                localSum.progress ? `${localSum.progress} 条投递记录` : '',
+                localSum.extraMasters ? `${localSum.extraMasters} 个新建母库` : '',
+              ]
+                .filter(Boolean)
+                .join('、') || '未同步内容'}
+            </Alert>
+          )}
+          {syncMsg && (
+            <Alert
+              tone="success"
+              action={
+                <IconButton icon="x" label="关闭提示" size="sm" onClick={() => setSyncMsg('')} />
+              }
+            >
+              {syncMsg}
+            </Alert>
+          )}
+          {err && (
+            <Alert
+              tone="danger"
+              action={<IconButton icon="x" label="关闭错误" size="sm" onClick={() => setErr('')} />}
+            >
+              {err}
+            </Alert>
+          )}
         </div>
       )}
 
-      {syncMsg && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs text-emerald-800 flex items-center justify-center gap-3">
-          <span>{syncMsg}</span>
-          <button className="underline cursor-pointer" onClick={() => setSyncMsg('')}>关闭</button>
-        </div>
-      )}
-      {err && (
-        <div className="bg-red-50 border-b border-red-200 px-4 py-2 text-xs text-red-700 flex items-center justify-center gap-3" role="alert">
-          <span>{err}</span>
-          <button className="underline cursor-pointer" onClick={() => setErr('')}>关闭</button>
-        </div>
-      )}
-
-      <main aria-label="主要内容">
-        {page === 'templates' ? (
-          <TemplateGallery onPick={id => { setResumeId(undefined); setTemplateId(id); setPage('editor') }} />
-        ) : page === 'resumes' ? (
-          <ResumeList
-            key={syncTick}
-            onEdit={id => { setTemplateId(''); setResumeId(id); setPage('editor') }}
-            onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
-            onSynced={() => { setSyncTick(t => t + 1); refreshMe() }}
-          />
-        ) : page === 'master' ? (
-          <Suspense fallback={L}>
-            <MasterManagerPage
-              masterId={masterId}
-              masters={masters}
-              onSelectMaster={setMasterId}
-              onMastersChanged={pref => loadMasters(pref)}
-              onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
-              onGoTemplates={() => setPage('templates')}
-            />
+      {/* 主内容区（移动端底部预留 64px 避免被底部导航遮挡） */}
+      <main aria-label="主要内容" className="flex-1 pb-20 md:pb-8">
+        <ErrorBoundary>
+          <Suspense fallback={PAGE_FALLBACK}>
+            {route.page === 'templates' ? (
+              <TemplateGallery onPick={id => navigate({ page: 'editor', templateId: id })} />
+            ) : route.page === 'resumes' ? (
+              <ResumeList
+                key={syncTick}
+                onEdit={id => navigate({ page: 'editor', resumeId: id })}
+                onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+                onSynced={() => {
+                  setSyncTick(t => t + 1)
+                  void refreshMe()
+                }}
+              />
+            ) : route.page === 'master' ? (
+              <MasterManagerPage
+                masterId={masterId}
+                masters={masters}
+                onSelectMaster={setMasterId}
+                onMastersChanged={pref => loadMasters(pref)}
+                onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+                onGoTemplates={() => navigate({ page: 'templates' })}
+              />
+            ) : route.page === 'account' ? (
+              <AccountPage onLocalChanged={() => setSyncTick(t => t + 1)} />
+            ) : route.page === 'admin' ? (
+              <AdminPage />
+            ) : route.page === 'community' ? (
+              <CommunityPage onRequireLogin={reason => setLoginPrompt({ open: true, reason })} />
+            ) : route.page === 'progress' ? (
+              <ProgressPage
+                key={syncTick}
+                onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
+              />
+            ) : (
+              <BuilderChat
+                masterId={masterId}
+                onDone={() => {
+                  setSyncTick(t => t + 1)
+                  navigate({ page: 'master' })
+                }}
+                onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+              />
+            )}
           </Suspense>
-        ) : page === 'account' ? (
-          <Suspense fallback={L}>
-            <AccountPage onLocalChanged={() => setSyncTick(t => t + 1)} />
-          </Suspense>
-        ) : page === 'admin' ? (
-          <Suspense fallback={L}><AdminPage /></Suspense>
-        ) : page === 'community' ? (
-          <Suspense fallback={L}>
-            <CommunityPage onRequireLogin={reason => setLoginPrompt({ open: true, reason })} />
-          </Suspense>
-        ) : page === 'progress' ? (
-          <Suspense fallback={L}>
-            <ProgressPage
-              key={syncTick}
-              onOpenResume={id => { setTemplateId(''); setResumeId(id); setPage('editor') }}
-            />
-          </Suspense>
-        ) : (
-          <Suspense fallback={L}>
-            <BuilderChat
-              masterId={masterId}
-              onDone={() => { setSyncTick(t => t + 1); setPage('master') }}
-              onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
-            />
-          </Suspense>
-        )}
+        </ErrorBoundary>
       </main>
+
+      {/* 移动端固定 56px 底部 4-Tab 导航栏（每项触控区 >= 48x48px，尊重安全区） */}
+      <nav
+        aria-label="移动端主导航"
+        className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4 h-14">
+          {CORE_TABS.map(tab => {
+            const active = route.page === tab.key
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => navigate({ page: tab.key })}
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  active ? 'text-[var(--accent-fg)] font-semibold' : 'text-[var(--ink-secondary)]'
+                }`}
+              >
+                <Icon name={tab.icon} size={18} />
+                <span>{tab.mobileLabel}</span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
 
       <LoginPromptModal
         open={loginPrompt.open}
