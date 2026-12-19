@@ -5,6 +5,7 @@ import { coverHref } from '../shared/compose'
 import { TPL_IDS } from './_catalog'
 import { onRequestGet as getTplPage } from './t/[id]'
 import { onRequestGet as getPostPage } from './p/[id]'
+import { onRequestGet as getPublicResumePage } from './r/[id]'
 
 describe('SSR routes security & 114 static WebP covers', () => {
   it('maps every template ID in TPL_IDS to an existing static WebP cover in public/covers/', () => {
@@ -54,5 +55,48 @@ describe('SSR routes security & 114 static WebP covers', () => {
     expect(body).not.toContain('ERR:')
     expect(body).not.toContain('SECRET_INTERNAL_SQLITE_DETAIL')
     expect(body).not.toMatch(/\bat\s+\w+/)
+  })
+
+  it('renders /r/:id with true template skin CSS and sanitized paper_opts', async () => {
+    const ctx: any = {
+      params: { id: 'r_pub_1' },
+      request: new Request('https://codecv.zalize.com/r/r_pub_1'),
+      env: {
+        DB: {
+          prepare: (sql: string) => ({
+            bind: () => ({
+              first: async () => {
+                if (/FROM resume WHERE/i.test(sql)) {
+                  return { title: '公开简历', template_id: '22', content_md: '## 教育背景\n- 清华大学', updated_at: 1700000000000 }
+                }
+                return null
+              },
+              all: async () => {
+                if (/FROM resume_extra/i.test(sql)) {
+                  return {
+                    results: [
+                      { field_key: 'share_on', value_md: '1' },
+                      { field_key: 'paper_opts', value_md: JSON.stringify({ color: '#2f6bfe', fontSize: 12.5, fontFamily: 'Evil; background:url(https://x)' }) },
+                    ],
+                  }
+                }
+                return { results: [] }
+              },
+            }),
+          }),
+        },
+        ASSETS: {
+          fetch: async () => new Response(JSON.stringify({ slug: 'cv-22', primaryColor: '#000', primaryBgColor: '#333', font: 'Noto Sans SC', lineHeight: 24 }), { status: 200 }),
+        },
+      },
+    }
+    const res = await getPublicResumePage(ctx)
+    expect(res.status).toBe(200)
+    const html = await res.text()
+    expect(html).toContain('/css/style_22.css')
+    expect(html).toContain('class="markdown-transform-html jufe"')
+    expect(html).toContain('#2f6bfe')
+    expect(html).toContain('12.5px')
+    expect(html).not.toContain('background:url')
   })
 })

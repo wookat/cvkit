@@ -1,38 +1,78 @@
-// /r/:id 分享简历 SSR 页：可被收录的公开简历正文 + CTA
-const esc = (s: string) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const mdLite = (md: string) => esc(md)
-  .replace(/^:::.*$/gm, '')
-  .replace(/^## (.*)$/gm, '<h2>$1</h2>').replace(/^# (.*)$/gm, '<h1>$1</h1>')
-  .replace(/^- (.*)$/gm, '<li>$1</li>')
-  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-  .replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>')
-  .replace(/(<li>(?:(?!<\/li>).)*<\/li>(?:<br>)?)+/g, m => `<ul>${m.replace(/<br>/g, '')}</ul>`)
+// /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 114 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
+import { skinHref } from '../../shared/compose'
+import { FONT_STYLESHEETS, PAPER_RESET } from '../../web/src/features/resume/renderContract'
+import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
+import { CSP_HEADER, esc } from '../_seo/render'
 
 export const onRequestGet: PagesFunction = async (context) => {
-  const env = context.env as { DB: D1Database }
-  const id = context.params.id as string
-  const r: any = await env.DB.prepare('SELECT title, template_id, content_md, updated_at FROM resume WHERE id=?').bind(id).first()
+  const env = context.env as { DB: D1Database; ASSETS?: { fetch: (r: Request) => Promise<Response> } }
+  const id = String(context.params.id || '')
+  const r = await env.DB.prepare('SELECT title, template_id, content_md, updated_at FROM resume WHERE id=?').bind(id).first<{
+    title: string
+    template_id: string
+    content_md: string
+    updated_at: number
+  }>()
   if (!r) return new Response('简历不存在', { status: 404 })
-  const ex = await env.DB.prepare("SELECT value_md FROM resume_extra WHERE resume_id=? AND field_key='share_on'").bind(id).first<any>()
-  if (ex?.value_md !== '1') return new Response('该简历未公开分享', { status: 404 })
+
+  const exRes = await env.DB.prepare('SELECT field_key, value_md FROM resume_extra WHERE resume_id=?').bind(id).all<{
+    field_key: string
+    value_md: string
+  }>()
+  const exMap = new Map((exRes.results ?? []).map(x => [x.field_key, x.value_md]))
+  if (exMap.get('share_on') !== '1') return new Response('该简历未公开分享', { status: 404 })
+
+  let opts = {}
+  const optsRaw = exMap.get('paper_opts')
+  if (optsRaw) {
+    try { opts = sanitizePaperOptions(JSON.parse(optsRaw)) } catch {}
+  }
+  const photo = sanitizePhotoDataUrl(exMap.get('photo'))
+  const seed = await templateSeed(env, context.request.url, r.template_id).catch(() => ({}))
+  const paperHtml = renderPaper(r.content_md || '', seed, opts, photo)
+  const skin = skinHref((seed as any).slug || r.template_id)
+
   const origin = new URL(context.request.url).origin
+  const title = r.title || '公开简历'
+  const desc = (r.content_md || '').replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
+
   const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(r.title)} | cvkit 简历分享</title>
-<meta name="description" content="${esc((r.content_md || '').replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150))}">
-<link rel="canonical" href="${origin}/r/${esc(id)}">
-<meta property="og:title" content="${esc(r.title)} | cvkit">
+<title>${esc(title)} | cvkit 简历分享</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(origin + '/r/' + encodeURIComponent(id))}">
+<meta property="og:title" content="${esc(title)} | cvkit">
 <meta property="og:type" content="article">
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:32px 16px;color:#222;line-height:1.8}
-h1{font-size:26px}h2{font-size:18px;margin-top:22px;border-left:4px solid #111;padding-left:8px}
-li{margin:4px 0;list-style:inside disc}.meta{color:#595959;font-size:13px}
-.cta{display:inline-block;margin-top:28px;background:#111;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-size:14px}
+<link rel="stylesheet" href="/common.css">
+<link rel="stylesheet" href="${esc(skin)}">
+${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${esc(href)}">`).join('\n')}
+<style>
+${PAPER_RESET}
+body{margin:0;background:#e5e7eb;font-family:system-ui,-apple-system,'Noto Sans SC',sans-serif;color:#111}
+.bar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e5e7eb;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.bar a.brand{font-weight:700;color:#111;text-decoration:none}
+.bar .meta{color:#6b7280;font-size:12px}
+.bar .cta{margin-left:auto;background:#111;color:#fff;padding:6px 14px;border-radius:8px;text-decoration:none;font-weight:500}
+.stage{padding:24px 12px 48px;overflow:auto}
+.paper-shell{width:794px;margin:0 auto;background:#fff;box-shadow:0 12px 36px rgba(0,0,0,.14);position:relative}
+@media(max-width:840px){.paper-shell{zoom:.46}}
+@media print{.bar{display:none}.stage{padding:0}.paper-shell{box-shadow:none;zoom:1}}
 </style></head><body>
-<a href="/" style="color:#666;font-size:13px">← cvkit 简历工具</a>
-<h1>${esc(r.title)}</h1>
-<div class="meta">更新于 ${new Date(r.updated_at).toLocaleDateString('zh-CN')} · 由 cvkit 制作</div>
-<main><article><p>${mdLite(r.content_md || '')}</p></article></main>
-<a class="cta" href="/?tpl=${esc(r.template_id)}">用这个模板做我的简历 →</a>
+<header class="bar">
+  <a class="brand" href="/">← cvkit</a>
+  <span>「${esc(title)}」</span>
+  <span class="meta">更新于 ${new Date(r.updated_at).toLocaleDateString('zh-CN')} · 由 cvkit 制作</span>
+  <a class="cta" href="/?tpl=${esc(r.template_id)}">用同款模板制作我的简历 →</a>
+</header>
+<main class="stage"><div class="paper-shell">${paperHtml}</div></main>
 </body></html>`
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } })
+
+  return new Response(html, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=300, s-maxage=300',
+      'content-security-policy': CSP_HEADER,
+      'x-content-type-options': 'nosniff',
+    },
+  })
 }

@@ -4,16 +4,27 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, asc, inArray } from 'drizzle-orm'
 import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
 import { enforceResumeQuota, isPaidTier } from '../_quota'
+import { sanitizePhotoDataUrl } from '../_paper'
 import * as s from '../schema'
 import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
+import type { PaperOptions } from '../../web/src/features/resume/renderContract'
 import { renderResume, type RenderOutput } from './_export'
+import {
+  getDb,
+  loadMasterBundle,
+  now,
+  ownItemBy,
+  ownMasterBy,
+  ownResumeBy,
+  ownVariantBy,
+  parsePaperOptsJson,
+  uid,
+  validateOwnedSelections,
+} from './_ctx'
 
-const uid = () => crypto.randomUUID()
-const now = () => Date.now()
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
 
 export default function mcpRoute() {
@@ -26,22 +37,14 @@ export default function mcpRoute() {
     })
     if (!principal) return c.json({ error: 'unauthorized' }, 401)
     const userId = principal.userId
-    const db = drizzle(c.env.DB, { schema: s })
+    const db = getDb(c.env.DB)
 
-    const server = new McpServer({ name: 'cvkit', version: '0.2.0' })
+    const server = new McpServer({ name: 'cvkit', version: '0.3.0' })
 
-    const ownM = async (mid: string) =>
-      (await db.select({ id: s.masterResume.id }).from(s.masterResume).where(and(eq(s.masterResume.id, mid), eq(s.masterResume.userId, userId)))).length > 0
-    const ownI = async (iid: string) => {
-      const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, iid))
-      return !!it && ownM(it.masterId)
-    }
-    const ownV = async (vid: string) => {
-      const [v] = await db.select().from(s.itemVariant).where(eq(s.itemVariant.id, vid))
-      return !!v && ownI(v.itemId)
-    }
-    const ownR = async (rid: string) =>
-      (await db.select({ id: s.resume.id }).from(s.resume).where(and(eq(s.resume.id, rid), eq(s.resume.userId, userId)))).length > 0
+    const ownM = (mid: string) => ownMasterBy(db, userId, mid)
+    const ownI = (iid: string) => ownItemBy(db, userId, iid)
+    const ownV = (vid: string) => ownVariantBy(db, userId, vid)
+    const ownR = (rid: string) => ownResumeBy(db, userId, rid)
 
     // ---- ① 大简历 CRUD ----
     server.tool('master_list', '列出当前用户全部大简历', {},
@@ -54,15 +57,11 @@ export default function mcpRoute() {
         return text(JSON.stringify(row))
       })
 
-    server.tool('master_get', '读大简历全部条目及各条目的全部版本(md 内容)', { masterId: z.string() },
+    server.tool('master_get', '读大简历全部条目及各条目的全部版本(md 内容，批量 2 SQL 零 N+1)', { masterId: z.string() },
       async ({ masterId }) => {
         if (!await ownM(masterId)) return text(JSON.stringify({ error: 'not found' }))
-        const items = await db.select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
-        const out: any[] = []
-        for (const it of items) {
-          const vars = await db.select().from(s.itemVariant).where(eq(s.itemVariant.itemId, it.id))
-          out.push({ ...it, variants: vars })
-        }
+        const { items, variantsByItem } = await loadMasterBundle(db, masterId)
+        const out = items.map(it => ({ ...it, variants: variantsByItem[it.id] ?? [] }))
         return text(JSON.stringify({ items: out, sections: SECTION_TITLE }))
       })
 
@@ -124,7 +123,7 @@ export default function mcpRoute() {
       return text(JSON.stringify({ masterId: master.id, items: out.length }))
     })
 
-    // ---- ② 按 JD 选取建简历（执行会员份数配额） ----
+    // ---- ② 按 JD 选取建简历（执行会员份数配额与跨租户校验） ----
     server.tool('resume_select', '为大简历按 JD 与目标页数建一份岗位简历：写选取清单并返回合成 md', {
       masterId: z.string(), templateId: z.string(), title: z.string().optional(), targetJd: z.string(),
       targetPages: z.number().int().min(1).max(10).nullable().optional(),
@@ -179,21 +178,26 @@ export default function mcpRoute() {
         return text(JSON.stringify({ ok: true }))
       })
 
-    // ---- ④ 视觉回传（保持无水印，便于 Agent 纯净视觉自查） ----
+    // ---- ④ 视觉回传（继承已保存 paper_opts 与 photo，无水印） ----
     server.tool('resume_inspect', '把简历 md 套皮肤渲染成 PNG 并返回真实页数/溢出像素（视觉自查闭环）', {
       resumeId: z.string().optional(), md: z.string().optional(), templateId: z.string(),
       targetPages: z.number().int().min(1).max(10).nullable().optional(),
     }, async ({ resumeId, md, templateId, targetPages }) => {
       let contentMd = md ?? ''
       let tp = targetPages ?? null
+      let savedOpts: PaperOptions = {}
+      let savedPhoto = ''
       if (resumeId) {
         const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (r) {
           if (!contentMd) contentMd = r.contentMd || await composeFor(db, resumeId, r.title, userId)
           if (tp === null) tp = r.targetPages ?? null
+          const extras = await loadResumeRenderExtras(db, resumeId)
+          savedOpts = extras.opts
+          savedPhoto = extras.photo
         }
       }
-      const out = await renderKind(c, contentMd, templateId, 'png', false, tp)
+      const out = await renderKind(c, contentMd, templateId, 'png', false, tp, savedOpts, savedPhoto)
       if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
       return {
         content: [
@@ -203,15 +207,18 @@ export default function mcpRoute() {
       }
     })
 
-    // ---- ⑤ 导出 PDF（按 Z Account 权益决定水印） ----
+    // ---- ⑤ 导出 PDF（继承已保存 paper_opts 与 photo，按 Z Account 权益决定水印） ----
     server.tool('resume_export', '导出简历 PDF 并返回实际页数指标（cvkit-render 云原生渲染）', {
       resumeId: z.string(), filename: z.string().optional(),
     }, async ({ resumeId, filename }) => {
       const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
       if (!r) return text(JSON.stringify({ error: 'not found' }))
-      const ent = await resolveEffectiveEntitlements(c.env, principal)
+      const [ent, extras] = await Promise.all([
+        resolveEffectiveEntitlements(c.env, principal),
+        loadResumeRenderExtras(db, resumeId),
+      ])
       const contentMd = r.contentMd || await composeFor(db, resumeId, r.title, userId)
-      const out = await renderKind(c, contentMd, r.templateId, 'pdf', !isPaidTier(ent.tier), r.targetPages ?? null)
+      const out = await renderKind(c, contentMd, r.templateId, 'pdf', !isPaidTier(ent.tier), r.targetPages ?? null, extras.opts, extras.photo)
       if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
       return {
         content: [
@@ -227,48 +234,34 @@ export default function mcpRoute() {
   }
 }
 
-async function validateOwnedSelections(
-  db: any,
-  userId: string,
-  list: Array<{ itemId: string; variantId?: string | null }>,
-): Promise<boolean> {
-  if (!list.length) return true
-  const ownedMasters = await db.select({ id: s.masterResume.id }).from(s.masterResume).where(eq(s.masterResume.userId, userId))
-  const masterSet = new Set(ownedMasters.map((m: any) => m.id))
-  const itemIds = [...new Set(list.map(x => x.itemId))]
-  const items = await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, itemIds))
-  const ownedItemSet = new Set(items.filter((it: any) => masterSet.has(it.masterId)).map((it: any) => it.id))
-  if (ownedItemSet.size !== itemIds.length) return false
-
-  const varIds = [...new Set(list.map(x => x.variantId).filter((v): v is string => Boolean(v)))]
-  if (varIds.length) {
-    const vars = await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, varIds))
-    const varToItem = new Map(vars.map((v: any) => [v.id, v.itemId]))
-    for (const entry of list) {
-      if (entry.variantId && varToItem.get(entry.variantId) !== entry.itemId) return false
-    }
+async function loadResumeRenderExtras(db: ReturnType<typeof getDb>, resumeId: string): Promise<{ opts: PaperOptions; photo: string }> {
+  const rows = await db.select().from(s.resumeExtra).where(eq(s.resumeExtra.resumeId, resumeId))
+  const optsRaw = rows.find(x => x.fieldKey === 'paper_opts')?.valueMd
+  const photoRaw = rows.find(x => x.fieldKey === 'photo')?.valueMd
+  return {
+    opts: parsePaperOptsJson(optsRaw),
+    photo: sanitizePhotoDataUrl(photoRaw),
   }
-  return true
 }
 
-async function composeFor(db: any, resumeId: string, title: string, userId: string): Promise<string> {
+async function composeFor(db: ReturnType<typeof getDb>, resumeId: string, title: string, userId: string): Promise<string> {
   const sel = await db.select().from(s.resumeSelection).where(eq(s.resumeSelection.resumeId, resumeId)).orderBy(asc(s.resumeSelection.ord))
   const ownedMasters = await db.select({ id: s.masterResume.id }).from(s.masterResume).where(eq(s.masterResume.userId, userId))
-  const masterSet = new Set(ownedMasters.map((m: any) => m.id))
-  const iIds = sel.map((x: any) => x.itemId).filter(Boolean)
-  const vIds = sel.map((x: any) => x.variantId).filter(Boolean)
+  const masterSet = new Set(ownedMasters.map(m => m.id))
+  const iIds = sel.map(x => x.itemId).filter(Boolean)
+  const vIds = sel.map(x => x.variantId).filter((v): v is string => Boolean(v))
   const rawItems = iIds.length ? await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, iIds)) : []
-  const items = rawItems.filter((it: any) => masterSet.has(it.masterId))
-  const iMap = new Map<string, any>(items.map((x: any) => [x.id, x]))
+  const items = rawItems.filter(it => masterSet.has(it.masterId))
+  const iMap = new Map(items.map(x => [x.id, x]))
   const rawVars = vIds.length ? await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, vIds)) : []
-  const vMap = new Map<string, any>(rawVars.filter((v: any) => iMap.has(v.itemId)).map((x: any) => [x.id, x]))
+  const vMap = new Map(rawVars.filter(v => iMap.has(v.itemId)).map(x => [x.id, x]))
   const out = sel
-    .filter((it: any) => iMap.has(it.itemId))
-    .map((it: any) => {
-      const item = iMap.get(it.itemId)
+    .filter(it => iMap.has(it.itemId))
+    .map(it => {
+      const item = iMap.get(it.itemId)!
       const v = it.variantId ? vMap.get(it.variantId) : null
       const contentMd = v && v.itemId === it.itemId ? v.contentMd : ''
-      return { section: item?.section ?? 'other', title: item?.title ?? '', contentMd, ord: it.ord }
+      return { section: item.section ?? 'other', title: item.title ?? '', contentMd, ord: it.ord }
     })
   return composeResumeMd({ title, items: out })
 }
@@ -280,14 +273,16 @@ async function renderKind(
   kind: 'pdf' | 'png',
   brand: boolean,
   targetPages?: number | null,
+  opts?: PaperOptions,
+  photo?: string,
 ): Promise<RenderOutput | null> {
-  return renderResume(c, { md, templateId, type: kind, brand, targetPages })
+  return renderResume(c, { md, templateId, type: kind, brand, targetPages, opts, photo })
 }
 
 export { skinHref }
 
 function b64(buf: Uint8Array): string {
-  let s = ''
-  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000))
-  return btoa(s)
+  let out = ''
+  for (let i = 0; i < buf.length; i += 0x8000) out += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+  return btoa(out)
 }

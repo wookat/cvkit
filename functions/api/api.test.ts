@@ -109,7 +109,18 @@ function makeEnv(opts: {
           else if (/where.*"item_id"\s*=\s*\?/i.test(norm)) hit = hit.filter(v => v.item_id === args[0])
           return { cols: ['id', 'item_id', 'label', 'content_md', 'created_at'], rows: hit }
         }
-        if (/FROM "?resume"?/i.test(norm)) {
+        if (/FROM "?resume_selection"?/i.test(norm)) {
+          const hit = tables.resume_selection.filter(s => s.resume_id === args[0])
+          return { cols: ['resume_id', 'item_id', 'variant_id', 'ord', 'overrides_json'], rows: hit }
+        }
+        if (/FROM "?resume_extra"?/i.test(norm)) {
+          let hit = tables.resume_extra
+          if (/where.*"?resume_id"?\s+in/i.test(norm)) hit = hit.filter(e => args.includes(e.resume_id))
+          else if (/where.*"?resume_id"?\s*=\s*\?/i.test(norm)) hit = hit.filter(e => e.resume_id === args[0])
+          if (/field_key\s*=\s*'share_on'/i.test(norm)) hit = hit.filter(e => e.field_key === 'share_on' && e.value_md === '1')
+          return { cols: ['resume_id', 'field_key', 'value_md'], rows: hit }
+        }
+        if (/FROM (?:"resume"|resume)(?:\s|$)/i.test(norm)) {
           let hit = tables.resume
           if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
             hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
@@ -121,9 +132,15 @@ function makeEnv(opts: {
             rows: hit,
           }
         }
-        if (/FROM "?resume_selection"?/i.test(norm)) {
-          const hit = tables.resume_selection.filter(s => s.resume_id === args[0])
-          return { cols: ['resume_id', 'item_id', 'variant_id', 'ord', 'overrides_json'], rows: hit }
+        if (/FROM job_progress_events/i.test(norm)) {
+          const hit = tables.job_progress_events.filter(e => e.progress_id === args[0])
+          return { cols: ['id', 'status', 'time'], rows: hit }
+        }
+        if (/FROM job_progress/i.test(norm)) {
+          let hit = tables.job_progress
+          if (/WHERE id\s*=\s*\? AND user_id\s*=\s*\?/i.test(norm)) hit = hit.filter(p => p.id === args[0] && p.user_id === args[1])
+          else if (/WHERE user_id\s*=\s*\?/i.test(norm)) hit = hit.filter(p => p.user_id === args[0])
+          return { cols: ['id', 'user_id', 'name', 'post', 'status'], rows: hit }
         }
         if (/FROM ops_events/i.test(norm)) {
           return { cols: ['kind', 'detail', 'username', 'created_at'], rows: tables.ops_events }
@@ -187,6 +204,20 @@ function makeEnv(opts: {
             const [id, user_id, name, created_at, updated_at] = args
             tables.master_resume.push({ id, user_id, name, created_at, updated_at })
             return { meta: { changes: 1 } }
+          }
+          if (/^DELETE FROM "?master_resume"?/i.test(norm)) {
+            const before = tables.master_resume.length
+            tables.master_resume = tables.master_resume.filter(m => !(m.id === args[0] && m.user_id === args[1]))
+            return { meta: { changes: before - tables.master_resume.length } }
+          }
+          if (/^UPDATE resume SET master_id = NULL/i.test(norm)) {
+            let changes = 0
+            const mid = args[args.length - 2]
+            const uidVal = args[args.length - 1]
+            for (const r of tables.resume) {
+              if (r.master_id === mid && r.user_id === uidVal) { r.master_id = null; changes++ }
+            }
+            return { meta: { changes } }
           }
           if (/^INSERT INTO "?resume"?/i.test(norm)) {
             const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
@@ -561,5 +592,97 @@ describe('overhauled /api/* and /api/mcp', () => {
       body: JSON.stringify({ md: '## A', templateId: '22' }),
     }), env)
     expect(m4.status).toBe(429)
+  })
+
+  it('supports master bundle & delete, resume shared flag, progress events isolation, condense AI, and MCP paper_opts inheritance', async () => {
+    const key = await makeKey('k-v2')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const mkTok = (sub: string) =>
+      signJwt(key.privateKey, 'k-v2', {
+        sub, email: `${sub}@zalize.com`, name: sub, email_verified: true,
+        role: 'user', permissions: [], tier: 'pro',
+        iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+      })
+
+    const capturedHtml: string[] = []
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { u1: 'pro', u2: 'pro' }, capturedRenderHtml: capturedHtml })
+    const jwt1 = await mkTok('u1')
+    const jwt2 = await mkTok('u2')
+
+    tables.master_resume.push({ id: 'm1', user_id: 'u1', name: 'M1', created_at: 1, updated_at: 1 })
+    tables.resume_item.push({ id: 'i1', master_id: 'm1', section: 'project', title: 'P1', sort: 0, meta_json: '{}', created_at: 1, updated_at: 1 })
+    tables.item_variant.push({ id: 'v1', item_id: 'i1', label: '默认', content_md: '- React', created_at: 1 })
+    tables.resume.push({ id: 'r1', user_id: 'u1', master_id: 'm1', template_id: '22', title: 'R1', target_jd: '', content_md: '## R1', target_pages: 1, created_at: 1, updated_at: 1 })
+    tables.resume.push({ id: 'r2', user_id: 'u1', master_id: null, template_id: '22', title: 'R2', target_jd: '', content_md: '## R2', target_pages: null, created_at: 1, updated_at: 1 })
+    tables.resume_extra.push({ resume_id: 'r1', field_key: 'share_on', value_md: '1' })
+    tables.resume_extra.push({
+      resume_id: 'r1',
+      field_key: 'paper_opts',
+      value_md: JSON.stringify({ color: '#2f6bfe', fontSize: 12, fontFamily: 'Evil; background:url(https://x)' }),
+    })
+    tables.job_progress.push({ id: 'p1', user_id: 'u1', name: '字节', post: '前端', status: '一面' })
+    tables.job_progress_events.push({ id: 1, progress_id: 'p1', status: '已投递', time: 100 })
+    tables.job_progress_events.push({ id: 2, progress_id: 'p1', status: '一面', time: 200 })
+
+    // 1. Master bundle eliminates N+1
+    const bunRes = await app.fetch(new Request('https://codecv.zalize.com/api/master/m1/bundle', { headers: { Authorization: `Bearer ${jwt1}` } }), env)
+    expect(bunRes.status).toBe(200)
+    const bun = await bunRes.json() as any
+    expect(bun.items).toHaveLength(1)
+    expect(bun.variantsByItem.i1).toHaveLength(1)
+    const bunForeign = await app.fetch(new Request('https://codecv.zalize.com/api/master/m1/bundle', { headers: { Authorization: `Bearer ${jwt2}` } }), env)
+    expect(bunForeign.status).toBe(404)
+
+    // 2. Resume list exposes shared boolean
+    const listRes = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', { headers: { Authorization: `Bearer ${jwt1}` } }), env)
+    expect(listRes.status).toBe(200)
+    const resumes = await listRes.json() as any[]
+    expect(resumes.find(r => r.id === 'r1')?.shared).toBe(true)
+    expect(resumes.find(r => r.id === 'r2')?.shared).toBe(false)
+
+    // 3. Progress events timeline with strict user isolation
+    const evOk = await app.fetch(new Request('https://codecv.zalize.com/api/progress/p1/events', { headers: { Authorization: `Bearer ${jwt1}` } }), env)
+    expect(evOk.status).toBe(200)
+    expect((await evOk.json() as any[])).toHaveLength(2)
+    const evForeign = await app.fetch(new Request('https://codecv.zalize.com/api/progress/p1/events', { headers: { Authorization: `Bearer ${jwt2}` } }), env)
+    expect(evForeign.status).toBe(404)
+
+    // 4. MCP resume_export inherits sanitized paper_opts from resume_extra
+    const mcpExp = await app.fetch(new Request('https://codecv.zalize.com/api/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${jwt1}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'resume_export', arguments: { resumeId: 'r1' } } }),
+    }), env)
+    await mcpExp.text()
+    expect(capturedHtml[capturedHtml.length - 1]).toContain('#2f6bfe')
+    expect(capturedHtml[capturedHtml.length - 1]).toContain('12px')
+    expect(capturedHtml[capturedHtml.length - 1]).not.toContain('background:url')
+
+    // 5. AI condense action
+    const origFetch = globalThis.fetch
+    let seenCondense = ''
+    globalThis.fetch = (async (_u: any, init: any) => {
+      seenCondense = JSON.parse(String(init.body)).messages[0].content
+      return new Response(JSON.stringify({ choices: [{ message: { content: '## 精简后' } }] }), { status: 200 })
+    }) as any
+    try {
+      const condRes = await app.fetch(new Request('https://codecv.zalize.com/api/ai', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt1}` },
+        body: JSON.stringify({ action: 'condense', text: '## 很长简历', jd: '目标 1 页，超出 120px' }),
+      }), env)
+      expect(condRes.status).toBe(200)
+      expect(seenCondense).toContain('1 页')
+    } finally {
+      globalThis.fetch = origFetch
+    }
+
+    // 6. Master delete unlinks resumes without deleting them, and rejects foreign user
+    const delForeign = await app.fetch(new Request('https://codecv.zalize.com/api/master/m1', { method: 'DELETE', headers: { Authorization: `Bearer ${jwt2}` } }), env)
+    expect(delForeign.status).toBe(404)
+    const delOk = await app.fetch(new Request('https://codecv.zalize.com/api/master/m1', { method: 'DELETE', headers: { Authorization: `Bearer ${jwt1}` } }), env)
+    expect(delOk.status).toBe(200)
+    expect(tables.master_resume).toHaveLength(0)
+    expect(tables.resume.find(r => r.id === 'r1')?.master_id).toBeNull()
   })
 })
