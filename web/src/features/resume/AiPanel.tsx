@@ -26,7 +26,11 @@ export default function AiPanel({ md, onApply, onClose }: {
       setLastAction(a)
       refreshMe()
     } catch (e: any) {
-      setErr('失败：' + String(e?.message || e).slice(0, 120))
+      setErr(
+        e?.code === 'llm_not_configured'
+          ? '站点暂未配置 AI 密钥（LLM_API_KEY），请联系管理员在 Cloudflare Pages Secrets 中配置后重试。'
+          : '失败：' + String(e?.message || e).slice(0, 120),
+      )
     }
     setBusy('')
   }

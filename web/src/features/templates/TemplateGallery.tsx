@@ -1,16 +1,17 @@
-// 模板中心：114 套皮肤卡片 + 响应缩放真渲染预览弹层 + 本地/云端收藏
+// 模板中心：114 套皮肤直连静态 WebP 封面（CDN 毫秒直出）+ 缓存预览弹窗 + 本地/云端收藏
 import { useEffect, useMemo, useRef, useState } from 'react'
 import catalog from './catalog.json'
-import { useAuth } from '../../core/auth'
-import { createRepo } from '../../core/repo'
-import { skinHref } from '../resume/composer'
+import { useRepo } from '../../core/useRepo'
+import { coverHref, skinHref } from '../resume/composer'
+import { loadTemplateSeed } from '../resume/useTemplateSeed'
 import PreviewPane from '../resume/PreviewPane'
 
-export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
-  const { isAuthed } = useAuth()
-  const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
+const ALL_ENTRIES = Object.entries(catalog as Record<string, any>)
+const ALL_TAGS = [...new Set(ALL_ENTRIES.flatMap(([, t]) => (t.tags || []) as string[]))].slice(0, 24)
 
-  const entries = Object.entries(catalog as Record<string, any>)
+export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
+  const repo = useRepo()
+
   const [favs, setFavs] = useState<string[]>([])
   const [onlyFav, setOnlyFav] = useState(false)
   const [q, setQ] = useState('')
@@ -33,18 +34,20 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     repo.favorites().then(setFavs).catch(() => {})
   }, [repo])
 
-  const allTags = [...new Set(entries.flatMap(([, t]) => (t.tags || []) as string[]))].slice(0, 24)
-  const shown = entries.filter(([id, t]) =>
-    (!onlyFav || favs.includes(id)) &&
-    (!tag || (t.tags || []).includes(tag)) &&
-    (!q || t.name?.includes(q) || id.includes(q) || (t.tags || []).some((x: string) => x.includes(q))),
-  )
+  const favSet = useMemo(() => new Set(favs), [favs])
+  const shown = useMemo(() => {
+    const query = q.trim().toLowerCase()
+    return ALL_ENTRIES.filter(([id, t]) =>
+      (!onlyFav || favSet.has(id)) &&
+      (!tag || (t.tags || []).includes(tag)) &&
+      (!query || t.name?.toLowerCase().includes(query) || id.toLowerCase().includes(query) || (t.tags || []).some((x: string) => x.toLowerCase().includes(query))),
+    )
+  }, [onlyFav, favSet, tag, q])
 
   const openPreview = async (id: string) => {
     try {
-      const r = await fetch(`/seeds/tpl/${id}.json`)
-      if (!r.ok) return onPick(id)
-      setPv({ id, seed: await r.json() })
+      const seed = await loadTemplateSeed(id)
+      setPv({ id, seed })
     } catch {
       onPick(id)
     }
@@ -67,36 +70,49 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         />
       </div>
       <div className="flex flex-wrap gap-1.5 mb-4">
-        {allTags.map(t => (
+        {ALL_TAGS.map(t => (
           <button key={t} onClick={() => setTag(tag === t ? '' : t)} className={`cv-pill ${tag === t ? 'cv-pill-on' : ''}`}>
             {t}
           </button>
         ))}
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-        {shown.map(([id, t]) => (
-          <div key={id} className="relative">
-            <button onClick={() => openPreview(id)} className="cv-card cv-card-hover w-full overflow-hidden text-left transition cursor-pointer">
-              <img src={`/api/thumb/${id}`} alt={t.name} loading="lazy" className="w-full aspect-[3/4] object-cover" />
-              <div className="p-2">
-                <div className="font-medium text-xs truncate">{t.name}</div>
-                <div className="text-[10px] text-neutral-400 truncate">{(t.tags || []).join(' · ')}</div>
-              </div>
-            </button>
-            <button
-              aria-label={favs.includes(id) ? '取消收藏' : '收藏模板'}
-              className="absolute top-1.5 right-1.5 text-xs bg-white/90 rounded-md px-1.5 py-0.5 shadow-sm cursor-pointer"
-              onClick={async e => {
-                e.stopPropagation()
-                const on = !favs.includes(id)
-                await repo.setFavorite(id, on).catch(() => {})
-                setFavs(on ? [...favs, id] : favs.filter(x => x !== id))
-              }}
-            >
-              {favs.includes(id) ? '♥' : '♡'}
-            </button>
-          </div>
-        ))}
+        {shown.map(([id, t]) => {
+          const isFav = favSet.has(id)
+          return (
+            <div key={id} className="relative">
+              <button
+                onClick={() => openPreview(id)}
+                onMouseEnter={() => { void loadTemplateSeed(id).catch(() => {}) }}
+                className="cv-card cv-card-hover w-full overflow-hidden text-left transition cursor-pointer"
+              >
+                <img
+                  src={coverHref(id, t.slug)}
+                  alt={t.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full aspect-[3/4] object-cover object-top bg-neutral-100"
+                />
+                <div className="p-2">
+                  <div className="font-medium text-xs truncate">{t.name}</div>
+                  <div className="text-[10px] text-neutral-400 truncate">{(t.tags || []).join(' · ')}</div>
+                </div>
+              </button>
+              <button
+                aria-label={isFav ? '取消收藏' : '收藏模板'}
+                className="absolute top-1.5 right-1.5 text-xs bg-white/90 rounded-md px-1.5 py-0.5 shadow-sm cursor-pointer"
+                onClick={async e => {
+                  e.stopPropagation()
+                  const on = !isFav
+                  await repo.setFavorite(id, on).catch(() => {})
+                  setFavs(on ? [...favs, id] : favs.filter(x => x !== id))
+                }}
+              >
+                {isFav ? '♥' : '♡'}
+              </button>
+            </div>
+          )
+        })}
       </div>
 
       {pv && (
@@ -123,7 +139,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
             </div>
             <div className="flex flex-1 min-h-0">
               <div className="cv-pv-list w-44 shrink-0 overflow-y-auto border-r p-2 space-y-1" style={{ borderColor: 'var(--cv-line)' }}>
-                {entries.map(([id, t]) => (
+                {ALL_ENTRIES.map(([id, t]) => (
                   <button
                     key={id}
                     onClick={() => openPreview(id)}

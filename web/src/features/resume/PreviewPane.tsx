@@ -1,6 +1,7 @@
-// 预览窗格：mth 引擎渲染 + Shadow DOM 皮肤隔离 + 实时 A4 页数/溢出/各小节高度测量
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { createResumePaper, PAPER_RESET, type PaperOptions, type TemplateSeed } from './renderContract'
+// 预览窗格：双轨高性能渲染（内容解析与样式更新解耦 + 原地 DOM 更新 + 单例 ResizeObserver + Shadow DOM 皮肤隔离）
+import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { convertResumeDOM } from '../../../../shared/mth/render'
+import { applyPaperStyle, PAPER_RESET, type PaperOptions, type TemplateSeed } from './renderContract'
 
 export const A4_HEIGHT_PX = 1123
 
@@ -23,6 +24,13 @@ export type PreviewHandle = {
   measure: () => PageMetrics
 }
 
+const AVATAR_RADII: Record<string, string> = {
+  circle: '50%',
+  square: '0',
+  'round-square': '10px',
+  banner: '999px',
+}
+
 const PreviewPane = forwardRef<PreviewHandle, {
   md: string
   skinCss: string
@@ -34,6 +42,14 @@ const PreviewPane = forwardRef<PreviewHandle, {
 }>(function PreviewPane({ md, skinCss, seed = {}, opts = {}, photo, targetPages = null, onMetrics }, apiRef) {
   const host = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLDivElement | null>(null)
+  const onMetricsRef = useRef(onMetrics)
+  const targetPagesRef = useRef(targetPages)
+  const optsRef = useRef(opts)
+  onMetricsRef.current = onMetrics
+  targetPagesRef.current = targetPages
+  optsRef.current = opts
+
+  const deferredMd = useDeferredValue(md)
   const [err, setErr] = useState('')
   const [metrics, setMetrics] = useState<PageMetrics>({
     contentHeightPx: A4_HEIGHT_PX,
@@ -46,9 +62,10 @@ const PreviewPane = forwardRef<PreviewHandle, {
 
   const compute = (): PageMetrics => {
     const el = paperRef.current
+    const tp = targetPagesRef.current ?? null
     const h = el ? Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) : A4_HEIGHT_PX
     const pageCount = Math.max(1, Math.ceil((h - 4) / A4_HEIGHT_PX))
-    const overflowPx = targetPages ? h - targetPages * A4_HEIGHT_PX : 0
+    const overflowPx = tp ? h - tp * A4_HEIGHT_PX : 0
     const sectionHeights: SectionHeight[] = el
       ? Array.from(el.querySelectorAll('.resume-module')).map((mod) => ({
           title: (mod.querySelector('h2')?.textContent || '未命名小节').trim().slice(0, 32),
@@ -58,18 +75,25 @@ const PreviewPane = forwardRef<PreviewHandle, {
     return {
       contentHeightPx: h,
       pageCount,
-      targetPages: targetPages ?? null,
+      targetPages: tp,
       overflowPx,
-      fits: targetPages ? h <= targetPages * A4_HEIGHT_PX + 4 : true,
+      fits: tp ? h <= tp * A4_HEIGHT_PX + 4 : true,
       sectionHeights,
     }
+  }
+
+  const measureAndEmit = () => {
+    const m = compute()
+    setMetrics(m)
+    onMetricsRef.current?.(m)
   }
 
   useImperativeHandle(apiRef, () => ({
     paperHTML: () => paperRef.current?.outerHTML || '',
     measure: compute,
-  }), [targetPages])
+  }), [])
 
+  // 1. 仅在换肤时初始化 Shadow Root、样式表与单例 ResizeObserver
   useEffect(() => {
     if (!host.current) return
     const root = host.current.shadowRoot || host.current.attachShadow({ mode: 'open' })
@@ -88,31 +112,57 @@ const PreviewPane = forwardRef<PreviewHandle, {
     paper.className = 'markdown-transform-html jufe'
     root.appendChild(paper)
     paperRef.current = paper
-    return () => { paperRef.current = null }
+
+    let rafId = 0
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(measureAndEmit)
+    })
+    ro.observe(paper)
+    return () => {
+      cancelAnimationFrame(rafId)
+      ro.disconnect()
+      paperRef.current = null
+    }
   }, [skinCss])
 
+  // 2. 轨道一（内容解析）：原地更新 paper 内容与头像，零 DOM 销毁与观察器拆装
   useEffect(() => {
     const paper = paperRef.current
     if (!paper) return
     try {
-      const next = createResumePaper(md, seed, opts, photo)
-      paper.replaceWith(next)
-      paperRef.current = next
-      setErr('')
-
-      const update = () => {
-        const m = compute()
-        setMetrics(m)
-        onMetrics?.(m)
+      paper.innerHTML = convertResumeDOM(deferredMd).innerHTML
+      if (seed.avatar && (photo || seed.avatar.url)) {
+        const avatar = document.createElement('img')
+        avatar.alt = '个人头像'
+        avatar.src = photo || seed.avatar.url || ''
+        avatar.style.cssText = `position:absolute;top:${seed.avatar.top}px;left:${seed.avatar.left}px;z-index:3;border-radius:${AVATAR_RADII[seed.avatar.type || 'square'] || '0'}`
+        if (seed.avatar.width) avatar.style.width = `${seed.avatar.width}px`
+        paper.appendChild(avatar)
       }
-      requestAnimationFrame(update)
-      const ro = new ResizeObserver(update)
-      ro.observe(next)
-      return () => ro.disconnect()
+      applyPaperStyle(paper, seed, optsRef.current)
+      setErr('')
+      const id = requestAnimationFrame(measureAndEmit)
+      return () => cancelAnimationFrame(id)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [md, seed, opts, photo, skinCss, targetPages])
+  }, [deferredMd, seed, photo, skinCss])
+
+  // 3. 轨道二（样式更新）：调字号/行距/主题色/字体零 Markdown 重新解析、0ms 响应
+  useEffect(() => {
+    const paper = paperRef.current
+    if (!paper) return
+    applyPaperStyle(paper, seed, opts)
+    const id = requestAnimationFrame(measureAndEmit)
+    return () => cancelAnimationFrame(id)
+  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, seed, skinCss])
+
+  // 4. 轨道三（目标页数变化）：仅重算溢出指标，零重渲染
+  useEffect(() => {
+    const id = requestAnimationFrame(measureAndEmit)
+    return () => cancelAnimationFrame(id)
+  }, [targetPages])
 
   const badgeTone = !targetPages
     ? 'bg-white/90 text-neutral-600'

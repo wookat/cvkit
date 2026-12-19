@@ -1,23 +1,27 @@
-// 编辑器页：免登录本地优先 + Z Account 云端无缝切换 + 双向 selections + 多步页数逼近 + 安全服务端导出
-import { useEffect, useMemo, useRef, useState } from 'react'
+// 编辑器页：按需懒加载 Milkdown/AI、双轨预览、paper_opts 持久化、AI 超页精简、行内改标题与 Ctrl+S
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { markdown } from '@codemirror/lang-markdown'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { isLocalId } from '../../core/localStore'
-import { createRepo } from '../../core/repo'
+import { useRepo } from '../../core/useRepo'
 import { syncSingleResumeToCloud } from '../../core/sync'
 import LoginPromptModal from '../../components/LoginPromptModal'
+import { useFeedback } from '../../components/Feedback'
+import { escapeAttr } from '../../../../shared/mth/utils'
 import { composeMd, skinHref, templateMeta, type SelItem } from './composer'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
+import { parseStoredPaperOpts, serializePaperOpts } from './paperOpts'
 import PreviewPane, { A4_HEIGHT_PX, type PageMetrics, type PreviewHandle } from './PreviewPane'
 import { FONT_STYLESHEETS, PAPER_RESET, type PaperOptions } from './renderContract'
-import { escapeAttr } from '../../../../shared/mth/utils'
 import { useTemplateSeed } from './useTemplateSeed'
-import ContentEditor from './ContentEditor'
-import AiPanel from './AiPanel'
+import EditorToolbar from './EditorToolbar'
+import VersionHistoryDrawer from './VersionHistoryDrawer'
 import MasterLibrary from '../master/MasterLibrary'
-import catalog from '../templates/catalog.json'
+
+const ContentEditor = lazy(() => import('./ContentEditor'))
+const AiPanel = lazy(() => import('./AiPanel'))
 
 const waitFrames = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -38,10 +42,12 @@ export default function EditorPage({
   onBack: () => void
 }) {
   const { status, isAuthed, me, login, refreshMe } = useAuth()
-  const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
+  const repo = useRepo()
+  const { toast, confirm } = useFeedback()
 
   const [tplId, setTplId] = useState(initTpl || '22')
   const meta = templateMeta(tplId)
+  const [title, setTitle] = useState(() => meta?.name ?? initTpl ?? '我的简历')
   const [activeMasterId, setActiveMasterId] = useState(initMasterId)
   const [md, setMd] = useState('')
   const [sels, setSels] = useState<SelItem[]>([])
@@ -53,9 +59,9 @@ export default function EditorPage({
   const [targetPages, setTargetPages] = useState<number | null>(null)
   const [pageMetrics, setPageMetrics] = useState<PageMetrics | null>(null)
   const [fitting, setFitting] = useState(false)
+  const [condensing, setCondensing] = useState(false)
   const [fitHint, setFitHint] = useState('')
   const { seed, error: seedError } = useTemplateSeed(tplId)
-  const avatar = seed?.avatar
   const preview = useRef<PreviewHandle>(null)
   const [photo, setPhoto] = useState('')
   const extrasRef = useRef<Record<string, string>>({})
@@ -68,21 +74,24 @@ export default function EditorPage({
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
 
   const dirtyRef = useRef(false)
+  const optsDirtyRef = useRef(false)
   const manualEditRef = useRef(false)
   const createdRef = useRef(false)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const optsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (initMasterId && !activeMasterId) setActiveMasterId(initMasterId)
   }, [initMasterId, activeMasterId])
 
-  // 载入已有简历（local_* 或云端 ID）或新建一份简历（等认证状态就绪，免登录直建 local_r_*）
+  // 载入已有简历（local_* 或云端 ID）或免登录直建本地草稿
   useEffect(() => {
     if (status === 'loading') return
     if (initRid) {
       repo.resume(initRid).then((r: any) => {
         setRid(r.id)
         setMd(r.contentMd ?? r.content_md ?? '')
+        if (r.title) setTitle(r.title)
         if (r.templateId) setTplId(r.templateId)
         if (r.masterId) setActiveMasterId(r.masterId)
         setTargetPages(r.targetPages ?? r.target_pages ?? null)
@@ -94,13 +103,19 @@ export default function EditorPage({
         extrasRef.current = {}
         for (const e of r.extras ?? []) extrasRef.current[e.fieldKey] = e.valueMd
         if (extrasRef.current.photo) setPhoto(extrasRef.current.photo)
+        if (extrasRef.current.paper_opts) {
+          const saved = parseStoredPaperOpts(extrasRef.current.paper_opts)
+          setOpts(prev => ({ ...prev, ...saved }))
+        }
       }).catch(e => setSaveErr('简历加载失败：' + String(e?.message || e)))
     } else if (!createdRef.current) {
       createdRef.current = true
+      const initTitle = meta?.name ?? tplId
+      setTitle(initTitle)
       repo.createResume({
         ...(initMasterId ? { masterId: initMasterId } : {}),
         templateId: tplId,
-        title: meta?.name ?? tplId,
+        title: initTitle,
       }).then((r: any) => {
         setRid(r.id)
         try {
@@ -113,7 +128,7 @@ export default function EditorPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initRid, status])
 
-  // 范文模式（/?tpl=X&ex=nurse 或 ex=tpl:10front_end）
+  // 范文模式
   const [exampleMd, setExampleMd] = useState('')
   useEffect(() => {
     if (initRid || !exampleId) return
@@ -137,7 +152,6 @@ export default function EditorPage({
     }
   }, [exampleMd, initRid, sels.length])
 
-  // 模板默认示例稿兜底
   useEffect(() => {
     if (!initRid && seed?.content) {
       setMd(current => {
@@ -148,51 +162,7 @@ export default function EditorPage({
     }
   }, [seed, initRid])
 
-  // MasterLibrary 勾选 / 切版本 / 排序回调：始终落库 selections，仅在未手工改稿的新简历实时覆写正文
-  const handleSelectChange = (nextSels: SelItem[], userInitiated: boolean) => {
-    setSels(nextSels)
-    if (!userInitiated) return
-    if (rid) {
-      repo.saveSelections(
-        rid,
-        nextSels.map((s, idx) => ({ itemId: s.itemId, variantId: s.variantId, ord: idx })),
-      ).then(() => setSaveErr('')).catch(e => setSaveErr(String(e?.message || '条目勾选保存失败')))
-    }
-    if (nextSels.length && shouldAutoCompose({ isExistingResume: Boolean(initRid), hasManualEdit: manualEditRef.current })) {
-      dirtyRef.current = true
-      setMd(composeMd({ title: meta?.name ?? '我的简历', items: nextSels }))
-      setPendingRecompose(false)
-    } else if (nextSels.length) {
-      setPendingRecompose(true)
-    }
-  }
-
-  const handleRecompose = () => {
-    if (!sels.length) return
-    if (md.trim() && !confirm('重新拼装将用左侧勾选的条目覆盖当前正文（原正文会自动存进版本历史以便随时恢复），确认继续？')) return
-    dirtyRef.current = true
-    manualEditRef.current = false
-    setPendingRecompose(false)
-    setMd(composeMd({ title: meta?.name ?? '我的简历', items: sels }))
-  }
-
-  const uploadPhoto = (f: File) => {
-    const img = new Image()
-    img.onload = () => {
-      const cv = document.createElement('canvas')
-      const scale = Math.min(1, 360 / img.width)
-      cv.width = img.width * scale
-      cv.height = img.height * scale
-      cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height)
-      const url = cv.toDataURL('image/jpeg', 0.85)
-      setPhoto(url)
-      extrasRef.current.photo = url
-      if (rid) repo.saveExtras(rid, extrasRef.current).catch(e => setSaveErr(String(e?.message || '照片保存失败')))
-    }
-    img.src = URL.createObjectURL(f)
-  }
-
-  // md 变更自动落库（800ms 防抖）
+  // md 防抖落库（800ms）
   useEffect(() => {
     if (!rid || !dirtyRef.current) return
     clearTimeout(saveTimer.current)
@@ -205,6 +175,115 @@ export default function EditorPage({
     return () => clearTimeout(saveTimer.current)
   }, [md, rid, repo])
 
+  // 排版样式 paper_opts 防抖持久化到 extras（打通刷新恢复、SSR /r/:id 与 MCP 导出）
+  useEffect(() => {
+    if (!rid || !optsDirtyRef.current) return
+    clearTimeout(optsTimer.current)
+    optsTimer.current = setTimeout(() => {
+      extrasRef.current.paper_opts = serializePaperOpts(opts)
+      repo.saveExtras(rid, extrasRef.current)
+        .then(() => setSaveErr(''))
+        .catch(() => setSaveErr('排版样式保存失败'))
+      optsDirtyRef.current = false
+    }, 500)
+    return () => clearTimeout(optsTimer.current)
+  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, rid, repo])
+
+  // Ctrl/Cmd + S 立即保存
+  const flushSaveNow = useCallback(async () => {
+    if (!rid) return
+    clearTimeout(saveTimer.current)
+    clearTimeout(optsTimer.current)
+    try {
+      await repo.updateResume(rid, { contentMd: md, title: title.trim() || meta?.name || tplId })
+      if (optsDirtyRef.current) {
+        extrasRef.current.paper_opts = serializePaperOpts(opts)
+        await repo.saveExtras(rid, extrasRef.current)
+        optsDirtyRef.current = false
+      }
+      dirtyRef.current = false
+      setSaveErr('')
+      toast('已保存', 'success')
+    } catch (e: any) {
+      setSaveErr(String(e?.message || '保存失败'))
+    }
+  }, [rid, repo, md, title, meta?.name, tplId, opts, toast])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void flushSaveNow()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [flushSaveNow])
+
+  const handleOptsChange = (next: PaperOptions) => {
+    if (
+      next.color !== opts.color ||
+      next.fontSize !== opts.fontSize ||
+      next.lineHeight !== opts.lineHeight ||
+      next.fontFamily !== opts.fontFamily
+    ) {
+      optsDirtyRef.current = true
+    }
+    setOpts(next)
+  }
+
+  const handleSelectChange = (nextSels: SelItem[], userInitiated: boolean) => {
+    setSels(nextSels)
+    if (!userInitiated) return
+    if (rid) {
+      repo.saveSelections(
+        rid,
+        nextSels.map((s, idx) => ({ itemId: s.itemId, variantId: s.variantId, ord: idx })),
+      ).then(() => setSaveErr('')).catch(e => setSaveErr(String(e?.message || '条目勾选保存失败')))
+    }
+    if (nextSels.length && shouldAutoCompose({ isExistingResume: Boolean(initRid), hasManualEdit: manualEditRef.current })) {
+      dirtyRef.current = true
+      setMd(composeMd({ title: title || meta?.name || '我的简历', items: nextSels }))
+      setPendingRecompose(false)
+    } else if (nextSels.length) {
+      setPendingRecompose(true)
+    }
+  }
+
+  const handleRecompose = async () => {
+    if (!sels.length) return
+    if (md.trim()) {
+      const ok = await confirm('重新拼装将用左侧勾选的条目覆盖当前正文（原正文会自动存进版本历史以便随时恢复），确认继续？', { title: '重新拼装正文' })
+      if (!ok) return
+    }
+    dirtyRef.current = true
+    manualEditRef.current = false
+    setPendingRecompose(false)
+    setMd(composeMd({ title: title || meta?.name || '我的简历', items: sels }))
+  }
+
+  const uploadPhoto = (f: File) => {
+    const objectUrl = URL.createObjectURL(f)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const cv = document.createElement('canvas')
+        const scale = Math.min(1, 360 / img.width)
+        cv.width = img.width * scale
+        cv.height = img.height * scale
+        cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height)
+        const url = cv.toDataURL('image/jpeg', 0.85)
+        setPhoto(url)
+        extrasRef.current.photo = url
+        if (rid) repo.saveExtras(rid, extrasRef.current).catch(e => setSaveErr(String(e?.message || '照片保存失败')))
+      } finally {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+    img.onerror = () => URL.revokeObjectURL(objectUrl)
+    img.src = objectUrl
+  }
+
   const handleTemplateChange = (nextTpl: string) => {
     setTplId(nextTpl)
     if (rid) {
@@ -214,7 +293,6 @@ export default function EditorPage({
     }
   }
 
-  // 多步迭代一键适配 N 页 + 小节高度溢出诊断
   const handleAutoFit = async () => {
     if (!targetPages || fitting) return
     setFitting(true)
@@ -234,6 +312,7 @@ export default function EditorPage({
       })
       curFont = next.fontSize
       curLh = next.lineHeight
+      optsDirtyRef.current = true
       setOpts(prev => ({ ...prev, fontSize: curFont, lineHeight: curLh }))
       await waitFrames()
       latest = preview.current?.measure() ?? latest
@@ -247,13 +326,43 @@ export default function EditorPage({
         .map(s => `「${s.title}」(${s.heightPx}px)`)
         .join('、')
       setFitHint(
-        `字号/行距已调至可读下限（${curFont}px / ${curLh}），仍超出 ${latest.overflowPx}px。${top ? `最占高度的小节：${top}，建议精简描述或隐藏次要条目。` : '建议精简次要条目。'}`,
+        `字号/行距已调至可读下限（${curFont}px / ${curLh}），仍超出 ${latest.overflowPx}px。${top ? `最占高度的小节：${top}。` : ''}`,
       )
+    } else {
+      toast(`已自动适配至 ${targetPages} 页并保存样式`, 'success')
     }
     setFitting(false)
   }
 
-  // 云端安全渲染导出（PDF / PNG，访客免登录按 IP 限流同样可用）
+  // 1+1>2 闭环：字号行距见底仍超页时，将高度诊断直接交由 AI 语义精简
+  const handleAiCondense = async () => {
+    if (!targetPages) return
+    if (!isAuthed) {
+      setLoginPrompt({ open: true, reason: '「AI 智能精简控页」需要调用云端大模型，登录 Zalize 账号即可免费使用。' })
+      return
+    }
+    setCondensing(true)
+    try {
+      const latest = preview.current?.measure() ?? pageMetrics
+      const top = [...(latest?.sectionHeights || [])]
+        .sort((a, b) => b.heightPx - a.heightPx)
+        .slice(0, 3)
+        .map(s => `${s.title}(${s.heightPx}px)`)
+        .join('、')
+      const diag = `目标 ${targetPages} 页 A4，当前超出 ${latest?.overflowPx ?? 100}px；最占高度小节：${top || '正文过长'}`
+      const res = await api.ai('condense', md, diag)
+      dirtyRef.current = true
+      manualEditRef.current = true
+      setMd(res.text)
+      setFitHint('')
+      refreshMe()
+      toast('已完成 AI 语义精简，原文已存入版本历史', 'success')
+    } catch (e: any) {
+      toast('AI 精简失败：' + String(e?.message || e).slice(0, 100), 'error')
+    }
+    setCondensing(false)
+  }
+
   const exportCloud = async (kind: 'pdf' | 'png') => {
     setExporting(kind)
     try {
@@ -262,37 +371,39 @@ export default function EditorPage({
         templateId: tplId,
         opts,
         photo: photo || undefined,
-        name: meta?.name ?? 'resume',
+        name: title.trim() || meta?.name || 'resume',
         type: kind,
         targetPages,
       })
+      const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `${meta?.name ?? 'resume'}.${kind}`
+      a.href = url
+      a.download = `${title.trim() || meta?.name || 'resume'}.${kind}`
       a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
     } catch (e: any) {
-      alert('导出失败: ' + String(e?.message || e))
+      toast('导出失败：' + String(e?.message || e), 'error')
     }
     setExporting('')
   }
 
-  // 客户端零成本导出 Markdown
   const exportMarkdown = () => {
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `${meta?.name ?? 'resume'}.md`
+    a.href = url
+    a.download = `${title.trim() || meta?.name || 'resume'}.md`
     a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
 
-  // 浏览器高保真打印 PDF（零服务端依赖）
   const printPdf = () => {
     const body = preview.current?.paperHTML()
     if (!body) return
     const brand = !(isAuthed && me?.isPro)
     const w = window.open('', '_blank')
-    if (!w) return alert('请允许弹出窗口以进行打印导出')
-    const safeTitle = escapeAttr(meta?.name || 'cvkit 简历')
+    if (!w) { toast('请允许浏览器弹出窗口以进行打印导出', 'error'); return }
+    const safeTitle = escapeAttr(title.trim() || meta?.name || 'cvkit 简历')
     w.document.write(`<!DOCTYPE html><html><head><meta charset=utf-8><title>${safeTitle}</title>
       <link rel="stylesheet" href="${skinHref(meta?.slug ?? tplId)}">
       ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${href}">`).join('')}
@@ -306,17 +417,21 @@ export default function EditorPage({
   const handleSyncThisResume = async () => {
     if (!rid || !isLocalId(rid)) return
     clearTimeout(saveTimer.current)
+    clearTimeout(optsTimer.current)
     dirtyRef.current = false
     setSyncingOne(true)
     setSaveErr('')
     try {
-      // 先确保最新 md 落入本地库
-      await repo.updateResume(rid, { contentMd: md, templateId: tplId, targetPages })
+      extrasRef.current.paper_opts = serializePaperOpts(opts)
+      await repo.saveExtras(rid, extrasRef.current)
+      optsDirtyRef.current = false
+      await repo.updateResume(rid, { contentMd: md, title: title.trim() || meta?.name || tplId, templateId: tplId, targetPages })
       const { cloudResumeId } = await syncSingleResumeToCloud(rid)
       setRid(cloudResumeId)
       onResumeIdChange?.(cloudResumeId)
       try { history.replaceState({}, '', `/?r=${cloudResumeId}`) } catch {}
       await refreshMe()
+      toast('已同步到云端', 'success')
     } catch (e: any) {
       setSaveErr('同步云端失败：' + String(e?.message || e))
     }
@@ -331,166 +446,84 @@ export default function EditorPage({
 
   return (
     <div className="h-screen flex flex-col">
-      <div className="border-b px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-3 flex-wrap bg-white">
-        <button onClick={onBack} className="text-sm text-neutral-500 hover:text-black cursor-pointer">← 返回</button>
-        <select aria-label="换肤" className="cv-input" value={tplId} onChange={e => handleTemplateChange(e.target.value)}>
-          {Object.entries(catalog as Record<string, any>).map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
-        </select>
-        <span className="text-xs text-neutral-400 hidden lg:inline">{meta?.font}</span>
-        <div className="flex cv-card overflow-hidden text-xs p-0.5 gap-0.5">
-          <button className={mode === 'md' ? 'cv-nav cv-nav-on px-2 py-0.5' : 'cv-nav px-2 py-0.5'} onClick={() => setMode('md')}>md</button>
-          <button className={mode === 'rich' ? 'cv-nav cv-nav-on px-2 py-0.5' : 'cv-nav px-2 py-0.5'} onClick={() => setMode('rich')}>内容模式</button>
-        </div>
-        <label className="text-xs text-neutral-500">字号
-          <input
-            type="number"
-            min={10}
-            max={20}
-            step={0.5}
-            className="cv-input w-14 ml-1"
-            value={opts.fontSize ?? 14}
-            onChange={e => setOpts({ ...opts, fontSize: +e.target.value })}
-          />
-        </label>
-        <label className="text-xs text-neutral-500">行距
-          <select
-            aria-label="行距"
-            className="cv-input ml-1"
-            value={opts.lineHeight ?? ''}
-            onChange={e => setOpts({ ...opts, lineHeight: e.target.value ? +e.target.value : undefined })}
-          >
-            <option value="">模板默认（{seed?.lineHeight ?? 25}px）</option>
-            {[1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.7, 1.8, 2.0].map(v => <option key={v} value={v}>{v}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-neutral-500">主题色
-          <input type="color" className="w-7 h-6 ml-1 align-middle" value={colorInputVal} onChange={e => setOpts({ ...opts, color: e.target.value })} />
-        </label>
-        <label className="text-xs text-neutral-500">目标页数
-          <select
-            aria-label="目标页数"
-            className="cv-input ml-1"
-            value={targetPages ?? ''}
-            onChange={e => {
-              const v = e.target.value ? Number(e.target.value) : null
-              setTargetPages(v)
-              setFitHint('')
-              if (rid) repo.updateResume(rid, { targetPages: v }).catch(() => setSaveErr('页数设置保存失败'))
-            }}
-          >
-            <option value="">自适应</option>
-            <option value="1">1 页</option>
-            <option value="2">2 页</option>
-            <option value="3">3 页</option>
-          </select>
-        </label>
-        {targetPages && pageMetrics && !pageMetrics.fits && (
-          <button
-            className="cv-btn cv-btn-ghost text-xs text-amber-700 border-amber-300"
-            disabled={fitting}
-            onClick={handleAutoFit}
-          >
-            {fitting ? '适配中…' : `一键适配 ${targetPages} 页`}
-          </button>
-        )}
-        <label className="text-xs text-neutral-500">缩放
-          <select aria-label="缩放" className="cv-input ml-1" value={opts.zoom} onChange={e => setOpts({ ...opts, zoom: +e.target.value })}>
-            {[0.5, 0.7, 0.85, 1, 1.25, 1.5].map(v => <option key={v} value={v}>{v}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-neutral-500">字体
-          <select aria-label="字体" className="cv-input ml-1" value={opts.fontFamily || ''} onChange={e => setOpts({ ...opts, fontFamily: e.target.value || undefined })}>
-            <option value="">模板默认</option>
-            <option value="'Noto Sans SC', sans-serif">黑体</option>
-            <option value="'Noto Serif SC', serif">宋体</option>
-            <option value="'LXGW WenKai', 'Kaiti SC', serif">楷体</option>
-            <option value="Arial, 'Helvetica Neue', sans-serif">英文无衬线</option>
-            <option value="Georgia, 'Times New Roman', serif">英文衬线</option>
-          </select>
-        </label>
-        {avatar && (
-          <label className="cv-btn cv-btn-ghost text-xs cursor-pointer">
-            {photo ? '更换照片' : '上传照片'}
-            <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
-          </label>
-        )}
-        {rid && (
-          <button
-            className="cv-btn cv-btn-ghost text-xs"
-            onClick={async () => {
-              setHist(await repo.resumeVersions(rid).catch(() => []))
-              setHistOpen(true)
-            }}
-          >
-            历史
-          </button>
-        )}
-        <button className={`cv-btn cv-btn-ghost text-xs ${aiOpen ? 'cv-nav-on' : ''}`} onClick={() => setAiOpen(!aiOpen)}>
-          AI
-        </button>
-
-        <div className="flex-1" />
-
-        {saveErr && <span className="text-xs text-red-500" role="alert">{saveErr}</span>}
-        {!saveErr && rid && (
-          <span className="text-[11px] text-neutral-400">
-            {isLocalId(rid) ? '本地自动保存' : '云端已保存'}
-          </span>
-        )}
-        {!isAuthed && (
-          <button className="cv-btn cv-btn-ghost text-xs text-[var(--cv-brand)]" onClick={() => login()}>
-            登录同步云端
-          </button>
-        )}
-        {isAuthed && rid && isLocalId(rid) && (
-          <button className="cv-btn cv-btn-primary text-xs" disabled={syncingOne} onClick={handleSyncThisResume}>
-            {syncingOne ? '同步中…' : '同步此简历到云端'}
-          </button>
-        )}
-        <button className="cv-btn cv-btn-primary text-xs" onClick={printPdf}>打印 / PDF</button>
-        <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting} onClick={() => exportCloud('pdf')}>
-          {exporting === 'pdf' ? '渲染中…' : '云端 PDF'}
-        </button>
-        <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting} onClick={() => exportCloud('png')}>
-          {exporting === 'png' ? '渲染中…' : '导出 PNG'}
-        </button>
-        <button className="cv-btn cv-btn-ghost text-xs" onClick={exportMarkdown}>导出 .md</button>
-      </div>
+      <EditorToolbar
+        title={title}
+        onTitleChange={setTitle}
+        onTitleCommit={() => {
+          if (rid && title.trim()) {
+            repo.updateResume(rid, { title: title.trim() }).catch(() => setSaveErr('标题保存失败'))
+          }
+        }}
+        tplId={tplId}
+        onTemplateChange={handleTemplateChange}
+        fontLabel={meta?.font}
+        mode={mode}
+        onModeChange={setMode}
+        opts={opts}
+        onOptsChange={handleOptsChange}
+        seed={seed}
+        colorInputVal={colorInputVal}
+        targetPages={targetPages}
+        onTargetPagesChange={v => {
+          setTargetPages(v)
+          setFitHint('')
+          if (rid) repo.updateResume(rid, { targetPages: v }).catch(() => setSaveErr('页数设置保存失败'))
+        }}
+        pageMetrics={pageMetrics}
+        fitting={fitting}
+        onAutoFit={handleAutoFit}
+        hasAvatar={Boolean(seed?.avatar)}
+        hasPhoto={Boolean(photo)}
+        onUploadPhoto={uploadPhoto}
+        rid={rid}
+        onOpenHistory={async () => {
+          if (!rid) return
+          setHist(await repo.resumeVersions(rid).catch(() => []))
+          setHistOpen(true)
+        }}
+        aiOpen={aiOpen}
+        onToggleAi={() => setAiOpen(!aiOpen)}
+        saveErr={saveErr}
+        isAuthed={isAuthed}
+        onLogin={() => login()}
+        syncingOne={syncingOne}
+        onSyncOne={handleSyncThisResume}
+        exporting={exporting}
+        onPrintPdf={printPdf}
+        onExportCloud={exportCloud}
+        onExportMd={exportMarkdown}
+        onBack={onBack}
+      />
 
       {fitHint && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-900 flex items-center justify-between gap-2">
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-900 flex items-center justify-between gap-2 flex-wrap">
           <span>{fitHint}</span>
-          <button className="underline shrink-0" onClick={() => setFitHint('')}>知道了</button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              className="cv-btn cv-btn-primary text-xs py-0.5"
+              disabled={condensing}
+              onClick={handleAiCondense}
+            >
+              {condensing ? 'AI 精简中…' : `✨ AI 智能精简至 ${targetPages} 页`}
+            </button>
+            <button className="underline cursor-pointer" onClick={() => setFitHint('')}>关闭</button>
+          </div>
         </div>
       )}
 
       {histOpen && (
-        <div className="cv-light-zone border-b bg-white px-3 py-2 max-h-40 overflow-auto">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold">
-              版本历史（{isLocalId(rid) ? '本地保留最近 20 次改动' : '云端保留最近 30 次改动'}）
-            </span>
-            <button className="text-xs text-neutral-400 cursor-pointer" onClick={() => setHistOpen(false)}>关闭</button>
-          </div>
-          {hist.length === 0 && <div className="text-xs text-neutral-400">暂无历史版本，编辑后会自动存快照</div>}
-          {hist.map(v => (
-            <div key={v.id} className="flex items-center gap-2 text-xs py-0.5">
-              <span className="text-neutral-400 w-36 shrink-0">{new Date(v.created_at).toLocaleString()}</span>
-              <span className="flex-1 truncate text-neutral-500">{v.preview}…</span>
-              <button
-                className="text-blue-600 cursor-pointer"
-                onClick={async () => {
-                  if (!rid) return
-                  const r = await repo.restoreVersion(rid, v.id)
-                  setMd(r.contentMd)
-                  setHistOpen(false)
-                }}
-              >
-                恢复此版本
-              </button>
-            </div>
-          ))}
-        </div>
+        <VersionHistoryDrawer
+          rid={rid}
+          versions={hist}
+          onRestore={async vid => {
+            if (!rid) return
+            const r = await repo.restoreVersion(rid, vid)
+            setMd(r.contentMd)
+            setHistOpen(false)
+            toast('已恢复历史版本', 'success')
+          }}
+          onClose={() => setHistOpen(false)}
+        />
       )}
 
       <div className="cv-light-zone flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
@@ -520,14 +553,16 @@ export default function EditorPage({
               }}
             />
           ) : (
-            <ContentEditor
-              md={md}
-              onMd={v => {
-                dirtyRef.current = true
-                manualEditRef.current = true
-                setMd(v)
-              }}
-            />
+            <Suspense fallback={<div className="p-6 text-xs text-neutral-400">正在加载可视化内容编辑器…</div>}>
+              <ContentEditor
+                md={md}
+                onMd={v => {
+                  dirtyRef.current = true
+                  manualEditRef.current = true
+                  setMd(v)
+                }}
+              />
+            </Suspense>
           )}
         </div>
         <div className="flex-1">
@@ -544,16 +579,18 @@ export default function EditorPage({
           />
         </div>
         {aiOpen && (
-          <AiPanel
-            md={md}
-            onClose={() => setAiOpen(false)}
-            onApply={(t, m) => {
-              dirtyRef.current = true
-              manualEditRef.current = true
-              setMd(m === 'replace' ? t : md + '\n' + t)
-              setAiOpen(false)
-            }}
-          />
+          <Suspense fallback={null}>
+            <AiPanel
+              md={md}
+              onClose={() => setAiOpen(false)}
+              onApply={(t, m) => {
+                dirtyRef.current = true
+                manualEditRef.current = true
+                setMd(m === 'replace' ? t : md + '\n' + t)
+                setAiOpen(false)
+              }}
+            />
+          </Suspense>
         )}
       </div>
 
