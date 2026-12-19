@@ -1,18 +1,81 @@
-// 账号与会员中心：Z Account 身份、实时会员权益、ZAL-* 官方兑换码、个人 MCP API Token (cvk_*)
+// 账号与会员中心：Z Account 身份、实时会员权益、ZAL-* 官方兑换码、个人 MCP API Token、本地 JSON 备份与恢复
 import { useEffect, useState } from 'react'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { localStore } from '../../core/localStore'
+import { useFeedback } from '../../components/Feedback'
 
 const TIER_LABEL: Record<string, string> = { free: '免费版', pro: 'Pro 会员', max: 'Max 会员' }
 
-export default function AccountPage() {
+function LocalBackupCard({ onLocalChanged }: { onLocalChanged?: () => void }) {
+  const { toast, confirm } = useFeedback()
+  const sum = localStore.summary()
+
+  const handleExport = () => {
+    const json = localStore.exportBackup()
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `cvkit-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast('本地 JSON 备份已下载', 'success')
+  }
+
+  const handleImport = async (f: File) => {
+    const ok = await confirm(
+      '从 JSON 备份恢复将覆盖当前浏览器中的本地草稿（不会删除已同步到云端的数据）。确认继续？',
+      { title: '恢复本地备份' },
+    )
+    if (!ok) return
+    try {
+      const text = await f.text()
+      const res = localStore.importBackup(text)
+      onLocalChanged?.()
+      toast(`恢复成功：${res.masters} 个母库 / ${res.items} 条经历 / ${res.resumes} 份简历 / ${res.progress} 条投递`, 'success')
+    } catch (e: any) {
+      toast('恢复失败：' + String(e?.message || e), 'error')
+    }
+  }
+
+  return (
+    <div className="cv-card p-5 space-y-2.5 text-sm">
+      <div className="font-semibold">本地数据备份与迁移（免登录可用）</div>
+      <p className="text-xs cv-sub">
+        当前浏览器本地存有：{sum.resumes} 份简历草稿 · {sum.items} 条母库经历 · {sum.progress} 条投递记录 · {sum.favorites} 个收藏。
+        支持随时导出为 JSON 文件或在其他浏览器中一键恢复。
+      </p>
+      <div className="flex gap-2 flex-wrap pt-1">
+        <button className="cv-btn cv-btn-ghost text-xs" onClick={handleExport}>
+          导出本地 JSON 备份
+        </button>
+        <label className="cv-btn cv-btn-ghost text-xs cursor-pointer">
+          从 JSON 备份恢复
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={async e => {
+              const f = e.target.files?.[0]
+              if (f) await handleImport(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
+export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
+  const { toast, confirm } = useFeedback()
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // MCP Token state
   const [tokens, setTokens] = useState<Array<{ id: string; name: string; prefix: string; lastUsedAt: number | null; createdAt: number }>>([])
   const [tokName, setTokName] = useState('')
   const [createdToken, setCreatedToken] = useState('')
@@ -43,6 +106,8 @@ export default function AccountPage() {
             登录 / 注册 Zalize 账号 →
           </button>
         </div>
+
+        <LocalBackupCard onLocalChanged={onLocalChanged} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div className="cv-card p-5 space-y-2">
@@ -130,7 +195,10 @@ export default function AccountPage() {
           </div>
           <button
             className="cv-btn cv-btn-ghost text-xs ml-auto"
-            onClick={() => refreshMe({ forceToken: true })}
+            onClick={async () => {
+              await refreshMe({ forceToken: true })
+              toast('已刷新最新权益', 'success')
+            }}
           >
             刷新权益
           </button>
@@ -165,8 +233,10 @@ export default function AccountPage() {
               onClick={async () => {
                 try {
                   const r = await api.checkin()
-                  setMsg(r.first ? `签到成功 +3 AI 次数（连签 ${r.streak} 天）` : '今日已签过')
+                  const text = r.first ? `签到成功 +3 AI 次数（连签 ${r.streak} 天）` : '今日已签过'
+                  setMsg(text)
                   setErr('')
+                  toast(text, 'success')
                   await refreshMe()
                 } catch (e: any) {
                   setErr(String(e?.message || e))
@@ -195,11 +265,15 @@ export default function AccountPage() {
             className="cv-btn cv-btn-primary"
             disabled={busy || !code.trim()}
             onClick={async () => {
-              setBusy(true); setMsg(''); setErr('')
+              setBusy(true)
+              setMsg('')
+              setErr('')
               try {
                 const res = await redeemCode(code.trim())
                 setCode('')
-                setMsg(`兑换成功：已激活 ${res.granted.planCode}（${TIER_LABEL[res.granted.tier] || res.granted.tier}）`)
+                const okMsg = `兑换成功：已激活 ${res.granted.planCode}（${TIER_LABEL[res.granted.tier] || res.granted.tier}）`
+                setMsg(okMsg)
+                toast(okMsg, 'success')
               } catch (e: any) {
                 setErr('兑换失败：' + String(e?.message || e))
               }
@@ -212,6 +286,9 @@ export default function AccountPage() {
         {msg && <div className="text-xs text-emerald-600">{msg}</div>}
         {err && <div className="text-xs text-red-500">{err}</div>}
       </div>
+
+      {/* 本地数据备份与恢复 */}
+      <LocalBackupCard onLocalChanged={onLocalChanged} />
 
       {/* 个人 MCP API Token 管理 */}
       <div className="cv-card p-5 space-y-3 text-sm">
@@ -237,6 +314,7 @@ export default function AccountPage() {
                 const res = await api.createMcpToken(tokName.trim() || '我的 MCP 令牌')
                 setCreatedToken(res.token)
                 setTokName('')
+                toast('已生成新的 MCP 令牌', 'success')
                 loadTokens()
               } catch (e: any) {
                 setErr(String(e?.message || e))
@@ -257,6 +335,7 @@ export default function AccountPage() {
                 onClick={async () => {
                   await navigator.clipboard.writeText(createdToken).catch(() => {})
                   setCopied('tok')
+                  toast('令牌已复制', 'success')
                   setTimeout(() => setCopied(''), 2000)
                 }}
               >
@@ -287,10 +366,15 @@ export default function AccountPage() {
                     <td className="p-2 text-center cv-sub">{new Date(t.createdAt).toLocaleDateString()}</td>
                     <td className="p-2 text-center">
                       <button
-                        className="text-red-500 hover:underline"
+                        className="text-red-500 hover:underline cursor-pointer"
                         onClick={async () => {
-                          if (!confirm(`确认吊销令牌「${t.name}」？`)) return
+                          const ok = await confirm(`确认吊销 MCP 令牌「${t.name}」？使用该令牌的客户端将立即失去访问权限。`, {
+                            title: '吊销令牌',
+                            danger: true,
+                          })
+                          if (!ok) return
                           await api.deleteMcpToken(t.id)
+                          toast('令牌已吊销')
                           loadTokens()
                         }}
                       >
@@ -313,6 +397,7 @@ export default function AccountPage() {
               onClick={async () => {
                 await navigator.clipboard.writeText(mcpSnippet).catch(() => {})
                 setCopied('json')
+                toast('MCP JSON 配置已复制', 'success')
                 setTimeout(() => setCopied(''), 2000)
               }}
             >

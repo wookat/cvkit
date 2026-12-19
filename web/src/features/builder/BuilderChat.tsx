@@ -1,8 +1,9 @@
 // AI 对话式建库：访谈官多轮提问 → 结构化条目 + 多版本 → 一键入大简历
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { createRepo } from '../../core/repo'
+import { useRepo } from '../../core/useRepo'
+import { useFeedback } from '../../components/Feedback'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
@@ -16,7 +17,8 @@ export default function BuilderChat({
   onRequireLogin?: (reason: string) => void
 }) {
   const { isAuthed } = useAuth()
-  const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
+  const repo = useRepo()
+  const { toast } = useFeedback()
 
   const [msgs, setMsgs] = useState<Msg[]>([
     { role: 'assistant', content: '你好，我来帮你建大简历库。先说说你的教育背景？（学校/专业/学历/时间）' },
@@ -35,13 +37,18 @@ export default function BuilderChat({
     const text = input.trim()
     if (!text || busy) return
     const next = [...msgs, { role: 'user' as const, content: text }]
-    setMsgs(next); setInput(''); setBusy(true)
+    setMsgs(next)
+    setInput('')
+    setBusy(true)
     try {
       const r = await api.masterChat(next)
       setMsgs([...next, { role: 'assistant', content: r.reply }])
       if (r.items?.length) setItems(r.items)
     } catch (e: any) {
-      setMsgs([...next, { role: 'assistant', content: '出了点问题：' + String(e?.message || e).slice(0, 80) }])
+      const hint = e?.code === 'llm_not_configured'
+        ? '服务端尚未配置 AI 密钥（LLM_API_KEY），请联系管理员。'
+        : '出了点问题：' + String(e?.message || e).slice(0, 80)
+      setMsgs([...next, { role: 'assistant', content: hint }])
     }
     setBusy(false)
     inputRef.current?.focus()
@@ -56,6 +63,7 @@ export default function BuilderChat({
       }
       setSaved(n => n + 1)
     }
+    toast(`已入库 ${items.length} 条经历`, 'success')
     setItems(null)
     onDone()
   }

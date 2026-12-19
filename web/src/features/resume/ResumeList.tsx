@@ -1,9 +1,10 @@
-// 我的简历：本地 + 云端混合列表、改名、复制、单份同步上云、分享与批量操作
-import { useEffect, useMemo, useState } from 'react'
+// 我的简历：本地 + 云端混合列表、改名、复制（含样式与照片）、单份同步上云、分享状态/取消分享与批量操作
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../core/auth'
 import { isLocalId } from '../../core/localStore'
-import { createRepo } from '../../core/repo'
+import { useRepo } from '../../core/useRepo'
 import { syncSingleResumeToCloud } from '../../core/sync'
+import { useFeedback } from '../../components/Feedback'
 
 export default function ResumeList({
   onEdit,
@@ -15,7 +16,8 @@ export default function ResumeList({
   onSynced?: () => void
 }) {
   const { isAuthed } = useAuth()
-  const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
+  const repo = useRepo()
+  const { toast, confirm, prompt } = useFeedback()
 
   const [list, setList] = useState<any[]>([])
   const [err, setErr] = useState('')
@@ -32,9 +34,10 @@ export default function ResumeList({
   useEffect(() => { load() }, [repo])
 
   const rename = async (r: any) => {
-    const t = prompt('简历标题', r.title)
-    if (t === null) return
-    await repo.updateResume(r.id, { title: t })
+    const t = await prompt('重命名简历', r.title || r.templateId, '输入新的简历标题')
+    if (t === null || !t.trim()) return
+    await repo.updateResume(r.id, { title: t.trim() })
+    toast('已重命名', 'success')
     load()
   }
 
@@ -53,44 +56,73 @@ export default function ResumeList({
       if (src.selections?.length) {
         await repo.saveSelections(n.id, src.selections.map((x: any) => ({ itemId: x.itemId, variantId: x.variantId, ord: x.ord })))
       }
+      // 保留排版参数与头像（刻意不复制 share_on，避免副本默认公开）
+      const extraMap: Record<string, string> = {}
+      for (const ex of src.extras ?? []) {
+        if (ex.fieldKey === 'paper_opts' || ex.fieldKey === 'photo') {
+          extraMap[ex.fieldKey] = ex.valueMd
+        }
+      }
+      if (Object.keys(extraMap).length) {
+        await repo.saveExtras(n.id, extraMap)
+      }
+      toast('已复制简历副本', 'success')
       load()
     } catch (e: any) {
-      setErr('复制失败：' + String(e?.message || e))
+      toast('复制失败：' + String(e?.message || e), 'error')
     }
   }
 
   const del = async (r: any) => {
-    if (!confirm(`删除「${r.title || r.templateId}」？`)) return
+    const ok = await confirm(`确认删除简历「${r.title || r.templateId}」？删除后无法恢复。`, {
+      title: '删除简历',
+      danger: true,
+    })
+    if (!ok) return
     await repo.deleteResume(r.id)
+    toast('已删除简历')
     load()
   }
 
-  const shareResume = async (r: any) => {
+  const setShareState = async (r: any, nextOn: boolean) => {
     if (!isAuthed) {
       onRequireLogin?.('生成公开分享链接（/r/:id）需要将简历保存在云端，请先登录 Zalize 账号。')
       return
     }
     if (isLocalId(r.id)) {
-      alert('这份简历还在本地草稿中，请先点击「同步到云端」再生成公开分享链接。')
+      toast('这份简历还在本地草稿中，请先点击「同步到云端」再生成公开链接', 'error')
       return
     }
     const src = await repo.resume(r.id)
     const map = Object.fromEntries((src.extras ?? []).map((e: any) => [e.fieldKey, e.valueMd]))
-    map.share_on = '1'
+    map.share_on = nextOn ? '1' : '0'
     await repo.saveExtras(r.id, map)
-    const link = location.origin + '/r/' + r.id
+    if (nextOn) {
+      const link = `${location.origin}/r/${r.id}`
+      await navigator.clipboard.writeText(link).catch(() => {})
+      toast('已开启公开分享，链接已复制到剪贴板', 'success')
+    } else {
+      toast('已关闭公开分享，外链将立即失效')
+    }
+    load()
+  }
+
+  const copyShareLink = async (r: any) => {
+    const link = `${location.origin}/r/${r.id}`
     await navigator.clipboard.writeText(link).catch(() => {})
-    alert('已开启分享，链接已复制：' + link)
+    toast('分享链接已复制：' + link, 'success')
   }
 
   const syncOne = async (r: any) => {
-    setSyncingId(r.id); setErr('')
+    setSyncingId(r.id)
+    setErr('')
     try {
       await syncSingleResumeToCloud(r.id)
       onSynced?.()
+      toast('已同步到云端', 'success')
       load()
     } catch (e: any) {
-      setErr('同步失败：' + String(e?.message || e))
+      toast('同步失败：' + String(e?.message || e), 'error')
     }
     setSyncingId('')
   }
@@ -132,7 +164,7 @@ export default function ResumeList({
                   await repo.saveExtras(id, map)
                   okCount++
                 }
-                alert(`已开启 ${okCount} 份云端简历分享`)
+                toast(`已开启 ${okCount} 份云端简历公开分享`, 'success')
                 setSel(new Set())
                 load()
               }}
@@ -142,9 +174,11 @@ export default function ResumeList({
             <button
               className="cv-btn cv-btn-ghost text-red-500"
               onClick={async () => {
-                if (!confirm(`删除选中的 ${sel.size} 份简历？`)) return
+                const ok = await confirm(`确认删除选中的 ${sel.size} 份简历？`, { title: '批量删除', danger: true })
+                if (!ok) return
                 for (const id of sel) await repo.deleteResume(id)
                 setSel(new Set())
+                toast(`已删除 ${sel.size} 份简历`)
                 load()
               }}
             >
@@ -160,12 +194,20 @@ export default function ResumeList({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {list.map(r => {
           const local = isLocalId(r.id) || r.storage === 'local'
+          const shared = Boolean(r.shared) && !local
           return (
             <div key={r.id} className="cv-card cv-card-hover p-4 relative">
-              <input type="checkbox" aria-label="选择这份简历" className="absolute top-3 right-3" checked={sel.has(r.id)} onChange={() => tog(r.id)} />
+              <input
+                type="checkbox"
+                aria-label="选择这份简历"
+                className="absolute top-3 right-3"
+                checked={sel.has(r.id)}
+                onChange={() => tog(r.id)}
+              />
               <div className="font-medium truncate pr-6 flex items-center gap-1.5">
                 <span className="truncate">{r.title || r.templateId}</span>
                 {local && <span className="cv-chip shrink-0">本地</span>}
+                {shared && <span className="cv-chip bg-emerald-100 text-emerald-700 shrink-0">已公开</span>}
               </div>
               <div className="text-xs text-neutral-400 mt-1">
                 {r.templateId} · {new Date(r.updatedAt || r.updated_at || 0).toLocaleString()}
@@ -183,7 +225,14 @@ export default function ResumeList({
                 )}
                 <button className="cv-btn cv-btn-ghost" onClick={() => rename(r)}>改名</button>
                 <button className="cv-btn cv-btn-ghost" onClick={() => copy(r)}>复制</button>
-                <button className="cv-btn cv-btn-ghost" onClick={() => shareResume(r)}>分享</button>
+                {shared ? (
+                  <>
+                    <button className="cv-btn cv-btn-ghost text-emerald-700" onClick={() => copyShareLink(r)}>复制链接</button>
+                    <button className="cv-btn cv-btn-ghost" onClick={() => setShareState(r, false)}>取消分享</button>
+                  </>
+                ) : (
+                  <button className="cv-btn cv-btn-ghost" onClick={() => setShareState(r, true)}>分享</button>
+                )}
                 <button className="cv-btn cv-btn-ghost text-red-500" onClick={() => del(r)}>删除</button>
               </div>
             </div>

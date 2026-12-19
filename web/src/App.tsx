@@ -1,17 +1,20 @@
-// cvkit 主应用壳：免登录本地优先 + Z Account 静默 SSO + 一键云同步
+// cvkit 主应用壳：免登录本地优先 + Z Account 静默 SSO + 独立母库中心 + 免登录 .md/.txt 导入 + 一键云同步
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { api } from './core/api/client'
 import { useAuth } from './core/auth'
 import { localStore } from './core/localStore'
-import { createRepo } from './core/repo'
+import { useRepo } from './core/useRepo'
+import { parseMarkdownToMasterItems } from './core/mdImport'
 import { syncAllLocalToCloud } from './core/sync'
 import { getStore, setStore } from './core/storage'
 import LoginPromptModal from './components/LoginPromptModal'
+import { useFeedback } from './components/Feedback'
 import TemplateGallery from './features/templates/TemplateGallery'
 import ResumeList from './features/resume/ResumeList'
 import Landing from './features/landing/Landing'
 
 const EditorPage = lazy(() => import('./features/resume/EditorPage'))
+const MasterManagerPage = lazy(() => import('./features/master/MasterManagerPage'))
 const AccountPage = lazy(() => import('./features/account/AccountPage'))
 const AdminPage = lazy(() => import('./features/admin/AdminPage'))
 const CommunityPage = lazy(() => import('./features/community/CommunityPage'))
@@ -19,11 +22,12 @@ const ProgressPage = lazy(() => import('./features/progress/ProgressPage'))
 const BuilderChat = lazy(() => import('./features/builder/BuilderChat'))
 const L = <div className="p-10 text-center text-neutral-400 text-sm">加载中…</div>
 
-type PageKey = 'templates' | 'editor' | 'resumes' | 'account' | 'admin' | 'community' | 'progress' | 'builder'
+type PageKey = 'templates' | 'editor' | 'resumes' | 'master' | 'account' | 'admin' | 'community' | 'progress' | 'builder'
 
 export default function App() {
   const { status, isAuthed, me, login, logout, refreshMe } = useAuth()
-  const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
+  const repo = useRepo()
+  const { toast, confirm } = useFeedback()
 
   const initParams = useMemo(() => new URLSearchParams(location.search), [])
   const initTpl = initParams.get('tpl') || ''
@@ -50,15 +54,16 @@ export default function App() {
     setStore('theme', dark ? 'dark' : 'light')
   }, [dark])
 
-  // 一旦静默 SSO 检测到已登录，自动进入工作台
   useEffect(() => {
     if (isAuthed) setEntered(true)
   }, [isAuthed])
 
-  const loadMasters = () => {
+  const loadMasters = (preferredId?: string) => {
     repo.masters().then(ms => {
       setMasters(ms)
-      if (ms.length && !ms.some((m: any) => m.id === masterId)) {
+      if (preferredId && ms.some((m: any) => m.id === preferredId)) {
+        setMasterId(preferredId)
+      } else if (ms.length && !ms.some((m: any) => m.id === masterId)) {
         setMasterId(ms[0].id)
       }
     }).catch(e => setErr(String(e?.message || e)))
@@ -70,7 +75,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, isAuthed, syncTick])
 
-  // 全新访客落地页（无草稿、无深链、未登录）— 点击直接进工作台，绝不拦登录墙
   if (location.pathname === '/' && !entered && !isAuthed && !initTpl && !initRid) {
     return <Landing onEnter={() => setEntered(true)} onLogin={() => login()} />
   }
@@ -102,7 +106,9 @@ export default function App() {
   const localSum = hasLocalToSync ? localStore.summary() : null
 
   const runSyncAll = async () => {
-    setSyncing(true); setErr(''); setSyncMsg('')
+    setSyncing(true)
+    setErr('')
+    setSyncMsg('')
     try {
       const res = await syncAllLocalToCloud()
       const parts = [
@@ -111,7 +117,9 @@ export default function App() {
         res.syncedProgress ? `${res.syncedProgress} 条投递` : '',
       ].filter(Boolean)
       const tail = res.quotaReached ? `（剩余 ${res.skippedResumes} 份超出免费云端额度，已继续保留在本地草稿中）` : ''
-      setSyncMsg(`同步完成：已上传 ${parts.join('、') || '本地收藏'}${tail}`)
+      const msg = `同步完成：已上传 ${parts.join('、') || '本地收藏'}${tail}`
+      setSyncMsg(msg)
+      toast(msg, 'success')
       setSyncTick(t => t + 1)
       await refreshMe()
     } catch (e: any) {
@@ -120,14 +128,60 @@ export default function App() {
     setSyncing(false)
   }
 
+  const handleHeaderImport = async (f: File) => {
+    const lower = f.name.toLowerCase()
+    setImporting(true)
+    try {
+      if (lower.endsWith('.md') || lower.endsWith('.txt')) {
+        const parsed = parseMarkdownToMasterItems(await f.text())
+        if (!parsed.length) {
+          toast('未从文件中识别到正文内容', 'error')
+          setImporting(false)
+          return
+        }
+        const m = await repo.createMaster(f.name.replace(/\.[^.]+$/, '') || 'Markdown 导入母库')
+        for (const p of parsed) {
+          const it = await repo.createItem(m.id, { section: p.section, title: p.title })
+          await repo.createVariant(it.id, { label: '导入默认', contentMd: p.contentMd })
+        }
+        loadMasters(m.id)
+        setPage('master')
+        setErr('')
+        toast(`已免登录导入 ${parsed.length} 条经历到「${m.name}」`, 'success')
+      } else {
+        if (!isAuthed) {
+          setLoginPrompt({
+            open: true,
+            reason: '导入 PDF/DOCX 简历并由 AI 结构化建库需先登录 Zalize 账号；.md / .txt 文件可直接免登录导入。',
+          })
+          setImporting(false)
+          return
+        }
+        const buf = new Uint8Array(await f.arrayBuffer())
+        let bin = ''
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+        const m = await api.importMaster({ filename: f.name, data: btoa(bin) })
+        loadMasters(m.id)
+        setPage('master')
+        setErr('')
+        toast(`已导入并创建母库「${m.name}」`, 'success')
+      }
+    } catch (ex: any) {
+      setErr('导入失败：' + String(ex?.message || ex).slice(0, 120))
+    }
+    setImporting(false)
+  }
+
   return (
     <div className="min-h-screen" style={{ background: 'var(--cv-bg)' }}>
       <header className="border-b border-[var(--cv-line)] bg-white px-3 sm:px-6 py-2.5 flex items-center gap-1 sm:gap-2 flex-wrap sticky top-0 z-30">
         <button className="font-bold text-base mr-2 cursor-pointer" onClick={() => setPage('templates')}>cvkit</button>
         <button className={`cv-nav ${page === 'templates' ? 'cv-nav-on' : ''}`} onClick={() => setPage('templates')}>模板中心</button>
         <button className={`cv-nav ${page === 'resumes' ? 'cv-nav-on' : ''}`} onClick={() => setPage('resumes')}>我的简历</button>
+        <button className={`cv-nav ${page === 'master' ? 'cv-nav-on' : ''}`} onClick={() => setPage('master')}>母库</button>
         <button className={`cv-nav ${page === 'progress' ? 'cv-nav-on' : ''}`} onClick={() => setPage('progress')}>投递</button>
         <button className={`cv-nav ${page === 'community' ? 'cv-nav-on' : ''}`} onClick={() => setPage('community')}>社区</button>
+        <a href="/gallery" className="cv-nav">简历广场 ↗</a>
         <button className={`cv-nav ${page === 'account' ? 'cv-nav-on' : ''}`} onClick={() => setPage('account')}>账号与会员</button>
         {me?.canReadAdmin && (
           <button className={`cv-nav ${page === 'admin' ? 'cv-nav-on' : ''}`} onClick={() => setPage('admin')}>后台</button>
@@ -144,16 +198,6 @@ export default function App() {
           ))}
         </select>
         <button
-          className="cv-btn cv-btn-ghost"
-          onClick={async () => {
-            const m = await repo.createMaster('大简历 ' + (masters.length + 1))
-            setMasters([...masters, m])
-            setMasterId(m.id)
-          }}
-        >
-          + 新建大简历
-        </button>
-        <button
           className="cv-btn cv-btn-primary"
           onClick={() => {
             if (!isAuthed) {
@@ -165,36 +209,15 @@ export default function App() {
         >
           AI 建库
         </button>
-        <label
-          className="cv-btn cv-btn-ghost cursor-pointer"
-          onClick={e => {
-            if (!isAuthed) {
-              e.preventDefault()
-              setLoginPrompt({ open: true, reason: '导入 PDF/DOCX 简历并由 AI 结构化建库需先登录 Zalize 账号。' })
-            }
-          }}
-        >
+        <label className="cv-btn cv-btn-ghost cursor-pointer" title="支持免登录导入 .md/.txt，或登录后 AI 解析 PDF/DOCX">
           {importing ? '导入中…' : '导入简历建库'}
           <input
             type="file"
-            accept=".pdf,.docx,.txt,.md"
+            accept=".md,.txt,.pdf,.docx"
             className="hidden"
             onChange={async e => {
               const f = e.target.files?.[0]
-              if (!f) return
-              setImporting(true)
-              try {
-                const buf = new Uint8Array(await f.arrayBuffer())
-                let bin = ''
-                for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
-                const m = await api.importMaster({ filename: f.name, data: btoa(bin) })
-                setSyncTick(t => t + 1)
-                setMasterId(m.id)
-                setErr('')
-              } catch (ex: any) {
-                setErr('导入失败：' + String(ex?.message || ex).slice(0, 120))
-              }
-              setImporting(false)
+              if (f) await handleHeaderImport(f)
               e.target.value = ''
             }}
           />
@@ -244,10 +267,15 @@ export default function App() {
           </button>
           <button
             className="text-neutral-500 hover:text-red-500 underline cursor-pointer"
-            onClick={() => {
-              if (!confirm('确认丢弃全部未同步的本地草稿？')) return
+            onClick={async () => {
+              const ok = await confirm('确认丢弃全部未同步的本地草稿？丢弃后无法找回。', {
+                title: '丢弃本地草稿',
+                danger: true,
+              })
+              if (!ok) return
               localStore.clearAll()
               setSyncTick(t => t + 1)
+              toast('已清空未同步的本地草稿')
             }}
           >
             丢弃本地草稿
@@ -258,13 +286,13 @@ export default function App() {
       {syncMsg && (
         <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs text-emerald-800 flex items-center justify-center gap-3">
           <span>{syncMsg}</span>
-          <button className="underline" onClick={() => setSyncMsg('')}>关闭</button>
+          <button className="underline cursor-pointer" onClick={() => setSyncMsg('')}>关闭</button>
         </div>
       )}
       {err && (
         <div className="bg-red-50 border-b border-red-200 px-4 py-2 text-xs text-red-700 flex items-center justify-center gap-3" role="alert">
           <span>{err}</span>
-          <button className="underline" onClick={() => setErr('')}>关闭</button>
+          <button className="underline cursor-pointer" onClick={() => setErr('')}>关闭</button>
         </div>
       )}
 
@@ -278,8 +306,21 @@ export default function App() {
             onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
             onSynced={() => { setSyncTick(t => t + 1); refreshMe() }}
           />
+        ) : page === 'master' ? (
+          <Suspense fallback={L}>
+            <MasterManagerPage
+              masterId={masterId}
+              masters={masters}
+              onSelectMaster={setMasterId}
+              onMastersChanged={pref => loadMasters(pref)}
+              onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+              onGoTemplates={() => setPage('templates')}
+            />
+          </Suspense>
         ) : page === 'account' ? (
-          <Suspense fallback={L}><AccountPage /></Suspense>
+          <Suspense fallback={L}>
+            <AccountPage onLocalChanged={() => setSyncTick(t => t + 1)} />
+          </Suspense>
         ) : page === 'admin' ? (
           <Suspense fallback={L}><AdminPage /></Suspense>
         ) : page === 'community' ? (
@@ -287,12 +328,17 @@ export default function App() {
             <CommunityPage onRequireLogin={reason => setLoginPrompt({ open: true, reason })} />
           </Suspense>
         ) : page === 'progress' ? (
-          <Suspense fallback={L}><ProgressPage key={syncTick} /></Suspense>
+          <Suspense fallback={L}>
+            <ProgressPage
+              key={syncTick}
+              onOpenResume={id => { setTemplateId(''); setResumeId(id); setPage('editor') }}
+            />
+          </Suspense>
         ) : (
           <Suspense fallback={L}>
             <BuilderChat
               masterId={masterId}
-              onDone={() => { setSyncTick(t => t + 1); setPage('templates') }}
+              onDone={() => { setSyncTick(t => t + 1); setPage('master') }}
               onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
             />
           </Suspense>

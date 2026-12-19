@@ -1,22 +1,28 @@
-// 社区：帖子列表/详情/评论/点赞 + 面经浏览/投递（读公开，互动引导 Z Account 登录）
+// 社区：帖子列表/详情/评论/点赞 + 按 Tab 懒拉取面经浏览/投递（读公开，互动引导 Z Account 登录）
 import { useEffect, useState } from 'react'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useFeedback } from '../../components/Feedback'
 
 export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (reason: string) => void }) {
   const { isAuthed } = useAuth()
-  const [tab, setTab] = useState('posts')
+  const { toast } = useFeedback()
+  const [tab, setTab] = useState<'posts' | 'mj' | 'submit'>('posts')
   const [posts, setPosts] = useState<any[]>([])
   const [cur, setCur] = useState<any>(null)
-  const [mj, setMj] = useState<any[]>([])
+  const [mj, setMj] = useState<any[] | null>(null)
   const [cmt, setCmt] = useState('')
   const [form, setForm] = useState<any>({ anonymous: true })
 
-  const loadPosts = () => api.posts().then(setPosts).catch(() => {})
   useEffect(() => {
-    loadPosts()
-    api.mianjing().then(setMj).catch(() => {})
+    api.posts().then(setPosts).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (tab === 'mj' && mj === null) {
+      api.mianjing().then(setMj).catch(() => setMj([]))
+    }
+  }, [tab, mj])
 
   const open = (id: string) => api.post(id).then(setCur)
   const like = async () => {
@@ -29,6 +35,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
     if (!cmt.trim()) return
     await api.commentPost(cur.id, cmt)
     setCmt('')
+    toast('评论已发布', 'success')
     open(cur.id)
   }
 
@@ -60,7 +67,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <div className="flex gap-2 mb-4 text-sm">
-        {[['posts', '社区帖子'], ['mj', '面经'], ['submit', '投递面经']].map(([k, l]) => (
+        {([['posts', '社区帖子'], ['mj', '面经'], ['submit', '投递面经']] as const).map(([k, l]) => (
           <button key={k} className={`cv-nav ${tab === k ? 'cv-nav-on' : ''}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -81,7 +88,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
             <tr className="bg-neutral-50"><th className="p-2 text-left">标题</th><th>公司</th><th>批次</th><th>轮次</th><th>结果</th></tr>
           </thead>
           <tbody>
-            {mj.map(m => (
+            {(mj ?? []).map(m => (
               <tr key={m.id} className="border-t">
                 <td className="p-2">{m.title}</td>
                 <td className="text-center">{m.company_name}</td>
@@ -90,16 +97,17 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
                 <td className="text-center">{m.result}</td>
               </tr>
             ))}
-            {!mj.length && <tr><td colSpan={5} className="p-4 text-center text-neutral-400">暂无面经投稿</td></tr>}
+            {mj !== null && !mj.length && <tr><td colSpan={5} className="p-4 text-center text-neutral-400">暂无面经投稿</td></tr>}
+            {mj === null && <tr><td colSpan={5} className="p-4 text-center text-neutral-400">加载中…</td></tr>}
           </tbody>
         </table>
       )}
       {tab === 'submit' && (
         <div className="space-y-2 max-w-md text-sm">
           {[['title', '标题'], ['company_name', '公司'], ['grade', '年级'], ['batch', '批次(如 2026秋招)'], ['round', '轮次'], ['result', '结果'], ['school', '学校'], ['major', '专业']].map(([k, l]) => (
-            <input key={k} className="cv-input w-full" placeholder={l} onChange={e => setForm({ ...form, [k]: e.target.value })} />
+            <input key={k} className="cv-input w-full" placeholder={l} value={form[k] || ''} onChange={e => setForm({ ...form, [k]: e.target.value })} />
           ))}
-          <textarea className="cv-input w-full h-32" placeholder="面经内容…" onChange={e => setForm({ ...form, content: e.target.value })} />
+          <textarea className="cv-input w-full h-32" placeholder="面经内容…" value={form.content || ''} onChange={e => setForm({ ...form, content: e.target.value })} />
           <label className="text-xs block">
             <input type="checkbox" checked={form.anonymous} onChange={e => setForm({ ...form, anonymous: e.target.checked })} /> 匿名
           </label>
@@ -108,8 +116,9 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
             onClick={async () => {
               if (!isAuthed) { onRequireLogin?.('投递面经需先登录 Zalize 账号。'); return }
               await api.submitMianjing(form)
-              alert('投递成功')
-              api.mianjing().then(setMj)
+              setForm({ anonymous: true })
+              toast('面经投递成功', 'success')
+              api.mianjing().then(setMj).catch(() => {})
               setTab('mj')
             }}
           >

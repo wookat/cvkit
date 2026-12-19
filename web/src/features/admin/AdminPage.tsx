@@ -1,21 +1,30 @@
-// Admin 后台：基于 Z Account Staff RBAC（viewer/operator 只读，admin/super_admin 可写 AI 额度）
+// Admin 后台：按 Tab 懒拉取数据 + 基于 Z Account Staff RBAC（viewer/operator 只读，admin/super_admin 可写 AI 额度）
 import { useEffect, useState } from 'react'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useFeedback } from '../../components/Feedback'
 
 export default function AdminPage() {
   const { me } = useAuth()
+  const { toast } = useFeedback()
   const [tab, setTab] = useState<'stats' | 'users' | 'events'>('stats')
   const [stats, setStats] = useState<any>(null)
-  const [users, setUsers] = useState<any[]>([])
-  const [events, setEvents] = useState<any[]>([])
+  const [users, setUsers] = useState<any[] | null>(null)
+  const [events, setEvents] = useState<any[] | null>(null)
   const [denied, setDenied] = useState(false)
 
   useEffect(() => {
     api.adminStats().then(setStats).catch(() => setDenied(true))
-    api.adminUsers().then(setUsers).catch(() => {})
-    api.adminEvents().then(setEvents).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (denied) return
+    if (tab === 'users' && users === null) {
+      api.adminUsers().then(setUsers).catch(() => setUsers([]))
+    } else if (tab === 'events' && events === null) {
+      api.adminEvents().then(setEvents).catch(() => setEvents([]))
+    }
+  }, [tab, denied, users, events])
 
   if (denied || !me?.canReadAdmin) {
     return <div className="p-8 text-neutral-400 text-sm">当前 Zalize 账号无后台访问权限（需具备 Z Account Staff RBAC 角色）。</div>
@@ -27,6 +36,7 @@ export default function AdminPage() {
     if (!canWrite) return
     await api.adminUpdateUser(u.userId, { aiCredits: Math.max(0, Number(u.aiCredits || 0) + delta) })
     setUsers(await api.adminUsers())
+    toast(`已为 ${u.email || u.userId} 增加 ${delta} 次 AI 额度`, 'success')
   }
 
   return (
@@ -78,7 +88,7 @@ export default function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map(u => (
+              {(users ?? []).map(u => (
                 <tr key={u.userId} className="border-t">
                   <td className="p-2">{u.email || u.name || '-'}</td>
                   <td className="p-2 font-mono text-[11px] cv-sub">{u.userId}</td>
@@ -91,6 +101,7 @@ export default function AdminPage() {
                   )}
                 </tr>
               ))}
+              {users === null && <tr><td colSpan={5} className="p-4 text-center text-neutral-400">加载中…</td></tr>}
             </tbody>
           </table>
         </div>
@@ -108,7 +119,7 @@ export default function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              {events.map((e, i) => (
+              {(events ?? []).map((e, i) => (
                 <tr key={i} className="border-t">
                   <td className="p-2">{e.kind}</td>
                   <td className="p-2 max-w-xs truncate">{e.detail}</td>
@@ -116,6 +127,7 @@ export default function AdminPage() {
                   <td className="p-2 text-center">{new Date(e.created_at).toLocaleString()}</td>
                 </tr>
               ))}
+              {events === null && <tr><td colSpan={4} className="p-4 text-center text-neutral-400">加载中…</td></tr>}
             </tbody>
           </table>
         </div>
