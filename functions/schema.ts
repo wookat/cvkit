@@ -1,4 +1,4 @@
-// Drizzle schema — v2 六表（对齐 migrations/0015_v2.sql）
+// Drizzle schema — cvkit 全量活跃表（对齐 migrations/0015~0023）
 import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
 
 export const masterResume = sqliteTable('master_resume', {
@@ -55,9 +55,121 @@ export const resumeExtra = sqliteTable('resume_extra', {
   valueMd: text('value_md').notNull().default(''),
 }, t => [primaryKey({ columns: [t.resumeId, t.fieldKey] })])
 
-// v1 users 表（只读引用，认证用）
-export const users = sqliteTable('users', {
-  username: text('username').primaryKey(),
-  passwordHash: text('password_hash'),
-  salt: text('salt'),
+export const resumeVersion = sqliteTable('resume_version', {
+  id: text('id').primaryKey(),
+  resumeId: text('resume_id').notNull(),
+  contentMd: text('content_md').notNull(),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const userState = sqliteTable('user_state', {
+  userId: text('user_id').primaryKey(),
+  email: text('email').notNull().default(''),
+  name: text('name').notNull().default(''),
+  aiCredits: integer('ai_credits').notNull().default(10),
+  cachedTier: text('cached_tier').notNull().default('free'),
+  cachedTierExpiresAt: integer('cached_tier_expires_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const mcpTokens = sqliteTable('mcp_tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  name: text('name').notNull(),
+  tokenPrefix: text('token_prefix').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  lastUsedAt: integer('last_used_at'),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const userCheckins = sqliteTable('user_checkins', {
+  userId: text('user_id').notNull(),
+  day: text('day').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.day] })])
+
+export const userFavorites = sqliteTable('user_favorites', {
+  userId: text('user_id').notNull(),
+  tplId: text('tpl_id').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.tplId] })])
+
+export const jobProgress = sqliteTable('job_progress', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  name: text('name').notNull().default(''),
+  post: text('post').notNull().default(''),
+  workLocation: text('work_location').notNull().default(''),
+  status: text('status').notNull().default('已投递'),
+  channel: text('channel').notNull().default(''),
+  link: text('link').notNull().default(''),
+  mark: text('mark').notNull().default(''),
+  resumeId: text('resume_id'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const jobProgressEvents = sqliteTable('job_progress_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  progressId: text('progress_id').notNull(),
+  status: text('status').notNull(),
+  time: integer('time').notNull(),
+})
+
+export const posts = sqliteTable('posts', {
+  id: text('_id').primaryKey(),
+  title: text('title').notNull(),
+  cover: text('cover').default(''),
+  category: text('category').default(''),
+  tags: text('tags').default(''),
+  summary: text('summary').default(''),
+  contentMd: text('content_md').default(''),
+  author: text('author').default(''),
+  status: text('status').default('published'),
+  deleted: integer('deleted').notNull().default(0),
+  viewCount: integer('view_count').notNull().default(0),
+  publishTime: integer('publish_time').default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const postComments = sqliteTable('post_comments', {
+  id: text('id').primaryKey(),
+  postId: text('post_id').notNull(),
+  userId: text('user_id').notNull(),
+  authorName: text('author_name').notNull().default(''),
+  content: text('content').notNull(),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const postReactions = sqliteTable('post_reactions', {
+  userId: text('user_id').notNull(),
+  postId: text('post_id').notNull(),
+  kind: text('kind').notNull().default('like'),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.postId, t.kind] })])
+
+export const mianjingEntries = sqliteTable('mianjing_entries', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  companyName: text('company_name').notNull().default(''),
+  grade: text('grade').notNull().default(''),
+  batch: text('batch').notNull().default(''),
+  round: text('round').notNull().default(''),
+  result: text('result').notNull().default(''),
+  school: text('school').notNull().default(''),
+  major: text('major').notNull().default(''),
+  anonymous: integer('anonymous').notNull().default(1),
+  contentMd: text('content_md').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const opsEvents = sqliteTable('ops_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind').notNull(),
+  detail: text('detail').default(''),
+  username: text('username').default(''),
+  createdAt: integer('created_at').notNull(),
 })
