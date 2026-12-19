@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createLocalStore, isLocalId } from './localStore'
+
+function makeMemoryStorage() {
+  const map = new Map<string, string>()
+  return {
+    map,
+    quotaFail: false,
+    getItem(k: string) { return map.get(k) ?? null },
+    setItem(k: string, v: string) {
+      if (this.quotaFail) {
+        const err: any = new Error('QuotaExceededError')
+        err.name = 'QuotaExceededError'
+        throw err
+      }
+      map.set(k, v)
+    },
+    removeItem(k: string) { map.delete(k) },
+  }
+}
+
+describe('web/src/core/localStore', () => {
+  let mem: ReturnType<typeof makeMemoryStorage>
+  let store: ReturnType<typeof createLocalStore>
+
+  beforeEach(() => {
+    mem = makeMemoryStorage()
+    store = createLocalStore(mem)
+  })
+
+  it('initializes with a default local_m_* master and hasSyncableData() = false', () => {
+    const masters = store.masters()
+    expect(masters).toHaveLength(1)
+    expect(isLocalId(masters[0].id)).toBe(true)
+    expect(masters[0].id.startsWith('local_m_')).toBe(true)
+    expect(store.hasSyncableData()).toBe(false)
+  })
+
+  it('creates local_r_* resumes, caps version history at 20, and restores snapshots', () => {
+    const m = store.masters()[0]
+    const r = store.createResume({ masterId: m.id, templateId: '22', title: '前端简历', targetPages: 1 })
+    expect(r.id.startsWith('local_r_')).toBe(true)
+    expect(store.hasSyncableData()).toBe(true)
+
+    store.updateResume(r.id, { contentMd: '## v0' })
+    for (let i = 1; i <= 24; i++) {
+      store.updateResume(r.id, { contentMd: `## v${i}` })
+    }
+    const versions = store.resumeVersions(r.id)
+    expect(versions).toHaveLength(20)
+    expect(versions[0].preview).toContain('## v23')
+
+    const restored = store.restoreVersion(r.id, versions[0].id)
+    expect(restored.contentMd).toBe('## v23')
+    expect(store.resume(r.id)?.contentMd).toBe('## v23')
+  })
+
+  it('supports master item/variant CRUD, favorites, and progress with local_* IDs', () => {
+    const m = store.masters()[0]
+    const it = store.createItem(m.id, { section: 'project', title: '项目一' })
+    expect(it.id.startsWith('local_i_')).toBe(true)
+    const v = store.createVariant(it.id, { label: '前端版', contentMd: '- React' })
+    expect(v.id.startsWith('local_v_')).toBe(true)
+
+    store.updateItem(it.id, { title: '项目一改' })
+    store.updateVariant(v.id, { contentMd: '- React 19' })
+    expect(store.items(m.id)[0].title).toBe('项目一改')
+    expect(store.variants(it.id)[0].contentMd).toBe('- React 19')
+
+    store.setFavorite('22', true)
+    expect(store.favorites()).toEqual(['22'])
+
+    const p = store.addProgress({ name: '字节', post: '前端', status: '一面' })
+    expect(p.id.startsWith('local_p_')).toBe(true)
+    store.updateProgress(p.id, { status: 'Offer' })
+    expect(store.progressList()[0].status).toBe('Offer')
+  })
+
+  it('throws a friendly Chinese error on QuotaExceededError without corrupting saved state', () => {
+    const r = store.createResume({ templateId: '22', title: '草稿' })
+    const beforeRaw = mem.map.get('cvkit:guest:v1')
+    mem.quotaFail = true
+    expect(() => store.updateResume(r.id, { contentMd: 'big' })).toThrow(/本地存储空间已满/)
+    expect(mem.map.get('cvkit:guest:v1')).toBe(beforeRaw)
+  })
+})
