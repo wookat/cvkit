@@ -1,4 +1,5 @@
 // cvkit-render — 无状态云原生渲染与排版测量 Worker（仅通过 Service Binding 被 cvkit Pages 调用）
+// 安全沙箱：禁用页面 JS 执行，仅放行 data:/about: 与主站同源静态样式/字体资产。
 import puppeteer from '@cloudflare/puppeteer'
 
 export interface Env {
@@ -14,6 +15,7 @@ interface RenderBody {
   targetPages?: number | null
   width?: number
   fullPage?: boolean
+  allowedOrigin?: string
 }
 
 function logJson(level: 'info' | 'error', event: string, extra: Record<string, unknown> = {}) {
@@ -26,6 +28,36 @@ function jsonResp(data: unknown, status = 200) {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8' },
   })
+}
+
+function inferAllowedOrigin(body: RenderBody): string | null {
+  const raw = body.allowedOrigin || body.html.match(/<base\s+href="(https?:\/\/[^"]+)"/i)?.[1]
+  if (!raw) return null
+  try {
+    return new URL(raw).origin
+  } catch {
+    return null
+  }
+}
+
+function isAllowedAssetUrl(reqUrl: string, allowedOrigin: string | null): boolean {
+  if (reqUrl.startsWith('data:') || reqUrl.startsWith('about:') || reqUrl.startsWith('blob:')) {
+    return true
+  }
+  if (!allowedOrigin) return false
+  try {
+    const u = new URL(reqUrl)
+    if (u.origin !== allowedOrigin) return false
+    return (
+      u.pathname === '/common.css' ||
+      u.pathname.startsWith('/css/') ||
+      u.pathname.startsWith('/fonts/') ||
+      u.pathname.startsWith('/images/') ||
+      u.pathname.startsWith('/codecv-assets/')
+    )
+  } catch {
+    return false
+  }
 }
 
 async function measureDom(page: any, targetPages?: number | null) {
@@ -81,12 +113,24 @@ export default {
     }
 
     const width = Math.min(1600, Math.max(320, Number(body.width) || A4_WIDTH_PX))
+    const allowedOrigin = inferAllowedOrigin(body)
     const t0 = Date.now()
     let browser: any = null
 
     try {
       browser = await puppeteer.launch(env.BROWSER)
       const page = await browser.newPage()
+      await page.setJavaScriptEnabled(false)
+      await page.setRequestInterception(true)
+      page.on('request', (intercepted: any) => {
+        const reqUrl = String(intercepted.url() || '')
+        if (isAllowedAssetUrl(reqUrl, allowedOrigin)) {
+          intercepted.continue()
+        } else {
+          intercepted.abort('blockedbyclient')
+        }
+      })
+
       await page.setViewport({ width, height: A4_HEIGHT_PX, deviceScaleFactor: 2 })
       await page.setContent(body.html, { waitUntil: 'networkidle0', timeout: 20000 })
       await page.evaluate(() => document.fonts?.ready)
@@ -129,7 +173,7 @@ export default {
         overflowPx: metrics.overflowPx,
       })
 
-      return new Response(outBytes, {
+      return new Response(outBytes.slice().buffer, {
         status: 200,
         headers: {
           'content-type': contentType,

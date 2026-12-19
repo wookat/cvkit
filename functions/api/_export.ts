@@ -1,8 +1,14 @@
-// POST /api/export — 云原生渲染服务适配器（经 Cloudflare Service Binding 调用 cvkit-render Worker）
-// 使用 <base href> + <link> 直接交由无头 Chromium 加载字体与皮肤 CSS（避免在 Worker 内正则内嵌 7MB+ base64 导致 502）。
+// POST /api/export — 云原生安全渲染适配器（服务端生成 HTML + Service Binding 调用 cvkit-render）
+import { z } from 'zod'
+import { skinHref } from '../../shared/compose'
+import type { PaperOptions } from '../../web/src/features/resume/renderContract'
+import { resolveEffectiveEntitlements, resolvePrincipal, type AuthEnv } from '../_auth'
+import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
+import { isPaidTier } from '../_quota'
 
-interface RenderEnv {
+interface RenderEnv extends AuthEnv {
   RENDERER?: Fetcher
+  ASSETS?: { fetch: (r: Request) => Promise<Response> }
 }
 
 export interface RenderMetrics {
@@ -19,15 +25,23 @@ export interface RenderOutput {
   metrics: RenderMetrics
 }
 
+const ExportBodySchema = z.object({
+  md: z.string().max(120_000),
+  templateId: z.string().min(1).max(64),
+  opts: z.unknown().optional(),
+  photo: z.string().optional(),
+  name: z.string().max(120).optional(),
+  type: z.enum(['pdf', 'png']).default('pdf'),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
+
 function buildRenderHtml(
-  c: any,
-  contentHtml: string,
+  origin: string,
+  paperHtml: string,
   style: string,
   brand: boolean,
-  fullPaper: boolean,
 ): string {
-  const origin = new URL(c.req.url).origin
-  const safeSkin = style && style.startsWith('/') ? style : ''
+  const safeSkin = /^\/css\/style_[A-Za-z0-9_-]+\.css$/.test(style) ? style : ''
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${origin}/"><title>resume</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
 <link rel="stylesheet" href="/fonts/resume-fonts.css">
@@ -36,18 +50,17 @@ function buildRenderHtml(
 ${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
 <style>@page{size:A4;margin:0}body{margin:0;padding:0;font-size:16px}.markdown-transform-html{width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
 </head><body>
-${fullPaper ? contentHtml : `<div class="markdown-transform-html jufe">${contentHtml || ''}</div>`}
-${brand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px">由 cvkit 制作 · codecv.zalize.com</div>` : ''}
+${paperHtml}
+${brand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">由 cvkit 制作 · codecv.zalize.com</div>` : ''}
 </body></html>`
 }
 
 export async function renderWithMetrics(
   c: any,
-  contentHtml: string,
+  paperHtml: string,
   style: string,
   type: 'pdf' | 'png',
   brand = false,
-  fullPaper = false,
   targetPages?: number | null,
 ): Promise<RenderOutput | null> {
   const env = c.env as RenderEnv
@@ -56,11 +69,12 @@ export async function renderWithMetrics(
     return null
   }
   try {
-    const html = buildRenderHtml(c, contentHtml, style, brand, fullPaper)
+    const origin = new URL(c.req.url).origin
+    const html = buildRenderHtml(origin, paperHtml, style, brand)
     const r = await env.RENDERER.fetch('https://cvkit-render/render', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ html, type, targetPages: targetPages ?? null, fullPage: true }),
+      body: JSON.stringify({ html, type, targetPages: targetPages ?? null, fullPage: true, allowedOrigin: origin }),
     })
     if (!r.ok) {
       ;(c as any).__render_err = `status ${r.status} ${(await r.text()).slice(0, 200)}`
@@ -84,12 +98,32 @@ export async function renderWithMetrics(
   }
 }
 
-export async function measurePaper(
+export async function renderResume(
   c: any,
-  contentHtml: string,
-  style: string,
-  targetPages?: number | null,
-  fullPaper = true,
+  input: {
+    md: string
+    templateId: string
+    opts?: PaperOptions
+    photo?: string
+    type: 'pdf' | 'png'
+    brand: boolean
+    targetPages?: number | null
+  },
+): Promise<RenderOutput | null> {
+  const seed = await templateSeed(c.env, c.req.url, input.templateId)
+  const paperHtml = renderPaper(input.md || '', seed, sanitizePaperOptions(input.opts), sanitizePhotoDataUrl(input.photo))
+  return renderWithMetrics(c, paperHtml, skinHref(input.templateId), input.type, input.brand, input.targetPages)
+}
+
+export async function measureResume(
+  c: any,
+  input: {
+    md: string
+    templateId: string
+    opts?: PaperOptions
+    photo?: string
+    targetPages?: number | null
+  },
 ): Promise<RenderMetrics | null> {
   const env = c.env as RenderEnv
   if (!env.RENDERER) {
@@ -97,11 +131,14 @@ export async function measurePaper(
     return null
   }
   try {
-    const html = buildRenderHtml(c, contentHtml, style, false, fullPaper)
+    const origin = new URL(c.req.url).origin
+    const seed = await templateSeed(c.env, c.req.url, input.templateId)
+    const paperHtml = renderPaper(input.md || '', seed, sanitizePaperOptions(input.opts), sanitizePhotoDataUrl(input.photo))
+    const html = buildRenderHtml(origin, paperHtml, skinHref(input.templateId), false)
     const r = await env.RENDERER.fetch('https://cvkit-render/measure', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ html, targetPages: targetPages ?? null }),
+      body: JSON.stringify({ html, targetPages: input.targetPages ?? null, allowedOrigin: origin }),
     })
     if (!r.ok) {
       ;(c as any).__render_err = `status ${r.status} ${(await r.text()).slice(0, 200)}`
@@ -114,51 +151,66 @@ export async function measurePaper(
   }
 }
 
-export async function renderSelfContained(
-  c: any,
-  contentHtml: string,
-  style: string,
-  type: 'pdf' | 'png' | 'docx',
-  brand = false,
-  fullPaper = false,
-  targetPages?: number | null,
-): Promise<Uint8Array | null> {
-  if (type === 'docx') {
-    ;(c as any).__render_err = 'docx_not_implemented'
-    return null
-  }
-  const out = await renderWithMetrics(c, contentHtml, style, type, brand, fullPaper, targetPages)
-  return out ? out.bytes : null
-}
-
 export default function exportRoute() {
   return async (c: any) => {
-    const { content, style, name, type, fullPaper, targetPages } = await c.req.json()
-    const k = `rl:exp:${c.get('userId') || c.req.header('cf-connecting-ip') || 'anon'}`
-    const n = Number((await c.env.UPSTASH_KV.get(k)) || 0) + 1
-    await c.env.UPSTASH_KV.put(k, String(n), { expirationTtl: 60 })
-    if (n > 10) return c.json({ error: '操作太频繁，请稍后再试', code: 'rate' }, 429)
+    let rawBody: unknown
+    try {
+      rawBody = await c.req.json()
+    } catch {
+      return c.json({ error: '无效的 JSON 请求体', code: 'bad_json' }, 400)
+    }
 
-    if (type === 'docx') {
-      return c.json({ error: '服务端 DOCX 转换暂未启用，请先导出 PDF 或 PNG', code: 'docx_unsupported' }, 501)
+    const parsed = ExportBodySchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return c.json({ error: '导出参数无效（仅支持 PDF 或 PNG）', code: 'invalid_params' }, 400)
+    }
+    const body = parsed.data
+
+    const principal = await resolvePrincipal(c.req.raw, c.env)
+    const ip = c.req.header('cf-connecting-ip') || 'anon'
+    const limit = principal ? 10 : 3
+    const rlKey = principal ? `rl:exp:u:${principal.userId}` : `rl:exp:guest:${ip}`
+    const n = Number((await c.env.UPSTASH_KV.get(rlKey)) || 0) + 1
+    await c.env.UPSTASH_KV.put(rlKey, String(n), { expirationTtl: 60 })
+    if (n > limit) {
+      return c.json(
+        {
+          error: principal ? '操作太频繁，请稍后再试' : '访客导出太频繁（每分钟限 3 次），登录 Zalize 账号可享更高额度',
+          code: 'rate',
+        },
+        429,
+      )
     }
 
     let brand = true
-    try {
-      const u: any = await c.env.DB.prepare('SELECT vip_expire FROM users WHERE username=?').bind(c.get('userId')).first()
-      if (u && Number(u.vip_expire || 0) > Date.now()) brand = false
-    } catch {}
+    if (principal) {
+      const ent = await resolveEffectiveEntitlements(c.env, principal)
+      brand = !isPaidTier(ent.tier)
+    }
 
-    const kind = type === 'png' ? 'png' : 'pdf'
-    const out = await renderWithMetrics(c, content || '', style || '', kind, brand, fullPaper === true, targetPages)
+    let out: RenderOutput | null = null
+    try {
+      out = await renderResume(c, {
+        md: body.md,
+        templateId: body.templateId,
+        opts: sanitizePaperOptions(body.opts),
+        photo: sanitizePhotoDataUrl(body.photo),
+        type: body.type,
+        brand,
+        targetPages: body.targetPages ?? null,
+      })
+    } catch (e: any) {
+      return c.json({ error: String(e?.message || '模板不可用'), code: 'template_error' }, 400)
+    }
+
     if (!out) {
       return c.json({ error: '渲染服务暂不可用', code: 'render_failed', detail: (c as any).__render_err }, 502)
     }
 
     return new Response(out.bytes.buffer as ArrayBuffer, {
       headers: {
-        'content-type': kind === 'png' ? 'image/png' : 'application/pdf',
-        'content-disposition': `attachment; filename="${encodeURIComponent(name || 'resume')}.${kind}"`,
+        'content-type': body.type === 'png' ? 'image/png' : 'application/pdf',
+        'content-disposition': `attachment; filename="${encodeURIComponent(body.name || 'resume')}.${body.type}"`,
         'x-page-count': String(out.metrics.pageCount),
         'x-content-height': String(out.metrics.contentHeightPx),
         'x-overflow-px': String(out.metrics.overflowPx),

@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest'
+import { Hono } from 'hono'
+import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl } from '../_paper'
+import exportRoute from './_export'
+import { toBase64Url } from '../../shared/zalize-auth/pkce'
+
+async function makeKey(kid: string) {
+  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  const pub = (await crypto.subtle.exportKey('jwk', pair.publicKey)) as JsonWebKey & { kid?: string; alg?: string }
+  pub.kid = kid
+  pub.alg = 'EdDSA'
+  return { privateKey: pair.privateKey, pub }
+}
+
+async function signJwt(privateKey: CryptoKey, kid: string, payload: Record<string, unknown>) {
+  const enc = new TextEncoder()
+  const h = toBase64Url(enc.encode(JSON.stringify({ alg: 'EdDSA', typ: 'JWT', kid })))
+  const p = toBase64Url(enc.encode(JSON.stringify(payload)))
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, enc.encode(`${h}.${p}`)))
+  return `${h}.${p}.${toBase64Url(sig)}`
+}
+
+function makeKv() {
+  const map = new Map<string, string>()
+  return {
+    get: async (k: string) => map.get(k) ?? null,
+    put: async (k: string, v: string) => { map.set(k, v) },
+    delete: async (k: string) => { map.delete(k) },
+  } as any
+}
+
+describe('functions/api/_export security & server-side rendering', () => {
+  it('sanitizes photo data URLs and paper options strictly', () => {
+    expect(sanitizePhotoDataUrl('data:image/jpeg;base64,AAAA')).toBe('data:image/jpeg;base64,AAAA')
+    expect(sanitizePhotoDataUrl('https://evil.example/ssrf.png')).toBe('')
+    expect(sanitizePhotoDataUrl('javascript:alert(1)')).toBe('')
+    expect(sanitizePhotoDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe('')
+    expect(sanitizePhotoDataUrl('data:image/png;base64,' + 'A'.repeat(600_000))).toBe('')
+
+    expect(sanitizePaperOptions({
+      color: '#2f6bfe',
+      fontSize: 13.5,
+      lineHeight: 1.5,
+      fontFamily: "'Noto Sans SC', sans-serif",
+    })).toEqual({
+      color: '#2f6bfe',
+      fontSize: 13.5,
+      lineHeight: 1.5,
+      fontFamily: "'Noto Sans SC', sans-serif",
+    })
+
+    const evil = sanitizePaperOptions({
+      color: 'red; } body { display: none',
+      fontSize: 999,
+      lineHeight: 0.1,
+      fontFamily: 'Arial; background:url(https://evil.com)',
+    })
+    expect(evil.color).toBeUndefined()
+    expect(evil.fontSize).toBeUndefined()
+    expect(evil.lineHeight).toBeUndefined()
+    expect(evil.fontFamily).toBeUndefined()
+  })
+
+  it('escapes raw HTML/script tags in markdown during server-side paper render', () => {
+    const html = renderPaper('<script>alert(1)</script>\n## 教育背景\n- 清华大学', {})
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).toContain('class="markdown-transform-html jufe"')
+    expect(html).toContain('class="resume-module"')
+  })
+
+  it('allows rate-limited guest exports with forced watermark, and watermark-free Pro exports', async () => {
+    const key = await makeKey('k-exp')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const proJwt = await signJwt(key.privateKey, 'k-exp', {
+      sub: 'u_pro', email: 'pro@zalize.com', name: 'Pro', email_verified: true,
+      role: 'user', permissions: [], tier: 'pro', plan: 'cvkit_pro',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 10, exp: nowSec + 600,
+    })
+
+    const capturedHtml: string[] = []
+    const kv = makeKv()
+    const env: any = {
+      UPSTASH_KV: kv,
+      DB: {
+        prepare: () => ({
+          bind: () => ({ first: async () => null, run: async () => ({ meta: { changes: 1 } }) }),
+        }),
+      },
+      ASSETS: {
+        fetch: async () => new Response(JSON.stringify({ slug: 'cv-22', primaryColor: '#000', primaryBgColor: '#333', font: 'Noto Sans SC', lineHeight: 25 }), { status: 200 }),
+      },
+      ZACCOUNT: {
+        fetch: async (input: RequestInfo | URL) => {
+          const u = new URL(typeof input === 'string' ? input : input.toString())
+          if (u.pathname === '/api/auth/jwks') return new Response(JSON.stringify({ keys: [key.pub] }))
+          if (u.pathname === '/api/entitlements') {
+            return new Response(JSON.stringify({ userId: 'u_pro', appSlug: 'cvkit', tier: 'pro', isPro: true, primaryPlan: 'cvkit_pro', expiresAt: null, isLifetime: true, features: {}, activeEntitlements: [] }))
+          }
+          return new Response('404', { status: 404 })
+        },
+      },
+      RENDERER: {
+        fetch: async (_url: string, init: RequestInit) => {
+          const body = JSON.parse(String(init.body))
+          capturedHtml.push(body.html)
+          return new Response(new Uint8Array([37, 80, 68, 70]), {
+            status: 200,
+            headers: { 'x-page-count': '1', 'x-content-height': '900', 'x-overflow-px': '0', 'x-fits': 'true' },
+          })
+        },
+      },
+    }
+
+    const app = new Hono()
+    app.post('/api/export', exportRoute())
+
+    // Reject unsupported docx
+    const badType = await app.fetch(new Request('https://codecv.zalize.com/api/export', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ md: '## Test', templateId: '22', type: 'docx' }),
+    }), env)
+    expect(badType.status).toBe(400)
+
+    // Guest allowed 3 times/min with watermark
+    for (let i = 0; i < 3; i++) {
+      const r = await app.fetch(new Request('https://codecv.zalize.com/api/export', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' },
+        body: JSON.stringify({ md: '## 简历\n<script>x()</script>', templateId: '22', type: 'pdf' }),
+      }), env)
+      expect(r.status).toBe(200)
+    }
+    expect(capturedHtml[0]).toContain('codecv.zalize.com')
+    expect(capturedHtml[0]).not.toContain('<script>')
+
+    // 4th guest request hits 429
+    const r4 = await app.fetch(new Request('https://codecv.zalize.com/api/export', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' },
+      body: JSON.stringify({ md: '## 简历', templateId: '22', type: 'pdf' }),
+    }), env)
+    expect(r4.status).toBe(429)
+
+    // Signed-in Pro user has no watermark
+    const rPro = await app.fetch(new Request('https://codecv.zalize.com/api/export', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${proJwt}` },
+      body: JSON.stringify({ md: '## Pro 简历', templateId: '22', type: 'pdf' }),
+    }), env)
+    expect(rPro.status).toBe(200)
+    expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
+  })
+})
