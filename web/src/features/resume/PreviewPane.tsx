@@ -1,8 +1,13 @@
-// 预览窗格：mth 引擎渲染 + Shadow DOM 皮肤隔离 + 实时 A4 页数/溢出测量
+// 预览窗格：mth 引擎渲染 + Shadow DOM 皮肤隔离 + 实时 A4 页数/溢出/各小节高度测量
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createResumePaper, PAPER_RESET, type PaperOptions, type TemplateSeed } from './renderContract'
 
 export const A4_HEIGHT_PX = 1123
+
+export interface SectionHeight {
+  title: string
+  heightPx: number
+}
 
 export interface PageMetrics {
   contentHeightPx: number
@@ -10,6 +15,7 @@ export interface PageMetrics {
   targetPages: number | null
   overflowPx: number
   fits: boolean
+  sectionHeights: SectionHeight[]
 }
 
 export type PreviewHandle = {
@@ -35,6 +41,7 @@ const PreviewPane = forwardRef<PreviewHandle, {
     targetPages,
     overflowPx: 0,
     fits: true,
+    sectionHeights: [],
   })
 
   const compute = (): PageMetrics => {
@@ -42,12 +49,19 @@ const PreviewPane = forwardRef<PreviewHandle, {
     const h = el ? Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) : A4_HEIGHT_PX
     const pageCount = Math.max(1, Math.ceil((h - 4) / A4_HEIGHT_PX))
     const overflowPx = targetPages ? h - targetPages * A4_HEIGHT_PX : 0
+    const sectionHeights: SectionHeight[] = el
+      ? Array.from(el.querySelectorAll('.resume-module')).map((mod) => ({
+          title: (mod.querySelector('h2')?.textContent || '未命名小节').trim().slice(0, 32),
+          heightPx: Math.ceil(mod.getBoundingClientRect().height),
+        }))
+      : []
     return {
       contentHeightPx: h,
       pageCount,
       targetPages: targetPages ?? null,
       overflowPx,
       fits: targetPages ? h <= targetPages * A4_HEIGHT_PX + 4 : true,
+      sectionHeights,
     }
   }
 
@@ -132,7 +146,8 @@ const PreviewPane = forwardRef<PreviewHandle, {
                 />
               )
             })}
-          </div>)}
+          </div>
+        )}
       </div>
     </div>
   )

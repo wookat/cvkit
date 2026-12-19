@@ -1,11 +1,26 @@
 // AI 对话式建库：访谈官多轮提问 → 结构化条目 + 多版本 → 一键入大简历
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { api } from '../../core/api/client'
+import { useAuth } from '../../core/auth'
+import { createRepo } from '../../core/repo'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
-export default function BuilderChat({ masterId, onDone }: { masterId: string; onDone: () => void }) {
-  const [msgs, setMsgs] = useState<Msg[]>([{ role: 'assistant', content: '你好，我来帮你建大简历库。先说说你的教育背景？（学校/专业/学历/时间）' }])
+export default function BuilderChat({
+  masterId,
+  onDone,
+  onRequireLogin,
+}: {
+  masterId: string
+  onDone: () => void
+  onRequireLogin?: (reason: string) => void
+}) {
+  const { isAuthed } = useAuth()
+  const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
+
+  const [msgs, setMsgs] = useState<Msg[]>([
+    { role: 'assistant', content: '你好，我来帮你建大简历库。先说说你的教育背景？（学校/专业/学历/时间）' },
+  ])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [items, setItems] = useState<any[] | null>(null)
@@ -13,26 +28,36 @@ export default function BuilderChat({ masterId, onDone }: { masterId: string; on
   const inputRef = useRef<HTMLInputElement>(null)
 
   const send = async () => {
-    const text = input.trim(); if (!text || busy) return
+    if (!isAuthed) {
+      onRequireLogin?.('AI 访谈建库需要调用云端大模型，请先登录 Zalize 账号。')
+      return
+    }
+    const text = input.trim()
+    if (!text || busy) return
     const next = [...msgs, { role: 'user' as const, content: text }]
     setMsgs(next); setInput(''); setBusy(true)
     try {
       const r = await api.masterChat(next)
       setMsgs([...next, { role: 'assistant', content: r.reply }])
       if (r.items?.length) setItems(r.items)
-    } catch (e) { setMsgs([...next, { role: 'assistant', content: '出了点问题，再说一次？' }]) }
-    setBusy(false); inputRef.current?.focus()
+    } catch (e: any) {
+      setMsgs([...next, { role: 'assistant', content: '出了点问题：' + String(e?.message || e).slice(0, 80) }])
+    }
+    setBusy(false)
+    inputRef.current?.focus()
   }
 
   const commit = async () => {
-    if (!items) return
+    if (!items || !masterId) return
     for (const it of items) {
-      const row = await api.createItem(masterId, { section: it.section || 'other', title: it.title || '未命名' })
-      for (const v of (it.variants?.length ? it.variants : [{ label: '默认', contentMd: '-' }]))
-        await api.createVariant(row.id, { label: v.label || '默认', contentMd: v.contentMd || '-' })
+      const row = await repo.createItem(masterId, { section: it.section || 'other', title: it.title || '未命名' })
+      for (const v of (it.variants?.length ? it.variants : [{ label: '默认', contentMd: '-' }])) {
+        await repo.createVariant(row.id, { label: v.label || '默认', contentMd: v.contentMd || '-' })
+      }
       setSaved(n => n + 1)
     }
-    setItems(null); onDone()
+    setItems(null)
+    onDone()
   }
 
   return (
@@ -41,20 +66,31 @@ export default function BuilderChat({ masterId, onDone }: { masterId: string; on
       <div className="flex-1 overflow-auto space-y-3 cv-card p-4">
         {msgs.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-neutral-100'}`}>{m.content}</div>
-          </div>))}
+            <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-neutral-100'}`}>
+              {m.content}
+            </div>
+          </div>
+        ))}
         {busy && <div className="text-xs text-neutral-400">AI 思考中…</div>}
       </div>
       {items && (
         <div className="border border-green-200 rounded-lg p-3 mt-3 bg-green-50 text-sm">
           AI 已整理出 <b>{items.length}</b> 条条目（共 {items.reduce((n, i) => n + (i.variants?.length || 1), 0)} 个版本）：
           <div className="text-xs text-neutral-600 my-1">{items.map(i => i.title).join('、')}</div>
-          <button className="bg-green-600 text-white rounded px-4 py-1 text-sm" onClick={commit}>
-            {saved ? `已入库 ${saved}…` : '一键入大简历'}</button>
-        </div>)}
+          <button className="bg-green-600 text-white rounded px-4 py-1 text-sm cursor-pointer" onClick={commit}>
+            {saved ? `已入库 ${saved}…` : '一键入大简历'}
+          </button>
+        </div>
+      )}
       <div className="flex gap-2 mt-3">
-        <input ref={inputRef} className="cv-input flex-1 py-2" placeholder="回答 AI 的问题…"
-          value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} />
+        <input
+          ref={inputRef}
+          className="cv-input flex-1 py-2"
+          placeholder="回答 AI 的问题…"
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && send()}
+        />
         <button className="cv-btn cv-btn-primary px-5" disabled={busy} onClick={send}>发送</button>
       </div>
     </div>
