@@ -56,8 +56,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const info = (await api.me(Boolean(opts?.forceToken))) as MeInfo
       setMe(info)
       setAuthStatus('authenticated')
-    } catch (err: any) {
-      if (shouldDowngradeToGuest(statusRef.current, err?.status)) {
+    } catch (err: unknown) {
+      const status = typeof err === 'object' && err !== null && 'status' in err ? Number((err as { status?: unknown }).status) : undefined
+      if (shouldDowngradeToGuest(statusRef.current, status)) {
         setMe(null)
         setAuthStatus('guest')
       }

@@ -79,12 +79,12 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
   useEffect(() => {
     if (!pv) return
     const el = bodyRef.current
-    const fit = () => {
+    const fitPreview = () => {
       const avail = (el?.clientWidth ?? 820) - 40
       setZoom(Math.min(1, Math.max(0.4, avail / 794)))
     }
-    fit()
-    const ro = new ResizeObserver(fit)
+    fitPreview()
+    const ro = new ResizeObserver(fitPreview)
     if (el) ro.observe(el)
     return () => ro.disconnect()
   }, [pv])

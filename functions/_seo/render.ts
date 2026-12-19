@@ -12,8 +12,15 @@ export const CSP_HEADER = "default-src 'self'; style-src 'unsafe-inline' 'self';
 // 公开分享简历 /r/:id 允许正文内嵌的外链 https: 图片（与 sanitizeImageSrc 保持一致）
 export const PUBLIC_RESUME_CSP = "default-src 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data: https:; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'"
 
-export const tplName = (id: string) => (catalog as any)[id]?.name || `简历模板 ${id}`
-export const tplTags = (id: string): string[] => (catalog as any)[id]?.tags || []
+interface CatalogItem {
+  name?: string
+  slug?: string
+  tags?: string[]
+}
+const CATALOG = catalog as Readonly<Record<string, CatalogItem>>
+
+export const tplName = (id: string) => CATALOG[id]?.name || `简历模板 ${id}`
+export const tplTags = (id: string): string[] => CATALOG[id]?.tags || []
 
 export const breadcrumbLd = (origin: string, crumbs: Crumb[]) => ({
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',
@@ -31,14 +38,14 @@ export const articleLd = (origin: string, o: { url: string; headline: string; de
 })
 export const tplListLd = (origin: string, name: string, ids: string[]) => ({
   '@context': 'https://schema.org', '@type': 'ItemList', name,
-  itemListElement: ids.map((id, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}/t/${id}`, name: tplName(id), image: `${origin}${coverHref(id, (catalog as any)[id]?.slug)}` })),
+  itemListElement: ids.map((id, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}/t/${id}`, name: tplName(id), image: `${origin}${coverHref(id, CATALOG[id]?.slug)}` })),
 })
 
 export const faqHtml = (faqs: Faq[], h = '常见问题') => `<section class="card"><h2 id="faq">${esc(h)}</h2>${faqs.map(f =>
   `<details class="faq" open><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</section>`
 
 export const tplCard = (id: string, badge?: string) => `<article class="tpl">
-<a href="/t/${esc(id)}" class="thumb"><img src="${esc(coverHref(id, (catalog as any)[id]?.slug))}" alt="${esc(tplName(id))}简历模板预览" loading="lazy" width="300" height="400"></a>
+<a href="/t/${esc(id)}" class="thumb"><img src="${esc(coverHref(id, CATALOG[id]?.slug))}" alt="${esc(tplName(id))}简历模板预览" loading="lazy" width="300" height="400"></a>
 <div class="tpl-b"><h3><a href="/t/${esc(id)}">${esc(tplName(id))}</a>${badge ? `<span class="badge">${esc(badge)}</span>` : ''}</h3>
 <div class="tags">${tplTags(id).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('')}</div>
 <div class="row"><a class="btn" href="/?tpl=${esc(id)}">免费使用此模板</a><a class="lnk" href="/t/${esc(id)}">查看详情</a></div></div></article>`

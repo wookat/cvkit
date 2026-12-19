@@ -1,7 +1,8 @@
-// 三条验收门 = CI 硬门（每个阶段都必须通过）
-//   门1 未编辑 ≡ 原文（vitest serialize 不变量，114 模板）
+// 四条验收门 = CI 硬门（每个阶段都必须通过）
+//   门0a Biome 静态代码规范与无障碍检查（0 errors）
+//   门0b TypeScript 全仓类型检查（noImplicitAny: true）
+//   门1+3 Vitest 全套（序列化不变量 / 后端契约 / 设计系统 WCAG & 焦点陷阱 / 路由 / 分类）
 //   门2 归一化渲染一致（mth(orig) == mth(canon) 114/114 零回归）
-//   门3 编辑块无损（vitest normalizeChunk 套件）
 // 用法: node scripts/gate.mjs   —— 任一门不过 exit 1
 import { execSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -18,10 +19,12 @@ run(`"${esbuild}" "${join(ROOT, 'scripts/mth-entry.ts')}" --bundle --format=esm 
 // serial 归一化器打包
 run(`"${esbuild}" "${join(ROOT, 'web/src/core/serial/normalize.ts')}" --bundle --format=esm --outfile="${join(ROOT, '.cache/norm-bundle.mjs')}"`)
 
-// 门0: 全仓库 TypeScript 静态类型检查
+// 门0a: Biome 代码规范与无障碍检查
+run('npm run lint')
+// 门0b: 全仓库 TypeScript 静态类型检查
 run('npm run typecheck')
-// 门1+3: vitest 全套（不变量 + 编辑块）
+// 门1+3: vitest 全套（不变量 + 编辑块 + 契约 + 设计系统）
 run('npx vitest run --config vitest.config.ts')
 // 门2: 渲染比对
 run('node scripts/verify-render.mjs')
-console.log('三道验收门全过')
+console.log('全部验收门通过')

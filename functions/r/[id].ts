@@ -36,9 +36,9 @@ export const onRequestGet: PagesFunction = async (context) => {
     const photo = sanitizePhotoDataUrl(exMap.get('photo'))
     const rawTpl = String(r.template_id || '').replace(/^cv-/, '')
     const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
-    const seed = await templateSeed(env, context.request.url, safeTpl).catch(() => ({}))
+    const seed = await templateSeed(env, context.request.url, safeTpl).catch((): { slug?: string } => ({}))
     const paperHtml = renderPaper(r.content_md || '', seed, opts, photo)
-    const candidateSkin = skinHref((seed as any).slug || safeTpl)
+    const candidateSkin = skinHref(seed.slug || safeTpl)
     const skin = SAFE_SKIN_RE.test(candidateSkin) ? candidateSkin : '/css/style_22.css'
 
     const origin = new URL(context.request.url).origin

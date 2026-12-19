@@ -9,8 +9,8 @@ export const onRequestGet: PagesFunction = async (context) => {
     const origin = new URL(context.request.url).origin
     const rows = await env.DB.prepare(`SELECT r.id, r.title, r.template_id AS tpl, r.updated_at FROM resume r
       JOIN resume_extra e ON e.resume_id=r.id WHERE e.field_key='share_on' AND e.value_md='1'
-      ORDER BY r.updated_at DESC LIMIT 60`).all<any>()
-    const items = (rows.results ?? []).map((r: any) => {
+      ORDER BY r.updated_at DESC LIMIT 60`).all<{ id: string; title: string; tpl: string; updated_at: number }>()
+    const items = (rows.results ?? []).map(r => {
       const rawTpl = String(r.tpl || '22').replace(/^cv-/, '')
       const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
       return `<a class="card" href="/r/${encodeURIComponent(String(r.id))}"><img src="${esc(coverHref(safeTpl))}" loading="lazy" alt="${esc(r.title || '简历预览')}"><b>${esc(r.title || '未命名简历')}</b><span>${new Date(r.updated_at).toLocaleDateString('zh-CN')}</span></a>`

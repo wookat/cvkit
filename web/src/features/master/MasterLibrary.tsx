@@ -1,15 +1,30 @@
-// 编辑器左侧大简历母库与选取面板：单次 bundle 拉取消除 N+1、dnd-kit 拖拽排序、复用 MasterItemCard 与 JdTailorPanel
+// 编辑器左侧大简历母库与选取面板：语义拖拽按钮、单次 bundle 拉取、Atelier 令牌与明确错误反馈
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { useEffect, useState } from 'react'
+import type { ItemVariant, MasterItem, SectionKey, SelectionRef, SelItem } from '../../../../shared/types'
+import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
 import { useRepo } from '../../core/useRepo'
-import { useFeedback } from '../../components/Feedback'
+import { Alert, Button, Icon, IconButton, Input, Select } from '../../design-system'
 import { hydrateSelections } from '../resume/editorSelection'
-import type { ItemVariant, MasterItem, SelectionRef, SelItem } from '../../../../shared/types'
-import { DndContext, pointerWithin, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import MasterItemCard, { SECTIONS, SEC_LABEL } from './MasterItemCard'
 import JdTailorPanel from './JdTailorPanel'
+import MasterItemCard, { SEC_LABEL, SECTIONS } from './MasterItemCard'
 
 function SortableRow({
   sel,
@@ -27,19 +42,37 @@ function SortableRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="flex items-center gap-1 bg-white rounded px-2 py-1.5 mb-1 border max-w-full overflow-hidden"
+      className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] px-2 py-1.5 mb-1.5 max-w-full overflow-hidden"
     >
-      <span {...attributes} {...listeners} className="cursor-grab text-neutral-400 select-none">⠿</span>
-      <span className="flex-1 text-xs truncate">{sel.title}</span>
+      <button
+        type="button"
+        aria-label={`拖拽调整「${sel.title}」顺序`}
+        {...attributes}
+        {...listeners}
+        className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-grab active:cursor-grabbing shrink-0"
+      >
+        <Icon name="grip" size={14} />
+      </button>
+      <span className="flex-1 text-xs text-[var(--ink-primary)] truncate">{sel.title}</span>
       <select
-        aria-label="条目版本"
-        className="cv-input text-xs px-1 py-0.5 max-w-[92px]"
+        aria-label={`选择「${sel.title}」的版本`}
+        className="h-7 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)] text-[11px] px-1.5 max-w-[92px]"
         value={sel.variantId ?? ''}
         onChange={e => onVariant(e.target.value)}
       >
-        {variants.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
+        {variants.map(v => (
+          <option key={v.id} value={v.id}>
+            {v.label}
+          </option>
+        ))}
       </select>
-      <button className="text-neutral-400 hover:text-red-500 text-xs cursor-pointer" onClick={onRemove}>×</button>
+      <IconButton
+        icon="x"
+        label={`移出「${sel.title}」`}
+        size="sm"
+        className="h-6 w-6 min-h-[24px] min-w-[24px] text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)]"
+        onClick={onRemove}
+      />
     </div>
   )
 }
@@ -71,7 +104,10 @@ export default function MasterLibrary({
   const [variants, setVariants] = useState<Record<string, ItemVariant[]>>({})
   const [sels, setSels] = useState<SelItem[]>([])
   const [hydratedKey, setHydratedKey] = useState('')
-  const [newItem, setNewItem] = useState({ section: 'project', title: '' })
+  const [newItem, setNewItem] = useState<{ section: SectionKey; title: string }>({
+    section: 'project',
+    title: '',
+  })
   const [jdOpen, setJdOpen] = useState(false)
 
   const sensors = useSensors(
@@ -86,13 +122,20 @@ export default function MasterLibrary({
       return
     }
     let active = true
-    repo.masterBundle(masterId).then(bundle => {
-      if (!active) return
-      setItems(bundle.items ?? [])
-      setVariants(bundle.variantsByItem ?? {})
-    }).catch(() => {})
-    return () => { active = false }
-  }, [masterId, repo])
+    repo
+      .masterBundle(masterId)
+      .then(bundle => {
+        if (!active) return
+        setItems(bundle.items ?? [])
+        setVariants(bundle.variantsByItem ?? {})
+      })
+      .catch((e: unknown) => {
+        if (active) toast(`加载母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      })
+    return () => {
+      active = false
+    }
+  }, [masterId, repo, toast])
 
   const initSig = JSON.stringify(initialSelections ?? [])
   useEffect(() => {
@@ -116,36 +159,42 @@ export default function MasterLibrary({
   const toggle = (it: Pick<MasterItem, 'id'> & Partial<MasterItem>, on: boolean) => {
     if (on) {
       const v = (variants[it.id] ?? [])[0]
-      emit([...sels, {
-        itemId: it.id,
-        variantId: v?.id ?? null,
-        ord: sels.length,
-        contentMd: v?.contentMd ?? '',
-        section: it.section || 'other',
-        title: it.title || '',
-      }])
+      emit([
+        ...sels,
+        {
+          itemId: it.id,
+          variantId: v?.id ?? null,
+          ord: sels.length,
+          contentMd: v?.contentMd ?? '',
+          section: it.section || 'other',
+          title: it.title || '',
+        },
+      ])
     } else {
       emit(sels.filter(s => s.itemId !== it.id))
     }
   }
 
   const setVariant = (itemId: string, variantId: string) => {
-    emit(sels.map(s => {
-      if (s.itemId !== itemId) return s
-      const v = (variants[itemId] ?? []).find(x => x.id === variantId)
-      return { ...s, variantId, contentMd: v?.contentMd ?? s.contentMd }
-    }))
+    emit(
+      sels.map(s => {
+        if (s.itemId !== itemId) return s
+        const v = (variants[itemId] ?? []).find(x => x.id === variantId)
+        return { ...s, variantId, contentMd: v?.contentMd ?? s.contentMd }
+      }),
+    )
   }
 
-  const onDragEnd = (e: any) => {
+  const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e
     if (!over || active.id === over.id) return
-    const oldIdx = sels.findIndex(s => s.itemId === active.id)
-    const newIdx = sels.findIndex(s => s.itemId === over.id)
+    const oldIdx = sels.findIndex(s => s.itemId === String(active.id))
+    const newIdx = sels.findIndex(s => s.itemId === String(over.id))
+    if (oldIdx < 0 || newIdx < 0) return
     emit(arrayMove(sels, oldIdx, newIdx))
   }
 
-  const saveEditItem = async (it: MasterItem, title: string, section: string) => {
+  const saveEditItem = async (it: MasterItem, title: string, section: SectionKey) => {
     await repo.updateItem(it.id, { title, section })
     setItems(prev => prev.map(x => (x.id === it.id ? { ...x, title, section } : x)))
     setSels(prev => prev.map(s => (s.itemId === it.id ? { ...s, title, section } : s)))
@@ -153,7 +202,10 @@ export default function MasterLibrary({
   }
 
   const removeItem = async (it: MasterItem) => {
-    const ok = await confirm(`确认删除条目「${it.title}」及其全部写法版本？`, { title: '删除母库条目', danger: true })
+    const ok = await confirm(`确认删除条目「${it.title}」及其全部写法版本？`, {
+      title: '删除母库条目',
+      danger: true,
+    })
     if (!ok) return
     await repo.deleteItem(it.id)
     setItems(prev => prev.filter(x => x.id !== it.id))
@@ -184,28 +236,33 @@ export default function MasterLibrary({
     setVariants(prev => ({ ...prev, [itemId]: remaining }))
     if (sels.some(s => s.itemId === itemId && s.variantId === variantId)) {
       const fallback = remaining[0]
-      emit(sels.map(s => (
-        s.itemId === itemId && s.variantId === variantId
-          ? { ...s, variantId: fallback?.id ?? null, contentMd: fallback?.contentMd ?? '' }
-          : s
-      )))
+      emit(
+        sels.map(s =>
+          s.itemId === itemId && s.variantId === variantId
+            ? { ...s, variantId: fallback?.id ?? null, contentMd: fallback?.contentMd ?? '' }
+            : s,
+        ),
+      )
     }
   }
 
   return (
-    <div className="h-full overflow-auto p-3 space-y-3 text-sm">
-      <button
-        className="w-full text-xs border rounded py-1.5 bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100 cursor-pointer"
+    <div className="h-full overflow-auto p-3 space-y-3.5 text-sm bg-[var(--surface-card)]">
+      <Button
+        variant="accent"
+        size="sm"
+        icon="sparkles"
+        className="w-full"
         onClick={() => {
           if (!isAuthed) {
             onRequireLogin?.('「按 JD 智能定制」需要调用云端 AI 能力，登录 Zalize 账号即可使用。')
             return
           }
-          setJdOpen(!jdOpen)
+          setJdOpen(v => !v)
         }}
       >
-        ✨ 按 JD 一键选取 / 成稿
-      </button>
+        按 JD 一键选取 / 成稿
+      </Button>
 
       {jdOpen && (
         <JdTailorPanel
@@ -225,19 +282,29 @@ export default function MasterLibrary({
       )}
 
       {pendingRecompose && onRecompose && (
-        <div className="border border-amber-300 bg-amber-50 rounded-lg p-2 text-xs space-y-1.5">
-          <div className="text-amber-900">左侧条目勾选已保存。为保护你的手工 / AI 改稿，正文未自动覆盖：</div>
-          <button className="cv-btn cv-btn-primary text-xs w-full justify-center py-1" onClick={onRecompose}>
-            重新拼装正文
-          </button>
-        </div>
+        <Alert
+          tone="warning"
+          action={
+            <Button variant="primary" size="sm" onClick={onRecompose}>
+              重拼正文
+            </Button>
+          }
+        >
+          条目勾选已保存，为保护你的手工改稿暂未自动覆盖正文。
+        </Alert>
       )}
 
       <div>
-        <div className="font-semibold mb-1 text-xs">已选（拖拽排序 = 简历顺序）</div>
+        <div className="text-[11px] font-semibold text-[var(--ink-secondary)] mb-1.5 uppercase tracking-wide">
+          已选条目（拖拽排序）
+        </div>
         <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
           <SortableContext items={sels.map(s => s.itemId)} strategy={verticalListSortingStrategy}>
-            {sels.length === 0 && <div className="text-xs text-neutral-400">从下方勾选母库条目</div>}
+            {sels.length === 0 && (
+              <div className="text-xs text-[var(--ink-muted)] rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-2.5 text-center">
+                从下方勾选母库条目
+              </div>
+            )}
             {sels.map(s => (
               <SortableRow
                 key={s.itemId}
@@ -256,7 +323,7 @@ export default function MasterLibrary({
         if (!list.length) return null
         return (
           <div key={sec} className="space-y-1">
-            <div className="text-xs font-semibold text-neutral-500">{SEC_LABEL[sec]}</div>
+            <div className="text-[11px] font-semibold text-[var(--ink-muted)] px-1">{SEC_LABEL[sec]}</div>
             {list.map(it => (
               <MasterItemCard
                 key={it.id}
@@ -276,38 +343,51 @@ export default function MasterLibrary({
         )
       })}
 
-      <div className="pt-2 border-t">
-        <div className="text-xs font-semibold mb-1">+ 新条目</div>
-        <div className="flex gap-1 flex-wrap">
-          <select
+      <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
+        <div className="text-[11px] font-semibold text-[var(--ink-secondary)]">快速新增条目</div>
+        <div className="flex gap-1.5">
+          <Select
             aria-label="新条目类别"
-            className="cv-input text-xs px-1 py-0.5"
+            className="h-8 py-1 text-xs"
             value={newItem.section}
-            onChange={e => setNewItem({ ...newItem, section: e.target.value })}
+            onChange={e => setNewItem({ ...newItem, section: e.target.value as SectionKey })}
           >
-            {SECTIONS.map(s2 => <option key={s2} value={s2}>{SEC_LABEL[s2]}</option>)}
-          </select>
-          <input
-            className="cv-input text-xs flex-1 min-w-0"
+            {SECTIONS.map(s2 => (
+              <option key={s2} value={s2}>
+                {SEC_LABEL[s2]}
+              </option>
+            ))}
+          </Select>
+          <Input
+            aria-label="新条目标题"
+            wrapperClassName="flex-1 min-w-0"
+            className="h-8 py-1 text-xs"
             placeholder="条目标题"
             value={newItem.title}
             onChange={e => setNewItem({ ...newItem, title: e.target.value })}
           />
-          <button
-            className="bg-black text-white text-xs rounded px-2.5 py-1 cursor-pointer"
-            onClick={async () => {
-              if (!masterId || !newItem.title.trim()) return
-              const it = await repo.createItem(masterId, { section: newItem.section, title: newItem.title.trim() })
-              const v = await repo.createVariant(it.id, { label: '默认', contentMd: '- 核心职责与量化成果…' })
-              setItems(prev => [...prev, it])
-              setVariants(prev => ({ ...prev, [it.id]: [v] }))
-              setNewItem({ ...newItem, title: '' })
-              toast('已添加母库条目', 'success')
-            }}
-          >
-            加
-          </button>
         </div>
+        <Button
+          variant="primary"
+          size="sm"
+          icon="plus"
+          className="w-full"
+          disabled={!masterId || !newItem.title.trim()}
+          onClick={async () => {
+            if (!masterId || !newItem.title.trim()) return
+            const it = await repo.createItem(masterId, {
+              section: newItem.section,
+              title: newItem.title.trim(),
+            })
+            const v = await repo.createVariant(it.id, { label: '默认', contentMd: '- 核心职责与量化成果…' })
+            setItems(prev => [...prev, it])
+            setVariants(prev => ({ ...prev, [it.id]: [v] }))
+            setNewItem({ ...newItem, title: '' })
+            toast('已添加母库条目', 'success')
+          }}
+        >
+          添加到母库
+        </Button>
       </div>
     </div>
   )

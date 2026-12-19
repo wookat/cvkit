@@ -33,10 +33,10 @@ interface Fetcher {
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
   passThroughOnException(): void
-  props: any
+  props: Record<string, unknown>
 }
 
-interface EventContext<Env = unknown, P extends string = any, Data = Record<string, unknown>> {
+interface EventContext<Env = unknown, P extends string = string, Data = Record<string, unknown>> {
   request: Request
   env: Env
   params: Record<P, string | string[]>
@@ -46,6 +46,6 @@ interface EventContext<Env = unknown, P extends string = any, Data = Record<stri
   data: Data
 }
 
-type PagesFunction<Env = unknown, Params extends string = any, Data extends Record<string, unknown> = Record<string, unknown>> = (
+type PagesFunction<Env = unknown, Params extends string = string, Data extends Record<string, unknown> = Record<string, unknown>> = (
   context: EventContext<Env, Params, Data>,
 ) => Response | Promise<Response>

@@ -1,12 +1,17 @@
-// 按 JD 智能定制面板：单 JD 选取/一键成稿、批量海投、差距分析
+// 按 JD 智能定制面板：单 JD 选取/一键成稿、批量海投、差距分析（SPA 无刷新跳转）
 import { useState } from 'react'
-import { api } from '../../core/api/client'
 import type { ItemVariant, MasterItem, SelItem } from '../../../../shared/types'
+import { api, ApiError, type JdBatchItemResult } from '../../core/api/client'
+import { navigate } from '../../core/router'
+import { Alert, Badge, Button, Tabs, Textarea } from '../../design-system'
 
-function formatAiErr(e: any, prefix: string): string {
-  if (e?.code === 'llm_not_configured') return '服务端尚未配置 AI 密钥（LLM_API_KEY），请联系管理员'
-  if (e?.code === 'quota' || e?.code === 'quota_exceeded') return String(e.message || '云端简历额度已达上限')
-  return `${prefix}：${String(e?.message || e).slice(0, 80)}`
+function formatAiErr(e: unknown, prefix: string): string {
+  if (e instanceof ApiError) {
+    if (e.code === 'llm_not_configured') return '服务端尚未配置 AI 密钥（LLM_API_KEY），请联系管理员'
+    if (e.code === 'quota' || e.code === 'quota_exceeded') return e.message || '云端简历额度已达上限'
+  }
+  const msg = e instanceof Error ? e.message : String(e)
+  return `${prefix}：${msg.slice(0, 80)}`
 }
 
 export default function JdTailorPanel({
@@ -32,8 +37,8 @@ export default function JdTailorPanel({
   const [jdBusy, setJdBusy] = useState(false)
   const [jdMsg, setJdMsg] = useState('')
   const [gap, setGap] = useState('')
-  const [batchMode, setBatchMode] = useState(false)
-  const [batchOut, setBatchOut] = useState<any[] | null>(null)
+  const [mode, setMode] = useState<'single' | 'batch'>('single')
+  const [batchOut, setBatchOut] = useState<JdBatchItemResult[] | null>(null)
 
   const applyJd = async () => {
     if (!jd.trim()) return
@@ -43,7 +48,6 @@ export default function JdTailorPanel({
       const { selections } = await api.jdSelect(masterId, jd, targetPages)
       if (!selections?.length) {
         setJdMsg('AI 没选出条目，请补充 JD 或先充实大简历')
-        setJdBusy(false)
         return
       }
       const next: SelItem[] = []
@@ -64,81 +68,93 @@ export default function JdTailorPanel({
       }
       onApplySelections(next)
       onClose()
-    } catch (e: any) {
+    } catch (e: unknown) {
       setJdMsg(formatAiErr(e, '选取失败'))
+    } finally {
+      setJdBusy(false)
     }
-    setJdBusy(false)
   }
 
   return (
-    <div className="border rounded-lg p-2 bg-blue-50/50 space-y-2">
-      <div className="flex gap-2 text-xs flex-wrap">
-        <button className={batchMode ? 'text-neutral-400 cursor-pointer' : 'font-semibold cursor-pointer'} onClick={() => setBatchMode(false)}>
-          单 JD
-        </button>
-        <button className={batchMode ? 'font-semibold cursor-pointer' : 'text-neutral-400 cursor-pointer'} onClick={() => setBatchMode(true)}>
-          批量海投
-        </button>
-        {targetPages && <span className="ml-auto text-[11px] text-blue-700">目标 {targetPages} 页</span>}
+    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <Tabs
+          size="sm"
+          ariaLabel="JD 定制模式"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'single', label: '单 JD' },
+            { value: 'batch', label: '批量海投' },
+          ]}
+        />
+        {targetPages && <Badge tone="accent">目标 {targetPages} 页</Badge>}
       </div>
-      <textarea
-        className="cv-input w-full text-xs h-28"
-        placeholder={batchMode ? '每段 JD 之间用单独一行 --- 分隔（最多5个）' : '粘贴目标岗位 JD…'}
+
+      <Textarea
+        aria-label="目标岗位 JD"
+        className="h-24 text-xs"
+        placeholder={mode === 'batch' ? '每段 JD 之间用单独一行 --- 分隔（最多 5 个）' : '粘贴目标岗位 JD…'}
         value={jd}
         onChange={e => setJd(e.target.value)}
       />
+
       <div className="flex gap-1.5 items-center flex-wrap">
-        <button
-          className="bg-blue-600 text-white text-xs rounded px-2.5 py-1 cursor-pointer disabled:opacity-50"
-          disabled={jdBusy}
-          onClick={applyJd}
-        >
-          {jdBusy ? '处理中…' : 'AI 推荐并替换已选'}
-        </button>
-        {templateId && !batchMode && (
-          <button
-            className="text-xs bg-green-600 text-white rounded px-2.5 py-1 cursor-pointer disabled:opacity-50"
-            disabled={jdBusy}
+        <Button variant="primary" size="sm" loading={jdBusy} disabled={!jd.trim()} onClick={() => void applyJd()}>
+          AI 推荐替换
+        </Button>
+        {templateId && mode === 'single' && (
+          <Button
+            variant="accent"
+            size="sm"
+            disabled={jdBusy || !jd.trim()}
             onClick={async () => {
               if (!jd.trim()) return
               setJdBusy(true)
               setJdMsg('')
               try {
                 const r = await api.jdGenerate(masterId, jd, templateId, targetPages)
-                location.href = `/?r=${r.id}`
-              } catch (e: any) {
+                navigate({ page: 'editor', resumeId: r.id })
+              } catch (e: unknown) {
                 setJdMsg(formatAiErr(e, '成稿失败'))
+              } finally {
+                setJdBusy(false)
               }
-              setJdBusy(false)
             }}
           >
             一键成稿
-          </button>
+          </Button>
         )}
-        {templateId && batchMode && (
-          <button
-            className="text-xs bg-green-600 text-white rounded px-2.5 py-1 cursor-pointer disabled:opacity-50"
-            disabled={jdBusy}
+        {templateId && mode === 'batch' && (
+          <Button
+            variant="accent"
+            size="sm"
+            disabled={jdBusy || !jd.trim()}
             onClick={async () => {
-              const jds = jd.split(/\n\s*---\s*\n/).map(x => x.trim()).filter(Boolean)
+              const jds = jd
+                .split(/\n\s*---\s*\n/)
+                .map(x => x.trim())
+                .filter(Boolean)
               if (!jds.length) return
               setJdBusy(true)
               setJdMsg('')
               setBatchOut(null)
               try {
                 setBatchOut((await api.jdBatch(masterId, templateId, jds, targetPages)).results)
-              } catch (e: any) {
+              } catch (e: unknown) {
                 setJdMsg(formatAiErr(e, '批量失败'))
+              } finally {
+                setJdBusy(false)
               }
-              setJdBusy(false)
             }}
           >
-            {jdBusy ? '生成中…' : '批量生成 N 份'}
-          </button>
+            批量生成
+          </Button>
         )}
-        <button
-          className="text-xs border border-blue-300 text-blue-600 rounded px-2.5 py-1 cursor-pointer disabled:opacity-50"
-          disabled={jdBusy}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={jdBusy || !jd.trim()}
           onClick={async () => {
             if (!jd.trim()) return
             setJdBusy(true)
@@ -146,30 +162,53 @@ export default function JdTailorPanel({
             setJdMsg('')
             try {
               setGap((await api.jdGap(masterId, jd)).report)
-            } catch (e: any) {
+            } catch (e: unknown) {
               setJdMsg(formatAiErr(e, '分析失败'))
+            } finally {
+              setJdBusy(false)
             }
-            setJdBusy(false)
           }}
         >
           差距分析
-        </button>
-        <button className="text-xs text-neutral-400 cursor-pointer" onClick={() => { setGap(''); onClose() }}>
-          取消
-        </button>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setGap('')
+            onClose()
+          }}
+        >
+          收起
+        </Button>
       </div>
-      {jdMsg && <div className="text-xs text-red-500">{jdMsg}</div>}
-      {gap && <pre className="text-xs whitespace-pre-wrap cv-card p-2 max-h-56 overflow-auto">{gap}</pre>}
+
+      {jdMsg && <Alert tone="danger">{jdMsg}</Alert>}
+
+      {gap && (
+        <pre className="text-xs whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-52 overflow-auto font-atelier-mono">
+          {gap}
+        </pre>
+      )}
+
       {batchOut && (
-        <div className="text-xs space-y-1 cv-card p-2 max-h-40 overflow-auto">
+        <div className="text-xs space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-40 overflow-auto">
           {batchOut.map((r, i) =>
-            r.ok ? (
-              <div key={i}>
-                <a className="text-blue-600 underline" href={`/?r=${r.id}`}>{r.title}</a>{' '}
-                <span className="text-neutral-400">({r.count} 条目)</span>
+            r.ok && r.id ? (
+              <div key={r.id} className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate({ page: 'editor', resumeId: r.id })}
+                  className="text-[var(--accent-fg)] hover:underline truncate cursor-pointer text-left"
+                >
+                  {r.title}
+                </button>
+                <span className="text-[var(--ink-muted)] shrink-0">{r.count} 条</span>
               </div>
             ) : (
-              <div key={i} className="text-red-500">{r.jd}… — {r.error}</div>
+              <div key={i} className="text-[var(--status-danger-fg)]">
+                {r.jd}… — {r.error}
+              </div>
             ),
           )}
         </div>

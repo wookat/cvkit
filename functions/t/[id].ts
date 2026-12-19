@@ -11,11 +11,11 @@ export const onRequestGet: PagesFunction = async (context) => {
   const id = rawId.replace(/^cv-/, '')
   if (!TPL_SET.has(id)) return new Response('模板不存在', { status: 404 })
 
-  const env: any = context.env
+  const env = context.env as { ASSETS: Fetcher }
   const origin = new URL(context.request.url).origin
   const r = await env.ASSETS.fetch(new URL(`/seeds/tpl/${encodeURIComponent(id)}.json`, context.request.url))
   if (!r.ok) return new Response('模板不存在', { status: 404 })
-  const d: any = await r.json()
+  const d = (await r.json()) as { name?: string; description?: string; tags?: unknown; slug?: string }
   const name = d.name || `简历模板 ${id}`
   const desc = (d.description || '').slice(0, 160)
   const tags: string[] = Array.isArray(d.tags) ? d.tags : []

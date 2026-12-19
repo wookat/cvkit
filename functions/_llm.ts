@@ -81,9 +81,11 @@ export async function callLlm(
     const data = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> }
     const text = data?.choices?.[0]?.message?.content || ''
     return { ok: true, text }
-  } catch (e: any) {
-    const timeout = e?.name === 'TimeoutError' || /abort|timeout/i.test(String(e?.message))
-    logAiFail(env, `${opts.tag || 'llm'} ${String(e?.message || e).slice(0, 120)}`, opts.userId, opts.waitUntil)
+  } catch (e: unknown) {
+    const err = e instanceof Error ? e : null
+    const msg = err?.message || String(e)
+    const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(msg)
+    logAiFail(env, `${opts.tag || 'llm'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
     return {
       ok: false,
       status: timeout ? 504 : 502,
@@ -93,7 +95,7 @@ export async function callLlm(
   }
 }
 
-export function extractJsonObject<T = any>(raw: string): T | null {
+export function extractJsonObject<T = Record<string, unknown>>(raw: string): T | null {
   if (!raw) return null
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i)
   const candidate = fenced ? fenced[1].trim() : raw

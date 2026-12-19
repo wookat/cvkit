@@ -1,24 +1,29 @@
 // /jianli/:slug/fanwen 职业简历范文页：真实示例稿按原模板皮肤 SSR 渲染（Article + FAQPage + Breadcrumb）
 import { bySlug } from '../../_seo/data'
 import { templateSeed, renderPaper } from '../../_paper'
+import type { TemplateSeed } from '../../../web/src/features/resume/renderContract'
 import { page, esc, breadcrumbLd, faqLd, faqHtml, articleLd, tplCard, tplName, notFound } from '../../_seo/render'
+
+interface ExampleSeed extends TemplateSeed {
+  content?: string
+}
 
 export const onRequestGet: PagesFunction = async (context) => {
   const origin = new URL(context.request.url).origin
-  const env: any = context.env
+  const env = context.env as { ASSETS: Fetcher }
   const o = bySlug(String(context.params.slug))
   if (!o) return notFound(origin)
   const ex = o.example
   const seedUrl = ex.src === 'ex' ? `/seeds/ex/${ex.seed}.json` : `/seeds/tpl/${ex.seed}.json`
   const r = await env.ASSETS.fetch(new URL(seedUrl, context.request.url))
   if (!r.ok) return new Response('范文不存在', { status: 404 })
-  const d: any = await r.json()
+  const d = (await r.json()) as ExampleSeed
   const md: string = String(d.content || '')
   // 与编辑器/导出同一纸面：renderPaper=convertResumeDOM(resume-module)+fontMark+种子样式；
   // ex 种子只带部分样式字段，缺失项（avatar/primaryBgColor/lineHeight）回退到它挂的模板 seed
   // 与编辑器同一套注入规则：样式种子一律取所挂模板（含 avatar/色板），
   // 范文自身的 primaryColor 是主题点缀色→进 opts.color（bg 变量），绝不进 fg 变量
-  let styleSeed: any = d
+  let styleSeed: TemplateSeed = d
   if (ex.src === 'ex') {
     try { styleSeed = await templateSeed(env, context.request.url, ex.tpl) } catch {}
   }

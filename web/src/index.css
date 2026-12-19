@@ -36,14 +36,14 @@
   transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 
-.cv-btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background: var(--surface-hover);
-}
-
 .cv-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.cv-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .cv-btn-primary {
