@@ -28,6 +28,12 @@
   - Vite 8 Rolldown 显式分块 + `ContentEditor`（Milkdown）/ `AiPanel` / 各二级页按需懒加载（`index.js` 312 kB → 54 kB，`EditorPage.js` 1,150 kB → 31 kB）；
   - `PreviewPane` 双轨渲染（原地 DOM 更新 + 单一 `ResizeObserver` + `useDeferredValue`）；
   - `GET /api/master/:id/bundle` 单次聚合消除 N+1 瀑布，`localStore` 内存快照缓存，`migrations/0024_perf_indexes.sql` 10 条热点复合索引。
+- **Warm Paper Atelier 红点级规范与体验升级（最新）**：
+  - 建立完整规范文档树（`docs/standards/01~06`、`docs/standards/adr/0001~0003`、`docs/api/openapi.yaml`、`CONTRIBUTING.md`、`SECURITY.md`）并接入 Biome 0-Error + `tsc --noEmit`（`noImplicitAny: true`，0 `any`）强制门禁；
+  - 落地 3 层 Warm Paper Atelier Token 与 14 UI 原语 + 46 SVG 图标（0 `!important`、0 Emoji、WCAG 2.2 AA 明暗双主题、弹窗焦点陷阱与回焦、`ErrorBoundary`）；
+  - 52px 单行桌面 App Shell + 56px 移动端底部 4-Tab 导航 + SPA History 路由；52px 单行编辑器（`排版 ▾` Popover、`导出 ▾` Dropdown、可折叠 `296px shrink-0` 母库、亮/暗双主题 CodeMirror、`autoFit` 预览与移动端 `[母库|编辑|预览]` 零裁切）；
+  - 清洗 52 份模板 seed 历史品牌残留与 19 处 CloudBase 外链头像（替换为自托管 SVG 占位图，保持 `114/114 identical`）；
+  - 后端全量升级至 RFC 9457 Problem Details、100% 共享 Zod（`photo <= 512_000`）、全端点统一 `camelCase`、`X-Request-Id` 跨 `RENDERER` 链路透传 + `logJson`、`execBatch` 原子写入、诚实 404 与 MCP `isError: true`。
 - **1+1>2 产品闭环**：
   - `paper_opts` 排版参数全链路持久化（Web 编辑 / 复制 / 真皮肤 SSR `/r/:id` / MCP 渲染导出）；
   - 超页「✨ AI 智能精简至 N 页」（`POST /api/ai` `action: 'condense'`）；

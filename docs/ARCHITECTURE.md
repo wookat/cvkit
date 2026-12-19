@@ -15,8 +15,8 @@ cvkit 是一个 **免登录本地优先 + Z Account 统一账户 + AI / Agent �
 - **MCP 认证（`/api/mcp`）**：同时支持 Z Account JWT 与站内自助签发的个人长期令牌（`cvk_*`，SHA-256 存 `mcp_tokens` 表）；权益优先由 `ZACCOUNT_SERVICE_TOKEN` 实时查库，未配时回退 `user_state.cached_tier`。
 
 ## 3. 服务端模块化架构（`functions/`）
-- **薄入口 + 领域子路由**：`functions/api/[[route]].ts`（~50 行）仅负责全局中间件与子路由挂载；7 个内部子路由位于 `functions/api/_routes/`（带 `_` 前缀避免被 Pages 文件路由暴露）：`public.ts`、`account.ts`、`master.ts`、`resumes.ts`、`ai.ts`、`workspace.ts`、`admin.ts`。
-- **零重复共享服务层（`functions/api/_ctx.ts`）**：统一承载 `ensureUserState`、`assertResumeQuota`、`spendAi`、`rateLimit`、`loadMasterBundle`、`fetchMasterWithItems`、`aiSelect`、`genResume` 与 `sanitizePaperOpts`，供 HTTP API 与 `_mcp.ts` 共同调用。
+- **薄入口 + 领域子路由 + 统一错误与可观测**：`functions/api/[[route]].ts` 负责全局 `X-Request-Id` 分配/回写、结构化 `logJson` 请求日志、5xx `ops_events` 落库、RFC 9457 `app.onError` 与 7 个 `_routes/*.ts` 领域子路由挂载；全部 26 个写端点共享 `shared/schemas.ts` 100% Zod 校验、全端点统一 `camelCase` JSON 与 `execBatch()` 原子批处理，错误统一经 `functions/api/_errors.ts` 返回 `application/problem+json`。
+- **零重复共享服务层（`functions/api/_ctx.ts`）**：统一承载 `ensureUserState`、`assertResumeQuota`、`spendAi`、`rateLimit`、`loadMasterBundle`、`fetchMasterWithItems`、`aiSelect`、`genResume` 与 `sanitizePaperOpts`，供 HTTP API 与 `_mcp.ts`（含 `isError: true` 错误契约）共同调用。
 - **安全 SSR 与响应头**：
   - `functions/t/[id].ts` 与 `functions/p/[id].ts` 严格做参数白名单校验，拒绝路径穿越与非法 ID 返回 404；
   - `functions/r/[id].ts` 使用 `renderPaper` + `skinHref` + 清洗后的 `paper_opts` 与照片进行真皮肤 SSR；
@@ -27,11 +27,11 @@ cvkit 是一个 **免登录本地优先 + Z Account 统一账户 + AI / Agent �
 - **本地优先存储（`web/src/core/localStore.ts`）**：以 `localStorage['cvkit:guest:v1']` + 模块级内存快照缓存持久化访客的大简历母库、多版本条目、多份简历（含 `selections`/`extras`/最近 20 条版本快照）、收藏与投递记录；支持 `exportBackup()` / `importBackup()` 完整 JSON 导入导出与 `deleteMaster()`。
 - **混合双源仓库（`web/src/core/repo.ts` + `useRepo.ts`）**：凡 `local_*` ID 无论是否已登录均读写 `localStore`；提供单次聚合拉取 `masterBundle(masterId)`（消除 N+1 瀑布）、`progressEvents(id)` 与统一 `useRepo()` Hook。
 - **免登录 Markdown 建库（`web/src/core/mdImport.ts`）**：纯前端将 `.md`/`.txt` 按 `##` 区块自动归类并剥离 `:::` 指令，直接拆分为母库条目与默认版本。
-- **前端性能工程**：
-  - Vite 8 Rolldown 显式分块（`vendor-react`、`vendor-cm`、`vendor-milkdown`、`vendor-dnd`、`catalog-data`），`ContentEditor`、`AiPanel`、`MasterManagerPage` 等全部 `React.lazy` 按需加载（主入口 `index.js` ~54 kB，`EditorPage.js` ~31 kB）；
-  - 114 套模板封面全部直出静态 WebP（`public/covers/*.webp`，`shared/compose.ts` `coverHref()`），模板中心列表 `useMemo` 缓存 + 悬停预取 seed；
-  - `PreviewPane` 采用内容/样式双轨渲染（`useDeferredValue` + 原地 DOM 更新 + 单一持久化 `ResizeObserver`），拖滑块 60fps 零重解析。
-  - 全局 `FeedbackProvider` / `useFeedback()`（Toast + Confirm/Prompt 弹窗）彻底取代原生 `alert`/`confirm`/`prompt`。
+- **Warm Paper Atelier 设计系统与路由（`web/src/design-system/` + `web/src/core/router.ts`）**：
+  - 3 层 Token（Primitive → Light/Dark Semantic → Component，0 `!important`、WCAG 2.2 AA 文本 `≥4.5:1` / 控件描边 `≥3.0:1`）+ 14 原子原语（含焦点陷阱 `Dialog`/`Drawer`、`Popover`/`DropdownMenu`、`Tabs`、`ErrorBoundary`）+ 46 个零依赖 SVG 图标；
+  - 零依赖 History API 路由（`/templates`, `/resumes`, `/master`, `/progress`, `/community`, `/account`, `/admin`, `/builder`, `/editor`，向下兼容 `/?r=` / `/?tpl=`）；
+  - Vite 8 Rolldown 显式分块 + 全页面与 `PreviewPane`/`ContentEditor`/`AiPanel` 按需 `React.lazy` 拆分（`index.js` ~83 kB、`EditorPage.js` ~42 kB），114 套模板封面直出静态 WebP，全部 seed 头像切换自托管 `/images/avatar-placeholder.svg`；
+  - `PreviewPane` 双轨渲染 + 容器宽度自适应 `autoFit` 缩放（移动端 390px 零裁切），CodeMirror 采用亮/暗双主题 `atelierCmTheme` + 自动折行，全仓通过 Biome 0 Error 与 `noImplicitAny: true`（0 `any`）门禁。
 
 ## 5. 核心数据模型与索引（D1 / Drizzle ORM）
 定义见 `functions/schema.ts` 与 `migrations/0015~0024`（最新 `0024_perf_indexes.sql` 为高频查询路径补充 10 条复合/外键索引）：
