@@ -132,13 +132,39 @@ function emptyStore(): GuestStoreData {
 
 export function createLocalStore(backing?: StorageLike) {
   const storage = backing ?? defaultStorage()
+  let memCache: GuestStoreData | null = null
+
+  if (!backing && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (ev) => {
+      if (!ev.key || ev.key === KEY) memCache = null
+    })
+  }
+
+  function cloneData(d: GuestStoreData): GuestStoreData {
+    return {
+      ...d,
+      masters: d.masters.map(m => ({ ...m })),
+      items: d.items.map(i => ({ ...i })),
+      variants: d.variants.map(v => ({ ...v })),
+      resumes: d.resumes.map(r => ({
+        ...r,
+        selections: r.selections.map(s => ({ ...s })),
+        extras: { ...(r.extras || {}) },
+        versions: r.versions.map(v => ({ ...v })),
+      })),
+      favorites: [...d.favorites],
+      progress: d.progress.map(p => ({ ...p })),
+    }
+  }
 
   function read(): GuestStoreData {
+    if (memCache) return memCache
     try {
       const raw = storage.getItem(KEY)
       if (!raw) {
         const init = emptyStore()
         try { storage.setItem(KEY, JSON.stringify(init)) } catch {}
+        memCache = init
         return init
       }
       const parsed = JSON.parse(raw) as Partial<GuestStoreData>
@@ -153,15 +179,19 @@ export function createLocalStore(backing?: StorageLike) {
           favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
           progress: Array.isArray(parsed.progress) ? parsed.progress : [],
         }
+        memCache = data
         return data
       }
     } catch {}
-    return emptyStore()
+    const init = emptyStore()
+    memCache = init
+    return init
   }
 
   function write(data: GuestStoreData): void {
     try {
       storage.setItem(KEY, JSON.stringify(data))
+      memCache = data
     } catch (err: any) {
       if (err?.name === 'QuotaExceededError' || /quota/i.test(String(err?.message))) {
         throw new Error('本地存储空间已满，请压缩照片、删除旧草稿或登录 Zalize 账号同步到云端')
@@ -171,7 +201,7 @@ export function createLocalStore(backing?: StorageLike) {
   }
 
   function mutate<T>(fn: (data: GuestStoreData) => T, markDirty = true): T {
-    const data = read()
+    const data = cloneData(read())
     const result = fn(data)
     if (markDirty) data.dirty = true
     write(data)
@@ -200,11 +230,59 @@ export function createLocalStore(backing?: StorageLike) {
     },
 
     clearAll(): void {
+      memCache = null
       storage.removeItem(KEY)
     },
 
+    exportBackup(): string {
+      return JSON.stringify({
+        app: 'cvkit',
+        exportedAt: new Date().toISOString(),
+        data: read(),
+      }, null, 2)
+    },
+
+    importBackup(rawJson: string): { masters: number; items: number; resumes: number; progress: number } {
+      let parsed: any
+      try {
+        parsed = JSON.parse(rawJson)
+      } catch {
+        throw new Error('备份文件不是合法的 JSON 格式')
+      }
+      const payload = parsed?.data ?? parsed
+      if (
+        !payload ||
+        payload.version !== 1 ||
+        !Array.isArray(payload.masters) ||
+        !Array.isArray(payload.items) ||
+        !Array.isArray(payload.variants) ||
+        !Array.isArray(payload.resumes) ||
+        !Array.isArray(payload.favorites) ||
+        !Array.isArray(payload.progress)
+      ) {
+        throw new Error('备份文件结构无效或版本不兼容')
+      }
+      const next: GuestStoreData = {
+        version: 1,
+        dirty: true,
+        masters: payload.masters.length ? payload.masters : emptyStore().masters,
+        items: payload.items,
+        variants: payload.variants,
+        resumes: payload.resumes,
+        favorites: payload.favorites,
+        progress: payload.progress,
+      }
+      write(next)
+      return {
+        masters: next.masters.length,
+        items: next.items.length,
+        resumes: next.resumes.length,
+        progress: next.progress.length,
+      }
+    },
+
     markSyncedCloudIds(idMap: Record<string, string>): void {
-      const data = read()
+      const data = cloneData(read())
       let changed = false
       for (const m of data.masters) {
         if (idMap[m.id] && m.syncedCloudId !== idMap[m.id]) {
@@ -228,7 +306,7 @@ export function createLocalStore(backing?: StorageLike) {
     },
 
     remapProgressResume(oldResumeId: string, newResumeId: string): void {
-      const data = read()
+      const data = cloneData(read())
       let changed = false
       for (const p of data.progress) {
         if (p.resumeId === oldResumeId) {
@@ -246,7 +324,7 @@ export function createLocalStore(backing?: StorageLike) {
       favoriteIds?: string[]
       clearFavorites?: boolean
     }): void {
-      const data = read()
+      const data = cloneData(read())
       const mSet = new Set(ids.masterIds ?? [])
       const rSet = new Set(ids.resumeIds ?? [])
       const pSet = new Set(ids.progressIds ?? [])
@@ -295,6 +373,32 @@ export function createLocalStore(backing?: StorageLike) {
         const m = d.masters.find(x => x.id === id)
         if (m) { m.name = name; m.updatedAt = Date.now() }
       })
+    },
+    deleteMaster(id: string): void {
+      mutate(d => {
+        d.masters = d.masters.filter(m => m.id !== id)
+        const removedItems = new Set(d.items.filter(i => i.masterId === id).map(i => i.id))
+        d.items = d.items.filter(i => i.masterId !== id)
+        d.variants = d.variants.filter(v => !removedItems.has(v.itemId))
+        for (const r of d.resumes) {
+          if (r.masterId === id) r.masterId = null
+          r.selections = r.selections.filter(s => !removedItems.has(s.itemId))
+        }
+        if (!d.masters.length) {
+          const ts = Date.now()
+          d.masters = [{ id: genId('m'), name: '我的大简历', createdAt: ts, updatedAt: ts, storage: 'local' }]
+        }
+      })
+    },
+    masterBundle(masterId: string): { items: LocalItem[]; variantsByItem: Record<string, LocalVariant[]> } {
+      const d = read()
+      const items = d.items.filter(i => i.masterId === masterId).sort((a, b) => a.sort - b.sort)
+      const variantsByItem: Record<string, LocalVariant[]> = {}
+      for (const it of items) variantsByItem[it.id] = []
+      for (const v of d.variants) {
+        if (v.itemId in variantsByItem) variantsByItem[v.itemId].push(v)
+      }
+      return { items, variantsByItem }
     },
 
     // ---- Items & Variants ----

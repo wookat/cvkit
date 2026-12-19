@@ -1,16 +1,8 @@
 import catalog from '../templates/catalog.json'
-import { composeResumeMd, SECTION_TITLE, skinHref } from '../../../../shared/compose'
+import { composeResumeMd, coverHref, SECTION_TITLE, skinHref } from '../../../../shared/compose'
+import type { SelItem } from '../../../../shared/types'
 
-export { SECTION_TITLE, skinHref }
-
-export interface SelItem {
-  itemId: string
-  variantId: string | null
-  ord: number
-  contentMd: string
-  section: string
-  title: string
-}
+export { coverHref, SECTION_TITLE, skinHref, type SelItem }
 
 export function composeMd(opts: {
   title: string

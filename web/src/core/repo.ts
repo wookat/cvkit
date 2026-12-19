@@ -18,6 +18,16 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
       const m = await cloudApi.createMaster(name)
       return { ...m, storage: 'cloud' as const }
     },
+    async renameMaster(id: string, name: string) {
+      return isLocalId(id) || !isAuthed ? (store.renameMaster(id, name), { ok: true }) : cloudApi.renameMaster(id, name)
+    },
+    async deleteMaster(id: string) {
+      return isLocalId(id) || !isAuthed ? (store.deleteMaster(id), { ok: true }) : cloudApi.deleteMaster(id)
+    },
+    async masterBundle(masterId: string) {
+      if (!masterId) return { items: [], variantsByItem: {} }
+      return isLocalId(masterId) || !isAuthed ? store.masterBundle(masterId) : cloudApi.masterBundle(masterId)
+    },
 
     // ---- Items & Variants ----
     async items(masterId: string) {
@@ -129,6 +139,13 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
     },
     async delProgress(id: string) {
       return isLocalId(id) || !isAuthed ? (store.delProgress(id), { ok: true }) : cloudApi.delProgress(id)
+    },
+    async progressEvents(id: string) {
+      if (isLocalId(id) || !isAuthed) {
+        const p = store.progressList().find(x => x.id === id)
+        return p ? [{ status: p.status, time: p.update_time }] : []
+      }
+      return cloudApi.progressEvents(id)
     },
   }
 }

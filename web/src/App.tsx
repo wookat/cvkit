@@ -9,9 +9,7 @@ import { getStore, setStore } from './core/storage'
 import LoginPromptModal from './components/LoginPromptModal'
 import TemplateGallery from './features/templates/TemplateGallery'
 import ResumeList from './features/resume/ResumeList'
-import PublicResume from './features/resume/PublicResume'
 import Landing from './features/landing/Landing'
-import GalleryPage from './features/gallery/GalleryPage'
 
 const EditorPage = lazy(() => import('./features/resume/EditorPage'))
 const AccountPage = lazy(() => import('./features/account/AccountPage'))
@@ -24,10 +22,6 @@ const L = <div className="p-10 text-center text-neutral-400 text-sm">加载中�
 type PageKey = 'templates' | 'editor' | 'resumes' | 'account' | 'admin' | 'community' | 'progress' | 'builder'
 
 export default function App() {
-  const pubMatch = location.pathname.match(/^\/r\/([\w-]+)/)
-  if (pubMatch) return <PublicResume id={pubMatch[1]} />
-  if (location.pathname === '/gallery') return <GalleryPage />
-
   const { status, isAuthed, me, login, logout, refreshMe } = useAuth()
   const repo = useMemo(() => createRepo(isAuthed), [isAuthed])
 

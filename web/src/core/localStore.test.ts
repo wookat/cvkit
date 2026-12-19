@@ -90,4 +90,47 @@ describe('web/src/core/localStore', () => {
     expect(() => store.updateResume(r.id, { contentMd: 'big' })).toThrow(/本地存储空间已满/)
     expect(mem.map.get('cvkit:guest:v1')).toBe(beforeRaw)
   })
+
+  it('caches snapshots in memory, deletes masters safely, and round-trips JSON backups with strict validation', () => {
+    let reads = 0
+    const origGet = mem.getItem.bind(mem)
+    mem.getItem = (k: string) => { reads++; return origGet(k) }
+
+    const s2 = createLocalStore(mem)
+    const m1 = s2.masters()[0]
+    const m2 = s2.createMaster('后端母库')
+    const it = s2.createItem(m2.id, { section: 'project', title: '高并发网关' })
+    const v = s2.createVariant(it.id, { label: '默认', contentMd: '- QPS 10w' })
+    const r = s2.createResume({ masterId: m2.id, templateId: '22', title: '后端简历' })
+    s2.saveSelections(r.id, [{ itemId: it.id, variantId: v.id, ord: 0 }])
+
+    // In-memory cache avoids re-reading storage on consecutive reads
+    const readsBefore = reads
+    s2.masters()
+    s2.resumes()
+    s2.masterBundle(m2.id)
+    expect(reads).toBe(readsBefore)
+
+    // Bundle returns items + variantsByItem
+    const bundle = s2.masterBundle(m2.id)
+    expect(bundle.items).toHaveLength(1)
+    expect(bundle.variantsByItem[it.id]).toHaveLength(1)
+
+    // JSON backup round-trip + malformed backup protection
+    const json = s2.exportBackup()
+    expect(() => s2.importBackup('{bad json')).toThrow()
+    expect(() => s2.importBackup(JSON.stringify({ version: 999 }))).toThrow()
+    expect(s2.resumes()).toHaveLength(1) // existing state untouched after failed import
+
+    const s3 = createLocalStore(makeMemoryStorage())
+    const stats = s3.importBackup(json)
+    expect(stats.resumes).toBe(1)
+    expect(stats.items).toBe(1)
+    expect(s3.resumes()[0].title).toBe('后端简历')
+
+    // Deleting a master unlinks resume.masterId without deleting the resume
+    s2.deleteMaster(m2.id)
+    expect(s2.masters().map(x => x.id)).toEqual([m1.id])
+    expect(s2.resume(r.id)?.masterId).toBeNull()
+  })
 })

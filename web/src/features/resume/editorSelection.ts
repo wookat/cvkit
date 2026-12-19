@@ -1,22 +1,11 @@
 // 编辑器选取拼装保护、安全回显与多步页数迭代逼近纯函数
+import type { SelectionRef, SelItem } from '../../../../shared/types'
 
 export const MIN_FONT_SIZE = 10.5
 export const MIN_LINE_HEIGHT = 1.2
 
-export interface SelectionRef {
-  itemId: string
-  variantId: string | null
-  ord: number
-}
-
-export interface HydratedSelection {
-  itemId: string
-  variantId: string | null
-  ord: number
-  contentMd: string
-  section: string
-  title: string
-}
+export type { SelectionRef }
+export type HydratedSelection = SelItem
 
 /**
  * Hydrate saved selection references once variants for every referenced item have loaded.

@@ -54,6 +54,7 @@ export const api = {
 
   // 投递进度
   progressList: () => req<any[]>('/progress'),
+  progressEvents: (id: string) => req<Array<{ id: number; status: string; time: number }>>(`/progress/${id}/events`),
   addProgress: (b: any) => req<any>('/progress', { method: 'POST', body: JSON.stringify(b) }),
   updateProgress: (id: string, b: any) => req<any>(`/progress/${id}`, { method: 'PATCH', body: JSON.stringify(b) }),
   delProgress: (id: string) => req<any>(`/progress/${id}`, { method: 'DELETE' }),
@@ -82,6 +83,8 @@ export const api = {
   masters: () => req<any[]>('/master'),
   createMaster: (name: string) => req<any>('/master', { method: 'POST', body: JSON.stringify({ name }) }),
   renameMaster: (id: string, name: string) => req<any>(`/master/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  deleteMaster: (id: string) => req<any>(`/master/${id}`, { method: 'DELETE' }),
+  masterBundle: (masterId: string) => req<{ items: any[]; variantsByItem: Record<string, any[]> }>(`/master/${masterId}/bundle`),
   importMaster: (b: { name?: string; filename: string; data: string }) =>
     req<any>('/master/import', { method: 'POST', body: JSON.stringify(b) }),
   masterChat: (messages: any[]) => req<any>('/master/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
