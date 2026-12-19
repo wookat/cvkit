@@ -1,9 +1,8 @@
 // POST /api/export — 云原生渲染服务适配器（经 Cloudflare Service Binding 调用 cvkit-render Worker）
-// 架构见 docs/RENDER_REDESIGN.md：零 VPS、零 Tunnel，同时返回真实排版页数指标。
+// 使用 <base href> + <link> 直接交由无头 Chromium 加载字体与皮肤 CSS（避免在 Worker 内正则内嵌 7MB+ base64 导致 502）。
 
 interface RenderEnv {
   RENDERER?: Fetcher
-  ASSETS?: { fetch: (r: Request) => Promise<Response> }
 }
 
 export interface RenderMetrics {
@@ -20,31 +19,21 @@ export interface RenderOutput {
   metrics: RenderMetrics
 }
 
-async function buildSelfContainedHtml(
+function buildRenderHtml(
   c: any,
   contentHtml: string,
   style: string,
   brand: boolean,
   fullPaper: boolean,
-): Promise<string> {
-  const env = c.env as RenderEnv
+): string {
   const origin = new URL(c.req.url).origin
-  const fetchAsset = async (u: string) => {
-    const path = new URL(u).pathname
-    if (env.ASSETS) {
-      const r = await env.ASSETS.fetch(new Request(origin + path)).catch(() => null as any)
-      if (r && r.ok) return r
-    }
-    return fetch(u)
-  }
-  const [skinCss, fontCss, iconCss] = await Promise.all([
-    inlineCssRecursive(style || '', origin, fetchAsset),
-    inlineCssRecursive('/fonts/export-fonts.css', origin, fetchAsset),
-    inlineCssRecursive('/fonts/iconfont.css', origin, fetchAsset),
-  ])
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>resume</title>
+  const safeSkin = style && style.startsWith('/') ? style : ''
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${origin}/"><title>resume</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
-<style>${fontCss}${iconCss}${skinCss}</style>
+<link rel="stylesheet" href="/fonts/resume-fonts.css">
+<link rel="stylesheet" href="/fonts/iconfont.css">
+<link rel="stylesheet" href="/common.css">
+${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
 <style>@page{size:A4;margin:0}body{margin:0;padding:0;font-size:16px}.markdown-transform-html{width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
 </head><body>
 ${fullPaper ? contentHtml : `<div class="markdown-transform-html jufe">${contentHtml || ''}</div>`}
@@ -67,7 +56,7 @@ export async function renderWithMetrics(
     return null
   }
   try {
-    const html = await buildSelfContainedHtml(c, contentHtml, style, brand, fullPaper)
+    const html = buildRenderHtml(c, contentHtml, style, brand, fullPaper)
     const r = await env.RENDERER.fetch('https://cvkit-render/render', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -108,7 +97,7 @@ export async function measurePaper(
     return null
   }
   try {
-    const html = await buildSelfContainedHtml(c, contentHtml, style, false, fullPaper)
+    const html = buildRenderHtml(c, contentHtml, style, false, fullPaper)
     const r = await env.RENDERER.fetch('https://cvkit-render/measure', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -177,48 +166,4 @@ export default function exportRoute() {
       },
     })
   }
-}
-
-type FetcherFn = (u: string) => Promise<Response | null>
-
-async function inlineCssRecursive(href: string, origin: string, fetcher: FetcherFn, depth = 0): Promise<string> {
-  if (depth > 4 || !href) return ''
-  const abs = href.startsWith('http') ? href : origin + (href.startsWith('/') ? href : '/' + href)
-  const res = await fetcher(abs)
-  if (!res || !res.ok) return ''
-  const base = abs.slice(0, abs.lastIndexOf('/') + 1)
-  let css = await res.text()
-
-  const imports = [...css.matchAll(/@import\s+(?:url\()?['"]?([^'")]+)['"]?\)?\s*;/g)]
-  for (const m of imports) {
-    const sub = await inlineCssRecursive(new URL(m[1], base).href, origin, fetcher, depth + 1)
-    css = css.replace(m[0], sub)
-  }
-
-  const urls = [...css.matchAll(/url\((?!['"]?data:)['"]?([^'")]+)['"]?\)/g)]
-  for (const m of urls) {
-    const u = new URL(m[1], base).href
-    try {
-      const r2 = await fetcher(u)
-      if (!r2 || !r2.ok) continue
-      const buf = await r2.arrayBuffer()
-      if (buf.byteLength > 2e6) continue
-      const mime = u.match(/\.woff2(\?|$)/i) ? 'font/woff2'
-        : u.match(/\.woff(\?|$)/i) ? 'font/woff'
-        : u.match(/\.(ttf|otf)(\?|$)/i) ? 'font/truetype'
-        : u.match(/\.svg(\?|$)/i) ? 'image/svg+xml'
-        : u.match(/\.png(\?|$)/i) ? 'image/png'
-        : u.match(/\.jpe?g(\?|$)/i) ? 'image/jpeg'
-        : 'application/octet-stream'
-      css = css.replace(m[0], `url(data:${mime};base64,${b64(buf)})`)
-    } catch {}
-  }
-  return css
-}
-
-function b64(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf)
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
 }
