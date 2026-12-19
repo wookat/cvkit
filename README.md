@@ -24,7 +24,7 @@ cvkit/
 │       ├── core/       # API 客户端与 Markdown 块级无损序列化（surgical/normalize）
 │       └── features/   # 模板、母库、拼装编辑器、AI 访谈建库、投递进度、社区、会员、后台
 ├── functions/          # Cloudflare Pages Functions（Hono 单体 API + SSR SEO + MCP Server）
-│   ├── api/            # /api/* 路由收口（含 _mcp.ts、_export.ts；临时兼容 /api/v2/* 转发）
+│   ├── api/            # /api/* 单体路由收口（含 _mcp.ts、_export.ts）
 │   ├── jianli/         # 职业模板/指南/范文 SSR 页族
 │   └── _seo/           # SSR 模板与结构化数据
 ├── shared/mth/         # 共享 Markdown → Resume DOM 渲染引擎

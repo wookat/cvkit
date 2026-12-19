@@ -1,4 +1,4 @@
-// cvkit API — Hono 单体路由收口（/api/*，同时兼容转发旧前缀 /api/v2/*）
+// cvkit API — Hono 单体路由收口（/api/*）
 import { Hono } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, asc, inArray } from 'drizzle-orm'
@@ -819,12 +819,5 @@ app.onError((err, c) => {
 })
 export default app
 
-// Pages Functions 入口：统一走 /api/*，临时兼容旧 /api/v2/* 转发
-export const onRequest: PagesFunction = ctx => {
-  const url = new URL(ctx.request.url)
-  if (url.pathname.startsWith('/api/v2/')) {
-    url.pathname = '/api/' + url.pathname.slice('/api/v2/'.length)
-    return app.fetch(new Request(url.toString(), ctx.request), ctx.env as any, ctx)
-  }
-  return app.fetch(ctx.request, ctx.env as any, ctx)
-}
+// Pages Functions 入口：统一由 Hono app 处理 /api/*
+export const onRequest: PagesFunction = ctx => app.fetch(ctx.request, ctx.env as any, ctx)
