@@ -201,11 +201,11 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
         <div className="flex-1" />
         {saveErr && <span className="text-xs text-red-500" role="alert">{saveErr}</span>}
         {!saveErr && initRid && <span className="text-[10px] text-neutral-400">已自动保存</span>}
-        <button className="cv-btn cv-btn-ghost text-xs" onClick={printPdf}>打印 PDF</button>
-        <button className="cv-btn cv-btn-primary text-xs" disabled={!!exporting}
-          onClick={() => exportPdf('pdf')}>{exporting === 'pdf' ? '渲染中…' : 'VPS 导出 PDF'}</button>
+        <button className="cv-btn cv-btn-primary text-xs" onClick={printPdf}>打印 / 导出 PDF</button>
         <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting}
-          onClick={() => exportPdf('png')}>{exporting === 'png' ? '渲染中…' : 'VPS PNG'}</button>
+          onClick={() => exportPdf('pdf')}>{exporting === 'pdf' ? '渲染中…' : '云端 PDF'}</button>
+        <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting}
+          onClick={() => exportPdf('png')}>{exporting === 'png' ? '渲染中…' : '导出 PNG'}</button>
         <button className="cv-btn cv-btn-ghost text-xs" disabled={!!exporting}
           onClick={() => exportPdf('docx')}>{exporting === 'docx' ? '渲染中…' : '导出 docx'}</button>
       </div>

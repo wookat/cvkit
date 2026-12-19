@@ -164,7 +164,7 @@ export default function mcpRoute() {
     })
 
     // ---- ⑤ 导出 PDF ----
-    server.tool('resume_export', '导出简历 PDF（VPS Chrome114 渲染链）', {
+    server.tool('resume_export', '导出简历 PDF（新渲染服务接口，见 docs/RENDER_REDESIGN.md）', {
       resumeId: z.string(), filename: z.string().optional(),
     }, async ({ resumeId, filename }) => {
       const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))

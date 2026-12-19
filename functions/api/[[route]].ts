@@ -110,19 +110,17 @@ app.use('*', async (c, next) => {
 // ---- 大简历 ----
 app.get('/master', async c =>
   c.json(await db(c).select().from(s.masterResume).where(eq(s.masterResume.userId, c.get('userId')))))
-// POST /master/import — 扔一份简历（pdf/docx/md/txt）→ cv-render /extract 抽文本 → LLM 结构化建库
+// POST /master/import — 扔一份简历（md/txt 直接解析；pdf/docx 待新提取服务接入后启用）→ LLM 结构化建库
 app.post('/master/import', async c => {
   const { name, filename, data } = await c.req.json() as any
   if (!data) return c.json({ error: 'no file' }, 400)
   const extName = (filename || '').toLowerCase().split('.').pop() || ''
   let text = ''
   if (['pdf', 'docx'].includes(extName)) {
-    const RENDER_URL = (c.env as any).RENDER_URL || 'https://cvrender.zalize.com/render'
-    const extractUrl = RENDER_URL.replace(/\/render$/, '') + '/extract'
-    const ext = await fetch(extractUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: (c.env as any).RENDER_TOKEN, name: filename, data }) })
-    if (!ext.ok) return c.json({ error: 'extract 失败 ' + ext.status }, 502)
-    text = (await ext.json() as any).text || ''
+    return c.json({
+      error: '旧文档提取服务已下线，重构中（见 docs/RENDER_REDESIGN.md），暂请上传 .md / .txt',
+      code: 'extractor_unconfigured',
+    }, 501)
   } else {
     // txt/md 直接解码
     const bin = atob(data)

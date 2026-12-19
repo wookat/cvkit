@@ -56,4 +56,5 @@ npm run deploy
 ## 文档
 
 - [架构设计（docs/ARCHITECTURE.md）](./docs/ARCHITECTURE.md)
+- [渲染服务重构设计（docs/RENDER_REDESIGN.md）](./docs/RENDER_REDESIGN.md)
 - [工程规范（docs/STANDARDS.md）](./docs/STANDARDS.md)

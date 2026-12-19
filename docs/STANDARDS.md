@@ -13,7 +13,7 @@
 
 ## 3. 域名与 Cloudflare 资源规范
 - **唯一对外域名**：`https://codecv.zalize.com`（`resume.zalize.com` 已配置 301 重定向，其 D1 数据只读保留不删）。
-- **Pages 项目**：`cvkit`（由旧 `cv-v2` 切换迁移；切流前需同步 3 个加密 Secret：`GP_LLM_API_KEY`、`RENDER_TOKEN`、`RENDER_URL`）。
+- **Pages 项目**：`cvkit`（已绑定唯一域名 `https://codecv.zalize.com`；旧 `cv-v2`、`codecv-mcp-do`、`honestcv`、`cv-render` 隧道已全部删除清理）。
 - **D1 数据库**：`codecv-db`（所有 schema 变更必须新增 `migrations/*.sql`）。
 - **KV 命名空间**：`UPSTASH_KV`。
 
