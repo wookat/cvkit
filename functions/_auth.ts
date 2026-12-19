@@ -271,20 +271,27 @@ export async function resolveEffectiveEntitlements(
       const st = await env.DB.prepare('SELECT cached_tier, cached_tier_expires_at FROM user_state WHERE user_id = ?')
         .bind(principal.userId)
         .first<{ cached_tier?: string; cached_tier_expires_at?: number | null }>()
-      const valid = st && (!st.cached_tier_expires_at || Number(st.cached_tier_expires_at) > Date.now())
-      const tier: MembershipTier = valid ? normalizeTier(st.cached_tier) : 'free'
+      const valid = Boolean(st && (!st.cached_tier_expires_at || Number(st.cached_tier_expires_at) > Date.now()))
+      const tier: MembershipTier = valid && st ? normalizeTier(st.cached_tier) : 'free'
       resolved = {
         tier,
         isPro: tier === 'pro' || tier === 'max',
         primaryPlan: null,
         expiresAt: valid && st?.cached_tier_expires_at ? new Date(st.cached_tier_expires_at).toISOString() : null,
-        isLifetime: valid && tier !== 'free' && st?.cached_tier_expires_at === null,
+        isLifetime: Boolean(valid && tier !== 'free' && st?.cached_tier_expires_at === null),
       }
     }
   }
 
-  entCache.set(cacheKey, { value: resolved, exp: Date.now() + ENT_CACHE_TTL_MS })
-  return resolved
+  const finalRes: EffectiveEntitlements = resolved ?? {
+    tier: 'free',
+    isPro: false,
+    primaryPlan: null,
+    expiresAt: null,
+    isLifetime: false,
+  }
+  entCache.set(cacheKey, { value: finalRes, exp: Date.now() + ENT_CACHE_TTL_MS })
+  return finalRes
 }
 
 export function canReadAdmin(p: AuthPrincipal | null): boolean {

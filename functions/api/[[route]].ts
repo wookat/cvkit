@@ -386,7 +386,7 @@ app.post('/master/import', async c => {
     }
   } else if (extName === 'docx') {
     try {
-      const docxRes = await mammoth.extractRawText({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })
+      const docxRes = await mammoth.extractRawText({ arrayBuffer: bytes.slice().buffer })
       text = docxRes.value || ''
     } catch (e: any) {
       return c.json({ error: 'DOCX 解析失败：' + String(e?.message || e).slice(0, 120) }, 422)
@@ -434,7 +434,7 @@ app.post('/master/import', async c => {
 })
 
 // ---- 条目 & 版本 ----
-const ItemBody = z.object({ section: z.string(), title: z.string(), sort: z.number().optional(), meta: z.record(z.any()).optional() })
+const ItemBody = z.object({ section: z.string(), title: z.string(), sort: z.number().optional(), meta: z.record(z.string(), z.unknown()).optional() })
 app.get('/master/:id/items', async c =>
   await ownMaster(c, c.req.param('id'))
     ? c.json(await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, c.req.param('id'))).orderBy(asc(s.resumeItem.sort)))
@@ -577,7 +577,7 @@ app.delete('/resumes/:id', async c => {
 app.put('/resumes/:id/selections', async c => {
   const rid = c.req.param('id')
   if (!await ownResume(c, rid)) return forbid(c)
-  const rawList = z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number(), overrides: z.record(z.any()).optional() })).parse(await c.req.json())
+  const rawList = z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number(), overrides: z.record(z.string(), z.unknown()).optional() })).parse(await c.req.json())
   const dedupMap = new Map<string, (typeof rawList)[number]>()
   for (const it of rawList) dedupMap.set(it.itemId, it)
   const list = [...dedupMap.values()]
@@ -599,7 +599,7 @@ app.put('/resumes/:id/selections', async c => {
 app.put('/resumes/:id/extras', async c => {
   const rid = c.req.param('id')
   if (!await ownResume(c, rid)) return forbid(c)
-  const map = z.record(z.string()).parse(await c.req.json())
+  const map = z.record(z.string(), z.string()).parse(await c.req.json())
   const stmts = [
     c.env.DB.prepare('DELETE FROM resume_extra WHERE resume_id = ?').bind(rid),
     ...Object.entries(map).map(([k, v]) =>
@@ -1037,4 +1037,4 @@ app.onError((err, c) => {
 export default app
 
 // Pages Functions 入口
-export const onRequest: PagesFunction = ctx => app.fetch(ctx.request, ctx.env as any, ctx)
+export const onRequest: PagesFunction = ctx => app.fetch(ctx.request, ctx.env as any, ctx as unknown as ExecutionContext)

@@ -58,7 +58,7 @@ export default function mcpRoute() {
       async ({ masterId }) => {
         if (!await ownM(masterId)) return text(JSON.stringify({ error: 'not found' }))
         const items = await db.select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
-        const out = []
+        const out: any[] = []
         for (const it of items) {
           const vars = await db.select().from(s.itemVariant).where(eq(s.itemVariant.itemId, it.id))
           out.push({ ...it, variants: vars })
@@ -73,7 +73,7 @@ export default function mcpRoute() {
       if (!await ownM(masterId)) return text(JSON.stringify({ error: 'not found' }))
       const row = { id: uid(), masterId, section, title, sort: 0, metaJson: '{}', createdAt: now(), updatedAt: now() }
       await db.insert(s.resumeItem).values(row)
-      let variant = null
+      let variant: any = null
       if (contentMd !== undefined) {
         variant = { id: uid(), itemId: row.id, label: label ?? '默认', contentMd, createdAt: now() }
         await db.insert(s.itemVariant).values(variant)
@@ -109,11 +109,11 @@ export default function mcpRoute() {
     }, async ({ name, items }) => {
       const master = { id: uid(), userId, name, createdAt: now(), updatedAt: now() }
       await db.insert(s.masterResume).values(master)
-      const out = []
+      const out: any[] = []
       for (const [i, it] of items.entries()) {
         const item = { id: uid(), masterId: master.id, section: it.section, title: it.title, sort: it.sort ?? i, metaJson: '{}', createdAt: now(), updatedAt: now() }
         await db.insert(s.resumeItem).values(item)
-        const vars = []
+        const vars: any[] = []
         for (const v of it.variants) {
           const vr = { id: uid(), itemId: item.id, label: v.label, contentMd: v.contentMd, createdAt: now() }
           await db.insert(s.itemVariant).values(vr)
@@ -259,9 +259,9 @@ async function composeFor(db: any, resumeId: string, title: string, userId: stri
   const vIds = sel.map((x: any) => x.variantId).filter(Boolean)
   const rawItems = iIds.length ? await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, iIds)) : []
   const items = rawItems.filter((it: any) => masterSet.has(it.masterId))
-  const iMap = new Map(items.map((x: any) => [x.id, x]))
+  const iMap = new Map<string, any>(items.map((x: any) => [x.id, x]))
   const rawVars = vIds.length ? await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, vIds)) : []
-  const vMap = new Map(rawVars.filter((v: any) => iMap.has(v.itemId)).map((x: any) => [x.id, x]))
+  const vMap = new Map<string, any>(rawVars.filter((v: any) => iMap.has(v.itemId)).map((x: any) => [x.id, x]))
   const out = sel
     .filter((it: any) => iMap.has(it.itemId))
     .map((it: any) => {

@@ -57,8 +57,7 @@ function isAllowedAssetUrl(reqUrl: string, allowedOrigin: string | null): boolea
       u.pathname === '/common.css' ||
       u.pathname.startsWith('/css/') ||
       u.pathname.startsWith('/fonts/') ||
-      u.pathname.startsWith('/images/') ||
-      u.pathname.startsWith('/codecv-assets/')
+      u.pathname.startsWith('/images/')
     )
   } catch {
     return false

@@ -47,3 +47,8 @@ export function composeResumeMd(opts: {
 export function skinHref(templateId: string): string {
   return `/css/style_${templateId.replace(/^cv-/, '')}.css`
 }
+
+export function coverHref(templateId: string, slug?: string): string {
+  const base = (slug || `cv-${templateId.replace(/^cv-/, '')}`).replace(/_/g, '-')
+  return `/covers/${base}.webp`
+}

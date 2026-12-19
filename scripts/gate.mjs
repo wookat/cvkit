@@ -18,6 +18,8 @@ run(`"${esbuild}" "${join(ROOT, 'scripts/mth-entry.ts')}" --bundle --format=esm 
 // serial 归一化器打包
 run(`"${esbuild}" "${join(ROOT, 'web/src/core/serial/normalize.ts')}" --bundle --format=esm --outfile="${join(ROOT, '.cache/norm-bundle.mjs')}"`)
 
+// 门0: 全仓库 TypeScript 静态类型检查
+run('npm run typecheck')
 // 门1+3: vitest 全套（不变量 + 编辑块）
 run('npx vitest run --config vitest.config.ts')
 // 门2: 渲染比对

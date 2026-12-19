@@ -9,7 +9,7 @@ const mdLite = (md: string) => esc(md)
   .replace(/(<li>(?:(?!<\/li>).)*<\/li>(?:<br>)?)+/g, m => `<ul>${m.replace(/<br>/g, '')}</ul>`)
 
 export const onRequestGet: PagesFunction = async (context) => {
-  const env: any = context.env
+  const env = context.env as { DB: D1Database }
   const id = context.params.id as string
   const r: any = await env.DB.prepare('SELECT title, template_id, content_md, updated_at FROM resume WHERE id=?').bind(id).first()
   if (!r) return new Response('简历不存在', { status: 404 })
