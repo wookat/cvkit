@@ -133,4 +133,40 @@ describe('web/src/core/localStore', () => {
     expect(s2.masters().map(x => x.id)).toEqual([m1.id])
     expect(s2.resume(r.id)?.masterId).toBeNull()
   })
+
+  it('rejects nested malformed backups / non-local IDs and isolates memCache from external mutations', () => {
+    const r = store.createResume({ templateId: '22', title: '安全草稿' })
+    store.setFavorite('22', true)
+
+    // Nested null & cloud-ID poisoning must be rejected without corrupting state
+    expect(() => store.importBackup(JSON.stringify({
+      version: 1,
+      masters: [null],
+      items: [],
+      variants: [],
+      resumes: [{ id: 'r_cloud' }],
+      favorites: [],
+      progress: [],
+    }))).toThrow()
+    expect(() => store.importBackup(JSON.stringify({
+      version: 1,
+      masters: [{ id: 'cloud_m1', name: 'bad', createdAt: 1, updatedAt: 1 }],
+      items: [],
+      variants: [],
+      resumes: [],
+      favorites: [],
+      progress: [],
+    }))).toThrow()
+    expect(store.resumes()).toHaveLength(1)
+    expect(store.resume(r.id)?.title).toBe('安全草稿')
+
+    // Mutating returned references must not poison memCache
+    const favs = store.favorites()
+    favs.push('hacked')
+    expect(store.favorites()).toEqual(['22'])
+
+    const snap = store.snapshot()
+    snap.resumes.length = 0
+    expect(store.resumes()).toHaveLength(1)
+  })
 })

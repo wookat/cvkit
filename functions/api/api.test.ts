@@ -113,6 +113,18 @@ function makeEnv(opts: {
           const hit = tables.resume_selection.filter(s => s.resume_id === args[0])
           return { cols: ['resume_id', 'item_id', 'variant_id', 'ord', 'overrides_json'], rows: hit }
         }
+        if (/FROM resume r WHERE r\.user_id\s*=\s*\?/i.test(norm) && /AS shared/i.test(norm)) {
+          const hit = tables.resume
+            .filter(r => r.user_id === args[0])
+            .map(r => ({
+              ...r,
+              shared: tables.resume_extra.some(e => e.resume_id === r.id && e.field_key === 'share_on' && e.value_md === '1') ? 1 : 0,
+            }))
+          return {
+            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at', 'shared'],
+            rows: hit,
+          }
+        }
         if (/FROM "?resume_extra"?/i.test(norm)) {
           let hit = tables.resume_extra
           if (/where.*"?resume_id"?\s+in/i.test(norm)) hit = hit.filter(e => args.includes(e.resume_id))
@@ -149,7 +161,11 @@ function makeEnv(opts: {
       }
 
       const stmt: any = {
-        bind(...a: any[]) { args = a; return stmt },
+        bind(...a: any[]) {
+          if (a.length > 100) throw new Error('D1_MAX_BIND_PARAMS')
+          args = a
+          return stmt
+        },
         async first() {
           const { rows } = selectRows()
           return rows[0] ?? null
@@ -240,6 +256,9 @@ function makeEnv(opts: {
           }
           if (/^INSERT INTO "?resume_selection"?/i.test(norm)) {
             const [resume_id, item_id, variant_id, ord, overrides_json] = args
+            if (tables.resume_selection.some(s => s.resume_id === resume_id && s.item_id === item_id)) {
+              throw new Error('UNIQUE constraint failed: resume_selection.resume_id, resume_selection.item_id')
+            }
             tables.resume_selection.push({ resume_id, item_id, variant_id, ord, overrides_json })
             return { meta: { changes: 1 } }
           }
@@ -684,5 +703,81 @@ describe('overhauled /api/* and /api/mcp', () => {
     expect(delOk.status).toBe(200)
     expect(tables.master_resume).toHaveLength(0)
     expect(tables.resume.find(r => r.id === 'r1')?.master_id).toBeNull()
+  })
+
+  it('hardens AI prototype actions, D1 >100 bind params, templateId allowlist, no-store header, and duplicate LLM picks', async () => {
+    const key = await makeKey('k-hard')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-hard', {
+      sub: 'u_hard', email: 'h@zalize.com', name: 'H', email_verified: true,
+      role: 'user', permissions: [], tier: 'max',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { u_hard: 'max' } })
+    tables.user_state.push({ user_id: 'u_hard', email: 'h@zalize.com', name: 'H', ai_credits: 5, cached_tier: 'max', cached_tier_expires_at: null, created_at: 1, updated_at: 1 })
+
+    // 1. Authenticated API responses must carry Cache-Control: no-store
+    const meRes = await app.fetch(new Request('https://codecv.zalize.com/api/me', { headers: { Authorization: `Bearer ${jwt}` } }), env)
+    expect(meRes.headers.get('cache-control')).toContain('no-store')
+
+    // 2. Prototype property action on POST /api/ai returns 400 without touching LLM
+    for (const badAct of ['toString', 'constructor', '__proto__']) {
+      const r = await app.fetch(new Request('https://codecv.zalize.com/api/ai', {
+        method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ action: badAct, text: 'hi' }),
+      }), env)
+      expect(r.status).toBe(400)
+    }
+
+    // 3. Invalid templateId rejected with 400
+    const badTpl = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', {
+      method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ templateId: '../../api/health', title: 'Bad' }),
+    }), env)
+    expect(badTpl.status).toBe(400)
+
+    // 4. >100 resumes & >100 master items must NOT exceed D1 100-bind-param cap
+    tables.master_resume.push({ id: 'm_big', user_id: 'u_hard', name: 'Big', created_at: 1, updated_at: 1 })
+    for (let i = 0; i < 115; i++) {
+      tables.resume.push({ id: `rb_${i}`, user_id: 'u_hard', master_id: 'm_big', template_id: '22', title: `R${i}`, target_jd: '', content_md: '', target_pages: null, created_at: 1, updated_at: 1 })
+      tables.resume_item.push({ id: `ib_${i}`, master_id: 'm_big', section: 'project', title: `P${i}`, sort: i, meta_json: '{}', created_at: 1, updated_at: 1 })
+      tables.item_variant.push({ id: `vb_${i}`, item_id: `ib_${i}`, label: '默认', content_md: '- x', created_at: 1 })
+    }
+    tables.resume_extra.push({ resume_id: 'rb_0', field_key: 'share_on', value_md: '1' })
+    const bigResumes = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', { headers: { Authorization: `Bearer ${jwt}` } }), env)
+    expect(bigResumes.status).toBe(200)
+    const bigList = await bigResumes.json() as any[]
+    expect(bigList).toHaveLength(115)
+    expect(bigList.find(r => r.id === 'rb_0')?.shared).toBe(true)
+
+    const bigBun = await app.fetch(new Request('https://codecv.zalize.com/api/master/m_big/bundle', { headers: { Authorization: `Bearer ${jwt}` } }), env)
+    expect(bigBun.status).toBe(200)
+    expect((await bigBun.json() as any).items).toHaveLength(115)
+
+    // 5. Duplicate itemId from LLM in /api/jd/generate deduplicates cleanly (no UNIQUE crash / orphan row)
+    const origFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            title: '去重简历',
+            selections: [
+              { itemId: 'ib_0', variantId: 'vb_0', section: 'project', contentMd: '- A' },
+              { itemId: 'ib_0', variantId: 'vb_0', section: 'project', contentMd: '- A dup' },
+            ],
+          }),
+        },
+      }],
+    }), { status: 200 })) as any
+    try {
+      const dupGen = await app.fetch(new Request('https://codecv.zalize.com/api/jd/generate', {
+        method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ masterId: 'm_big', jd: '前端', templateId: '22' }),
+      }), env)
+      expect(dupGen.status).toBe(201)
+      expect((await dupGen.json() as any).count).toBe(1)
+    } finally {
+      globalThis.fetch = origFetch
+    }
   })
 })

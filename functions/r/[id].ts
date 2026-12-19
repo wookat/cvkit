@@ -1,42 +1,51 @@
 // /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 114 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
 import { skinHref } from '../../shared/compose'
 import { FONT_STYLESHEETS, PAPER_RESET } from '../../web/src/features/resume/renderContract'
+import { TPL_SET } from '../_catalog'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
-import { CSP_HEADER, esc } from '../_seo/render'
+import { PUBLIC_RESUME_CSP, esc } from '../_seo/render'
+
+const SAFE_SKIN_RE = /^\/css\/style_[A-Za-z0-9_-]+\.css$/
 
 export const onRequestGet: PagesFunction = async (context) => {
-  const env = context.env as { DB: D1Database; ASSETS?: { fetch: (r: Request) => Promise<Response> } }
-  const id = String(context.params.id || '')
-  const r = await env.DB.prepare('SELECT title, template_id, content_md, updated_at FROM resume WHERE id=?').bind(id).first<{
-    title: string
-    template_id: string
-    content_md: string
-    updated_at: number
-  }>()
-  if (!r) return new Response('简历不存在', { status: 404 })
+  try {
+    const env = context.env as { DB: D1Database; ASSETS?: { fetch: (r: Request) => Promise<Response> } }
+    const id = String(context.params.id || '')
+    if (!id || id.length > 128) return new Response('简历不存在', { status: 404, headers: { 'x-content-type-options': 'nosniff' } })
 
-  const exRes = await env.DB.prepare('SELECT field_key, value_md FROM resume_extra WHERE resume_id=?').bind(id).all<{
-    field_key: string
-    value_md: string
-  }>()
-  const exMap = new Map((exRes.results ?? []).map(x => [x.field_key, x.value_md]))
-  if (exMap.get('share_on') !== '1') return new Response('该简历未公开分享', { status: 404 })
+    const r = await env.DB.prepare('SELECT title, template_id, content_md, updated_at FROM resume WHERE id=?').bind(id).first<{
+      title: string
+      template_id: string
+      content_md: string
+      updated_at: number
+    }>()
+    if (!r) return new Response('简历不存在', { status: 404, headers: { 'x-content-type-options': 'nosniff' } })
 
-  let opts = {}
-  const optsRaw = exMap.get('paper_opts')
-  if (optsRaw) {
-    try { opts = sanitizePaperOptions(JSON.parse(optsRaw)) } catch {}
-  }
-  const photo = sanitizePhotoDataUrl(exMap.get('photo'))
-  const seed = await templateSeed(env, context.request.url, r.template_id).catch(() => ({}))
-  const paperHtml = renderPaper(r.content_md || '', seed, opts, photo)
-  const skin = skinHref((seed as any).slug || r.template_id)
+    const exRes = await env.DB.prepare('SELECT field_key, value_md FROM resume_extra WHERE resume_id=?').bind(id).all<{
+      field_key: string
+      value_md: string
+    }>()
+    const exMap = new Map((exRes.results ?? []).map(x => [x.field_key, x.value_md]))
+    if (exMap.get('share_on') !== '1') return new Response('该简历未公开分享', { status: 404, headers: { 'x-content-type-options': 'nosniff' } })
 
-  const origin = new URL(context.request.url).origin
-  const title = r.title || '公开简历'
-  const desc = (r.content_md || '').replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
+    let opts = {}
+    const optsRaw = exMap.get('paper_opts')
+    if (optsRaw) {
+      try { opts = sanitizePaperOptions(JSON.parse(optsRaw)) } catch {}
+    }
+    const photo = sanitizePhotoDataUrl(exMap.get('photo'))
+    const rawTpl = String(r.template_id || '').replace(/^cv-/, '')
+    const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
+    const seed = await templateSeed(env, context.request.url, safeTpl).catch(() => ({}))
+    const paperHtml = renderPaper(r.content_md || '', seed, opts, photo)
+    const candidateSkin = skinHref((seed as any).slug || safeTpl)
+    const skin = SAFE_SKIN_RE.test(candidateSkin) ? candidateSkin : '/css/style_22.css'
 
-  const html = `<!doctype html><html lang="zh-CN"><head>
+    const origin = new URL(context.request.url).origin
+    const title = r.title || '公开简历'
+    const desc = (r.content_md || '').replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
+
+    const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | cvkit 简历分享</title>
 <meta name="description" content="${esc(desc)}">
@@ -62,17 +71,23 @@ body{margin:0;background:#e5e7eb;font-family:system-ui,-apple-system,'Noto Sans 
   <a class="brand" href="/">← cvkit</a>
   <span>「${esc(title)}」</span>
   <span class="meta">更新于 ${new Date(r.updated_at).toLocaleDateString('zh-CN')} · 由 cvkit 制作</span>
-  <a class="cta" href="/?tpl=${esc(r.template_id)}">用同款模板制作我的简历 →</a>
+  <a class="cta" href="/?tpl=${encodeURIComponent(safeTpl)}">用同款模板制作我的简历 →</a>
 </header>
 <main class="stage"><div class="paper-shell">${paperHtml}</div></main>
 </body></html>`
 
-  return new Response(html, {
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'public, max-age=300, s-maxage=300',
-      'content-security-policy': CSP_HEADER,
-      'x-content-type-options': 'nosniff',
-    },
-  })
+    return new Response(html, {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=300, s-maxage=300',
+        'content-security-policy': PUBLIC_RESUME_CSP,
+        'x-content-type-options': 'nosniff',
+      },
+    })
+  } catch {
+    return new Response('服务暂不可用，请稍后重试', {
+      status: 500,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' },
+    })
+  }
 }

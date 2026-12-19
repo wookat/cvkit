@@ -1,6 +1,6 @@
 // 简历 CRUD、30 版云端历史快照、原子 selections / extras 读写与分享状态标记
 import { Hono } from 'hono'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { resolveEffectiveEntitlements } from '../../_auth'
 import { enforceResumeQuota } from '../../_quota'
@@ -9,6 +9,7 @@ import {
   dbOf,
   execBatch,
   forbid,
+  isValidTemplateId,
   now,
   ownResume,
   uid,
@@ -18,7 +19,7 @@ import {
 
 const ResumeBody = z.object({
   masterId: z.string().nullable().optional(),
-  templateId: z.string(),
+  templateId: z.string().refine(isValidTemplateId, 'invalid templateId'),
   title: z.string().optional(),
   targetJd: z.string().optional(),
   contentMd: z.string().optional(),
@@ -26,17 +27,27 @@ const ResumeBody = z.object({
 })
 
 export function registerResumeRoutes(app: Hono<ApiEnv>) {
-  // GET /resumes — 批量附带 shared 状态（1+1 查询，零 N+1）
+  // GET /resumes — 单条 SQL EXISTS 附带 shared 状态（零 N+1、不拉取大 photo 字段、无 D1 100 绑定上限风险）
   app.get('/resumes', async c => {
-    const list = await dbOf(c).select().from(s.resume).where(eq(s.resume.userId, c.get('userId')))
-    if (!list.length) return c.json([])
-    const ids = list.map(r => r.id)
-    const shareRows = await dbOf(c)
-      .select({ resumeId: s.resumeExtra.resumeId, fieldKey: s.resumeExtra.fieldKey, valueMd: s.resumeExtra.valueMd })
-      .from(s.resumeExtra)
-      .where(inArray(s.resumeExtra.resumeId, ids))
-    const sharedSet = new Set(shareRows.filter(e => e.fieldKey === 'share_on' && e.valueMd === '1').map(e => e.resumeId))
-    return c.json(list.map(r => ({ ...r, shared: sharedSet.has(r.id) })))
+    const res = await c.env.DB.prepare(
+      `SELECT r.id, r.user_id, r.master_id, r.template_id, r.title, r.target_jd, r.content_md, r.target_pages, r.created_at, r.updated_at,
+        EXISTS(SELECT 1 FROM resume_extra e WHERE e.resume_id = r.id AND e.field_key = 'share_on' AND e.value_md = '1') AS shared
+       FROM resume r WHERE r.user_id = ? ORDER BY r.updated_at DESC`,
+    ).bind(c.get('userId')).all<any>()
+    const rows = (res.results ?? []).map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      masterId: r.master_id ?? null,
+      templateId: r.template_id,
+      title: r.title ?? '',
+      targetJd: r.target_jd ?? '',
+      contentMd: r.content_md ?? '',
+      targetPages: r.target_pages ?? null,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      shared: Boolean(r.shared),
+    }))
+    return c.json(rows)
   })
 
   app.post('/resumes', async c => {

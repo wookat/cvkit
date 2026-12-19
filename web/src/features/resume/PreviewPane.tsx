@@ -63,14 +63,22 @@ const PreviewPane = forwardRef<PreviewHandle, {
   const compute = (): PageMetrics => {
     const el = paperRef.current
     const tp = targetPagesRef.current ?? null
-    const h = el ? Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) : A4_HEIGHT_PX
+    const zoom = optsRef.current.zoom && optsRef.current.zoom > 0 ? optsRef.current.zoom : 1
+    // 使用未缩放的布局高度（offsetHeight / scrollHeight），避免 CSS zoom 放大 getBoundingClientRect 误导一键适配
+    const h = el
+      ? Math.ceil(Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height / zoom))
+      : A4_HEIGHT_PX
     const pageCount = Math.max(1, Math.ceil((h - 4) / A4_HEIGHT_PX))
     const overflowPx = tp ? h - tp * A4_HEIGHT_PX : 0
     const sectionHeights: SectionHeight[] = el
-      ? Array.from(el.querySelectorAll('.resume-module')).map((mod) => ({
-          title: (mod.querySelector('h2')?.textContent || '未命名小节').trim().slice(0, 32),
-          heightPx: Math.ceil(mod.getBoundingClientRect().height),
-        }))
+      ? Array.from(el.querySelectorAll('.resume-module')).map((mod) => {
+          const hm = mod as HTMLElement
+          const rawH = hm.offsetHeight || hm.getBoundingClientRect().height / zoom
+          return {
+            title: (mod.querySelector('h2')?.textContent || '未命名小节').trim().slice(0, 32),
+            heightPx: Math.ceil(rawH),
+          }
+        })
       : []
     return {
       contentHeightPx: h,

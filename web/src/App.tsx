@@ -1,5 +1,5 @@
 // cvkit 主应用壳：免登录本地优先 + Z Account 静默 SSO + 独立母库中心 + 免登录 .md/.txt 导入 + 一键云同步
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './core/api/client'
 import { useAuth } from './core/auth'
 import { localStore } from './core/localStore'
@@ -58,22 +58,21 @@ export default function App() {
     if (isAuthed) setEntered(true)
   }, [isAuthed])
 
-  const loadMasters = (preferredId?: string) => {
+  const loadMasters = useCallback((preferredId?: string) => {
     repo.masters().then(ms => {
       setMasters(ms)
-      if (preferredId && ms.some((m: any) => m.id === preferredId)) {
-        setMasterId(preferredId)
-      } else if (ms.length && !ms.some((m: any) => m.id === masterId)) {
-        setMasterId(ms[0].id)
-      }
+      setMasterId(cur => {
+        if (preferredId && ms.some((m: any) => m.id === preferredId)) return preferredId
+        if (ms.length && !ms.some((m: any) => m.id === cur)) return ms[0].id
+        return cur
+      })
     }).catch(e => setErr(String(e?.message || e)))
-  }
+  }, [repo])
 
   useEffect(() => {
     if (status === 'loading') return
     loadMasters()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, isAuthed, syncTick])
+  }, [status, isAuthed, syncTick, loadMasters])
 
   if (location.pathname === '/' && !entered && !isAuthed && !initTpl && !initRid) {
     return <Landing onEnter={() => setEntered(true)} onLogin={() => login()} />

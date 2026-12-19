@@ -9,6 +9,8 @@ export type Crumb = { name: string; url: string }
 export const SITE = 'cvkit'
 // Pages 的 _headers 不作用于 Functions 响应，SSR 页的 CSP 必须在这里显式下发
 export const CSP_HEADER = "default-src 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'self'"
+// 公开分享简历 /r/:id 允许正文内嵌的外链 https: 图片（与 sanitizeImageSrc 保持一致）
+export const PUBLIC_RESUME_CSP = "default-src 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data: https:; font-src 'self' data:; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'"
 
 export const tplName = (id: string) => (catalog as any)[id]?.name || `简历模板 ${id}`
 export const tplTags = (id: string): string[] => (catalog as any)[id]?.tags || []

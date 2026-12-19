@@ -10,6 +10,7 @@ import {
   dbOf,
   forbid,
   guardAi,
+  isValidTemplateId,
   loadMasterBundle,
   now,
   ownMaster,
@@ -83,7 +84,7 @@ JD：${jd.slice(0, 2000)}
   const firstVar = new Map<string, any>()
   for (const p of pool) if (p.variants.length) firstVar.set(p.itemId, p.variants[0])
 
-  const picks = (j.selections || []).map((p: any) => {
+  const rawPicks = (j.selections || []).map((p: any) => {
     if (vMap.get(p.variantId)?.itemId === p.itemId) return p
     if (byItem.has(p.itemId)) {
       const v = firstVar.get(p.itemId)
@@ -91,6 +92,13 @@ JD：${jd.slice(0, 2000)}
     }
     return null
   }).filter(Boolean)
+  // 按 itemId 去重，避免 LLM 返回重复项触发 resume_selection 主键冲突留下孤儿行
+  const seenItemIds = new Set<string>()
+  const picks = rawPicks.filter((p: any) => {
+    if (seenItemIds.has(p.itemId)) return false
+    seenItemIds.add(p.itemId)
+    return true
+  })
   if (!picks.length) throw new Error('AI 未产出有效选取')
 
   const rid = uid()
@@ -186,6 +194,7 @@ JD：${String(jd).slice(0, 2000)}
   app.post('/jd/generate', async c => {
     const { masterId, jd, templateId, title, targetPages } = await c.req.json().catch(() => ({})) as any
     if (!masterId || !jd || !templateId) return c.json({ error: 'missing masterId/jd/templateId' }, 400)
+    if (!isValidTemplateId(String(templateId))) return c.json({ error: 'invalid templateId' }, 400)
     if (!await ownMaster(c, masterId)) return forbid(c)
     const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
     const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
@@ -209,6 +218,7 @@ JD：${String(jd).slice(0, 2000)}
   app.post('/jd/batch', async c => {
     const { masterId, templateId, jds, targetPages } = await c.req.json().catch(() => ({})) as any
     if (!masterId || !templateId || !Array.isArray(jds) || !jds.length) return c.json({ error: 'missing params' }, 400)
+    if (!isValidTemplateId(String(templateId))) return c.json({ error: 'invalid templateId' }, 400)
     if (!await ownMaster(c, masterId)) return forbid(c)
     const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
     const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
@@ -290,8 +300,10 @@ ${safeText}`,
 简历文本：
 ${safeText}`,
     }
+    if (typeof action !== 'string' || !Object.hasOwn(prompts, action)) {
+      return c.json({ error: 'unknown action' }, 400)
+    }
     const prompt = prompts[action]
-    if (!prompt) return c.json({ error: 'unknown action' }, 400)
     const g = await guardAi(c, 'ai', 20)
     if (!g.ok) return g.res
     const llm = await callLlm(c.env, {

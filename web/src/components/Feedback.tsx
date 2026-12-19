@@ -1,5 +1,5 @@
 // 轻量零依赖全局反馈原语：Toast 队列 + 非阻塞 Confirm / Prompt 弹窗（取代原生 alert/confirm/prompt）
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 
 type ToastKind = 'info' | 'success' | 'error'
 interface ToastItem { id: number; kind: ToastKind; text: string }
@@ -44,23 +44,49 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const confirm = useCallback((message: string, opts?: { title?: string; danger?: boolean }) => {
     return new Promise<boolean>(resolve => {
-      setDialog({ kind: 'confirm', title: opts?.title || '请确认', message, danger: opts?.danger, resolve })
+      setDialog(prev => {
+        if (prev) {
+          if (prev.kind === 'confirm') prev.resolve(false)
+          else prev.resolve(null)
+        }
+        return { kind: 'confirm', title: opts?.title || '请确认', message, danger: opts?.danger, resolve }
+      })
     })
   }, [])
 
   const prompt = useCallback((title: string, defaultValue = '', placeholder = '') => {
     setInputVal(defaultValue)
     return new Promise<string | null>(resolve => {
-      setDialog({ kind: 'prompt', title, defaultValue, placeholder, resolve })
+      setDialog(prev => {
+        if (prev) {
+          if (prev.kind === 'confirm') prev.resolve(false)
+          else prev.resolve(null)
+        }
+        return { kind: 'prompt', title, defaultValue, placeholder, resolve }
+      })
     })
   }, [])
 
-  const closeDialog = () => {
+  const closeDialog = useCallback(() => {
+    setDialog(prev => {
+      if (!prev) return null
+      if (prev.kind === 'confirm') prev.resolve(false)
+      else prev.resolve(null)
+      return null
+    })
+  }, [])
+
+  useEffect(() => {
     if (!dialog) return
-    if (dialog.kind === 'confirm') dialog.resolve(false)
-    else dialog.resolve(null)
-    setDialog(null)
-  }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeDialog()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [dialog, closeDialog])
 
   return (
     <FeedbackCtx.Provider value={{ toast, confirm, prompt }}>

@@ -14,6 +14,7 @@ import type { PaperOptions } from '../../web/src/features/resume/renderContract'
 import { renderResume, type RenderOutput } from './_export'
 import {
   getDb,
+  isValidTemplateId,
   loadMasterBundle,
   now,
   ownItemBy,
@@ -125,7 +126,7 @@ export default function mcpRoute() {
 
     // ---- ② 按 JD 选取建简历（执行会员份数配额与跨租户校验） ----
     server.tool('resume_select', '为大简历按 JD 与目标页数建一份岗位简历：写选取清单并返回合成 md', {
-      masterId: z.string(), templateId: z.string(), title: z.string().optional(), targetJd: z.string(),
+      masterId: z.string(), templateId: z.string().refine(isValidTemplateId, 'invalid templateId'), title: z.string().optional(), targetJd: z.string(),
       targetPages: z.number().int().min(1).max(10).nullable().optional(),
       selections: z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number() })),
     }, async ({ masterId, templateId, title, targetJd, targetPages, selections }) => {

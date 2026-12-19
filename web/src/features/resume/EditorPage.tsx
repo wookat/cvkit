@@ -77,6 +77,8 @@ export default function EditorPage({
   const optsDirtyRef = useRef(false)
   const manualEditRef = useRef(false)
   const createdRef = useRef(false)
+  const hydratedRef = useRef(!initRid)
+  const hydratedIdRef = useRef<string | undefined>(undefined)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const optsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -88,7 +90,11 @@ export default function EditorPage({
   useEffect(() => {
     if (status === 'loading') return
     if (initRid) {
+      if (hydratedIdRef.current === initRid) return
+      let cancelled = false
+      hydratedRef.current = false
       repo.resume(initRid).then((r: any) => {
+        if (cancelled) return
         setRid(r.id)
         setMd(r.contentMd ?? r.content_md ?? '')
         if (r.title) setTitle(r.title)
@@ -107,7 +113,12 @@ export default function EditorPage({
           const saved = parseStoredPaperOpts(extrasRef.current.paper_opts)
           setOpts(prev => ({ ...prev, ...saved }))
         }
-      }).catch(e => setSaveErr('简历加载失败：' + String(e?.message || e)))
+        hydratedIdRef.current = r.id
+        hydratedRef.current = true
+      }).catch(e => {
+        if (!cancelled) setSaveErr('简历加载失败：' + String(e?.message || e))
+      })
+      return () => { cancelled = true }
     } else if (!createdRef.current) {
       createdRef.current = true
       const initTitle = meta?.name ?? tplId
@@ -118,6 +129,8 @@ export default function EditorPage({
         title: initTitle,
       }).then((r: any) => {
         setRid(r.id)
+        hydratedIdRef.current = r.id
+        hydratedRef.current = true
         try {
           const qs = new URLSearchParams(location.search)
           qs.set('r', r.id)
@@ -164,7 +177,7 @@ export default function EditorPage({
 
   // md 防抖落库（800ms）
   useEffect(() => {
-    if (!rid || !dirtyRef.current) return
+    if (!rid || !hydratedRef.current || !dirtyRef.current) return
     clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       repo.updateResume(rid, { contentMd: md })
@@ -177,7 +190,7 @@ export default function EditorPage({
 
   // 排版样式 paper_opts 防抖持久化到 extras（打通刷新恢复、SSR /r/:id 与 MCP 导出）
   useEffect(() => {
-    if (!rid || !optsDirtyRef.current) return
+    if (!rid || !hydratedRef.current || !optsDirtyRef.current) return
     clearTimeout(optsTimer.current)
     optsTimer.current = setTimeout(() => {
       extrasRef.current.paper_opts = serializePaperOpts(opts)
@@ -190,8 +203,8 @@ export default function EditorPage({
   }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, rid, repo])
 
   // Ctrl/Cmd + S 立即保存
-  const flushSaveNow = useCallback(async () => {
-    if (!rid) return
+  const flushSaveNow = useCallback(async (silent = false) => {
+    if (!rid || !hydratedRef.current) return
     clearTimeout(saveTimer.current)
     clearTimeout(optsTimer.current)
     try {
@@ -203,11 +216,18 @@ export default function EditorPage({
       }
       dirtyRef.current = false
       setSaveErr('')
-      toast('已保存', 'success')
+      if (!silent) toast('已保存', 'success')
     } catch (e: any) {
       setSaveErr(String(e?.message || '保存失败'))
     }
   }, [rid, repo, md, title, meta?.name, tplId, opts, toast])
+
+  const handleBack = async () => {
+    if (rid && hydratedRef.current && (dirtyRef.current || optsDirtyRef.current)) {
+      await flushSaveNow(true)
+    }
+    onBack()
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -222,10 +242,11 @@ export default function EditorPage({
 
   const handleOptsChange = (next: PaperOptions) => {
     if (
-      next.color !== opts.color ||
-      next.fontSize !== opts.fontSize ||
-      next.lineHeight !== opts.lineHeight ||
-      next.fontFamily !== opts.fontFamily
+      hydratedRef.current &&
+      (next.color !== opts.color ||
+        next.fontSize !== opts.fontSize ||
+        next.lineHeight !== opts.lineHeight ||
+        next.fontFamily !== opts.fontFamily)
     ) {
       optsDirtyRef.current = true
     }
@@ -275,7 +296,9 @@ export default function EditorPage({
         const url = cv.toDataURL('image/jpeg', 0.85)
         setPhoto(url)
         extrasRef.current.photo = url
-        if (rid) repo.saveExtras(rid, extrasRef.current).catch(e => setSaveErr(String(e?.message || '照片保存失败')))
+        if (rid && hydratedRef.current) {
+          repo.saveExtras(rid, extrasRef.current).catch(e => setSaveErr(String(e?.message || '照片保存失败')))
+        }
       } finally {
         URL.revokeObjectURL(objectUrl)
       }
@@ -404,18 +427,28 @@ export default function EditorPage({
     const w = window.open('', '_blank')
     if (!w) { toast('请允许浏览器弹出窗口以进行打印导出', 'error'); return }
     const safeTitle = escapeAttr(title.trim() || meta?.name || 'cvkit 简历')
+    const safeSkin = escapeAttr(skinHref(meta?.slug ?? tplId))
     w.document.write(`<!DOCTYPE html><html><head><meta charset=utf-8><title>${safeTitle}</title>
-      <link rel="stylesheet" href="${skinHref(meta?.slug ?? tplId)}">
-      ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${href}">`).join('')}
+      <link rel="stylesheet" href="${safeSkin}">
+      ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${escapeAttr(href)}">`).join('')}
       <style>${PAPER_RESET}@page{size:A4;margin:0}body{margin:0}.markdown-transform-html{width:210mm;margin:0 auto}</style>
       </head><body>${body}
       ${brand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;letter-spacing:.5px">由 cvkit 制作 · codecv.zalize.com</div>` : ''}
-      <script>onload=async()=>{await document.fonts.ready;print()}<\/script></body></html>`)
+      </body></html>`)
     w.document.close()
+    // 严格遵守 CSP script-src 'self'（无 inline script），由 opener 触发弹窗打印
+    const runPrint = () => {
+      Promise.resolve((w.document as any).fonts?.ready).finally(() => {
+        w.focus()
+        w.print()
+      })
+    }
+    if (w.document.readyState === 'complete') runPrint()
+    else w.addEventListener('load', runPrint, { once: true })
   }
 
   const handleSyncThisResume = async () => {
-    if (!rid || !isLocalId(rid)) return
+    if (!rid || !isLocalId(rid) || !hydratedRef.current) return
     clearTimeout(saveTimer.current)
     clearTimeout(optsTimer.current)
     dirtyRef.current = false
@@ -427,6 +460,7 @@ export default function EditorPage({
       optsDirtyRef.current = false
       await repo.updateResume(rid, { contentMd: md, title: title.trim() || meta?.name || tplId, templateId: tplId, targetPages })
       const { cloudResumeId } = await syncSingleResumeToCloud(rid)
+      hydratedIdRef.current = cloudResumeId
       setRid(cloudResumeId)
       onResumeIdChange?.(cloudResumeId)
       try { history.replaceState({}, '', `/?r=${cloudResumeId}`) } catch {}
@@ -450,7 +484,7 @@ export default function EditorPage({
         title={title}
         onTitleChange={setTitle}
         onTitleCommit={() => {
-          if (rid && title.trim()) {
+          if (rid && hydratedRef.current && title.trim()) {
             repo.updateResume(rid, { title: title.trim() }).catch(() => setSaveErr('标题保存失败'))
           }
         }}
@@ -492,7 +526,7 @@ export default function EditorPage({
         onPrintPdf={printPdf}
         onExportCloud={exportCloud}
         onExportMd={exportMarkdown}
-        onBack={onBack}
+        onBack={() => { void handleBack() }}
       />
 
       {fitHint && (

@@ -140,20 +140,170 @@ export function createLocalStore(backing?: StorageLike) {
     })
   }
 
+  function cloneResume(r: LocalResume): LocalResume {
+    return {
+      ...r,
+      selections: Array.isArray(r.selections) ? r.selections.map(s => ({ ...s })) : [],
+      extras: r.extras && typeof r.extras === 'object' ? { ...r.extras } : {},
+      versions: Array.isArray(r.versions) ? r.versions.map(v => ({ ...v })) : [],
+    }
+  }
+
   function cloneData(d: GuestStoreData): GuestStoreData {
     return {
       ...d,
       masters: d.masters.map(m => ({ ...m })),
       items: d.items.map(i => ({ ...i })),
       variants: d.variants.map(v => ({ ...v })),
-      resumes: d.resumes.map(r => ({
-        ...r,
-        selections: r.selections.map(s => ({ ...s })),
-        extras: { ...(r.extras || {}) },
-        versions: r.versions.map(v => ({ ...v })),
-      })),
+      resumes: d.resumes.map(cloneResume),
       favorites: [...d.favorites],
       progress: d.progress.map(p => ({ ...p })),
+    }
+  }
+
+  function isPlainObj(v: unknown): v is Record<string, any> {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+  }
+
+  function validateBackupPayload(payload: any): GuestStoreData {
+    if (
+      !isPlainObj(payload) ||
+      payload.version !== 1 ||
+      !Array.isArray(payload.masters) ||
+      !Array.isArray(payload.items) ||
+      !Array.isArray(payload.variants) ||
+      !Array.isArray(payload.resumes) ||
+      !Array.isArray(payload.favorites) ||
+      !Array.isArray(payload.progress)
+    ) {
+      throw new Error('备份文件结构无效或版本不兼容')
+    }
+    const ts = Date.now()
+    const masters: LocalMaster[] = payload.masters.map((m: any) => {
+      if (!isPlainObj(m) || typeof m.id !== 'string' || !isLocalId(m.id) || typeof m.name !== 'string') {
+        throw new Error('备份文件中的母库记录无效（ID 必须为本地 local_* 格式）')
+      }
+      return {
+        id: m.id,
+        name: m.name,
+        createdAt: Number.isFinite(m.createdAt) ? m.createdAt : ts,
+        updatedAt: Number.isFinite(m.updatedAt) ? m.updatedAt : ts,
+        storage: 'local',
+        ...(typeof m.syncedCloudId === 'string' ? { syncedCloudId: m.syncedCloudId } : {}),
+      }
+    })
+    const items: LocalItem[] = payload.items.map((it: any) => {
+      if (
+        !isPlainObj(it) || typeof it.id !== 'string' || !isLocalId(it.id) ||
+        typeof it.masterId !== 'string' || !isLocalId(it.masterId) ||
+        typeof it.section !== 'string' || typeof it.title !== 'string'
+      ) {
+        throw new Error('备份文件中的母库条目记录无效')
+      }
+      return {
+        id: it.id,
+        masterId: it.masterId,
+        section: it.section,
+        title: it.title,
+        sort: Number.isFinite(it.sort) ? it.sort : 0,
+        metaJson: typeof it.metaJson === 'string' ? it.metaJson : '{}',
+        createdAt: Number.isFinite(it.createdAt) ? it.createdAt : ts,
+        updatedAt: Number.isFinite(it.updatedAt) ? it.updatedAt : ts,
+        ...(typeof it.syncedCloudId === 'string' ? { syncedCloudId: it.syncedCloudId } : {}),
+      }
+    })
+    const variants: LocalVariant[] = payload.variants.map((v: any) => {
+      if (
+        !isPlainObj(v) || typeof v.id !== 'string' || !isLocalId(v.id) ||
+        typeof v.itemId !== 'string' || !isLocalId(v.itemId) ||
+        typeof v.label !== 'string' || typeof v.contentMd !== 'string'
+      ) {
+        throw new Error('备份文件中的条目版本记录无效')
+      }
+      return {
+        id: v.id,
+        itemId: v.itemId,
+        label: v.label,
+        contentMd: v.contentMd,
+        createdAt: Number.isFinite(v.createdAt) ? v.createdAt : ts,
+        ...(typeof v.syncedCloudId === 'string' ? { syncedCloudId: v.syncedCloudId } : {}),
+      }
+    })
+    const resumes: LocalResume[] = payload.resumes.map((r: any) => {
+      if (
+        !isPlainObj(r) || typeof r.id !== 'string' || !isLocalId(r.id) ||
+        typeof r.templateId !== 'string' ||
+        !Array.isArray(r.selections) || !Array.isArray(r.versions) ||
+        (r.extras !== undefined && !isPlainObj(r.extras))
+      ) {
+        throw new Error('备份文件中的简历记录无效（缺少必要字段或 ID 非本地格式）')
+      }
+      const extras: Record<string, string> = {}
+      if (isPlainObj(r.extras)) {
+        for (const [k, v] of Object.entries(r.extras)) {
+          if (typeof v === 'string') extras[k] = v
+        }
+      }
+      return {
+        id: r.id,
+        masterId: typeof r.masterId === 'string' && isLocalId(r.masterId) ? r.masterId : null,
+        templateId: r.templateId,
+        title: typeof r.title === 'string' ? r.title : '',
+        targetJd: typeof r.targetJd === 'string' ? r.targetJd : '',
+        contentMd: typeof r.contentMd === 'string' ? r.contentMd : '',
+        targetPages: typeof r.targetPages === 'number' && r.targetPages >= 1 && r.targetPages <= 10 ? r.targetPages : null,
+        selections: r.selections.map((s: any, idx: number) => {
+          if (!isPlainObj(s) || typeof s.itemId !== 'string') throw new Error('备份文件中的简历选取记录无效')
+          return {
+            itemId: s.itemId,
+            variantId: typeof s.variantId === 'string' ? s.variantId : null,
+            ord: Number.isFinite(s.ord) ? s.ord : idx,
+          }
+        }),
+        extras,
+        versions: r.versions.slice(0, MAX_VERSIONS).map((v: any) => {
+          if (!isPlainObj(v) || typeof v.id !== 'string' || typeof v.contentMd !== 'string') {
+            throw new Error('备份文件中的历史版本记录无效')
+          }
+          return { id: v.id, contentMd: v.contentMd, created_at: Number.isFinite(v.created_at) ? v.created_at : ts }
+        }),
+        createdAt: Number.isFinite(r.createdAt) ? r.createdAt : ts,
+        updatedAt: Number.isFinite(r.updatedAt) ? r.updatedAt : ts,
+        storage: 'local',
+      }
+    })
+    const favorites: string[] = payload.favorites.map((f: any) => {
+      if (typeof f !== 'string') throw new Error('备份文件中的收藏列表无效')
+      return f
+    })
+    const progress: LocalProgress[] = payload.progress.map((p: any) => {
+      if (!isPlainObj(p) || typeof p.id !== 'string' || !isLocalId(p.id) || typeof p.status !== 'string') {
+        throw new Error('备份文件中的投递记录无效')
+      }
+      return {
+        id: p.id,
+        name: typeof p.name === 'string' ? p.name : '',
+        post: typeof p.post === 'string' ? p.post : '',
+        workLocation: typeof p.workLocation === 'string' ? p.workLocation : '',
+        status: p.status,
+        channel: typeof p.channel === 'string' ? p.channel : '',
+        link: typeof p.link === 'string' ? p.link : '',
+        mark: typeof p.mark === 'string' ? p.mark : '',
+        resumeId: typeof p.resumeId === 'string' ? p.resumeId : null,
+        update_time: Number.isFinite(p.update_time) ? p.update_time : ts,
+        createdAt: Number.isFinite(p.createdAt) ? p.createdAt : ts,
+        storage: 'local',
+      }
+    })
+    return {
+      version: 1,
+      dirty: true,
+      masters: masters.length ? masters : emptyStore().masters,
+      items,
+      variants,
+      resumes,
+      favorites,
+      progress,
     }
   }
 
@@ -172,12 +322,12 @@ export function createLocalStore(backing?: StorageLike) {
         const data: GuestStoreData = {
           version: 1,
           dirty: Boolean(parsed.dirty),
-          masters: parsed.masters.length ? parsed.masters : emptyStore().masters,
-          items: Array.isArray(parsed.items) ? parsed.items : [],
-          variants: Array.isArray(parsed.variants) ? parsed.variants : [],
-          resumes: Array.isArray(parsed.resumes) ? parsed.resumes : [],
-          favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
-          progress: Array.isArray(parsed.progress) ? parsed.progress : [],
+          masters: parsed.masters.filter(isPlainObj).length ? (parsed.masters.filter(isPlainObj) as LocalMaster[]) : emptyStore().masters,
+          items: Array.isArray(parsed.items) ? (parsed.items.filter(isPlainObj) as LocalItem[]) : [],
+          variants: Array.isArray(parsed.variants) ? (parsed.variants.filter(isPlainObj) as LocalVariant[]) : [],
+          resumes: Array.isArray(parsed.resumes) ? (parsed.resumes.filter(isPlainObj) as LocalResume[]).map(cloneResume) : [],
+          favorites: Array.isArray(parsed.favorites) ? parsed.favorites.filter((x): x is string => typeof x === 'string') : [],
+          progress: Array.isArray(parsed.progress) ? (parsed.progress.filter(isPlainObj) as LocalProgress[]) : [],
         }
         memCache = data
         return data
@@ -210,7 +360,7 @@ export function createLocalStore(backing?: StorageLike) {
 
   return {
     snapshot(): GuestStoreData {
-      return read()
+      return cloneData(read())
     },
 
     hasSyncableData(): boolean {
@@ -249,29 +399,7 @@ export function createLocalStore(backing?: StorageLike) {
       } catch {
         throw new Error('备份文件不是合法的 JSON 格式')
       }
-      const payload = parsed?.data ?? parsed
-      if (
-        !payload ||
-        payload.version !== 1 ||
-        !Array.isArray(payload.masters) ||
-        !Array.isArray(payload.items) ||
-        !Array.isArray(payload.variants) ||
-        !Array.isArray(payload.resumes) ||
-        !Array.isArray(payload.favorites) ||
-        !Array.isArray(payload.progress)
-      ) {
-        throw new Error('备份文件结构无效或版本不兼容')
-      }
-      const next: GuestStoreData = {
-        version: 1,
-        dirty: true,
-        masters: payload.masters.length ? payload.masters : emptyStore().masters,
-        items: payload.items,
-        variants: payload.variants,
-        resumes: payload.resumes,
-        favorites: payload.favorites,
-        progress: payload.progress,
-      }
+      const next = validateBackupPayload(parsed?.data ?? parsed)
       write(next)
       return {
         masters: next.masters.length,
@@ -358,7 +486,7 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Masters ----
     masters(): LocalMaster[] {
-      return read().masters
+      return read().masters.map(m => ({ ...m }))
     },
     createMaster(name: string): LocalMaster {
       return mutate(d => {
@@ -392,18 +520,18 @@ export function createLocalStore(backing?: StorageLike) {
     },
     masterBundle(masterId: string): { items: LocalItem[]; variantsByItem: Record<string, LocalVariant[]> } {
       const d = read()
-      const items = d.items.filter(i => i.masterId === masterId).sort((a, b) => a.sort - b.sort)
+      const items = d.items.filter(i => i.masterId === masterId).map(i => ({ ...i })).sort((a, b) => a.sort - b.sort)
       const variantsByItem: Record<string, LocalVariant[]> = {}
       for (const it of items) variantsByItem[it.id] = []
       for (const v of d.variants) {
-        if (v.itemId in variantsByItem) variantsByItem[v.itemId].push(v)
+        if (v.itemId in variantsByItem) variantsByItem[v.itemId].push({ ...v })
       }
       return { items, variantsByItem }
     },
 
     // ---- Items & Variants ----
     items(masterId: string): LocalItem[] {
-      return read().items.filter(i => i.masterId === masterId).sort((a, b) => a.sort - b.sort)
+      return read().items.filter(i => i.masterId === masterId).map(i => ({ ...i })).sort((a, b) => a.sort - b.sort)
     },
     createItem(masterId: string, b: { section: string; title: string; sort?: number }): LocalItem {
       return mutate(d => {
@@ -438,7 +566,7 @@ export function createLocalStore(backing?: StorageLike) {
     },
 
     variants(itemId: string): LocalVariant[] {
-      return read().variants.filter(v => v.itemId === itemId)
+      return read().variants.filter(v => v.itemId === itemId).map(v => ({ ...v }))
     },
     createVariant(itemId: string, b: { label: string; contentMd: string }): LocalVariant {
       return mutate(d => {
@@ -471,14 +599,15 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Resumes ----
     resumes(): LocalResume[] {
-      return read().resumes.sort((a, b) => b.updatedAt - a.updatedAt)
+      return read().resumes.slice().sort((a, b) => b.updatedAt - a.updatedAt).map(cloneResume)
     },
     resume(id: string): (LocalResume & { extrasList: Array<{ fieldKey: string; valueMd: string }> }) | null {
       const r = read().resumes.find(x => x.id === id)
       if (!r) return null
+      const copy = cloneResume(r)
       return {
-        ...r,
-        extrasList: Object.entries(r.extras || {}).map(([fieldKey, valueMd]) => ({ fieldKey, valueMd })),
+        ...copy,
+        extrasList: Object.entries(copy.extras || {}).map(([fieldKey, valueMd]) => ({ fieldKey, valueMd })),
       }
     },
     createResume(b: {
@@ -565,7 +694,7 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Favorites ----
     favorites(): string[] {
-      return read().favorites
+      return [...read().favorites]
     },
     setFavorite(tplId: string, on: boolean): void {
       mutate(d => {
@@ -578,7 +707,7 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Progress ----
     progressList(): LocalProgress[] {
-      return read().progress.sort((a, b) => b.update_time - a.update_time)
+      return read().progress.slice().sort((a, b) => b.update_time - a.update_time).map(p => ({ ...p }))
     },
     addProgress(b: Partial<LocalProgress>): LocalProgress {
       return mutate(d => {

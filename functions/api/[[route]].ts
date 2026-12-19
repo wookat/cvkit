@@ -16,13 +16,16 @@ const app = new Hono<ApiEnv>().basePath('/api')
 // 1. 公开读、可选鉴权导出/测量、双模鉴权 MCP
 registerPublicRoutes(app)
 
-// 2. Z Account JWT 鉴权闸
+// 2. Z Account JWT 鉴权闸 + 私有 API 禁缓存
 app.use('*', async (c, next) => {
   const principal = await resolvePrincipal(c.req.raw, c.env, { allowMcpToken: false })
   if (!principal) return c.json({ error: 'unauthorized', code: 'unauthorized' }, 401)
   c.set('principal', principal)
   c.set('userId', principal.userId)
   await next()
+  if (!c.res.headers.has('cache-control')) {
+    c.header('Cache-Control', 'no-store')
+  }
 })
 
 // 3. 登录态领域子路由

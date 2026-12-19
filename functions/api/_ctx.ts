@@ -10,6 +10,7 @@ import {
 import { consumeAiCredit } from '../_quota'
 import { resolveLlmConfig, type LlmEnv } from '../_llm'
 import { sanitizePaperOptions } from '../_paper'
+import { TPL_SET } from '../_catalog'
 import * as s from '../schema'
 import type { MembershipTier } from '../../shared/zalize-auth'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
@@ -83,6 +84,17 @@ export const ownMaster = (c: any, mid: string) => ownMasterBy(dbOf(c), c.get('us
 export const ownItem = (c: any, iid: string) => ownItemBy(dbOf(c), c.get('userId'), iid)
 export const ownVariant = (c: any, vid: string) => ownVariantBy(dbOf(c), c.get('userId'), vid)
 
+export function isValidTemplateId(id: string): boolean {
+  const norm = String(id || '').replace(/^cv-/, '')
+  return TPL_SET.has(norm)
+}
+
+export function chunkIds(ids: string[], size = 90): string[][] {
+  const out: string[][] = []
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))
+  return out
+}
+
 export async function validateOwnedSelections(
   d: ReturnType<typeof getDb>,
   userId: string,
@@ -92,13 +104,19 @@ export async function validateOwnedSelections(
   const ownedMasters = await d.select({ id: s.masterResume.id }).from(s.masterResume).where(eq(s.masterResume.userId, userId))
   const masterSet = new Set(ownedMasters.map(m => m.id))
   const itemIds = [...new Set(list.map(x => x.itemId))]
-  const items = await d.select().from(s.resumeItem).where(inArray(s.resumeItem.id, itemIds))
+  const items: Array<typeof s.resumeItem.$inferSelect> = []
+  for (const part of chunkIds(itemIds)) {
+    items.push(...await d.select().from(s.resumeItem).where(inArray(s.resumeItem.id, part)))
+  }
   const ownedItemSet = new Set(items.filter(it => masterSet.has(it.masterId)).map(it => it.id))
   if (ownedItemSet.size !== itemIds.length) return false
 
   const varIds = [...new Set(list.map(x => x.variantId).filter((v): v is string => Boolean(v)))]
   if (varIds.length) {
-    const vars = await d.select().from(s.itemVariant).where(inArray(s.itemVariant.id, varIds))
+    const vars: Array<typeof s.itemVariant.$inferSelect> = []
+    for (const part of chunkIds(varIds)) {
+      vars.push(...await d.select().from(s.itemVariant).where(inArray(s.itemVariant.id, part)))
+    }
     const varToItem = new Map(vars.map(v => [v.id, v.itemId]))
     for (const entry of list) {
       if (entry.variantId && varToItem.get(entry.variantId) !== entry.itemId) return false
@@ -107,16 +125,18 @@ export async function validateOwnedSelections(
   return true
 }
 
-// 单次 2 条 SQL 聚合读取大简历全部条目及全部版本（彻底消除 N+1 瀑布）
+// 分片聚合读取大简历全部条目及全部版本（消除 N+1 瀑布，同时遵守 D1 单查询 <=100 绑定参数上限）
 export async function loadMasterBundle(d: ReturnType<typeof getDb>, masterId: string) {
   const items = await d.select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
   const variantsByItem: Record<string, Array<typeof s.itemVariant.$inferSelect>> = {}
   for (const it of items) variantsByItem[it.id] = []
   if (items.length) {
-    const allVs = await d.select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id)))
-    for (const v of allVs) {
-      const bucket = variantsByItem[v.itemId]
-      if (bucket) bucket.push(v)
+    for (const part of chunkIds(items.map(x => x.id))) {
+      const chunkVs = await d.select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, part))
+      for (const v of chunkVs) {
+        const bucket = variantsByItem[v.itemId]
+        if (bucket) bucket.push(v)
+      }
     }
   }
   return { items, variantsByItem }

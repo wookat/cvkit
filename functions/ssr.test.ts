@@ -6,6 +6,7 @@ import { TPL_IDS } from './_catalog'
 import { onRequestGet as getTplPage } from './t/[id]'
 import { onRequestGet as getPostPage } from './p/[id]'
 import { onRequestGet as getPublicResumePage } from './r/[id]'
+import { onRequestGet as getGalleryPage } from './gallery'
 
 describe('SSR routes security & 114 static WebP covers', () => {
   it('maps every template ID in TPL_IDS to an existing static WebP cover in public/covers/', () => {
@@ -98,5 +99,41 @@ describe('SSR routes security & 114 static WebP covers', () => {
     expect(html).toContain('#2f6bfe')
     expect(html).toContain('12.5px')
     expect(html).not.toContain('background:url')
+    // Public resume CSP must allow external https: images embedded in Markdown
+    expect(res.headers.get('content-security-policy')).toContain("img-src 'self' data: https:")
+  })
+
+  it('guards /r/:id against traversal template_id and never leaks DB errors on /r/:id or /gallery', async () => {
+    const evilCtx: any = {
+      params: { id: 'r_evil' },
+      request: new Request('https://codecv.zalize.com/r/r_evil'),
+      env: {
+        DB: {
+          prepare: (sql: string) => ({
+            bind: () => ({
+              first: async () => /FROM resume WHERE/i.test(sql)
+                ? { title: 'Evil', template_id: '../../api/health', content_md: '## A', updated_at: 1700000000000 }
+                : null,
+              all: async () => ({ results: [{ field_key: 'share_on', value_md: '1' }] }),
+            }),
+          }),
+        },
+        ASSETS: { fetch: async () => new Response('not found', { status: 404 }) },
+      },
+    }
+    const evilRes = await getPublicResumePage(evilCtx)
+    expect(evilRes.status).toBe(200)
+    const evilHtml = await evilRes.text()
+    expect(evilHtml).not.toContain('/css/style_..')
+    expect(evilHtml).not.toContain('href="/?tpl=../../')
+
+    const boomEnv = { DB: { prepare: () => { throw new Error('SECRET_DB_STACK') } } }
+    const r500 = await getPublicResumePage({ params: { id: 'x' }, request: new Request('https://codecv.zalize.com/r/x'), env: boomEnv } as any)
+    expect(r500.status).toBe(500)
+    expect(await r500.text()).not.toContain('SECRET_DB_STACK')
+
+    const g500 = await getGalleryPage({ request: new Request('https://codecv.zalize.com/gallery'), env: boomEnv } as any)
+    expect(g500.status).toBe(500)
+    expect(await g500.text()).not.toContain('SECRET_DB_STACK')
   })
 })

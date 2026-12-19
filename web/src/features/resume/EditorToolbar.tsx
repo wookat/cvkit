@@ -1,4 +1,5 @@
 // 编辑器顶部工具栏：行内标题编辑、换肤、双模式、排版样式、控页、同步与导出
+import { useEffect, useState } from 'react'
 import catalog from '../templates/catalog.json'
 import { isLocalId } from '../../core/localStore'
 import type { PageMetrics } from './PreviewPane'
@@ -79,6 +80,11 @@ export default function EditorToolbar({
   onExportMd: () => void
   onBack: () => void
 }) {
+  const [fsDraft, setFsDraft] = useState(() => String(opts.fontSize ?? 14))
+  useEffect(() => {
+    setFsDraft(String(opts.fontSize ?? 14))
+  }, [opts.fontSize])
+
   return (
     <div className="border-b px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-2.5 flex-wrap bg-white">
       <button onClick={onBack} className="text-sm text-neutral-500 hover:text-black cursor-pointer">← 返回</button>
@@ -102,12 +108,20 @@ export default function EditorToolbar({
       <label className="text-xs text-neutral-500">字号
         <input
           type="number"
-          min={10}
-          max={20}
+          min={8}
+          max={24}
           step={0.5}
           className="cv-input w-14 ml-1"
-          value={opts.fontSize ?? 14}
-          onChange={e => onOptsChange({ ...opts, fontSize: +e.target.value })}
+          value={fsDraft}
+          onChange={e => {
+            const raw = e.target.value
+            setFsDraft(raw)
+            const n = Number(raw)
+            if (raw.trim() !== '' && Number.isFinite(n) && n >= 8 && n <= 24) {
+              onOptsChange({ ...opts, fontSize: n })
+            }
+          }}
+          onBlur={() => setFsDraft(String(opts.fontSize ?? 14))}
         />
       </label>
       <label className="text-xs text-neutral-500">行距

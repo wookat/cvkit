@@ -1,16 +1,21 @@
 // /gallery 简历广场 SSR 页：公开分享简历列表，直连静态 WebP 封面
 import { coverHref } from '../shared/compose'
+import { TPL_SET } from './_catalog'
 import { CSP_HEADER, esc } from './_seo/render'
 
 export const onRequestGet: PagesFunction = async (context) => {
-  const env = context.env as { DB: D1Database }
-  const origin = new URL(context.request.url).origin
-  const rows = await env.DB.prepare(`SELECT r.id, r.title, r.template_id AS tpl, r.updated_at FROM resume r
-    JOIN resume_extra e ON e.resume_id=r.id WHERE e.field_key='share_on' AND e.value_md='1'
-    ORDER BY r.updated_at DESC LIMIT 60`).all<any>()
-  const items = (rows.results ?? []).map((r: any) =>
-    `<a class="card" href="/r/${esc(r.id)}"><img src="${esc(coverHref(String(r.tpl || '22')))}" loading="lazy" alt="${esc(r.title || '简历预览')}"><b>${esc(r.title || '未命名简历')}</b><span>${new Date(r.updated_at).toLocaleDateString('zh-CN')}</span></a>`).join('\n')
-  const html = `<!doctype html><html lang="zh-CN"><head>
+  try {
+    const env = context.env as { DB: D1Database }
+    const origin = new URL(context.request.url).origin
+    const rows = await env.DB.prepare(`SELECT r.id, r.title, r.template_id AS tpl, r.updated_at FROM resume r
+      JOIN resume_extra e ON e.resume_id=r.id WHERE e.field_key='share_on' AND e.value_md='1'
+      ORDER BY r.updated_at DESC LIMIT 60`).all<any>()
+    const items = (rows.results ?? []).map((r: any) => {
+      const rawTpl = String(r.tpl || '22').replace(/^cv-/, '')
+      const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
+      return `<a class="card" href="/r/${encodeURIComponent(String(r.id))}"><img src="${esc(coverHref(safeTpl))}" loading="lazy" alt="${esc(r.title || '简历预览')}"><b>${esc(r.title || '未命名简历')}</b><span>${new Date(r.updated_at).toLocaleDateString('zh-CN')}</span></a>`
+    }).join('\n')
+    const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>简历广场 | cvkit——用户真实简历案例库</title>
 <meta name="description" content="cvkit 用户公开分享的中文简历案例库，覆盖前端/后端/算法/产品等岗位，一键套用同款模板。">
@@ -26,12 +31,18 @@ h1{font-size:26px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minm
 <p style="color:#666;font-size:14px">用户公开分享的真实简历案例，点开即可查看真实皮肤排版并一键套用同款模板。</p>
 <main><div class="grid">${items || '<p>暂无分享，来做第一份公开的简历吧。</p>'}</div></main>
 </body></html>`
-  return new Response(html, {
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'public, max-age=300, s-maxage=300',
-      'content-security-policy': CSP_HEADER,
-      'x-content-type-options': 'nosniff',
-    },
-  })
+    return new Response(html, {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=300, s-maxage=300',
+        'content-security-policy': CSP_HEADER,
+        'x-content-type-options': 'nosniff',
+      },
+    })
+  } catch {
+    return new Response('服务暂不可用，请稍后重试', {
+      status: 500,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' },
+    })
+  }
 }
