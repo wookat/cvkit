@@ -1,50 +1,68 @@
-// cvkit API — Hono 单体路由收口（/api/*）
+// cvkit API — Hono 单体路由收口（/api/*），全面基于 Z Account JWKS + 无旧包袱
 import { Hono } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, asc, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { pbkdf2, hashPassword, issueToken, tokenUser, bearerToken } from '../_auth'
-import { renderPaper, templateSeed } from '../_paper'
-import { renderSelfContained, measurePaper } from './_export'
-import * as s from '../schema'
-import exportRoute from './_export'
-import mcpRoute from './_mcp'
-import { composeResumeMd } from '../../shared/compose'
 import { extractText as extractPdfText } from 'unpdf'
 import mammoth from 'mammoth'
+import {
+  canReadAdmin,
+  canWriteAdmin,
+  ensureUserState,
+  generateMcpToken,
+  resolveEffectiveEntitlements,
+  resolvePrincipal,
+  type AuthEnv,
+  type AuthPrincipal,
+} from '../_auth'
+import { QUOTA_BY_TIER, consumeAiCredit, enforceResumeQuota, isPaidTier } from '../_quota'
+import { callLlm, extractJsonObject, type LlmEnv } from '../_llm'
+import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
+import exportRoute, { measureResume, renderResume } from './_export'
+import mcpRoute from './_mcp'
+import * as s from '../schema'
+import { composeResumeMd } from '../../shared/compose'
+
+type Bindings = AuthEnv & LlmEnv & {
+  RENDERER?: Fetcher
+  ASSETS?: { fetch: (r: Request) => Promise<Response> }
+}
 
 type Env = {
-  Bindings: { DB: D1Database; UPSTASH_KV: KVNamespace; RENDERER?: Fetcher; ASSETS?: { fetch: (r: Request) => Promise<Response> } }
-  Variables: { userId: string }
+  Bindings: Bindings
+  Variables: { userId: string; principal: AuthPrincipal }
 }
+
 const app = new Hono<Env>().basePath('/api')
 const db = (c: any) => drizzle(c.env.DB, { schema: s })
 const uid = () => crypto.randomUUID()
 const now = () => Date.now()
 
-// ---- auth ----
-app.post('/auth/login', async c => {
-  const { username, password } = await c.req.json()
-  const row = await c.env.DB.prepare('SELECT username, pwd_hash, salt FROM users WHERE username=?').bind(username).first() as any
-  if (!row || (await pbkdf2(password, row.salt)) !== row.pwd_hash) return c.json({ error: 'invalid credentials' }, 401)
-  return c.json({ token: await issueToken(c.env.UPSTASH_KV, username), username })
-})
-app.post('/auth/register', async c => {
-  if (!await rateLimit(c, 'reg', 5)) return rl429(c)
-  const { username, password, inviter } = await c.req.json() as any
-  if (!username || !password) return c.json({ error: '用户名或密码不能为空' }, 400)
-  const exist = await c.env.DB.prepare('SELECT id FROM users WHERE username=?').bind(username).first()
-  if (exist) return c.json({ error: '用户名已被注册' }, 400)
-  const { salt, hash } = await hashPassword(password)
-  let inv: string | null = null
-  if (inviter && inviter !== username) {
-    const iu = await c.env.DB.prepare('SELECT id FROM users WHERE username=?').bind(inviter).first()
-    if (iu) inv = inviter
+function safeWaitUntil(c: any, p: Promise<unknown>) {
+  try {
+    c.executionCtx?.waitUntil(p)
+  } catch {
+    void p.catch(() => {})
   }
-  await c.env.DB.prepare('INSERT INTO users (username, pwd_hash, salt, nickname, origin, inviter, created_at) VALUES (?,?,?,?,?,?,?)')
-    .bind(username, hash, salt, username, 'web', inv, Date.now()).run()
-  return c.json({ token: await issueToken(c.env.UPSTASH_KV, username), username })
+}
+
+async function rateLimit(c: any, bucket: string, limit: number, winSec = 60): Promise<boolean> {
+  const key = `rl:${bucket}:${c.get('userId') || c.req.header('cf-connecting-ip') || 'anon'}`
+  const n = Number((await c.env.UPSTASH_KV.get(key)) || 0) + 1
+  await c.env.UPSTASH_KV.put(key, String(n), { expirationTtl: winSec })
+  return n <= limit
+}
+const rl429 = (c: any) => c.json({ error: '操作太频繁，请稍后再试', code: 'rate' }, 429)
+
+// ======================== 公开路由（免登录可读） ========================
+
+// GET /health — 监控探针
+app.get('/health', async c => {
+  let ok = false
+  try { await c.env.DB.prepare('SELECT 1').first(); ok = true } catch {}
+  return c.json({ ok, service: 'cvkit', ts: Date.now() }, ok ? 200 : 503)
 })
+
 // GET /thumb/:tpl — 模板缩略图 PNG（KV 缓存 7d）
 app.get('/thumb/:tpl', async c => {
   const tpl = c.req.param('tpl')
@@ -52,12 +70,12 @@ app.get('/thumb/:tpl', async c => {
   const hit = await c.env.UPSTASH_KV.get(key, 'arrayBuffer')
   if (hit) return new Response(hit, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
   const seed = await templateSeed(c.env, c.req.url, tpl)
-  const html = renderPaper(seed.content || '## 模板预览', seed)
-  const png = await renderSelfContained(c, html, `/css/style_${tpl.replace(/^cv-/, '')}.css`, 'png', false, true)
-  if (!png) return c.json({ error: 'render 失败', detail: (c as any).__render_err }, 502)
-  c.executionCtx.waitUntil(c.env.UPSTASH_KV.put(key, png, { expirationTtl: 7 * 24 * 3600 }))
-  return new Response(png.buffer as ArrayBuffer, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
+  const out = await renderResume(c, { md: seed.content || '## 模板预览', templateId: tpl, type: 'png', brand: false })
+  if (!out) return c.json({ error: 'render 失败', detail: (c as any).__render_err }, 502)
+  safeWaitUntil(c, c.env.UPSTASH_KV.put(key, out.bytes, { expirationTtl: 7 * 24 * 3600 }))
+  return new Response(out.bytes.buffer as ArrayBuffer, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
 })
+
 // GET /share/:id — 公开只读简历（resume_extra.share_on='1' 才返回）
 app.get('/share/:id', async c => {
   const [r] = await db(c).select().from(s.resume).where(eq(s.resume.id, c.req.param('id')))
@@ -66,54 +84,230 @@ app.get('/share/:id', async c => {
   if (!ex.find(e => e.fieldKey === 'share_on' && e.valueMd === '1')) return c.json({ error: 'not shared' }, 404)
   return c.json({ title: r.title, templateId: r.templateId, contentMd: r.contentMd })
 })
-// GET /gallery — 简历广场：已分享简历公开列表（share_on='1'）
+
+// GET /gallery — 简历广场
 app.get('/gallery', async c => {
   const r = await c.env.DB.prepare(`SELECT r.id, r.title, r.template_id AS templateId, r.updated_at
     FROM resume r JOIN resume_extra e ON e.resume_id=r.id
     WHERE e.field_key='share_on' AND e.value_md='1' ORDER BY r.updated_at DESC LIMIT 60`).all<any>()
   return c.json(r.results ?? [])
 })
-// GET /health — 监控探针（公开）
-app.get('/health', async c => {
-  let db = false
-  try { await c.env.DB.prepare('SELECT 1').first(); db = true } catch {}
-  return c.json({ ok: db, service: 'cvkit', ts: Date.now() }, db ? 200 : 503)
-})
-// ---- 社区内容生态（公开读）----
+
+// 社区公开读
 app.get('/posts', async c => {
   const r = await c.env.DB.prepare("SELECT _id AS id, title, category, tags, summary, author, created_at FROM posts WHERE deleted=0 AND status='published' ORDER BY created_at DESC LIMIT 50").all<any>()
   return c.json(r.results ?? [])
 })
+
 app.get('/posts/:id', async c => {
   const p = await c.env.DB.prepare('SELECT _id AS id, title, content_md, category, tags, author, created_at FROM posts WHERE _id=? AND deleted=0').bind(c.req.param('id')).first<any>()
   if (!p) return c.json({ error: 'not found' }, 404)
-  const cmts = await c.env.DB.prepare('SELECT c.id, c.nickname, c.content, c.created_at FROM comments c WHERE c.doc_id=? ORDER BY c.created_at').bind(p.id).all<any>()
-  const likes = await c.env.DB.prepare("SELECT COUNT(*) c FROM reactions WHERE target_type='post' AND target_id=? AND kind='like'").bind(p.id).first<any>()
+  const cmts = await c.env.DB.prepare('SELECT id, author_name AS nickname, content, created_at FROM post_comments WHERE post_id=? ORDER BY created_at').bind(p.id).all<any>()
+  const likes = await c.env.DB.prepare("SELECT COUNT(*) c FROM post_reactions WHERE post_id=? AND kind='like'").bind(p.id).first<any>()
   return c.json({ ...p, comments: cmts.results ?? [], likes: likes?.c ?? 0 })
 })
+
 app.get('/mianjing', async c => {
-  const r = await c.env.DB.prepare('SELECT id, title, company_name, grade, batch, round, result, school, major, created_at FROM mianjing_submissions ORDER BY created_at DESC LIMIT 50').all<any>()
+  const r = await c.env.DB.prepare('SELECT id, title, company_name, grade, batch, round, result, school, major, created_at FROM mianjing_entries ORDER BY created_at DESC LIMIT 50').all<any>()
   return c.json(r.results ?? [])
 })
-app.post('/auth/logout', async c => {
-  const t = bearerToken(c.req.raw)
-  if (t) await c.env.UPSTASH_KV.delete(`sess:${t}`)
-  return c.json({ ok: true })
+
+app.get('/schools', async c => {
+  if (!c.env.ASSETS) return c.json([], 200)
+  const r = await c.env.ASSETS.fetch(new Request(new URL('/seeds/schools.json', c.req.url)))
+  return new Response(r.body, { headers: { 'content-type': 'application/json' } })
 })
 
-// 认证闸：以下路由一律要求登录
+// ======================== 可选鉴权 / 双模鉴权端点 ========================
+
+// POST /export — 免登录按 IP 限流可用（服务端安全渲染 Markdown）
+app.post('/export', exportRoute())
+
+// POST /measure — 真实 DOM 页数测量（服务端安全渲染 Markdown）
+const MeasureBody = z.object({
+  md: z.string().max(120_000),
+  templateId: z.string().min(1).max(64),
+  opts: z.unknown().optional(),
+  photo: z.string().optional(),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+})
+app.post('/measure', async c => {
+  if (!await rateLimit(c, 'measure', 15)) return rl429(c)
+  const parsed = MeasureBody.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return c.json({ error: '测量参数无效' }, 400)
+  const b = parsed.data
+  const metrics = await measureResume(c, {
+    md: b.md,
+    templateId: b.templateId,
+    opts: sanitizePaperOptions(b.opts),
+    photo: sanitizePhotoDataUrl(b.photo),
+    targetPages: b.targetPages ?? null,
+  })
+  if (!metrics) return c.json({ error: '测量服务暂不可用', detail: (c as any).__render_err }, 502)
+  return c.json(metrics)
+})
+
+// ALL /mcp — Streamable HTTP MCP Server（支持 Z Account JWT 与个人 cvk_* Token）
+app.all('/mcp', mcpRoute())
+
+// ======================== Z Account JWT 鉴权闸 ========================
+
 app.use('*', async (c, next) => {
-  const u = await tokenUser(c.env.UPSTASH_KV, bearerToken(c.req.raw))
-  if (!u) return c.json({ error: 'unauthorized' }, 401)
-  c.set('userId', u)
+  const principal = await resolvePrincipal(c.req.raw, c.env, { allowMcpToken: false })
+  if (!principal) return c.json({ error: 'unauthorized', code: 'unauthorized' }, 401)
+  c.set('principal', principal)
+  c.set('userId', principal.userId)
   await next()
 })
 
-// ---- 大简历 ----
+// ---- 归属校验 ----
+async function ownResume(c: any, rid: string) {
+  const r = await db(c).select({ id: s.resume.id }).from(s.resume)
+    .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId')))).limit(1)
+  return r.length > 0
+}
+async function ownMaster(c: any, mid: string) {
+  const r = await db(c).select({ id: s.masterResume.id }).from(s.masterResume)
+    .where(and(eq(s.masterResume.id, mid), eq(s.masterResume.userId, c.get('userId')))).limit(1)
+  return r.length > 0
+}
+async function ownItem(c: any, iid: string) {
+  const it = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.id, iid)).limit(1)
+  return it.length > 0 && ownMaster(c, it[0].masterId)
+}
+async function ownVariant(c: any, vid: string) {
+  const v = await db(c).select().from(s.itemVariant).where(eq(s.itemVariant.id, vid)).limit(1)
+  return v.length > 0 && ownItem(c, v[0].itemId)
+}
+const forbid = (c: any) => c.json({ error: 'not found' }, 404)
+
+async function calcStreak(dbConn: D1Database, userId: string): Promise<{ streak: number; checkedToday: boolean }> {
+  const today = new Date().toISOString().slice(0, 10)
+  const ck = await dbConn.prepare('SELECT day FROM user_checkins WHERE user_id=? ORDER BY day DESC LIMIT 60').bind(userId).all<{ day: string }>()
+  const days = new Set((ck.results ?? []).map(x => x.day))
+  let streak = 0
+  for (let i = 0; ; i++) {
+    const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)
+    if (days.has(d)) streak++
+    else break
+  }
+  return { streak, checkedToday: days.has(today) }
+}
+
+// ---- 当前用户身份、实时会员权益与每日签到 ----
+app.get('/me', async c => {
+  const p = c.get('principal')
+  const bypass = c.req.query('refresh') === '1'
+  const [st, ent, cnt, ck] = await Promise.all([
+    ensureUserState(c.env.DB, p),
+    resolveEffectiveEntitlements(c.env, p, { bypassCache: bypass }),
+    c.env.DB.prepare('SELECT COUNT(*) c FROM resume WHERE user_id=?').bind(p.userId).first<{ c?: number }>(),
+    calcStreak(c.env.DB, p.userId),
+  ])
+  return c.json({
+    userId: p.userId,
+    email: p.email,
+    name: p.name,
+    tier: ent.tier,
+    isPro: ent.isPro,
+    plan: ent.primaryPlan,
+    expiresAt: ent.expiresAt,
+    isLifetime: ent.isLifetime,
+    resumeCount: Number(cnt?.c ?? 0),
+    cvQuota: QUOTA_BY_TIER[ent.tier].cv,
+    aiCredits: Number(st.ai_credits ?? 0),
+    checkedToday: ck.checkedToday,
+    streak: ck.streak,
+    canReadAdmin: canReadAdmin(p),
+    canWriteAdmin: canWriteAdmin(p),
+  })
+})
+
+app.post('/checkin', async c => {
+  const p = c.get('principal')
+  const [st, ent] = await Promise.all([
+    ensureUserState(c.env.DB, p),
+    resolveEffectiveEntitlements(c.env, p),
+  ])
+  const day = new Date().toISOString().slice(0, 10)
+  const r = await c.env.DB.prepare('INSERT OR IGNORE INTO user_checkins (user_id, day, created_at) VALUES (?,?,?)')
+    .bind(p.userId, day, now()).run()
+  const first = (r.meta?.changes ?? 0) > 0
+  let aiCredits = Number(st.ai_credits ?? 0)
+  if (first && !isPaidTier(ent.tier)) {
+    await c.env.DB.prepare('UPDATE user_state SET ai_credits = ai_credits + 3, updated_at = ? WHERE user_id = ?')
+      .bind(now(), p.userId).run()
+    aiCredits += 3
+  }
+  const { streak } = await calcStreak(c.env.DB, p.userId)
+  return c.json({ ok: true, first, aiCredits, streak })
+})
+
+// ---- 个人长期 MCP API Token 管理（cvk_*） ----
+app.get('/mcp-tokens', async c => {
+  const r = await c.env.DB.prepare(
+    'SELECT id, name, token_prefix AS prefix, last_used_at AS lastUsedAt, created_at AS createdAt FROM mcp_tokens WHERE user_id=? ORDER BY created_at DESC LIMIT 20',
+  ).bind(c.get('userId')).all<any>()
+  return c.json(r.results ?? [])
+})
+
+app.post('/mcp-tokens', async c => {
+  const p = c.get('principal')
+  await ensureUserState(c.env.DB, p)
+  const body = z.object({ name: z.string().trim().min(1).max(60).default('默认令牌') }).parse(await c.req.json().catch(() => ({})))
+  const cnt = await c.env.DB.prepare('SELECT COUNT(*) c FROM mcp_tokens WHERE user_id=?').bind(p.userId).first<{ c?: number }>()
+  if (Number(cnt?.c ?? 0) >= 10) return c.json({ error: '最多同时创建 10 个 MCP 令牌，请先吊销不用的令牌' }, 400)
+  const tok = await generateMcpToken()
+  const id = uid()
+  const ts = now()
+  await c.env.DB.prepare(
+    'INSERT INTO mcp_tokens (id, user_id, name, token_prefix, token_hash, created_at) VALUES (?,?,?,?,?,?)',
+  ).bind(id, p.userId, body.name, tok.prefix, tok.hash, ts).run()
+  return c.json({ id, name: body.name, token: tok.raw, prefix: tok.prefix, createdAt: ts }, 201)
+})
+
+app.delete('/mcp-tokens/:id', async c => {
+  await c.env.DB.prepare('DELETE FROM mcp_tokens WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), c.get('userId')).run()
+  return c.json({ ok: true })
+})
+
+// ======================== 大简历母库 ========================
+
 app.get('/master', async c =>
   c.json(await db(c).select().from(s.masterResume).where(eq(s.masterResume.userId, c.get('userId')))))
-// POST /master/import — 扔一份简历（pdf/docx/md/txt，边缘端 unpdf/mammoth 直解）→ LLM 结构化建库
+
+app.post('/master', async c => {
+  const { name = '我的大简历' } = await c.req.json().catch(() => ({})) as any
+  const row = { id: uid(), userId: c.get('userId'), name: String(name || '我的大简历').slice(0, 80), createdAt: now(), updatedAt: now() }
+  await db(c).insert(s.masterResume).values(row)
+  return c.json(row, 201)
+})
+
+app.patch('/master/:id', async c => {
+  const { name } = await c.req.json() as any
+  await db(c).update(s.masterResume).set({ name: String(name || '我的大简历').slice(0, 80), updatedAt: now() })
+    .where(and(eq(s.masterResume.id, c.req.param('id')), eq(s.masterResume.userId, c.get('userId'))))
+  return c.json({ ok: true })
+})
+
+// 公共 AI 额度与频控前置检查
+async function guardAi(c: any, bucket: string, limit: number): Promise<Response | null> {
+  if (!await rateLimit(c, bucket, limit)) return rl429(c)
+  const p = c.get('principal')
+  await ensureUserState(c.env.DB, p)
+  const ent = await resolveEffectiveEntitlements(c.env, p)
+  const credit = await consumeAiCredit(c.env.DB, p.userId, ent.tier)
+  if (!credit.ok) {
+    return c.json({ error: '免费 AI 次数已用完，每日签到可领 +3 次或升级 Pro 无限使用', code: 'quota' }, 403)
+  }
+  return null
+}
+
+// POST /master/import — 边缘 unpdf/mammoth 解析 + LLM 结构化建库
 app.post('/master/import', async c => {
+  const blocked = await guardAi(c, 'import', 5)
+  if (blocked) return blocked
   const { name, filename, data } = await c.req.json() as any
   if (!data) return c.json({ error: 'no file' }, 400)
   const extName = (filename || '').toLowerCase().split('.').pop() || ''
@@ -138,83 +332,43 @@ app.post('/master/import', async c => {
   } else {
     text = new TextDecoder().decode(bytes)
   }
-  if (!text || text.length < 20) return c.json({ error: '提取不到文本' }, 422)
+  if (!text || text.length < 20) return c.json({ error: '提取不到有效简历文本' }, 422)
 
-  // LLM 结构化 → 条目+版本 JSON
-  const prompt = `把下面简历文本结构化成 JSON：{"items":[{"section":"education|internship|project|award|skill|selfeval|other","title":"条目标题","variants":[{"label":"默认","contentMd":"markdown 内容，小节用 ## 开头、列表用 -、加粗 **"}]}]}。section 只能取上述枚举值；同一条目如果明显可区分前后端侧重点可给两个版本。只返回 JSON。简历文本：\n` + text.slice(0, 12000)
-  const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${(c.env as any).GP_LLM_API_KEY}` }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ model: 'swe-2-medium', messages: [{ role: 'user', content: prompt }], temperature: 0.2 }) })
-  
-  const aiText = (await r.json() as any).choices?.[0]?.message?.content || ''
-  const jm = aiText.match(/\{[\s\S]*\}/)
-  if (!jm) return c.json({ error: 'LLM 未返回 JSON', raw: aiText.slice(0, 200) }, 502)
-  let items: any[] = []
-  try { items = JSON.parse(jm[0]).items || [] } catch { return c.json({ error: 'LLM JSON 解析失败' }, 502) }
+  const prompt = `把下面简历文本结构化成 JSON：{"items":[{"section":"education|internship|project|award|skill|selfeval|other","title":"条目标题","variants":[{"label":"默认","contentMd":"markdown 内容，列表用 -、加粗 **"}]}]}。section 只能取上述枚举值；同一条目如果明显可区分不同岗位侧重点可给两个版本。只返回 JSON。简历文本：\n` + text.slice(0, 12000)
+  const llm = await callLlm(c.env, {
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.2,
+    tag: 'import',
+    userId: c.get('userId'),
+    waitUntil: p => safeWaitUntil(c, p),
+  })
+  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  const parsed = extractJsonObject<{ items?: any[] }>(llm.text)
+  const items = parsed?.items
+  if (!Array.isArray(items)) return c.json({ error: 'AI 未返回有效 JSON 结构' }, 502)
 
-  const now = () => Date.now()
   const mid = uid()
-  await db(c).insert(s.masterResume).values({ id: mid, userId: c.get('userId'), name: name || filename || '导入简历', createdAt: now(), updatedAt: now() })
+  const ts = now()
+  await db(c).insert(s.masterResume).values({ id: mid, userId: c.get('userId'), name: name || filename || '导入简历', createdAt: ts, updatedAt: ts })
   let n = 0
   for (const [i, it] of items.entries()) {
     const iid = uid()
-    await db(c).insert(s.resumeItem).values({ id: iid, masterId: mid, section: it.section || 'other', title: it.title || '条目', sort: i, createdAt: now(), updatedAt: now() })
-    for (const v of (it.variants || []))
-      await db(c).insert(s.itemVariant).values({ id: uid(), itemId: iid, label: v.label || '默认', contentMd: v.contentMd || '', createdAt: now() })
+    await db(c).insert(s.resumeItem).values({ id: iid, masterId: mid, section: it.section || 'other', title: it.title || '条目', sort: i, metaJson: '{}', createdAt: ts, updatedAt: ts })
+    for (const v of (it.variants?.length ? it.variants : [{ label: '默认', contentMd: '' }])) {
+      await db(c).insert(s.itemVariant).values({ id: uid(), itemId: iid, label: v.label || '默认', contentMd: v.contentMd || '', createdAt: ts })
+    }
     n++
   }
   return c.json({ id: mid, items: n })
 })
 
-app.post('/master', async c => {
-  const { name = '我的大简历' } = await c.req.json()
-  const row = { id: uid(), userId: c.get('userId'), name, createdAt: now(), updatedAt: now() }
-  await db(c).insert(s.masterResume).values(row)
-  return c.json(row, 201)
-})
-app.patch('/master/:id', async c => {
-  const { name } = await c.req.json()
-  await db(c).update(s.masterResume).set({ name, updatedAt: now() })
-    .where(and(eq(s.masterResume.id, c.req.param('id')), eq(s.masterResume.userId, c.get('userId'))))
-  return c.json({ ok: true })
-})
-
-// ---- 速率限制：KV 计数器 ----
-async function rateLimit(c: any, bucket: string, limit: number, winSec = 60): Promise<boolean> {
-  const key = `rl:${bucket}:${c.get('userId') || c.req.header('cf-connecting-ip') || 'anon'}`
-  const n = Number(await c.env.UPSTASH_KV.get(key) || 0) + 1
-  await c.env.UPSTASH_KV.put(key, String(n), { expirationTtl: winSec })
-  return n <= limit
-}
-const rl429 = (c: any) => c.json({ error: '操作太频繁，请稍后再试', code: 'rate' }, 429)
-
-// ---- 归属校验 ----
-async function ownResume(c: any, rid: string) {
-  const r = await db(c).select({ id: s.resume.id }).from(s.resume)
-    .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId')))).limit(1)
-  return r.length > 0
-}
-async function ownMaster(c: any, mid: string) {
-  const r = await db(c).select({ id: s.masterResume.id }).from(s.masterResume)
-    .where(and(eq(s.masterResume.id, mid), eq(s.masterResume.userId, c.get('userId')))).limit(1)
-  return r.length > 0
-}
-async function ownItem(c: any, iid: string) {
-  const it = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.id, iid)).limit(1)
-  return it.length > 0 && ownMaster(c, it[0].masterId)
-}
-async function ownVariant(c: any, vid: string) {
-  const v = await db(c).select().from(s.itemVariant).where(eq(s.itemVariant.id, vid)).limit(1)
-  return v.length > 0 && ownItem(c, v[0].itemId)
-}
-const forbid = (c: any) => c.json({ error: 'not found' }, 404)
-
-// ---- 条目 ----
+// ---- 条目 & 版本 ----
 const ItemBody = z.object({ section: z.string(), title: z.string(), sort: z.number().optional(), meta: z.record(z.any()).optional() })
 app.get('/master/:id/items', async c =>
   await ownMaster(c, c.req.param('id'))
     ? c.json(await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, c.req.param('id'))).orderBy(asc(s.resumeItem.sort)))
     : forbid(c))
+
 app.post('/master/:id/items', async c => {
   if (!await ownMaster(c, c.req.param('id'))) return forbid(c)
   const b = ItemBody.parse(await c.req.json())
@@ -222,6 +376,7 @@ app.post('/master/:id/items', async c => {
   await db(c).insert(s.resumeItem).values(row)
   return c.json(row, 201)
 })
+
 app.patch('/items/:id', async c => {
   if (!await ownItem(c, c.req.param('id'))) return forbid(c)
   const b = ItemBody.partial().parse(await c.req.json())
@@ -233,18 +388,19 @@ app.patch('/items/:id', async c => {
   await db(c).update(s.resumeItem).set(set).where(eq(s.resumeItem.id, c.req.param('id')))
   return c.json({ ok: true })
 })
+
 app.delete('/items/:id', async c => {
   if (!await ownItem(c, c.req.param('id'))) return forbid(c)
   await db(c).delete(s.resumeItem).where(eq(s.resumeItem.id, c.req.param('id')))
   return c.json({ ok: true })
 })
 
-// ---- 版本 ----
 const VariantBody = z.object({ label: z.string().default('默认'), contentMd: z.string() })
 app.get('/items/:id/variants', async c =>
   await ownItem(c, c.req.param('id'))
     ? c.json(await db(c).select().from(s.itemVariant).where(eq(s.itemVariant.itemId, c.req.param('id'))))
     : forbid(c))
+
 app.post('/items/:id/variants', async c => {
   if (!await ownItem(c, c.req.param('id'))) return forbid(c)
   const b = VariantBody.parse(await c.req.json())
@@ -252,44 +408,56 @@ app.post('/items/:id/variants', async c => {
   await db(c).insert(s.itemVariant).values(row)
   return c.json(row, 201)
 })
+
 app.patch('/variants/:id', async c => {
   if (!await ownVariant(c, c.req.param('id'))) return forbid(c)
   const b = VariantBody.partial().parse(await c.req.json())
   await db(c).update(s.itemVariant).set(b).where(eq(s.itemVariant.id, c.req.param('id')))
   return c.json({ ok: true })
 })
+
 app.delete('/variants/:id', async c => {
   if (!await ownVariant(c, c.req.param('id'))) return forbid(c)
   await db(c).delete(s.itemVariant).where(eq(s.itemVariant.id, c.req.param('id')))
   return c.json({ ok: true })
 })
 
-// ---- 简历 ----
+// ======================== 简历 CRUD & 版本 ========================
+
 const ResumeBody = z.object({
-  masterId: z.string().optional(),
+  masterId: z.string().nullable().optional(),
   templateId: z.string(),
   title: z.string().optional(),
   targetJd: z.string().optional(),
   contentMd: z.string().optional(),
   targetPages: z.number().int().min(1).max(10).nullable().optional(),
 })
+
 app.get('/resumes', async c =>
   c.json(await db(c).select().from(s.resume).where(eq(s.resume.userId, c.get('userId')))))
+
 app.post('/resumes', async c => {
-  {
-    const u = await meRow(c)
-    const t = u ? tier(u) : null
-    const quota = t ? t.cv : 1
-    if (quota !== -1) {
-      const cnt = await c.env.DB.prepare('SELECT COUNT(*) c FROM resume WHERE user_id=?').bind(c.get('userId')).first<any>()
-      if ((cnt?.c ?? 0) >= quota) return c.json({ error: `简历份数已达上限（${quota}），升级会员可建更多`, code: 'quota' }, 403)
-    }
-  }
+  const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
+  const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
+  if (!q.ok) return c.json({ error: `云端简历份数已达上限（${q.quota}），升级会员可建更多`, code: 'quota' }, 403)
   const b = ResumeBody.parse(await c.req.json())
-  const row = { id: uid(), userId: c.get('userId'), masterId: b.masterId || null, templateId: b.templateId, title: b.title ?? '', targetJd: b.targetJd ?? '', targetPages: b.targetPages ?? null, createdAt: now(), updatedAt: now() }
+  const ts = now()
+  const row = {
+    id: uid(),
+    userId: c.get('userId'),
+    masterId: b.masterId || null,
+    templateId: b.templateId,
+    title: b.title ?? '',
+    targetJd: b.targetJd ?? '',
+    contentMd: b.contentMd ?? '',
+    targetPages: b.targetPages ?? null,
+    createdAt: ts,
+    updatedAt: ts,
+  }
   await db(c).insert(s.resume).values(row)
   return c.json(row, 201)
 })
+
 app.get('/resumes/:id', async c => {
   const [r] = await db(c).select().from(s.resume)
     .where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
@@ -298,6 +466,7 @@ app.get('/resumes/:id', async c => {
   const extra = await db(c).select().from(s.resumeExtra).where(eq(s.resumeExtra.resumeId, r.id))
   return c.json({ ...r, selections: sel, extras: extra })
 })
+
 app.patch('/resumes/:id', async c => {
   const b = ResumeBody.partial().parse(await c.req.json())
   const rid = c.req.param('id')
@@ -305,218 +474,270 @@ app.patch('/resumes/:id', async c => {
     const cur = await db(c).select().from(s.resume).where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId')))).limit(1)
     if (cur.length && cur[0].contentMd && cur[0].contentMd !== b.contentMd) {
       await c.env.DB.prepare('INSERT INTO resume_version(id,resume_id,content_md,created_at) VALUES(?,?,?,?)')
-        .bind(crypto.randomUUID(), rid, cur[0].contentMd, Date.now()).run()
+        .bind(uid(), rid, cur[0].contentMd, now()).run()
       await c.env.DB.prepare(`DELETE FROM resume_version WHERE resume_id=? AND id NOT IN
         (SELECT id FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30)`).bind(rid, rid).run()
     }
   }
-  await db(c).update(s.resume).set({ ...b, updatedAt: now() }).where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+  await db(c).update(s.resume).set({ ...b, updatedAt: now() })
+    .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
   return c.json({ ok: true })
 })
+
 app.get('/resumes/:id/versions', async c =>
   await ownResume(c, c.req.param('id'))
     ? c.json(await c.env.DB.prepare('SELECT id, substr(content_md,1,60) preview, created_at FROM resume_version WHERE resume_id=? ORDER BY created_at DESC').bind(c.req.param('id')).all().then(r => r.results))
     : forbid(c))
+
 app.post('/resumes/:id/versions/:vid/restore', async c => {
   if (!await ownResume(c, c.req.param('id'))) return forbid(c)
   const v = await c.env.DB.prepare('SELECT content_md FROM resume_version WHERE id=? AND resume_id=?').bind(c.req.param('vid'), c.req.param('id')).first<any>()
   if (!v) return c.json({ error: 'not found' }, 404)
-  await db(c).update(s.resume).set({ contentMd: v.content_md, updatedAt: now() }).where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
+  await db(c).update(s.resume).set({ contentMd: v.content_md, updatedAt: now() })
+    .where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
   return c.json({ ok: true, contentMd: v.content_md })
 })
+
 app.delete('/resumes/:id', async c => {
   await db(c).delete(s.resume).where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
   return c.json({ ok: true })
 })
 
-// ---- 选取清单（整组覆盖写）----
 app.put('/resumes/:id/selections', async c => {
   const rid = c.req.param('id')
   if (!await ownResume(c, rid)) return forbid(c)
   const list = z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number(), overrides: z.record(z.any()).optional() })).parse(await c.req.json())
   await db(c).delete(s.resumeSelection).where(eq(s.resumeSelection.resumeId, rid))
-  for (const it of list)
+  for (const it of list) {
     await db(c).insert(s.resumeSelection).values({ resumeId: rid, itemId: it.itemId, variantId: it.variantId ?? null, ord: it.ord, overridesJson: JSON.stringify(it.overrides ?? {}) })
+  }
   return c.json({ ok: true })
 })
 
-// ---- 模板补充字段 ----
-// POST /master/chat — AI 对话式建库：访谈官多轮收集→输出结构化条目
+app.put('/resumes/:id/extras', async c => {
+  const rid = c.req.param('id')
+  if (!await ownResume(c, rid)) return forbid(c)
+  const map = z.record(z.string()).parse(await c.req.json())
+  await db(c).delete(s.resumeExtra).where(eq(s.resumeExtra.resumeId, rid))
+  for (const [k, v] of Object.entries(map)) {
+    await db(c).insert(s.resumeExtra).values({ resumeId: rid, fieldKey: k, valueMd: v })
+  }
+  return c.json({ ok: true })
+})
+
+// ======================== AI 建库 / JD 定制 / 润色 ========================
+
 const CHAT_SYS = `你是 cvkit 简历建库访谈官。目标：通过对话收集用户的教育背景、实习/工作经历、项目、奖项、技能，建大简历条目库。
 规则：
 1. 每轮只问一个问题，简短友好；基于已答信息追问关键细节（时间/职责/成果数据/技术栈）；3-6 轮内完成。
 2. 信息足够（教育+至少2段经历+技能）时输出：先一行 "DONE"，再输出 JSON：
-{"items":[{"section":"education|internship|project|award|skill|selfeval","title":"条目标题","variants":[{"label":"版本名","contentMd":"## 标题\n- 要点（markdown，加粗 ** 强调）"}]}]}
+{"items":[{"section":"education|internship|project|award|skill|selfeval","title":"条目标题","variants":[{"label":"版本名","contentMd":"- 要点（markdown，加粗 ** 强调）"}]}]}
 3. 同一经历若可区分侧重（偏前端/偏后端/偏算法/偏管理），给 2 个 variant，label 写明侧重。
 4. 信息不足时只输出下一个问题，不要输出 DONE。`
+
 app.post('/master/chat', async c => {
+  const blocked = await guardAi(c, 'chat', 15)
+  if (blocked) return blocked
   const { messages } = await c.req.json() as any
   if (!Array.isArray(messages)) return c.json({ error: 'missing messages' }, 400)
-  const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${(c.env as any).GP_LLM_API_KEY}` }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ model: 'swe-2-medium', temperature: 0.4,
-      messages: [{ role: 'system', content: CHAT_SYS }, ...messages.slice(-20).map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 3000) }))] }) })
-  if (!r.ok) { logEvent(c, 'ai_fail', 'chat ' + r.status); return c.json({ error: 'LLM ' + r.status }, 502) }
-  const out = (await r.json() as any).choices?.[0]?.message?.content || ''
+  const llm = await callLlm(c.env, {
+    messages: [
+      { role: 'system', content: CHAT_SYS },
+      ...messages.slice(-20).map((m: any) => ({ role: (m.role === 'assistant' ? 'assistant' : 'user') as 'assistant' | 'user', content: String(m.content).slice(0, 3000) })),
+    ],
+    temperature: 0.4,
+    tag: 'chat',
+    userId: c.get('userId'),
+    waitUntil: p => safeWaitUntil(c, p),
+  })
+  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
   let items: any[] | null = null
-  const jm = out.match(/\{[\s\S]*"items"[\s\S]*\}/)
-  if (out.includes('DONE') && jm) { try { items = JSON.parse(jm[0]).items || null } catch { items = null } }
-  const reply = out.split('DONE')[0].trim() || (items ? '已整理完成，可一键入库。' : out)
+  if (llm.text.includes('DONE')) {
+    const parsed = extractJsonObject<{ items?: any[] }>(llm.text)
+    if (Array.isArray(parsed?.items)) items = parsed.items
+  }
+  const reply = llm.text.split('DONE')[0].trim() || (items ? '已整理完成，可一键入库。' : llm.text)
   return c.json({ reply, items })
 })
-// POST /jd/select — 页面端按 JD 智能选取：LLM 从大简历挑 item×variant
+
 app.post('/jd/select', async c => {
+  const blocked = await guardAi(c, 'jdselect', 10)
+  if (blocked) return blocked
   const { masterId, jd, targetPages } = await c.req.json() as any
   if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
   if (!await ownMaster(c, masterId)) return forbid(c)
   const items = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
   if (!items.length) return c.json({ error: '大简历为空，先建条目' }, 400)
-  const pool: any[] = []
   const allVs = await db(c).select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id)))
   const vsByItem = new Map<string, any[]>()
   for (const v of allVs) { const a = vsByItem.get(v.itemId) ?? []; a.push(v); vsByItem.set(v.itemId, a) }
-  for (const it of items) {
-    const vs = vsByItem.get(it.id) ?? []
-    pool.push({ itemId: it.id, section: it.section, title: it.title, variants: vs.map(v => ({ variantId: v.id, label: v.label, preview: v.contentMd.slice(0, 200) })) })
-  }
+  const pool = items.map(it => ({
+    itemId: it.id, section: it.section, title: it.title,
+    variants: (vsByItem.get(it.id) ?? []).map(v => ({ variantId: v.id, label: v.label, preview: v.contentMd.slice(0, 200) })),
+  }))
   const pageHint = typeof targetPages === 'number' && targetPages >= 1
     ? `目标篇幅为 ${targetPages} 页 A4：${targetPages === 1 ? '严格精选 4-6 条最相关经历与精简版本，确保一页装下' : `精选约 ${Math.min(10, targetPages * 5)} 条高相关条目，充分利用 ${targetPages} 页篇幅`}。`
     : '典型 4-8 条。'
   const prompt = `你是求职简历顾问。下面是一个候选人的大简历条目池（每条含多个版本写法）和目标岗位 JD。
-请为该岗位挑选最合适的条目与版本。要求：覆盖池中存在的每一种 section（education/internship/project/award/skill/selfeval 有几类就至少各选一条，不能只选同类条目），${pageHint}输出严格 JSON：{"selections":[{"itemId":"...","variantId":"...","reason":"一句话理由"}]}，按简历出现顺序排列，只从给出的 id 中选，最多 10 条。
-JD：${jd.slice(0, 2000)}
+请为该岗位挑选最合适的条目与版本。要求：覆盖池中存在的每一种 section（education/internship/project/award/skill/selfeval 有几类就至少各选一条），${pageHint}输出严格 JSON：{"selections":[{"itemId":"...","variantId":"...","reason":"一句话理由"}]}，按简历出现顺序排列，只从给出的 id 中选，最多 10 条。
+JD：${String(jd).slice(0, 2000)}
 条目池：${JSON.stringify(pool).slice(0, 14000)}`
-  const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${(c.env as any).GP_LLM_API_KEY}` }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ model: 'swe-2-medium', messages: [{ role: 'user', content: prompt }], temperature: 0.2 }) })
-  if (!r.ok) { logEvent(c, 'ai_fail', 'jdselect ' + r.status); return c.json({ error: 'LLM ' + r.status }, 502) }
-  const out = (await r.json() as any).choices?.[0]?.message?.content || ''
-  const jm = out.match(/\{[\s\S]*\}/)
-  let picks: any[] = []
-  try { picks = JSON.parse(jm?.[0] || '{}').selections || [] } catch { return c.json({ error: 'LLM JSON 解析失败' }, 502) }
+  const llm = await callLlm(c.env, {
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.2,
+    tag: 'jdselect',
+    userId: c.get('userId'),
+    waitUntil: p => safeWaitUntil(c, p),
+  })
+  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  const parsed = extractJsonObject<{ selections?: any[] }>(llm.text)
+  if (!parsed || !Array.isArray(parsed.selections)) return c.json({ error: 'AI JSON 解析失败' }, 502)
   const vIds = new Map(pool.flatMap(p => p.variants.map((v: any) => [v.variantId, p.itemId])))
-  const selections = picks.filter(p => vIds.get(p.variantId) === p.itemId)
-    .map((p, i) => ({ itemId: p.itemId, variantId: p.variantId, ord: i, reason: String(p.reason || '') }))
+  const selections = parsed.selections
+    .filter((p: any) => vIds.get(p.variantId) === p.itemId)
+    .map((p: any, i: number) => ({ itemId: p.itemId, variantId: p.variantId, ord: i, reason: String(p.reason || '') }))
   return c.json({ selections })
 })
-// 一键成稿公共逻辑：选条目×版本 + 按 JD 改写 → 建简历落库
+
 async function genResume(c: any, masterId: string, jd: string, templateId: string, title?: string, targetPages?: number | null) {
-  {
-    const u = await meRow(c)
-    const t = u ? tier(u) : null
-    const quota = t ? t.cv : 1
-    if (quota !== -1) {
-      const cnt = await c.env.DB.prepare('SELECT COUNT(*) c FROM resume WHERE user_id=?').bind(c.get('userId')).first<any>()
-      if ((cnt?.c ?? 0) >= quota) throw Object.assign(new Error('quota'), { quota: true })
-    }
-  }
+  const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
+  const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
+  if (!q.ok) throw Object.assign(new Error('quota'), { quota: true })
   if (!await ownMaster(c, masterId)) throw Object.assign(new Error('forbid'), { forbid: true })
   const items = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
   if (!items.length) throw Object.assign(new Error('empty'), { empty: true })
-  const pool: any[] = []; const vMap = new Map<string, any>()
+
   const allVs = await db(c).select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id)))
+  const vMap = new Map<string, any>()
   const vsByItem = new Map<string, any[]>()
   for (const v of allVs) { const a = vsByItem.get(v.itemId) ?? []; a.push(v); vsByItem.set(v.itemId, a); vMap.set(v.id, v) }
-  for (const it of items) {
-    const vs = vsByItem.get(it.id) ?? []
-    pool.push({ itemId: it.id, section: it.section, title: it.title,
-      variants: vs.map(v => ({ variantId: v.id, label: v.label, contentMd: v.contentMd.slice(0, 500) })) })
-  }
+  const pool = items.map(it => ({
+    itemId: it.id, section: it.section, title: it.title,
+    variants: (vsByItem.get(it.id) ?? []).map(v => ({ variantId: v.id, label: v.label, contentMd: v.contentMd.slice(0, 500) })),
+  }))
+
+  const pageConstraint = typeof targetPages === 'number' && targetPages >= 1
+    ? targetPages === 1
+      ? '目标篇幅严格控制在 1 页 A4：精选 4-6 条最相关经历，每段正文精炼至 2-4 条要点，严禁啰嗦超页。'
+      : `目标篇幅为 ${targetPages} 页 A4：精选约 ${Math.min(10, targetPages * 5)} 条高相关经历，合理展开量化细节以充实 ${targetPages} 页版面。`
+    : '典型 4-8 条，最多 9 条。'
+
   const prompt = `你是顶级简历写手。下面候选人的「大简历条目池」（每条含多版本写法）和目标「岗位 JD」。
-请完成：1) 选最合适的条目与版本（覆盖池中存在的每一种 section——教育/实习/项目/奖项/技能/自我评价有几类至少各选一条，典型 4-8 条，最多 9 条，按简历顺序）；2) 把每段内容按 JD 改写成最终简历文本（突出 JD 关键词、量化成果、删无关）；3) 起简历标题。
+请完成：1) 选最合适的条目与版本（覆盖池中存在的每一种 section，按简历顺序）；2) ${pageConstraint} 3) 把每段内容按 JD 改写成最终简历文本（突出 JD 关键词、量化成果、删无关）；4) 起简历标题。
 输出严格 JSON：{"title":"...","selections":[{"itemId":"...","variantId":"...","section":"...","contentMd":"改写后的 markdown（列表用 -，加粗 **）","reason":"一句"}]}。itemId/variantId 只能取自给定 id；contentMd 是给模板的正文，不要再写 ## 小节标题。
 JD：${jd.slice(0, 2000)}
 条目池：${JSON.stringify(pool).slice(0, 14000)}`
-  const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${(c.env as any).GP_LLM_API_KEY}` }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ model: 'swe-2-medium', messages: [{ role: 'user', content: prompt }], temperature: 0.3 }) })
-  if (!r.ok) { logEvent(c, 'ai_fail', 'jdgen ' + r.status); throw Object.assign(new Error('LLM ' + r.status), { llm: true }) }
-  const out = (await r.json() as any).choices?.[0]?.message?.content || ''
-  const jm = out.match(/\{[\s\S]*\}/)
-  let j: any = {}
-  try { j = JSON.parse(jm?.[0] || '{}') } catch { throw Object.assign(new Error('LLM JSON 解析失败'), { llm: true }) }
+
+  const llm = await callLlm(c.env, {
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.3,
+    tag: 'jdgen',
+    userId: c.get('userId'),
+    waitUntil: p => safeWaitUntil(c, p),
+  })
+  if (!llm.ok) throw Object.assign(new Error(llm.error), { llm: true, status: llm.status })
+
+  const j = extractJsonObject<{ title?: string; selections?: any[] }>(llm.text)
+  if (!j) throw Object.assign(new Error('AI JSON 解析失败'), { llm: true })
+
   const byItem = new Map(items.map(x => [x.id, x]))
   const firstVar = new Map<string, any>()
-  for (const it of items) for (const v of (pool.find(p => p.itemId === it.id)?.variants || [])) { if (!firstVar.has(it.id)) firstVar.set(it.id, v) }
-  let picks = (j.selections || []).map((p: any) => {
+  for (const p of pool) {
+    if (p.variants.length) firstVar.set(p.itemId, p.variants[0])
+  }
+  const picks = (j.selections || []).map((p: any) => {
     if (vMap.get(p.variantId)?.itemId === p.itemId) return p
-    if (byItem.has(p.itemId)) { const v = firstVar.get(p.itemId); return v ? { ...p, variantId: v.variantId } : null }
+    if (byItem.has(p.itemId)) {
+      const v = firstVar.get(p.itemId)
+      return v ? { ...p, variantId: v.variantId } : null
+    }
     return null
   }).filter(Boolean)
   if (!picks.length) throw new Error('AI 未产出有效选取')
-  const rid = crypto.randomUUID(); const nowT = Date.now()
+
+  const rid = uid()
+  const ts = now()
   const resumeTitle = title || j.title || `定制简历-${jd.slice(0, 12)}`
-  await db(c).insert(s.resume).values({ id: rid, userId: c.get('userId'), masterId, templateId, title: resumeTitle, targetJd: jd.slice(0, 500), targetPages: targetPages ?? null, contentMd: '', createdAt: nowT, updatedAt: nowT })
+  await db(c).insert(s.resume).values({
+    id: rid, userId: c.get('userId'), masterId, templateId, title: resumeTitle,
+    targetJd: jd.slice(0, 500), targetPages: targetPages ?? null, contentMd: '', createdAt: ts, updatedAt: ts,
+  })
   const composeItems: any[] = []
   for (const [i, p] of picks.entries()) {
-    const it = items.find(x => x.id === p.itemId)!
+    const it = byItem.get(p.itemId)!
     const v = vMap.get(p.variantId)
     await db(c).insert(s.resumeSelection).values({ resumeId: rid, itemId: p.itemId, variantId: p.variantId, ord: i, overridesJson: '{}' })
-    composeItems.push({ section: p.section || it.section, title: it.title, contentMd: p.contentMd || v?.contentMd || '' })
+    composeItems.push({ section: p.section || it.section, title: it.title, contentMd: p.contentMd || v?.contentMd || '', ord: i })
   }
   const contentMd = composeResumeMd({ title: resumeTitle, items: composeItems })
   await db(c).update(s.resume).set({ contentMd }).where(eq(s.resume.id, rid))
   return { id: rid, title: resumeTitle, count: picks.length }
 }
+
 app.post('/jd/generate', async c => {
-  if (!await rateLimit(c, 'gen', 5)) return rl429(c)
+  const blocked = await guardAi(c, 'gen', 5)
+  if (blocked) return blocked
   const { masterId, jd, templateId, title, targetPages } = await c.req.json() as any
   if (!masterId || !jd || !templateId) return c.json({ error: 'missing masterId/jd/templateId' }, 400)
   const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
-  try { const r = await genResume(c, masterId, jd, templateId, title, tp); return c.json(r, 201) }
-  catch (e: any) {
-    if (e?.quota) return c.json({ error: '简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
+  try {
+    return c.json(await genResume(c, masterId, String(jd), String(templateId), title, tp), 201)
+  } catch (e: any) {
+    if (e?.quota) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
     if (e?.empty) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
     if (e?.forbid) return forbid(c)
-    return c.json({ error: String(e?.message || e) }, 502)
+    return c.json({ error: String(e?.message || e) }, (e?.status || 502) as any)
   }
 })
-// POST /jd/batch — 批量定制：贴多个 JD（最多5个）→ 每家一份定制简历
+
 app.post('/jd/batch', async c => {
-  if (!await rateLimit(c, 'gen', 5)) return rl429(c)
-  const { masterId, templateId, jds } = await c.req.json() as any
+  const blocked = await guardAi(c, 'gen', 5)
+  if (blocked) return blocked
+  const { masterId, templateId, jds, targetPages } = await c.req.json() as any
   if (!masterId || !templateId || !Array.isArray(jds) || !jds.length) return c.json({ error: 'missing params' }, 400)
+  const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
   const list = jds.slice(0, 5).map(x => String(x).trim()).filter(Boolean)
   const results: any[] = []
   for (const jd of list) {
-    try { results.push({ jd: jd.slice(0, 40), ok: true, ...(await genResume(c, masterId, jd, templateId)) }) }
+    try { results.push({ jd: jd.slice(0, 40), ok: true, ...(await genResume(c, masterId, jd, templateId, undefined, tp)) }) }
     catch (e: any) { results.push({ jd: jd.slice(0, 40), ok: false, error: e?.quota ? '份数达上限' : String(e?.message || e).slice(0, 80) }) }
   }
   return c.json({ results })
 })
-// POST /jd/gap — JD 差距报告：大简历 vs JD 缺什么、怎么补
+
 app.post('/jd/gap', async c => {
+  const blocked = await guardAi(c, 'jdgap', 10)
+  if (blocked) return blocked
   const { masterId, jd } = await c.req.json() as any
   if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
   if (!await ownMaster(c, masterId)) return forbid(c)
   const items = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
-  const pool: any[] = []
-  const allVs = await db(c).select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id)))
+  const allVs = items.length ? await db(c).select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id))) : []
   const vsByItem = new Map<string, any[]>()
   for (const v of allVs) { const a = vsByItem.get(v.itemId) ?? []; a.push(v); vsByItem.set(v.itemId, a) }
-  for (const it of items) {
-    const vs = vsByItem.get(it.id) ?? []
-    pool.push({ section: it.section, title: it.title, previews: vs.map(v => v.contentMd.slice(0, 120)) })
-  }
+  const pool = items.map(it => ({ section: it.section, title: it.title, previews: (vsByItem.get(it.id) ?? []).map(v => v.contentMd.slice(0, 120)) }))
   const prompt = `你是求职顾问。对照候选人「大简历素材库」和目标「岗位 JD」，输出差距分析报告，markdown 格式：
 ## 匹配现状
 - 已覆盖的 JD 要点（最多5条，各一行）
 ## 关键缺口
-- JD 要求但素材库没有的（每条注明：缺口 + 建议补法，如「补一段xx经历」或「在xx条目里补xx细节」）
+- JD 要求但素材库没有的（每条注明：缺口 + 建议补法）
 ## 改写建议
 - 现有素材如何向该 JD 靠拢表达（最多3条）
 大简历素材库：${JSON.stringify(pool).slice(0, 10000) || '（空）'}
-岗位 JD：${jd.slice(0, 2000)}`
-  const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${(c.env as any).GP_LLM_API_KEY}` }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ model: 'swe-2-medium', messages: [{ role: 'user', content: prompt }], temperature: 0.3 }) })
-  if (!r.ok) { logEvent(c, 'ai_fail', 'jdgap ' + r.status); return c.json({ error: 'LLM ' + r.status }, 502) }
-  return c.json({ report: (await r.json() as any).choices?.[0]?.message?.content || '' })
+岗位 JD：${String(jd).slice(0, 2000)}`
+  const llm = await callLlm(c.env, {
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.3,
+    tag: 'jdgap',
+    userId: c.get('userId'),
+    waitUntil: p => safeWaitUntil(c, p),
+  })
+  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  return c.json({ report: llm.text })
 })
-// POST /ai — 站内 AI：生成/润色/校对/翻译（aicdks swe-2-medium 中转）
+
 app.post('/ai', async c => {
   const { action, text, jd } = await c.req.json() as any
-  if (!await rateLimit(c, 'ai', 20)) return rl429(c)
   const prompts: Record<string, string> = {
     perf: `润色下面这段简历内容，使其更专业、有结果导向（保留 markdown 格式，只返回润色后文本）：\n${text}`,
     gen: `根据下面信息写一段简历 markdown（小节 ##、要点 -、加粗 **）：\n${text}${jd ? `\n目标岗位：${jd}` : ''}`,
@@ -527,9 +748,8 @@ app.post('/ai', async c => {
 Top3 问题（各一行，指出具体位置）：
 简历文本：
 ${text}`,
-    translate: `把下面简历内容翻译成${(jd || '英文')}（保留 markdown 格式）：\n${text}`,
-    fill: `你是中文简历专家。检查下面这份简历缺了哪些中文简历常见必备小节（自我评价、荣誉奖项、技能特长、求职意向等），只为缺失的小节生成 markdown 内容（## 小节标题 + - 要点），已有的小节不要重复生成。如果都不缺，返回"无需补充"。简历文本：
-${text}`,
+    translate: `把下面简历内容翻译成${jd || '英文'}（保留 markdown 格式）：\n${text}`,
+    fill: `你是中文简历专家。检查下面这份简历缺了哪些中文简历常见必备小节（自我评价、荣誉奖项、技能特长、求职意向等），只为缺失的小节生成 markdown 内容（## 小节标题 + - 要点），已有的小节不要重复生成。如果都不缺，返回"无需补充"。简历文本：\n${text}`,
     edit: `你是简历改写助手。按「修改指令」直接改写下面这份完整简历，返回改写后的完整 markdown（保留 ## 小节/- 列表/**加粗** 与 ::: 布局指令行原样不动）：
 修改指令：${jd || '整体优化'}
 简历文本：
@@ -540,309 +760,156 @@ ${text}`,
   }
   const prompt = prompts[action]
   if (!prompt) return c.json({ error: 'unknown action' }, 400)
-  {
-    const u = await meRow(c)
-    if (!tier(u)) {
-      if (!u || Number(u.ai) <= 0) return c.json({ error: 'AI 次数已用完，开通会员无限使用', code: 'quota' }, 403)
-      await c.env.DB.prepare('UPDATE users SET ai=ai-1 WHERE id=?').bind(u.id).run()
-    }
-  }
-  const r = await fetch('https://api.aicdks.com/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${(c.env as any).GP_LLM_API_KEY}` }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ model: 'swe-2-medium', messages: [{ role: 'user', content: prompt }], temperature: 0.3 }) })
-  if (!r.ok) { logEvent(c, 'ai_fail', 'LLM ' + r.status); return c.json({ error: 'LLM ' + r.status }, 502) }
-  const out = (await r.json() as any).choices?.[0]?.message?.content || ''
-  return c.json({ text: out })
+  const blocked = await guardAi(c, 'ai', 20)
+  if (blocked) return blocked
+  const llm = await callLlm(c.env, {
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.3,
+    tag: `ai:${action}`,
+    userId: c.get('userId'),
+    waitUntil: p => safeWaitUntil(c, p),
+  })
+  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  return c.json({ text: llm.text })
 })
 
-// POST /migrate/v1 — 把当前用户在 v1 老站的简历（resumes 表）搬入 v2 resume
-// 模板收藏：GET /favorites → [tplId]，PUT /favorites {tplId,on}
+// ======================== 收藏 / 投递 / 社区 ========================
+
 app.get('/favorites', async c => {
-  const u = await c.env.DB.prepare('SELECT id FROM users WHERE username=?').bind(c.get('userId')).first<any>()
-  const r = await c.env.DB.prepare('SELECT tpl_type AS template_id FROM tpl_favorites WHERE user_id=?').bind(u?.id ?? -1).all<any>()
-  return c.json((r.results ?? []).map(x => x.template_id))
+  const r = await c.env.DB.prepare('SELECT tpl_id FROM user_favorites WHERE user_id=?').bind(c.get('userId')).all<{ tpl_id: string }>()
+  return c.json((r.results ?? []).map(x => x.tpl_id))
 })
+
 app.put('/favorites', async c => {
   const { tplId, on } = await c.req.json() as any
-  const u = await c.env.DB.prepare('SELECT id FROM users WHERE username=?').bind(c.get('userId')).first<any>()
-  if (!u) return c.json({ error: 'no user' }, 404)
-  if (on) await c.env.DB.prepare('INSERT OR IGNORE INTO tpl_favorites (user_id, tpl_type, created_at) VALUES (?,?,?)').bind(u.id, tplId, Date.now()).run()
-  else await c.env.DB.prepare('DELETE FROM tpl_favorites WHERE user_id=? AND tpl_type=?').bind(u.id, tplId).run()
-  return c.json({ ok: true })
-})
-
-app.post('/migrate/v1', async c => {
-  const uname = c.get('userId')
-  const u = await c.env.DB.prepare('SELECT id FROM users WHERE username=?').bind(uname).first<any>()
-  if (!u) return c.json({ error: 'user not found' }, 404)
-  const rows = await c.env.DB.prepare('SELECT id, name, md, style, updated_at FROM resumes WHERE user_id=?').bind(u.id).all<any>()
-  let n = 0
-  for (const r of rows.results ?? []) {
-    const exist = await c.env.DB.prepare('SELECT id FROM resume WHERE user_id=? AND title=? AND content_md=?')
-      .bind(uname, r.name || 'v1 简历', r.md || '').first()
-    if (exist) continue
-    await db(c).insert(s.resume).values({
-      id: uid(), userId: uname, templateId: String(r.style || 'cv-1').replace(/^(?!cv-)/, 'cv-'),
-      title: r.name || 'v1 简历', contentMd: r.md || '', createdAt: Date.now(), updatedAt: r.updated_at || Date.now(),
-    })
-    n++
-  }
-  return c.json({ migrated: n, total: (rows.results ?? []).length })
-})
-
-// ---- 会员/订单（v1 语义对齐：档位配额 + 模拟支付 + 兑换码 + 邀请 10% 返佣）----
-const VIP_TIERS: Record<string, { days: number; cv: number; uploadMB: number }> = {
-  '月度会员': { days: 30, cv: 4, uploadMB: 2 },
-  '季度会员': { days: 90, cv: 5, uploadMB: 2 },
-  '年度会员': { days: 365, cv: 15, uploadMB: 2 },
-  '终身会员': { days: 36500, cv: -1, uploadMB: 10 },
-}
-const PLANS: Record<string, number> = { '月度会员': 1990, '季度会员': 3990, '年度会员': 9990, '终身会员': 19900 } // 分
-// 事件落库（监控告警：失败事件写 ops_events，admin/stats 面板展示）
-const logEvent = (c: any, kind: string, detail: string, user?: string) => {
-  try { c.executionCtx?.waitUntil(
-    c.env.DB.prepare('INSERT INTO ops_events (kind, detail, username, created_at) VALUES (?,?,?,?)')
-      .bind(kind, String(detail).slice(0, 500), user || c.get?.('userId') || '', Date.now()).run()) } catch {}
-}
-const meRow = async (c: any) =>
-  c.env.DB.prepare('SELECT id, vip_expire, vip_plan, ai, inviter FROM users WHERE username=?').bind(c.get('userId')).first<any>()
-const tier = (u: any) => (Number(u?.vip_expire) > Date.now() ? (VIP_TIERS[u?.vip_plan] || VIP_TIERS['月度会员']) : null)
-
-app.get('/me', async c => {
-  const u = await meRow(c)
-  if (!u) return c.json({ error: 'no user' }, 404)
-  const t = tier(u)
-  const cnt = await c.env.DB.prepare('SELECT COUNT(*) c FROM resume WHERE user_id=?').bind(c.get('userId')).first<any>()
-  const today = new Date().toISOString().slice(0, 10)
-  const ck = await c.env.DB.prepare('SELECT day FROM checkins WHERE user_id=? ORDER BY day DESC LIMIT 60').bind(u.id).all<any>()
-  let streak = 0
-  for (let i = 0; ; i++) {
-    const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)
-    if ((ck.results ?? []).some(x => x.day === d)) streak++; else break
-  }
-  return c.json({ username: c.get('userId'), vipExpire: u.vip_expire, vipPlan: u.vip_plan, ai: u.ai,
-    member: t ? { ...t, plan: u.vip_plan } : null, resumeCount: cnt?.c ?? 0, cvQuota: t ? t.cv : 1,
-    checkedToday: (ck.results ?? []).some(x => x.day === today), streak })
-})
-app.get('/orders', async c => {
-  const u = await meRow(c)
-  const r = await c.env.DB.prepare('SELECT order_no AS orderNo, plan, amount, status, created_at, paid_at FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(u.id).all<any>()
-  return c.json(r.results ?? [])
-})
-app.post('/orders', async c => {
-  const u = await meRow(c)
-  const { plan } = await c.req.json() as any
-  if (!PLANS[plan]) return c.json({ error: '档位不存在' }, 400)
-  const orderNo = `CV${Date.now()}${Math.floor(Math.random() * 9000 + 1000)}`
-  await c.env.DB.prepare('INSERT INTO orders (user_id, order_no, plan, amount, status, created_at) VALUES (?,?,?,?,?,?)')
-    .bind(u.id, orderNo, plan, PLANS[plan], 'pending', Date.now()).run()
-  return c.json({ orderNo, plan, amount: PLANS[plan] }, 201)
-})
-app.post('/orders/:no/pay', async c => {
-  const u = await meRow(c)
-  const no = c.req.param('no')
-  const r = await c.env.DB.prepare("UPDATE orders SET status='paid', paid_at=? WHERE order_no=? AND user_id=? AND status='pending'")
-    .bind(Date.now(), no, u.id).run()
-  if (!r.meta.changes) return c.json({ error: '订单不存在或已支付' }, 400)
-  const t = VIP_TIERS[(await c.env.DB.prepare('SELECT plan FROM orders WHERE order_no=?').bind(no).first<any>())?.plan] 
-  if (t) {
-    const base = Math.max(Date.now(), Number(u.vip_expire) || 0)
-    await c.env.DB.prepare('UPDATE users SET vip_expire=?, vip_plan=? WHERE id=?')
-      .bind(base + t.days * 86400e3, (await c.env.DB.prepare('SELECT plan FROM orders WHERE order_no=?').bind(no).first<any>()).plan, u.id).run()
-  }
-  // 邀请返佣：首笔已支付订单给邀请人 10%
-  const paidCount = await c.env.DB.prepare("SELECT COUNT(*) c FROM orders WHERE user_id=? AND status='paid'").bind(u.id).first<any>()
-  if (paidCount?.c === 1 && u.inviter) {
-    const inv = await c.env.DB.prepare('SELECT id FROM users WHERE username=?').bind(u.inviter).first<any>()
-    const ord = await c.env.DB.prepare('SELECT amount FROM orders WHERE order_no=?').bind(no).first<any>()
-    if (inv && ord) await c.env.DB.prepare('INSERT INTO invites (inviter_id, invitee_id, order_no, commission, created_at) VALUES (?,?,?,?,?)')
-      .bind(inv.id, u.id, no, Math.round(ord.amount * 0.1), Date.now()).run()
+  if (!tplId) return c.json({ error: 'missing tplId' }, 400)
+  if (on) {
+    await c.env.DB.prepare('INSERT OR IGNORE INTO user_favorites (user_id, tpl_id, created_at) VALUES (?,?,?)')
+      .bind(c.get('userId'), String(tplId), now()).run()
+  } else {
+    await c.env.DB.prepare('DELETE FROM user_favorites WHERE user_id=? AND tpl_id=?')
+      .bind(c.get('userId'), String(tplId)).run()
   }
   return c.json({ ok: true })
 })
-app.post('/redeem', async c => {
-  const u = await meRow(c)
-  const { code } = await c.req.json() as any
-  const rc = await c.env.DB.prepare('SELECT code, days, used_by FROM redeem_codes WHERE code=?').bind(code).first<any>()
-  if (!rc || rc.used_by) return c.json({ error: '兑换码无效或已使用' }, 400)
-  await c.env.DB.prepare('UPDATE redeem_codes SET used_by=?, used_at=? WHERE code=?').bind(u.id, Date.now(), code).run()
-  const base = Math.max(Date.now(), Number(u.vip_expire) || 0)
-  await c.env.DB.prepare('UPDATE users SET vip_expire=?, vip_plan=? WHERE id=?')
-    .bind(base + rc.days * 86400e3, rc.days >= 36500 ? '终身会员' : rc.days >= 365 ? '年度会员' : rc.days >= 90 ? '季度会员' : '月度会员', u.id).run()
-  return c.json({ ok: true, days: rc.days })
-})
-// ---- admin 后台（is_admin=1 鉴权）----
-const needAdmin = async (c: any) => {
-  const u = await c.env.DB.prepare('SELECT id, is_admin FROM users WHERE username=?').bind(c.get('userId')).first<any>()
-  return u?.is_admin === 1 ? u : null
-}
-app.get('/admin/stats', async c => {
-  if (!await needAdmin(c)) return c.json({ error: 'forbidden' }, 403)
-  const q = (sql: string) => c.env.DB.prepare(sql).first<any>()
-  const [users, members, orders, paid, revenue, resumes, masters] = await Promise.all([
-    q('SELECT COUNT(*) c FROM users'),
-    q("SELECT COUNT(*) c FROM users WHERE vip_expire > " + Date.now()),
-    q('SELECT COUNT(*) c FROM orders'),
-    q("SELECT COUNT(*) c FROM orders WHERE status='paid'"),
-    q("SELECT COALESCE(SUM(amount),0) s FROM orders WHERE status='paid'"),
-    q('SELECT COUNT(*) c FROM resume'),
-    q('SELECT COUNT(*) c FROM master_resume'),
-  ])
-  return c.json({ users: users.c, members: members.c, orders: orders.c, paid: paid.c,
-    revenue: revenue.s, resumes: resumes.c, masters: masters.c })
-})
-app.get('/admin/users', async c => {
-  if (!await needAdmin(c)) return c.json({ error: 'forbidden' }, 403)
-  const r = await c.env.DB.prepare('SELECT id, username, nickname, vip_expire, vip_plan, ai, is_admin, banned, created_at FROM users ORDER BY created_at DESC LIMIT 200').all<any>()
+
+app.get('/progress', async c => {
+  const r = await c.env.DB.prepare(
+    'SELECT id, name, post, work_location AS workLocation, status, channel, link, mark, resume_id AS resumeId, updated_at AS update_time FROM job_progress WHERE user_id=? ORDER BY updated_at DESC',
+  ).bind(c.get('userId')).all<any>()
   return c.json(r.results ?? [])
 })
-app.patch('/admin/users/:id', async c => {
-  if (!await needAdmin(c)) return c.json({ error: 'forbidden' }, 403)
+
+app.post('/progress', async c => {
   const b = await c.req.json() as any
-  const fields: string[] = []; const vals: any[] = []
-  for (const k of ['vip_expire', 'vip_plan', 'ai', 'banned', 'is_admin'])
-    if (b[k] !== undefined) { fields.push(`${k}=?`); vals.push(b[k]) }
-  if (!fields.length) return c.json({ error: 'nothing' }, 400)
-  vals.push(c.req.param('id'))
-  await c.env.DB.prepare(`UPDATE users SET ${fields.join(',')} WHERE id=?`).bind(...vals).run()
+  const id = uid()
+  const ts = now()
+  await c.env.DB.prepare(
+    'INSERT INTO job_progress (id, user_id, name, post, work_location, status, channel, link, mark, resume_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+  ).bind(id, c.get('userId'), b.name || '', b.post || '', b.workLocation || '', b.status || '已投递', b.channel || '', b.link || '', b.mark || '', b.resumeId || null, ts, ts).run()
+  await c.env.DB.prepare('INSERT INTO job_progress_events (progress_id, status, time) VALUES (?,?,?)')
+    .bind(id, b.status || '已投递', ts).run()
+  return c.json({ id }, 201)
+})
+
+app.patch('/progress/:id', async c => {
+  const b = await c.req.json() as any
+  const pid = c.req.param('id')
+  const fields: string[] = []
+  const vals: any[] = []
+  for (const [k, col] of Object.entries({ name: 'name', post: 'post', workLocation: 'work_location', status: 'status', channel: 'channel', link: 'link', mark: 'mark', resumeId: 'resume_id' })) {
+    if (b[k] !== undefined) { fields.push(`${col}=?`); vals.push(b[k]) }
+  }
+  const ts = now()
+  fields.push('updated_at=?')
+  vals.push(ts, pid, c.get('userId'))
+  await c.env.DB.prepare(`UPDATE job_progress SET ${fields.join(',')} WHERE id=? AND user_id=?`).bind(...vals).run()
+  if (b.status) {
+    await c.env.DB.prepare('INSERT INTO job_progress_events (progress_id, status, time) VALUES (?,?,?)').bind(pid, b.status, ts).run()
+  }
   return c.json({ ok: true })
 })
-app.get('/admin/orders', async c => {
-  if (!await needAdmin(c)) return c.json({ error: 'forbidden' }, 403)
-  const r = await c.env.DB.prepare('SELECT o.order_no AS orderNo, u.username, o.plan, o.amount, o.status, o.created_at FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 200').all<any>()
-  return c.json(r.results ?? [])
+
+app.delete('/progress/:id', async c => {
+  await c.env.DB.prepare('DELETE FROM job_progress WHERE id=? AND user_id=?').bind(c.req.param('id'), c.get('userId')).run()
+  return c.json({ ok: true })
 })
-app.get('/admin/events', async c => {
-  if (!await needAdmin(c)) return c.json({ error: 'forbidden' }, 403)
-  const r = await c.env.DB.prepare('SELECT kind, detail, username, created_at FROM ops_events ORDER BY created_at DESC LIMIT 50').all<any>()
-  return c.json(r.results ?? [])
-})
-app.post('/admin/redeem', async c => {
-  if (!await needAdmin(c)) return c.json({ error: 'forbidden' }, 403)
-  const { days, count = 1 } = await c.req.json() as any
-  if (!days || days <= 0) return c.json({ error: 'days required' }, 400)
-  const codes: string[] = []
-  for (let i = 0; i < Math.min(count, 100); i++) {
-    const code = 'CV' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')
-    await c.env.DB.prepare('INSERT INTO redeem_codes (code, days) VALUES (?,?)').bind(code, days).run()
-    codes.push(code)
-  }
-  return c.json({ codes })
-})
+
 app.post('/posts/:id/comments', async c => {
   const { content } = await c.req.json() as any
   if (!content?.trim()) return c.json({ error: 'empty' }, 400)
-  const u = await meRow(c)
-  await c.env.DB.prepare('INSERT INTO comments (doc_id, user_id, nickname, content, created_at) VALUES (?,?,?,?,?)')
-    .bind(c.req.param('id'), u.id, c.get('userId'), content.trim(), Date.now()).run()
+  const p = c.get('principal')
+  await c.env.DB.prepare('INSERT INTO post_comments (id, post_id, user_id, author_name, content, created_at) VALUES (?,?,?,?,?,?)')
+    .bind(uid(), c.req.param('id'), p.userId, p.name || p.email.split('@')[0], content.trim().slice(0, 1000), now()).run()
   return c.json({ ok: true }, 201)
 })
+
 app.post('/posts/:id/like', async c => {
-  const u = await meRow(c)
   const pid = c.req.param('id')
-  const ex = await c.env.DB.prepare("SELECT id FROM reactions WHERE user_id=? AND target_type='post' AND target_id=? AND kind='like'").bind(u.id, pid).first<any>()
+  const uidVal = c.get('userId')
+  const ex = await c.env.DB.prepare("SELECT user_id FROM post_reactions WHERE user_id=? AND post_id=? AND kind='like'").bind(uidVal, pid).first()
   if (ex) {
-    await c.env.DB.prepare('DELETE FROM reactions WHERE id=?').bind(ex.id).run()
+    await c.env.DB.prepare("DELETE FROM post_reactions WHERE user_id=? AND post_id=? AND kind='like'").bind(uidVal, pid).run()
     return c.json({ liked: false })
   }
-  await c.env.DB.prepare('INSERT INTO reactions (user_id, target_type, target_id, kind, created_at) VALUES (?,?,?,?,?)')
-    .bind(u.id, 'post', pid, 'like', Date.now()).run()
+  await c.env.DB.prepare("INSERT INTO post_reactions (user_id, post_id, kind, created_at) VALUES (?,?,'like',?)").bind(uidVal, pid, now()).run()
   return c.json({ liked: true })
 })
+
 app.post('/mianjing', async c => {
-  const u = await meRow(c)
   const b = await c.req.json() as any
-  await c.env.DB.prepare(`INSERT INTO mianjing_submissions (user_id, title, company_name, grade, batch, round, result, school, major, anonymous, content_md, created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(u.id, b.title || '', b.company_name || '', b.grade || '', b.batch || '', b.round || '', b.result || '', b.school || '', b.major || '', b.anonymous ? 1 : 0, b.content_md || b.content || '', Date.now()).run()
+  if (!String(b.title || '').trim()) return c.json({ error: '请填写标题' }, 400)
+  await c.env.DB.prepare(`INSERT INTO mianjing_entries (id, user_id, title, company_name, grade, batch, round, result, school, major, anonymous, content_md, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(uid(), c.get('userId'), b.title || '', b.company_name || '', b.grade || '', b.batch || '', b.round || '', b.result || '', b.school || '', b.major || '', b.anonymous ? 1 : 0, b.content_md || b.content || '', now()).run()
   return c.json({ ok: true }, 201)
 })
-// ---- 长尾：schools 字典 / 邀请记录 / 投递进度 ----
-app.get('/schools', async c => {
-  const r = await c.env.ASSETS.fetch(new URL('/seeds/schools.json', c.req.url))
-  return new Response(r.body, { headers: { 'content-type': 'application/json' } })
+
+// ======================== Admin 后台（Z Account Staff RBAC 读写分离） ========================
+
+app.get('/admin/stats', async c => {
+  if (!canReadAdmin(c.get('principal'))) return c.json({ error: 'forbidden' }, 403)
+  const q = (sql: string) => c.env.DB.prepare(sql).first<{ c?: number }>().then(r => Number(r?.c ?? 0)).catch(() => 0)
+  const [users, resumes, masters, progress, mcpTokens, posts, mianjing] = await Promise.all([
+    q('SELECT COUNT(*) c FROM user_state'),
+    q('SELECT COUNT(*) c FROM resume'),
+    q('SELECT COUNT(*) c FROM master_resume'),
+    q('SELECT COUNT(*) c FROM job_progress'),
+    q('SELECT COUNT(*) c FROM mcp_tokens'),
+    q('SELECT COUNT(*) c FROM posts WHERE deleted=0'),
+    q('SELECT COUNT(*) c FROM mianjing_entries'),
+  ])
+  return c.json({ users, resumes, masters, progress, mcpTokens, posts, mianjing })
 })
-// POST /checkin — 每日签到：免费用户 +3 AI 次数，连签记录 streak
-app.post('/checkin', async c => {
-  const u = await meRow(c)
-  const day = new Date().toISOString().slice(0, 10)
-  const r = await c.env.DB.prepare('INSERT OR IGNORE INTO checkins (user_id, day, created_at) VALUES (?,?,?)').bind(u.id, day, Date.now()).run()
-  const first = (r.meta?.changes ?? 0) > 0
-  if (first && !tier(u)) await c.env.DB.prepare('UPDATE users SET ai=ai+3 WHERE id=?').bind(u.id).run()
-  const days = await c.env.DB.prepare('SELECT day FROM checkins WHERE user_id=? ORDER BY day DESC LIMIT 60').bind(u.id).all<any>()
-  let streak = 0
-  for (let i = 0; ; i++) {
-    const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)
-    if ((days.results ?? []).some(x => x.day === d)) streak++
-    else break
-  }
-  const me = await meRow(c)
-  return c.json({ ok: true, first, ai: me?.ai ?? 0, streak })
-})
-app.get('/invites', async c => {
-  const u = await meRow(c)
-  const r = await c.env.DB.prepare(`SELECT i.order_no AS orderNo, i.commission, i.settle_status AS settleStatus, i.created_at, u.username AS invitee
-    FROM invites i JOIN users u ON u.id=i.invitee_id WHERE i.inviter_id=? ORDER BY i.created_at DESC LIMIT 100`).bind(u.id).all<any>()
-  const total = await c.env.DB.prepare('SELECT COALESCE(SUM(commission),0) s FROM invites WHERE inviter_id=?').bind(u.id).first<any>()
-  return c.json({ records: r.results ?? [], total: total?.s ?? 0 })
-})
-app.get('/progress', async c => {
-  const u = await meRow(c)
-  const r = await c.env.DB.prepare('SELECT id, name, post, work_location AS workLocation, status, channel, link, mark, resume_id AS resumeId, update_time FROM progress WHERE user_id=? ORDER BY update_time DESC').bind(u.id).all<any>()
+
+app.get('/admin/users', async c => {
+  if (!canReadAdmin(c.get('principal'))) return c.json({ error: 'forbidden' }, 403)
+  const r = await c.env.DB.prepare(
+    'SELECT user_id AS userId, email, name, ai_credits AS aiCredits, cached_tier AS cachedTier, created_at AS createdAt, updated_at AS updatedAt FROM user_state ORDER BY updated_at DESC LIMIT 200',
+  ).all<any>()
   return c.json(r.results ?? [])
 })
-app.post('/progress', async c => {
-  const u = await meRow(c)
-  const b = await c.req.json() as any
-  const now = Date.now()
-  const r = await c.env.DB.prepare(`INSERT INTO progress (user_id, name, post, work_location, status, channel, link, mark, resume_id, snapshot, post_time, update_time, create_time)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(u.id, b.name || '', b.post || '', b.workLocation || '', b.status || '已投递', b.channel || '', b.link || '', b.mark || '', b.resumeId || null, '{}', now, now, now).run()
-  const pid = r.meta.last_row_id
-  await c.env.DB.prepare('INSERT INTO progress_events (progress_id, status, time) VALUES (?,?,?)').bind(pid, b.status || '已投递', now).run()
-  return c.json({ id: pid }, 201)
-})
-app.patch('/progress/:id', async c => {
-  const u = await meRow(c)
-  const b = await c.req.json() as any
-  const pid = c.req.param('id')
-  const fields: string[] = []; const vals: any[] = []
-  for (const [k, col] of Object.entries({ name: 'name', post: 'post', workLocation: 'work_location', status: 'status', channel: 'channel', link: 'link', mark: 'mark', resumeId: 'resume_id' }) as any)
-    if (b[k] !== undefined) { fields.push(`${col}=?`); vals.push(b[k]) }
-  fields.push('update_time=?'); vals.push(Date.now(), pid, u.id)
-  await c.env.DB.prepare(`UPDATE progress SET ${fields.join(',')} WHERE id=? AND user_id=?`).bind(...vals).run()
-  if (b.status) await c.env.DB.prepare('INSERT INTO progress_events (progress_id, status, time) VALUES (?,?,?)').bind(pid, b.status, Date.now()).run()
-  return c.json({ ok: true })
-})
-app.delete('/progress/:id', async c => {
-  const u = await meRow(c)
-  await c.env.DB.prepare('DELETE FROM progress WHERE id=? AND user_id=?').bind(c.req.param('id'), u.id).run()
-  return c.json({ ok: true })
-})
-app.post('/measure', async c => {
-  const { content, style, targetPages, fullPaper } = await c.req.json() as any
-  const metrics = await measurePaper(c, content || '', style || '', targetPages ?? null, fullPaper !== false)
-  if (!metrics) return c.json({ error: '测量服务暂不可用', detail: (c as any).__render_err }, 502)
-  return c.json(metrics)
-})
-app.post('/export', exportRoute())
-app.all('/mcp', mcpRoute())
 
-app.put('/resumes/:id/extras', async c => {
-  const rid = c.req.param('id')
-  if (!await ownResume(c, rid)) return forbid(c)
-  const map = z.record(z.string()).parse(await c.req.json())
-  await db(c).delete(s.resumeExtra).where(eq(s.resumeExtra.resumeId, rid))
-  for (const [k, v] of Object.entries(map))
-    await db(c).insert(s.resumeExtra).values({ resumeId: rid, fieldKey: k, valueMd: v })
+app.patch('/admin/users/:id', async c => {
+  if (!canWriteAdmin(c.get('principal'))) return c.json({ error: 'forbidden' }, 403)
+  const body = z.object({ aiCredits: z.number().int().min(0).max(100_000) }).parse(await c.req.json())
+  await c.env.DB.prepare('UPDATE user_state SET ai_credits = ?, updated_at = ? WHERE user_id = ?')
+    .bind(body.aiCredits, now(), c.req.param('id')).run()
   return c.json({ ok: true })
+})
+
+app.get('/admin/events', async c => {
+  if (!canReadAdmin(c.get('principal'))) return c.json({ error: 'forbidden' }, 403)
+  const r = await c.env.DB.prepare('SELECT kind, detail, username, created_at FROM ops_events ORDER BY created_at DESC LIMIT 50').all<any>()
+  return c.json(r.results ?? [])
 })
 
 app.onError((err, c) => {
   const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(String(err?.message))
   return c.json({ error: timeout ? 'AI 服务超时，请稍后重试' : '服务内部错误', code: timeout ? 'timeout' : 'internal' }, timeout ? 504 : 500)
 })
+
 export default app
 
-// Pages Functions 入口：统一由 Hono app 处理 /api/*
+// Pages Functions 入口
 export const onRequest: PagesFunction = ctx => app.fetch(ctx.request, ctx.env as any, ctx)

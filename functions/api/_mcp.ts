@@ -1,17 +1,16 @@
-// MCP endpoint：/api/mcp —— AI agent 操作简历系统的唯一入口（设计文档 §5.6）
-// 五个能力面：大简历 CRUD / 按 JD 选取建简历 / 简历 md 读写 / 视觉回传(inspect PNG) / 导出 PDF
+// MCP endpoint：/api/mcp —— AI Agent 操作简历系统的唯一入口
 // 协议：@modelcontextprotocol/sdk McpServer + WebStandardStreamableHTTPServerTransport（stateless）
-// 鉴权：Authorization: Bearer <v2 token>（与页面 API 同一套 sess: KV token）
+// 鉴权：Authorization: Bearer <Z Account JWT 或 站内个人 cvk_* Token>
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, asc, inArray } from 'drizzle-orm'
-import { tokenUser, bearerToken } from '../_auth'
+import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
+import { enforceResumeQuota, isPaidTier } from '../_quota'
 import * as s from '../schema'
 import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
-import { renderPaper, templateSeed } from '../_paper'
-import { renderWithMetrics, type RenderOutput } from './_export'
+import { renderResume, type RenderOutput } from './_export'
 
 const uid = () => crypto.randomUUID()
 const now = () => Date.now()
@@ -19,11 +18,30 @@ const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
 
 export default function mcpRoute() {
   return async (c: any) => {
-    const userId = await tokenUser(c.env.UPSTASH_KV, bearerToken(c.req.raw))
-    if (!userId) return c.json({ error: 'unauthorized' }, 401)
+    const principal = await resolvePrincipal(c.req.raw, c.env, {
+      allowMcpToken: true,
+      waitUntil: p => {
+        try { c.executionCtx?.waitUntil(p) } catch { void p.catch(() => {}) }
+      },
+    })
+    if (!principal) return c.json({ error: 'unauthorized' }, 401)
+    const userId = principal.userId
     const db = drizzle(c.env.DB, { schema: s })
 
-    const server = new McpServer({ name: 'cvkit', version: '0.1.0' })
+    const server = new McpServer({ name: 'cvkit', version: '0.2.0' })
+
+    const ownM = async (mid: string) =>
+      (await db.select({ id: s.masterResume.id }).from(s.masterResume).where(and(eq(s.masterResume.id, mid), eq(s.masterResume.userId, userId)))).length > 0
+    const ownI = async (iid: string) => {
+      const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, iid))
+      return !!it && ownM(it.masterId)
+    }
+    const ownV = async (vid: string) => {
+      const [v] = await db.select().from(s.itemVariant).where(eq(s.itemVariant.id, vid))
+      return !!v && ownI(v.itemId)
+    }
+    const ownR = async (rid: string) =>
+      (await db.select({ id: s.resume.id }).from(s.resume).where(and(eq(s.resume.id, rid), eq(s.resume.userId, userId)))).length > 0
 
     // ---- ① 大简历 CRUD ----
     server.tool('master_list', '列出当前用户全部大简历', {},
@@ -80,7 +98,7 @@ export default function mcpRoute() {
       return text(JSON.stringify({ ok: true }))
     })
 
-    // ---- ①.5 建库：AI 把「扔进来的一份现有简历」结构化成条目+版本，一次写入 ----
+    // ---- ①.5 建库 ----
     server.tool('master_ingest', '扔一份现有简历进来建大简历：一次写入条目+各版本（内容已结构化）', {
       name: z.string(),
       items: z.array(z.object({
@@ -106,30 +124,26 @@ export default function mcpRoute() {
       return text(JSON.stringify({ masterId: master.id, items: out.length }))
     })
 
-    const ownM = async (mid: string) =>
-      (await db.select({ id: s.masterResume.id }).from(s.masterResume).where(and(eq(s.masterResume.id, mid), eq(s.masterResume.userId, userId)))).length > 0
-    const ownI = async (iid: string) => {
-      const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, iid))
-      return !!it && ownM(it.masterId)
-    }
-    const ownV = async (vid: string) => {
-      const [v] = await db.select().from(s.itemVariant).where(eq(s.itemVariant.id, vid))
-      return !!v && ownI(v.itemId)
-    }
-    const ownR = async (rid: string) =>
-      (await db.select({ id: s.resume.id }).from(s.resume).where(and(eq(s.resume.id, rid), eq(s.resume.userId, userId)))).length > 0
-
-    // ---- ② 按 JD 选取建简历：AI 自己读大简历→决定选取→此工具落库并合成 md ----
+    // ---- ② 按 JD 选取建简历（执行会员份数配额） ----
     server.tool('resume_select', '为大简历按 JD 与目标页数建一份岗位简历：写选取清单并返回合成 md', {
       masterId: z.string(), templateId: z.string(), title: z.string().optional(), targetJd: z.string(),
       targetPages: z.number().int().min(1).max(10).nullable().optional(),
       selections: z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number() })),
     }, async ({ masterId, templateId, title, targetJd, targetPages, selections }) => {
       if (!await ownM(masterId)) return text(JSON.stringify({ error: 'not found' }))
-      const row = { id: uid(), userId, masterId, templateId, title: title ?? '', targetJd: targetJd ?? '', targetPages: targetPages ?? null, contentMd: '', createdAt: now(), updatedAt: now() }
+      const ent = await resolveEffectiveEntitlements(c.env, principal)
+      const q = await enforceResumeQuota(c.env.DB, userId, ent.tier)
+      if (!q.ok) {
+        return text(JSON.stringify({ error: `云端简历份数已达上限（${q.quota}），升级会员可建更多`, code: 'quota' }))
+      }
+      const row = {
+        id: uid(), userId, masterId, templateId, title: title ?? '', targetJd: targetJd ?? '',
+        targetPages: targetPages ?? null, contentMd: '', createdAt: now(), updatedAt: now(),
+      }
       await db.insert(s.resume).values(row)
-      for (const it of selections)
+      for (const it of selections) {
         await db.insert(s.resumeSelection).values({ resumeId: row.id, itemId: it.itemId, variantId: it.variantId ?? null, ord: it.ord, overridesJson: '{}' })
+      }
       const md = await composeFor(db, row.id, title ?? '')
       await db.update(s.resume).set({ contentMd: md }).where(eq(s.resume.id, row.id))
       return text(JSON.stringify({ resumeId: row.id, targetPages: row.targetPages, md }))
@@ -159,7 +173,7 @@ export default function mcpRoute() {
         return text(JSON.stringify({ ok: true }))
       })
 
-    // ---- ④ 视觉回传：渲染成 PNG + 页数/溢出指标回给 AI 自查 ----
+    // ---- ④ 视觉回传（保持无水印，便于 Agent 纯净视觉自查） ----
     server.tool('resume_inspect', '把简历 md 套皮肤渲染成 PNG 并返回真实页数/溢出像素（视觉自查闭环）', {
       resumeId: z.string().optional(), md: z.string().optional(), templateId: z.string(),
       targetPages: z.number().int().min(1).max(10).nullable().optional(),
@@ -173,7 +187,7 @@ export default function mcpRoute() {
           if (tp === null) tp = r.targetPages ?? null
         }
       }
-      const out = await renderKind(c, contentMd, templateId, 'png', tp)
+      const out = await renderKind(c, contentMd, templateId, 'png', false, tp)
       if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
       return {
         content: [
@@ -183,14 +197,15 @@ export default function mcpRoute() {
       }
     })
 
-    // ---- ⑤ 导出 PDF ----
+    // ---- ⑤ 导出 PDF（按 Z Account 权益决定水印） ----
     server.tool('resume_export', '导出简历 PDF 并返回实际页数指标（cvkit-render 云原生渲染）', {
       resumeId: z.string(), filename: z.string().optional(),
     }, async ({ resumeId, filename }) => {
       const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
       if (!r) return text(JSON.stringify({ error: 'not found' }))
+      const ent = await resolveEffectiveEntitlements(c.env, principal)
       const contentMd = r.contentMd || await composeFor(db, resumeId, r.title)
-      const out = await renderKind(c, contentMd, r.templateId, 'pdf', r.targetPages ?? null)
+      const out = await renderKind(c, contentMd, r.templateId, 'pdf', !isPaidTier(ent.tier), r.targetPages ?? null)
       if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
       return {
         content: [
@@ -206,27 +221,30 @@ export default function mcpRoute() {
   }
 }
 
-// ---- helpers ----
-
-// 合成 resume md：selections → variant.contentMd（复刻 web composer 逻辑，保持同构）
 async function composeFor(db: any, resumeId: string, title: string): Promise<string> {
   const sel = await db.select().from(s.resumeSelection).where(eq(s.resumeSelection.resumeId, resumeId)).orderBy(asc(s.resumeSelection.ord))
   const iIds = sel.map((x: any) => x.itemId).filter(Boolean)
   const vIds = sel.map((x: any) => x.variantId).filter(Boolean)
   const items = iIds.length ? await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, iIds)) : []
   const vars = vIds.length ? await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, vIds)) : []
-  const iMap = new Map(items.map((x: any) => [x.id, x])); const vMap = new Map(vars.map((x: any) => [x.id, x]))
+  const iMap = new Map(items.map((x: any) => [x.id, x]))
+  const vMap = new Map(vars.map((x: any) => [x.id, x]))
   const out = sel.map((it: any) => {
     const item = iMap.get(it.itemId)
-    return { section: item?.section ?? 'other', title: item?.title ?? '', contentMd: it.variantId ? vMap.get(it.variantId)?.contentMd ?? '' : '' }
+    return { section: item?.section ?? 'other', title: item?.title ?? '', contentMd: it.variantId ? vMap.get(it.variantId)?.contentMd ?? '' : '', ord: it.ord }
   })
   return composeResumeMd({ title, items: out })
 }
 
-async function renderKind(c: any, md: string, templateId: string, kind: 'pdf' | 'png', targetPages?: number | null): Promise<RenderOutput | null> {
-  const html = renderPaper(md, await templateSeed(c.env, c.req.url, templateId))
-  const skin = skinHref(templateId)
-  return renderWithMetrics(c, html, skin, kind, false, true, targetPages)
+async function renderKind(
+  c: any,
+  md: string,
+  templateId: string,
+  kind: 'pdf' | 'png',
+  brand: boolean,
+  targetPages?: number | null,
+): Promise<RenderOutput | null> {
+  return renderResume(c, { md, templateId, type: kind, brand, targetPages })
 }
 
 export { skinHref }

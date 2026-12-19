@@ -1,0 +1,432 @@
+import { describe, expect, it } from 'vitest'
+import app from './[[route]]'
+import { toBase64Url } from '../../shared/zalize-auth/pkce'
+
+async function makeKey(kid: string) {
+  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  const pub = (await crypto.subtle.exportKey('jwk', pair.publicKey)) as JsonWebKey & { kid?: string; alg?: string }
+  pub.kid = kid
+  pub.alg = 'EdDSA'
+  return { privateKey: pair.privateKey, pub }
+}
+
+async function signJwt(privateKey: CryptoKey, kid: string, payload: Record<string, unknown>) {
+  const enc = new TextEncoder()
+  const h = toBase64Url(enc.encode(JSON.stringify({ alg: 'EdDSA', typ: 'JWT', kid })))
+  const p = toBase64Url(enc.encode(JSON.stringify(payload)))
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, enc.encode(`${h}.${p}`)))
+  return `${h}.${p}.${toBase64Url(sig)}`
+}
+
+function makeEnv(opts: {
+  pub: JsonWebKey
+  tierByUser?: Record<string, 'free' | 'pro' | 'max'>
+  llmKey?: string
+  capturedLlm?: string[]
+  capturedRenderHtml?: string[]
+}) {
+  const kvMap = new Map<string, string>()
+  const tables: Record<string, any[]> = {
+    user_state: [],
+    mcp_tokens: [],
+    user_checkins: [],
+    user_favorites: [],
+    master_resume: [],
+    resume_item: [],
+    item_variant: [],
+    resume: [],
+    resume_selection: [],
+    resume_extra: [],
+    resume_version: [],
+    job_progress: [],
+    job_progress_events: [],
+    posts: [],
+    post_comments: [],
+    post_reactions: [],
+    mianjing_entries: [],
+    ops_events: [],
+  }
+
+  const db: any = {
+    _tables: tables,
+    prepare(sql: string) {
+      let args: any[] = []
+      const norm = sql.replace(/\s+/g, ' ').trim()
+
+      const selectRows = (): { cols: string[]; rows: any[] } => {
+        if (/SELECT COUNT\(\*\) c FROM (\w+)/i.test(norm)) {
+          const tbl = norm.match(/FROM (\w+)/i)![1]
+          let list = tables[tbl] ?? []
+          if (/WHERE user_id\s*=\s*\?/i.test(norm)) list = list.filter(r => r.user_id === args[0])
+          return { cols: ['c'], rows: [{ c: list.length }] }
+        }
+        if (/FROM mcp_tokens/i.test(norm)) {
+          if (/WHERE token_hash\s*=\s*\?/i.test(norm)) {
+            const hit = tables.mcp_tokens.filter(t => t.token_hash === args[0])
+            return { cols: ['id', 'user_id'], rows: hit }
+          }
+          if (/WHERE user_id\s*=\s*\?/i.test(norm)) {
+            const hit = tables.mcp_tokens.filter(t => t.user_id === args[0])
+            return { cols: ['id', 'name', 'token_prefix', 'last_used_at', 'created_at'], rows: hit }
+          }
+        }
+        if (/FROM user_state/i.test(norm)) {
+          if (/WHERE user_id\s*=\s*\?/i.test(norm)) {
+            const hit = tables.user_state.filter(u => u.user_id === args[0])
+            return { cols: ['user_id', 'email', 'name', 'ai_credits', 'cached_tier', 'cached_tier_expires_at'], rows: hit }
+          }
+          return { cols: ['user_id', 'email', 'name', 'ai_credits', 'cached_tier', 'created_at', 'updated_at'], rows: tables.user_state }
+        }
+        if (/FROM user_checkins/i.test(norm)) {
+          const hit = tables.user_checkins.filter(x => x.user_id === args[0])
+          return { cols: ['day'], rows: hit }
+        }
+        if (/FROM "?master_resume"?/i.test(norm)) {
+          let hit = tables.master_resume
+          if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(m => m.id === args[0] && m.user_id === args[1])
+          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(m => m.user_id === args[0])
+          }
+          if (/select "id"/i.test(norm)) return { cols: ['id'], rows: hit }
+          return { cols: ['id', 'user_id', 'name', 'created_at', 'updated_at'], rows: hit }
+        }
+        if (/FROM "?resume_item"?/i.test(norm)) {
+          let hit = tables.resume_item
+          if (/where.*"master_id"\s*=\s*\?/i.test(norm)) hit = hit.filter(i => i.master_id === args[0])
+          else if (/where.*"id"\s+in/i.test(norm)) hit = hit.filter(i => args.includes(i.id))
+          return { cols: ['id', 'master_id', 'section', 'title', 'sort', 'meta_json', 'created_at', 'updated_at'], rows: hit }
+        }
+        if (/FROM "?item_variant"?/i.test(norm)) {
+          let hit = tables.item_variant
+          if (/where.*"item_id"\s+in/i.test(norm)) hit = hit.filter(v => args.includes(v.item_id))
+          else if (/where.*"id"\s+in/i.test(norm)) hit = hit.filter(v => args.includes(v.id))
+          else if (/where.*"item_id"\s*=\s*\?/i.test(norm)) hit = hit.filter(v => v.item_id === args[0])
+          return { cols: ['id', 'item_id', 'label', 'content_md', 'created_at'], rows: hit }
+        }
+        if (/FROM "?resume"?/i.test(norm)) {
+          let hit = tables.resume
+          if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
+          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.user_id === args[0])
+          }
+          return {
+            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
+            rows: hit,
+          }
+        }
+        if (/FROM "?resume_selection"?/i.test(norm)) {
+          const hit = tables.resume_selection.filter(s => s.resume_id === args[0])
+          return { cols: ['resume_id', 'item_id', 'variant_id', 'ord', 'overrides_json'], rows: hit }
+        }
+        if (/FROM ops_events/i.test(norm)) {
+          return { cols: ['kind', 'detail', 'username', 'created_at'], rows: tables.ops_events }
+        }
+        return { cols: [], rows: [] }
+      }
+
+      const stmt: any = {
+        bind(...a: any[]) { args = a; return stmt },
+        async first() {
+          const { rows } = selectRows()
+          return rows[0] ?? null
+        },
+        async all() {
+          const { rows } = selectRows()
+          return { results: rows }
+        },
+        async raw() {
+          const { cols, rows } = selectRows()
+          return rows.map(r => cols.map(c => r[c] ?? null))
+        },
+        async run() {
+          if (/^INSERT OR IGNORE INTO user_state/i.test(norm)) {
+            const [user_id, email, name, ai_credits, cached_tier, cached_tier_expires_at, created_at, updated_at] = args
+            if (!tables.user_state.some(u => u.user_id === user_id)) {
+              tables.user_state.push({ user_id, email, name, ai_credits, cached_tier, cached_tier_expires_at, created_at, updated_at })
+            }
+            return { meta: { changes: 1 } }
+          }
+          if (/^UPDATE user_state SET ai_credits = ai_credits - 1/i.test(norm)) {
+            const u = tables.user_state.find(x => x.user_id === args[1])
+            if (u && u.ai_credits > 0) { u.ai_credits -= 1; return { meta: { changes: 1 } } }
+            return { meta: { changes: 0 } }
+          }
+          if (/^UPDATE user_state SET ai_credits = \?/i.test(norm)) {
+            const u = tables.user_state.find(x => x.user_id === args[2])
+            if (u) { u.ai_credits = args[0]; return { meta: { changes: 1 } } }
+            return { meta: { changes: 0 } }
+          }
+          if (/^UPDATE user_state SET cached_tier = \?/i.test(norm)) {
+            const u = tables.user_state.find(x => x.user_id === args[3])
+            if (u) { u.cached_tier = args[0]; u.cached_tier_expires_at = args[1] }
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO mcp_tokens/i.test(norm)) {
+            const [id, user_id, name, token_prefix, token_hash, created_at] = args
+            tables.mcp_tokens.push({ id, user_id, name, token_prefix, token_hash, last_used_at: null, created_at })
+            return { meta: { changes: 1 } }
+          }
+          if (/^DELETE FROM mcp_tokens/i.test(norm)) {
+            const before = tables.mcp_tokens.length
+            tables.mcp_tokens = tables.mcp_tokens.filter(t => !(t.id === args[0] && t.user_id === args[1]))
+            return { meta: { changes: before - tables.mcp_tokens.length } }
+          }
+          if (/^INSERT INTO "?master_resume"?/i.test(norm)) {
+            const [id, user_id, name, created_at, updated_at] = args
+            tables.master_resume.push({ id, user_id, name, created_at, updated_at })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO "?resume"?/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { content_md: '', target_pages: null, target_jd: '', title: '' }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.resume.push(obj)
+            return { meta: { changes: 1 } }
+          }
+          if (/^UPDATE "?resume"? SET/i.test(norm)) {
+            const rid = args[args.length - 1]
+            const row = tables.resume.find(r => r.id === rid)
+            if (row && norm.includes('"content_md" = ?')) row.content_md = args[0]
+            return { meta: { changes: row ? 1 : 0 } }
+          }
+          if (/^INSERT INTO "?resume_selection"?/i.test(norm)) {
+            const [resume_id, item_id, variant_id, ord, overrides_json] = args
+            tables.resume_selection.push({ resume_id, item_id, variant_id, ord, overrides_json })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO ops_events/i.test(norm)) {
+            tables.ops_events.push({ kind: args[0], detail: args[1], username: args[2], created_at: args[3] })
+            return { meta: { changes: 1 } }
+          }
+          return { meta: { changes: 1 } }
+        },
+      }
+      return stmt
+    },
+  }
+
+  const env: any = {
+    DB: db,
+    UPSTASH_KV: {
+      get: async (k: string) => kvMap.get(k) ?? null,
+      put: async (k: string, v: string) => { kvMap.set(k, v) },
+      delete: async (k: string) => { kvMap.delete(k) },
+    },
+    LLM_API_KEY: opts.llmKey ?? 'test-llm-key',
+    LLM_BASE_URL: 'https://llm.test/v1',
+    LLM_MODEL: 'test-model',
+    ASSETS: {
+      fetch: async () => new Response(JSON.stringify({ slug: 'cv-22', primaryColor: '#000', primaryBgColor: '#333', font: 'Noto Sans SC', lineHeight: 25 }), { status: 200 }),
+    },
+    ZACCOUNT: {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const u = new URL(typeof input === 'string' ? input : input.toString())
+        if (u.pathname === '/api/auth/jwks') return new Response(JSON.stringify({ keys: [opts.pub] }))
+        if (u.pathname === '/api/entitlements') {
+          const auth = new Headers(init?.headers).get('Authorization') || ''
+          const payloadPart = auth.split('.')[1]
+          let sub = u.searchParams.get('userId') || 'u_free'
+          if (payloadPart) {
+            const pad = payloadPart.length % 4 === 0 ? '' : '='.repeat(4 - (payloadPart.length % 4))
+            sub = JSON.parse(atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/') + pad)).sub
+          }
+          const tier = opts.tierByUser?.[sub] ?? 'free'
+          return new Response(JSON.stringify({
+            userId: sub, appSlug: 'cvkit', tier, isPro: tier !== 'free',
+            primaryPlan: tier === 'free' ? null : `cvkit_${tier}`, expiresAt: null, isLifetime: tier !== 'free', features: {}, activeEntitlements: [],
+          }))
+        }
+        return new Response('not found', { status: 404 })
+      },
+    },
+    RENDERER: {
+      fetch: async (_url: string, init: RequestInit) => {
+        const b = JSON.parse(String(init.body))
+        opts.capturedRenderHtml?.push(b.html)
+        return new Response(new Uint8Array([37, 80, 68, 70]), {
+          status: 200,
+          headers: { 'x-page-count': '1', 'x-content-height': '800', 'x-overflow-px': '0', 'x-fits': 'true' },
+        })
+      },
+    },
+  }
+  return { env, tables }
+}
+
+describe('overhauled /api/* and /api/mcp', () => {
+  it('removes legacy auth, order, and v1 migration endpoints', async () => {
+    const key = await makeKey('k-api')
+    const { env } = makeEnv({ pub: key.pub })
+    for (const [method, path] of [
+      ['POST', '/api/auth/login'],
+      ['POST', '/api/auth/register'],
+      ['GET', '/api/orders'],
+      ['POST', '/api/migrate/v1'],
+    ] as const) {
+      const r = await app.fetch(new Request(`https://codecv.zalize.com${path}`, { method }), env)
+      expect([401, 404]).toContain(r.status)
+      if (path.startsWith('/api/auth/')) expect(r.status).toBe(401) // no longer public auth route
+    }
+  })
+
+  it('returns Z Account identity, quotas, and split Admin RBAC flags on /api/me and /api/admin/*', async () => {
+    const key = await makeKey('k-rbac')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const mkTok = (sub: string, role: string, permissions: string[], tier = 'free') =>
+      signJwt(key.privateKey, 'k-rbac', {
+        sub, email: `${sub}@zalize.com`, name: sub, email_verified: true, role, permissions, tier,
+        iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+      })
+
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { u_viewer: 'free', u_admin: 'pro', u_norm: 'free' } })
+    tables.user_state.push({ user_id: 'u_norm', email: 'u_norm@zalize.com', name: 'u_norm', ai_credits: 10, cached_tier: 'free', cached_tier_expires_at: null, created_at: 1, updated_at: 1 })
+
+    const viewerJwt = await mkTok('u_viewer', 'viewer', ['zaccount:console'])
+    const adminJwt = await mkTok('u_admin', 'admin', ['zaccount:console', 'zaccount:users:write'], 'pro')
+    const normJwt = await mkTok('u_norm', 'user', [])
+
+    const meRes = await app.fetch(new Request('https://codecv.zalize.com/api/me', { headers: { Authorization: `Bearer ${adminJwt}` } }), env)
+    expect(meRes.status).toBe(200)
+    const me = await meRes.json() as any
+    expect(me.userId).toBe('u_admin')
+    expect(me.tier).toBe('pro')
+    expect(me.cvQuota).toBe(20)
+    expect(me.canReadAdmin).toBe(true)
+    expect(me.canWriteAdmin).toBe(true)
+
+    // viewer can read admin stats but gets 403 on PATCH /api/admin/users/:id
+    const vStats = await app.fetch(new Request('https://codecv.zalize.com/api/admin/stats', { headers: { Authorization: `Bearer ${viewerJwt}` } }), env)
+    expect(vStats.status).toBe(200)
+    const vPatch = await app.fetch(new Request('https://codecv.zalize.com/api/admin/users/u_norm', {
+      method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: `Bearer ${viewerJwt}` },
+      body: JSON.stringify({ aiCredits: 99 }),
+    }), env)
+    expect(vPatch.status).toBe(403)
+
+    // normal user blocked from admin stats
+    const nStats = await app.fetch(new Request('https://codecv.zalize.com/api/admin/stats', { headers: { Authorization: `Bearer ${normJwt}` } }), env)
+    expect(nStats.status).toBe(403)
+
+    // admin can update aiCredits
+    const aPatch = await app.fetch(new Request('https://codecv.zalize.com/api/admin/users/u_norm', {
+      method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: `Bearer ${adminJwt}` },
+      body: JSON.stringify({ aiCredits: 50 }),
+    }), env)
+    expect(aPatch.status).toBe(200)
+  })
+
+  it('supports cvk_* MCP token lifecycle, enforces resume quota on resume_select, and tier watermark on resume_export', async () => {
+    const key = await makeKey('k-mcp')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-mcp', {
+      sub: 'u_mcp', email: 'mcp@zalize.com', name: 'Mcp', email_verified: true,
+      role: 'user', permissions: [], tier: 'free',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+    const capturedHtml: string[] = []
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { u_mcp: 'free' }, capturedRenderHtml: capturedHtml })
+
+    // Create MCP token via API
+    const createRes = await app.fetch(new Request('https://codecv.zalize.com/api/mcp-tokens', {
+      method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ name: 'Cursor' }),
+    }), env)
+    expect(createRes.status).toBe(201)
+    const { id: tokenId, token: cvk } = await createRes.json() as any
+    expect(cvk.startsWith('cvk_')).toBe(true)
+
+    // Seed a master + 1 item + 1 variant + 3 existing resumes (Free cap = 3)
+    tables.master_resume.push({ id: 'm1', user_id: 'u_mcp', name: 'Master', created_at: 1, updated_at: 1 })
+    tables.resume_item.push({ id: 'i1', master_id: 'm1', section: 'project', title: 'P1', sort: 0, meta_json: '{}', created_at: 1, updated_at: 1 })
+    tables.item_variant.push({ id: 'v1', item_id: 'i1', label: '默认', content_md: '- did X', created_at: 1 })
+    for (let k = 0; k < 3; k++) {
+      tables.resume.push({ id: `r${k}`, user_id: 'u_mcp', master_id: 'm1', template_id: '22', title: `R${k}`, target_jd: '', content_md: '## R', target_pages: 1, created_at: 1, updated_at: 1 })
+    }
+
+    const mcpCall = (name: string, args: Record<string, unknown>, bearer = cvk) =>
+      app.fetch(new Request('https://codecv.zalize.com/api/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${bearer}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      }), env)
+
+    // resume_select blocked at Free 3-resume cap
+    const selRes = await mcpCall('resume_select', { masterId: 'm1', templateId: '22', targetJd: 'FE', selections: [{ itemId: 'i1', variantId: 'v1', ord: 0 }] })
+    expect(selRes.status).toBe(200)
+    const selBody = await selRes.text()
+    expect(selBody).toContain('quota')
+
+    // resume_inspect stays unwatermarked
+    const inspRes = await mcpCall('resume_inspect', { resumeId: 'r0', templateId: '22' })
+    expect(inspRes.status).toBe(200)
+    const inspBody = await inspRes.text()
+    expect(inspBody).toContain('image/png')
+    expect(capturedHtml.length).toBeGreaterThanOrEqual(1)
+    expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
+
+    // resume_export applies watermark for free tier
+    const expRes = await mcpCall('resume_export', { resumeId: 'r0' })
+    expect(expRes.status).toBe(200)
+    const expBody = await expRes.text()
+    expect(expBody).toContain('application/pdf')
+    expect(capturedHtml[capturedHtml.length - 1]).toContain('codecv.zalize.com')
+
+    // Revoking token immediately blocks MCP
+    const delRes = await app.fetch(new Request(`https://codecv.zalize.com/api/mcp-tokens/${tokenId}`, {
+      method: 'DELETE', headers: { Authorization: `Bearer ${jwt}` },
+    }), env)
+    expect(delRes.status).toBe(200)
+    const afterDel = await mcpCall('master_list', {})
+    expect(afterDel.status).toBe(401)
+  })
+
+  it('passes targetPages constraint in /api/jd/generate LLM prompt and enforces AI credits', async () => {
+    const key = await makeKey('k-llm')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-llm', {
+      sub: 'u_ai', email: 'ai@zalize.com', name: 'AI', email_verified: true,
+      role: 'user', permissions: [], tier: 'free',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { u_ai: 'free' } })
+    tables.user_state.push({ user_id: 'u_ai', email: 'ai@zalize.com', name: 'AI', ai_credits: 1, cached_tier: 'free', cached_tier_expires_at: null, created_at: 1, updated_at: 1 })
+    tables.master_resume.push({ id: 'm1', user_id: 'u_ai', name: 'Master', created_at: 1, updated_at: 1 })
+    tables.resume_item.push({ id: 'i1', master_id: 'm1', section: 'project', title: 'P1', sort: 0, meta_json: '{}', created_at: 1, updated_at: 1 })
+    tables.item_variant.push({ id: 'v1', item_id: 'i1', label: '默认', content_md: '- did X', created_at: 1 })
+
+    const origFetch = globalThis.fetch
+    let seenPrompt = ''
+    globalThis.fetch = (async (_url: any, init: any) => {
+      const b = JSON.parse(String(init.body))
+      seenPrompt = b.messages[0].content
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ title: '前端定制', selections: [{ itemId: 'i1', variantId: 'v1', section: 'project', contentMd: '- React 优化' }] }) } }],
+      }), { status: 200 })
+    }) as any
+
+    try {
+      const r1 = await app.fetch(new Request('https://codecv.zalize.com/api/jd/generate', {
+        method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ masterId: 'm1', jd: '高级前端 React', templateId: '22', targetPages: 1 }),
+      }), env)
+      expect(r1.status).toBe(201)
+      expect(seenPrompt).toContain('1 页')
+
+      // 2nd call hits 0 AI credits -> 403 quota
+      const r2 = await app.fetch(new Request('https://codecv.zalize.com/api/jd/generate', {
+        method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ masterId: 'm1', jd: '后端', templateId: '22', targetPages: 2 }),
+      }), env)
+      expect(r2.status).toBe(403)
+    } finally {
+      globalThis.fetch = origFetch
+    }
+  })
+})
