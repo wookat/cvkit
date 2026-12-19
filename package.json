@@ -7,7 +7,7 @@
     "build": "vite build",
     "test": "vitest run --config vitest.config.ts",
     "gate": "node scripts/gate.mjs",
-    "deploy": "vite build && wrangler pages deploy dist --project-name=cv-v2"
+    "deploy": "vite build && wrangler pages deploy dist --project-name=cvkit"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",

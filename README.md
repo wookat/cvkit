@@ -3,7 +3,7 @@
 **全局简历母库 + 多版本条目 + 按岗位 JD 智能拼装 + MCP / Skill / Agent 驱动的独立简历系统。**
 
 - **唯一线上域名**：https://codecv.zalize.com（`resume.zalize.com` 已配置 301 重定向至此）
-- **Cloudflare 部署**：Pages 项目 `cv-v2`（D1：`codecv-db`，KV：`UPSTASH_KV`）
+- **Cloudflare 部署**：Pages 项目 `cvkit`（D1：`codecv-db`，KV：`UPSTASH_KV`）
 - **唯一维护仓库**：`https://github.com/wookat/cvkit`
 
 ## 核心理念
@@ -13,7 +13,7 @@ cvkit **不是**单文件模板编辑器，而是围绕「**一份全局母库 �
 1. **全局母库（`master_resume`）**：集中管理用户的全部教育、实习、项目、奖项、技能等素材（`resume_item`）。
 2. **多版本写法（`item_variant`）**：同一条经历可维护多个面向不同岗位的写法版本（如前端版 / 后端版 / 算法版）。
 3. **按岗位灵活拼装（`resume` + `resume_selection` + `resume_extra`）**：按目标岗位 JD 勾选条目、排序、切换写法版本并套用任意模板皮肤；支持自由演进 **目标页数控制（1 页 / 2 页 / 多页）**。
-4. **原生 MCP / Agent 闭环（`/api/v2/mcp`）**：向 AI Agent 暴露建库、按 JD 拼装、读写 Markdown、**PNG 视觉回传自查（`resume_inspect`）** 与 PDF 导出全链路工具。
+4. **原生 MCP / Agent 闭环（`/api/mcp`）**：向 AI Agent 暴露建库、按 JD 拼装、读写 Markdown、**PNG 视觉回传自查（`resume_inspect`）** 与 PDF 导出全链路工具。
 
 ## 目录结构
 
@@ -24,16 +24,15 @@ cvkit/
 │       ├── core/       # API 客户端与 Markdown 块级无损序列化（surgical/normalize）
 │       └── features/   # 模板、母库、拼装编辑器、AI 访谈建库、投递进度、社区、会员、后台
 ├── functions/          # Cloudflare Pages Functions（Hono 单体 API + SSR SEO + MCP Server）
-│   ├── api/            # /api/v2/* 路由收口、/api/v2/mcp、/api/v2/export
+│   ├── api/            # /api/* 路由收口（含 _mcp.ts、_export.ts；临时兼容 /api/v2/* 转发）
 │   ├── jianli/         # 职业模板/指南/范文 SSR 页族
 │   └── _seo/           # SSR 模板与结构化数据
 ├── shared/mth/         # 共享 Markdown → Resume DOM 渲染引擎
 ├── public/             # 共享皮肤 CSS、字体、模板 seeds
 ├── scripts/            # 验收门与渲染一致性校验（gate.mjs / verify-render.mjs）
 ├── migrations/         # D1 数据库迁移 SQL
-├── mcp-do/             # MCP Durable Object 辅助 Worker
 ├── docs/               # 架构说明与工程规范（ARCHITECTURE.md / STANDARDS.md）
-└── legacy/             # 全量归档区（旧版 v1、nuxt-app、server、functions、.testdb、旧项目仓库）
+└── legacy/             # 全量归档区（旧版 v1、nuxt-app、server、functions、mcp-do、.testdb、旧项目仓库）
 ```
 
 ## 快速开始

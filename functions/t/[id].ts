@@ -21,7 +21,7 @@ export const onRequestGet: PagesFunction = async (context) => {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc || name + '免费在线简历模板，markdown 编辑，AI 辅助生成，支持 PDF/Word 导出。')}">
 <meta property="og:title" content="${esc(title)}">
-<meta property="og:image" content="${origin}/api/v2/thumb/${esc(id)}">
+<meta property="og:image" content="${origin}/api/thumb/${esc(id)}">
 <link rel="canonical" href="${origin}/t/${id}">
 <style>body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f5;color:#222}
 .wrap{max-width:860px;margin:0 auto;padding:32px 16px}
@@ -34,7 +34,7 @@ h1{font-size:22px;margin:0 0 12px}
 p{color:#555;line-height:1.7}</style></head><body><main><div class="wrap">
 <a href="/" style="color:#666;font-size:13px">← cvkit 简历工具</a>
 <div class="card" style="margin-top:12px">
-<div class="frame"><img src="/api/v2/thumb/${id}" alt="${esc(name)}简历模板预览图" fetchpriority="high" width="794"></div>
+<div class="frame"><img src="/api/thumb/${id}" alt="${esc(name)}简历模板预览图" fetchpriority="high" width="794"></div>
 <div style="flex:1;min-width:240px">
 <h1>${esc(name)}</h1>
 <div>${tags.map(t => `<span class="tag">${esc(String(t))}</span>`).join('')}</div>

@@ -32,7 +32,7 @@ export default function Landing({ onEnter }: { onEnter: () => void }) {
         <div className="grid grid-cols-3 md:grid-cols-6 gap-3 max-w-5xl mx-auto">
           {ids.map(id => (
             <a key={id} href={`/t/${id}`} title={(catalog as any)[id].name}>
-              <img src={`/api/v2/thumb/${id}`} loading="lazy" alt={(catalog as any)[id].name}
+              <img src={`/api/thumb/${id}`} loading="lazy" alt={(catalog as any)[id].name}
                 className="cv-card cv-card-hover rounded-lg aspect-[3/4] object-cover w-full" />
             </a>
           ))}

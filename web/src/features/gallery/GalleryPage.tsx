@@ -16,7 +16,7 @@ export default function GalleryPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {list.map(r => (
             <a key={r.id} href={`/r/${r.id}`} className="bg-white border rounded-lg overflow-hidden hover:shadow-md transition">
-              <img src={`/api/v2/thumb/${r.templateId}`} loading="lazy" className="w-full aspect-[3/4] object-cover bg-neutral-100" alt={r.title} />
+              <img src={`/api/thumb/${r.templateId}`} loading="lazy" className="w-full aspect-[3/4] object-cover bg-neutral-100" alt={r.title} />
               <div className="p-2 text-xs truncate">{r.title || '未命名简历'}</div>
             </a>))}
         </div>

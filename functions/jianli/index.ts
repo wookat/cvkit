@@ -24,7 +24,7 @@ ${faqHtml(FAQS)}`
       mainEntity: { '@type': 'ItemList', itemListElement: OCCUPATIONS.map((o, i) => ({ '@type': 'ListItem', position: i + 1, name: `${o.name}简历模板`, url: `${origin}/jianli/${o.slug}` })) } },
     breadcrumbLd(origin, crumbs), faqLd(FAQS),
   ]
-  return page({ origin, path: '/jianli', crumbs, body, ld, ogImage: `${origin}/api/v2/thumb/${OCCUPATIONS[0].templates[0]}`,
+  return page({ origin, path: '/jianli', crumbs, body, ld, ogImage: `${origin}/api/thumb/${OCCUPATIONS[0].templates[0]}`,
     title: '按职业找简历模板与写法：前端/Java/数据分析/运营/护士 | cvkit',
     desc: `cvkit 职业简历导航：${OCCUPATIONS.map(o => o.name).join('、')}等职业的免费简历模板、简历怎么写指南与完整范文，在线编辑一键导出 PDF/Word。` })
 }

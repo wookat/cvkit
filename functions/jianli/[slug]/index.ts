@@ -20,7 +20,7 @@ ${faqHtml(o.tplFaqs, `${o.name}简历模板常见问题`)}
 <section class="card"><h2>相关职业</h2><div class="chips">${o.related.map(s => bySlug(s)).filter(Boolean).map(r => `<a href="/jianli/${r!.slug}">${esc(r!.name)}简历模板</a>`).join('')}<a href="/jianli">全部职业 →</a></div></section>`
   const ld = [tplListLd(origin, `${o.name}简历模板`, o.templates), breadcrumbLd(origin, crumbs), faqLd(o.tplFaqs),
     { '@context': 'https://schema.org', '@type': 'WebPage', name: `${o.name}简历模板`, url: origin + path, inLanguage: 'zh-CN', dateModified: o.updated, keywords: o.kw.join(',') }]
-  return page({ origin, path, crumbs, body, ld, ogImage: `${origin}/api/v2/thumb/${main}`,
+  return page({ origin, path, crumbs, body, ld, ogImage: `${origin}/api/thumb/${main}`,
     title: `${o.name}简历模板免费下载（${o.templates.length}套可在线编辑）| cvkit`,
     desc: `${o.name}简历模板 ${o.templates.length} 套，含「${tplName(main)}」等真实示例稿，在线编辑、一键导出 PDF/Word。附${o.name}简历怎么写要点与常见问题。` })
 }

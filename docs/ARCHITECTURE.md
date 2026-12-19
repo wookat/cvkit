@@ -15,8 +15,8 @@ cvkit 是一个完全独立设计的 **AI / Agent 原生简历系统**，核心�
 | `resume_selection` | 拼装清单：勾选的 `item_id`、选用的 `variant_id`、顺序 `ord` 与 `overrides_json` |
 | `resume_extra` | 模板扩展字段（如证件照、公开分享开关等） |
 
-## 3. MCP 与 Agent 接口（`functions/api/mcp.ts`）
-通过 Streamable HTTP 在 `/api/v2/mcp` 暴露标准 MCP Server（`name: "cvkit"`），供 Agent / Skill 编排调用：
+## 3. MCP 与 Agent 接口（`functions/api/_mcp.ts`）
+通过 Streamable HTTP 在 `/api/mcp` 暴露标准 MCP Server（`name: "cvkit"`），供 Agent / Skill 编排调用：
 - **母库管理**：`master_list`、`master_create`、`master_get`、`master_add_item`、`master_add_variant`、`master_update_variant`、`master_ingest`
 - **按 JD 拼装**：`resume_select`
 - **稿件读写**：`resume_md_get`、`resume_md_set`
@@ -29,4 +29,4 @@ cvkit 是一个完全独立设计的 **AI / Agent 原生简历系统**，核心�
    - 在预览与渲染层返回真实页数与溢出高度（不再仅画 1123px 虚线参考线）；
    - 在 `resume_select` 与 MCP / Skill 流程中支持“按目标页数优先裁剪低权重条目 + 微调字号/行距 + `resume_inspect` 复核”的闭环。
 2. **Skill 编排规范**：固化“输入 JD + 目标页数 + 模板 → 检索母库 → 选版本拼装 → 视觉复核 → 导出 PDF”的标准 Agent Skill。
-3. **API / 存储键平滑去旧名**：当前保留 `/api/v2/*`、`v2:token` 与 Cloudflare Pages 项目名 `cv-v2` 以保障线上兼容；后续统一做双轨过渡后再下线旧前缀。
+3. **过渡兼容层（可择机下线）**：`functions/api/[[route]].ts` 保留了 `/api/v2/*` → `/api/*` 的转发，`web/src/core/storage.ts` 保留了 `v2:*` → `cvkit:*` 的一次性读取迁移；待老客户端自然过期后可直接删除。

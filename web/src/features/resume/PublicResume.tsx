@@ -9,7 +9,7 @@ export default function PublicResume({ id }: { id: string }) {
   const [err, setErr] = useState('')
   const { seed, error } = useTemplateSeed(r?.templateId || '')
   useEffect(() => {
-    fetch(`/api/v2/share/${id}`).then(x => x.ok ? x.json() : Promise.reject())
+    fetch(`/api/share/${id}`).then(x => x.ok ? x.json() : Promise.reject())
       .then(setR).catch(() => setErr('链接不存在或未分享'))
   }, [id])
   if (err) return <div className="min-h-screen flex items-center justify-center text-neutral-400">{err}</div>

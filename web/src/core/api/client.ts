@@ -1,8 +1,9 @@
-// 单一数据层 API client —— 所有模块只经这里读写（设计文档：单 DataStore）
-const BASE = '/api/v2'
+import { getStore, removeStore } from '../storage'
+// 单一数据层 API client —— 所有模块只经这里读写
+const BASE = '/api'
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = localStorage.getItem('v2:token')
+  const token = getStore('token')
   const res = await fetch(BASE + path, {
     ...init,
     headers: {
@@ -13,7 +14,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!res.ok) {
     if (res.status === 401 && !path.includes('/auth/')) {
-      localStorage.removeItem('v2:token')
+      removeStore('token')
       if (!location.search.includes('login')) location.href = '/?login'
     }
     let msg = `${res.status}`

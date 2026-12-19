@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { api } from './core/api/client'
+import { getStore, removeStore, setStore } from './core/storage'
 import TemplateGallery from './features/templates/TemplateGallery'
 import ResumeList from './features/resume/ResumeList'
 import PublicResume from './features/resume/PublicResume'
@@ -16,22 +17,22 @@ const L = <div className="p-10 text-center text-neutral-400 text-sm">加载中�
 
 export default function App() {
   const inv = new URLSearchParams(location.search).get('inv')
-  if (inv) localStorage.setItem('v2:inviter', inv)
+  if (inv) setStore('inviter', inv)
   const pubMatch = location.pathname.match(/^\/r\/([\w-]+)/)
-  const landing = location.pathname === '/' && !localStorage.getItem('v2:token') && !location.search.includes('login') && !location.search.includes('tpl=')
+  const landing = location.pathname === '/' && !getStore('token') && !location.search.includes('login') && !location.search.includes('tpl=')
   if (pubMatch) return <PublicResume id={pubMatch[1]} />
   if (location.pathname === '/gallery') return <GalleryPage />
   if (landing) return <Landing onEnter={() => { location.href = '/?login' }} />
-  const [token, setToken] = useState(localStorage.getItem('v2:token'))
+  const [token, setToken] = useState(getStore('token'))
   const [user, setUser] = useState('')
   const [pass, setPass] = useState('')
   const [masters, setMasters] = useState<any[]>([])
   const [masterId, setMasterId] = useState('')
   const [page, setPage] = useState<'templates' | 'editor' | 'resumes' | 'vip' | 'admin' | 'community' | 'progress' | 'builder'>('templates')
-  const [dark, setDark] = useState(localStorage.getItem('v2:theme') === 'dark')
+  const [dark, setDark] = useState(getStore('theme') === 'dark')
   useEffect(() => {
     document.documentElement.classList.toggle('cv-dark', dark)
-    localStorage.setItem('v2:theme', dark ? 'dark' : 'light')
+    setStore('theme', dark ? 'dark' : 'light')
   }, [dark])
   const [templateId, setTemplateId] = useState(() => new URLSearchParams(location.search).get('tpl') || '')
   const exampleId = new URLSearchParams(location.search).get('ex') || ''
@@ -54,15 +55,15 @@ export default function App() {
       <form className="bg-white p-8 rounded-xl shadow space-y-4 w-80" onSubmit={async e => {
         e.preventDefault()
         try {
-          const r = regMode ? await api.register(user, pass, localStorage.getItem('v2:inviter') || undefined) : await api.login(user, pass)
-          if (regMode) localStorage.removeItem('v2:inviter')
-          localStorage.setItem('v2:token', r.token)
+          const r = regMode ? await api.register(user, pass, getStore('inviter') || undefined) : await api.login(user, pass)
+          if (regMode) removeStore('inviter')
+          setStore('token', r.token)
           setToken(r.token)
         } catch (ex: any) { setErr((regMode ? '注册失败' : '登录失败') + '：' + String(ex).slice(0, 80)) }
       }}>
         <h1 className="text-xl font-bold">cvkit {regMode ? '注册' : '登录'}</h1>
-        {regMode && localStorage.getItem('v2:inviter') &&
-          <p className="text-xs text-green-600">通过 {localStorage.getItem('v2:inviter')} 的邀请注册</p>}
+        {regMode && getStore('inviter') &&
+          <p className="text-xs text-green-600">通过 {getStore('inviter')} 的邀请注册</p>}
         <input className="w-full border rounded px-3 py-2" placeholder="用户名" value={user} onChange={e => setUser(e.target.value)} />
         <input className="w-full border rounded px-3 py-2" type="password" placeholder="密码" value={pass} onChange={e => setPass(e.target.value)} />
         {err && <p className="text-red-500 text-sm">{err}</p>}

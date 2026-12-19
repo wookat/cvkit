@@ -20,6 +20,6 @@ ${o.sections.map((s, i) => `<section class="card" id="s${i + 1}"><h2>${esc(s.h)}
 ${faqHtml(o.guideFaqs, `${o.name}简历写作常见问题`)}
 <section class="card"><h2>相关职业</h2><div class="chips">${o.related.map(s => bySlug(s)).filter(Boolean).map(r => `<a href="/jianli/${r!.slug}/zenmexie">${esc(r!.name)}简历怎么写</a>`).join('')}<a href="/jianli">全部职业 →</a></div></section></article>`
   const desc = `${o.name}简历怎么写：推荐结构、技能栏写法、项目经历 STAR 写法、量化指标与常见扣分项，附 ${o.rewrites.length} 组改前改后示例、完整范文与「${tplName(main)}」模板。`
-  const ld = [articleLd(origin, { url: path, headline: title, desc, updated: o.updated, image: `${origin}/api/v2/thumb/${main}` }), breadcrumbLd(origin, crumbs), faqLd(o.guideFaqs)]
-  return page({ origin, path, crumbs, body, ld, ogImage: `${origin}/api/v2/thumb/${main}`, title: `${o.name}简历怎么写？结构/技能/项目写法+改写示例 | cvkit`, desc })
+  const ld = [articleLd(origin, { url: path, headline: title, desc, updated: o.updated, image: `${origin}/api/thumb/${main}` }), breadcrumbLd(origin, crumbs), faqLd(o.guideFaqs)]
+  return page({ origin, path, crumbs, body, ld, ogImage: `${origin}/api/thumb/${main}`, title: `${o.name}简历怎么写？结构/技能/项目写法+改写示例 | cvkit`, desc })
 }

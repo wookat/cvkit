@@ -1,4 +1,4 @@
-// POST /api/v2/export {content, style, name, type:'pdf'|'png'} → 自托管渲染服务转 PDF/PNG
+// POST /api/export {content, style, name, type:'pdf'|'png'} → 自托管渲染服务转 PDF/PNG
 // 渲染链: RENDER_URL + RENDER_TOKEN → cloudflared 隧道 https://cvrender.zalize.com → VPS Chrome114
 // 关键约束: 远程 Chrome 回连不了本站——皮肤 css（@import 链）与字体 url() 全部服务端内嵌成自包含 HTML。
 // 静态资源经 env.ASSETS 读（Pages 绑定），不走 origin 自抓——workerd 单进程会死锁。

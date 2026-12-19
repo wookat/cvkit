@@ -1,10 +1,9 @@
 // 模板中心：114 套皮肤卡片，点击出真渲染预览弹层
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import catalog from './catalog.json'
 import { api } from '../../core/api/client'
 import { skinHref } from '../resume/composer'
-
-const PreviewPane = lazy(() => import('../resume/PreviewPane'))
+import PreviewPane from '../resume/PreviewPane'
 
 export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
   const entries = Object.entries(catalog as Record<string, any>)
@@ -54,7 +53,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
           <div key={id} className="relative">
           <button onClick={() => openPreview(id)}
             className="cv-card cv-card-hover w-full overflow-hidden text-left transition">
-            <img src={`/api/v2/thumb/${id}`} alt={t.name} loading="lazy"
+            <img src={`/api/thumb/${id}`} alt={t.name} loading="lazy"
               className="w-full aspect-[3/4] object-cover" />
             <div className="p-2">
               <div className="font-medium text-xs truncate">{t.name}</div>
@@ -94,10 +93,8 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               ))}
             </div>
             <div className="cv-modal-body flex-1" ref={bodyRef}>
-              <Suspense fallback={<div className="p-10 text-center cv-sub">渲染中…</div>}>
-                <PreviewPane md={pv.seed.content ?? ''} skinCss={skinHref(pv.seed.slug ?? `cv-${pv.id}`)}
-                  seed={pv.seed} />
-              </Suspense>
+              <PreviewPane md={pv.seed.content ?? ''} skinCss={skinHref(pv.seed.slug ?? `cv-${pv.id}`)}
+                seed={pv.seed} />
             </div>
           </div>
         </div>

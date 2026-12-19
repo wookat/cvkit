@@ -1,4 +1,4 @@
-// MCP endpoint：/api/v2/mcp —— AI agent 操作简历系统的唯一入口（设计文档 §5.6）
+// MCP endpoint：/api/mcp —— AI agent 操作简历系统的唯一入口（设计文档 §5.6）
 // 五个能力面：大简历 CRUD / 按 JD 选取建简历 / 简历 md 读写 / 视觉回传(inspect PNG) / 导出 PDF
 // 协议：@modelcontextprotocol/sdk McpServer + WebStandardStreamableHTTPServerTransport（stateless）
 // 鉴权：Authorization: Bearer <v2 token>（与页面 API 同一套 sess: KV token）
@@ -11,7 +11,7 @@ import { tokenUser, bearerToken } from '../_auth'
 import * as s from '../schema'
 import { composeResumeMd, SECTION_TITLE } from '../_compose'
 import { renderPaper, templateSeed } from '../_paper'
-import { renderSelfContained } from './export'
+import { renderSelfContained } from './_export'
 
 const uid = () => crypto.randomUUID()
 const now = () => Date.now()

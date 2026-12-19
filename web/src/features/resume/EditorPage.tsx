@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { markdown } from '@codemirror/lang-markdown'
+import { getStore } from '../../core/storage'
 import { api } from '../../core/api/client'
 import { composeMd, skinHref, templateMeta, type SelItem } from './composer'
 import PreviewPane, { type PreviewHandle } from './PreviewPane'
@@ -115,8 +116,8 @@ export default function EditorPage({ templateId: initTpl, exampleId, masterId, r
     try {
       const body = preview.current?.paperHTML()
       if (!body) throw new Error('简历尚未渲染，请稍后再试')
-      const r = await fetch('/api/v2/export', {
-        method: 'POST', headers: { 'content-type': 'application/json', 'authorization': `Bearer ${localStorage.getItem('v2:token') ?? ''}` },
+      const r = await fetch('/api/export', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'authorization': `Bearer ${getStore('token') ?? ''}` },
         body: JSON.stringify({
           content: body, fullPaper: true, style: skinHref(meta?.slug ?? tplId), name: meta?.name ?? 'resume', type: kind,
         }),

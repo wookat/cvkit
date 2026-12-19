@@ -1,22 +1,21 @@
-// v2 API — Hono 单 router 收口（设计文档：单一 API 面，治 31 个散落路由的病）
-// Pages Functions: /api/v2/* 全部进这一个 Hono app
+// cvkit API — Hono 单体路由收口（/api/*，同时兼容转发旧前缀 /api/v2/*）
 import { Hono } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, asc, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { pbkdf2, hashPassword, issueToken, tokenUser, bearerToken } from '../_auth'
 import { renderPaper, templateSeed } from '../_paper'
-import { renderSelfContained } from './export'
+import { renderSelfContained } from './_export'
 import * as s from '../schema'
-import exportRoute from './export'
-import mcpRoute from './mcp'
+import exportRoute from './_export'
+import mcpRoute from './_mcp'
 import { composeResumeMd } from '../_compose'
 
 type Env = {
   Bindings: { DB: D1Database; UPSTASH_KV: KVNamespace }
   Variables: { userId: string }
 }
-const app = new Hono<Env>().basePath('/api/v2')
+const app = new Hono<Env>().basePath('/api')
 const db = (c: any) => drizzle(c.env.DB, { schema: s })
 const uid = () => crypto.randomUUID()
 const now = () => Date.now()
@@ -47,7 +46,7 @@ app.post('/auth/register', async c => {
 // GET /thumb/:tpl — 模板缩略图 PNG（KV 缓存 7d）
 app.get('/thumb/:tpl', async c => {
   const tpl = c.req.param('tpl')
-  const key = 'thumb:render-v2:' + tpl
+  const key = 'thumb:cvkit:' + tpl
   const hit = await c.env.UPSTASH_KV.get(key, 'arrayBuffer')
   if (hit) return new Response(hit, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
   const seed = await templateSeed(c.env, c.req.url, tpl)
@@ -76,7 +75,7 @@ app.get('/gallery', async c => {
 app.get('/health', async c => {
   let db = false
   try { await c.env.DB.prepare('SELECT 1').first(); db = true } catch {}
-  return c.json({ ok: db, service: 'cv-v2', ts: Date.now() }, db ? 200 : 503)
+  return c.json({ ok: db, service: 'cvkit', ts: Date.now() }, db ? 200 : 503)
 })
 // ---- 社区内容生态（公开读）----
 app.get('/posts', async c => {
@@ -820,5 +819,12 @@ app.onError((err, c) => {
 })
 export default app
 
-// Pages Functions 入口：所有方法都交给 Hono app
-export const onRequest: PagesFunction = ctx => app.fetch(ctx.request, ctx.env as any, ctx)
+// Pages Functions 入口：统一走 /api/*，临时兼容旧 /api/v2/* 转发
+export const onRequest: PagesFunction = ctx => {
+  const url = new URL(ctx.request.url)
+  if (url.pathname.startsWith('/api/v2/')) {
+    url.pathname = '/api/' + url.pathname.slice('/api/v2/'.length)
+    return app.fetch(new Request(url.toString(), ctx.request), ctx.env as any, ctx)
+  }
+  return app.fetch(ctx.request, ctx.env as any, ctx)
+}
