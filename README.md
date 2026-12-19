@@ -1,65 +1,60 @@
-# CodeCV v2
+# cvkit
 
-在线 Markdown / 多岗位 AI 简历制作工具，114 套模板、免费导出 PDF / DOCX，唯一主线仓库与线上站点。
+**全局简历母库 + 多版本条目 + 按岗位 JD 智能拼装 + MCP / Skill / Agent 驱动的独立简历系统。**
 
-- **唯一线上域名**：https://codecv.zalize.com
+- **唯一线上域名**：https://codecv.zalize.com（`resume.zalize.com` 已配置 301 重定向至此）
 - **Cloudflare 部署**：Pages 项目 `cv-v2`（D1：`codecv-db`，KV：`UPSTASH_KV`）
-- **仓库**：`https://github.com/wookat/codecv-replica`
+- **唯一维护仓库**：`https://github.com/wookat/cvkit`
 
-## 技术栈（`v2/`）
+## 核心理念
 
-- **前端**：React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + CodeMirror 6 + Milkdown
-- **后端 / SSR**：Cloudflare Pages Functions + Hono + Drizzle ORM + Zod + MCP SDK
-- **数据**：Cloudflare D1（`codecv-db`）+ KV（`UPSTASH_KV`）
-- **测试**：Vitest + jsdom
+cvkit **不是**单文件模板编辑器，而是围绕「**一份全局母库 → 无限岗位定制简历**」重新设计的独立系统：
+
+1. **全局母库（`master_resume`）**：集中管理用户的全部教育、实习、项目、奖项、技能等素材（`resume_item`）。
+2. **多版本写法（`item_variant`）**：同一条经历可维护多个面向不同岗位的写法版本（如前端版 / 后端版 / 算法版）。
+3. **按岗位灵活拼装（`resume` + `resume_selection` + `resume_extra`）**：按目标岗位 JD 勾选条目、排序、切换写法版本并套用任意模板皮肤；支持自由演进 **目标页数控制（1 页 / 2 页 / 多页）**。
+4. **原生 MCP / Agent 闭环（`/api/v2/mcp`）**：向 AI Agent 暴露建库、按 JD 拼装、读写 Markdown、**PNG 视觉回传自查（`resume_inspect`）** 与 PDF 导出全链路工具。
 
 ## 目录结构
 
 ```text
-.
-├── v2/                  # 【唯一主线工程】前后端源码、Functions、测试与 wrangler.toml
-│   ├── web/             # React 19 前端应用
-│   ├── functions/       # Cloudflare Pages Functions API & SSR（/api、/jianli、/p、/r、/t）
-│   ├── scripts/         # 渲染契约校验与构建脚本
-│   ├── package.json     # 唯一依赖与脚本入口
-│   ├── vite.config.ts   # Vite 配置（直引根 public/，构建输出至 v2/dist）
-│   └── wrangler.toml    # Cloudflare Pages 部署配置（cv-v2）
-├── public/              # 共享静态资源（皮肤 CSS、字体、模板 seeds，由 v2/vite.config.ts 直引）
-├── src/                 # 共享核心（v2 引用 src/lib/mth/render；旧版 Vue 源码后续可逐步剥离）
-├── migrations/          # D1 数据库迁移 SQL
-├── mcp-do/              # MCP Durable Object 辅助 Worker（codecv-mcp-do）
-├── docs/                # 文档与工程规范（见 docs/STANDARDS.md）
-└── legacy/              # 已归档的旧版目录（原 nuxt-app/、server/、functions/、.testdb/、旧收款图）
+cvkit/
+├── web/                # React 19 + Vite 8 + Tailwind v4 前端应用
+│   └── src/
+│       ├── core/       # API 客户端与 Markdown 块级无损序列化（surgical/normalize）
+│       └── features/   # 模板、母库、拼装编辑器、AI 访谈建库、投递进度、社区、会员、后台
+├── functions/          # Cloudflare Pages Functions（Hono 单体 API + SSR SEO + MCP Server）
+│   ├── api/            # /api/v2/* 路由收口、/api/v2/mcp、/api/v2/export
+│   ├── jianli/         # 职业模板/指南/范文 SSR 页族
+│   └── _seo/           # SSR 模板与结构化数据
+├── shared/mth/         # 共享 Markdown → Resume DOM 渲染引擎
+├── public/             # 共享皮肤 CSS、字体、模板 seeds
+├── scripts/            # 验收门与渲染一致性校验（gate.mjs / verify-render.mjs）
+├── migrations/         # D1 数据库迁移 SQL
+├── mcp-do/             # MCP Durable Object 辅助 Worker
+├── docs/               # 架构说明与工程规范（ARCHITECTURE.md / STANDARDS.md）
+└── legacy/             # 全量归档区（旧版 v1、nuxt-app、server、functions、.testdb、旧项目仓库）
 ```
 
-> **注意**：`public/` 与 `src/lib/mth/` 目前仍被 `v2/` 直接引用，请勿直接删除。
-
-## 本地开发与校验
+## 快速开始
 
 ```bash
-cd v2
 npm install
 
 # 启动前端开发
-npx vite
+npm run dev
 
 # 运行单元测试
 npm test
 
-# 运行质量闸门脚本
+# 运行三条验收门（未编辑≡原文 / 渲染一致 / 编辑块无损）
 npm run gate
+
+# 构建并部署至唯一线上站点
+npm run deploy
 ```
 
-## 部署
+## 文档
 
-唯一部署目标为 Cloudflare Pages 项目 `cv-v2`（绑定域名 `https://codecv.zalize.com`）：
-
-```bash
-cd v2
-npx vite build
-npx wrangler pages deploy dist --project-name=cv-v2
-```
-
-## 项目规范
-
-详见 [docs/STANDARDS.md](./docs/STANDARDS.md)。
+- [架构设计（docs/ARCHITECTURE.md）](./docs/ARCHITECTURE.md)
+- [工程规范（docs/STANDARDS.md）](./docs/STANDARDS.md)

@@ -1,6 +1,6 @@
-name = "cv-replica"
+name = "cv-v2"
 pages_build_output_dir = "./dist"
-compatibility_date = "2024-10-01"
+compatibility_date = "2024-09-01"
 
 [[kv_namespaces]]
 binding = "UPSTASH_KV"
@@ -10,12 +10,3 @@ id = "46c91ca210d1493b8a0861d993503840"
 binding = "DB"
 database_name = "codecv-db"
 database_id = "24d8d8d3-d530-4362-b3ea-6050a47dce05"
-
-# MCP legacy-SSE 会话中继（外部 worker，见 mcp-do/）
-[[durable_objects.bindings]]
-name = "MCP_SESSION"
-class_name = "McpSession"
-script_name = "codecv-mcp-do"
-
-[vars]
-CF_ACCOUNT_ID = "583090ace6fb9a02db3f2625487ed865"

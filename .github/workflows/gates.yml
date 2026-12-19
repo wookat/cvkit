@@ -1,0 +1,18 @@
+name: cvkit 验收门
+on:
+  push:
+    paths: ['web/**', 'functions/**', 'shared/**', 'public/seeds/**', 'scripts/**', '.github/workflows/gates.yml']
+  pull_request:
+    paths: ['web/**', 'functions/**', 'shared/**', 'public/seeds/**', 'scripts/**']
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: 验收门（未编辑≡原文 / 渲染一致 / 编辑块无损）
+        run: node scripts/gate.mjs
