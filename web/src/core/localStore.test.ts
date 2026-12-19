@@ -67,6 +67,13 @@ describe('web/src/core/localStore', () => {
     expect(store.items(m.id)[0].title).toBe('项目一改')
     expect(store.variants(it.id)[0].contentMd).toBe('- React 19')
 
+    // Deleting a selected variant falls back cleanly without leaving dangling variantId
+    const v2 = store.createVariant(it.id, { label: '精简版', contentMd: '- React' })
+    const r = store.createResume({ masterId: m.id, templateId: '22', title: 'T' })
+    store.saveSelections(r.id, [{ itemId: it.id, variantId: v.id, ord: 0 }])
+    store.deleteVariant(v.id)
+    expect(store.resume(r.id)?.selections[0].variantId).toBe(v2.id)
+
     store.setFavorite('22', true)
     expect(store.favorites()).toEqual(['22'])
 

@@ -93,8 +93,10 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
         store.saveSelections(id, list)
         return { ok: true }
       }
-      const cloudOnly = list.filter(x => !isLocalId(x.itemId) && (!x.variantId || !isLocalId(x.variantId)))
-      return cloudApi.saveSelections(id, cloudOnly)
+      if (list.some(x => isLocalId(x.itemId) || (x.variantId && isLocalId(x.variantId)))) {
+        throw new Error('当前所选母库为本地草稿，请先点击顶部「一键同步到云端」后再关联到云端简历')
+      }
+      return cloudApi.saveSelections(id, list)
     },
     async saveExtras(id: string, map: Record<string, string>) {
       return isLocalId(id) || !isAuthed ? (store.saveExtras(id, map), { ok: true }) : cloudApi.saveExtras(id, map)

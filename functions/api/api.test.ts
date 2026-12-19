@@ -282,8 +282,14 @@ function makeEnv(opts: {
 }
 
 describe('overhauled /api/* and /api/mcp', () => {
-  it('removes legacy auth, order, and v1 migration endpoints', async () => {
+  it('removes legacy auth, order, and v1 migration endpoints (returns 404 even when authenticated)', async () => {
     const key = await makeKey('k-api')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-api', {
+      sub: 'u_check', email: 'c@zalize.com', name: 'C', email_verified: true,
+      role: 'user', permissions: [], tier: 'free',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
     const { env } = makeEnv({ pub: key.pub })
     for (const [method, path] of [
       ['POST', '/api/auth/login'],
@@ -291,10 +297,21 @@ describe('overhauled /api/* and /api/mcp', () => {
       ['GET', '/api/orders'],
       ['POST', '/api/migrate/v1'],
     ] as const) {
-      const r = await app.fetch(new Request(`https://codecv.zalize.com${path}`, { method }), env)
-      expect([401, 404]).toContain(r.status)
-      if (path.startsWith('/api/auth/')) expect(r.status).toBe(401) // no longer public auth route
+      const rAnon = await app.fetch(new Request(`https://codecv.zalize.com${path}`, { method }), env)
+      expect(rAnon.status).toBe(401)
+      const rAuthed = await app.fetch(new Request(`https://codecv.zalize.com${path}`, {
+        method, headers: { Authorization: `Bearer ${jwt}` },
+      }), env)
+      expect(rAuthed.status).toBe(404)
     }
+
+    // Invalid Zod payload returns 400 (not 500)
+    const badResume = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ title: 'missing templateId' }),
+    }), env)
+    expect(badResume.status).toBe(400)
   })
 
   it('returns Z Account identity, quotas, and split Admin RBAC flags on /api/me and /api/admin/*', async () => {
@@ -310,6 +327,7 @@ describe('overhauled /api/* and /api/mcp', () => {
     tables.user_state.push({ user_id: 'u_norm', email: 'u_norm@zalize.com', name: 'u_norm', ai_credits: 10, cached_tier: 'free', cached_tier_expires_at: null, created_at: 1, updated_at: 1 })
 
     const viewerJwt = await mkTok('u_viewer', 'viewer', ['zaccount:console'])
+    const operatorJwt = await mkTok('u_operator', 'operator', ['zaccount:console'])
     const adminJwt = await mkTok('u_admin', 'admin', ['zaccount:console', 'zaccount:users:write'], 'pro')
     const normJwt = await mkTok('u_norm', 'user', [])
 
@@ -322,14 +340,16 @@ describe('overhauled /api/* and /api/mcp', () => {
     expect(me.canReadAdmin).toBe(true)
     expect(me.canWriteAdmin).toBe(true)
 
-    // viewer can read admin stats but gets 403 on PATCH /api/admin/users/:id
-    const vStats = await app.fetch(new Request('https://codecv.zalize.com/api/admin/stats', { headers: { Authorization: `Bearer ${viewerJwt}` } }), env)
-    expect(vStats.status).toBe(200)
-    const vPatch = await app.fetch(new Request('https://codecv.zalize.com/api/admin/users/u_norm', {
-      method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: `Bearer ${viewerJwt}` },
-      body: JSON.stringify({ aiCredits: 99 }),
-    }), env)
-    expect(vPatch.status).toBe(403)
+    // viewer and operator can read admin stats but get 403 on PATCH /api/admin/users/:id
+    for (const staffTok of [viewerJwt, operatorJwt]) {
+      const stRes = await app.fetch(new Request('https://codecv.zalize.com/api/admin/stats', { headers: { Authorization: `Bearer ${staffTok}` } }), env)
+      expect(stRes.status).toBe(200)
+      const pRes = await app.fetch(new Request('https://codecv.zalize.com/api/admin/users/u_norm', {
+        method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: `Bearer ${staffTok}` },
+        body: JSON.stringify({ aiCredits: 99 }),
+      }), env)
+      expect(pRes.status).toBe(403)
+    }
 
     // normal user blocked from admin stats
     const nStats = await app.fetch(new Request('https://codecv.zalize.com/api/admin/stats', { headers: { Authorization: `Bearer ${normJwt}` } }), env)

@@ -47,17 +47,22 @@ const DEFAULT_ISSUER = 'https://account.zalize.com'
 const APP_SLUG = 'cvkit'
 const ENT_CACHE_TTL_MS = 15_000
 
-const verifierCache = new WeakMap<object, ReturnType<typeof createZalizeVerifier>>()
+const verifierCache = new WeakMap<object, Map<string, ReturnType<typeof createZalizeVerifier>>>()
 let defaultVerifier: ReturnType<typeof createZalizeVerifier> | null = null
 const entCache = new Map<string, { value: EffectiveEntitlements; exp: number }>()
 
 function getVerifier(env: AuthEnv) {
   const issuer = (env.ZACCOUNT_ISSUER || DEFAULT_ISSUER).replace(/\/+$/, '')
   if (env.ZACCOUNT) {
-    let v = verifierCache.get(env.ZACCOUNT)
+    let byIssuer = verifierCache.get(env.ZACCOUNT)
+    if (!byIssuer) {
+      byIssuer = new Map()
+      verifierCache.set(env.ZACCOUNT, byIssuer)
+    }
+    let v = byIssuer.get(issuer)
     if (!v) {
       v = createZalizeVerifier({ issuer, audience: 'zalize', serviceBinding: env.ZACCOUNT })
-      verifierCache.set(env.ZACCOUNT, v)
+      byIssuer.set(issuer, v)
     }
     return v
   }
@@ -198,7 +203,10 @@ export async function resolveEffectiveEntitlements(
   opts: { bypassCache?: boolean } = {},
 ): Promise<EffectiveEntitlements> {
   const cacheKey = `${principal.authKind}:${principal.userId}`
-  if (!opts.bypassCache) {
+  if (opts.bypassCache) {
+    entCache.delete(`jwt:${principal.userId}`)
+    entCache.delete(`mcp_token:${principal.userId}`)
+  } else {
     const hit = entCache.get(cacheKey)
     if (hit && hit.exp > Date.now()) return hit.value
   }
@@ -216,10 +224,19 @@ export async function resolveEffectiveEntitlements(
         expiresAt: live.expiresAt,
         isLifetime: live.isLifetime,
       }
-      const expMs = live.isLifetime ? null : live.expiresAt ? Date.parse(live.expiresAt) : null
+      let cachedExpMs: number | null = null
+      if (!live.isLifetime) {
+        if (live.expiresAt) {
+          const parsedExp = Date.parse(live.expiresAt)
+          // Never treat an unparseable expiresAt as lifetime (null) — use conservative short TTL instead
+          cachedExpMs = Number.isFinite(parsedExp) ? parsedExp : Date.now() + 60_000
+        } else if (live.tier !== 'free') {
+          cachedExpMs = Date.now() + 60_000
+        }
+      }
       await ensureUserState(env.DB, principal).catch(() => {})
       await env.DB.prepare('UPDATE user_state SET cached_tier = ?, cached_tier_expires_at = ?, updated_at = ? WHERE user_id = ?')
-        .bind(live.tier, Number.isFinite(expMs as number) ? expMs : null, Date.now(), principal.userId)
+        .bind(live.tier, cachedExpMs, Date.now(), principal.userId)
         .run()
         .catch(() => {})
     } catch {

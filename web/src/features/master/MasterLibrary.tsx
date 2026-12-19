@@ -241,10 +241,19 @@ export default function MasterLibrary({
 
   const removeVariant = async (itemId: string, variantId: string) => {
     await repo.deleteVariant(variantId)
+    const remaining = (variants[itemId] ?? []).filter(x => x.id !== variantId)
     setVariants(prev => ({
       ...prev,
-      [itemId]: (prev[itemId] ?? []).filter(x => x.id !== variantId),
+      [itemId]: remaining,
     }))
+    if (sels.some(s => s.itemId === itemId && s.variantId === variantId)) {
+      const fallback = remaining[0]
+      emit(sels.map(s => (
+        s.itemId === itemId && s.variantId === variantId
+          ? { ...s, variantId: fallback?.id ?? null, contentMd: fallback?.contentMd ?? '' }
+          : s
+      )))
+    }
   }
 
   return (

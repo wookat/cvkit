@@ -236,7 +236,14 @@ export default function App() {
       {hasLocalToSync && localSum && (
         <div className="bg-blue-50 border-b border-blue-200 px-4 py-2 text-xs flex items-center justify-center gap-3 flex-wrap text-blue-900">
           <span>
-            检测到本地草稿：{localSum.resumes} 份简历、{localSum.items} 条母库经历、{localSum.progress} 条投递记录
+            检测到本地草稿：
+            {[
+              localSum.resumes ? `${localSum.resumes} 份简历` : '',
+              localSum.items ? `${localSum.items} 条母库经历` : '',
+              localSum.favorites ? `${localSum.favorites} 个模板收藏` : '',
+              localSum.progress ? `${localSum.progress} 条投递记录` : '',
+              localSum.extraMasters ? `${localSum.extraMasters} 个新建母库` : '',
+            ].filter(Boolean).join('、') || '未同步内容'}
           </span>
           <button className="cv-btn cv-btn-primary text-xs py-1" disabled={syncing} onClick={runSyncAll}>
             {syncing ? '同步中…' : '一键同步到云端'}

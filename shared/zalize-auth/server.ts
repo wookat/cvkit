@@ -99,6 +99,8 @@ export function createZalizeVerifier(options: ZalizeVerifierOptions = {}) {
   const fetchFn = options.fetch ?? globalThis.fetch.bind(globalThis)
 
   let cache: CachedJwks | null = null
+  let lastForcedRefreshAt = 0
+  const FORCED_REFRESH_COOLDOWN_MS = 15_000
   const importedKeys = new Map<string, CryptoKey>()
 
   async function doFetch(url: string, init?: RequestInit): Promise<Response> {
@@ -171,10 +173,14 @@ export function createZalizeVerifier(options: ZalizeVerifierOptions = {}) {
     const keys = await loadJwks(false)
     if (await tryKeys(keys)) return true
 
-    // Key rotation safety: refresh JWKS once if the `kid` wasn't in our cache
+    // Key rotation safety: refresh JWKS once if the `kid` wasn't in our cache (with cooldown to prevent bogus-kid amplification)
     if (kid && !keys.some((k) => k.kid === kid)) {
-      const fresh = await loadJwks(true)
-      if (await tryKeys(fresh)) return true
+      const now = Date.now()
+      if (now - lastForcedRefreshAt >= FORCED_REFRESH_COOLDOWN_MS) {
+        lastForcedRefreshAt = now
+        const fresh = await loadJwks(true)
+        if (await tryKeys(fresh)) return true
+      }
     }
 
     return false

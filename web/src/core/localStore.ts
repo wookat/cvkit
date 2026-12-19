@@ -188,13 +188,14 @@ export function createLocalStore(backing?: StorageLike) {
       return d.resumes.length > 0 || d.items.length > 0 || d.favorites.length > 0 || d.progress.length > 0 || d.masters.length > 1
     },
 
-    summary(): { resumes: number; items: number; favorites: number; progress: number } {
+    summary(): { resumes: number; items: number; favorites: number; progress: number; extraMasters: number } {
       const d = read()
       return {
         resumes: d.resumes.length,
         items: d.items.length,
         favorites: d.favorites.length,
         progress: d.progress.length,
+        extraMasters: Math.max(0, d.masters.length - 1),
       }
     },
 
@@ -352,7 +353,15 @@ export function createLocalStore(backing?: StorageLike) {
     },
     deleteVariant(variantId: string): void {
       mutate(d => {
+        const target = d.variants.find(v => v.id === variantId)
         d.variants = d.variants.filter(v => v.id !== variantId)
+        if (!target) return
+        const fallback = d.variants.find(v => v.itemId === target.itemId)?.id ?? null
+        for (const r of d.resumes) {
+          for (const sel of r.selections) {
+            if (sel.variantId === variantId) sel.variantId = fallback
+          }
+        }
       })
     },
 

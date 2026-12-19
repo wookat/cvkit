@@ -974,7 +974,7 @@ app.post('/posts/:id/like', async c => {
     await c.env.DB.prepare("DELETE FROM post_reactions WHERE user_id=? AND post_id=? AND kind='like'").bind(uidVal, pid).run()
     return c.json({ liked: false })
   }
-  await c.env.DB.prepare("INSERT INTO post_reactions (user_id, post_id, kind, created_at) VALUES (?,?,'like',?)").bind(uidVal, pid, now()).run()
+  await c.env.DB.prepare("INSERT OR IGNORE INTO post_reactions (user_id, post_id, kind, created_at) VALUES (?,?,'like',?)").bind(uidVal, pid, now()).run()
   return c.json({ liked: true })
 })
 
@@ -1027,6 +1027,9 @@ app.get('/admin/events', async c => {
 })
 
 app.onError((err, c) => {
+  if (err instanceof z.ZodError || err?.name === 'ZodError') {
+    return c.json({ error: '请求参数格式无效', code: 'bad_request' }, 400)
+  }
   const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(String(err?.message))
   return c.json({ error: timeout ? 'AI 服务超时，请稍后重试' : '服务内部错误', code: timeout ? 'timeout' : 'internal' }, timeout ? 504 : 500)
 })

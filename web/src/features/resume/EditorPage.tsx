@@ -12,6 +12,7 @@ import { composeMd, skinHref, templateMeta, type SelItem } from './composer'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
 import PreviewPane, { A4_HEIGHT_PX, type PageMetrics, type PreviewHandle } from './PreviewPane'
 import { FONT_STYLESHEETS, PAPER_RESET, type PaperOptions } from './renderContract'
+import { escapeAttr } from '../../../../shared/mth/utils'
 import { useTemplateSeed } from './useTemplateSeed'
 import ContentEditor from './ContentEditor'
 import AiPanel from './AiPanel'
@@ -155,7 +156,7 @@ export default function EditorPage({
       repo.saveSelections(
         rid,
         nextSels.map((s, idx) => ({ itemId: s.itemId, variantId: s.variantId, ord: idx })),
-      ).catch(() => setSaveErr('条目勾选保存失败'))
+      ).then(() => setSaveErr('')).catch(e => setSaveErr(String(e?.message || '条目勾选保存失败')))
     }
     if (nextSels.length && shouldAutoCompose({ isExistingResume: Boolean(initRid), hasManualEdit: manualEditRef.current })) {
       dirtyRef.current = true
@@ -291,7 +292,8 @@ export default function EditorPage({
     const brand = !(isAuthed && me?.isPro)
     const w = window.open('', '_blank')
     if (!w) return alert('请允许弹出窗口以进行打印导出')
-    w.document.write(`<!DOCTYPE html><html><head><meta charset=utf-8><title>${meta?.name || 'cvkit 简历'}</title>
+    const safeTitle = escapeAttr(meta?.name || 'cvkit 简历')
+    w.document.write(`<!DOCTYPE html><html><head><meta charset=utf-8><title>${safeTitle}</title>
       <link rel="stylesheet" href="${skinHref(meta?.slug ?? tplId)}">
       ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${href}">`).join('')}
       <style>${PAPER_RESET}@page{size:A4;margin:0}body{margin:0}.markdown-transform-html{width:210mm;margin:0 auto}</style>
@@ -303,11 +305,13 @@ export default function EditorPage({
 
   const handleSyncThisResume = async () => {
     if (!rid || !isLocalId(rid)) return
+    clearTimeout(saveTimer.current)
+    dirtyRef.current = false
     setSyncingOne(true)
     setSaveErr('')
     try {
       // 先确保最新 md 落入本地库
-      repo.updateResume(rid, { contentMd: md, templateId: tplId, targetPages })
+      await repo.updateResume(rid, { contentMd: md, templateId: tplId, targetPages })
       const { cloudResumeId } = await syncSingleResumeToCloud(rid)
       setRid(cloudResumeId)
       onResumeIdChange?.(cloudResumeId)
@@ -356,7 +360,7 @@ export default function EditorPage({
             onChange={e => setOpts({ ...opts, lineHeight: e.target.value ? +e.target.value : undefined })}
           >
             <option value="">模板默认（{seed?.lineHeight ?? 25}px）</option>
-            {[1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0].map(v => <option key={v} value={v}>{v}</option>)}
+            {[1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.7, 1.8, 2.0].map(v => <option key={v} value={v}>{v}</option>)}
           </select>
         </label>
         <label className="text-xs text-neutral-500">主题色

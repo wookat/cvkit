@@ -207,10 +207,13 @@ export default function exportRoute() {
       return c.json({ error: '渲染服务暂不可用', code: 'render_failed', detail: (c as any).__render_err }, 502)
     }
 
+    const rawName = String(body.name || 'resume').replace(/[\r\n"\\]/g, '').trim() || 'resume'
+    const asciiFallback = rawName.replace(/[^\x20-\x7e]/g, '_').replace(/^[._]+$/, '') || 'resume'
+    const encodedName = encodeURIComponent(rawName)
     return new Response(out.bytes.buffer as ArrayBuffer, {
       headers: {
         'content-type': body.type === 'png' ? 'image/png' : 'application/pdf',
-        'content-disposition': `attachment; filename="${encodeURIComponent(body.name || 'resume')}.${body.type}"`,
+        'content-disposition': `attachment; filename="${asciiFallback}.${body.type}"; filename*=UTF-8''${encodedName}.${body.type}`,
         'x-page-count': String(out.metrics.pageCount),
         'x-content-height': String(out.metrics.contentHeightPx),
         'x-overflow-px': String(out.metrics.overflowPx),

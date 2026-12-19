@@ -171,13 +171,14 @@ describe('functions/api/_export security & server-side rendering', () => {
     }), env)
     expect(r4.status).toBe(429)
 
-    // Signed-in Pro user has no watermark
+    // Signed-in Pro user has no watermark and RFC 5987 UTF-8 filename header
     const rPro = await app.fetch(new Request('https://codecv.zalize.com/api/export', {
       method: 'POST',
       headers: { 'content-type': 'application/json', Authorization: `Bearer ${proJwt}` },
-      body: JSON.stringify({ md: '## Pro 简历', templateId: '22', type: 'pdf' }),
+      body: JSON.stringify({ md: '## Pro 简历', templateId: '22', type: 'pdf', name: '前端简历' }),
     }), env)
     expect(rPro.status).toBe(200)
+    expect(rPro.headers.get('content-disposition')).toContain(`filename*=UTF-8''${encodeURIComponent('前端简历')}.pdf`)
     expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
   })
 })

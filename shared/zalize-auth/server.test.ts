@@ -96,5 +96,9 @@ describe('shared/zalize-auth verifier', () => {
     const user = await verifier.verifyToken(await signJwt(k2.privateKey, 'k2', base))
     expect(user.id).toBe('usr_rot')
     expect(calls).toBe(2)
+
+    // Subsequent bogus unknown kid within cooldown does not amplify JWKS fetches
+    await expect(verifier.verifyToken(await signJwt(k2.privateKey, 'bogus_kid', base))).rejects.toMatchObject({ code: 'invalid_signature' })
+    expect(calls).toBe(2)
   })
 })

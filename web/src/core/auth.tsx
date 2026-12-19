@@ -72,10 +72,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const qs = new URLSearchParams(window.location.search)
           if (qs.get('code') && qs.get('state')) {
             await zalizeAuth.handleCallback(window.location.search)
+            let restored = ''
+            try {
+              const saved = sessionStorage.getItem('cvkit:pkce:return')
+              sessionStorage.removeItem('cvkit:pkce:return')
+              if (saved) {
+                const u = new URL(saved, window.location.origin)
+                if (u.origin === window.location.origin) restored = u.pathname + u.search + u.hash
+              }
+            } catch {}
             qs.delete('code')
             qs.delete('state')
             const clean = qs.toString()
-            window.history.replaceState({}, '', window.location.pathname + (clean ? `?${clean}` : ''))
+            const fallback = window.location.pathname + (clean ? `?${clean}` : '')
+            window.history.replaceState({}, '', restored || fallback)
           }
         }
       } catch {
@@ -87,8 +97,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshMe])
 
   const login = useCallback((returnUrl?: string) => {
+    const target = returnUrl || (typeof window !== 'undefined' ? window.location.href : undefined)
+    if (zalizeAuth.mode === 'pkce' && target && typeof sessionStorage !== 'undefined') {
+      try { sessionStorage.setItem('cvkit:pkce:return', target) } catch {}
+    }
     void zalizeAuth.startLogin({
-      redirect: returnUrl || (typeof window !== 'undefined' ? window.location.href : undefined),
+      redirect: target,
       app: 'cvkit',
     })
   }, [])
