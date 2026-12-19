@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
+import { computeNextFitStep, hydrateSelections, shouldAutoCompose } from './editorSelection'
 
 describe('editorSelection & iterative page fitting', () => {
+  it('waits for variants before hydrating saved selections so contentMd is never wiped to empty', () => {
+    const refs = [{ itemId: 'i1', variantId: 'v1', ord: 0 }]
+    const items = [{ id: 'i1', section: 'project', title: 'P1' }]
+    // Variants not loaded yet -> returns null (do NOT lock hydratedKey!)
+    expect(hydrateSelections(refs, items, {})).toBeNull()
+    // Variants loaded -> hydrates with real contentMd
+    const hydrated = hydrateSelections(refs, items, { i1: [{ id: 'v1', label: '默认', contentMd: '- 完整内容' }] })
+    expect(hydrated).toEqual([
+      { itemId: 'i1', variantId: 'v1', ord: 0, contentMd: '- 完整内容', section: 'project', title: 'P1' },
+    ])
+  })
   it('auto-composes only on fresh resumes without manual/AI edits', () => {
     expect(shouldAutoCompose({ isExistingResume: false, hasManualEdit: false })).toBe(true)
     expect(shouldAutoCompose({ isExistingResume: true, hasManualEdit: false })).toBe(false)

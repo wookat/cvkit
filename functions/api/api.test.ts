@@ -49,6 +49,11 @@ function makeEnv(opts: {
 
   const db: any = {
     _tables: tables,
+    async batch(stmts: any[]) {
+      const results = []
+      for (const st of stmts) results.push(await st.run())
+      return results
+    },
     prepare(sql: string) {
       let args: any[] = []
       const norm = sql.replace(/\s+/g, ' ').trim()
@@ -153,6 +158,11 @@ function makeEnv(opts: {
             if (u && u.ai_credits > 0) { u.ai_credits -= 1; return { meta: { changes: 1 } } }
             return { meta: { changes: 0 } }
           }
+          if (/^UPDATE user_state SET ai_credits = ai_credits \+ 1/i.test(norm)) {
+            const u = tables.user_state.find(x => x.user_id === args[1])
+            if (u) { u.ai_credits += 1; return { meta: { changes: 1 } } }
+            return { meta: { changes: 0 } }
+          }
           if (/^UPDATE user_state SET ai_credits = \?/i.test(norm)) {
             const u = tables.user_state.find(x => x.user_id === args[2])
             if (u) { u.ai_credits = args[0]; return { meta: { changes: 1 } } }
@@ -192,9 +202,24 @@ function makeEnv(opts: {
             if (row && norm.includes('"content_md" = ?')) row.content_md = args[0]
             return { meta: { changes: row ? 1 : 0 } }
           }
+          if (/^DELETE FROM "?resume_selection"?/i.test(norm)) {
+            const before = tables.resume_selection.length
+            tables.resume_selection = tables.resume_selection.filter(s => s.resume_id !== args[0])
+            return { meta: { changes: before - tables.resume_selection.length } }
+          }
           if (/^INSERT INTO "?resume_selection"?/i.test(norm)) {
             const [resume_id, item_id, variant_id, ord, overrides_json] = args
             tables.resume_selection.push({ resume_id, item_id, variant_id, ord, overrides_json })
+            return { meta: { changes: 1 } }
+          }
+          if (/^UPDATE job_progress SET/i.test(norm)) {
+            const pid = args[args.length - 2]
+            const uidVal = args[args.length - 1]
+            const row = tables.job_progress.find(p => p.id === pid && p.user_id === uidVal)
+            return { meta: { changes: row ? 1 : 0 } }
+          }
+          if (/^INSERT INTO job_progress_events/i.test(norm)) {
+            tables.job_progress_events.push({ progress_id: args[0], status: args[1], time: args[2] })
             return { meta: { changes: 1 } }
           }
           if (/^INSERT INTO ops_events/i.test(norm)) {
@@ -428,5 +453,93 @@ describe('overhauled /api/* and /api/mcp', () => {
     } finally {
       globalThis.fetch = origFetch
     }
+  })
+
+  it('prevents cross-tenant IDOR in selections/composeFor, refunds AI credit on LLM failure, guards progress events, and hardens thumb/measure', async () => {
+    const key = await makeKey('k-sec')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwtB = await signJwt(key.privateKey, 'k-sec', {
+      sub: 'user_B', email: 'b@zalize.com', name: 'B', email_verified: true,
+      role: 'user', permissions: [], tier: 'free',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+
+    const { env, tables } = makeEnv({ pub: key.pub, tierByUser: { user_B: 'free' }, llmKey: '' })
+    env.LLM_API_KEY = '' // Simulate unconfigured LLM
+    tables.user_state.push({ user_id: 'user_B', email: 'b@zalize.com', name: 'B', ai_credits: 5, cached_tier: 'free', cached_tier_expires_at: null, created_at: 1, updated_at: 1 })
+    // User A's private master/item/variant
+    tables.master_resume.push({ id: 'mA', user_id: 'user_A', name: 'A Master', created_at: 1, updated_at: 1 })
+    tables.resume_item.push({ id: 'iA', master_id: 'mA', section: 'project', title: 'Secret A', sort: 0, meta_json: '{}', created_at: 1, updated_at: 1 })
+    tables.item_variant.push({ id: 'vA', item_id: 'iA', label: '默认', content_md: 'TOP_SECRET_A_DATA', created_at: 1 })
+    // User B's master & resume
+    tables.master_resume.push({ id: 'mB', user_id: 'user_B', name: 'B Master', created_at: 1, updated_at: 1 })
+    tables.resume.push({ id: 'rB', user_id: 'user_B', master_id: 'mB', template_id: '22', title: 'B', target_jd: '', content_md: '', target_pages: null, created_at: 1, updated_at: 1 })
+
+    // #4 IDOR: User B cannot attach User A's itemId via REST PUT /resumes/:id/selections
+    const putSel = await app.fetch(new Request('https://codecv.zalize.com/api/resumes/rB/selections', {
+      method: 'PUT', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwtB}` },
+      body: JSON.stringify([{ itemId: 'iA', variantId: 'vA', ord: 0 }]),
+    }), env)
+    expect(putSel.status).toBe(403)
+
+    // #4 IDOR: User B cannot read User A's item via MCP resume_select
+    const mcpRes = await app.fetch(new Request('https://codecv.zalize.com/api/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${jwtB}` },
+      body: JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name: 'resume_select', arguments: { masterId: 'mB', templateId: '22', targetJd: 'FE', selections: [{ itemId: 'iA', variantId: 'vA', ord: 0 }] } },
+      }),
+    }), env)
+    const mcpText = await mcpRes.text()
+    expect(mcpText).not.toContain('TOP_SECRET_A_DATA')
+
+    // #5 Unconfigured LLM returns 503 and does NOT deduct ai_credits
+    const aiNoKey = await app.fetch(new Request('https://codecv.zalize.com/api/ai', {
+      method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwtB}` },
+      body: JSON.stringify({ action: 'perf', text: '测试' }),
+    }), env)
+    expect(aiNoKey.status).toBe(503)
+    expect(tables.user_state.find(u => u.user_id === 'user_B')!.ai_credits).toBe(5)
+
+    // #5 Upstream LLM 502 refunds ai_credits back to 5
+    env.LLM_API_KEY = 'configured-key'
+    const origFetch2 = globalThis.fetch
+    globalThis.fetch = (async () => new Response('upstream down', { status: 500 })) as any
+    try {
+      const aiFail = await app.fetch(new Request('https://codecv.zalize.com/api/ai', {
+        method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwtB}` },
+        body: JSON.stringify({ action: 'perf', text: '测试' }),
+      }), env)
+      expect(aiFail.status).toBe(502)
+      expect(tables.user_state.find(u => u.user_id === 'user_B')!.ai_credits).toBe(5)
+    } finally {
+      globalThis.fetch = origFetch2
+    }
+
+    // #6 PATCH /api/progress/foreign does not write job_progress_events when 0 rows updated
+    const patchForeign = await app.fetch(new Request('https://codecv.zalize.com/api/progress/nonexistent', {
+      method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwtB}` },
+      body: JSON.stringify({ status: 'Offer' }),
+    }), env)
+    expect(patchForeign.status).toBe(404)
+    expect(tables.job_progress_events).toHaveLength(0)
+
+    // #7 Unknown template thumb returns 404 without launching renderer
+    const badThumb = await app.fetch(new Request('https://codecv.zalize.com/api/thumb/evil_nonexistent_tpl'), env)
+    expect(badThumb.status).toBe(404)
+
+    // #7 Guest /api/measure strictly rate-limited to 3/min per IP
+    for (let i = 0; i < 3; i++) {
+      await app.fetch(new Request('https://codecv.zalize.com/api/measure', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '9.9.9.9' },
+        body: JSON.stringify({ md: '## A', templateId: '22' }),
+      }), env)
+    }
+    const m4 = await app.fetch(new Request('https://codecv.zalize.com/api/measure', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '9.9.9.9' },
+      body: JSON.stringify({ md: '## A', templateId: '22' }),
+    }), env)
+    expect(m4.status).toBe(429)
   })
 })

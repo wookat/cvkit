@@ -131,6 +131,12 @@ export default function mcpRoute() {
       selections: z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number() })),
     }, async ({ masterId, templateId, title, targetJd, targetPages, selections }) => {
       if (!await ownM(masterId)) return text(JSON.stringify({ error: 'not found' }))
+      const dedupMap = new Map<string, { itemId: string; variantId?: string | null; ord: number }>()
+      for (const it of selections) dedupMap.set(it.itemId, it)
+      const deduped = [...dedupMap.values()]
+      if (!await validateOwnedSelections(db, userId, deduped)) {
+        return text(JSON.stringify({ error: 'forbidden' }))
+      }
       const ent = await resolveEffectiveEntitlements(c.env, principal)
       const q = await enforceResumeQuota(c.env.DB, userId, ent.tier)
       if (!q.ok) {
@@ -141,10 +147,10 @@ export default function mcpRoute() {
         targetPages: targetPages ?? null, contentMd: '', createdAt: now(), updatedAt: now(),
       }
       await db.insert(s.resume).values(row)
-      for (const it of selections) {
+      for (const it of deduped) {
         await db.insert(s.resumeSelection).values({ resumeId: row.id, itemId: it.itemId, variantId: it.variantId ?? null, ord: it.ord, overridesJson: '{}' })
       }
-      const md = await composeFor(db, row.id, title ?? '')
+      const md = await composeFor(db, row.id, title ?? '', userId)
       await db.update(s.resume).set({ contentMd: md }).where(eq(s.resume.id, row.id))
       return text(JSON.stringify({ resumeId: row.id, targetPages: row.targetPages, md }))
     })
@@ -163,7 +169,7 @@ export default function mcpRoute() {
       async ({ resumeId }) => {
         const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return text(JSON.stringify({ error: 'not found' }))
-        return text(r.contentMd || await composeFor(db, resumeId, r.title))
+        return text(r.contentMd || await composeFor(db, resumeId, r.title, userId))
       })
 
     server.tool('resume_md_set', '整文改写简历 md', { resumeId: z.string(), md: z.string() },
@@ -183,7 +189,7 @@ export default function mcpRoute() {
       if (resumeId) {
         const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (r) {
-          if (!contentMd) contentMd = r.contentMd || await composeFor(db, resumeId, r.title)
+          if (!contentMd) contentMd = r.contentMd || await composeFor(db, resumeId, r.title, userId)
           if (tp === null) tp = r.targetPages ?? null
         }
       }
@@ -204,7 +210,7 @@ export default function mcpRoute() {
       const [r] = await db.select().from(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
       if (!r) return text(JSON.stringify({ error: 'not found' }))
       const ent = await resolveEffectiveEntitlements(c.env, principal)
-      const contentMd = r.contentMd || await composeFor(db, resumeId, r.title)
+      const contentMd = r.contentMd || await composeFor(db, resumeId, r.title, userId)
       const out = await renderKind(c, contentMd, r.templateId, 'pdf', !isPaidTier(ent.tier), r.targetPages ?? null)
       if (!out) return text(JSON.stringify({ error: 'render 失败', detail: (c as any).__render_err }))
       return {
@@ -221,18 +227,49 @@ export default function mcpRoute() {
   }
 }
 
-async function composeFor(db: any, resumeId: string, title: string): Promise<string> {
+async function validateOwnedSelections(
+  db: any,
+  userId: string,
+  list: Array<{ itemId: string; variantId?: string | null }>,
+): Promise<boolean> {
+  if (!list.length) return true
+  const ownedMasters = await db.select({ id: s.masterResume.id }).from(s.masterResume).where(eq(s.masterResume.userId, userId))
+  const masterSet = new Set(ownedMasters.map((m: any) => m.id))
+  const itemIds = [...new Set(list.map(x => x.itemId))]
+  const items = await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, itemIds))
+  const ownedItemSet = new Set(items.filter((it: any) => masterSet.has(it.masterId)).map((it: any) => it.id))
+  if (ownedItemSet.size !== itemIds.length) return false
+
+  const varIds = [...new Set(list.map(x => x.variantId).filter((v): v is string => Boolean(v)))]
+  if (varIds.length) {
+    const vars = await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, varIds))
+    const varToItem = new Map(vars.map((v: any) => [v.id, v.itemId]))
+    for (const entry of list) {
+      if (entry.variantId && varToItem.get(entry.variantId) !== entry.itemId) return false
+    }
+  }
+  return true
+}
+
+async function composeFor(db: any, resumeId: string, title: string, userId: string): Promise<string> {
   const sel = await db.select().from(s.resumeSelection).where(eq(s.resumeSelection.resumeId, resumeId)).orderBy(asc(s.resumeSelection.ord))
+  const ownedMasters = await db.select({ id: s.masterResume.id }).from(s.masterResume).where(eq(s.masterResume.userId, userId))
+  const masterSet = new Set(ownedMasters.map((m: any) => m.id))
   const iIds = sel.map((x: any) => x.itemId).filter(Boolean)
   const vIds = sel.map((x: any) => x.variantId).filter(Boolean)
-  const items = iIds.length ? await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, iIds)) : []
-  const vars = vIds.length ? await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, vIds)) : []
+  const rawItems = iIds.length ? await db.select().from(s.resumeItem).where(inArray(s.resumeItem.id, iIds)) : []
+  const items = rawItems.filter((it: any) => masterSet.has(it.masterId))
   const iMap = new Map(items.map((x: any) => [x.id, x]))
-  const vMap = new Map(vars.map((x: any) => [x.id, x]))
-  const out = sel.map((it: any) => {
-    const item = iMap.get(it.itemId)
-    return { section: item?.section ?? 'other', title: item?.title ?? '', contentMd: it.variantId ? vMap.get(it.variantId)?.contentMd ?? '' : '', ord: it.ord }
-  })
+  const rawVars = vIds.length ? await db.select().from(s.itemVariant).where(inArray(s.itemVariant.id, vIds)) : []
+  const vMap = new Map(rawVars.filter((v: any) => iMap.has(v.itemId)).map((x: any) => [x.id, x]))
+  const out = sel
+    .filter((it: any) => iMap.has(it.itemId))
+    .map((it: any) => {
+      const item = iMap.get(it.itemId)
+      const v = it.variantId ? vMap.get(it.variantId) : null
+      const contentMd = v && v.itemId === it.itemId ? v.contentMd : ''
+      return { section: item?.section ?? 'other', title: item?.title ?? '', contentMd, ord: it.ord }
+    })
   return composeResumeMd({ title, items: out })
 }
 

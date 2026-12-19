@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { createRepo } from '../../core/repo'
+import { hydrateSelections } from '../resume/editorSelection'
 import { DndContext, pointerWithin, PointerSensor, KeyboardSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -105,42 +106,28 @@ export default function MasterLibrary({
     let active = true
     repo.items(masterId).then(async list => {
       if (!active) return
-      setItems(list)
       const map: Record<string, any[]> = {}
       await Promise.all(list.map(async (it: any) => {
         map[it.id] = await repo.variants(it.id).catch(() => [])
       }))
-      if (active) setVariants(map)
+      if (!active) return
+      setItems(list)
+      setVariants(map)
     }).catch(() => {})
     return () => { active = false }
   }, [masterId, repo])
 
-  // 回显已有简历已保存的 selections
+  // 回显已有简历已保存的 selections（等待所有关联条目的 variants 加载完成后再锁定 hydratedKey）
   const initSig = JSON.stringify(initialSelections ?? [])
   useEffect(() => {
     if (!initialSelections?.length || !items.length) return
     const key = `${masterId}:${initSig}`
     if (hydratedKey === key) return
-    const restored: Sel[] = []
-    for (const ref of [...initialSelections].sort((a, b) => a.ord - b.ord)) {
-      const it = items.find(x => x.id === ref.itemId)
-      if (!it) continue
-      const vs = variants[it.id] ?? []
-      const v = vs.find((x: any) => x.id === ref.variantId) ?? vs[0]
-      restored.push({
-        itemId: it.id,
-        variantId: v?.id ?? ref.variantId ?? null,
-        ord: restored.length,
-        contentMd: v?.contentMd ?? '',
-        section: it.section,
-        title: it.title,
-      })
-    }
-    if (restored.length) {
-      setHydratedKey(key)
-      setSels(restored)
-      onSelect(restored, false)
-    }
+    const restored = hydrateSelections(initialSelections, items, variants)
+    if (!restored || !restored.length) return
+    setHydratedKey(key)
+    setSels(restored)
+    onSelect(restored, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, variants, initSig, masterId])
 

@@ -1,4 +1,4 @@
-import { matchImage } from '../../utils/index'
+import { escapeAttr, matchImage, sanitizeImageSrc } from '../../utils/index'
 
 export function parseImage(s: string) {
   let result = ''
@@ -13,7 +13,7 @@ export function parseImage(s: string) {
     const linkEnd = s.indexOf(')')
     const link = s.slice(0, linkEnd)
     s = s.slice(linkEnd + 1)
-    result += `<p><img alt=${alt} src=${link} /></p>`
+    result += `<p><img alt="${escapeAttr(alt)}" src="${sanitizeImageSrc(link)}" /></p>`
   }
   return result + s
 }

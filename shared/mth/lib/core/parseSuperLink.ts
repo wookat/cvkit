@@ -1,4 +1,4 @@
-import { matchSuperLink } from '../../utils/index'
+import { matchSuperLink, sanitizeLinkHref } from '../../utils/index'
 
 export function parseSuperLink(s: string) {
   let result = ''
@@ -13,7 +13,7 @@ export function parseSuperLink(s: string) {
     const linkEnd = s.indexOf(')')
     const link = s.slice(0, linkEnd)
     s = s.slice(linkEnd + 1)
-    result += `<a href=${link}>${alt}</a>`
+    result += `<a href="${sanitizeLinkHref(link)}">${alt}</a>`
   }
   return result + s
 }

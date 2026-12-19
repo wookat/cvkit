@@ -37,3 +37,16 @@ export async function consumeAiCredit(
   const row = await db.prepare('SELECT ai_credits FROM user_state WHERE user_id = ?').bind(userId).first<{ ai_credits?: number }>()
   return { ok: true, remaining: Number(row?.ai_credits ?? 0) }
 }
+
+export async function refundAiCredit(
+  db: D1Database,
+  userId: string,
+  tier: MembershipTier,
+): Promise<void> {
+  if (QUOTA_BY_TIER[tier].unlimitedAi) return
+  await db
+    .prepare('UPDATE user_state SET ai_credits = ai_credits + 1, updated_at = ? WHERE user_id = ?')
+    .bind(Date.now(), userId)
+    .run()
+    .catch(() => {})
+}

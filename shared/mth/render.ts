@@ -2,7 +2,7 @@ import { markdownToHTML } from './index'
 
 export function fontMark(html: string): string {
   return html.replace(
-    /!(bg|c)<a href=(#[0-9a-fA-F]{3,8})>([\s\S]*?)<\/a>/g,
+    /!(bg|c)<a href="?(#[0-9a-fA-F]{3,8})"?>([\s\S]*?)<\/a>/g,
     (_, kind, color, text) => kind === 'bg'
       ? `<span class="font-bg" style="background:${color}">${text}</span>`
       : `<span style="color:${color}">${text}</span>`

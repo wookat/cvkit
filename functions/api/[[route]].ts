@@ -15,13 +15,17 @@ import {
   type AuthEnv,
   type AuthPrincipal,
 } from '../_auth'
-import { QUOTA_BY_TIER, consumeAiCredit, enforceResumeQuota, isPaidTier } from '../_quota'
-import { callLlm, extractJsonObject, type LlmEnv } from '../_llm'
+import { QUOTA_BY_TIER, consumeAiCredit, enforceResumeQuota, isPaidTier, refundAiCredit } from '../_quota'
+import { callLlm, extractJsonObject, resolveLlmConfig, type LlmEnv } from '../_llm'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
+import { TPL_IDS } from '../_catalog'
 import exportRoute, { measureResume, renderResume } from './_export'
 import mcpRoute from './_mcp'
 import * as s from '../schema'
 import { composeResumeMd } from '../../shared/compose'
+import type { MembershipTier } from '../../shared/zalize-auth'
+
+const TPL_SET = new Set<string>(TPL_IDS)
 
 type Bindings = AuthEnv & LlmEnv & {
   RENDERER?: Fetcher
@@ -63,14 +67,16 @@ app.get('/health', async c => {
   return c.json({ ok, service: 'cvkit', ts: Date.now() }, ok ? 200 : 503)
 })
 
-// GET /thumb/:tpl — 模板缩略图 PNG（KV 缓存 7d）
+// GET /thumb/:tpl — 模板缩略图 PNG（白名单校验 + 归一化 KV 缓存 7d + 频控）
 app.get('/thumb/:tpl', async c => {
-  const tpl = c.req.param('tpl')
-  const key = 'thumb:cvkit:' + tpl
+  const normTpl = c.req.param('tpl').replace(/^cv-/, '')
+  if (!TPL_SET.has(normTpl)) return c.json({ error: 'template not found' }, 404)
+  const key = 'thumb:cvkit:' + normTpl
   const hit = await c.env.UPSTASH_KV.get(key, 'arrayBuffer')
   if (hit) return new Response(hit, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
-  const seed = await templateSeed(c.env, c.req.url, tpl)
-  const out = await renderResume(c, { md: seed.content || '## 模板预览', templateId: tpl, type: 'png', brand: false })
+  if (!await rateLimit(c, 'thumb', 10)) return rl429(c)
+  const seed = await templateSeed(c.env, c.req.url, normTpl)
+  const out = await renderResume(c, { md: seed.content || '## 模板预览', templateId: normTpl, type: 'png', brand: false })
   if (!out) return c.json({ error: 'render 失败', detail: (c as any).__render_err }, 502)
   safeWaitUntil(c, c.env.UPSTASH_KV.put(key, out.bytes, { expirationTtl: 7 * 24 * 3600 }))
   return new Response(out.bytes.buffer as ArrayBuffer, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
@@ -132,7 +138,14 @@ const MeasureBody = z.object({
   targetPages: z.number().int().min(1).max(10).nullable().optional(),
 })
 app.post('/measure', async c => {
-  if (!await rateLimit(c, 'measure', 15)) return rl429(c)
+  const principal = await resolvePrincipal(c.req.raw, c.env, { allowMcpToken: false })
+  if (principal) {
+    c.set('principal', principal)
+    c.set('userId', principal.userId)
+    if (!await rateLimit(c, 'measure:user', 15)) return rl429(c)
+  } else {
+    if (!await rateLimit(c, 'measure:guest', 3)) return rl429(c)
+  }
   const parsed = MeasureBody.safeParse(await c.req.json().catch(() => null))
   if (!parsed.success) return c.json({ error: '测量参数无效' }, 400)
   const b = parsed.data
@@ -179,6 +192,38 @@ async function ownVariant(c: any, vid: string) {
   const v = await db(c).select().from(s.itemVariant).where(eq(s.itemVariant.id, vid)).limit(1)
   return v.length > 0 && ownItem(c, v[0].itemId)
 }
+async function validateOwnedSelections(
+  d: ReturnType<typeof db>,
+  userId: string,
+  list: Array<{ itemId: string; variantId?: string | null }>,
+): Promise<boolean> {
+  if (!list.length) return true
+  const ownedMasters = await d.select({ id: s.masterResume.id }).from(s.masterResume).where(eq(s.masterResume.userId, userId))
+  const masterSet = new Set(ownedMasters.map(m => m.id))
+  const itemIds = [...new Set(list.map(x => x.itemId))]
+  const items = await d.select().from(s.resumeItem).where(inArray(s.resumeItem.id, itemIds))
+  const ownedItemSet = new Set(items.filter(it => masterSet.has(it.masterId)).map(it => it.id))
+  if (ownedItemSet.size !== itemIds.length) return false
+
+  const varIds = [...new Set(list.map(x => x.variantId).filter((v): v is string => Boolean(v)))]
+  if (varIds.length) {
+    const vars = await d.select().from(s.itemVariant).where(inArray(s.itemVariant.id, varIds))
+    const varToItem = new Map(vars.map(v => [v.id, v.itemId]))
+    for (const entry of list) {
+      if (entry.variantId && varToItem.get(entry.variantId) !== entry.itemId) return false
+    }
+  }
+  return true
+}
+
+async function execBatch(dbConn: D1Database, stmts: D1PreparedStatement[]) {
+  if (typeof (dbConn as any).batch === 'function') {
+    await dbConn.batch(stmts)
+  } else {
+    for (const st of stmts) await st.run()
+  }
+}
+
 const forbid = (c: any) => c.json({ error: 'not found' }, 404)
 
 async function calcStreak(dbConn: D1Database, userId: string): Promise<{ streak: number; checkedToday: boolean }> {
@@ -291,30 +336,47 @@ app.patch('/master/:id', async c => {
   return c.json({ ok: true })
 })
 
-// 公共 AI 额度与频控前置检查
-async function guardAi(c: any, bucket: string, limit: number): Promise<Response | null> {
-  if (!await rateLimit(c, bucket, limit)) return rl429(c)
+// 公共 AI 额度与频控前置检查（先校验 LLM 配置，再限流与扣减；失败路径由调用方回补额度）
+async function guardAi(
+  c: any,
+  bucket: string,
+  limit: number,
+): Promise<{ ok: true; tier: MembershipTier } | { ok: false; res: Response }> {
+  if (!resolveLlmConfig(c.env)) {
+    return {
+      ok: false,
+      res: c.json({ error: 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY', code: 'llm_not_configured' }, 503),
+    }
+  }
+  if (!await rateLimit(c, bucket, limit)) return { ok: false, res: rl429(c) }
   const p = c.get('principal')
   await ensureUserState(c.env.DB, p)
   const ent = await resolveEffectiveEntitlements(c.env, p)
   const credit = await consumeAiCredit(c.env.DB, p.userId, ent.tier)
   if (!credit.ok) {
-    return c.json({ error: '免费 AI 次数已用完，每日签到可领 +3 次或升级 Pro 无限使用', code: 'quota' }, 403)
+    return {
+      ok: false,
+      res: c.json({ error: '免费 AI 次数已用完，每日签到可领 +3 次或升级 Pro 无限使用', code: 'quota' }, 403),
+    }
   }
-  return null
+  return { ok: true, tier: ent.tier }
 }
 
-// POST /master/import — 边缘 unpdf/mammoth 解析 + LLM 结构化建库
+// POST /master/import — 边缘 unpdf/mammoth 解析 + LLM 结构化建库（先校验与解析文本，再扣 AI 额度）
 app.post('/master/import', async c => {
-  const blocked = await guardAi(c, 'import', 5)
-  if (blocked) return blocked
-  const { name, filename, data } = await c.req.json() as any
-  if (!data) return c.json({ error: 'no file' }, 400)
+  const { name, filename, data } = await c.req.json().catch(() => ({})) as any
+  if (!data || typeof data !== 'string') return c.json({ error: 'no file' }, 400)
+  if (data.length > 10_000_000) return c.json({ error: '文件过大，请控制在 6MB 以内' }, 413)
   const extName = (filename || '').toLowerCase().split('.').pop() || ''
   let text = ''
-  const bin = atob(data)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  let bytes: Uint8Array
+  try {
+    const bin = atob(data)
+    bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  } catch {
+    return c.json({ error: '文件内容解码失败（非法 base64）' }, 400)
+  }
   if (extName === 'pdf') {
     try {
       const pdfRes = await extractPdfText(bytes, { mergePages: true })
@@ -334,6 +396,9 @@ app.post('/master/import', async c => {
   }
   if (!text || text.length < 20) return c.json({ error: '提取不到有效简历文本' }, 422)
 
+  const g = await guardAi(c, 'import', 5)
+  if (!g.ok) return g.res
+
   const prompt = `把下面简历文本结构化成 JSON：{"items":[{"section":"education|internship|project|award|skill|selfeval|other","title":"条目标题","variants":[{"label":"默认","contentMd":"markdown 内容，列表用 -、加粗 **"}]}]}。section 只能取上述枚举值；同一条目如果明显可区分不同岗位侧重点可给两个版本。只返回 JSON。简历文本：\n` + text.slice(0, 12000)
   const llm = await callLlm(c.env, {
     messages: [{ role: 'user', content: prompt }],
@@ -342,10 +407,16 @@ app.post('/master/import', async c => {
     userId: c.get('userId'),
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  if (!llm.ok) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  }
   const parsed = extractJsonObject<{ items?: any[] }>(llm.text)
   const items = parsed?.items
-  if (!Array.isArray(items)) return c.json({ error: 'AI 未返回有效 JSON 结构' }, 502)
+  if (!Array.isArray(items)) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: 'AI 未返回有效 JSON 结构' }, 502)
+  }
 
   const mid = uid()
   const ts = now()
@@ -506,11 +577,22 @@ app.delete('/resumes/:id', async c => {
 app.put('/resumes/:id/selections', async c => {
   const rid = c.req.param('id')
   if (!await ownResume(c, rid)) return forbid(c)
-  const list = z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number(), overrides: z.record(z.any()).optional() })).parse(await c.req.json())
-  await db(c).delete(s.resumeSelection).where(eq(s.resumeSelection.resumeId, rid))
-  for (const it of list) {
-    await db(c).insert(s.resumeSelection).values({ resumeId: rid, itemId: it.itemId, variantId: it.variantId ?? null, ord: it.ord, overridesJson: JSON.stringify(it.overrides ?? {}) })
+  const rawList = z.array(z.object({ itemId: z.string(), variantId: z.string().nullable().optional(), ord: z.number(), overrides: z.record(z.any()).optional() })).parse(await c.req.json())
+  const dedupMap = new Map<string, (typeof rawList)[number]>()
+  for (const it of rawList) dedupMap.set(it.itemId, it)
+  const list = [...dedupMap.values()]
+  if (!await validateOwnedSelections(db(c), c.get('userId'), list)) {
+    return c.json({ error: 'forbidden' }, 403)
   }
+  const stmts = [
+    c.env.DB.prepare('DELETE FROM resume_selection WHERE resume_id = ?').bind(rid),
+    ...list.map(it =>
+      c.env.DB
+        .prepare('INSERT INTO resume_selection (resume_id, item_id, variant_id, ord, overrides_json) VALUES (?, ?, ?, ?, ?)')
+        .bind(rid, it.itemId, it.variantId ?? null, it.ord, JSON.stringify(it.overrides ?? {})),
+    ),
+  ]
+  await execBatch(c.env.DB, stmts)
   return c.json({ ok: true })
 })
 
@@ -518,10 +600,15 @@ app.put('/resumes/:id/extras', async c => {
   const rid = c.req.param('id')
   if (!await ownResume(c, rid)) return forbid(c)
   const map = z.record(z.string()).parse(await c.req.json())
-  await db(c).delete(s.resumeExtra).where(eq(s.resumeExtra.resumeId, rid))
-  for (const [k, v] of Object.entries(map)) {
-    await db(c).insert(s.resumeExtra).values({ resumeId: rid, fieldKey: k, valueMd: v })
-  }
+  const stmts = [
+    c.env.DB.prepare('DELETE FROM resume_extra WHERE resume_id = ?').bind(rid),
+    ...Object.entries(map).map(([k, v]) =>
+      c.env.DB
+        .prepare('INSERT INTO resume_extra (resume_id, field_key, value_md) VALUES (?, ?, ?)')
+        .bind(rid, k, v),
+    ),
+  ]
+  await execBatch(c.env.DB, stmts)
   return c.json({ ok: true })
 })
 
@@ -536,10 +623,10 @@ const CHAT_SYS = `你是 cvkit 简历建库访谈官。目标：通过对话收�
 4. 信息不足时只输出下一个问题，不要输出 DONE。`
 
 app.post('/master/chat', async c => {
-  const blocked = await guardAi(c, 'chat', 15)
-  if (blocked) return blocked
-  const { messages } = await c.req.json() as any
+  const { messages } = await c.req.json().catch(() => ({})) as any
   if (!Array.isArray(messages)) return c.json({ error: 'missing messages' }, 400)
+  const g = await guardAi(c, 'chat', 15)
+  if (!g.ok) return g.res
   const llm = await callLlm(c.env, {
     messages: [
       { role: 'system', content: CHAT_SYS },
@@ -550,7 +637,10 @@ app.post('/master/chat', async c => {
     userId: c.get('userId'),
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  if (!llm.ok) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  }
   let items: any[] | null = null
   if (llm.text.includes('DONE')) {
     const parsed = extractJsonObject<{ items?: any[] }>(llm.text)
@@ -561,13 +651,13 @@ app.post('/master/chat', async c => {
 })
 
 app.post('/jd/select', async c => {
-  const blocked = await guardAi(c, 'jdselect', 10)
-  if (blocked) return blocked
-  const { masterId, jd, targetPages } = await c.req.json() as any
+  const { masterId, jd, targetPages } = await c.req.json().catch(() => ({})) as any
   if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
   if (!await ownMaster(c, masterId)) return forbid(c)
   const items = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
   if (!items.length) return c.json({ error: '大简历为空，先建条目' }, 400)
+  const g = await guardAi(c, 'jdselect', 10)
+  if (!g.ok) return g.res
   const allVs = await db(c).select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id)))
   const vsByItem = new Map<string, any[]>()
   for (const v of allVs) { const a = vsByItem.get(v.itemId) ?? []; a.push(v); vsByItem.set(v.itemId, a) }
@@ -589,9 +679,15 @@ JD：${String(jd).slice(0, 2000)}
     userId: c.get('userId'),
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  if (!llm.ok) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  }
   const parsed = extractJsonObject<{ selections?: any[] }>(llm.text)
-  if (!parsed || !Array.isArray(parsed.selections)) return c.json({ error: 'AI JSON 解析失败' }, 502)
+  if (!parsed || !Array.isArray(parsed.selections)) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: 'AI JSON 解析失败' }, 502)
+  }
   const vIds = new Map(pool.flatMap(p => p.variants.map((v: any) => [v.variantId, p.itemId])))
   const selections = parsed.selections
     .filter((p: any) => vIds.get(p.variantId) === p.itemId)
@@ -675,14 +771,21 @@ JD：${jd.slice(0, 2000)}
 }
 
 app.post('/jd/generate', async c => {
-  const blocked = await guardAi(c, 'gen', 5)
-  if (blocked) return blocked
-  const { masterId, jd, templateId, title, targetPages } = await c.req.json() as any
+  const { masterId, jd, templateId, title, targetPages } = await c.req.json().catch(() => ({})) as any
   if (!masterId || !jd || !templateId) return c.json({ error: 'missing masterId/jd/templateId' }, 400)
+  if (!await ownMaster(c, masterId)) return forbid(c)
+  const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
+  const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
+  if (!q.ok) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
+  const checkItems = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).limit(1)
+  if (!checkItems.length) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
+  const g = await guardAi(c, 'gen', 5)
+  if (!g.ok) return g.res
   const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
   try {
     return c.json(await genResume(c, masterId, String(jd), String(templateId), title, tp), 201)
   } catch (e: any) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
     if (e?.quota) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
     if (e?.empty) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
     if (e?.forbid) return forbid(c)
@@ -691,26 +794,36 @@ app.post('/jd/generate', async c => {
 })
 
 app.post('/jd/batch', async c => {
-  const blocked = await guardAi(c, 'gen', 5)
-  if (blocked) return blocked
-  const { masterId, templateId, jds, targetPages } = await c.req.json() as any
+  const { masterId, templateId, jds, targetPages } = await c.req.json().catch(() => ({})) as any
   if (!masterId || !templateId || !Array.isArray(jds) || !jds.length) return c.json({ error: 'missing params' }, 400)
-  const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
+  if (!await ownMaster(c, masterId)) return forbid(c)
+  const ent = await resolveEffectiveEntitlements(c.env, c.get('principal'))
+  const q = await enforceResumeQuota(c.env.DB, c.get('userId'), ent.tier)
+  if (!q.ok) return c.json({ error: '云端简历份数已达上限，升级会员可建更多', code: 'quota' }, 403)
+  const checkItems = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).limit(1)
+  if (!checkItems.length) return c.json({ error: '大简历为空，先用 AI 建库或导入简历' }, 400)
   const list = jds.slice(0, 5).map(x => String(x).trim()).filter(Boolean)
+  if (!list.length) return c.json({ error: 'missing params' }, 400)
+  const g = await guardAi(c, 'gen', 5)
+  if (!g.ok) return g.res
+  const tp = typeof targetPages === 'number' && targetPages >= 1 && targetPages <= 10 ? Math.round(targetPages) : null
   const results: any[] = []
   for (const jd of list) {
     try { results.push({ jd: jd.slice(0, 40), ok: true, ...(await genResume(c, masterId, jd, templateId, undefined, tp)) }) }
     catch (e: any) { results.push({ jd: jd.slice(0, 40), ok: false, error: e?.quota ? '份数达上限' : String(e?.message || e).slice(0, 80) }) }
   }
+  if (results.length && results.every(r => !r.ok)) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+  }
   return c.json({ results })
 })
 
 app.post('/jd/gap', async c => {
-  const blocked = await guardAi(c, 'jdgap', 10)
-  if (blocked) return blocked
-  const { masterId, jd } = await c.req.json() as any
+  const { masterId, jd } = await c.req.json().catch(() => ({})) as any
   if (!masterId || !jd) return c.json({ error: 'missing masterId/jd' }, 400)
   if (!await ownMaster(c, masterId)) return forbid(c)
+  const g = await guardAi(c, 'jdgap', 10)
+  if (!g.ok) return g.res
   const items = await db(c).select().from(s.resumeItem).where(eq(s.resumeItem.masterId, masterId)).orderBy(asc(s.resumeItem.sort))
   const allVs = items.length ? await db(c).select().from(s.itemVariant).where(inArray(s.itemVariant.itemId, items.map(x => x.id))) : []
   const vsByItem = new Map<string, any[]>()
@@ -732,36 +845,41 @@ app.post('/jd/gap', async c => {
     userId: c.get('userId'),
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  if (!llm.ok) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  }
   return c.json({ report: llm.text })
 })
 
 app.post('/ai', async c => {
-  const { action, text, jd } = await c.req.json() as any
+  const { action, text, jd } = await c.req.json().catch(() => ({})) as any
+  const safeText = String(text ?? '').slice(0, 20_000)
+  const safeJd = String(jd ?? '').slice(0, 3_000)
   const prompts: Record<string, string> = {
-    perf: `润色下面这段简历内容，使其更专业、有结果导向（保留 markdown 格式，只返回润色后文本）：\n${text}`,
-    gen: `根据下面信息写一段简历 markdown（小节 ##、要点 -、加粗 **）：\n${text}${jd ? `\n目标岗位：${jd}` : ''}`,
-    proof: `校对下面简历文本的错别字与语病，返回修正后的文本（保留 markdown 格式）：\n${text}`,
+    perf: `润色下面这段简历内容，使其更专业、有结果导向（保留 markdown 格式，只返回润色后文本）：\n${safeText}`,
+    gen: `根据下面信息写一段简历 markdown（小节 ##、要点 -、加粗 **）：\n${safeText}${safeJd ? `\n目标岗位：${safeJd}` : ''}`,
+    proof: `校对下面简历文本的错别字与语病，返回修正后的文本（保留 markdown 格式）：\n${safeText}`,
     score: `你是简历评估专家。给下面这份简历打分并输出：
 总分：X/100
 分项：内容完整度 X/30、岗位匹配 X/25、表达质量 X/25、格式规范 X/20
 Top3 问题（各一行，指出具体位置）：
 简历文本：
-${text}`,
-    translate: `把下面简历内容翻译成${jd || '英文'}（保留 markdown 格式）：\n${text}`,
-    fill: `你是中文简历专家。检查下面这份简历缺了哪些中文简历常见必备小节（自我评价、荣誉奖项、技能特长、求职意向等），只为缺失的小节生成 markdown 内容（## 小节标题 + - 要点），已有的小节不要重复生成。如果都不缺，返回"无需补充"。简历文本：\n${text}`,
+${safeText}`,
+    translate: `把下面简历内容翻译成${safeJd || '英文'}（保留 markdown 格式）：\n${safeText}`,
+    fill: `你是中文简历专家。检查下面这份简历缺了哪些中文简历常见必备小节（自我评价、荣誉奖项、技能特长、求职意向等），只为缺失的小节生成 markdown 内容（## 小节标题 + - 要点），已有的小节不要重复生成。如果都不缺，返回"无需补充"。简历文本：\n${safeText}`,
     edit: `你是简历改写助手。按「修改指令」直接改写下面这份完整简历，返回改写后的完整 markdown（保留 ## 小节/- 列表/**加粗** 与 ::: 布局指令行原样不动）：
-修改指令：${jd || '整体优化'}
+修改指令：${safeJd || '整体优化'}
 简历文本：
-${text}`,
+${safeText}`,
     fix: `你是简历修改专家。下面「评分意见」和「简历文本」，请按意见逐项修复，返回修复后的完整简历 markdown（保留格式）：
-评分意见：${jd || '整体提升'}
-简历文本：\n${text}`,
+评分意见：${safeJd || '整体提升'}
+简历文本：\n${safeText}`,
   }
   const prompt = prompts[action]
   if (!prompt) return c.json({ error: 'unknown action' }, 400)
-  const blocked = await guardAi(c, 'ai', 20)
-  if (blocked) return blocked
+  const g = await guardAi(c, 'ai', 20)
+  if (!g.ok) return g.res
   const llm = await callLlm(c.env, {
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.3,
@@ -769,7 +887,10 @@ ${text}`,
     userId: c.get('userId'),
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!llm.ok) return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  if (!llm.ok) {
+    await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+    return c.json({ error: llm.error, code: llm.code }, llm.status as any)
+  }
   return c.json({ text: llm.text })
 })
 
@@ -823,7 +944,8 @@ app.patch('/progress/:id', async c => {
   const ts = now()
   fields.push('updated_at=?')
   vals.push(ts, pid, c.get('userId'))
-  await c.env.DB.prepare(`UPDATE job_progress SET ${fields.join(',')} WHERE id=? AND user_id=?`).bind(...vals).run()
+  const upd = await c.env.DB.prepare(`UPDATE job_progress SET ${fields.join(',')} WHERE id=? AND user_id=?`).bind(...vals).run()
+  if ((upd.meta?.changes ?? 0) === 0) return c.json({ error: 'not found' }, 404)
   if (b.status) {
     await c.env.DB.prepare('INSERT INTO job_progress_events (progress_id, status, time) VALUES (?,?,?)').bind(pid, b.status, ts).run()
   }

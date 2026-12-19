@@ -130,6 +130,57 @@ export function native(s: string) {
   return s.replace(/</g, '&lt;')
 }
 
+const MAX_DATA_IMG_CHARS = 512_000
+const RASTER_DATA_IMG_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i
+const SAFE_LINK_SCHEME_RE = /^(https?:|mailto:|tel:)/i
+const HAS_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
+
+export function escapeAttr(s: string): string {
+  return String(s ?? '')
+    .replace(/&(?!(?:lt|gt|amp|quot|#39);)/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function decodeHtmlEntitiesForSchemeCheck(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+      const cp = parseInt(hex, 16)
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+    })
+    .replace(/&#(\d+);?/g, (_, dec) => {
+      const cp = parseInt(dec, 10)
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''
+    })
+    .replace(/&colon;/gi, ':')
+    .replace(/&tab;/gi, '\t')
+    .replace(/&newline;/gi, '\n')
+}
+
+export function sanitizeLinkHref(raw: string): string {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed) return '#'
+  const compact = decodeHtmlEntitiesForSchemeCheck(trimmed).replace(/[\u0000-\u0020]+/g, '')
+  if (HAS_SCHEME_RE.test(compact) && !SAFE_LINK_SCHEME_RE.test(compact)) {
+    return '#'
+  }
+  return escapeAttr(trimmed)
+}
+
+export function sanitizeImageSrc(raw: string): string {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed || /\s/.test(trimmed)) return ''
+  if (RASTER_DATA_IMG_RE.test(trimmed)) {
+    return trimmed.length <= MAX_DATA_IMG_CHARS ? escapeAttr(trimmed) : ''
+  }
+  if (/^https?:\/\//i.test(trimmed) || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+    return escapeAttr(trimmed)
+  }
+  return ''
+}
+
 // ::: start [N] / :::start [N] —— flex 容器开，可选首列宽度百分比
 export function isMultColumnStart(s: string) {
   return /^:::+\s*start(\s+\d+)?$/.test(s.trim())

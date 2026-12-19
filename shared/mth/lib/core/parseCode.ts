@@ -38,7 +38,7 @@ export function parseCode(
   options: ITransformOptions
 ) {
   let result = ''
-  const language = templates[i].slice(3).trim().toLowerCase()
+  const language = templates[i].slice(3).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '')
   ++i
   while (i < templateLength && !templates[i].startsWith('```')) {
     result += templates[i] + '\n'

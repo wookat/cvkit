@@ -120,14 +120,19 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     expect(cloud._state.progress[0].resumeId).toBe(cloudR.id)
   })
 
-  it('retains unsynced local resumes intact when Free 3-resume quota is reached and hybrid repo keeps them readable', async () => {
+  it('retains local master and progress links when Free 3-resume quota is reached, and retries without duplicating master', async () => {
     const store = createLocalStore(makeMemoryStorage())
+    const m = store.masters()[0]
+    const it1 = store.createItem(m.id, { section: 'project', title: 'P1' })
+    const v1 = store.createVariant(it1.id, { label: '默认', contentMd: '- 量化成果' })
     const ids: string[] = []
     for (let i = 0; i < 5; i++) {
-      const r = store.createResume({ templateId: '22', title: `本地简历 ${i}` })
+      const r = store.createResume({ masterId: m.id, templateId: '22', title: `本地简历 ${i}` })
       store.updateResume(r.id, { contentMd: `## 草稿 ${i}` })
+      store.saveSelections(r.id, [{ itemId: it1.id, variantId: v1.id, ord: 0 }])
       ids.push(r.id)
     }
+    store.addProgress({ name: '阿里', post: '前端', resumeId: ids[3] })
 
     const cloud = makeFakeCloudApi({ resumeQuota: 3 })
     const res = await syncAllLocalToCloud(cloud, store)
@@ -136,29 +141,76 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     expect(res.skippedResumes).toBe(2)
     expect(res.quotaReached).toBe(true)
     expect(store.resumes()).toHaveLength(2)
-    expect(store.hasSyncableData()).toBe(true)
+    // Critical #2: local master, items, variants, and progress linked to unsynced local resume MUST remain intact
+    expect(store.items(m.id)).toHaveLength(1)
+    expect(store.variants(it1.id)).toHaveLength(1)
+    expect(store.progressList()).toHaveLength(1)
+    expect(store.progressList()[0].resumeId).toBe(ids[3])
 
-    // Hybrid repo when authenticated lists 3 cloud + 2 remaining local, and reads local_* without 404
+    // Hybrid repo keeps leftover local resumes readable without 404
     const repo = createRepo(true, cloud as any, store)
     const combined = await repo.resumes()
     expect(combined).toHaveLength(5)
-    expect(combined.filter(x => x.storage === 'cloud')).toHaveLength(3)
     expect(combined.filter(x => x.storage === 'local')).toHaveLength(2)
+    const loaded = await repo.resume(ids[3])
+    expect(loaded.contentMd).toBe('## 草稿 3')
 
-    const leftoverLocal = combined.find(x => x.storage === 'local')!
-    const loaded = await repo.resume(leftoverLocal.id)
-    expect(loaded.contentMd).toContain('## 草稿')
+    // After quota increases (e.g. upgraded to Pro), retrying reuses existing cloud master (no duplicate!) and links progress
+    const upgradedCloud = makeFakeCloudApi({ resumeQuota: 20 })
+    upgradedCloud._state.masters.push(...cloud._state.masters)
+    upgradedCloud._state.items.push(...cloud._state.items)
+    upgradedCloud._state.variants.push(...cloud._state.variants)
+    const res2 = await syncAllLocalToCloud(upgradedCloud, store)
+    expect(res2.syncedResumes).toBe(2)
+    expect(upgradedCloud._state.masters).toHaveLength(1)
+    expect(upgradedCloud._state.progress).toHaveLength(1)
+    expect(upgradedCloud._state.progress[0].resumeId).toBe(res2.idMap[ids[3]])
+    expect(store.hasSyncableData()).toBe(false)
   })
 
-  it('syncs a single targeted local resume via syncSingleResumeToCloud', async () => {
+  it('syncs single resumes idempotently without duplicating shared master and remaps local progress', async () => {
+    const store = createLocalStore(makeMemoryStorage())
+    const m = store.masters()[0]
+    const it1 = store.createItem(m.id, { section: 'project', title: 'P1' })
+    const v1 = store.createVariant(it1.id, { label: '默认', contentMd: '- X' })
+    const r1 = store.createResume({ masterId: m.id, templateId: '22', title: 'R1' })
+    const r2 = store.createResume({ masterId: m.id, templateId: '26', title: 'R2' })
+    store.updateResume(r1.id, { contentMd: '## R1' })
+    store.saveSelections(r1.id, [{ itemId: it1.id, variantId: v1.id, ord: 0 }])
+    store.saveSelections(r2.id, [{ itemId: it1.id, variantId: v1.id, ord: 0 }])
+    store.addProgress({ name: '美团', post: '后端', resumeId: r1.id })
+
+    const cloud = makeFakeCloudApi()
+    const out1 = await syncSingleResumeToCloud(r1.id, cloud, store)
+    expect(out1.cloudResumeId).toContain('r_cloud_')
+    expect(store.progressList()[0].resumeId).toBe(out1.cloudResumeId)
+    expect(store.items(m.id)).toHaveLength(1) // r2 still references m
+
+    const out2 = await syncSingleResumeToCloud(r2.id, cloud, store)
+    expect(out2.cloudResumeId).toContain('r_cloud_')
+    expect(cloud._state.masters).toHaveLength(1) // master reused, NOT duplicated!
+    expect(store.items(m.id)).toHaveLength(0) // cleaned up once last local resume synced
+  })
+
+  it('persists incremental sync on mid-flight error and retains failed favorites', async () => {
     const store = createLocalStore(makeMemoryStorage())
     const r1 = store.createResume({ templateId: '22', title: 'R1' })
     const r2 = store.createResume({ templateId: '26', title: 'R2' })
-    store.updateResume(r1.id, { contentMd: '## R1' })
+    store.setFavorite('22', true)
 
+    let calls = 0
     const cloud = makeFakeCloudApi()
-    const { cloudResumeId } = await syncSingleResumeToCloud(r1.id, cloud, store)
-    expect(cloudResumeId).toContain('r_cloud_')
+    const origCreate = cloud.createResume.bind(cloud)
+    cloud.createResume = async (b: any) => {
+      calls++
+      if (calls === 2) throw new Error('transient 500')
+      return origCreate(b)
+    }
+    cloud.setFavorite = async () => { throw new Error('fav fail') }
+
+    await expect(syncAllLocalToCloud(cloud, store)).rejects.toThrow('transient 500')
+    // R1 was already synced and removed so retry won't duplicate it; R2 and favorite remain
     expect(store.resumes().map(x => x.id)).toEqual([r2.id])
+    expect(store.favorites()).toEqual(['22'])
   })
 })

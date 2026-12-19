@@ -13,6 +13,7 @@ export interface LocalMaster {
   createdAt: number
   updatedAt: number
   storage: 'local'
+  syncedCloudId?: string
 }
 
 export interface LocalItem {
@@ -24,6 +25,7 @@ export interface LocalItem {
   metaJson: string
   createdAt: number
   updatedAt: number
+  syncedCloudId?: string
 }
 
 export interface LocalVariant {
@@ -32,6 +34,7 @@ export interface LocalVariant {
   label: string
   contentMd: string
   createdAt: number
+  syncedCloudId?: string
 }
 
 export interface LocalSelection {
@@ -199,16 +202,54 @@ export function createLocalStore(backing?: StorageLike) {
       storage.removeItem(KEY)
     },
 
+    markSyncedCloudIds(idMap: Record<string, string>): void {
+      const data = read()
+      let changed = false
+      for (const m of data.masters) {
+        if (idMap[m.id] && m.syncedCloudId !== idMap[m.id]) {
+          m.syncedCloudId = idMap[m.id]
+          changed = true
+        }
+      }
+      for (const it of data.items) {
+        if (idMap[it.id] && it.syncedCloudId !== idMap[it.id]) {
+          it.syncedCloudId = idMap[it.id]
+          changed = true
+        }
+      }
+      for (const v of data.variants) {
+        if (idMap[v.id] && v.syncedCloudId !== idMap[v.id]) {
+          v.syncedCloudId = idMap[v.id]
+          changed = true
+        }
+      }
+      if (changed) write(data)
+    },
+
+    remapProgressResume(oldResumeId: string, newResumeId: string): void {
+      const data = read()
+      let changed = false
+      for (const p of data.progress) {
+        if (p.resumeId === oldResumeId) {
+          p.resumeId = newResumeId
+          changed = true
+        }
+      }
+      if (changed) write(data)
+    },
+
     removeSynced(ids: {
       masterIds?: string[]
       resumeIds?: string[]
       progressIds?: string[]
+      favoriteIds?: string[]
       clearFavorites?: boolean
     }): void {
       const data = read()
       const mSet = new Set(ids.masterIds ?? [])
       const rSet = new Set(ids.resumeIds ?? [])
       const pSet = new Set(ids.progressIds ?? [])
+      const fSet = new Set(ids.favoriteIds ?? [])
 
       if (mSet.size) {
         data.masters = data.masters.filter(m => !mSet.has(m.id))
@@ -221,6 +262,9 @@ export function createLocalStore(backing?: StorageLike) {
       }
       if (pSet.size) {
         data.progress = data.progress.filter(p => !pSet.has(p.id))
+      }
+      if (fSet.size) {
+        data.favorites = data.favorites.filter(f => !fSet.has(f))
       }
       if (ids.clearFavorites) {
         data.favorites = []

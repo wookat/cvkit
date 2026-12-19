@@ -1,7 +1,8 @@
 // Z Account React 认证上下文：启动静默检测 Cookie SSO（不阻塞首屏、不强跳）
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { RedeemCodeResponse } from '../../../shared/zalize-auth'
 import { api } from './api/client'
+import { shouldDowngradeToGuest, type AuthStatus } from './authState'
 import { zalizeAuth } from './zalize'
 
 export interface MeInfo {
@@ -35,25 +36,33 @@ export interface AuthContextValue {
 const AuthCtx = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<'loading' | 'guest' | 'authenticated'>('loading')
+  const [status, setStatus] = useState<AuthStatus>('loading')
+  const statusRef = useRef<AuthStatus>('loading')
   const [me, setMe] = useState<MeInfo | null>(null)
+
+  const setAuthStatus = useCallback((next: AuthStatus) => {
+    statusRef.current = next
+    setStatus(next)
+  }, [])
 
   const refreshMe = useCallback(async (opts?: { forceToken?: boolean }) => {
     try {
       const tok = await zalizeAuth.getToken({ forceRefresh: opts?.forceToken })
       if (!tok) {
         setMe(null)
-        setStatus('guest')
+        setAuthStatus('guest')
         return
       }
       const info = (await api.me(Boolean(opts?.forceToken))) as MeInfo
       setMe(info)
-      setStatus('authenticated')
-    } catch {
-      setMe(null)
-      setStatus('guest')
+      setAuthStatus('authenticated')
+    } catch (err: any) {
+      if (shouldDowngradeToGuest(statusRef.current, err?.status)) {
+        setMe(null)
+        setAuthStatus('guest')
+      }
     }
-  }, [])
+  }, [setAuthStatus])
 
   useEffect(() => {
     let active = true
@@ -87,8 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await zalizeAuth.signOut()
     setMe(null)
-    setStatus('guest')
-  }, [])
+    setAuthStatus('guest')
+  }, [setAuthStatus])
 
   const redeemCode = useCallback(async (code: string) => {
     const res = await zalizeAuth.redeemCode(code)

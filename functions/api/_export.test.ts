@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Hono } from 'hono'
+import { parseHTML } from 'linkedom/worker'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl } from '../_paper'
 import exportRoute from './_export'
 import { toBase64Url } from '../../shared/zalize-auth/pkce'
@@ -61,12 +62,39 @@ describe('functions/api/_export security & server-side rendering', () => {
     expect(evil.fontFamily).toBeUndefined()
   })
 
-  it('escapes raw HTML/script tags in markdown during server-side paper render', () => {
-    const html = renderPaper('<script>alert(1)</script>\n## 教育背景\n- 清华大学', {})
+  it('escapes raw HTML/script tags and blocks attribute injection, javascript: links, and SVG/style data-URI bypasses in markdown', () => {
+    const md = [
+      '<script>alert(1)</script>',
+      '![x onerror=alert(1)](x)',
+      '![q" onerror="alert(2)](https://example.com/a.png)',
+      '[click](javascript:alert(1))',
+      '[click2](&#106;avascript:alert(1))',
+      '![svg](data:image/svg+xml;base64,PHN2Zz4=)',
+      '![wm](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7 style=position:fixed;z-index:10000)',
+      '!bg[React](#2f6bfe) !c[TS](#111111)',
+      '## 教育背景',
+      '- [GitHub](https://github.com/wookat)',
+    ].join('\n')
+    const html = renderPaper(md, {})
     expect(html).not.toContain('<script>')
     expect(html).toContain('&lt;script&gt;')
+    expect(html).not.toContain('data:image/svg+xml')
+    expect(html).not.toContain('z-index:10000')
+    expect(html).toContain('href="https://github.com/wookat"')
+    expect(html).toContain('class="font-bg"')
     expect(html).toContain('class="markdown-transform-html jufe"')
     expect(html).toContain('class="resume-module"')
+
+    // Parse rendered HTML DOM and verify zero injected event handlers / javascript: hrefs
+    const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`)
+    for (const el of Array.from(document.querySelectorAll('*'))) {
+      expect(el.hasAttribute('onerror')).toBe(false)
+      expect(el.hasAttribute('onclick')).toBe(false)
+      const href = el.getAttribute('href') || ''
+      expect(href.trim().toLowerCase().startsWith('javascript:')).toBe(false)
+      const style = el.getAttribute('style') || ''
+      expect(style).not.toContain('z-index:10000')
+    }
   })
 
   it('allows rate-limited guest exports with forced watermark, and watermark-free Pro exports', async () => {

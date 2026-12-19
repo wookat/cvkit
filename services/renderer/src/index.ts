@@ -40,9 +40,14 @@ function inferAllowedOrigin(body: RenderBody): string | null {
   }
 }
 
+const SAFE_DATA_ASSET_RE = /^data:(image\/(jpeg|jpg|png|webp|gif)|font\/(woff2|woff|ttf|otf));base64,/i
+
 function isAllowedAssetUrl(reqUrl: string, allowedOrigin: string | null): boolean {
-  if (reqUrl.startsWith('data:') || reqUrl.startsWith('about:') || reqUrl.startsWith('blob:')) {
+  if (reqUrl.startsWith('about:')) {
     return true
+  }
+  if (reqUrl.startsWith('data:')) {
+    return SAFE_DATA_ASSET_RE.test(reqUrl)
   }
   if (!allowedOrigin) return false
   try {
