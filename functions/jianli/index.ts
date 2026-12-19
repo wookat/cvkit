@@ -4,7 +4,7 @@ import { page, esc, breadcrumbLd, faqLd, faqHtml, tplCard } from '../_seo/render
 
 const FAQS = [
   { q: '职业简历模板和普通简历模板有什么区别？', a: '职业模板的示例稿、技能栏目与版式都是按该岗位的招聘习惯准备的：前端突出项目与技术栈，护士突出执业资格与科室经历。直接替换内容即可，比从空白开始快得多。' },
-  { q: 'cvkit 的简历模板免费吗？', a: '114 套模板全部免费在线编辑并导出 PDF / Word / PNG / Markdown；AI 改稿、按 JD 自动生成等为会员功能。' },
+  { q: 'cvkit 的简历模板免费吗？', a: '114 套模板全部免登录免费在线编辑并导出 PDF / PNG / Markdown；登录 Zalize 账号即可解锁云同步与 AI 改稿，会员享无限 AI 与无水印导出。' },
   { q: '找不到我的职业怎么办？', a: '职业页会持续增加。你可以先从相近职业页或模板列表挑选版式，内容按「怎么写」指南中的结构填写即可。' },
 ]
 
@@ -12,7 +12,7 @@ export const onRequestGet: PagesFunction = async (context) => {
   const origin = new URL(context.request.url).origin
   const crumbs = [{ name: '首页', url: '/' }, { name: '职业简历', url: '/jianli' }]
   const body = `<section class="hero"><h1>按职业找简历：模板 · 怎么写 · 范文</h1>
-<p class="lead">每个职业提供三样东西：可直接套用的真实模板、按招聘习惯写的「简历怎么写」指南、以及一份完整的示例范文。全部免费在线编辑，支持 PDF / Word 导出。</p>
+<p class="lead">每个职业提供三样东西：可直接套用的真实模板、按招聘习惯写的「简历怎么写」指南、以及一份完整的示例范文。全部免登录免费在线编辑，支持 PDF / PNG / Markdown 导出。</p>
 <div class="chips">${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}">${esc(o.name)}简历</a>`).join('')}</div></section>
 ${CATEGORIES.map(c => `<section class="card"><h2>${esc(c.name)}</h2>${c.items.map(o => `<div style="padding:10px 0;border-top:1px solid #eef0f4">
 <h3><a href="/jianli/${o.slug}">${esc(o.name)}简历模板</a></h3><p style="color:#4b5563;margin:4px 0 8px">${esc(o.intro)}</p>
@@ -26,5 +26,5 @@ ${faqHtml(FAQS)}`
   ]
   return page({ origin, path: '/jianli', crumbs, body, ld, ogImage: `${origin}/api/thumb/${OCCUPATIONS[0].templates[0]}`,
     title: '按职业找简历模板与写法：前端/Java/数据分析/运营/护士 | cvkit',
-    desc: `cvkit 职业简历导航：${OCCUPATIONS.map(o => o.name).join('、')}等职业的免费简历模板、简历怎么写指南与完整范文，在线编辑一键导出 PDF/Word。` })
+    desc: `cvkit 职业简历导航：${OCCUPATIONS.map(o => o.name).join('、')}等职业的免费简历模板、简历怎么写指南与完整范文，免登录在线编辑一键导出 PDF / PNG / Markdown。` })
 }

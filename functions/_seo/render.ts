@@ -48,7 +48,7 @@ const footer = () => `<footer class="foot"><div class="wrap">
 <div><h3>简历怎么写</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}/zenmexie">${esc(o.name)}简历怎么写</a>`).join('')}</div>
 <div><h3>简历范文</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}/fanwen">${esc(o.name)}简历范文</a>`).join('')}</div>
 <div><h3>cvkit</h3><a href="/">免费在线简历编辑器</a><a href="/jianli">职业简历导航</a><a href="/gallery">简历广场</a><a href="/t/10front_end">全部简历模板</a></div></div>
-<p class="copy">cvkit · zalize.com · 114 套免费简历模板，Markdown 编辑，PDF/Word 导出</p></div></footer>`
+<p class="copy">cvkit · codecv.zalize.com · 114 套免费简历模板，免登录在线 Markdown 编辑，PDF / PNG / Markdown 导出</p></div></footer>`
 
 const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#f5f6f8;color:#1b1f24;font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
 a{color:#1d4fd7}.wrap{max-width:1000px;margin:0 auto;padding:0 16px}

@@ -7,7 +7,7 @@ export const onRequestGet: PagesFunction = async (context) => {
   const origin = new URL(context.request.url).origin
   const posts = await env.DB.prepare('SELECT _id FROM posts WHERE deleted=0 LIMIT 500').all<any>()
   const shared = await env.DB.prepare("SELECT resume_id FROM resume_extra WHERE field_key='share_on' AND value_md='1' LIMIT 200").all<any>()
-  const urls = ['', '/?login', '/gallery', '/jianli',
+  const urls = ['', '/gallery', '/jianli',
     ...OCCUPATIONS.flatMap(o => [`/jianli/${o.slug}`, `/jianli/${o.slug}/zenmexie`, `/jianli/${o.slug}/fanwen`]),
     ...(shared.results ?? []).map((r: any) => `/r/${r.resume_id}`),
     ...TPL_IDS.map(id => `/t/${id}`),
