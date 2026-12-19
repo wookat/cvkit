@@ -46,12 +46,13 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isDisabled = Boolean(disabled || loading)
+  const displayCls = /\bhidden\b/.test(className) ? '' : 'inline-flex'
   return (
     <button
       type={type}
       disabled={isDisabled}
       aria-busy={loading ? 'true' : undefined}
-      className={`inline-flex items-center justify-center font-medium border whitespace-nowrap select-none cursor-pointer transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${className}`}
+      className={`${displayCls} items-center justify-center font-medium border whitespace-nowrap select-none cursor-pointer transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${className}`}
       {...rest}
     >
       {loading ? (
@@ -101,12 +102,13 @@ export function IconButton({
   className = '',
   ...rest
 }: IconButtonProps) {
+  const displayCls = /\bhidden\b/.test(className) ? '' : 'inline-flex'
   return (
     <button
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex items-center justify-center border shrink-0 cursor-pointer transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${ICON_BTN_SIZE[size]} ${className}`}
+      className={`${displayCls} items-center justify-center border shrink-0 cursor-pointer transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${ICON_BTN_SIZE[size]} ${className}`}
       {...rest}
     >
       <Icon name={icon} size={iconSize ?? (size === 'sm' ? 15 : size === 'lg' ? 19 : 16)} />

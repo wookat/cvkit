@@ -19,9 +19,10 @@ const TONE_CLS: Record<BadgeTone, string> = {
 
 export function Badge({ tone = 'neutral', size = 'sm', className = '', children, ...rest }: BadgeProps) {
   const pad = size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+  const displayCls = /\bhidden\b/.test(className) ? '' : 'inline-flex'
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full font-medium border leading-tight whitespace-nowrap ${TONE_CLS[tone]} ${pad} ${className}`}
+      className={`${displayCls} items-center gap-1 rounded-full font-medium border leading-tight whitespace-nowrap ${TONE_CLS[tone]} ${pad} ${className}`}
       {...rest}
     >
       {children}

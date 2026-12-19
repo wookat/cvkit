@@ -1,5 +1,6 @@
 // Drawer 侧滑抽屉原语：支持左/右侧滑出、焦点陷阱、Escape 与关闭回焦
 import { useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { IconButton } from './Button'
 import { useDialogFocus } from './focusTrap'
 
@@ -34,13 +35,13 @@ export function Drawer({
 
   if (!open) return null
 
-  return (
+  const node = (
     <div
       className={`fixed inset-0 z-[var(--z-drawer)] flex ${side === 'right' ? 'justify-end' : 'justify-start'}`}
-      style={{ animation: 'atelierFadeIn var(--dur-fast) ease' }}
     >
       <div
         aria-hidden="true"
+        style={{ animation: 'atelierFadeIn var(--dur-fast) ease' }}
         className="fixed inset-0 bg-[var(--surface-scrim)] backdrop-blur-[3px]"
         onClick={onClose}
       />
@@ -52,6 +53,7 @@ export function Drawer({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         style={{
+          backgroundColor: 'var(--surface-card)',
           animation: `${side === 'right' ? 'atelierSlideRight' : 'atelierSlideLeft'} var(--dur-base) var(--ease-out)`,
         }}
         className={`relative z-10 h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-default)] shadow-[var(--shadow-lg)] ${
@@ -83,4 +85,6 @@ export function Drawer({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(node, document.body) : node
 }

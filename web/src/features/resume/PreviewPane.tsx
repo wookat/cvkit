@@ -96,9 +96,10 @@ const PreviewPane = forwardRef<
     const el = paperRef.current
     const tp = targetPagesRef.current ?? null
     const zoom = zoomRef.current > 0 ? zoomRef.current : 1
-    const h = el
+    const rawH = el
       ? Math.ceil(Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height / zoom))
-      : A4_HEIGHT_PX
+      : 0
+    const h = rawH > 0 ? rawH : A4_HEIGHT_PX
     const pageCount = Math.max(1, Math.ceil((h - 4) / A4_HEIGHT_PX))
     const overflowPx = tp ? h - tp * A4_HEIGHT_PX : 0
     const sectionHeights: SectionHeight[] = el

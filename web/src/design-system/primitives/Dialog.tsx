@@ -1,5 +1,6 @@
 // Dialog 居中弹窗原语：深暖幕布、aria-labelledby、Escape、键盘焦点陷阱与关闭回焦
 import { useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { IconButton } from './Button'
 import { useDialogFocus } from './focusTrap'
 
@@ -46,14 +47,12 @@ export function Dialog({
 
   if (!open) return null
 
-  return (
-    <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-3 sm:p-4"
-      style={{ animation: 'atelierFadeIn var(--dur-fast) ease' }}
-    >
+  const node = (
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-3 sm:p-4">
       {/* 深暖遮罩背景 */}
       <div
         aria-hidden="true"
+        style={{ animation: 'atelierFadeIn var(--dur-fast) ease' }}
         className="fixed inset-0 bg-[var(--surface-scrim)] backdrop-blur-[4px]"
         onClick={onClose}
       />
@@ -64,7 +63,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        style={{ animation: 'atelierPopIn var(--dur-base) var(--ease-out)' }}
+        style={{ backgroundColor: 'var(--surface-card)', animation: 'atelierPopIn var(--dur-base) var(--ease-out)' }}
         className={`relative z-10 flex flex-col max-h-[92vh] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] ${SIZE_CLS[size]}`}
       >
         {hideHeader ? (
@@ -98,4 +97,6 @@ export function Dialog({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(node, document.body) : node
 }

@@ -1,5 +1,6 @@
-// Popover & DropdownMenu 原语：点击触发、外部点击与 Escape 关闭（感知弹窗栈）、移动端安全居中定位
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+// Popover & DropdownMenu 原语：Portal 至 document.body 彻底消除卡片层叠上下文遮挡 + 自动视口边界防裁切 + Escape 感知弹窗栈
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { hasActiveDialog } from './focusTrap'
 import { Icon, type IconName } from './Icon'
 
@@ -36,13 +37,70 @@ export function Popover({
   )
 
   const wrapRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [posStyle, setPosStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+
+  const updatePosition = useCallback(() => {
+    const triggerEl = wrapRef.current
+    const panelEl = panelRef.current
+    if (!triggerEl || !panelEl || typeof window === 'undefined') return
+
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const pad = 12
+
+    if (mobileSheet && vw < 640) {
+      setPosStyle({
+        position: 'fixed',
+        top: 58,
+        left: pad,
+        right: pad,
+        maxHeight: vh - 76,
+        overflowY: 'auto',
+      })
+      return
+    }
+
+    const tr = triggerEl.getBoundingClientRect()
+    const pw = panelEl.offsetWidth || 200
+    const ph = panelEl.offsetHeight || 160
+
+    let left = align === 'right' ? tr.right - pw : tr.left
+    left = Math.max(pad, Math.min(left, vw - pw - pad))
+
+    const spaceBelow = vh - tr.bottom - pad
+    const spaceAbove = tr.top - pad
+    let top = tr.bottom + 6
+    if (spaceBelow < ph && spaceAbove > spaceBelow) {
+      top = Math.max(pad, tr.top - ph - 6)
+    }
+
+    setPosStyle({
+      position: 'fixed',
+      top,
+      left,
+      maxHeight: Math.max(160, vh - pad * 2),
+      overflowY: 'auto',
+    })
+  }, [align, mobileSheet])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [open, updatePosition])
 
   useEffect(() => {
     if (!open) return
     const onPointer = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
+      const target = e.target as Node
+      if (wrapRef.current?.contains(target) || panelRef.current?.contains(target)) return
+      setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !hasActiveDialog()) {
@@ -60,23 +118,20 @@ export function Popover({
     }
   }, [open, setOpen])
 
-  const posCls = mobileSheet
-    ? `fixed inset-x-3 top-[58px] max-h-[calc(100vh-76px)] overflow-y-auto sm:absolute sm:inset-x-auto sm:top-full sm:mt-1.5 sm:max-h-[calc(100vh-80px)] ${
-        align === 'right' ? 'sm:right-0' : 'sm:left-0'
-      }`
-    : `absolute top-full mt-1.5 ${align === 'right' ? 'right-0' : 'left-0'}`
+  const panelNode = open ? (
+    <div
+      ref={panelRef}
+      style={{ ...posStyle, animation: 'atelierPopIn var(--dur-fast) var(--ease-out)' }}
+      className={`fixed z-[var(--z-popover)] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] ${panelClassName}`}
+    >
+      {children(() => setOpen(false))}
+    </div>
+  ) : null
 
   return (
     <div ref={wrapRef} className="relative inline-flex">
       {trigger({ open, toggle: () => setOpen(!open) })}
-      {open && (
-        <div
-          style={{ animation: 'atelierPopIn var(--dur-fast) var(--ease-out)' }}
-          className={`${posCls} z-[var(--z-popover)] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] ${panelClassName}`}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {panelNode && typeof document !== 'undefined' ? createPortal(panelNode, document.body) : panelNode}
     </div>
   )
 }
