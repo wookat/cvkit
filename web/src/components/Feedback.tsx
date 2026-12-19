@@ -1,8 +1,13 @@
-// 轻量零依赖全局反馈原语：Toast 队列 + 非阻塞 Confirm / Prompt 弹窗（取代原生 alert/confirm/prompt）
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+// 轻量零依赖全局反馈原语：Warm Paper Atelier Toast 队列 + 基于 Dialog 原语的 Confirm / Prompt 弹窗
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { Button, Dialog, Icon, Input } from '../design-system'
 
 type ToastKind = 'info' | 'success' | 'error'
-interface ToastItem { id: number; kind: ToastKind; text: string }
+interface ToastItem {
+  id: number
+  kind: ToastKind
+  text: string
+}
 
 interface ConfirmReq {
   kind: 'confirm'
@@ -39,7 +44,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     setToasts(prev => [...prev.slice(-3), { id, kind, text }])
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id))
-    }, 3200)
+    }, 3400)
   }, [])
 
   const confirm = useCallback((message: string, opts?: { title?: string; danger?: boolean }) => {
@@ -76,86 +81,88 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  useEffect(() => {
-    if (!dialog) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        closeDialog()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [dialog, closeDialog])
+  const submitDialog = useCallback(() => {
+    setDialog(prev => {
+      if (!prev) return null
+      if (prev.kind === 'confirm') prev.resolve(true)
+      else prev.resolve(inputVal)
+      return null
+    })
+  }, [inputVal])
 
   return (
     <FeedbackCtx.Provider value={{ toast, confirm, prompt }}>
       {children}
 
-      {/* Toast 栈 */}
+      {/* Toast 通知栈 */}
       {toasts.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 items-center pointer-events-none" aria-live="polite">
+        <div
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-[var(--z-toast)] flex flex-col gap-2 items-center pointer-events-none px-4"
+          aria-live="polite"
+        >
           {toasts.map(t => (
             <div
               key={t.id}
-              className={`pointer-events-auto px-3.5 py-2 rounded-lg shadow-lg text-xs font-medium border max-w-md ${
+              style={{ animation: 'atelierPopIn var(--dur-fast) var(--ease-out)' }}
+              className={`pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-lg)] shadow-[var(--shadow-md)] text-xs font-medium border max-w-md ${
                 t.kind === 'error'
-                  ? 'bg-red-600 text-white border-red-700'
+                  ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]'
                   : t.kind === 'success'
-                    ? 'bg-emerald-600 text-white border-emerald-700'
-                    : 'bg-neutral-900 text-white border-neutral-800'
+                    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]'
+                    : 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
               }`}
             >
-              {t.text}
+              <Icon
+                name={t.kind === 'error' ? 'alert-circle' : t.kind === 'success' ? 'check' : 'sparkles'}
+                size={14}
+              />
+              <span>{t.text}</span>
             </div>
           ))}
         </div>
       )}
 
-      {/* Confirm / Prompt 弹窗 */}
-      {dialog && (
-        <div
-          className="cv-modal-mask z-[65]"
-          role="dialog"
-          aria-modal="true"
-          onClick={closeDialog}
-          onKeyDown={e => e.key === 'Escape' && closeDialog()}
-        >
-          <div className="cv-card w-[400px] max-w-[92vw] p-5 space-y-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <h3 className="font-semibold text-base">{dialog.title}</h3>
-            {dialog.kind === 'confirm' ? (
-              <p className="text-xs cv-sub leading-relaxed whitespace-pre-wrap">{dialog.message}</p>
-            ) : (
-              <input
-                autoFocus
-                className="cv-input w-full text-sm"
-                placeholder={dialog.placeholder}
-                value={inputVal}
-                onChange={e => setInputVal(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    dialog.resolve(inputVal)
-                    setDialog(null)
-                  }
-                }}
-              />
-            )}
-            <div className="flex justify-end gap-2">
-              <button className="cv-btn cv-btn-ghost text-xs" onClick={closeDialog}>取消</button>
-              <button
-                className={`cv-btn text-xs ${dialog.kind === 'confirm' && dialog.danger ? 'bg-red-600 text-white hover:bg-red-700' : 'cv-btn-primary'}`}
-                onClick={() => {
-                  if (dialog.kind === 'confirm') dialog.resolve(true)
-                  else dialog.resolve(inputVal)
-                  setDialog(null)
-                }}
-              >
-                确定
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Confirm / Prompt 弹窗（基于 Dialog 原语：含焦点陷阱与回焦） */}
+      <Dialog
+        open={Boolean(dialog)}
+        onClose={closeDialog}
+        title={dialog?.title || ''}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={closeDialog}>
+              取消
+            </Button>
+            <Button
+              variant={dialog?.kind === 'confirm' && dialog.danger ? 'danger' : 'primary'}
+              size="sm"
+              onClick={submitDialog}
+            >
+              确定
+            </Button>
+          </>
+        }
+      >
+        {dialog?.kind === 'confirm' ? (
+          <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed whitespace-pre-wrap">
+            {dialog.message}
+          </p>
+        ) : dialog?.kind === 'prompt' ? (
+          <Input
+            autoFocus
+            aria-label={dialog.title}
+            placeholder={dialog.placeholder}
+            value={inputVal}
+            onChange={e => setInputVal(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                submitDialog()
+              }
+            }}
+          />
+        ) : null}
+      </Dialog>
     </FeedbackCtx.Provider>
   )
 }

@@ -2,12 +2,15 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { AuthProvider } from './core/auth'
 import { FeedbackProvider } from './components/Feedback'
+import { ErrorBoundary } from './design-system'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
-  <AuthProvider>
-    <FeedbackProvider>
-      <App />
-    </FeedbackProvider>
-  </AuthProvider>,
+  <ErrorBoundary fallbackTitle="cvkit 渲染遇到意外错误">
+    <AuthProvider>
+      <FeedbackProvider>
+        <App />
+      </FeedbackProvider>
+    </AuthProvider>
+  </ErrorBoundary>,
 )
