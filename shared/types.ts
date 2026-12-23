@@ -77,6 +77,8 @@ export interface ResumeSummary {
 export interface ResumeDetail extends ResumeSummary {
   selections: SelectionRef[]
   extras: ResumeExtraItem[]
+  opts?: Record<string, unknown>
+  photo?: string
 }
 
 export interface ResumeVersion {

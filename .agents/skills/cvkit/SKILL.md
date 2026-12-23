@@ -15,7 +15,7 @@ description: Create, edit, layout, visually inspect, live-watch, and export prof
 ## 核心黄金法则（必读）
 
 1. **第一时间把实时观摩链接交给用户**：
-   - 每个简历工具（`resume_create` / `resume_select` / `resume_get` / `resume_patch` / `resume_insert_block` / `resume_inspect` 等）都会返回稳定的 24 小时只读链接 `liveWatchUrl`（`/live/:id?t=lwt_...`）和编辑器接管链接 `editorUrl`（`/editor?r=:id`）。
+   - `resume_get` 以及全部简历写/查/导出工具（`resume_create` / `resume_select` / `resume_patch` / `resume_insert_block` / `resume_inspect` / `resume_export` 等）都会返回结构化 JSON，包含稳定的 24 小时只读链接 `liveWatchUrl`（`/live/:id?t=lwt_...`）和编辑器接管链接 `editorUrl`（`/editor?r=:id`）；仅 `resume_md_get` 为节省 Token 直接返回纯 Markdown（或带 `L1:` 行号）文本。
    - **创建或定位到目标简历后，立刻把 `liveWatchUrl` 发给用户**——用户无需登录即可在浏览器打开该链接，实时看到你的每一次修改、蓝光定位改动行与右侧操作轨迹，随时可点「进入编辑器接管」亲自微调。
 2. **局部修改优先用 `resume_patch` / `resume_insert_block` / `resume_layout_edit`**：
    - 先调用 `resume_md_get({ resumeId, withLineNumbers: true })` 获取带 `L1:` 行号的原文。

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createLocalStore, isLocalId } from './localStore'
+import { createLocalStore, dedupeResumeTitle, isLocalId } from './localStore'
 
 function makeMemoryStorage() {
   const map = new Map<string, string>()
@@ -181,5 +181,21 @@ describe('web/src/core/localStore', () => {
     })
     store.importBackup(legacyBackup)
     expect(store.progressList()[0].updatedAt).toBe(1700000000000)
+    expect(store.progressEvents('local_p_leg')).toEqual([{ status: '一面', time: 1700000000000 }])
+  })
+
+  it('preserves progress transition events across backup export/import and deduplicates default titles', () => {
+    const p = store.addProgress({ name: '字节跳动', post: '前端', status: '已投递' })
+    store.updateProgress(p.id, { status: '一面' })
+    store.updateProgress(p.id, { status: 'Offer' })
+    const raw = store.exportBackup()
+
+    const restored = createLocalStore(makeMemoryStorage())
+    restored.importBackup(raw)
+    expect(restored.progressEvents(p.id).map(e => e.status)).toEqual(['Offer', '一面', '已投递'])
+
+    expect(dedupeResumeTitle('社招前端', [])).toBe('社招前端')
+    expect(dedupeResumeTitle('社招前端', ['社招前端'])).toBe('社招前端 #2')
+    expect(dedupeResumeTitle('社招前端', ['社招前端', '社招前端 #2'])).toBe('社招前端 #3')
   })
 })

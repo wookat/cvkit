@@ -39,7 +39,9 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
 
   const db: any = {
     _tables: tables,
+    _batchCalls: 0,
     async batch(stmts: any[]) {
+      db._batchCalls++
       const results = []
       for (const st of stmts) results.push(await st.run())
       return results
@@ -201,6 +203,21 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
           if (/^INSERT INTO resume_extra/i.test(norm)) {
             const [resume_id, field_key, value_md] = args
             tables.resume_extra.push({ resume_id, field_key, value_md })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO master_resume/i.test(norm)) {
+            const [id, user_id, name, created_at, updated_at] = args
+            tables.master_resume.push({ id, user_id, name, created_at, updated_at })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO resume_item/i.test(norm)) {
+            const [id, master_id, section, title, sort, meta_json, created_at, updated_at] = args
+            tables.resume_item.push({ id, master_id, section, title, sort, meta_json, created_at, updated_at })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO item_variant/i.test(norm)) {
+            const [id, item_id, label, content_md, created_at] = args
+            tables.item_variant.push({ id, item_id, label, content_md, created_at })
             return { meta: { changes: 1 } }
           }
           return { meta: { changes: 1 } }
@@ -473,7 +490,42 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     expect(live2.resume.photo.startsWith('data:image/png;base64,')).toBe(true)
     expect(live2.activities.length).toBeGreaterThanOrEqual(5)
 
-    // 6. Versions + restore + share + export(md) + inspect + delete
+    // 6. Versions + restore + share + export(md) + inspect + REST GET convenience opts/photo + batched master_import_structured + delete
+    const restDetail = (await (
+      await app.fetch(new Request(`https://codecv.zalize.com/api/resumes/${rid}`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+      }), env)
+    ).json()) as any
+    expect(restDetail.opts.color).toBe('#0072E5')
+    expect(restDetail.photo.startsWith('data:image/png;base64,')).toBe(true)
+
+    const batchBefore = env.DB._batchCalls
+    const imported = await callTool('master_import_structured', {
+      name: '批量导入母库',
+      items: [
+        {
+          section: 'internship',
+          title: '字节跳动 · 前端实习',
+          variants: [
+            { label: '核心业务版', contentMd: '- 首屏优化 61%' },
+            { label: '架构方向版', contentMd: '- 微前端内核重构' },
+          ],
+        },
+        {
+          section: 'project',
+          title: 'cvkit 编辑器',
+          variants: [{ label: '通用版', contentMd: '- 三模式协同编辑' }],
+        },
+      ],
+    })
+    expect(imported.isError).toBe(false)
+    expect(imported.data.items).toBe(2)
+    expect(imported.data.variants).toBe(3)
+    expect(env.DB._batchCalls).toBe(batchBefore + 1)
+    expect(env.DB._tables.master_resume).toHaveLength(1)
+    expect(env.DB._tables.resume_item).toHaveLength(2)
+    expect(env.DB._tables.item_variant).toHaveLength(3)
+
     const vers = await callTool('resume_versions', { resumeId: rid })
     expect(vers.data.versions.length).toBeGreaterThanOrEqual(2)
 

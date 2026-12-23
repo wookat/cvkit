@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction = async (context) => {
   const paper = renderPaper(md, styleSeed, opts)
   const path = `/jianli/${o.slug}/fanwen`
   const crumbs = [{ name: '首页', url: '/' }, { name: '职业简历', url: '/jianli' }, { name: `${o.name}简历模板`, url: `/jianli/${o.slug}` }, { name: `${o.name}简历范文`, url: path }]
-  const editHref = `/?tpl=${esc(ex.tpl)}&ex=${esc(ex.src === 'ex' ? ex.seed : 'tpl:' + ex.seed)}`
+  const editHref = `/editor?tpl=${esc(ex.tpl)}&ex=${esc(ex.src === 'ex' ? ex.seed : 'tpl:' + ex.seed)}`
   const words = md.replace(/[#*`:>\-\s|]/g, '').length
   const body = `<article><section class="hero"><h1>${esc(ex.title)}</h1><p class="lead">${esc(ex.note)}</p>
 <p class="meta">模板：<a href="/t/${esc(ex.tpl)}">${esc(tplName(ex.tpl))}</a> · 约 ${words} 字 · 更新于 ${esc(o.updated)}</p>

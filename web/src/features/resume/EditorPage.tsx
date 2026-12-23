@@ -8,7 +8,7 @@ import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { isLocalId } from '../../core/localStore'
+import { dedupeResumeTitle, isLocalId } from '../../core/localStore'
 import { buildRouteUrl } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
 import { useTheme } from '../../core/theme'
@@ -232,13 +232,22 @@ export default function EditorPage({
       }
     } else if (!createdRef.current) {
       createdRef.current = true
-      const initTitle = meta?.name ?? tplId
-      setTitle(initTitle)
+      const baseTitle = meta?.name ?? tplId
+      setTitle(baseTitle)
       repo
-        .createResume({
-          ...(initMasterId ? { masterId: initMasterId } : {}),
-          templateId: tplId,
-          title: initTitle,
+        .resumes()
+        .catch(() => [] as Array<{ title: string }>)
+        .then(existing => {
+          const initTitle = dedupeResumeTitle(
+            baseTitle,
+            existing.map(x => x.title),
+          )
+          setTitle(initTitle)
+          return repo.createResume({
+            ...(initMasterId ? { masterId: initMasterId } : {}),
+            templateId: tplId,
+            title: initTitle,
+          })
         })
         .then(r => {
           setRid(r.id)

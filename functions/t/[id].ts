@@ -1,12 +1,12 @@
-// /t/:id 模板详情 SEO 页：白名单校验 + 静态 WebP 封面 + 严格转义
+// /t/:id 模板详情 SEO 页：白名单校验 + 静态 WebP 封面 + 严格转义 + 统一 Figma Studio UI3 顶栏
 import { coverHref } from '../../shared/compose'
 import { TPL_IDS } from '../_catalog'
 import { occupationsForTemplate } from '../_seo/data'
-import { CSP_HEADER, esc } from '../_seo/render'
+import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
 
 const TPL_SET = new Set<string>(TPL_IDS)
 
-export const onRequestGet: PagesFunction = async (context) => {
+export const onRequestGet: PagesFunction = async context => {
   const rawId = String(context.params.id || '')
   const id = rawId.replace(/^cv-/, '')
   if (!TPL_SET.has(id)) return new Response('模板不存在', { status: 404 })
@@ -29,24 +29,29 @@ export const onRequestGet: PagesFunction = async (context) => {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:image" content="${esc(origin + cover)}">
 <link rel="canonical" href="${esc(origin + '/t/' + id)}">
-<style>body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f5;color:#222}
-.wrap{max-width:860px;margin:0 auto;padding:32px 16px}
-.card{background:#fff;border-radius:12px;padding:24px;display:flex;gap:24px;flex-wrap:wrap}
-.frame{width:320px;max-width:100%;aspect-ratio:5/7;overflow:hidden;border:1px solid #eee;border-radius:8px;background:#f5f5f5}
-img{width:100%;height:auto;display:block}
-h1{font-size:22px;margin:0 0 12px}
-.tag{display:inline-block;background:#eef;border-radius:4px;padding:2px 8px;font-size:12px;margin-right:6px;color:#55c}
-.cta{display:inline-block;background:#000;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;margin-top:16px}
-p{color:#555;line-height:1.7}</style></head><body><main><div class="wrap">
-<a href="/" style="color:#666;font-size:13px">← cvkit 简历工具</a>
-<div class="card" style="margin-top:12px">
+<link rel="icon" href="/favicon.svg">
+<style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;margin:0;background:#F8F9FA;color:#111827}
+${SSR_NAV_CSS}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 48px}
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:24px;display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
+.frame{width:320px;max-width:100%;aspect-ratio:210/297;overflow:hidden;border:1px solid #E5E7EB;border-radius:6px;background:#EFF4FB;padding:12px}
+.frame img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;border:1px solid #E5E7EB;background:#fff}
+h1{font-size:22px;margin:0 0 12px;letter-spacing:-.02em}
+.tag{display:inline-block;background:#E5F4FF;border-radius:4px;padding:2px 8px;font-size:12px;margin:0 6px 6px 0;color:#0072E5;font-weight:500}
+.cta{display:inline-flex;align-items:center;background:#0D99FF;color:#fff;padding:9px 18px;border-radius:6px;text-decoration:none;margin-top:16px;font-size:13.5px;font-weight:600}.cta:hover{background:#007BE5}
+p{color:#4B5563;line-height:1.7;font-size:14px}a.back{color:#6B7280;font-size:13px;text-decoration:none}a.back:hover{color:#111827}
+.rel a{color:#0072E5;text-decoration:none}.rel a:hover{text-decoration:underline}</style></head><body>
+${ssrHeaderHtml('templates')}
+<main><div class="wrap">
+<a class="back" href="/templates">← 返回 114 套模板社区</a>
+<div class="card">
 <div class="frame"><img src="${esc(cover)}" alt="${esc(name)}简历模板预览图" fetchpriority="high" width="794"></div>
 <div style="flex:1;min-width:240px">
 <h1>${esc(name)}</h1>
 <div>${tags.map(t => `<span class="tag">${esc(String(t))}</span>`).join('')}</div>
 <p>${esc(desc)}</p>
-<p>使用 cvkit 免登录在线编辑此模板：内容用 Markdown 编写，支持按目标岗位 AI 智能生成，一键导出 PDF / PNG / Markdown。</p>
-<a class="cta" href="/?tpl=${esc(id)}">免费使用此模板 →</a>${rel.length ? `<p style="margin-top:18px;font-size:14px;color:#555">相关职业：${rel.map(o => `<a href="/jianli/${esc(o.slug)}">${esc(o.name)}简历模板</a> · <a href="/jianli/${esc(o.slug)}/zenmexie">${esc(o.name)}简历怎么写</a>`).join('　')}</p>` : ''}
+<p>使用 cvkit 免登录在线编辑此模板：支持原始源码 / 标准 MD / 画布直改 / AI Agent MCP 四种模式，一键导出高清 PDF / PNG / Markdown。</p>
+<a class="cta" href="/editor?tpl=${esc(id)}">免费使用此模板 →</a>${rel.length ? `<p class="rel" style="margin-top:18px;font-size:13.5px">相关职业：${rel.map(o => `<a href="/jianli/${esc(o.slug)}">${esc(o.name)}简历模板</a> · <a href="/jianli/${esc(o.slug)}/zenmexie">${esc(o.name)}简历怎么写</a>`).join('　')}</p>` : ''}
 </div></div></div></main></body></html>`
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600', 'content-security-policy': CSP_HEADER, 'x-content-type-options': 'nosniff' } })
 }

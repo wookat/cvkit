@@ -15,6 +15,7 @@ import { enforceResumeQuota, isPaidTier } from '../_quota'
 import * as s from '../schema'
 import {
   chunkIds,
+  execBatch,
   getDb,
   isValidTemplateId,
   loadMasterBundle,
@@ -268,32 +269,36 @@ export default function mcpRoute() {
       async ({ name, items }) => {
         const ts = now()
         const master = { id: uid(), userId, name, createdAt: ts, updatedAt: ts }
-        await db.insert(s.masterResume).values(master)
+        const stmts: D1PreparedStatement[] = [
+          c.env.DB.prepare(
+            'INSERT INTO master_resume (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          ).bind(master.id, userId, master.name, ts, ts),
+        ]
         let count = 0
+        let variantCount = 0
         for (const [i, it] of items.entries()) {
           const iid = uid()
-          await db.insert(s.resumeItem).values({
-            id: iid,
-            masterId: master.id,
-            section: it.section,
-            title: it.title,
-            sort: it.sort ?? i,
-            metaJson: '{}',
-            createdAt: ts,
-            updatedAt: ts,
-          })
+          stmts.push(
+            c.env.DB.prepare(
+              'INSERT INTO resume_item (id, master_id, section, title, sort, meta_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            ).bind(iid, master.id, it.section, it.title, it.sort ?? i, '{}', ts, ts),
+          )
           for (const v of it.variants) {
-            await db.insert(s.itemVariant).values({
-              id: uid(),
-              itemId: iid,
-              label: v.label,
-              contentMd: v.contentMd,
-              createdAt: ts,
-            })
+            stmts.push(
+              c.env.DB.prepare(
+                'INSERT INTO item_variant (id, item_id, label, content_md, created_at) VALUES (?, ?, ?, ?, ?)',
+              ).bind(uid(), iid, v.label, v.contentMd, ts),
+            )
+            variantCount++
           }
           count++
         }
-        return jsonText({ masterId: master.id, items: count })
+        // 分片批量写入 D1，将大母库导入从 N+1 串行往返压缩为单批毫秒级落库
+        const BATCH_SIZE = 50
+        for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
+          await execBatch(c.env.DB, stmts.slice(i, i + BATCH_SIZE))
+        }
+        return jsonText({ masterId: master.id, items: count, variants: variantCount })
       },
     )
 

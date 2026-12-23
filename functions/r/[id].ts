@@ -3,7 +3,7 @@ import { skinHref } from '../../shared/compose'
 import { FONT_STYLESHEETS, PAPER_RESET } from '../../web/src/features/resume/renderContract'
 import { TPL_SET } from '../_catalog'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
-import { PUBLIC_RESUME_CSP, esc } from '../_seo/render'
+import { PUBLIC_RESUME_CSP, esc, SSR_BRAND_MARK_HTML } from '../_seo/render'
 
 const SAFE_SKIN_RE = /^\/css\/style_[A-Za-z0-9_-]+\.css$/
 
@@ -57,21 +57,26 @@ export const onRequestGet: PagesFunction = async (context) => {
 ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${esc(href)}">`).join('\n')}
 <style>
 ${PAPER_RESET}
-body{margin:0;background:#e5e7eb;font-family:system-ui,-apple-system,'Noto Sans SC',sans-serif;color:#111}
-.bar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e5e7eb;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
-.bar a.brand{font-weight:700;color:#111;text-decoration:none}
-.bar .meta{color:#6b7280;font-size:12px}
-.bar .cta{margin-left:auto;background:#111;color:#fff;padding:6px 14px;border-radius:8px;text-decoration:none;font-weight:500}
+body{margin:0;background:#F3F4F6;background-image:radial-gradient(#D1D5DB 1px,transparent 1px);background-size:16px 16px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;color:#111827}
+.bar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #E5E7EB;min-height:48px;padding:8px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.bar a.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.02em;color:#111827;text-decoration:none}
+.cv-mark{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:18px;height:18px;flex-shrink:0}
+.cv-mark i{display:block;border-radius:2.5px}
+.bar .title{font-weight:600;color:#111827}
+.bar .meta{color:#6B7280;font-size:12px}
+.bar .nav-lnk{color:#4B5563;text-decoration:none;font-size:12.5px;padding:4px 8px;border-radius:6px}.bar .nav-lnk:hover{background:#F3F4F6;color:#111827}
+.bar .cta{margin-left:auto;background:#0D99FF;color:#fff;padding:6px 13px;border-radius:6px;text-decoration:none;font-weight:600;font-size:12.5px}.bar .cta:hover{background:#007BE5}
 .stage{padding:24px 12px 48px;overflow:auto}
-.paper-shell{width:794px;margin:0 auto;background:#fff;box-shadow:0 12px 36px rgba(0,0,0,.14);position:relative}
+.paper-shell{width:794px;margin:0 auto;background:#fff;border:1px solid #D1D5DB;position:relative}
 @media(max-width:840px){.paper-shell{zoom:.46}}
-@media print{.bar{display:none}.stage{padding:0}.paper-shell{box-shadow:none;zoom:1}}
+@media print{body{background:#fff;background-image:none}.bar{display:none}.stage{padding:0}.paper-shell{border:0;zoom:1}}
 </style></head><body>
 <header class="bar">
-  <a class="brand" href="/">← cvkit</a>
-  <span>「${esc(title)}」</span>
+  <a class="brand" href="/">${SSR_BRAND_MARK_HTML}<span>cvkit</span></a>
+  <a class="nav-lnk" href="/gallery">简历广场</a>
+  <span class="title">「${esc(title)}」</span>
   <span class="meta">更新于 ${new Date(r.updated_at).toLocaleDateString('zh-CN')} · 由 cvkit 制作</span>
-  <a class="cta" href="/?tpl=${encodeURIComponent(safeTpl)}">用同款模板制作我的简历 →</a>
+  <a class="cta" href="/editor?tpl=${encodeURIComponent(safeTpl)}">用同款模板制作我的简历 →</a>
 </header>
 <main class="stage"><div class="paper-shell">${paperHtml}</div></main>
 </body></html>`

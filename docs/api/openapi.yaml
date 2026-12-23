@@ -311,7 +311,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200': { description: Resume detail }
+        '200': { description: Resume detail (includes parsed opts & photo convenience fields alongside extras) }
         '404': { description: Not found }
     patch:
       security: [{ ZAccountJwt: [] }]

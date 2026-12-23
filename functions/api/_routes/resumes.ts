@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { ResumeExtrasSchema, SelectionSaveListSchema } from '../../../shared/schemas'
 import type { ResumeVersion } from '../../../shared/types'
 import { resolveEffectiveEntitlements } from '../../_auth'
+import { sanitizePaperOptions, sanitizePhotoDataUrl } from '../../_paper'
 import { enforceResumeQuota } from '../../_quota'
 import * as s from '../../schema'
 import {
@@ -135,7 +136,17 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .orderBy(asc(s.resumeSelection.ord))
     const extra = await dbOf(c).select().from(s.resumeExtra).where(eq(s.resumeExtra.resumeId, r.id))
     const shared = Boolean(extra.find(e => e.fieldKey === 'share_on' && e.valueMd === '1'))
-    return c.json({ ...r, shared, selections: sel, extras: extra })
+    const optsRaw = extra.find(e => e.fieldKey === 'paper_opts')?.valueMd
+    let opts: Record<string, unknown> = {}
+    if (optsRaw) {
+      try {
+        opts = sanitizePaperOptions(JSON.parse(optsRaw)) as Record<string, unknown>
+      } catch {
+        opts = {}
+      }
+    }
+    const photo = sanitizePhotoDataUrl(extra.find(e => e.fieldKey === 'photo')?.valueMd)
+    return c.json({ ...r, shared, opts, photo, selections: sel, extras: extra })
   })
 
   app.patch('/resumes/:id', async c => {

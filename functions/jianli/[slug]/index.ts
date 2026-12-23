@@ -11,7 +11,7 @@ export const onRequestGet: PagesFunction = async (context) => {
   const main = o.templates[0]
   const body = `<section class="hero"><h1>${esc(o.name)}简历模板（${o.templates.length} 套免费可编辑）</h1>
 <p class="lead">${esc(o.intro)}</p><p class="meta">${esc(o.audience)} · 更新于 ${esc(o.updated)}</p>
-<div class="cta-bar"><a class="btn lg" href="/?tpl=${esc(main)}">用「${esc(tplName(main))}」开始写</a><a class="btn ghost" href="${path}/fanwen">看${esc(o.name)}简历范文</a><a class="lnk" href="${path}/zenmexie">${esc(o.name)}简历怎么写 →</a></div></section>
+<div class="cta-bar"><a class="btn lg" href="/editor?tpl=${esc(main)}">用「${esc(tplName(main))}」开始写</a><a class="btn ghost" href="${path}/fanwen">看${esc(o.name)}简历范文</a><a class="lnk" href="${path}/zenmexie">${esc(o.name)}简历怎么写 →</a></div></section>
 <section><h2>推荐模板</h2><div class="grid">${o.templates.map((id, i) => tplCard(id, i === 0 ? '主推' : undefined)).join('')}</div></section>
 <section class="card" style="margin-top:18px"><h2>${esc(o.name)}简历要突出什么</h2><ul>${o.highlights.map(h => `<li>${esc(h)}</li>`).join('')}</ul>
 <p>完整写法见 <a href="${path}/zenmexie">${esc(o.name)}简历怎么写</a>，或直接参考 <a href="${path}/fanwen">${esc(o.name)}简历范文</a>。</p></section>

@@ -48,43 +48,75 @@ export const tplCard = (id: string, badge?: string) => `<article class="tpl">
 <a href="/t/${esc(id)}" class="thumb"><img src="${esc(coverHref(id, CATALOG[id]?.slug))}" alt="${esc(tplName(id))}简历模板预览" loading="lazy" width="300" height="400"></a>
 <div class="tpl-b"><h3><a href="/t/${esc(id)}">${esc(tplName(id))}</a>${badge ? `<span class="badge">${esc(badge)}</span>` : ''}</h3>
 <div class="tags">${tplTags(id).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('')}</div>
-<div class="row"><a class="btn" href="/?tpl=${esc(id)}">免费使用此模板</a><a class="lnk" href="/t/${esc(id)}">查看详情</a></div></div></article>`
+<div class="row"><a class="btn" href="/editor?tpl=${esc(id)}">免费使用此模板</a><a class="lnk" href="/t/${esc(id)}">查看详情</a></div></div></article>`
 
 export const crumbsHtml = (crumbs: Crumb[]) => `<nav class="crumbs" aria-label="面包屑"><ol>${crumbs.map((c, i) =>
   i === crumbs.length - 1 ? `<li aria-current="page">${esc(c.name)}</li>` : `<li><a href="${esc(c.url)}">${esc(c.name)}</a></li>`).join('')}</ol></nav>`
+
+export type SsrNavKey = 'templates' | 'jianli' | 'gallery' | 'community'
+
+export const SSR_BRAND_MARK_HTML = `<span class="cv-mark" aria-hidden="true"><i style="background:#F24822"></i><i style="background:#9747FF"></i><i style="background:#0D99FF"></i><i style="background:#14AE5C"></i></span>`
+
+export const SSR_NAV_CSS = `.cv-top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #E5E7EB;height:48px}
+.cv-top-in{max-width:1180px;margin:0 auto;padding:0 16px;height:100%;display:flex;align-items:center;gap:14px}
+.cv-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:#111827;font-weight:700;font-size:14px;letter-spacing:-.02em;flex-shrink:0}
+.cv-mark{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:18px;height:18px;flex-shrink:0}
+.cv-mark i{display:block;border-radius:2.5px}
+.cv-nav{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto}
+.cv-nav a{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:6px;font-size:12.5px;font-weight:500;color:#4B5563;text-decoration:none;white-space:nowrap}
+.cv-nav a:hover{background:#F3F4F6;color:#111827}
+.cv-nav a.on{background:#E5F4FF;color:#0072E5}
+.cv-sp{flex:1}
+.cv-cta{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border-radius:6px;background:#0D99FF;color:#fff;font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.cv-cta:hover{background:#007BE5}
+@media(max-width:760px){.cv-nav{display:none}}`
+
+export function ssrHeaderHtml(active?: SsrNavKey): string {
+  const navItems: Array<{ key?: SsrNavKey; href: string; label: string }> = [
+    { key: 'templates', href: '/templates', label: '模板社区' },
+    { href: '/resumes', label: '我的简历' },
+    { href: '/master', label: '大简历母库' },
+    { href: '/progress', label: '投递进度' },
+    { key: 'jianli', href: '/jianli', label: '职业简历' },
+    { key: 'gallery', href: '/gallery', label: '简历广场' },
+    { key: 'community', href: '/community', label: '社区' },
+  ]
+  const links = navItems
+    .map(n => `<a href="${n.href}"${active && n.key === active ? ' class="on" aria-current="page"' : ''}>${n.label}</a>`)
+    .join('')
+  return `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="/">${SSR_BRAND_MARK_HTML}<span>cvkit</span></a><nav class="cv-nav" aria-label="主导航">${links}</nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">免费制作简历</a></div></header>`
+}
 
 const footer = () => `<footer class="foot"><div class="wrap">
 <div class="cols"><div><h3>按职业找简历</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}">${esc(o.name)}简历模板</a>`).join('')}</div>
 <div><h3>简历怎么写</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}/zenmexie">${esc(o.name)}简历怎么写</a>`).join('')}</div>
 <div><h3>简历范文</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}/fanwen">${esc(o.name)}简历范文</a>`).join('')}</div>
-<div><h3>cvkit</h3><a href="/">免费在线简历编辑器</a><a href="/jianli">职业简历导航</a><a href="/gallery">简历广场</a><a href="/t/10front_end">全部简历模板</a></div></div>
+<div><h3>cvkit</h3><a href="/templates">免费在线简历编辑器</a><a href="/jianli">职业简历导航</a><a href="/gallery">简历广场</a><a href="/community">社区与面经</a></div></div>
 <p class="copy">cvkit · codecv.zalize.com · 114 套免费简历模板，免登录在线 Markdown 编辑，PDF / PNG / Markdown 导出</p></div></footer>`
 
-const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#f5f6f8;color:#1b1f24;font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
-a{color:#1d4fd7}.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
-.top{position:sticky;top:0;z-index:5;backdrop-filter:blur(12px);background:rgba(255,255,255,.75);border-bottom:1px solid #e6e8ee}.top .wrap{display:flex;align-items:center;gap:18px;height:56px}
-.top .logo{font-weight:800;font-size:18px;color:#1b1f24;text-decoration:none;background:linear-gradient(90deg,#2f6bfe,#8b5cf6,#ec4899);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.top nav a{color:#4b5563;text-decoration:none;margin-right:14px;font-size:14px}.top .sp{flex:1}
-.btn{display:inline-block;background:#2f6bfe;color:#fff;padding:9px 18px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}.btn:hover{background:#1f56e0}
-.btn.lg{padding:12px 26px;font-size:16px}.btn.ghost{background:#fff;color:#1d4fd7;border:1px solid #c7d4ff}.lnk{font-size:14px;margin-left:12px}
-.crumbs{font-size:13px;color:#596273;margin:16px 0}.crumbs ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}.crumbs li+li:before{content:"›";margin-right:6px;color:#596273}.crumbs a{color:#596273;text-decoration:none}
-h1{font-size:30px;line-height:1.3;margin:8px 0 10px;letter-spacing:-.01em}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0 0 6px}
-.hero{padding:8px 0 20px}.hero p.lead{font-size:16px;color:#4b5563;margin:0 0 16px;max-width:760px}.hero .meta{font-size:13px;color:#596273}
-.card{background:#fff;border-radius:14px;padding:22px 24px;margin:0 0 18px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.05)}
+const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#F8F9FA;color:#111827;font:14.5px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+a{color:#0072E5}.wrap{max-width:1060px;margin:0 auto;padding:0 16px}
+${SSR_NAV_CSS}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:#0D99FF;color:#fff;padding:7px 14px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap;border:1px solid transparent}.btn:hover{background:#007BE5}
+.btn.lg{padding:10px 20px;font-size:14.5px}.btn.ghost{background:#fff;color:#0072E5;border:1px solid #D1D5DB}.btn.ghost:hover{border-color:#0D99FF;background:#F3F4F6}.lnk{font-size:13px;margin-left:10px;text-decoration:none}.lnk:hover{text-decoration:underline}
+.crumbs{font-size:12.5px;color:#6B7280;margin:16px 0}.crumbs ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}.crumbs li+li:before{content:"›";margin-right:6px;color:#9CA3AF}.crumbs a{color:#6B7280;text-decoration:none}.crumbs a:hover{color:#111827}
+h1{font-size:26px;line-height:1.3;margin:8px 0 10px;letter-spacing:-.02em}h2{font-size:18px;margin:0 0 12px;letter-spacing:-.01em}h3{font-size:15px;margin:0 0 6px}
+.hero{padding:8px 0 20px}.hero p.lead{font-size:14.5px;color:#4B5563;margin:0 0 16px;max-width:760px}.hero .meta{font-size:12.5px;color:#6B7280}
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:20px 22px;margin:0 0 16px}
 .card ul{padding-left:20px;margin:6px 0}.card li{margin:4px 0}.card p{margin:8px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-.tpl{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.05);display:flex;flex-direction:column}
-.tpl .thumb{display:block;background:#eef0f4;aspect-ratio:3/4;overflow:hidden}.tpl img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;transition:transform .3s}.tpl:hover img{transform:scale(1.03)}
-.tpl-b{padding:12px 14px 14px}.tpl h3 a{color:#1b1f24;text-decoration:none}.badge{display:inline-block;margin-left:8px;font-size:11px;background:#e3ebff;color:#1d4fd7;border-radius:999px;padding:1px 8px;vertical-align:middle}
-.tags span{display:inline-block;font-size:12px;background:#f1f3f7;color:#4b5563;border-radius:999px;padding:1px 9px;margin:4px 6px 0 0}.row{margin-top:12px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.faq{border-top:1px solid #eef0f4;padding:10px 0}.faq summary{font-weight:600;cursor:pointer}.faq p{margin:6px 0 0;color:#374151}
-.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}.cmp div{border-radius:10px;padding:12px 14px;font-size:14px}.cmp .bad{background:#fff1f2;color:#9f1239}.cmp .good{background:#ecfdf5;color:#065f46}.cmp b{display:block;font-size:12px;margin-bottom:4px}
-.toc a{display:inline-block;margin:2px 12px 2px 0;font-size:14px}
-.paper-wrap{background:#e9ebf0;border-radius:14px;padding:20px;overflow:auto;margin-bottom:18px}.paper{width:794px;min-height:1000px;margin:0 auto;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:28px 36px;position:relative}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px}
+.tpl{background:#fff;border:1px solid #E5E7EB;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}.tpl:hover{border-color:#0D99FF}
+.tpl .thumb{display:block;background:#EFF4FB;padding:12px 12px 0;aspect-ratio:3/4;overflow:hidden}.tpl img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;border:1px solid #E5E7EB;border-bottom:0;background:#fff}
+.tpl-b{padding:12px 14px 14px}.tpl h3 a{color:#111827;text-decoration:none}.badge{display:inline-block;margin-left:6px;font-size:11px;background:#E5F4FF;color:#0072E5;border-radius:4px;padding:1px 6px;vertical-align:middle;font-weight:500}
+.tags span{display:inline-block;font-size:11.5px;background:#F3F4F6;color:#4B5563;border-radius:4px;padding:1px 7px;margin:4px 5px 0 0}.row{margin-top:12px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.faq{border-top:1px solid #E5E7EB;padding:10px 0}.faq summary{font-weight:600;cursor:pointer}.faq p{margin:6px 0 0;color:#4B5563}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}.cmp div{border-radius:6px;padding:12px 14px;font-size:13.5px;border:1px solid #E5E7EB}.cmp .bad{background:#FEF2F2;border-color:#FECACA;color:#991B1B}.cmp .good{background:#ECFDF5;border-color:#A7F3D0;color:#065F46}.cmp b{display:block;font-size:12px;margin-bottom:4px}
+.toc a{display:inline-block;margin:2px 12px 2px 0;font-size:13.5px;text-decoration:none}.toc a:hover{text-decoration:underline}
+.paper-wrap{background:#F3F4F6;border:1px solid #E5E7EB;border-radius:8px;padding:20px;overflow:auto;margin-bottom:18px}.paper{width:794px;min-height:1000px;margin:0 auto;background:#fff;border:1px solid #D1D5DB;padding:28px 36px;position:relative}
 .cta-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 22px}
-.chips a{display:inline-block;background:#fff;border:1px solid #e6e8ee;border-radius:999px;padding:6px 14px;margin:0 8px 8px 0;text-decoration:none;color:#1b1f24;font-size:14px}.chips a:hover{border-color:#2f6bfe;color:#1d4fd7}
-.foot{margin-top:40px;border-top:1px solid #e6e8ee;background:#fff;padding:28px 0 20px;font-size:13px}.foot .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px}.foot h3{margin:0 0 8px;font-size:13px;color:#1b1f24}.foot a{display:block;color:#596273;text-decoration:none;margin:3px 0}.foot .copy{color:#596273;margin-top:20px;text-align:center}
-@media(max-width:860px){h1{font-size:24px}.card{padding:16px}.cmp{grid-template-columns:1fr}.top nav{display:none}.paper-wrap{padding:8px}.paper{zoom:.44;padding:20px}}`
+.chips a{display:inline-block;background:#fff;border:1px solid #E5E7EB;border-radius:6px;padding:5px 12px;margin:0 6px 6px 0;text-decoration:none;color:#111827;font-size:13px}.chips a:hover{border-color:#0D99FF;color:#0072E5}
+.foot{margin-top:40px;border-top:1px solid #E5E7EB;background:#fff;padding:28px 0 20px;font-size:12.5px}.foot .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px}.foot h3{margin:0 0 8px;font-size:12.5px;color:#111827}.foot a{display:block;color:#6B7280;text-decoration:none;margin:4px 0}.foot a:hover{color:#111827}.foot .copy{color:#6B7280;margin-top:20px;text-align:center}
+@media(max-width:860px){h1{font-size:22px}.card{padding:16px}.cmp{grid-template-columns:1fr}.paper-wrap{padding:8px}.paper{zoom:.44;padding:20px}}`
 
 export function page(o: { origin: string; path: string; title: string; desc: string; crumbs: Crumb[]; body: string; ld: unknown[]; ogImage?: string; extraHead?: string; status?: number }) {
   const canonical = o.origin + o.path
@@ -93,7 +125,7 @@ export function page(o: { origin: string; path: string; title: string; desc: str
 <meta property="og:type" content="article"><meta property="og:site_name" content="cvkit"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(canonical)}">${o.ogImage ? `<meta property="og:image" content="${esc(o.ogImage)}">` : ''}
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/favicon.svg">
 ${o.extraHead || ''}<style>${CSS}</style>${o.ld.map(ldScript).join('')}</head><body>
-<header class="top"><div class="wrap"><a class="logo" href="/">cvkit</a><nav><a href="/jianli">职业简历</a><a href="/gallery">简历广场</a><a href="/t/10front_end">模板</a></nav><span class="sp"></span><a class="btn" href="/">免费制作简历</a></div></header>
+${ssrHeaderHtml('jianli')}
 <main class="wrap">${crumbsHtml(o.crumbs)}${o.body}</main>${footer()}</body></html>`
   return new Response(html, { status: o.status || 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600, s-maxage=3600', 'content-security-policy': CSP_HEADER, 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' } })
 }

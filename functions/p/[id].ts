@@ -1,5 +1,5 @@
-// /p/:id 帖子详情 SEO 页：安全转义 + nosniff + 不泄露内部堆栈
-import { CSP_HEADER, esc } from '../_seo/render'
+// /p/:id 帖子详情 SEO 页：安全转义 + nosniff + 不泄露内部堆栈 + 统一 Figma Studio UI3 顶栏
+import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
 
 interface PostSsrRow {
   _id: string
@@ -39,15 +39,25 @@ export const onRequestGet: PagesFunction = async context => {
 <title>${esc(p.title)} | cvkit 社区</title>
 <meta name="description" content="${esc((p.content || '').slice(0, 150))}">
 <link rel="canonical" href="${esc(`${origin}/p/${encodeURIComponent(id)}`)}">
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:32px 16px;color:#222;line-height:1.8}
-h1{font-size:24px}h2{font-size:18px;margin-top:24px}h3{font-size:16px}
-.meta{color:#595959;font-size:13px;margin-bottom:16px}
-article{border-top:1px solid #eee;padding-top:16px}</style></head><body>
-<a href="/" style="color:#666;font-size:13px">← cvkit 简历工具</a>
-<h1>${esc(p.title)}</h1>
-<div class="meta">${esc(p.author || '')} · ${esc(p.tag || '')} · ${new Date(p.created_at).toLocaleDateString('zh-CN')} · ${Number(p.views || 0)} 阅读</div>
-<main><article><p>${mdLite(p.content || '')}</p></article></main>
-</body></html>`
+<link rel="icon" href="/favicon.svg">
+<style>*{box-sizing:border-box}body{margin:0;background:#F8F9FA;color:#111827;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;line-height:1.8}
+${SSR_NAV_CSS}
+.wrap{max-width:800px;margin:0 auto;padding:24px 16px 48px}
+a.back{color:#6B7280;font-size:13px;text-decoration:none}a.back:hover{color:#111827}
+.paper{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:24px 28px;margin-top:14px}
+h1{font-size:22px;margin:0 0 10px;letter-spacing:-.02em}h2{font-size:17px;margin-top:22px}h3{font-size:15px}
+.meta{color:#6B7280;font-size:12.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{background:#E5F4FF;color:#0072E5;border-radius:4px;padding:1px 7px;font-size:11.5px;font-weight:500}
+article{border-top:1px solid #E5E7EB;padding-top:16px;font-size:14.5px;color:#1F2937}</style></head><body>
+${ssrHeaderHtml('community')}
+<main class="wrap">
+  <a class="back" href="/community">← 返回社区与面经</a>
+  <div class="paper">
+    <h1>${esc(p.title)}</h1>
+    <div class="meta"><span>${esc(p.author || 'cvkit 编辑部')}</span>${p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ''}<span>${new Date(p.created_at).toLocaleDateString('zh-CN')}</span><span>${Number(p.views || 0)} 阅读</span></div>
+    <article><p>${mdLite(p.content || '')}</p></article>
+  </div>
+</main></body></html>`
     return new Response(html, {
       headers: {
         'content-type': 'text/html; charset=utf-8',

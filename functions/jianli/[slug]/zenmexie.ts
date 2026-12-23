@@ -11,7 +11,7 @@ export const onRequestGet: PagesFunction = async (context) => {
   const main = o.example.tpl
   const title = `${o.name}简历怎么写？结构、技能、项目写法与${o.rewrites.length}组改写示例`
   const body = `<article><section class="hero"><h1>${esc(title)}</h1><p class="lead">${esc(o.intro)}</p><p class="meta">${esc(o.audience)} · 更新于 ${esc(o.updated)}</p>
-<div class="cta-bar"><a class="btn lg" href="/jianli/${o.slug}/fanwen">先看完整范文</a><a class="btn ghost" href="/?tpl=${esc(main)}">用模板直接开写</a></div>
+<div class="cta-bar"><a class="btn lg" href="/jianli/${o.slug}/fanwen">先看完整范文</a><a class="btn ghost" href="/editor?tpl=${esc(main)}">用模板直接开写</a></div>
 <nav class="toc card" aria-label="目录"><b>本文目录：</b>${o.sections.map((s, i) => `<a href="#s${i + 1}">${esc(s.h)}</a>`).join('')}<a href="#rewrite">改写示例</a><a href="#faq">常见问题</a></nav></section>
 ${o.sections.map((s, i) => `<section class="card" id="s${i + 1}"><h2>${esc(s.h)}</h2>${(s.p || []).map(p => `<p>${esc(p)}</p>`).join('')}${s.bullets ? `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</section>`).join('')}
 <section class="card" id="rewrite"><h2>改前 / 改后：${esc(o.name)}简历句子怎么改</h2>${o.rewrites.map(r => `<div class="cmp"><div class="bad"><b>改前</b>${esc(r.bad)}</div><div class="good"><b>改后</b>${esc(r.good)}</div></div>`).join('')}</section>

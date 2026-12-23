@@ -46,20 +46,6 @@
     background: var(--markdown-primary-bg-color);
 }
 
-.markdown-transform-html .head-layout::after {
-    content: 'OOOOOOO                                       OOOOOOO';
-    white-space: pre;
-    letter-spacing: 5px;
-    z-index: -1;
-    position: absolute;
-    width: 50mm;
-    left: 20mm;
-    top: 30px;
-    color: white;
-    font-size: 18px;
-    opacity: 0.7;
-}
-
 .markdown-transform-html ul, .markdown-transform-html ol {
     padding-left: 20px;
 }

@@ -272,7 +272,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">
                 {group.label}
               </span>
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
                 <button
                   type="button"
                   onClick={() => setFilter(prev => ({ ...prev, [group.key]: undefined }))}
@@ -372,10 +372,12 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                   </button>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[13px] text-[var(--ink-primary)] truncate">{t.name}</div>
-                    <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                <div className="mt-2.5 space-y-1.5">
+                  <div className="font-semibold text-[13px] leading-snug text-[var(--ink-primary)] line-clamp-2 sm:truncate">
+                    {t.name}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
                         #{id}
                       </span>
@@ -383,18 +385,19 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                         {tags[0] || '通用版式'}
                       </span>
                     </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="shrink-0"
+                      onMouseEnter={() => warmTemplate(id, t.slug)}
+                      onClick={() => {
+                        warmTemplate(id, t.slug)
+                        onPick(id)
+                      }}
+                    >
+                      套用
+                    </Button>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onMouseEnter={() => warmTemplate(id, t.slug)}
-                    onClick={() => {
-                      warmTemplate(id, t.slug)
-                      onPick(id)
-                    }}
-                  >
-                    套用
-                  </Button>
                 </div>
               </div>
             )

@@ -7,6 +7,7 @@ import { onRequestGet as getTplPage } from './t/[id]'
 import { onRequestGet as getPostPage } from './p/[id]'
 import { onRequestGet as getPublicResumePage } from './r/[id]'
 import { onRequestGet as getGalleryPage } from './gallery'
+import { onRequestGet as getJianliIndex } from './jianli/index'
 
 describe('SSR routes security & 114 static WebP covers', () => {
   it('maps every template ID in TPL_IDS to an existing static WebP cover in public/covers/', () => {
@@ -135,5 +136,39 @@ describe('SSR routes security & 114 static WebP covers', () => {
     const g500 = await getGalleryPage({ request: new Request('https://codecv.zalize.com/gallery'), env: boomEnv } as any)
     expect(g500.status).toBe(500)
     expect(await g500.text()).not.toContain('SECRET_DB_STACK')
+  })
+
+  it('renders unified zero-shadow Figma Studio UI3 48px navigation across /gallery and /jianli', async () => {
+    const gRes = await getGalleryPage({
+      request: new Request('https://codecv.zalize.com/gallery'),
+      env: {
+        DB: {
+          prepare: () => ({
+            all: async () => ({
+              results: [{ id: 'r_pub_9', title: '前端架构师简历', tpl: '22', updated_at: 1700000000000 }],
+            }),
+          }),
+        },
+      },
+    } as any)
+    expect(gRes.status).toBe(200)
+    const gHtml = await gRes.text()
+    expect(gHtml).toContain('class="cv-top"')
+    expect(gHtml).toContain('class="cv-mark"')
+    expect(gHtml).toContain('href="/templates"')
+    expect(gHtml).toContain('href="/resumes"')
+    expect(gHtml).toContain('href="/master"')
+    expect(gHtml).not.toContain('box-shadow:')
+
+    const jRes = await getJianliIndex({
+      request: new Request('https://codecv.zalize.com/jianli'),
+      env: {},
+    } as any)
+    expect(jRes.status).toBe(200)
+    const jHtml = await jRes.text()
+    expect(jHtml).toContain('class="cv-top"')
+    expect(jHtml).toContain('class="cv-mark"')
+    expect(jHtml).toContain('href="/editor?tpl=')
+    expect(jHtml).not.toContain('box-shadow:')
   })
 })

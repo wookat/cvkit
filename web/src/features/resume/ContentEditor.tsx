@@ -83,6 +83,7 @@ function formatDirectiveLabel(raw: string): string {
 }
 
 const cvDirPluginKey = new PluginKey('cvkit-directive-pills')
+const ICON_TOKEN_RE = /icon:(\w+)(?=\s|$|[^A-Za-z0-9_])/g
 
 function createDirectivePillPlugin() {
   return new Plugin({
@@ -93,7 +94,7 @@ function createDirectivePillPlugin() {
       },
       decorations(state) {
         const decos: Decoration[] = []
-        state.doc.descendants((node, pos) => {
+        state.doc.descendants((node, pos, parent) => {
           if (node.type.name === 'code_block' && node.attrs?.language === CV_DIR) {
             const label = formatDirectiveLabel(node.textContent || '')
             decos.push(
@@ -104,6 +105,25 @@ function createDirectivePillPlugin() {
                 title: `模板排版结构（${node.textContent.trim()}），已自动保护`,
               }),
             )
+            return false
+          }
+          if (
+            node.isText &&
+            node.text &&
+            parent?.type.name !== 'code_block' &&
+            !node.marks.some(mk => mk.type.name === 'inlineCode' || mk.type.name === 'code')
+          ) {
+            ICON_TOKEN_RE.lastIndex = 0
+            let m = ICON_TOKEN_RE.exec(node.text)
+            while (m) {
+              decos.push(
+                Decoration.inline(pos + m.index, pos + m.index + m[0].length, {
+                  class: 'cv-icon-token',
+                  title: `简历矢量图标标记（${m[1]}），在画布预览与导出 PDF/PNG 中自动渲染为图标`,
+                }),
+              )
+              m = ICON_TOKEN_RE.exec(node.text)
+            }
           }
         })
         return DecorationSet.create(state.doc, decos)
@@ -384,7 +404,7 @@ export default function ContentEditor({
           ref={host}
           className={`content-editor ${
             fullWidth ? 'max-w-[780px] mx-auto px-6 sm:px-10 py-6' : 'p-4'
-          } text-[13.5px] leading-[1.75] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2.5 [&_h1]:text-[20px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[14px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:font-mono [&_code]:text-[12px] [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_img]:max-w-[96px] [&_img]:max-h-[96px] [&_img]:object-cover [&_img]:rounded-[var(--radius-md)] [&_img]:border [&_img]:border-[var(--border-default)] [&_.cv-dir-pill]:my-2 [&_.cv-dir-pill]:flex [&_.cv-dir-pill]:items-center [&_.cv-dir-pill]:gap-2 [&_.cv-dir-pill]:bg-transparent [&_.cv-dir-pill]:border-0 [&_.cv-dir-pill]:p-0 [&_.cv-dir-pill]:select-none [&_.cv-dir-pill_code]:hidden [&_.cv-dir-pill]:before:content-[''] [&_.cv-dir-pill]:before:flex-1 [&_.cv-dir-pill]:before:h-px [&_.cv-dir-pill]:before:bg-[var(--border-default)] [&_.cv-dir-pill]:after:content-[attr(data-cv-dir-label)] [&_.cv-dir-pill]:after:px-2 [&_.cv-dir-pill]:after:py-0.5 [&_.cv-dir-pill]:after:rounded-full [&_.cv-dir-pill]:after:bg-[var(--comp-soft)] [&_.cv-dir-pill]:after:text-[var(--comp-fg)] [&_.cv-dir-pill]:after:text-[10.5px] [&_.cv-dir-pill]:after:font-medium`}
+          } text-[13.5px] leading-[1.75] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2.5 [&_h1]:text-[20px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[14px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:font-mono [&_code]:text-[12px] [&_.cv-icon-token]:px-1.5 [&_.cv-icon-token]:py-[1px] [&_.cv-icon-token]:rounded-[4px] [&_.cv-icon-token]:bg-[var(--accent-soft)] [&_.cv-icon-token]:text-[var(--accent-fg)] [&_.cv-icon-token]:font-mono [&_.cv-icon-token]:text-[11px] [&_.cv-icon-token]:font-medium [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_img]:max-w-[96px] [&_img]:max-h-[96px] [&_img]:object-cover [&_img]:rounded-[var(--radius-md)] [&_img]:border [&_img]:border-[var(--border-default)] [&_.cv-dir-pill]:my-2 [&_.cv-dir-pill]:flex [&_.cv-dir-pill]:items-center [&_.cv-dir-pill]:gap-2 [&_.cv-dir-pill]:bg-transparent [&_.cv-dir-pill]:border-0 [&_.cv-dir-pill]:p-0 [&_.cv-dir-pill]:select-none [&_.cv-dir-pill_code]:hidden [&_.cv-dir-pill]:before:content-[''] [&_.cv-dir-pill]:before:flex-1 [&_.cv-dir-pill]:before:h-px [&_.cv-dir-pill]:before:bg-[var(--border-default)] [&_.cv-dir-pill]:after:content-[attr(data-cv-dir-label)] [&_.cv-dir-pill]:after:px-2 [&_.cv-dir-pill]:after:py-0.5 [&_.cv-dir-pill]:after:rounded-full [&_.cv-dir-pill]:after:bg-[var(--comp-soft)] [&_.cv-dir-pill]:after:text-[var(--comp-fg)] [&_.cv-dir-pill]:after:text-[10.5px] [&_.cv-dir-pill]:after:font-medium`}
         />
       </div>
     </div>

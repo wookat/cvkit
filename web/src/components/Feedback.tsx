@@ -88,6 +88,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
       <Toaster
         position="bottom-center"
+        offset={24}
+        mobileOffset={68}
         toastOptions={{
           duration: 3200,
           style: {

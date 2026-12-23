@@ -1,10 +1,37 @@
-// 社区：帖子列表/详情/评论/点赞 + 按 Tab 懒拉取面经浏览/投递（Figma Studio UI3 原语与零 any）
-import { useEffect, useState } from 'react'
+// 社区：帖子列表/详情/评论/点赞 + 分类与标签富元数据卡片 + 按 Tab 懒拉取面经浏览/投递（Figma Studio UI3 原语与零 any）
+import { useEffect, useMemo, useState } from 'react'
 import type { MianjingEntry, PostDetail, PostSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { Badge, Button, Card, EmptyState, Input, Skeleton, Tabs, Textarea } from '../../design-system'
+import { Badge, Button, Card, EmptyState, Icon, Input, Skeleton, Tabs, Textarea } from '../../design-system'
+
+function parsePostTags(raw?: string): string[] {
+  if (!raw) return []
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (Array.isArray(parsed)) return parsed.map(x => String(x).trim()).filter(Boolean)
+    } catch {
+      // fallback to delimited split
+    }
+  }
+  return trimmed
+    .split(/[,，、\s]+/)
+    .map(x => x.trim())
+    .filter(Boolean)
+}
+
+function formatPostDate(ts?: number): string {
+  if (!ts || !Number.isFinite(ts) || ts <= 0) return ''
+  try {
+    return new Date(ts).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+  } catch {
+    return ''
+  }
+}
 
 interface MianjingForm {
   title: string
@@ -37,11 +64,37 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
   const { toast } = useFeedback()
   const [tab, setTab] = useState<'posts' | 'mj' | 'submit'>('posts')
   const [posts, setPosts] = useState<PostSummary[] | null>(null)
+  const [postCategory, setPostCategory] = useState('')
+  const [postQuery, setPostQuery] = useState('')
   const [cur, setCur] = useState<PostDetail | null>(null)
   const [mj, setMj] = useState<MianjingEntry[] | null>(null)
   const [cmt, setCmt] = useState('')
   const [form, setForm] = useState<MianjingForm>(EMPTY_FORM)
   const [submitting, setSubmitting] = useState(false)
+
+  const postCategories = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of posts ?? []) {
+      const c = (p.category || '').trim()
+      if (c) set.add(c)
+    }
+    return [...set]
+  }, [posts])
+
+  const filteredPosts = useMemo(() => {
+    if (!posts) return null
+    const q = postQuery.trim().toLowerCase()
+    return posts.filter(p => {
+      if (postCategory && (p.category || '').trim() !== postCategory) return false
+      if (!q) return true
+      return (
+        (p.title || '').toLowerCase().includes(q) ||
+        (p.summary || '').toLowerCase().includes(q) ||
+        (p.tags || '').toLowerCase().includes(q) ||
+        (p.author || '').toLowerCase().includes(q)
+      )
+    })
+  }, [posts, postCategory, postQuery])
 
   useEffect(() => {
     api
@@ -108,11 +161,23 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
           <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)]">
             {cur.title}
           </h1>
-          <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-            <span>{cur.author}</span>
-            <span>·</span>
-            <span>{new Date(cur.createdAt).toLocaleDateString()}</span>
-            {cur.category && <Badge tone="neutral">{cur.category}</Badge>}
+          <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] flex-wrap">
+            <span className="font-medium text-[var(--ink-secondary)]">{cur.author || 'cvkit 编辑部'}</span>
+            {formatPostDate(cur.createdAt) && (
+              <>
+                <span>·</span>
+                <span className="font-studio-mono">{formatPostDate(cur.createdAt)}</span>
+              </>
+            )}
+            {cur.category && <Badge tone="accent">{cur.category}</Badge>}
+            {parsePostTags(cur.tags).map(tag => (
+              <span
+                key={tag}
+                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] text-[11px]"
+              >
+                #{tag}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -178,29 +243,151 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
       </div>
 
       {tab === 'posts' && (
-        <div className="space-y-3">
-          {posts === null ? (
-            <div className="space-y-3">
-              <Skeleton className="h-20" />
-              <Skeleton className="h-20" />
-            </div>
-          ) : !posts.length ? (
-            <EmptyState icon="book-open" title="暂无社区帖子" description="求职攻略与简历经验贴将在这里持续更新。" />
-          ) : (
-            posts.map(p => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => open(p.id)}
-                className="w-full text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 hover:border-[var(--border-strong)] transition-all cursor-pointer"
-              >
-                <div className="font-semibold text-sm text-[var(--ink-primary)]">{p.title}</div>
-                <div className="text-xs text-[var(--ink-muted)] mt-1.5 flex items-center gap-2 flex-wrap">
-                  {p.category && <Badge tone="neutral">{p.category}</Badge>}
-                  <span>{p.summary || p.author}</span>
+        <div className="space-y-4">
+          {posts !== null && posts.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              {postCategories.length > 1 ? (
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setPostCategory('')}
+                    className={`h-7 px-2.5 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
+                      !postCategory
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    全部 ({posts.length})
+                  </button>
+                  {postCategories.map(cat => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setPostCategory(prev => (prev === cat ? '' : cat))}
+                      className={`h-7 px-2.5 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
+                        postCategory === cat
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                          : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
                 </div>
-              </button>
-            ))
+              ) : (
+                <div className="text-xs text-[var(--ink-muted)]">
+                  共 <span className="font-studio-mono text-[var(--ink-secondary)]">{posts.length}</span> 篇精选指南
+                </div>
+              )}
+
+              <div className="relative w-full sm:w-64">
+                <Icon
+                  name="search"
+                  size={13.5}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
+                />
+                <input
+                  type="text"
+                  aria-label="搜索社区帖子"
+                  placeholder="搜索标题、标签或作者…"
+                  value={postQuery}
+                  onChange={e => setPostQuery(e.target.value)}
+                  className="w-full h-8 pl-8 pr-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs transition-colors"
+                />
+                {postQuery && (
+                  <button
+                    type="button"
+                    aria-label="清空搜索词"
+                    onClick={() => setPostQuery('')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {filteredPosts === null ? (
+            <div className="space-y-3">
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+            </div>
+          ) : !filteredPosts.length ? (
+            <EmptyState
+              icon="book-open"
+              title={posts?.length ? '没有匹配的社区帖子' : '暂无社区帖子'}
+              description={
+                posts?.length ? '试试切换分类或放宽搜索关键词。' : '求职攻略与简历经验贴将在这里持续更新。'
+              }
+              action={
+                posts?.length ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setPostCategory('')
+                      setPostQuery('')
+                    }}
+                  >
+                    清空筛选
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {filteredPosts.map(p => {
+                const tags = parsePostTags(p.tags).slice(0, 4)
+                const dateStr = formatPostDate(p.createdAt)
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => open(p.id)}
+                    className="group w-full text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3.5 hover:border-[var(--brand-ring)] transition-colors cursor-pointer space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        {p.category && <Badge tone="accent">{p.category}</Badge>}
+                        {tags.map(tag => (
+                          <span
+                            key={tag}
+                            className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] text-[11px]"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                      {dateStr && (
+                        <span className="font-studio-mono text-[11px] text-[var(--ink-muted)] shrink-0">
+                          {dateStr}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="font-semibold text-[15px] leading-snug text-[var(--ink-primary)] group-hover:text-[var(--accent-fg)] transition-colors">
+                      {p.title}
+                    </div>
+
+                    {p.summary && (
+                      <p className="text-[12.5px] leading-relaxed text-[var(--ink-secondary)] line-clamp-2">
+                        {p.summary}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[11.5px] text-[var(--ink-muted)]">
+                      <span>{p.author || 'cvkit 编辑部'}</span>
+                      <span className="inline-flex items-center gap-1 text-[var(--accent-fg)] font-medium opacity-80 group-hover:opacity-100">
+                        <span>阅读全文</span>
+                        <Icon name="arrow-right" size={12} />
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
           )}
         </div>
       )}

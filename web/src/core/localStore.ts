@@ -136,6 +136,19 @@ function emptyStore(): GuestStoreData {
   }
 }
 
+export function dedupeResumeTitle(base: string, existingTitles: Iterable<string>): string {
+  const clean = base.trim() || '未命名简历'
+  const used = new Set<string>()
+  for (const t of existingTitles) {
+    const trimmed = String(t || '').trim()
+    if (trimmed) used.add(trimmed)
+  }
+  if (!used.has(clean)) return clean
+  let idx = 2
+  while (used.has(`${clean} #${idx}`)) idx += 1
+  return `${clean} #${idx}`
+}
+
 export function createLocalStore(backing?: StorageLike) {
   const storage = backing ?? defaultStorage()
   let memCache: GuestStoreData | null = null
@@ -318,6 +331,17 @@ export function createLocalStore(backing?: StorageLike) {
         : typeof p.update_time === 'number' && Number.isFinite(p.update_time)
           ? p.update_time
           : ts
+      const events: LocalProgressEvent[] = Array.isArray(p.events)
+        ? p.events
+            .filter(
+              (ev: unknown): ev is LocalProgressEvent =>
+                isPlainObj(ev) &&
+                typeof ev.status === 'string' &&
+                typeof ev.time === 'number' &&
+                Number.isFinite(ev.time),
+            )
+            .map(ev => ({ status: ev.status, time: ev.time }))
+        : []
       return {
         id: p.id,
         name: typeof p.name === 'string' ? p.name : '',
@@ -328,6 +352,7 @@ export function createLocalStore(backing?: StorageLike) {
         link: typeof p.link === 'string' ? p.link : '',
         mark: typeof p.mark === 'string' ? p.mark : '',
         resumeId: typeof p.resumeId === 'string' ? p.resumeId : null,
+        events: events.length ? events : [{ status: p.status, time: uAt }],
         updatedAt: uAt,
         createdAt: typeof p.createdAt === 'number' && Number.isFinite(p.createdAt) ? p.createdAt : ts,
         storage: 'local',
