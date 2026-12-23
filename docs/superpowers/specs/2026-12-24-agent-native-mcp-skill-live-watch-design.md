@@ -22,7 +22,7 @@
   - 支持免登录有效 `watchToken` 或已登录简历所有者（JWT / `cvk_*`）。
   - 版本未变化时短路返回 `{ changed: false, rev, updatedAt }`（约 45 字节，零正文传输）；有变化时返回完整简历快照、`opts`、`photo` 与最近 30 条 `activities`。
 
-## 3. MCP Server v3（26 工具全景）
+## 3. MCP Server v3（27 工具全景）
 - 发现与素材：`template_list`、`snippet_list`
 - 大简历母库：`master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update`
 - 简历生命周期：`resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete`

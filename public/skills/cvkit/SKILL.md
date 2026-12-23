@@ -55,7 +55,7 @@ description: Create, edit, layout, visually inspect, live-watch, and export prof
 
 ---
 
-## 26 个 MCP 工具速查
+## 27 个 MCP 工具速查
 
 | 分类 | 工具名 | 用途 |
 |---|---|---|

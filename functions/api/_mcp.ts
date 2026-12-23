@@ -1,4 +1,4 @@
-// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（26 工具 + 实时观摩流 + 版本快照 + 零 any）
+// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（27 工具 + 实时观摩流 + 版本快照 + 零 any）
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { and, asc, eq, inArray } from 'drizzle-orm'

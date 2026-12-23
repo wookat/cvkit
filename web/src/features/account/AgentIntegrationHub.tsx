@@ -67,7 +67,7 @@ export default function AgentIntegrationHub({
       ),
     },
     codex: {
-      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 26 个简历工具）',
+      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 27 个简历工具）',
       code: `[mcp_servers.cvkit]
 url = "${mcpUrl}"
 http_headers = { Authorization = "Bearer ${tokenVal}" }`,
@@ -124,7 +124,9 @@ curl -sS -X POST "${origin}/api/export" \\
     },
     powershell: {
       label: 'Windows PowerShell（安装到当前目录 .agents/skills/cvkit）',
-      code: `New-Item -ItemType Directory -Force .agents\\skills\\cvkit\\references | Out-Null; Invoke-WebRequest "${origin}/skills/cvkit/SKILL.md" -OutFile .agents\\skills\\cvkit\\SKILL.md; Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents\\skills\\cvkit\\references\\syntax.md`,
+      code: `New-Item -ItemType Directory -Force .agents\\skills\\cvkit\\references | Out-Null
+Invoke-WebRequest "${origin}/skills/cvkit/SKILL.md" -OutFile .agents\\skills\\cvkit\\SKILL.md
+Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents\\skills\\cvkit\\references\\syntax.md`,
     },
   }
 
@@ -151,7 +153,7 @@ curl -sS -X POST "${origin}/api/export" \\
           <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
             AI Agent 接入中心（MCP v3 + Skill + Open API）
           </h2>
-          <Badge tone="accent">26 个 MCP 工具</Badge>
+          <Badge tone="accent">27 个 MCP 工具</Badge>
           <Badge tone="success">实时观摩 /live</Badge>
         </div>
         <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
@@ -354,7 +356,7 @@ curl -sS -X POST "${origin}/api/export" \\
               第 3 步 · 安装 cvkit Agent Skill（强烈推荐）
             </h3>
             <p className="text-[11px] text-[var(--ink-muted)]">
-              安装后 Agent 会自动掌握 26 个工具编排、多栏/表格语法、1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
+              安装后 Agent 会自动掌握 27 个工具编排、多栏/表格语法、1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
             </p>
           </div>
           <Tabs

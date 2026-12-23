@@ -4,7 +4,7 @@ info:
   version: 3.0.0
   description: >
     cvkit Agent-Native 在线简历系统 REST API 契约（统一 camelCase JSON、100% Zod 校验、RFC 9457 Problem Details 错误信封、全链路 X-Request-Id 与实时观摩流）。
-    同一把个人 `cvk_*` 令牌同时解锁 Streamable HTTP MCP v3（`/api/mcp`，26 个工具）与全部业务 REST API（令牌管理与管理后台严格限 JWT）。
+    同一把个人 `cvk_*` 令牌同时解锁 Streamable HTTP MCP v3（`/api/mcp`，27 个工具）与全部业务 REST API（令牌管理与管理后台严格限 JWT）。
 servers:
   - url: https://codecv.zalize.com
     description: Production
