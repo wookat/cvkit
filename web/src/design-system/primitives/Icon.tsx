@@ -16,6 +16,8 @@ import {
   Diamond,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   Folder,
   GripVertical,
@@ -32,6 +34,7 @@ import {
   Minus,
   Moon,
   MoreHorizontal,
+  Move,
   PanelLeft,
   PanelRight,
   PencilLine,
@@ -111,6 +114,9 @@ export type IconName =
   | 'zoom-in'
   | 'zoom-out'
   | 'maximize'
+  | 'eye'
+  | 'eye-off'
+  | 'move'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -166,6 +172,9 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   'zoom-in': ZoomIn,
   'zoom-out': ZoomOut,
   maximize: Maximize2,
+  eye: Eye,
+  'eye-off': EyeOff,
+  move: Move,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

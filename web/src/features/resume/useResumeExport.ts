@@ -96,13 +96,75 @@ export function compressAvatarFile(file: File): Promise<string> {
     img.onload = () => {
       try {
         const cv = document.createElement('canvas')
-        const scale = Math.min(1, 360 / img.width)
-        cv.width = Math.round(img.width * scale)
-        cv.height = Math.round(img.height * scale)
+        const scale = Math.min(1, 360 / Math.max(img.width, img.height, 1))
+        cv.width = Math.max(1, Math.round(img.width * scale))
+        cv.height = Math.max(1, Math.round(img.height * scale))
         const ctx = cv.getContext('2d')
         if (!ctx) throw new Error('无法初始化画布')
+        // 透明 PNG 转 JPEG 前垫白底，避免证件照背景变黑
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, cv.width, cv.height)
         ctx.drawImage(img, 0, 0, cv.width, cv.height)
         resolve(cv.toDataURL('image/jpeg', 0.85))
+      } catch (err) {
+        reject(err)
+      } finally {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('图片读取失败'))
+    }
+    img.src = objectUrl
+  })
+}
+
+const MAX_INLINE_DATA_URL_CHARS = 65_000
+
+export function compressInlineImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const cv = document.createElement('canvas')
+        const maxSide = 380
+        let scale = Math.min(1, maxSide / Math.max(img.width, img.height, 1))
+        const ctx = cv.getContext('2d')
+        if (!ctx) throw new Error('无法初始化画布')
+
+        // 校徽 / Logo 等透明 PNG 在体积可控时优先保留透明背景
+        if (file.type === 'image/png' || file.type === 'image/webp') {
+          cv.width = Math.max(1, Math.round(img.width * scale))
+          cv.height = Math.max(1, Math.round(img.height * scale))
+          ctx.clearRect(0, 0, cv.width, cv.height)
+          ctx.drawImage(img, 0, 0, cv.width, cv.height)
+          const pngUrl = cv.toDataURL('image/png')
+          if (pngUrl.length <= MAX_INLINE_DATA_URL_CHARS) {
+            resolve(pngUrl)
+            return
+          }
+        }
+
+        // 自适应压缩至 65KB 以内，防止超出 Markdown 120KB 持久化上限
+        const qualities = [0.82, 0.7, 0.56, 0.44]
+        for (let pass = 0; pass < 3; pass++) {
+          cv.width = Math.max(1, Math.round(img.width * scale))
+          cv.height = Math.max(1, Math.round(img.height * scale))
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, cv.width, cv.height)
+          ctx.drawImage(img, 0, 0, cv.width, cv.height)
+          for (const q of qualities) {
+            const url = cv.toDataURL('image/jpeg', q)
+            if (url.length <= MAX_INLINE_DATA_URL_CHARS) {
+              resolve(url)
+              return
+            }
+          }
+          scale *= 0.72
+        }
+        resolve(cv.toDataURL('image/jpeg', 0.4))
       } catch (err) {
         reject(err)
       } finally {

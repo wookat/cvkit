@@ -1,9 +1,10 @@
-// 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 无边框浅灰筛选胶囊 + 点阵画布 Base UI 预览弹窗
+// 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 零闪烁样式预热缓存 + 点阵画布 Base UI 预览弹窗
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { useRepo } from '../../core/useRepo'
 import { Badge, Button, Dialog, EmptyState, Icon, Skeleton } from '../../design-system'
 import { CATALOG_MAP, coverHref, skinHref, type CatalogEntry } from '../resume/composer'
+import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
 import { cleanCardTags, matchTaxonomy, TAXONOMY_GROUPS, type TaxonomyFilter } from './taxonomy'
 
@@ -20,6 +21,34 @@ const STAGE_VARS = [
   'var(--stage-amber)',
 ] as const
 
+function PreviewSkeleton() {
+  return (
+    <div className="p-6 flex justify-center">
+      <div className="w-[620px] max-w-full aspect-[210/297] bg-white border border-[var(--border-default)] p-8 space-y-5">
+        <div className="flex items-center justify-between gap-4 pb-4 border-b border-zinc-100">
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-3.5 w-64" />
+          </div>
+          <Skeleton className="h-16 w-16 rounded-full shrink-0" />
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton lines={4} />
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton lines={5} />
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton lines={4} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
   const repo = useRepo()
   const { toast } = useFeedback()
@@ -28,14 +57,19 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
   const [onlyFav, setOnlyFav] = useState(false)
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<TaxonomyFilter>({})
+  const [pvTargetId, setPvTargetId] = useState<string | null>(null)
   const [pv, setPv] = useState<{ id: string; seed: TemplateSeed } | null>(null)
-  const [pvLoading, setPvLoading] = useState(false)
+  const [pvSwitching, setPvSwitching] = useState(false)
+  const pvReqRef = useRef(0)
   const bodyRef = useRef<HTMLDivElement>(null)
   const activeItemRef = useRef<HTMLButtonElement>(null)
   const [zoom, setZoom] = useState(0.85)
 
   useEffect(() => {
     repo.favorites().then(setFavs).catch(() => {})
+    // 进入模板社区即后台预热共享样式与预览组件分包，消除首次点击白屏与黑白样式闪烁
+    void preloadBaseCss()
+    void import('../resume/PreviewPane').catch(() => {})
   }, [repo])
 
   const favSet = useMemo(() => new Set(favs), [favs])
@@ -56,17 +90,48 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
 
   const hasFilter = Boolean(onlyFav || q.trim() || filter.stage || filter.role || filter.style)
 
+  const warmTemplate = useCallback((id: string, slug?: string) => {
+    void loadTemplateSeed(id).catch(() => {})
+    preloadSkinBundle(skinHref(slug ?? CATALOG_MAP[id]?.slug ?? id))
+  }, [])
+
+  const closePreview = useCallback(() => {
+    pvReqRef.current += 1
+    setPvTargetId(null)
+    setPv(null)
+    setPvSwitching(false)
+  }, [])
+
   const openPreview = useCallback(
     async (id: string) => {
-      setPvLoading(true)
+      const reqId = ++pvReqRef.current
+      const metaSlug = CATALOG_MAP[id]?.slug ?? id
+      const cssUrl = skinHref(metaSlug)
+      const isWarm = Boolean(getCachedSkinBundle(cssUrl))
+
+      setPvTargetId(id)
+      if (!isWarm) setPvSwitching(true)
+
       try {
-        const seed = await loadTemplateSeed(id)
+        // 并行拉取模板 seed 与完整合并 CSS 包，两者同时就绪后再挂载预览，彻底杜绝无样式黑白文本闪屏
+        const [seed] = await Promise.all([
+          loadTemplateSeed(id),
+          loadSkinBundle(cssUrl).catch(() => ''),
+        ])
+        // 若 seed.slug 与 catalog slug 不同，再确保真实 skinCss 也已就绪
+        const actualSkin = skinHref(seed.slug ?? `cv-${id}`)
+        if (actualSkin !== cssUrl) {
+          await loadSkinBundle(actualSkin).catch(() => '')
+        }
+        if (pvReqRef.current !== reqId) return
         setPv({ id, seed })
       } catch {
+        if (pvReqRef.current !== reqId) return
+        setPvTargetId(null)
         toast('预览加载失败，已直接进入编辑器', 'info')
         onPick(id)
       } finally {
-        setPvLoading(false)
+        if (pvReqRef.current === reqId) setPvSwitching(false)
       }
     },
     [onPick, toast],
@@ -83,8 +148,11 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     }
   }
 
+  const dialogOpen = Boolean(pvTargetId || pv)
+  const activeId = pvTargetId ?? pv?.id ?? null
+
   useEffect(() => {
-    if (!pv) return
+    if (!dialogOpen) return
     const el = bodyRef.current
     const fitPreview = () => {
       const avail = (el?.clientWidth ?? 820) - 48
@@ -94,19 +162,19 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     const ro = new ResizeObserver(fitPreview)
     if (el) ro.observe(el)
     return () => ro.disconnect()
-  }, [pv])
+  }, [dialogOpen, pv])
 
   useEffect(() => {
-    if (!pv) return
+    if (!activeId) return
     activeItemRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [pv])
+  }, [activeId])
 
   useEffect(() => {
-    if (!pv || shown.length <= 1) return
+    if (!activeId || shown.length <= 1) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
       if (document.querySelector('[cmdk-root]')) return
-      const idx = shown.findIndex(([id]) => id === pv.id)
+      const idx = shown.findIndex(([id]) => id === activeId)
       if (idx < 0) return
       e.preventDefault()
       const nextIdx = e.key === 'ArrowDown' ? (idx + 1) % shown.length : (idx - 1 + shown.length) % shown.length
@@ -114,10 +182,10 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [pv, shown, openPreview])
+  }, [activeId, shown, openPreview])
 
-  const pvMeta = pv ? CATALOG_MAP[pv.id] ?? null : null
-  const pvIsFav = pv ? favSet.has(pv.id) : false
+  const pvMeta = activeId ? CATALOG_MAP[activeId] ?? null : null
+  const pvIsFav = activeId ? favSet.has(activeId) : false
 
   const resetFilters = () => {
     setOnlyFav(false)
@@ -271,16 +339,15 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                     type="button"
                     aria-label={`预览模板 ${t.name}`}
                     onClick={() => void openPreview(id)}
-                    onMouseEnter={() => {
-                      void loadTemplateSeed(id).catch(() => {})
-                    }}
+                    onMouseEnter={() => warmTemplate(id, t.slug)}
+                    onFocus={() => warmTemplate(id, t.slug)}
                     className="w-full block text-left cursor-pointer"
                   >
                     <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
                       <img
                         src={coverHref(id, t.slug)}
                         alt={t.name}
-                        loading="lazy"
+                        loading={idx < 8 ? 'eager' : 'lazy'}
                         decoding="async"
                         className="w-full h-full object-cover object-top"
                       />
@@ -317,7 +384,15 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                       </span>
                     </div>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={() => onPick(id)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onMouseEnter={() => warmTemplate(id, t.slug)}
+                    onClick={() => {
+                      warmTemplate(id, t.slug)
+                      onPick(id)
+                    }}
+                  >
                     套用
                   </Button>
                 </div>
@@ -327,22 +402,22 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         </div>
       )}
 
-      {/* 模板预览 Dialog（Base UI + 点阵画布 + 键盘 ↑/↓ 切换） */}
+      {/* 模板预览 Dialog（Base UI + 点阵画布 + 零闪烁切换 + 键盘 ↑/↓ 切换） */}
       <Dialog
-        open={Boolean(pv)}
-        onClose={() => setPv(null)}
-        title={pvMeta?.name ?? pv?.id ?? '模板预览'}
+        open={dialogOpen}
+        onClose={closePreview}
+        title={pvMeta?.name ?? activeId ?? '模板预览'}
         description={pvMeta ? cleanCardTags(pvMeta.tags ?? [], 4).join(' · ') : undefined}
         size="xl"
         bodyClassName="p-0 flex min-h-0"
         headerExtra={
-          pv ? (
+          activeId ? (
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
                 icon={pvIsFav ? 'heart-filled' : 'heart'}
-                onClick={() => void toggleFav(pv.id)}
+                onClick={() => void toggleFav(activeId)}
               >
                 <span className="hidden sm:inline">{pvIsFav ? '已收藏' : '收藏'}</span>
               </Button>
@@ -351,8 +426,8 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                 size="sm"
                 iconRight="arrow-right"
                 onClick={() => {
-                  const picked = pv.id
-                  setPv(null)
+                  const picked = activeId
+                  closePreview()
                   onPick(picked)
                 }}
               >
@@ -362,7 +437,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
           ) : null
         }
       >
-        {pv && (
+        {dialogOpen && (
           <>
             <aside
               aria-label="当前筛选模板列表"
@@ -374,12 +449,13 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               </div>
               <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
                 {shown.map(([id, t]) => {
-                  const active = id === pv.id
+                  const active = id === activeId
                   return (
                     <button
                       key={id}
                       ref={active ? activeItemRef : undefined}
                       type="button"
+                      onMouseEnter={() => warmTemplate(id, t.slug)}
                       onClick={() => void openPreview(id)}
                       className={`w-full text-left px-2.5 py-2 rounded-[var(--radius-md)] text-xs cursor-pointer transition-colors ${
                         active
@@ -401,27 +477,22 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               </div>
             </aside>
 
-            <div ref={bodyRef} className="flex-1 min-w-0 overflow-auto canvas-stage">
-              {pvLoading ? (
-                <div className="w-[560px] max-w-full mx-auto space-y-3 p-6">
-                  <Skeleton className="h-8 w-2/3" />
-                  <Skeleton lines={8} />
+            <div ref={bodyRef} className="relative flex-1 min-w-0 overflow-auto canvas-stage">
+              {pvSwitching && pv && (
+                <div className="sticky top-2 z-20 mx-auto w-fit px-2.5 py-1 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-secondary)] pointer-events-none">
+                  正在切换样式…
                 </div>
+              )}
+              {!pv ? (
+                <PreviewSkeleton />
               ) : (
-                <Suspense
-                  fallback={
-                    <div className="w-[560px] max-w-full mx-auto space-y-3 p-6">
-                      <Skeleton className="h-8 w-2/3" />
-                      <Skeleton lines={8} />
-                    </div>
-                  }
-                >
+                <Suspense fallback={<PreviewSkeleton />}>
                   <PreviewPane
                     md={pv.seed.content ?? ''}
                     skinCss={skinHref(pv.seed.slug ?? `cv-${pv.id}`)}
                     seed={pv.seed}
                     opts={{ zoom }}
-                    templateName={pvMeta?.name}
+                    templateName={CATALOG_MAP[pv.id]?.name}
                   />
                 </Suspense>
               )}

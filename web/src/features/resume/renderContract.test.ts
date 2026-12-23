@@ -4,7 +4,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { convertResumeDOM, fontMark } from '../../../../shared/mth/render'
 import { markdownToHTML } from '../../../../shared/mth'
-import { paperStyle, type TemplateSeed } from './renderContract'
+import { createResumePaper, paperStyle, type TemplateSeed } from './renderContract'
+import { sanitizeClientPaperOpts } from './paperOpts'
 import { skinHref } from './composer'
 import catalog from '../templates/catalog.json'
 
@@ -58,5 +59,67 @@ describe('all 114 templates use the cvkit rendering contract', () => {
     expect(style['line-height']).toBe('1.4')
     expect(style['font-size']).toBe('16px')
     expect(style['font-family']).toContain('Noto Sans SC')
+  })
+
+  it('supports uploading, repositioning, resizing, reshaping, and hiding inline & floating avatars cleanly', () => {
+    const seed22 = readSeed('22')
+    const photo = 'data:image/jpeg;base64,AAAA'
+
+    // 1. Inline Markdown avatar (template 22) adopts uploaded photo without mutating Markdown
+    const pReplaced = createResumePaper(seed22.content || '', seed22, {}, photo)
+    const imgReplaced = pReplaced.querySelector('img[data-cv-avatar="1"]')
+    expect(imgReplaced?.getAttribute('src')).toBe(photo)
+    expect(imgReplaced?.getAttribute('alt')).toBe('个人头像')
+
+    // 2. Dragged/floating inline avatar detaches onto paper with exact left/top/width/shape and removes empty flex column
+    const pFloat = createResumePaper(
+      seed22.content || '',
+      seed22,
+      { avatar: { floating: true, left: 620, top: 36, width: 100, shape: 'circle' } },
+      photo,
+    )
+    const imgFloat = pFloat.querySelector(':scope > img[data-cv-avatar="1"]') as HTMLImageElement | null
+    expect(imgFloat).not.toBeNull()
+    expect(imgFloat?.style.position).toBe('absolute')
+    expect(imgFloat?.style.left).toBe('620px')
+    expect(imgFloat?.style.top).toBe('36px')
+    expect(imgFloat?.style.width).toBe('100px')
+    expect(imgFloat?.style.height).toBe('100px')
+    expect(imgFloat?.style.borderRadius).toBe('50%')
+    expect(pFloat.querySelectorAll('.head-layout .flex-layout-item')).toHaveLength(2)
+
+    // 3. Hidden avatar removes inline avatar cleanly
+    const pHidden = createResumePaper(seed22.content || '', seed22, { avatar: { hidden: true } }, photo)
+    expect(pHidden.querySelector('img[data-cv-avatar="1"]')).toBeNull()
+    expect(pHidden.querySelector('img[alt="个人头像"]')).toBeNull()
+
+    // 4. Adding photo on a template with NO seed.avatar and NO inline Markdown avatar appends a movable floating avatar
+    const pNoDefault = createResumePaper('## 个人简介\n内容', { avatar: null }, {}, photo)
+    const imgAdded = pNoDefault.querySelector(':scope > img[data-cv-avatar="1"]') as HTMLImageElement | null
+    expect(imgAdded).not.toBeNull()
+    expect(imgAdded?.getAttribute('src')).toBe(photo)
+    expect(imgAdded?.style.position).toBe('absolute')
+
+    // 5. Seed avatar with string top ('20') and radius type renders accurately
+    const pRadius = createResumePaper('## 简介', {
+      avatar: { top: '20' as unknown as number, left: 660, type: 'radius', url: '/images/avatar-placeholder.svg' },
+    })
+    const imgRadius = pRadius.querySelector('img[data-cv-avatar="1"]') as HTMLImageElement | null
+    expect(imgRadius?.style.top).toBe('20px')
+    expect(imgRadius?.style.borderRadius).toBe('10px')
+
+    // 6. Client paper opts sanitizes valid & rejects invalid avatar config
+    expect(
+      sanitizeClientPaperOpts({
+        avatar: { floating: true, left: 612.6, top: 44.2, width: 108, shape: 'round-square' },
+      }),
+    ).toEqual({
+      avatar: { floating: true, left: 613, top: 44, width: 108, shape: 'round-square' },
+    })
+    expect(
+      sanitizeClientPaperOpts({
+        avatar: { left: -50, top: 9999, width: 12, shape: 'evil' },
+      }),
+    ).toEqual({})
   })
 })

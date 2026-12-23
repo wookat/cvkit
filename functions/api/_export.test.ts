@@ -44,11 +44,13 @@ describe('functions/api/_export security & server-side rendering', () => {
       fontSize: 13.5,
       lineHeight: 1.5,
       fontFamily: "'Noto Sans SC', sans-serif",
+      avatar: { floating: true, left: 620, top: 24, width: 96, shape: 'circle' },
     })).toEqual({
       color: '#2f6bfe',
       fontSize: 13.5,
       lineHeight: 1.5,
       fontFamily: "'Noto Sans SC', sans-serif",
+      avatar: { floating: true, left: 620, top: 24, width: 96, shape: 'circle' },
     })
 
     const evil = sanitizePaperOptions({
@@ -56,11 +58,13 @@ describe('functions/api/_export security & server-side rendering', () => {
       fontSize: 999,
       lineHeight: 0.1,
       fontFamily: 'Arial; background:url(https://evil.com)',
+      avatar: { left: -10, top: 5000, width: 10, shape: 'url(evil)' },
     })
     expect(evil.color).toBeUndefined()
     expect(evil.fontSize).toBeUndefined()
     expect(evil.lineHeight).toBeUndefined()
     expect(evil.fontFamily).toBeUndefined()
+    expect(evil.avatar).toBeUndefined()
   })
 
   it('escapes raw HTML/script tags and blocks attribute injection, javascript: links, and SVG/style data-URI bypasses in markdown', () => {

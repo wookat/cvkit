@@ -17,15 +17,28 @@ import { Alert, Button, Drawer, Icon, Input, Skeleton, Tabs } from '../../design
 import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
 import { CATALOG_MAP, composeMd, coverHref, skinHref, templateMeta, type SelItem } from './composer'
+import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
 import EditorToolbar, { type StudioPaneMode } from './EditorToolbar'
+import {
+  hasInlineAvatarMarkdown,
+  insertMarkdownImage,
+  removeMarkdownImageAt,
+  replaceMarkdownImageAt,
+} from './imageMarkdown'
 import InspectorPanel from './InspectorPanel'
 import { parseMarkdownOutline } from './outline'
 import { parseStoredPaperOpts, serializePaperOpts } from './paperOpts'
-import PreviewPane, { A4_HEIGHT_PX, type PageMetrics, type PreviewHandle } from './PreviewPane'
-import type { PaperOptions } from './renderContract'
-import { compressAvatarFile, useResumeExport } from './useResumeExport'
-import { useTemplateSeed } from './useTemplateSeed'
+import PreviewPane, {
+  A4_HEIGHT_PX,
+  type AvatarMeasuredBox,
+  type InlineImageRef,
+  type PageMetrics,
+  type PreviewHandle,
+} from './PreviewPane'
+import type { AvatarConfig, PaperOptions } from './renderContract'
+import { compressAvatarFile, compressInlineImageFile, useResumeExport } from './useResumeExport'
+import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
 
 const ContentEditor = lazy(() => import('./ContentEditor'))
@@ -108,7 +121,11 @@ export default function EditorPage({
   const { seed, error: seedError } = useTemplateSeed(tplId)
   const preview = useRef<PreviewHandle>(null)
   const cmRef = useRef<ReactCodeMirrorRef>(null)
+  const avatarPickerRef = useRef<HTMLInputElement>(null)
+  const inlineReplacePickerRef = useRef<HTMLInputElement>(null)
+  const pendingInlineReplaceRef = useRef<InlineImageRef | null>(null)
   const [photo, setPhoto] = useState('')
+  const [avatarBox, setAvatarBox] = useState<AvatarMeasuredBox | null>(null)
   const extrasRef = useRef<Record<string, string>>({})
   const [rid, setRid] = useState<string | undefined>(initRid)
   const [aiOpen, setAiOpen] = useState(false)
@@ -142,6 +159,10 @@ export default function EditorPage({
     isPro: Boolean(isAuthed && me?.isPro),
     previewRef: preview,
   })
+
+  useEffect(() => {
+    void preloadBaseCss()
+  }, [])
 
   useEffect(() => {
     if (aiOpen) setAiMounted(true)
@@ -274,6 +295,8 @@ export default function EditorPage({
     return () => clearTimeout(saveTimer.current)
   }, [md, rid, repo])
 
+  const avatarOptsKey = JSON.stringify(opts.avatar ?? null)
+
   useEffect(() => {
     if (!rid || !hydratedRef.current || !optsDirtyRef.current) return
     clearTimeout(optsTimer.current)
@@ -286,7 +309,7 @@ export default function EditorPage({
       optsDirtyRef.current = false
     }, 500)
     return () => clearTimeout(optsTimer.current)
-  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, rid, repo])
+  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, avatarOptsKey, rid, repo])
 
   const flushSaveNow = useCallback(
     async (silent = false) => {
@@ -350,11 +373,16 @@ export default function EditorPage({
       (next.color !== opts.color ||
         next.fontSize !== opts.fontSize ||
         next.lineHeight !== opts.lineHeight ||
-        next.fontFamily !== opts.fontFamily)
+        next.fontFamily !== opts.fontFamily ||
+        JSON.stringify(next.avatar ?? null) !== JSON.stringify(opts.avatar ?? null))
     ) {
       optsDirtyRef.current = true
     }
     setOpts(next)
+  }
+
+  const handleAvatarChange = (nextAvatar: AvatarConfig | undefined) => {
+    handleOptsChange({ ...opts, avatar: nextAvatar })
   }
 
   const handleSelectChange = (nextSels: SelItem[], userInitiated: boolean) => {
@@ -396,23 +424,109 @@ export default function EditorPage({
     setMd(composeMd({ title: title || meta?.name || '我的简历', items: sels }))
   }
 
+  const hasDefaultAvatar = useMemo(
+    () => Boolean(seed?.avatar) || hasInlineAvatarMarkdown(md),
+    [seed?.avatar, md],
+  )
+
   const uploadPhoto = async (f: File) => {
     try {
       const url = await compressAvatarFile(f)
       setPhoto(url)
       extrasRef.current.photo = url
+      // 若之前隐藏了头像，上传新照片时自动恢复显示
+      let nextOpts = opts
+      if (opts.avatar?.hidden) {
+        const cleaned = { ...opts.avatar }
+        delete cleaned.hidden
+        nextOpts = { ...opts, avatar: Object.keys(cleaned).length ? cleaned : undefined }
+        setOpts(nextOpts)
+        extrasRef.current.paper_opts = serializePaperOpts(nextOpts)
+      }
       if (rid && hydratedRef.current) {
         await repo.saveExtras(rid, extrasRef.current)
       }
-      toast('照片已更新', 'success')
+      toast('头像照片已更新', 'success')
     } catch (e: unknown) {
       setSaveErr(e instanceof Error ? e.message : '照片保存失败')
     }
   }
 
+  const clearPhoto = async () => {
+    try {
+      setPhoto('')
+      delete extrasRef.current.photo
+      if (!hasDefaultAvatar && opts.avatar) {
+        const nextOpts = { ...opts, avatar: undefined }
+        setOpts(nextOpts)
+        extrasRef.current.paper_opts = serializePaperOpts(nextOpts)
+      }
+      if (rid && hydratedRef.current) {
+        await repo.saveExtras(rid, extrasRef.current)
+      }
+      toast(hasDefaultAvatar ? '已还原模板默认头像' : '已移除简历头像', 'success')
+    } catch (e: unknown) {
+      setSaveErr(e instanceof Error ? e.message : '移除头像失败')
+    }
+  }
+
+  const insertInlineImage = async (f: File) => {
+    try {
+      const dataUrl = await compressInlineImageFile(f)
+      const baseAlt = f.name.replace(/\.[^.]+$/, '').slice(0, 24) || '插图'
+      const cursor = mode === 'md' ? cmRef.current?.view?.state.selection.main.head : undefined
+      const { md: nextMd, nextCursor } = insertMarkdownImage(md, dataUrl, baseAlt, cursor)
+      dirtyRef.current = true
+      manualEditRef.current = true
+      setMd(nextMd)
+      if (mode === 'md') {
+        requestAnimationFrame(() => {
+          const view = cmRef.current?.view
+          if (!view) return
+          const pos = Math.min(nextCursor, view.state.doc.length)
+          view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
+        })
+      }
+      toast('图片已插入正文，点击画布图片可随时替换或删除', 'success')
+    } catch (e: unknown) {
+      toast(`图片插入失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
+
+  const replaceInlineImage = async (target: InlineImageRef, f: File) => {
+    try {
+      const dataUrl = await compressInlineImageFile(f)
+      const nextMd = replaceMarkdownImageAt(md, target.src, target.alt, target.occurrence, dataUrl)
+      if (nextMd === md) {
+        toast('未在正文中定位到该图片标记', 'error')
+        return
+      }
+      dirtyRef.current = true
+      manualEditRef.current = true
+      setMd(nextMd)
+      toast('正文图片已替换', 'success')
+    } catch (e: unknown) {
+      toast(`替换图片失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
+
+  const removeInlineImage = (target: InlineImageRef) => {
+    const nextMd = removeMarkdownImageAt(md, target.src, target.alt, target.occurrence)
+    if (nextMd === md) return
+    dirtyRef.current = true
+    manualEditRef.current = true
+    setMd(nextMd)
+    toast('已删除该正文图片', 'success')
+  }
+
   const handleTemplateChange = (nextTpl: string) => {
+    preloadSkinBundle(skinHref(templateMeta(nextTpl)?.slug ?? nextTpl))
     setTplId(nextTpl)
     setTplDrawerOpen(false)
+    // 切换皮肤时重置旧模板坐标偏移，保留用户上传的头像照片
+    if (opts.avatar) {
+      handleOptsChange({ ...opts, avatar: undefined })
+    }
     if (rid) {
       repo
         .updateResume(rid, { templateId: nextTpl })
@@ -688,6 +802,14 @@ export default function EditorPage({
           templateName={meta?.name ?? tplId}
           onMetrics={setPageMetrics}
           onZoomChange={setLiveZoom}
+          onAvatarChange={handleAvatarChange}
+          onAvatarBoxChange={setAvatarBox}
+          onRequestReplaceAvatar={() => avatarPickerRef.current?.click()}
+          onRequestReplaceInlineImage={img => {
+            pendingInlineReplaceRef.current = img
+            inlineReplacePickerRef.current?.click()
+          }}
+          onRemoveInlineImage={removeInlineImage}
         />
       </div>
     </div>
@@ -712,9 +834,12 @@ export default function EditorPage({
       pageMetrics={pageMetrics}
       fitting={fitting}
       onAutoFit={() => void handleAutoFit()}
-      hasAvatar={Boolean(seed?.avatar)}
-      hasPhoto={Boolean(photo)}
+      hasDefaultAvatar={hasDefaultAvatar}
+      photo={photo}
+      avatarBox={avatarBox}
       onUploadPhoto={f => void uploadPhoto(f)}
+      onClearPhoto={() => void clearPhoto()}
+      onInsertImage={f => void insertInlineImage(f)}
       onExportMd={exportMarkdown}
       onExportPng={() => void exportCloud('png')}
       exporting={exporting}
@@ -723,6 +848,30 @@ export default function EditorPage({
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--surface-card)] text-[var(--ink-primary)]">
+      <input
+        ref={avatarPickerRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) void uploadPhoto(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={inlineReplacePickerRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          const target = pendingInlineReplaceRef.current
+          pendingInlineReplaceRef.current = null
+          if (f && target) void replaceInlineImage(target, f)
+          e.target.value = ''
+        }}
+      />
       <EditorToolbar
         title={title}
         onTitleChange={setTitle}
@@ -757,9 +906,12 @@ export default function EditorPage({
         pageMetrics={pageMetrics}
         fitting={fitting}
         onAutoFit={() => void handleAutoFit()}
-        hasAvatar={Boolean(seed?.avatar)}
-        hasPhoto={Boolean(photo)}
+        hasDefaultAvatar={hasDefaultAvatar}
+        photo={photo}
+        avatarBox={avatarBox}
         onUploadPhoto={f => void uploadPhoto(f)}
+        onClearPhoto={() => void clearPhoto()}
+        onInsertImage={f => void insertInlineImage(f)}
         rid={rid}
         onOpenHistory={async () => {
           if (!rid) return
@@ -923,6 +1075,10 @@ export default function EditorPage({
                 <button
                   key={id}
                   type="button"
+                  onMouseEnter={() => {
+                    void loadTemplateSeed(id).catch(() => {})
+                    preloadSkinBundle(skinHref(t.slug ?? id))
+                  }}
                   onClick={() => handleTemplateChange(id)}
                   className={`text-left rounded-[var(--radius-lg)] border-[1.5px] overflow-hidden cursor-pointer transition-colors ${
                     active

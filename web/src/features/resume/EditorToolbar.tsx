@@ -3,7 +3,7 @@ import { isLocalId } from '../../core/localStore'
 import { useTheme } from '../../core/theme'
 import { Button, DropdownMenu, Icon, IconButton, Popover, Tabs } from '../../design-system'
 import InspectorPanel from './InspectorPanel'
-import type { PageMetrics } from './PreviewPane'
+import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
 import type { PaperOptions, TemplateSeed } from './renderContract'
 
 export type StudioPaneMode = 'split' | 'source' | 'canvas'
@@ -34,9 +34,12 @@ export default function EditorToolbar({
   pageMetrics,
   fitting,
   onAutoFit,
-  hasAvatar,
-  hasPhoto,
+  hasDefaultAvatar,
+  photo,
+  avatarBox,
   onUploadPhoto,
+  onClearPhoto,
+  onInsertImage,
   rid,
   onOpenHistory,
   aiOpen,
@@ -77,9 +80,12 @@ export default function EditorToolbar({
   pageMetrics: PageMetrics | null
   fitting: boolean
   onAutoFit: () => void
-  hasAvatar: boolean
-  hasPhoto: boolean
+  hasDefaultAvatar: boolean
+  photo: string
+  avatarBox: AvatarMeasuredBox | null
   onUploadPhoto: (f: File) => void
+  onClearPhoto: () => void
+  onInsertImage: (f: File) => void
   rid?: string
   onOpenHistory: () => void
   aiOpen: boolean
@@ -225,9 +231,12 @@ export default function EditorToolbar({
                   close()
                   onAutoFit()
                 }}
-                hasAvatar={hasAvatar}
-                hasPhoto={hasPhoto}
+                hasDefaultAvatar={hasDefaultAvatar}
+                photo={photo}
+                avatarBox={avatarBox}
                 onUploadPhoto={onUploadPhoto}
+                onClearPhoto={onClearPhoto}
+                onInsertImage={onInsertImage}
                 onExportMd={() => {
                   close()
                   onExportMd()

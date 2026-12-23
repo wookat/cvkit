@@ -1,8 +1,17 @@
-// Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，零死空洞）
+// Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
 import { useRef } from 'react'
-import { Button, Icon, Select, SwatchPicker } from '../../design-system'
-import { A4_HEIGHT_PX, type PageMetrics } from './PreviewPane'
-import type { PaperOptions, TemplateSeed } from './renderContract'
+import { Button, Icon, Select, Slider, SwatchPicker } from '../../design-system'
+import { A4_HEIGHT_PX, type AvatarMeasuredBox, type PageMetrics } from './PreviewPane'
+import {
+  AVATAR_RADII,
+  DEFAULT_FLOATING_AVATAR,
+  normalizeAvatarShape,
+  normalizeAvatarUrl,
+  type AvatarConfig,
+  type AvatarShape,
+  type PaperOptions,
+  type TemplateSeed,
+} from './renderContract'
 
 const LINE_HEIGHTS = [1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.7, 1.8, 2.0]
 
@@ -24,6 +33,16 @@ const ZOOM_PRESETS = [
   { value: '1', label: '100%' },
 ] as const
 
+const AVATAR_SHAPE_OPTIONS: ReadonlyArray<{ value: AvatarShape; label: string }> = [
+  { value: 'circle', label: '圆形' },
+  { value: 'round-square', label: '圆角' },
+  { value: 'square', label: '方形' },
+]
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
 export interface InspectorPanelProps {
   tplName: string
   onOpenTemplateDrawer: () => void
@@ -38,9 +57,12 @@ export interface InspectorPanelProps {
   pageMetrics: PageMetrics | null
   fitting: boolean
   onAutoFit: () => void
-  hasAvatar: boolean
-  hasPhoto: boolean
+  hasDefaultAvatar: boolean
+  photo: string
+  avatarBox: AvatarMeasuredBox | null
   onUploadPhoto: (f: File) => void
+  onClearPhoto: () => void
+  onInsertImage: (f: File) => void
   onExportMd: () => void
   onExportPng: () => void
   exporting: '' | 'pdf' | 'png'
@@ -61,15 +83,19 @@ export default function InspectorPanel({
   pageMetrics,
   fitting,
   onAutoFit,
-  hasAvatar,
-  hasPhoto,
+  hasDefaultAvatar,
+  photo,
+  avatarBox,
   onUploadPhoto,
+  onClearPhoto,
+  onInsertImage,
   onExportMd,
   onExportPng,
   exporting,
   compact = false,
 }: InspectorPanelProps) {
-  const fileRef = useRef<HTMLInputElement>(null)
+  const avatarFileRef = useRef<HTMLInputElement>(null)
+  const inlineImgRef = useRef<HTMLInputElement>(null)
   const curFontSize = opts.fontSize ?? 14
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
 
@@ -78,6 +104,65 @@ export default function InspectorPanel({
     ? Math.min(130, Math.round((pageMetrics.contentHeightPx / targetH) * 100))
     : null
 
+  const hasAnyAvatar = Boolean(photo || hasDefaultAvatar)
+  const avatarHidden = Boolean(opts.avatar?.hidden)
+  const avatarVisible = hasAnyAvatar && !avatarHidden
+  const avatarPreviewSrc =
+    photo || (hasDefaultAvatar ? normalizeAvatarUrl(seed?.avatar?.url) || '/images/avatar-placeholder.svg' : '')
+  const curShape: AvatarShape =
+    opts.avatar?.shape ??
+    avatarBox?.shape ??
+    (seed?.avatar ? normalizeAvatarShape(seed.avatar.type) : DEFAULT_FLOATING_AVATAR.shape)
+  const curWidth = clamp(
+    Math.round(
+      opts.avatar?.width ??
+        avatarBox?.width ??
+        (seed?.avatar?.width !== undefined ? Number(seed.avatar.width) : DEFAULT_FLOATING_AVATAR.width),
+    ),
+    48,
+    220,
+  )
+  const curLeft = clamp(
+    Math.round(
+      opts.avatar?.left ??
+        avatarBox?.left ??
+        (seed?.avatar ? Number(seed.avatar.left) || 0 : DEFAULT_FLOATING_AVATAR.left),
+    ),
+    0,
+    750,
+  )
+  const curTop = clamp(
+    Math.round(
+      opts.avatar?.top ??
+        avatarBox?.top ??
+        (seed?.avatar ? Number(seed.avatar.top) || 0 : DEFAULT_FLOATING_AVATAR.top),
+    ),
+    0,
+    1080,
+  )
+  const avatarCustomized = Boolean(
+    opts.avatar?.floating || opts.avatar?.width !== undefined || opts.avatar?.shape !== undefined,
+  )
+
+  const patchAvatar = (patch: Partial<AvatarConfig>) => {
+    const next: AvatarConfig = { ...opts.avatar, ...patch }
+    if (!next.hidden) delete next.hidden
+    onOptsChange({ ...opts, avatar: Object.keys(next).length ? next : undefined })
+  }
+
+  const moveAvatarCoord = (axis: 'left' | 'top', rawValue: number) => {
+    if (!Number.isFinite(rawValue)) return
+    const nextLeft = axis === 'left' ? clamp(Math.round(rawValue), 0, 750) : curLeft
+    const nextTop = axis === 'top' ? clamp(Math.round(rawValue), 0, 1080) : curTop
+    patchAvatar({
+      floating: true,
+      left: nextLeft,
+      top: nextTop,
+      width: curWidth,
+      shape: curShape,
+    })
+  }
+
   const stepFont = (delta: number) => {
     const next = Math.min(24, Math.max(8, Number((curFontSize + delta).toFixed(1))))
     onOptsChange({ ...opts, fontSize: next })
@@ -85,19 +170,28 @@ export default function InspectorPanel({
 
   return (
     <div className="h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] overflow-y-auto text-xs">
-      {hasAvatar && (
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={e => {
-            const f = e.target.files?.[0]
-            if (f) onUploadPhoto(f)
-            e.target.value = ''
-          }}
-        />
-      )}
+      <input
+        ref={avatarFileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) onUploadPhoto(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={inlineImgRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) onInsertImage(f)
+          e.target.value = ''
+        }}
+      />
 
       {!compact && (
         <div className="h-9 px-3 border-b border-[var(--border-default)] flex items-center justify-between shrink-0">
@@ -105,7 +199,7 @@ export default function InspectorPanel({
           <button
             type="button"
             onClick={() => {
-              onOptsChange({ zoom: opts.zoom, showPages: opts.showPages, color: '' })
+              onOptsChange({ zoom: opts.zoom, showPages: opts.showPages, color: '', avatar: undefined })
               onTargetPagesChange(null)
               onAutoFitZoomChange(true)
             }}
@@ -224,7 +318,174 @@ export default function InspectorPanel({
         />
       </div>
 
-      {/* 4. 目标页数与智能控页 + A4 健康度 */}
+      {/* 4. 头像与图片（全 114 套模板可用：上传、替换、形状、尺寸、坐标移动、隐藏与正文插图） */}
+      <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold">头像与图片</span>
+          {avatarVisible && avatarCustomized ? (
+            <button
+              type="button"
+              onClick={() => onOptsChange({ ...opts, avatar: undefined })}
+              className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+            >
+              重置位置
+            </button>
+          ) : avatarHidden ? (
+            <span className="text-[10.5px] text-[var(--ink-muted)]">已隐藏</span>
+          ) : null}
+        </div>
+
+        {/* 头像缩略图 + 上传/替换/隐藏操作 */}
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-10 h-10 shrink-0 border border-[var(--border-default)] bg-[var(--surface-subtle)] flex items-center justify-center overflow-hidden"
+            style={{ borderRadius: avatarVisible ? AVATAR_RADII[curShape] : '6px' }}
+          >
+            {avatarVisible && avatarPreviewSrc ? (
+              <img src={avatarPreviewSrc} alt="当前头像" className="w-full h-full object-cover" />
+            ) : (
+              <Icon name="user" size={16} className="text-[var(--ink-muted)]" />
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="upload"
+              className="flex-1"
+              onClick={() => avatarFileRef.current?.click()}
+            >
+              {avatarVisible ? '替换照片' : '上传照片'}
+            </Button>
+
+            {avatarVisible && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={hasDefaultAvatar ? 'eye-off' : 'trash'}
+                title={hasDefaultAvatar ? '隐藏简历头像' : '移除已上传头像'}
+                onClick={() => {
+                  if (hasDefaultAvatar) {
+                    patchAvatar({ hidden: true })
+                  } else {
+                    onClearPhoto()
+                  }
+                }}
+              >
+                {hasDefaultAvatar ? '隐藏' : '移除'}
+              </Button>
+            )}
+
+            {avatarHidden && (
+              <Button
+                variant="accent"
+                size="sm"
+                icon="eye"
+                onClick={() => patchAvatar({ hidden: false })}
+              >
+                显示
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* 头像形状、尺寸与精确坐标微调 */}
+        {avatarVisible && (
+          <div className="space-y-2 pt-0.5">
+            <div className="grid grid-cols-3 gap-1">
+              {AVATAR_SHAPE_OPTIONS.map(opt => {
+                const active = curShape === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => patchAvatar({ shape: opt.value })}
+                    className={`h-7 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="text-[var(--ink-muted)]">头像宽度</span>
+                <span className="font-studio-mono text-[var(--ink-secondary)]">{curWidth}px</span>
+              </div>
+              <Slider
+                label="头像宽度"
+                min={48}
+                max={180}
+                step={2}
+                value={clamp(curWidth, 48, 180)}
+                onChange={v => patchAvatar({ width: v, shape: curShape })}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] focus-within:outline-1 focus-within:outline-[var(--brand-ring)]">
+                <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">X</span>
+                <input
+                  type="number"
+                  aria-label="头像横坐标 X"
+                  min={0}
+                  max={750}
+                  step={4}
+                  value={curLeft}
+                  onChange={e => moveAvatarCoord('left', Number(e.target.value))}
+                  className="w-full min-w-0 bg-transparent font-studio-mono text-[11px] text-[var(--ink-primary)] focus:outline-none"
+                />
+              </label>
+              <label className="flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] focus-within:outline-1 focus-within:outline-[var(--brand-ring)]">
+                <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">Y</span>
+                <input
+                  type="number"
+                  aria-label="头像纵坐标 Y"
+                  min={0}
+                  max={1080}
+                  step={4}
+                  value={curTop}
+                  onChange={e => moveAvatarCoord('top', Number(e.target.value))}
+                  className="w-full min-w-0 bg-transparent font-studio-mono text-[11px] text-[var(--ink-primary)] focus:outline-none"
+                />
+              </label>
+            </div>
+
+            {photo && hasDefaultAvatar && (
+              <button
+                type="button"
+                onClick={onClearPhoto}
+                className="text-[10.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:underline cursor-pointer"
+              >
+                清除自定义照片，还原模板占位图
+              </button>
+            )}
+
+            <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
+              画布上可直接点击头像拖拽移动、拉右下角缩放或双击替换
+            </p>
+          </div>
+        )}
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="image"
+          className="w-full"
+          onClick={() => inlineImgRef.current?.click()}
+        >
+          插入正文图片
+        </Button>
+      </div>
+
+      {/* 5. 目标页数与智能控页 + A4 健康度 */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold">目标页数与控页</span>
@@ -285,7 +546,7 @@ export default function InspectorPanel({
         )}
       </div>
 
-      {/* 5. 画布缩放 + 头像 + 快捷交付 */}
+      {/* 6. 画布缩放 + 快捷交付 */}
       <div className="p-3 space-y-2.5">
         <div className="space-y-1.5">
           <span className="text-[11px] font-semibold">画布缩放</span>
@@ -317,18 +578,6 @@ export default function InspectorPanel({
             })}
           </div>
         </div>
-
-        {hasAvatar && (
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="image"
-            className="w-full"
-            onClick={() => fileRef.current?.click()}
-          >
-            {hasPhoto ? '更换证件照' : '上传证件照'}
-          </Button>
-        )}
 
         <div className="grid grid-cols-2 gap-1.5 pt-1">
           <Button variant="secondary" size="sm" icon="file-text" onClick={onExportMd}>
