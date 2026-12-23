@@ -66,6 +66,11 @@ export interface LocalResume {
   storage: 'local'
 }
 
+export interface LocalProgressEvent {
+  status: string
+  time: number
+}
+
 export interface LocalProgress {
   id: string
   name: string
@@ -76,6 +81,7 @@ export interface LocalProgress {
   link: string
   mark: string
   resumeId: string | null
+  events?: LocalProgressEvent[]
   updatedAt: number
   createdAt: number
   storage: 'local'
@@ -155,9 +161,19 @@ export function createLocalStore(backing?: StorageLike) {
 
   function normalizeProgress(p: LocalProgress): LocalProgress {
     const leg = p as unknown as { update_time?: number; updatedAt?: number }
+    const updatedAt = Number.isFinite(leg.updatedAt)
+      ? leg.updatedAt!
+      : Number.isFinite(leg.update_time)
+        ? leg.update_time!
+        : Date.now()
+    const events =
+      Array.isArray(p.events) && p.events.length > 0
+        ? p.events.map(ev => ({ status: String(ev.status || p.status), time: Number(ev.time || updatedAt) }))
+        : [{ status: p.status || '已投递', time: p.createdAt || updatedAt }]
     return {
       ...p,
-      updatedAt: Number.isFinite(leg.updatedAt) ? leg.updatedAt! : Number.isFinite(leg.update_time) ? leg.update_time! : Date.now(),
+      events,
+      updatedAt,
     }
   }
 
@@ -730,21 +746,32 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Progress ----
     progressList(): LocalProgress[] {
-      return read().progress.slice().sort((a, b) => b.updatedAt - a.updatedAt).map(p => ({ ...p }))
+      return read()
+        .progress.slice()
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map(p => ({ ...p, events: (p.events ?? []).map(ev => ({ ...ev })) }))
+    },
+    progressEvents(id: string): LocalProgressEvent[] {
+      const p = read().progress.find(x => x.id === id)
+      if (!p) return []
+      const evs = p.events && p.events.length > 0 ? p.events : [{ status: p.status, time: p.updatedAt }]
+      return [...evs].reverse()
     },
     addProgress(b: Partial<LocalProgress>): LocalProgress {
       return mutate(d => {
         const ts = Date.now()
+        const initialStatus = b.status || '已投递'
         const row: LocalProgress = {
           id: genId('p'),
           name: b.name || '',
           post: b.post || '',
           workLocation: b.workLocation || '',
-          status: b.status || '已投递',
+          status: initialStatus,
           channel: b.channel || '',
           link: b.link || '',
           mark: b.mark || '',
           resumeId: b.resumeId || null,
+          events: [{ status: initialStatus, time: ts }],
           updatedAt: ts,
           createdAt: ts,
           storage: 'local',
@@ -757,7 +784,16 @@ export function createLocalStore(backing?: StorageLike) {
       mutate(d => {
         const p = d.progress.find(x => x.id === id)
         if (!p) return
-        Object.assign(p, b, { updatedAt: Date.now() })
+        const ts = Date.now()
+        const prevStatus = p.status
+        const prevEvents =
+          Array.isArray(p.events) && p.events.length > 0
+            ? [...p.events]
+            : [{ status: prevStatus, time: p.createdAt || p.updatedAt }]
+        if (b.status && b.status !== prevStatus) {
+          prevEvents.push({ status: b.status, time: ts })
+        }
+        Object.assign(p, b, { events: prevEvents, updatedAt: ts })
       })
     },
     delProgress(id: string): void {

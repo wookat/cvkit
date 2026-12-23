@@ -48,6 +48,10 @@ export const unwrapDirectives = (ser: string) =>
     // 剥离 GFM 自动包裹的邮箱与裸链接尖括号（如 <a@b.com> -> a@b.com），防止 shared/mth 转义显示尖括号
     .replace(/<([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})>/g, '$1')
     .replace(/<(https?:\/\/[^\s>]+)>/g, '$1')
+    // 清理 ProseMirror/Milkdown 对空列表项与空行自动注入的 <br /> 和 &nbsp;，防止画布出现字面 <br />
+    .replace(/^(\s*[-*+]\s+)<br\s*\/?>\s*$/gim, '$1')
+    .replace(/<br\s*\/?>/gi, '')
+    .replace(/&nbsp;/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
 
 function alignCn(raw?: string): string {
@@ -84,6 +88,9 @@ function createDirectivePillPlugin() {
   return new Plugin({
     key: cvDirPluginKey,
     props: {
+      attributes: {
+        spellcheck: 'false',
+      },
       decorations(state) {
         const decos: Decoration[] = []
         state.doc.descendants((node, pos) => {
@@ -232,8 +239,8 @@ export default function ContentEditor({
         />
       )}
 
-      {/* 标准 Markdown 单行富文本工具栏 */}
-      <div className="flex items-center gap-0.5 px-2.5 h-9 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 shrink-0 overflow-x-auto no-scrollbar">
+      {/* 标准 Markdown 自适应换行富文本工具栏（分屏窄栏下绝不裁切「插入模块」与「插入图片」） */}
+      <div className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 min-h-9 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 shrink-0">
         <Button
           variant="ghost"
           size="sm"
@@ -366,8 +373,8 @@ export default function ContentEditor({
             />
           </>
         )}
-        <span className="ml-auto pl-2 text-[11px] text-[var(--ink-muted)] truncate hidden xl:inline">
-          标准 MD 视图 · 紫色条为模板排版边界
+        <span className="ml-auto pl-2 text-[11px] text-[var(--ink-muted)] truncate hidden 2xl:inline">
+          标准 MD · 紫色胶囊为模板排版边界
         </span>
       </div>
 

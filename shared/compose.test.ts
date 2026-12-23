@@ -30,6 +30,18 @@ describe('shared/compose', () => {
     expect(md).not.toContain('**某司**')
   })
 
+  it('keeps skill/award/selfeval bullets full-width single-column without squishing into 2-column sidebars', () => {
+    const md = composeResumeMd({
+      title: '测试',
+      items: [
+        { section: 'skill', title: '专业技能', contentMd: '- React / TypeScript\n- Node.js' },
+        { section: 'award', title: '奖项荣誉', contentMd: '- 国家奖学金' },
+      ],
+    })
+    expect(md).toContain('## 专业技能\n- React / TypeScript')
+    expect(md).not.toContain('::: start\n**专业技能**')
+  })
+
   it('builds normalized skin stylesheet paths with or without cv- prefix', () => {
     expect(skinHref('cv-22')).toBe('/css/style_22.css')
     expect(skinHref('10front_end')).toBe('/css/style_10front_end.css')

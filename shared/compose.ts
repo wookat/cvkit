@@ -31,14 +31,26 @@ export function composeResumeMd(opts: {
     arr.push(it)
     sections.set(it.section, arr)
   }
+  const SINGLE_COL_SECTIONS = new Set(['skill', 'award', 'selfeval', 'other'])
   const parts: string[] = [`## ${title}`]
   if (headLine.trim()) parts.push('::: start', headLine.trim(), '::: end')
   for (const [sec, arr] of sections) {
-    parts.push(`\n## ${SECTION_TITLE[sec] ?? sec}`)
+    const secHeading = SECTION_TITLE[sec] ?? sec
+    parts.push(`\n## ${secHeading}`)
     for (const it of arr) {
       const body = it.contentMd.trim()
-      if (body.includes(':::')) parts.push(body)
-      else parts.push('::: start', `**${it.title}**`, ':::', body, '::: end')
+      if (body.includes(':::')) {
+        parts.push(body)
+      } else if (SINGLE_COL_SECTIONS.has(sec)) {
+        // 技能/奖项/自评条目保持整行单栏排版，避免被挤压成窄右栏
+        if (it.title.trim() && it.title.trim() !== secHeading && !body.startsWith('-')) {
+          parts.push(`**${it.title.trim()}**`, body)
+        } else {
+          parts.push(body)
+        }
+      } else {
+        parts.push('::: start', `**${it.title}**`, ':::', body, '::: end')
+      }
     }
   }
   return parts.join('\n')

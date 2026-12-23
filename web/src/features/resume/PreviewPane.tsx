@@ -53,9 +53,10 @@ export const MIN_CANVAS_ZOOM = 0.3
 export const MAX_CANVAS_ZOOM = 2.0
 
 const CANVAS_EDIT_HINT_CSS = `
+.markdown-transform-html{user-select:none;-webkit-user-select:none}
 [data-md-line]{cursor:text;border-radius:3px;transition:outline-color .1s ease,background-color .1s ease}
 [data-md-line]:hover{outline:1.5px dashed rgba(0,114,229,0.45);outline-offset:2px;background:rgba(0,114,229,0.03)}
-[data-md-line][data-cv-editing="1"]{outline:2px solid #0072E5;outline-offset:3px;background:rgba(0,114,229,0.055);cursor:text}
+[data-md-line][data-cv-editing="1"]{user-select:text;-webkit-user-select:text;outline:2px solid #0072E5;outline-offset:3px;background:rgba(0,114,229,0.055);cursor:text}
 hr[data-md-line]{cursor:pointer;position:relative;padding:4px 0;background-clip:content-box}
 hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:2px solid #0072E5;outline-offset:1px}
 .flex-layout:has([data-cv-editing="1"]){outline:1.5px dashed rgba(123,44,191,0.5);outline-offset:4px;border-radius:4px}
@@ -189,7 +190,7 @@ const PreviewPane = forwardRef<
     onMetrics?: (m: PageMetrics) => void
     onZoomChange?: (zoom: number) => void
     onUserZoomChange?: (zoom: number | 'auto') => void
-    onCanvasMdChange?: (nextMd: string) => void
+    onCanvasMdChange?: (nextMd: string, forceSnapshot?: boolean) => void
     onAvatarChange?: (next: AvatarConfig | undefined) => void
     onAvatarBoxChange?: (box: AvatarMeasuredBox | null) => void
     onRequestReplaceAvatar?: () => void
@@ -570,7 +571,7 @@ const PreviewPane = forwardRef<
       canvasSelfMdsRef.current.clear()
       pendingFocusRef.current = nextFocus ?? null
       latestMdRef.current = nextMd
-      onCanvasMdChangeRef.current?.(nextMd)
+      onCanvasMdChangeRef.current?.(nextMd, true)
     },
     [],
   )
@@ -1190,7 +1191,7 @@ const PreviewPane = forwardRef<
     <div className="relative h-full overflow-hidden">
       <div
         ref={containerRef}
-        className="h-full overflow-auto canvas-stage px-4 sm:px-6 py-5 pb-14"
+        className="h-full overflow-auto canvas-stage px-4 sm:px-6 py-5 pb-20"
         onPointerDown={() => {
           if (selectedKey) setSelectedKey(null)
           if (activeEditRef.current?.isHr) finishTextEdit(false)
@@ -1223,7 +1224,15 @@ const PreviewPane = forwardRef<
             </span>
           </div>
           <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
-            {canEditCanvas ? '点击文字直改 · Ctrl+滚轮缩放 · ' : '210 × 297 mm · '}
+            {canEditCanvas ? (
+              <>
+                <span>点击文字直改</span>
+                <span className="hidden sm:inline"> · Ctrl+滚轮缩放</span>
+                <span> · </span>
+              </>
+            ) : (
+              '210 × 297 mm · '
+            )}
             {Math.round(effectiveZoom * 100)}%
           </span>
         </div>
@@ -1296,35 +1305,38 @@ const PreviewPane = forwardRef<
             )}
           </div>
 
-          {/* 画布文字/多栏/表格原位编辑 1:1 悬浮工具栏（含对齐、加减列、加减行与一键插入模块） */}
-          {canEditCanvas && cssReady && activeTextEdit && (
-            <div
-              ref={toolbarRef}
-              role="toolbar"
-              aria-label="画布文字格式工具栏"
-              className="absolute z-30 pointer-events-auto"
-              style={{
-                left: clamp(
-                  Math.round(activeTextEdit.left * effectiveZoom + 1.5 * effectiveZoom),
-                  0,
-                  Math.max(0, scaledWidth - 360),
-                ),
-                top:
-                  activeTextEdit.top * effectiveZoom < (activeTextEdit.flexCtx || activeTextEdit.tableCtx ? 76 : 46)
-                    ? Math.round((activeTextEdit.top + activeTextEdit.height) * effectiveZoom + 8)
-                    : Math.round(
-                        activeTextEdit.top * effectiveZoom -
-                          (activeTextEdit.flexCtx || activeTextEdit.tableCtx ? 72 : 40),
-                      ),
-              }}
-              onPointerDown={e => {
-                e.stopPropagation()
-                toolbarPointerActiveRef.current = true
-                setTimeout(() => {
-                  toolbarPointerActiveRef.current = false
-                }, 300)
-              }}
-            >
+          {/* 画布文字/多栏/表格原位编辑 1:1 悬浮工具栏（窄屏/分屏自动约束宽度并换行，绝不裁切右侧「删列」按钮） */}
+          {canEditCanvas && cssReady && activeTextEdit && (() => {
+            const hasContextRow = Boolean(activeTextEdit.flexCtx || activeTextEdit.tableCtx)
+            const bubbleEstW = Math.min(hasContextRow ? 420 : 340, Math.max(220, scaledWidth - 8))
+            const bubbleEstH = hasContextRow ? 80 : 44
+            const rawTopPx = activeTextEdit.top * effectiveZoom
+            const showBelow = rawTopPx < bubbleEstH + 14
+            return (
+              <div
+                ref={toolbarRef}
+                role="toolbar"
+                aria-label="画布文字格式工具栏"
+                className="absolute z-30 pointer-events-auto"
+                style={{
+                  left: clamp(
+                    Math.round(activeTextEdit.left * effectiveZoom + 1.5 * effectiveZoom),
+                    4,
+                    Math.max(4, scaledWidth - bubbleEstW - 4),
+                  ),
+                  maxWidth: Math.max(220, scaledWidth - 8),
+                  top: showBelow
+                    ? Math.round((activeTextEdit.top + activeTextEdit.height) * effectiveZoom + 10)
+                    : Math.round(rawTopPx - bubbleEstH - 6),
+                }}
+                onPointerDown={e => {
+                  e.stopPropagation()
+                  toolbarPointerActiveRef.current = true
+                  setTimeout(() => {
+                    toolbarPointerActiveRef.current = false
+                  }, 300)
+                }}
+              >
               <div className="rounded-[6px] bg-white border border-zinc-300 text-zinc-900 overflow-hidden">
                 {/* 主行：分割线专属 / 或文字格式 + 增删行 + 一键插入 */}
                 {activeTextEdit.isHr ? (
@@ -1350,7 +1362,7 @@ const PreviewPane = forwardRef<
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-0.5 p-1 whitespace-nowrap">
+                  <div className="flex flex-wrap items-center gap-0.5 p-1">
                     <button
                       type="button"
                       title="加粗（选中文字后点击，或 Ctrl+B）"
@@ -1458,7 +1470,7 @@ const PreviewPane = forwardRef<
                   const fc = activeTextEdit.flexCtx
                   const curCol = fc.columns[fc.activeColIdx]
                   return (
-                    <div className="flex items-center gap-0.5 px-1.5 py-1 border-t border-zinc-200 bg-zinc-50 whitespace-nowrap text-[11px]">
+                    <div className="flex flex-wrap items-center gap-0.5 px-1.5 py-1 border-t border-zinc-200 bg-zinc-50 text-[11px]">
                       <span className="px-1 font-studio-mono text-[10.5px] text-purple-700 font-semibold">
                         第 {fc.activeColIdx + 1}/{fc.columns.length} 列
                       </span>
@@ -1535,7 +1547,7 @@ const PreviewPane = forwardRef<
                   const tc = activeTextEdit.tableCtx
                   const curAlign = tc.alignments[tc.activeColIdx]
                   return (
-                    <div className="flex items-center gap-0.5 px-1.5 py-1 border-t border-zinc-200 bg-zinc-50 whitespace-nowrap text-[11px]">
+                    <div className="flex flex-wrap items-center gap-0.5 px-1.5 py-1 border-t border-zinc-200 bg-zinc-50 text-[11px]">
                       <span className="px-1 font-studio-mono text-[10.5px] text-[#0072E5] font-semibold">
                         表 · 列 {tc.activeColIdx + 1}/{tc.colCount}
                       </span>
@@ -1681,7 +1693,8 @@ const PreviewPane = forwardRef<
                 </div>
               )}
             </div>
-          )}
+            )
+          })()}
 
           {/* 交互式 Figma 风格头像 / 图片直操叠层（独立于 zoom 之外，按 effectiveZoom 映射坐标，手柄/提示/工具条始终保持 1:1 清晰可读） */}
           {interactive && cssReady && imageBoxes.length > 0 && (
@@ -1699,7 +1712,8 @@ const PreviewPane = forwardRef<
                 const top = Math.round(rawTop * effectiveZoom + borderOffset)
                 const width = Math.max(18, Math.round(rawWidth * effectiveZoom))
                 const height = Math.max(18, Math.round(rawHeight * effectiveZoom))
-                const toolbarBelow = top < 42
+                const toolbarBesideRight = top < 44 && left + width + 185 < scaledWidth
+                const toolbarBelow = top < 44 && !toolbarBesideRight
                 const alignCls =
                   left < 68
                     ? 'left-0'
@@ -1777,8 +1791,10 @@ const PreviewPane = forwardRef<
 
                       {isSelected && !isDraggingThis && (
                         <div
-                          className={`absolute ${alignCls} flex items-center gap-0.5 p-1 rounded-[6px] bg-white border border-zinc-300 text-zinc-900 whitespace-nowrap pointer-events-auto z-30 ${
-                            toolbarBelow ? 'top-full mt-2' : 'bottom-full mb-2'
+                          className={`absolute flex items-center gap-0.5 p-1 rounded-[6px] bg-white border border-zinc-300 text-zinc-900 whitespace-nowrap pointer-events-auto z-30 ${
+                            toolbarBesideRight
+                              ? 'left-full ml-2 top-0'
+                              : `${alignCls} ${toolbarBelow ? 'top-full mt-2' : 'bottom-full mb-2'}`
                           }`}
                           onPointerDown={e => e.stopPropagation()}
                         >

@@ -248,6 +248,10 @@ export default function EditorToolbar({
         >
           {close => (
             <div>
+              <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">排版属性与工具</span>
+                <IconButton icon="x" label="关闭排版面板" size="sm" onClick={close} />
+              </div>
               <div className="p-2.5 border-b border-[var(--border-default)] grid grid-cols-3 gap-1.5">
                 <Button
                   variant={aiOpen ? 'accent' : 'secondary'}

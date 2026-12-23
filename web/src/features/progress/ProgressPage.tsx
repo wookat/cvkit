@@ -505,7 +505,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       {showAddForm && (
         <Card padding="md" className="space-y-3">
           <div className="text-xs font-semibold text-[var(--ink-primary)]">记录新的投递</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
             <Input
               label="公司名称 *"
               placeholder="如：字节跳动 / Figma"
@@ -518,6 +518,17 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               value={f.post}
               onChange={e => setF({ ...f, post: e.target.value })}
             />
+            <Select
+              label="当前阶段"
+              value={f.status}
+              onChange={e => setF({ ...f, status: e.target.value as ProgressStage })}
+            >
+              {STAGES.map(st => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </Select>
             <Input
               label="工作城市"
               placeholder="如：上海 / 北京 / 远程"
@@ -532,9 +543,9 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             />
             <Select label="绑定简历" value={f.resumeId} onChange={e => setF({ ...f, resumeId: e.target.value })}>
               <option value="">暂不绑定</option>
-              {resumes.map(r => (
+              {resumes.map((r, idx) => (
                 <option key={r.id} value={r.id}>
-                  {r.title || r.templateId}
+                  {`${r.title || r.templateId} · ${new Date(r.updatedAt || Date.now()).toLocaleDateString()} #${idx + 1}`}
                 </option>
               ))}
             </Select>

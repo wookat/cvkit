@@ -239,9 +239,13 @@ export default function Landing({
         {/* Hero — Figma 蓝框选中态 + 人类与 AI Agent 双核定位 */}
         <section className="max-w-[860px] mx-auto text-center pt-12 sm:pt-16 pb-10 px-5">
           <div className="mb-6 flex justify-center">
-            <Badge tone="component" size="md">
+            <Badge
+              tone="component"
+              size="md"
+              className="max-w-full flex-wrap justify-center whitespace-normal text-center leading-snug py-1"
+            >
               <Icon name="diamond" size={11.5} />
-              <span>三态自由编辑 · {TOTAL_TEMPLATES} 套零闪烁皮肤 · 27 工具 MCP v3 · /live 实时观摩</span>
+              <span>三态自由编辑 · {TOTAL_TEMPLATES} 套皮肤 · 27 工具 MCP v3 · /live 实时观摩</span>
             </Badge>
           </div>
 

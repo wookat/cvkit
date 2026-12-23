@@ -89,6 +89,16 @@ describe('Unified 3-mode syntax: HR, multi-column alignment, and GFM tables', ()
     expect(tds[0].querySelector('strong')?.textContent).toBe('字节跳动')
     expect(tds[1].querySelector('code')?.textContent).toBe('后端开发')
   })
+
+  it('parses inline bold, code, and links inside > blockquotes cleanly', () => {
+    const dom = convertResumeDOM('> **核心定位**：熟练掌握 `TypeScript` 与 [cvkit](https://codecv.zalize.com)', document)
+    const bq = dom.querySelector('blockquote')
+    expect(bq).not.toBeNull()
+    expect(bq?.querySelector('strong')?.textContent).toBe('核心定位')
+    expect(bq?.querySelector('code')?.textContent).toBe('TypeScript')
+    expect(bq?.querySelector('a')?.getAttribute('href')).toBe('https://codecv.zalize.com')
+    expect(bq?.textContent).not.toContain('**')
+  })
 })
 
 describe('Multi-column flex & table canvas direct-editing operations', () => {
@@ -176,5 +186,11 @@ describe('Multi-column flex & table canvas direct-editing operations', () => {
     expect(res.md).toContain('::: start 34 left')
     expect(res.focusLineIdx).toBeGreaterThan(5)
     expect(lines[res.focusLineIdx]).not.toMatch(/^\s*:::/)
+
+    // Request insert while cursor sits inside ::: headStart ... ::: headEnd -> jumps safely AFTER ::: headEnd
+    const headMd = ['::: headStart', '# 林知远', '::: headEnd', '## 教育背景'].join('\n')
+    const afterHead = insertSnippetIntoMd(headMd, internSnippet, 0)
+    const headLines = afterHead.md.split('\n')
+    expect(headLines.indexOf('::: headEnd')).toBeLessThan(afterHead.focusLineIdx)
   })
 })

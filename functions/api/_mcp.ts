@@ -29,7 +29,7 @@ import {
   type ApiContext,
 } from './_ctx'
 import { problem } from './_errors'
-import { renderResume, type RenderOutput } from './_export'
+import { measureResume, renderResume, type RenderOutput } from './_export'
 import {
   buildResumeLinks,
   computeChangedLines,
@@ -823,7 +823,7 @@ export default function mcpRoute() {
         floating: z.boolean().optional(),
         left: z.number().min(0).max(750).optional(),
         top: z.number().min(0).max(1080).optional(),
-        width: z.number().min(40).max(260).optional(),
+        width: z.number().min(48).max(220).optional().describe('头像宽度（48-220px）'),
         shape: z.enum(['circle', 'round-square', 'square']).optional(),
         resetPosition: z.boolean().optional(),
         summary: z.string().max(180).optional(),
@@ -1040,6 +1040,19 @@ export default function mcpRoute() {
         const out = await renderKind(c, contentMd, tpl, 'png', false, tp, savedOpts, savedPhoto)
         if (!out) return toolErr('render_failed', '渲染服务暂不可用')
 
+        // 超页时自动附带各小节像素高度，便于 Agent 精准决定裁切哪一节
+        let sectionHeights = out.metrics.sectionHeights
+        if (!out.metrics.fits && !sectionHeights) {
+          const measured = await measureResume(c, {
+            md: contentMd,
+            templateId: tpl,
+            opts: savedOpts,
+            photo: savedPhoto,
+            targetPages: tp,
+          }).catch(() => null)
+          if (measured?.sectionHeights) sectionHeights = measured.sectionHeights
+        }
+
         let links: { editorUrl?: string; liveWatchUrl?: string; shareUrl?: string } = {}
         if (resumeId) {
           await recordResumeActivity(c.env.DB, {
@@ -1055,7 +1068,14 @@ export default function mcpRoute() {
         return {
           content: [
             { type: 'image' as const, data: b64(out.bytes), mimeType: 'image/png' },
-            { type: 'text' as const, text: JSON.stringify({ ...out.metrics, ...links }) },
+            {
+              type: 'text' as const,
+              text: JSON.stringify({
+                ...out.metrics,
+                ...(sectionHeights ? { sectionHeights } : {}),
+                ...links,
+              }),
+            },
           ],
         }
       },

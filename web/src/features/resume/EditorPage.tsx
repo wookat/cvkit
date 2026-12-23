@@ -449,11 +449,11 @@ export default function EditorPage({
     }
   }, [])
 
-  const handleCanvasMdChange = useCallback((nextMd: string) => {
+  const handleCanvasMdChange = useCallback((nextMd: string, forceSnapshot = false) => {
     const prev = mdLatestRef.current
     if (nextMd === prev) return
     const nowTs = Date.now()
-    if (nowTs - lastUndoAtRef.current > 450 || !undoStackRef.current.length) {
+    if (forceSnapshot || nowTs - lastUndoAtRef.current > 450 || !undoStackRef.current.length) {
       undoStackRef.current.push(prev)
       if (undoStackRef.current.length > 60) undoStackRef.current.shift()
     }
@@ -497,14 +497,17 @@ export default function EditorPage({
       let afterLine: number | undefined
       if (editMode === 'source' && cmRef.current?.view) {
         const view = cmRef.current.view
-        const head = view.state.selection.main.head
-        afterLine = view.state.doc.lineAt(head).number - 1
+        // 仅在源码编辑器已获焦时按当前光标插入，避免刚进页面光标停在第 1 行误插进页眉区域
+        if (view.hasFocus) {
+          const head = view.state.selection.main.head
+          afterLine = view.state.doc.lineAt(head).number - 1
+        }
       } else {
         const canvasLine = preview.current?.activeLine()
         if (typeof canvasLine === 'number') afterLine = canvasLine
       }
       const res = insertSnippetIntoMd(curMd, snippet, afterLine)
-      handleCanvasMdChange(res.md)
+      handleCanvasMdChange(res.md, true)
       toast(`已插入「${snippet.label}」`, 'success')
 
       if (editMode === 'source') {
@@ -1037,7 +1040,7 @@ export default function EditorPage({
           autoFit={autoFitZoom}
           photo={photo}
           targetPages={targetPages}
-          templateName={meta?.name ?? tplId}
+          templateName={title.trim() || meta?.name || tplId}
           highlightLines={liveHighlightLines}
           highlightKey={liveHighlightKey}
           onMetrics={setPageMetrics}

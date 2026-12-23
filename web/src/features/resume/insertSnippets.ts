@@ -178,9 +178,19 @@ export function insertSnippetIntoMd(
   let insertAfter = lines.length - 1
   if (typeof afterLineIdx === 'number' && afterLineIdx >= 0 && afterLineIdx < lines.length) {
     insertAfter = afterLineIdx
-    const flexCtx = inspectFlexContext(md, afterLineIdx)
+    // 若目标行落在 ::: headStart ... ::: headEnd 页眉区域内，自动跳到页眉块尾之后，绝不破坏顶部名片布局
+    let headStart = -1
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim()
+      if (/^:::+\s*headStart$/i.test(t)) headStart = i
+      else if (/^:::+\s*headEnd$/i.test(t) && headStart !== -1) {
+        if (insertAfter >= headStart && insertAfter <= i) insertAfter = i
+        headStart = -1
+      }
+    }
+    const flexCtx = inspectFlexContext(md, insertAfter)
     if (flexCtx) insertAfter = flexCtx.blockEndLine
-    const tblCtx = inspectTableContext(md, afterLineIdx, 0)
+    const tblCtx = inspectTableContext(md, insertAfter, 0)
     if (tblCtx) insertAfter = tblCtx.endLine
   }
 

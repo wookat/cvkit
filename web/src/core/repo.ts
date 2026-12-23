@@ -165,8 +165,7 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
     },
     async progressEvents(id: string): Promise<ProgressEvent[]> {
       if (isLocalId(id) || !isAuthed) {
-        const p = store.progressList().find(x => x.id === id)
-        return p ? [{ status: p.status, time: p.updatedAt }] : []
+        return store.progressEvents(id)
       }
       return cloudApi.progressEvents(id)
     },

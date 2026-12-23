@@ -22,18 +22,28 @@ export interface RenderOutput {
   metrics: RenderMetrics
 }
 
-function buildRenderHtml(origin: string, paperHtml: string, style: string, brand: boolean): string {
+function buildRenderHtml(
+  origin: string,
+  paperHtml: string,
+  style: string,
+  brand: boolean,
+  type: 'pdf' | 'png' = 'pdf',
+): string {
   const safeSkin = /^\/css\/style_[A-Za-z0-9_-]+\.css$/.test(style) ? style : ''
+  const watermarkStyle =
+    type === 'png'
+      ? "position:absolute;bottom:8px;right:18px;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none"
+      : "position:fixed;bottom:4mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none"
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${origin}/"><title>resume</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
 <link rel="stylesheet" href="/fonts/resume-fonts.css">
 <link rel="stylesheet" href="/fonts/iconfont.css">
 <link rel="stylesheet" href="/common.css">
 ${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
-<style>@page{size:A4;margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
+<style>@page{size:A4;margin:10mm 0 0 0}@page :first{margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
 </head><body>
 ${paperHtml}
-${brand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">由 cvkit 制作 · codecv.zalize.com</div>` : ''}
+${brand ? `<div style="${watermarkStyle}">由 cvkit 制作 · codecv.zalize.com</div>` : ''}
 </body></html>`
 }
 
@@ -52,7 +62,7 @@ export async function renderWithMetrics(
   }
   try {
     const origin = new URL(c.req.url).origin
-    const html = buildRenderHtml(origin, paperHtml, style, brand)
+    const html = buildRenderHtml(origin, paperHtml, style, brand, type)
     const r = await c.env.RENDERER.fetch('https://cvkit-render/render', {
       method: 'POST',
       headers: {
