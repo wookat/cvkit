@@ -1,10 +1,156 @@
-// 社区：帖子列表/详情/评论/点赞 + 分类与标签富元数据卡片 + 按 Tab 懒拉取面经浏览/投递（Figma Studio UI3 原语与零 any）
-import { useEffect, useMemo, useState } from 'react'
+// 社区：帖子列表/详情/评论/点赞 + 分类/标签富元数据卡片 + 安全 React Markdown 正文渲染 + 面经浏览/投递
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { MianjingEntry, PostDetail, PostSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { Badge, Button, Card, EmptyState, Icon, Input, Skeleton, Tabs, Textarea } from '../../design-system'
+
+function renderInlineMd(text: string): ReactNode[] {
+  const nodes: ReactNode[] = []
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g
+  let last = 0
+  let key = 0
+  let m = re.exec(text)
+  while (m) {
+    if (m.index > last) nodes.push(text.slice(last, m.index))
+    const token = m[0]
+    if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push(
+        <strong key={key++} className="font-semibold text-[var(--ink-primary)]">
+          {token.slice(2, -2)}
+        </strong>,
+      )
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push(
+        <code
+          key={key++}
+          className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] font-mono text-[12px] text-[var(--ink-primary)]"
+        >
+          {token.slice(1, -1)}
+        </code>,
+      )
+    } else if (m[2] && m[3]) {
+      nodes.push(
+        <a
+          key={key++}
+          href={m[3]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[var(--accent-fg)] underline underline-offset-2"
+        >
+          {m[2]}
+        </a>,
+      )
+    }
+    last = m.index + token.length
+    m = re.exec(text)
+  }
+  if (last < text.length) nodes.push(text.slice(last))
+  return nodes
+}
+
+function ArticleMarkdown({ md }: { md: string }) {
+  const lines = md.replace(/\r\n/g, '\n').split('\n')
+  const blocks: ReactNode[] = []
+  let i = 0
+  let key = 0
+
+  while (i < lines.length) {
+    const line = lines[i].trimEnd()
+    const trimmed = line.trim()
+    if (!trimmed) {
+      i++
+      continue
+    }
+    if (/^---+$/.test(trimmed)) {
+      blocks.push(<hr key={key++} className="my-4 border-t border-[var(--border-default)]" />)
+      i++
+      continue
+    }
+    const h = /^(#{1,4})\s+(.+)$/.exec(trimmed)
+    if (h) {
+      const level = h[1].length
+      const cls =
+        level === 1
+          ? 'text-[18px] font-bold text-[var(--ink-primary)] pt-3 pb-1'
+          : level === 2
+            ? 'text-[16px] font-bold text-[var(--ink-primary)] pt-3 pb-1 border-b border-[var(--border-default)]'
+            : 'text-[14.5px] font-semibold text-[var(--ink-primary)] pt-2'
+      blocks.push(
+        <h3 key={key++} className={cls}>
+          {renderInlineMd(h[2])}
+        </h3>,
+      )
+      i++
+      continue
+    }
+    if (trimmed.startsWith('>')) {
+      const quotes: string[] = []
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        quotes.push(lines[i].trim().replace(/^>\s?/, ''))
+        i++
+      }
+      blocks.push(
+        <blockquote
+          key={key++}
+          className="border-l-2 border-[var(--brand-ring)] bg-[var(--surface-subtle)]/60 pl-3.5 pr-3 py-2 rounded-r-[var(--radius-md)] text-[13.5px] text-[var(--ink-secondary)] space-y-1"
+        >
+          {quotes.map((q, qi) => (
+            <p key={qi}>{renderInlineMd(q)}</p>
+          ))}
+        </blockquote>,
+      )
+      continue
+    }
+    if (/^[-*+]\s+/.test(trimmed)) {
+      const items: string[] = []
+      while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*+]\s+/, ''))
+        i++
+      }
+      blocks.push(
+        <ul key={key++} className="list-disc pl-5 space-y-1.5 text-[14px] text-[var(--ink-primary)]">
+          {items.map((it, ii) => (
+            <li key={ii}>{renderInlineMd(it)}</li>
+          ))}
+        </ul>,
+      )
+      continue
+    }
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: string[] = []
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''))
+        i++
+      }
+      blocks.push(
+        <ol key={key++} className="list-decimal pl-5 space-y-1.5 text-[14px] text-[var(--ink-primary)]">
+          {items.map((it, ii) => (
+            <li key={ii}>{renderInlineMd(it)}</li>
+          ))}
+        </ol>,
+      )
+      continue
+    }
+    const para: string[] = []
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,4}\s+|[-*+]\s+|\d+\.\s+|>|---+$)/.test(lines[i].trim())
+    ) {
+      para.push(lines[i].trim())
+      i++
+    }
+    blocks.push(
+      <p key={key++} className="text-[14px] leading-7 text-[var(--ink-primary)]">
+        {renderInlineMd(para.join(' '))}
+      </p>,
+    )
+  }
+
+  return <article className="space-y-3">{blocks}</article>
+}
 
 function parsePostTags(raw?: string): string[] {
   if (!raw) return []
@@ -65,6 +211,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
   const [tab, setTab] = useState<'posts' | 'mj' | 'submit'>('posts')
   const [posts, setPosts] = useState<PostSummary[] | null>(null)
   const [postCategory, setPostCategory] = useState('')
+  const [postTag, setPostTag] = useState('')
   const [postQuery, setPostQuery] = useState('')
   const [cur, setCur] = useState<PostDetail | null>(null)
   const [mj, setMj] = useState<MianjingEntry[] | null>(null)
@@ -81,11 +228,25 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
     return [...set]
   }, [posts])
 
+  const topTags = useMemo(() => {
+    const freq = new Map<string, number>()
+    for (const p of posts ?? []) {
+      for (const t of parsePostTags(p.tags)) {
+        freq.set(t, (freq.get(t) ?? 0) + 1)
+      }
+    }
+    return [...freq.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 7)
+      .map(([tag]) => tag)
+  }, [posts])
+
   const filteredPosts = useMemo(() => {
     if (!posts) return null
     const q = postQuery.trim().toLowerCase()
     return posts.filter(p => {
       if (postCategory && (p.category || '').trim() !== postCategory) return false
+      if (postTag && !parsePostTags(p.tags).includes(postTag)) return false
       if (!q) return true
       return (
         (p.title || '').toLowerCase().includes(q) ||
@@ -94,7 +255,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
         (p.author || '').toLowerCase().includes(q)
       )
     })
-  }, [posts, postCategory, postQuery])
+  }, [posts, postCategory, postTag, postQuery])
 
   useEffect(() => {
     api
@@ -182,9 +343,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
         </div>
 
         <Card padding="lg">
-          <article className="text-sm text-[var(--ink-primary)] leading-7 whitespace-pre-wrap">
-            {cur.contentMd}
-          </article>
+          <ArticleMarkdown md={cur.contentMd || ''} />
         </Card>
 
         <div>
@@ -274,6 +433,34 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
                     </button>
                   ))}
                 </div>
+              ) : topTags.length > 0 ? (
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setPostTag('')}
+                    className={`h-7 px-2.5 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
+                      !postTag
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    全部 ({posts.length})
+                  </button>
+                  {topTags.map(tag => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setPostTag(prev => (prev === tag ? '' : tag))}
+                      className={`h-7 px-2.5 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
+                        postTag === tag
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                          : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
               ) : (
                 <div className="text-xs text-[var(--ink-muted)]">
                   共 <span className="font-studio-mono text-[var(--ink-secondary)]">{posts.length}</span> 篇精选指南
@@ -328,6 +515,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
                     size="sm"
                     onClick={() => {
                       setPostCategory('')
+                      setPostTag('')
                       setPostQuery('')
                     }}
                   >

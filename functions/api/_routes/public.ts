@@ -28,6 +28,20 @@ interface PostRow {
   createdAt: number
 }
 
+function makePostExcerpt(summary: string | null | undefined, contentMd: string | null | undefined): string {
+  const clean = (summary || '').trim()
+  if (clean) return clean
+  const plain = String(contentMd || '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[`*_~>#]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!plain) return ''
+  return plain.length > 130 ? `${plain.slice(0, 130).trimEnd()}…` : plain
+}
+
 export function registerPublicRoutes(app: Hono<ApiEnv>) {
   app.get('/health', async c => {
     let ok = false
@@ -103,11 +117,15 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
 
   app.get('/posts', async c => {
     const r = await c.env.DB.prepare(
-      `SELECT _id AS id, title, category, tags, summary, author, created_at AS createdAt
+      `SELECT _id AS id, title, category, tags, summary, substr(content_md, 1, 420) AS excerptSrc, author, created_at AS createdAt
        FROM posts WHERE deleted=0 AND status='published' ORDER BY created_at DESC LIMIT 50`,
-    ).all<PostSummary>()
+    ).all<PostSummary & { excerptSrc?: string }>()
+    const list: PostSummary[] = (r.results ?? []).map(({ excerptSrc, ...rest }) => ({
+      ...rest,
+      summary: makePostExcerpt(rest.summary, excerptSrc),
+    }))
     c.header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300')
-    return c.json(r.results ?? [])
+    return c.json(list)
   })
 
   app.get('/posts/:id', async c => {
