@@ -606,7 +606,7 @@ export default function mcpRoute() {
           changedLines,
         })
         const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, changedLines, ...links })
+        return jsonText({ ok: true, resumeId, changedLines: changedLines.map(n => n + 1), ...links })
       },
     )
 
@@ -644,7 +644,7 @@ export default function mcpRoute() {
           ok: true,
           resumeId,
           appliedCount: patched.appliedCount,
-          changedLines: patched.changedLines,
+          changedLines: patched.changedLines.map(n => n + 1),
           lineCount: patched.md.split('\n').length,
           ...links,
         })
@@ -706,7 +706,7 @@ export default function mcpRoute() {
           resumeId,
           insertedLabel: snippet.label,
           focusLine: res.focusLineIdx + 1,
-          changedLines,
+          changedLines: changedLines.map(n => n + 1),
           ...links,
         })
       },
@@ -717,7 +717,11 @@ export default function mcpRoute() {
       '结构化编辑多栏（::: start ... ::: end）列对齐/列宽/增删列，或 GFM 表格列对齐/增删行列',
       {
         resumeId: z.string(),
-        line: z.number().int().min(1).describe('目标行号（1-based，可先用 resume_md_get(withLineNumbers=true) 查看）'),
+        line: z
+          .number()
+          .int()
+          .min(1)
+          .describe('目标列内正文行或表格行的 1-based 行号（多栏操作请传列内正文行，非 ::: 分隔行；可先用 resume_md_get(withLineNumbers=true) 查看）'),
         action: z.enum([
           'set_col_style',
           'add_col',
@@ -756,7 +760,7 @@ export default function mcpRoute() {
           changedLines: res.changedLines,
         })
         const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, changedLines: res.changedLines, ...links })
+        return jsonText({ ok: true, resumeId, changedLines: res.changedLines.map(n => n + 1), ...links })
       },
     )
 
@@ -925,7 +929,7 @@ export default function mcpRoute() {
           changedLines,
         })
         const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, changedLines, ...links })
+        return jsonText({ ok: true, resumeId, changedLines: changedLines.map(n => n + 1), ...links })
       },
     )
 
@@ -998,7 +1002,7 @@ export default function mcpRoute() {
           changedLines,
         })
         const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, versionId, changedLines, ...links })
+        return jsonText({ ok: true, resumeId, versionId, changedLines: changedLines.map(n => n + 1), ...links })
       },
     )
 
@@ -1063,7 +1067,7 @@ export default function mcpRoute() {
       {
         resumeId: z.string(),
         format: z.enum(['pdf', 'png', 'md']).optional().default('pdf'),
-        filename: z.string().optional(),
+        filename: z.string().optional().describe('导出文件名（不含后缀；若带同名后缀会自动去重）'),
       },
       async ({ resumeId, format, filename }) => {
         const [r] = await db
@@ -1076,7 +1080,8 @@ export default function mcpRoute() {
           loadResumeExtras(c.env.DB, resumeId),
         ])
         const contentMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
-        const baseName = encodeURIComponent(filename || r.title || 'resume')
+        const rawBase = (filename || r.title || 'resume').trim().replace(new RegExp(`\\.${format}$`, 'i'), '')
+        const baseName = encodeURIComponent(rawBase || 'resume')
         const links = await linksFor(resumeId, extras.shared)
 
         if (format === 'md') {

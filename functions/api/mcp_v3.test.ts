@@ -481,9 +481,12 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     expect(share.data.shared).toBe(true)
     expect(share.data.shareUrl).toContain(`/r/${rid}`)
 
-    const expMd = await callTool('resume_export', { resumeId: rid, format: 'md' })
+    const expMd = await callTool('resume_export', { resumeId: rid, format: 'md', filename: 'chen_mobai.md' })
     expect(expMd.isError).toBe(false)
     expect(expMd.data.format).toBe('md')
+    const mdResItem = expMd.payload.result.content.find((x: any) => x.type === 'resource')
+    expect(mdResItem.resource.uri).toBe('file:///chen_mobai.md')
+    expect(patched.data.changedLines.every((n: number) => n >= 1)).toBe(true)
 
     const insp = await callTool('resume_inspect', { resumeId: rid })
     expect(insp.isError).toBe(false)

@@ -21,9 +21,25 @@ Web 前端开发实习生
 - 四栏常用：`::: start 25 left` + `::: 25 center` + `::: 25 center` + `::: 25 right`。
 - 也可直接调用 `resume_layout_edit` 调整已有列的 `align`/`width` 或动态增删列，无需手算百分比。
 
-## 2. 顶部个人名片背景条（`!bg[...]`）
-部分带顶部色块横幅的模板使用 `!bg[...]` 包裹页眉信息；保留原有 `!bg[` 与闭合 `]` 边界即可继承模板主题色：
+## 2. 顶部个人名片区域（`::: headStart` / `!bg[...]`）
+不同皮肤的页眉分为两种常见容器，整文改写前请先用 `resume_md_get` 查看模板示例并保留其页眉边界：
 
+**形式 A · `::: headStart` ... `::: headEnd`（如默认皮肤 `22` 等多数中文皮肤）**
+```markdown
+::: headStart
+::: start 16 left
+![个人头像](/images/avatar-placeholder.svg)
+::: 52 left
+## 林见微  资深前端工程师
+求职意向：前端架构师
+::: 32 right
+icon:phone 138-0000-0000
+icon:email lin@example.com
+::: end
+::: headEnd
+```
+
+**形式 B · `!bg[...]` 顶部色块横幅**
 ```markdown
 !bg[
 ::: start 75 left
@@ -53,7 +69,9 @@ icon:phone 138-0000-0000 · icon:email lin@example.com · icon:github github.com
 常用图标关键字：`icon:phone`、`icon:email`、`icon:wechat`、`icon:github`、`icon:link`、`icon:school`、`icon:work`、`icon:city`、`icon:user`、`icon:calendar`。
 
 ## 6. 头像与正文图片
-- **简历头像**：优先用 `resume_avatar_set` 上传 `photoDataUrl`（PNG/JPEG/WebP Base64，<= 512KB），并可传 `left`、`top`、`width`（40–260px）、`shape`（`circle` / `round-square` / `square`）或 `hidden: true` 精确控制。
+- **简历头像**：优先用 `resume_avatar_set` 上传 `photoDataUrl`（PNG/JPEG/WebP Base64，<= 512KB），支持 `width`（40–260px）、`shape`（`circle` / `round-square` / `square`）与 `hidden: true`。
+  - **原地嵌入模式（`floating: false`，推荐）**：自动替换正文中的 `![个人头像](/images/avatar-placeholder.svg)` 占位槽位，不会遮挡文字；使用 `resume_md_set` 重写时请保留该标记。
+  - **自由浮动定位模式（`floating: true` + `left`/`top`）**：若模板正文不含头像槽位，可传 `left`/`top`（A4 794×1123px 坐标系）自由摆放，并在 `resume_inspect` 中核对不与文字重叠。
 - **正文插图**：优先用 `resume_image_insert` 插入安全 `https://` 图片链接或 <= 90KB 的压缩 data URL。
 
 ## 7. A4 控页排版最佳实践
