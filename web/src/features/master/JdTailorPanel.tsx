@@ -186,7 +186,7 @@ export default function JdTailorPanel({
       {jdMsg && <Alert tone="danger">{jdMsg}</Alert>}
 
       {gap && (
-        <pre className="text-xs whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-52 overflow-auto font-atelier-mono">
+        <pre className="text-xs whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-52 overflow-auto font-studio-mono">
           {gap}
         </pre>
       )}

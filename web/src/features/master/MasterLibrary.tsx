@@ -42,7 +42,7 @@ function SortableRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] px-2 py-1.5 mb-1.5 max-w-full overflow-hidden"
+      className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-l-2 border-l-[var(--comp-fg)] border-y-0 border-r-0 bg-[var(--surface-subtle)] px-2 py-1.5 mb-1.5 max-w-full overflow-hidden"
     >
       <button
         type="button"

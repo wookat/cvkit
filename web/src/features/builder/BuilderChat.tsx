@@ -1,4 +1,4 @@
-// AI 对话式建库：访谈官多轮提问 → 结构化条目 + 多版本 → 一键入大简历（Warm Paper Atelier 原语与零 any）
+// AI 对话式建库：访谈官多轮提问 → 结构化条目 + 多版本 → 一键入大简历（Figma Studio UI3 原语与零 any）
 import { useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError, type ChatStructuredItem } from '../../core/api/client'
@@ -91,7 +91,7 @@ export default function BuilderChat({
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-5 flex flex-col h-[calc(100vh-116px)] md:h-[calc(100vh-76px)] gap-3">
       <div className="flex items-center gap-2">
         <Icon name="sparkles" size={18} className="text-[var(--accent-fg)]" />
-        <h1 className="font-atelier-serif font-bold text-xl text-[var(--ink-primary)]">AI 访谈建库</h1>
+        <h1 className="font-bold text-xl text-[var(--ink-primary)]">AI 访谈建库</h1>
       </div>
 
       <Card padding="md" className="flex-1 min-h-0 overflow-auto space-y-3">

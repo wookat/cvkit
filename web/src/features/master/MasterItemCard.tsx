@@ -84,7 +84,7 @@ export function VariantInlineEditor({
       </div>
       <Textarea
         aria-label="版本 Markdown 正文"
-        className={`font-atelier-mono text-xs ${tall ? 'h-32' : 'h-20'}`}
+        className={`font-studio-mono text-xs ${tall ? 'h-32' : 'h-20'}`}
         value={contentMd}
         onChange={e => setContentMd(e.target.value)}
       />
@@ -200,7 +200,7 @@ export default function MasterItemCard({
       </div>
 
       {expanded && (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 mx-1 mb-2 space-y-2.5 text-xs shadow-[var(--shadow-sm)]">
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 mx-1 mb-2 space-y-2.5 text-xs">
           <div className="flex gap-1.5">
             <Select
               aria-label="条目分类"
@@ -264,7 +264,7 @@ export default function MasterItemCard({
               />
               <Textarea
                 aria-label="新版本正文"
-                className="h-16 text-xs font-atelier-mono"
+                className="h-16 text-xs font-studio-mono"
                 placeholder="该版本的 Markdown 内容…"
                 value={newVarMd}
                 onChange={e => setNewVarMd(e.target.value)}

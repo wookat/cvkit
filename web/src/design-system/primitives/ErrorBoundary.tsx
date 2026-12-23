@@ -1,4 +1,4 @@
-// ErrorBoundary 运行时异常保护边界：柔和的 Warm Paper 恢复卡片
+// ErrorBoundary 运行时异常保护边界：柔和的 Figma Studio 恢复卡片
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children
     return (
       <div className="min-h-[320px] flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-        <div className="max-w-md w-full rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-md)] space-y-4">
+        <div className="max-w-md w-full rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-6 space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] flex items-center justify-center shrink-0">
               <Icon name="alert-circle" size={20} />
@@ -37,7 +37,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <p className="text-xs text-[var(--ink-secondary)] mt-0.5">你的本地简历草稿已安全保留，不会丢失。</p>
             </div>
           </div>
-          <p className="text-xs font-atelier-mono text-[var(--ink-muted)] bg-[var(--surface-subtle)] rounded-[var(--radius-md)] p-3 break-all">
+          <p className="text-xs font-studio-mono text-[var(--ink-muted)] bg-[var(--surface-subtle)] rounded-[var(--radius-md)] p-3 break-all">
             {this.state.error.message || 'Unknown error'}
           </p>
           <div className="flex items-center justify-end gap-2">

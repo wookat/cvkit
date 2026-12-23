@@ -1,4 +1,4 @@
-// 社区：帖子列表/详情/评论/点赞 + 按 Tab 懒拉取面经浏览/投递（Warm Paper Atelier 原语与零 any）
+// 社区：帖子列表/详情/评论/点赞 + 按 Tab 懒拉取面经浏览/投递（Figma Studio UI3 原语与零 any）
 import { useEffect, useState } from 'react'
 import type { MianjingEntry, PostDetail, PostSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
@@ -105,7 +105,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
         </Button>
 
         <div className="space-y-2">
-          <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)]">
+          <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)]">
             {cur.title}
           </h1>
           <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
@@ -162,7 +162,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
+        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
           社区与面经
         </h1>
         <Tabs
@@ -192,7 +192,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
                 key={p.id}
                 type="button"
                 onClick={() => open(p.id)}
-                className="w-full text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-sm)] hover:border-[var(--border-strong)] hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="w-full text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 hover:border-[var(--border-strong)] transition-all cursor-pointer"
               >
                 <div className="font-semibold text-sm text-[var(--ink-primary)]">{p.title}</div>
                 <div className="text-xs text-[var(--ink-muted)] mt-1.5 flex items-center gap-2 flex-wrap">

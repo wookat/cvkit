@@ -270,7 +270,7 @@ export default function MasterManagerPage({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
+            <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
               大简历母库
             </h1>
             <Badge tone="neutral" size="md">
@@ -401,7 +401,7 @@ export default function MasterManagerPage({
 
         <Textarea
           label="默认版本 Markdown 要点（可选）"
-          className="h-20 font-atelier-mono text-xs"
+          className="h-20 font-studio-mono text-xs"
           placeholder="- 核心职责与量化成果（支持 **加粗** 与列表）…"
           value={newMd}
           onChange={e => setNewMd(e.target.value)}
@@ -613,7 +613,7 @@ export default function MasterManagerPage({
               />
               <Textarea
                 label="Markdown 正文"
-                className="h-28 font-atelier-mono text-xs"
+                className="h-28 font-studio-mono text-xs"
                 placeholder="- 用 STAR 法则突出面向该岗位的核心成果…"
                 value={newVarMd}
                 onChange={e => setNewVarMd(e.target.value)}

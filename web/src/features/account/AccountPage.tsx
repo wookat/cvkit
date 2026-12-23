@@ -1,4 +1,4 @@
-// 账号与会员中心：Warm Paper Atelier 权益矩阵、当前方案徽章、无裸反引号 ZAL-* 兑换、本地 JSON 备份与 MCP 令牌管理
+// 账号与会员中心：Figma Studio UI3 权益矩阵、当前方案徽章、无裸反引号 ZAL-* 兑换、本地 JSON 备份与 MCP 令牌管理
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { McpTokenMeta } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
@@ -199,7 +199,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   if (!isAuthed || !me) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
-        <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
+        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
           账号与会员方案
         </h1>
 
@@ -211,7 +211,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-xl">
               登录后你的本地简历草稿会自动保留，并支持一键云端同步、AI 润色与 JD 成稿、公开分享链接、MCP 接入以及{' '}
-              <code className="font-atelier-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
+              <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
                 ZAL-*
               </code>{' '}
               官方兑换码激活。
@@ -244,7 +244,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
+        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
           账号与会员
         </h1>
         <div className="flex items-center gap-2">
@@ -357,7 +357,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
         </div>
         <p className="text-xs text-[var(--ink-secondary)]">
           输入 Z Account 颁发的官方会员兑换码（格式如{' '}
-          <code className="font-atelier-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
+          <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
             ZAL-XXXX-XXXX-XXXX
           </code>
           ），验证后秒级生效。
@@ -366,7 +366,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           <Input
             aria-label="会员兑换码"
             wrapperClassName="flex-1 min-w-[220px]"
-            className="font-atelier-mono uppercase"
+            className="font-studio-mono uppercase"
             placeholder="ZAL-XXXX-XXXX-XXXX"
             value={code}
             onChange={e => setCode(e.target.value)}
@@ -414,7 +414,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           </div>
           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
             供 Cursor、Antigravity、Claude、Codex 等客户端直连{' '}
-            <code className="font-atelier-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
+            <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
               {location.origin}/api/mcp
             </code>
             。完整密钥仅在创建时展示一次。
@@ -452,7 +452,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
         {createdToken && (
           <Alert tone="success" title="新令牌已生成（关闭页面后无法再次查看完整密钥）">
             <div className="flex gap-2 items-center mt-2 flex-wrap">
-              <code className="flex-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-1.5 font-atelier-mono text-xs break-all text-[var(--ink-primary)]">
+              <code className="flex-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-1.5 font-studio-mono text-xs break-all text-[var(--ink-primary)]">
                 {createdToken}
               </code>
               <Button
@@ -492,7 +492,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 {tokens.map(t => (
                   <tr key={t.id}>
                     <td className="p-2.5 font-medium">{t.name}</td>
-                    <td className="p-2.5 font-atelier-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
+                    <td className="p-2.5 font-studio-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
                     <td className="p-2.5 text-[var(--ink-secondary)]">
                       {t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleString() : '未使用'}
                     </td>
@@ -533,7 +533,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             查看 MCP 客户端配置 JSON
           </summary>
           <div className="mt-2 space-y-2">
-            <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-atelier-mono text-[11px] leading-relaxed">
+            <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed">
               {mcpSnippet}
             </pre>
             <Button

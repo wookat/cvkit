@@ -1,4 +1,4 @@
-// Admin 后台：Z Account Staff RBAC + Warm Paper Atelier 原语与零 any
+// Admin 后台：Z Account Staff RBAC + Figma Studio UI3 原语与零 any
 import { useEffect, useState } from 'react'
 import type { AdminEvent, AdminStats, AdminUser } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
@@ -63,7 +63,7 @@ export default function AdminPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
       <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
+        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
           管理后台
         </h1>
         <Tabs
@@ -137,7 +137,7 @@ export default function AdminPage() {
                   users.map(u => (
                     <tr key={u.userId}>
                       <td className="p-3 font-medium">{u.email || u.name || '—'}</td>
-                      <td className="p-3 font-atelier-mono text-[11px] text-[var(--ink-muted)]">{u.userId}</td>
+                      <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{u.userId}</td>
                       <td className="p-3">
                         <Badge tone={u.cachedTier === 'free' ? 'neutral' : 'accent'}>{u.cachedTier}</Badge>
                       </td>
@@ -183,8 +183,8 @@ export default function AdminPage() {
                       <td className="p-3">
                         <Badge tone="warning">{e.kind}</Badge>
                       </td>
-                      <td className="p-3 max-w-md truncate font-atelier-mono text-[11px]">{e.detail}</td>
-                      <td className="p-3 font-atelier-mono text-[11px] text-[var(--ink-muted)]">{e.username}</td>
+                      <td className="p-3 max-w-md truncate font-studio-mono text-[11px]">{e.detail}</td>
+                      <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{e.username}</td>
                       <td className="p-3 text-[var(--ink-muted)] whitespace-nowrap">
                         {new Date(e.createdAt).toLocaleString()}
                       </td>

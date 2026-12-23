@@ -1,8 +1,8 @@
-// 编辑器 AI 助手面板：Warm Paper Atelier 令牌 + 评分后一键修复 + 访客引导登录
+// 编辑器 AI 助手面板：内嵌于右侧 Drawer（零投影扁平控件 + 评分后一键修复 + 访客引导登录）
 import { useState } from 'react'
 import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { Alert, Badge, Button, Icon, IconButton, Input } from '../../design-system'
+import { Alert, Badge, Button, Input } from '../../design-system'
 
 const ACTIONS = [
   ['gen', '生成'],
@@ -17,11 +17,10 @@ const ACTIONS = [
 export default function AiPanel({
   md,
   onApply,
-  onClose,
 }: {
   md: string
   onApply: (md: string, mode: 'replace' | 'append') => void
-  onClose: () => void
+  onClose?: () => void
 }) {
   const { isAuthed, me, login, refreshMe } = useAuth()
   const [jd, setJd] = useState('')
@@ -61,21 +60,15 @@ export default function AiPanel({
   }
 
   return (
-    <aside
-      aria-label="AI 助手"
-      style={{ animation: 'atelierPopIn var(--dur-base) var(--ease-out)' }}
-      className="fixed right-3 sm:right-5 bottom-3 sm:bottom-5 w-[min(400px,94vw)] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] p-4 space-y-3 z-[var(--z-popover)]"
-    >
-      <div className="flex items-center gap-2">
-        <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
-        <h3 className="text-sm font-semibold">AI 简历助手</h3>
-        {isAuthed && me && (
+    <section aria-label="AI 助手" className="space-y-3">
+      {isAuthed && me && (
+        <div className="flex items-center justify-between px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-xs">
+          <span className="text-[var(--ink-secondary)]">当前 AI 额度</span>
           <Badge tone={me.isPro ? 'accent' : 'neutral'}>
             {me.isPro ? 'Pro 无限次' : `剩余 ${me.aiCredits} 次`}
           </Badge>
-        )}
-        <IconButton icon="x" label="收起 AI 助手" size="sm" className="ml-auto" onClick={onClose} />
-      </div>
+        </div>
+      )}
 
       {!isAuthed ? (
         <div className="space-y-3 py-1">
@@ -134,7 +127,7 @@ export default function AiPanel({
 
           {out && (
             <div className="space-y-2.5">
-              <pre className="whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 text-xs leading-relaxed max-h-52 overflow-auto font-atelier-mono text-[var(--ink-primary)]">
+              <pre className="whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed max-h-64 overflow-auto font-studio-mono text-[var(--ink-primary)]">
                 {out}
               </pre>
               {lastAction === 'score' ? (
@@ -162,6 +155,6 @@ export default function AiPanel({
           )}
         </>
       )}
-    </aside>
+    </section>
   )
 }
