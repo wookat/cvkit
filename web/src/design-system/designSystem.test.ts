@@ -40,8 +40,8 @@ function parseBlockTokens(css: string, selectorRegex: RegExp): Record<string, st
   return out
 }
 
-describe('Warm Paper Atelier design system tokens & primitives', () => {
-  it('enforces zero !important, :focus-visible, prefers-reduced-motion, and WCAG 2.2 AA contrast in light & dark themes', () => {
+describe('Figma Studio UI3 design system tokens & primitives', () => {
+  it('enforces zero !important, zero drop-shadows, :focus-visible, prefers-reduced-motion, and WCAG 2.2 AA contrast in light & dark themes', () => {
     const tokensCss = readFileSync(resolve(process.cwd(), 'web/src/design-system/tokens.css'), 'utf8')
     const indexCss = readFileSync(resolve(process.cwd(), 'web/src/index.css'), 'utf8')
 
@@ -49,12 +49,29 @@ describe('Warm Paper Atelier design system tokens & primitives', () => {
     expect(indexCss).not.toContain('!important')
     expect(tokensCss).toContain(':focus-visible')
     expect(tokensCss).toContain('prefers-reduced-motion')
+    expect(tokensCss).toContain('.canvas-stage')
 
     const light = parseBlockTokens(tokensCss, /:root\s*\{([^}]+)\}/)
     const dark = parseBlockTokens(tokensCss, /html\.cv-dark\s*\{([^}]+)\}/)
 
-    expect(light['--border-strong']?.toUpperCase()).toBe('#958A7B')
-    expect(dark['--border-strong']?.toUpperCase()).toBe('#6E655B')
+    // Strict zero-shadow rule
+    expect(light['--shadow-sm']).toBe('none')
+    expect(light['--shadow-md']).toBe('none')
+    expect(light['--shadow-lg']).toBe('none')
+    expect(dark['--shadow-sm']).toBe('none')
+    expect(dark['--shadow-md']).toBe('none')
+    expect(dark['--shadow-lg']).toBe('none')
+
+    // Figma Studio UI3 Light & Dark signature anchors
+    expect(light['--surface-card']?.toUpperCase()).toBe('#FFFFFF')
+    expect(light['--surface-canvas']?.toUpperCase()).toBe('#EEF0F3')
+    expect(light['--action-primary-bg']?.toUpperCase()).toBe('#0072E5')
+    expect(light['--border-strong']?.toUpperCase()).toBe('#8E929E')
+    expect(dark['--surface-card']?.toUpperCase()).toBe('#262629')
+    expect(dark['--surface-canvas']?.toUpperCase()).toBe('#1A1A1D')
+    expect(dark['--border-strong']?.toUpperCase()).toBe('#767682')
+    expect(light['--swatch-ring']).toBeTruthy()
+    expect(dark['--swatch-ring']).toBeTruthy()
 
     // Light theme WCAG 2.2 AA verification
     expect(contrastRatio(light['--ink-primary'], light['--surface-canvas'])).toBeGreaterThanOrEqual(4.5)

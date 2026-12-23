@@ -1,43 +1,33 @@
 /* ============================================================================
- * cvkit Design System — Warm Paper Atelier（暖纸手作画室）
+ * cvkit Design System — Figma Studio UI3 (Zero-Shadow High-Density Flat)
  * 3-Layer Token Architecture: Primitive -> Semantic (Light/Dark) -> Component
- * WCAG 2.2 AA verified (>=4.5:1 text, >=3.0:1 control border & large display)
- * Zero CSS importance overrides.
+ * WCAG 2.2 AA verified (>=4.5:1 text, >=3.0:1 control border & UI elements)
+ * Zero CSS importance overrides, zero drop-shadows.
  * ========================================================================== */
 
 :root {
-  /* ---- Layer 1: Primitive Scale ---- */
-  --stone-50: #FFFDF9;
-  --stone-100: #F6F3EC;
-  --stone-150: #EFEAE0;
-  --stone-200: #E5DEC9;
-  --stone-300: #D1C7B2;
-  --stone-400: #A89F8F;
-  --stone-500: #6B6358;
-  --stone-600: #575046;
-  --stone-700: #3F3A33;
-  --stone-800: #292522;
-  --stone-900: #1C1917;
-  --stone-950: #131110;
+  /* ---- Layer 1: Primitive Neutral & Functional Scale ---- */
+  --zinc-50: #FAFAFB;
+  --zinc-100: #F4F4F6;
+  --zinc-150: #EEF0F3;
+  --zinc-200: #E5E6EB;
+  --zinc-300: #D3D6DD;
+  --zinc-400: #8E929E;
+  --zinc-500: #5E5E68;
+  --zinc-600: #52525B;
+  --zinc-700: #3A3A40;
+  --zinc-800: #262629;
+  --zinc-900: #18181B;
+  --zinc-950: #1A1A1D;
 
-  --indigo-50: #EEF2FF;
-  --indigo-100: #E0E7FF;
-  --indigo-200: #C7D2FE;
-  --indigo-300: #93C5FD;
-  --indigo-500: #2563EB;
-  --indigo-600: #1E40AF;
-  --indigo-700: #1E3A8A;
-  --indigo-900: #172554;
+  /* Typography — Crisp system UI + self-hosted Noto Sans SC + tabular mono */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans SC', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
 
-  /* Typography — Self-hosted Noto Serif SC (400/700) + system Latin + self-hosted Noto Sans SC */
-  --font-serif: 'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans SC', sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
-
-  --text-display: 2.5rem;
-  --text-h1: 1.75rem;
-  --text-h2: 1.25rem;
-  --text-h3: 1rem;
+  --text-display: 2.75rem;
+  --text-h1: 1.5rem;
+  --text-h2: 1.125rem;
+  --text-h3: 0.9375rem;
   --text-body: 0.875rem;
   --text-sm: 0.8125rem;
   --text-xs: 0.75rem;
@@ -53,13 +43,12 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
-  --space-16: 64px;
 
-  /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Crisp Precision Radii (4/6/8/10px) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
 
   /* Z-Index Ladder */
@@ -70,51 +59,68 @@
   --z-modal: 65;
   --z-toast: 75;
 
-  /* Motion */
-  --dur-fast: 150ms;
-  --dur-base: 220ms;
+  /* Snappy Studio Motion */
+  --dur-fast: 110ms;
+  --dur-base: 160ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* ---- Layer 2: Semantic Tokens (Light — Warm Paper) ---- */
-  --surface-canvas: #F6F3EC;
-  --surface-card: #FFFDF9;
-  --surface-subtle: #EFEAE0;
-  --surface-hover: #E9E2D4;
-  --surface-scrim: rgba(19, 17, 16, 0.56);
+  /* ---- Layer 2: Semantic Tokens (Light — Figma Studio Light) ---- */
+  --surface-canvas: #EEF0F3;
+  --surface-dot: #D3D6DD;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #F4F4F6;
+  --surface-hover: #E9E9EE;
+  --surface-scrim: rgba(24, 24, 27, 0.42);
 
-  --border-default: #E2DACB;
-  --border-strong: #958A7B;
+  --border-default: #E5E6EB;
+  --border-strong: #8E929E;
+  --swatch-ring: rgba(0, 0, 0, 0.14);
 
-  --ink-primary: #1C1917;
-  --ink-secondary: #575046;
-  --ink-muted: #6B6358;
+  --ink-primary: #18181B;
+  --ink-secondary: #52525B;
+  --ink-muted: #5E5E68;
 
-  --action-primary-bg: #1C1917;
-  --action-primary-hover: #2E2925;
-  --action-primary-fg: #FFFDF9;
+  --action-primary-bg: #0072E5;
+  --action-primary-hover: #005EC4;
+  --action-primary-fg: #FFFFFF;
 
-  --accent-fg: #1E40AF;
-  --accent-soft: #E6ECFA;
+  --accent-fg: #005EC4;
+  --accent-soft: #E6F3FF;
+  --brand-ring: #0D99FF;
 
-  --status-success-bg: #ECFDF5;
-  --status-success-fg: #065F46;
-  --status-success-border: #A7F3D0;
+  /* Figma Functional Semantic Accents */
+  --comp-fg: #7B2CBF;
+  --comp-soft: #F3EBFF;
+  --comp-border: #DEC9FF;
 
-  --status-warning-bg: #FFFBEB;
+  --status-success-bg: #E6F7EE;
+  --status-success-fg: #0D7A40;
+  --status-success-border: #B5E6CA;
+
+  --status-warning-bg: #FEF3C7;
   --status-warning-fg: #92400E;
-  --status-warning-border: #FDE68A;
+  --status-warning-border: #FDE08A;
 
-  --status-danger-bg: #FEF2F2;
-  --status-danger-fg: #991B1B;
-  --status-danger-border: #FECACA;
-  --status-danger-solid: #B91C1C;
-  --status-danger-solid-hover: #991B1B;
+  --status-danger-bg: #FEECE8;
+  --status-danger-fg: #C93312;
+  --status-danger-border: #FAC4B8;
+  --status-danger-solid: #D93818;
+  --status-danger-solid-hover: #B82B0F;
 
-  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
-  --shadow-md: 0 6px 20px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.04);
-  --shadow-lg: 0 20px 50px rgba(28, 25, 23, 0.16), 0 4px 12px rgba(28, 25, 23, 0.08);
+  /* Strictly Zero Drop-Shadows */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
 
-  /* ---- Layer 3: Legacy Aliases mapped purely to Semantic Tokens ---- */
+  /* Template Community Soft Pastel Tonal Stages */
+  --stage-blue: #EDF4FB;
+  --stage-purple: #F3EEFB;
+  --stage-green: #EAF6EF;
+  --stage-neutral: #F0F1F4;
+  --stage-coral: #FBF0ED;
+  --stage-amber: #F4F1EA;
+
+  /* ---- Layer 3: Compatibility Aliases ---- */
   --cv-bg: var(--surface-canvas);
   --cv-card: var(--surface-card);
   --cv-line: var(--border-default);
@@ -129,47 +135,61 @@
 }
 
 html.cv-dark {
-  /* ---- Layer 2: Semantic Tokens (Dark — Warm Obsidian) ---- */
-  --surface-canvas: #131110;
-  --surface-card: #1C1917;
-  --surface-subtle: #24201D;
-  --surface-hover: #2D2824;
-  --surface-scrim: rgba(8, 7, 6, 0.72);
+  /* ---- Layer 2: Semantic Tokens (Dark — Figma Studio Dark) ---- */
+  --surface-canvas: #1A1A1D;
+  --surface-dot: #2C2C32;
+  --surface-card: #262629;
+  --surface-subtle: #323236;
+  --surface-hover: #3F3F46;
+  --surface-scrim: rgba(10, 10, 12, 0.68);
 
-  --border-default: #2E2A26;
-  --border-strong: #6E655B;
+  --border-default: #3A3A40;
+  --border-strong: #767682;
+  --swatch-ring: rgba(255, 255, 255, 0.28);
 
-  --ink-primary: #F5F2EB;
-  --ink-secondary: #BEB5A7;
-  --ink-muted: #A39A8C;
+  --ink-primary: #F8F8FA;
+  --ink-secondary: #D4D4D8;
+  --ink-muted: #A1A1AA;
 
-  --action-primary-bg: #F5F2EB;
-  --action-primary-hover: #E5DEC9;
-  --action-primary-fg: #131110;
+  --action-primary-bg: #0072E5;
+  --action-primary-hover: #0063CC;
+  --action-primary-fg: #FFFFFF;
 
-  --accent-fg: #93C5FD;
-  --accent-soft: #1E2A44;
+  --accent-fg: #66C2FF;
+  --accent-soft: #163047;
+  --brand-ring: #249DF7;
 
-  --status-success-bg: #122920;
+  --comp-fg: #D4A6FF;
+  --comp-soft: #2E2040;
+  --comp-border: #4A3269;
+
+  --status-success-bg: #143326;
   --status-success-fg: #6EE7B7;
-  --status-success-border: #1F4D3A;
+  --status-success-border: #1F513C;
 
-  --status-warning-bg: #2D2111;
+  --status-warning-bg: #3A2B12;
   --status-warning-fg: #FCD34D;
-  --status-warning-border: #5C431C;
+  --status-warning-border: #5E451D;
 
-  --status-danger-bg: #2E1616;
-  --status-danger-fg: #FCA5A5;
-  --status-danger-border: #5E2626;
-  --status-danger-solid: #DC2626;
-  --status-danger-solid-hover: #B91C1C;
+  --status-danger-bg: #3D1F19;
+  --status-danger-fg: #FFA08C;
+  --status-danger-border: #663228;
+  --status-danger-solid: #E04322;
+  --status-danger-solid-hover: #C93312;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.38);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  --stage-blue: #202933;
+  --stage-purple: #292235;
+  --stage-green: #1D2D24;
+  --stage-neutral: #26272C;
+  --stage-coral: #34221E;
+  --stage-amber: #2B2922;
 }
 
-/* Global base & WCAG 2.2 focus visibility */
+/* Global base & WCAG 2.2 electric-blue focus ring */
 html {
   color-scheme: light;
   font-family: var(--font-sans);
@@ -182,60 +202,72 @@ html.cv-dark {
 }
 
 body {
-  background: var(--surface-canvas);
+  background: var(--surface-card);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: var(--text-body);
-  line-height: 1.55;
+  line-height: 1.5;
   margin: 0;
 }
 
+*:focus {
+  outline: none;
+}
+
 *:focus-visible {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: 2px solid var(--brand-ring);
+  outline-offset: 1px;
 }
 
-.font-atelier-serif {
-  font-family: var(--font-serif);
-}
-
-.font-atelier-mono {
+.font-studio-mono {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.atelier-hero {
-  background:
-    radial-gradient(960px 440px at 14% -8%, rgba(30, 64, 175, 0.07), transparent 62%),
-    radial-gradient(760px 380px at 88% 4%, rgba(180, 140, 90, 0.12), transparent 62%),
-    var(--surface-canvas);
+/* Authentic Figma Dot-Grid Canvas Stage */
+.canvas-stage {
+  background-color: var(--surface-canvas);
+  background-image: radial-gradient(var(--surface-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-html.cv-dark .atelier-hero {
-  background:
-    radial-gradient(960px 440px at 14% -8%, rgba(147, 197, 253, 0.09), transparent 62%),
-    radial-gradient(760px 380px at 88% 4%, rgba(214, 185, 140, 0.08), transparent 62%),
-    var(--surface-canvas);
+/* Clean Resize Handle Hover Highlight */
+.studio-resize-handle {
+  width: 1px;
+  background: var(--border-default);
+  position: relative;
+  transition: background var(--dur-fast) ease;
+}
+.studio-resize-handle::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+  cursor: col-resize;
+}
+.studio-resize-handle:hover,
+.studio-resize-handle[data-separator="active"] {
+  background: var(--brand-ring);
 }
 
-/* Subtle keyframes */
-@keyframes atelierFadeIn {
+/* Crisp Studio Keyframes */
+@keyframes studioFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes atelierPopIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+@keyframes studioPopIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes atelierSlideRight {
-  from { transform: translateX(32px); }
-  to { transform: translateX(0); }
+@keyframes studioSlideRight {
+  from { transform: translateX(20px); opacity: 0.7; }
+  to { transform: translateX(0); opacity: 1; }
 }
 
-@keyframes atelierSlideLeft {
-  from { transform: translateX(-32px); }
-  to { transform: translateX(0); }
+@keyframes studioSlideLeft {
+  from { transform: translateX(-20px); opacity: 0.7; }
+  to { transform: translateX(0); opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
