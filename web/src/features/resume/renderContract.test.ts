@@ -32,6 +32,9 @@ describe('all 114 templates use the cvkit rendering contract', () => {
       expect(paperStyle(seed)['--markdown-primary-color']).toBe(seed.primaryColor || '#000')
       expect(paperStyle(seed)['--markdown-primary-bg-color']).toBe(seed.primaryBgColor || '#333')
       expect(paperStyle(seed)['line-height']).toBe(`${seed.lineHeight || 25}px`)
+      expect(seed.content || '').not.toMatch(
+        /(?:[xX×]{3,}|20[xX]{2}|编不来|牛逼杯|马牛逼|巴拉巴拉|阿巴阿巴|扫地项目|看美女|自行发挥|http:\/\/https:\/\/)/i,
+      )
     })
   }
 
