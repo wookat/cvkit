@@ -1,6 +1,9 @@
 // lucide-react 统一线性图标封装（strokeWidth=1.65，取代 342 行手写 SVG 与全部 Emoji UI 图标）
 import {
   AlertCircle,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowLeft,
   ArrowRight,
   Bold,
@@ -135,6 +138,9 @@ export type IconName =
   | 'quote'
   | 'undo'
   | 'redo'
+  | 'align-left'
+  | 'align-center'
+  | 'align-right'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -202,6 +208,9 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   quote: Quote,
   undo: Undo2,
   redo: Redo2,
+  'align-left': AlignLeft,
+  'align-center': AlignCenter,
+  'align-right': AlignRight,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

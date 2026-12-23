@@ -2,6 +2,7 @@
 import { isLocalId } from '../../core/localStore'
 import { useTheme } from '../../core/theme'
 import { Button, DropdownMenu, Icon, IconButton, Popover, Tabs } from '../../design-system'
+import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
 import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
 import type { PaperOptions, TemplateSeed } from './renderContract'
@@ -22,6 +23,7 @@ export default function EditorToolbar({
   onEditModeChange,
   splitPreview,
   onToggleSplitPreview,
+  onInsertSnippet,
   canUndo,
   canRedo,
   onUndo,
@@ -73,6 +75,7 @@ export default function EditorToolbar({
   onEditModeChange: (m: StudioEditMode) => void
   splitPreview: boolean
   onToggleSplitPreview: () => void
+  onInsertSnippet: (snippet: InsertSnippet) => void
   canUndo: boolean
   canRedo: boolean
   onUndo: () => void
@@ -166,6 +169,7 @@ export default function EditorToolbar({
             variant={splitPreview ? 'accent' : 'ghost'}
             size="sm"
             icon="columns"
+            className="shrink-0 whitespace-nowrap"
             aria-pressed={splitPreview}
             title={splitPreview ? '关闭右侧实时画布分屏' : '开启右侧实时画布分屏'}
             onClick={onToggleSplitPreview}
@@ -173,6 +177,32 @@ export default function EditorToolbar({
             分屏预览
           </Button>
         )}
+
+        <DropdownMenu
+          align="left"
+          widthClass="min-w-[236px]"
+          trigger={({ open, toggle }) => (
+            <Button
+              variant={open ? 'accent' : 'secondary'}
+              size="sm"
+              icon="plus"
+              iconRight="chevron-down"
+              className="shrink-0 whitespace-nowrap"
+              aria-expanded={open}
+              title="一键在当前行下方插入实习/项目/教育/多栏对齐行/表格/分割线"
+              onClick={toggle}
+            >
+              插入
+            </Button>
+          )}
+          items={INSERT_SNIPPETS.map((s, idx) => ({
+            id: s.id,
+            label: s.label,
+            hint: s.category === 'section' ? '经历' : '排版',
+            dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
+            onSelect: () => onInsertSnippet(s),
+          }))}
+        />
 
         {(editMode === 'canvas' || splitPreview) && (canUndo || canRedo) && (
           <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--border-default)]">
@@ -290,7 +320,7 @@ export default function EditorToolbar({
       </div>
 
       {/* 桌面右区：诚实页数/缩放指示 + 历史 + AI + 深浅 + 同步 + 右侧属性栏开关 + 唯一主导出菜单 */}
-      <div className="hidden xl:flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] font-studio-mono text-[11px] text-[var(--ink-secondary)]">
+      <div className="hidden 2xl:flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] font-studio-mono text-[11px] text-[var(--ink-secondary)] whitespace-nowrap shrink-0">
         <span
           className="w-1.5 h-1.5 rounded-full"
           style={{ backgroundColor: needsFit ? 'var(--status-danger-solid)' : 'var(--status-success-fg)' }}

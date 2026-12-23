@@ -1,0 +1,203 @@
+// 三态统一一键插入模块库：在原始源码 / 标准 MD / 完整画布任意位置安全插入规范简历经历、多栏对齐行、表格与分割线
+import { inspectFlexContext, inspectTableContext } from './canvasLayoutEdit'
+
+export type SnippetCategory = 'section' | 'layout'
+
+export interface InsertSnippet {
+  id: string
+  category: SnippetCategory
+  label: string
+  desc: string
+  /** 插入的规范 Markdown 片段 */
+  markdown: string
+  /** 片段内首个可编辑内容行的相对偏移（0-based） */
+  firstEditableOffset: number
+}
+
+export const INSERT_SNIPPETS: ReadonlyArray<InsertSnippet> = [
+  {
+    id: 'internship',
+    category: 'section',
+    label: '实习 / 工作经历',
+    desc: '公司（左）· 职位（中）· 时间（右）+ 成果要点',
+    markdown: [
+      '::: start 34 left',
+      '**公司名称**',
+      '::: 33 center',
+      '岗位名称',
+      '::: 33 right',
+      '2024.06 - 2024.09',
+      '::: end',
+      '- **核心职责**：负责核心业务模块的设计与研发，推动关键指标提升 XX%',
+      '- **项目成果**：沉淀可复用工程方案，将接口响应耗时降低 XX%',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'project',
+    category: 'section',
+    label: '项目经历',
+    desc: '项目名（左）· 角色（中）· 时间（右）+ 技术栈',
+    markdown: [
+      '::: start 38 left',
+      '**项目名称**',
+      '::: 30 center',
+      '核心开发者',
+      '::: 32 right',
+      '2024.03 - 至今',
+      '::: end',
+      '- **技术栈**：`TypeScript` `React` `Node.js`',
+      '- **项目亮点**：描述核心架构挑战、技术选型与量化收益',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'education',
+    category: 'section',
+    label: '教育背景',
+    desc: '院校（左）· 专业学历（中）· 时间（右）',
+    markdown: [
+      '::: start 36 left',
+      '**院校名称** `985` `211`',
+      '::: 34 center',
+      '计算机科学与技术 · 本科',
+      '::: 30 right',
+      '2021.09 - 2025.06',
+      '::: end',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'skills',
+    category: 'section',
+    label: '专业技能章节',
+    desc: '含 ## 章节标题与结构化技能要点',
+    markdown: [
+      '## 专业技能',
+      '- **核心语言与框架**：熟练掌握主力技术栈，具备大型工程架构与性能调优经验',
+      '- **工程化与数据库**：熟悉自动化测试、CI/CD 交付流程与常见中间件调优',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'awards',
+    category: 'section',
+    label: '竞赛荣誉章节',
+    desc: '含 ## 章节标题与奖项列表',
+    markdown: [
+      '## 竞赛荣誉',
+      '- **国家级奖项**：竞赛名称与获奖等级（2024）',
+      '- **奖学金**：校级一等奖学金 / 优秀毕业生',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'row-2col',
+    category: 'layout',
+    label: '两栏对齐行（左 · 右）',
+    desc: '左对齐主体 + 右对齐时间/地点',
+    markdown: [
+      '::: start 65 left',
+      '**左侧标题**',
+      '::: 35 right',
+      '2024.01 - 2024.12',
+      '::: end',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'row-3col',
+    category: 'layout',
+    label: '三栏对齐行（左 · 中 · 右）',
+    desc: '公司 · 职位 · 时间，多段垂直严格对齐',
+    markdown: [
+      '::: start 34 left',
+      '**公司 / 组织**',
+      '::: 33 center',
+      '职位 / 角色',
+      '::: 33 right',
+      '2024.01 - 2024.12',
+      '::: end',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'row-4col',
+    category: 'layout',
+    label: '四栏信息行（四等分）',
+    desc: '适合个人信息、核心指标或四列信息对齐',
+    markdown: [
+      '::: start 25 left',
+      '条目一',
+      '::: 25 center',
+      '条目二',
+      '::: 25 center',
+      '条目三',
+      '::: 25 right',
+      '条目四',
+      '::: end',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'table-3col',
+    category: 'layout',
+    label: '标准数据表格（3 列）',
+    desc: '支持画布内直接加减行列与切换左/中/右对齐',
+    markdown: [
+      '| 维度 | 核心能力 | 熟练度 |',
+      '| :--- | :---: | ---: |',
+      '| 前端工程 | React / TypeScript / Vite | 精通 |',
+      '| 后端服务 | Node.js / SQL / Serverless | 熟练 |',
+    ].join('\n'),
+    firstEditableOffset: 2,
+  },
+  {
+    id: 'divider',
+    category: 'layout',
+    label: '主题分割线',
+    desc: '规范 --- 横线，三态统一渲染',
+    markdown: '---',
+    firstEditableOffset: 0,
+  },
+]
+
+/**
+ * 在指定行之后安全插入模块：
+ * - 若 afterLineIdx 位于 ::: start ... ::: end 或表格内部，自动跳转到块尾后插入，绝不破坏排版结构；
+ * - 若未指定 afterLineIdx，则追加到文末。
+ */
+export function insertSnippetIntoMd(
+  md: string,
+  snippet: InsertSnippet,
+  afterLineIdx?: number,
+): { md: string; focusLineIdx: number } {
+  const lines = md ? md.split('\n') : []
+  const snippetLines = snippet.markdown.split('\n')
+
+  let insertAfter = lines.length - 1
+  if (typeof afterLineIdx === 'number' && afterLineIdx >= 0 && afterLineIdx < lines.length) {
+    insertAfter = afterLineIdx
+    const flexCtx = inspectFlexContext(md, afterLineIdx)
+    if (flexCtx) insertAfter = flexCtx.blockEndLine
+    const tblCtx = inspectTableContext(md, afterLineIdx, 0)
+    if (tblCtx) insertAfter = tblCtx.endLine
+  }
+
+  const insertPos = insertAfter + 1
+  const needLeadingBlank = insertPos > 0 && lines[insertPos - 1].trim() !== ''
+  const needTrailingBlank = insertPos < lines.length && lines[insertPos].trim() !== ''
+
+  const toInsert: string[] = [
+    ...(needLeadingBlank ? [''] : []),
+    ...snippetLines,
+    ...(needTrailingBlank ? [''] : []),
+  ]
+
+  lines.splice(insertPos, 0, ...toInsert)
+  const blockStart = insertPos + (needLeadingBlank ? 1 : 0)
+  return {
+    md: lines.join('\n'),
+    focusLineIdx: blockStart + snippet.firstEditableOffset,
+  }
+}

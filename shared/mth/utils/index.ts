@@ -121,9 +121,9 @@ export function isNormalData(content: string) {
 export function isComments(s: string) {
   return s.startsWith('//') || s.startsWith('/*') || s.startsWith('*') || s.startsWith('#')
 }
-// 是否是水平分割线
+// 是否是水平分割线（统一兼容 --- / *** / ___ 标准 Markdown 分割线）
 export function isHorizontalLine(s: string) {
-  return s.trim() === '---'
+  return /^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/.test(s)
 }
 
 export function isFrontChar(i: number, s: string) {
@@ -189,27 +189,38 @@ export function sanitizeImageSrc(raw: string): string {
   return ''
 }
 
-// ::: start [N] / :::start [N] —— flex 容器开，可选首列宽度百分比
+// ::: start [N] [left|center|right] —— flex 容器开，支持首列宽度百分比与对齐方式
 export function isMultColumnStart(s: string) {
-  return /^:::+\s*start(\s+\d+)?$/.test(s.trim())
+  return /^:::+\s*start(?:\s+\d+)?(?:\s+(?:left|right|center))?$/i.test(s.trim())
 }
 
 export function isMultColumnEnd(s: string) {
-  return /^:::+\s*end$/.test(s.trim())
+  return /^:::+\s*end$/i.test(s.trim())
 }
 
-// ::: 或 ::: N [left|right|center] —— 列分隔，可选宽度百分比与对齐
+// ::: 或 ::: [N] [left|right|center] —— 列分隔，支持独立对齐、宽度百分比或两者组合
 export function isMultColumn(s: string) {
-  return /^:::+\s*(\d+(\s+(left|right|center))?)?$/.test(s.trim())
+  return /^:::+\s*(?:(?:\d+(?:\s+(?:left|right|center))?)|(?:left|right|center))?$/i.test(s.trim())
 }
 
-// 提取列规格：'::: start 31' → {width:31}；'::: 50 right' → {width:50,align:'right'}
-export function columnSpec(s: string): { width?: number; align?: string } {
+// 提取列规格：'::: start 34 left' → {width:34,align:'left'}；'::: center' → {align:'center'}；'::: 50 right' → {width:50,align:'right'}
+export function columnSpec(s: string): { width?: number; align?: 'left' | 'center' | 'right' } {
   const t = s.trim()
-  let m = /^:::+\s*start\s+(\d+)$/.exec(t)
-  if (m) return { width: +m[1] }
-  m = /^:::+\s*(\d+)(\s+(left|right|center))?$/.exec(t)
-  if (m) return { width: +m[1], align: m[3] }
+  const ms = /^:::+\s*start(?:\s+(\d+))?(?:\s+(left|right|center))?$/i.exec(t)
+  if (ms) {
+    return {
+      ...(ms[1] ? { width: +ms[1] } : {}),
+      ...(ms[2] ? { align: ms[2].toLowerCase() as 'left' | 'center' | 'right' } : {}),
+    }
+  }
+  const mc = /^:::+\s*(?:(\d+)(?:\s+(left|right|center))?|(left|right|center))$/i.exec(t)
+  if (mc) {
+    const align = (mc[2] || mc[3])?.toLowerCase() as 'left' | 'center' | 'right' | undefined
+    return {
+      ...(mc[1] ? { width: +mc[1] } : {}),
+      ...(align ? { align } : {}),
+    }
+  }
   return {}
 }
 

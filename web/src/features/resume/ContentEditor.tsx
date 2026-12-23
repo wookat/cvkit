@@ -29,7 +29,8 @@ import { gfm } from '@milkdown/kit/preset/gfm'
 import '@milkdown/kit/prose/view/style/prosemirror.css'
 import { splitBlocks } from '../../core/serial/blocks'
 import { normalizeMd } from '../../core/serial/normalize'
-import { Button, Icon } from '../../design-system'
+import { Button, DropdownMenu, Icon } from '../../design-system'
+import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
@@ -49,6 +50,14 @@ export const unwrapDirectives = (ser: string) =>
     .replace(/<(https?:\/\/[^\s>]+)>/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
 
+function alignCn(raw?: string): string {
+  const a = (raw || '').toLowerCase()
+  if (a === 'left') return '左对齐'
+  if (a === 'center') return '居中'
+  if (a === 'right') return '右对齐'
+  return ''
+}
+
 function formatDirectiveLabel(raw: string): string {
   const t = raw.trim()
   if (/^:::+\s*headStart$/i.test(t)) return '页眉区域 · 开始'
@@ -56,12 +65,16 @@ function formatDirectiveLabel(raw: string): string {
   if (/^:::+\s*mainStart$/i.test(t)) return '正文主区 · 开始'
   if (/^:::+\s*mainEnd$/i.test(t)) return '正文主区 · 结束'
   if (/^:::+\s*start\b/i.test(t)) {
-    const m = /start\s+(\d+)/i.exec(t)
-    return m ? `多栏排版 · 开始（首栏 ${m[1]}%）` : '多栏排版 · 开始'
+    const m = /^:::+\s*start(?:\s+(\d+))?(?:\s+(left|center|right))?$/i.exec(t)
+    const parts = [m?.[1] ? `${m[1]}%` : '', alignCn(m?.[2])].filter(Boolean)
+    return parts.length ? `多栏排版 · 第 1 列（${parts.join(' · ')}）` : '多栏排版 · 开始'
   }
   if (/^:::+\s*end$/i.test(t)) return '多栏排版 · 结束'
-  const col = /^:::+\s*(\d+)(?:\s+(left|right|center))?$/i.exec(t)
-  if (col) return `分栏切换（${col[1]}%${col[2] ? ` · ${col[2]}` : ''}）`
+  const col = /^:::+\s*(?:(\d+)(?:\s+(left|center|right))?|(left|center|right))$/i.exec(t)
+  if (col) {
+    const parts = [col[1] ? `${col[1]}%` : '', alignCn(col[2] || col[3])].filter(Boolean)
+    if (parts.length) return `分栏列（${parts.join(' · ')}）`
+  }
   return '分栏列分隔'
 }
 
@@ -125,11 +138,13 @@ export default function ContentEditor({
   md,
   onMd,
   onInsertImage,
+  onInsertSnippet,
   fullWidth = false,
 }: {
   md: string
   onMd: (md: string) => void
   onInsertImage?: (file: File) => void
+  onInsertSnippet?: (snippet: InsertSnippet) => void
   fullWidth?: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -321,6 +336,35 @@ export default function ContentEditor({
           >
             <Icon name="image" size={13.5} />
           </Button>
+        )}
+        {onInsertSnippet && (
+          <>
+            <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
+            <DropdownMenu
+              align="left"
+              widthClass="min-w-[230px]"
+              trigger={({ open, toggle }) => (
+                <Button
+                  variant={open ? 'accent' : 'secondary'}
+                  size="sm"
+                  icon="plus"
+                  iconRight="chevron-down"
+                  className="h-7 px-2 shrink-0"
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
+                  插入模块
+                </Button>
+              )}
+              items={INSERT_SNIPPETS.map((s, idx) => ({
+                id: s.id,
+                label: s.label,
+                hint: s.category === 'section' ? '经历' : '排版',
+                dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
+                onSelect: () => onInsertSnippet(s),
+              }))}
+            />
+          </>
         )}
         <span className="ml-auto pl-2 text-[11px] text-[var(--ink-muted)] truncate hidden xl:inline">
           标准 MD 视图 · 紫色条为模板排版边界

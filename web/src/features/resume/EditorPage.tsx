@@ -26,6 +26,7 @@ import {
   removeMarkdownImageAt,
   replaceMarkdownImageAt,
 } from './imageMarkdown'
+import { insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
 import { parseMarkdownOutline } from './outline'
 import { parseStoredPaperOpts, serializePaperOpts } from './paperOpts'
@@ -400,6 +401,39 @@ export default function EditorPage({
     mdLatestRef.current = next
     setMd(next)
   }, [])
+
+  const handleInsertSnippet = useCallback(
+    (snippet: InsertSnippet) => {
+      const curMd = mdLatestRef.current
+      let afterLine: number | undefined
+      if (editMode === 'source' && cmRef.current?.view) {
+        const view = cmRef.current.view
+        const head = view.state.selection.main.head
+        afterLine = view.state.doc.lineAt(head).number - 1
+      } else {
+        const canvasLine = preview.current?.activeLine()
+        if (typeof canvasLine === 'number') afterLine = canvasLine
+      }
+      const res = insertSnippetIntoMd(curMd, snippet, afterLine)
+      handleCanvasMdChange(res.md)
+      toast(`已插入「${snippet.label}」`, 'success')
+
+      if (editMode === 'source') {
+        requestAnimationFrame(() => {
+          const view = cmRef.current?.view
+          if (!view) return
+          const targetLine = Math.min(Math.max(1, res.focusLineIdx + 1), view.state.doc.lines)
+          const lineObj = view.state.doc.line(targetLine)
+          view.dispatch({ selection: { anchor: lineObj.from, head: lineObj.to }, scrollIntoView: true })
+          view.focus()
+        })
+      } else if (editMode === 'canvas' || splitPreview) {
+        const col = snippet.id.startsWith('table-') ? 0 : undefined
+        requestAnimationFrame(() => preview.current?.focusLine(res.focusLineIdx, col))
+      }
+    },
+    [editMode, handleCanvasMdChange, splitPreview, toast],
+  )
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -807,6 +841,7 @@ export default function EditorPage({
         md={md}
         fullWidth={isDesktop ? !splitPreview : true}
         onInsertImage={f => void insertInlineImage(f)}
+        onInsertSnippet={handleInsertSnippet}
         onMd={v => {
           dirtyRef.current = true
           manualEditRef.current = true
@@ -1008,6 +1043,7 @@ export default function EditorPage({
         onEditModeChange={setEditMode}
         splitPreview={splitPreview}
         onToggleSplitPreview={() => setSplitPreview(v => !v)}
+        onInsertSnippet={handleInsertSnippet}
         canUndo={undoDepth > 0}
         canRedo={redoDepth > 0}
         onUndo={handleCanvasUndo}

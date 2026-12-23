@@ -67,9 +67,8 @@ export function markdownToHTML(template: string, options?: ITransformOptions) {
       // 将解析得到的结果进行拼接
       templateStr += result
     } else if (isHorizontalLine(templates[i])) {
-      // 处理水平分割线
-      templateStr += parseHorizontalLine(templates[i])
-      ++i
+      // 处理水平分割线（修复旧版多余 ++i 吞行问题）
+      templateStr += parseHorizontalLine(templates[i], lineOf(i))
     } else if (isTable(templates[i])) {
       const { result, startIdx } = parseTable(templates, i, len, lineMap)
       // 重置开始检索的位置

@@ -10,7 +10,11 @@ import { ITransformOptions, markdownToHTML } from './parseToHTML'
 
 function specStyle(spec: { width?: number; align?: string }) {
   const parts: string[] = []
-  if (spec.width != null) parts.push(`width:${spec.width}%`)
+  if (spec.width != null) {
+    parts.push(`width:${spec.width}%`)
+  } else if (spec.align) {
+    parts.push('flex:1')
+  }
   if (spec.align) parts.push(`text-align:${spec.align}`)
   return parts.length ? ` style="${parts.join(';')}"` : ''
 }
