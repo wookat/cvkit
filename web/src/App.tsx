@@ -1,4 +1,4 @@
-// cvkit 主应用壳：52px 单行桌面 App Shell + 56px 移动端底部 4-Tab 导航 + SPA History 路由 + 静默 SSO
+// cvkit 主应用壳：48px Figma Studio UI3 扁平顶栏 + 懒加载 ⌘K 命令面板 + 56px 移动端底部 4-Tab 导航 + SPA History 路由 + 静默 SSO
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
@@ -12,6 +12,7 @@ import { useRepo } from './core/useRepo'
 import {
   Alert,
   Badge,
+  BrandMark,
   Button,
   DropdownMenu,
   ErrorBoundary,
@@ -20,6 +21,8 @@ import {
   Skeleton,
   type IconName,
 } from './design-system'
+
+const CommandPalette = lazy(() => import('./components/CommandPalette'))
 const Landing = lazy(() => import('./features/landing/Landing'))
 const ResumeList = lazy(() => import('./features/resume/ResumeList'))
 const TemplateGallery = lazy(() => import('./features/templates/TemplateGallery'))
@@ -43,7 +46,7 @@ const PAGE_FALLBACK = (
 )
 
 const CORE_TABS: ReadonlyArray<{ key: PageKey; label: string; mobileLabel: string; icon: IconName }> = [
-  { key: 'templates', label: '模板中心', mobileLabel: '模板', icon: 'layout-grid' },
+  { key: 'templates', label: '模板社区', mobileLabel: '模板', icon: 'layout-grid' },
   { key: 'resumes', label: '我的简历', mobileLabel: '简历', icon: 'file-text' },
   { key: 'master', label: '大简历母库', mobileLabel: '母库', icon: 'layers' },
   { key: 'progress', label: '投递进度', mobileLabel: '投递', icon: 'briefcase' },
@@ -51,8 +54,8 @@ const CORE_TABS: ReadonlyArray<{ key: PageKey; label: string; mobileLabel: strin
 
 const PAGE_TITLE: Readonly<Record<PageKey, string>> = {
   landing: 'cvkit',
-  templates: '模板中心',
-  editor: '简历编辑器',
+  templates: '模板社区',
+  editor: '工作台',
   resumes: '我的简历',
   master: '大简历母库',
   progress: '投递进度',
@@ -71,6 +74,7 @@ export default function App() {
   const [entered, setEntered] = useState(() => localStore.hasSyncableData())
   const route = useAppRoute(entered || isAuthed)
   const [lastEditor, setLastEditor] = useState<{ templateId: string; resumeId?: string } | null>(null)
+  const [cmdOpen, setCmdOpen] = useState(false)
 
   const [masters, setMasters] = useState<MasterSummary[]>([])
   const [masterId, setMasterId] = useState('')
@@ -89,6 +93,18 @@ export default function App() {
       setLastEditor({ templateId: route.templateId, resumeId: route.resumeId })
     }
   }, [route.page, route.resumeId, route.templateId])
+
+  // 全局 ⌘K / Ctrl+K 打开命令面板（不抢占普通输入）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdOpen(v => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const loadMasters = useCallback(
     (preferredId?: string) => {
@@ -112,26 +128,48 @@ export default function App() {
     loadMasters()
   }, [status, isAuthed, syncTick, loadMasters])
 
+  const paletteNode = cmdOpen ? (
+    <Suspense fallback={null}>
+      <CommandPalette
+        open={cmdOpen}
+        dark={dark}
+        onClose={() => setCmdOpen(false)}
+        onNavigate={page => {
+          setEntered(true)
+          navigate({ page })
+        }}
+        onPickTemplate={tplId => {
+          setEntered(true)
+          navigate({ page: 'editor', templateId: tplId })
+        }}
+        onToggleDark={toggleDark}
+      />
+    </Suspense>
+  ) : null
+
   // 首访无草稿落地页
   if (route.page === 'landing') {
     return (
-      <Suspense fallback={PAGE_FALLBACK}>
-        <Landing
-          onEnter={() => {
-            setEntered(true)
-            navigate({ page: 'templates' })
-          }}
-          onPickTemplate={tplId => {
-            setEntered(true)
-            navigate({ page: 'editor', templateId: tplId })
-          }}
-          onLogin={() => login()}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={PAGE_FALLBACK}>
+          <Landing
+            onEnter={() => {
+              setEntered(true)
+              navigate({ page: 'templates' })
+            }}
+            onPickTemplate={tplId => {
+              setEntered(true)
+              navigate({ page: 'editor', templateId: tplId })
+            }}
+            onLogin={() => login()}
+          />
+        </Suspense>
+        {paletteNode}
+      </>
     )
   }
 
-  // 全屏沉浸式编辑器工作台
+  // 全屏沉浸式 Figma UI3 编辑器工作台
   if (route.page === 'editor' && (route.templateId || route.resumeId)) {
     return (
       <ErrorBoundary fallbackTitle="编辑器渲染遇到意外错误">
@@ -154,6 +192,7 @@ export default function App() {
             }}
           />
         </Suspense>
+        {paletteNode}
       </ErrorBoundary>
     )
   }
@@ -190,25 +229,25 @@ export default function App() {
   const userInitial = (me?.name || me?.email || 'Z').slice(0, 1).toUpperCase()
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-      {/* 52px 静谧单行 App Shell（桌面 & 移动端均绝不折行） */}
-      <header className="sticky top-0 z-[var(--z-header)] h-[52px] border-b border-[var(--border-default)] bg-[var(--surface-card)]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto h-full px-3.5 sm:px-6 flex items-center gap-2">
-          {/* 品牌字标 */}
+    <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
+      {/* 48px Figma Studio UI3 扁平顶栏（零投影、1px 极细底线、4 色几何标志） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-12 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1360px] mx-auto h-full px-3.5 sm:px-5 flex items-center gap-2">
           <button
             type="button"
             onClick={() => navigate({ page: 'templates' })}
-            className="font-atelier-serif font-bold text-[18px] tracking-tight text-[var(--ink-primary)] mr-1 sm:mr-3 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 font-semibold text-[14px] tracking-tight text-[var(--ink-primary)] mr-1 sm:mr-2 cursor-pointer shrink-0"
           >
-            cvkit
+            <BrandMark size={18} />
+            <span>cvkit</span>
           </button>
 
-          {/* 移动端与窄平板当前页名（<1024px 切紧凑顶栏 + 底部导航，避免 768-1023px 顶栏拥挤） */}
+          <span className="hidden lg:block h-4 w-px bg-[var(--border-default)] mr-1" />
+
           <span className="lg:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
             {PAGE_TITLE[route.page]}
           </span>
 
-          {/* 桌面端（>=1024px）4 核心 Tab + 发现下拉 + 管理员后台 */}
           <nav aria-label="主导航" className="hidden lg:flex items-center gap-1">
             {CORE_TABS.map(tab => {
               const active = route.page === tab.key
@@ -218,9 +257,9 @@ export default function App() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => navigate({ page: tab.key })}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
@@ -238,14 +277,14 @@ export default function App() {
                   aria-expanded={open}
                   aria-haspopup="menu"
                   onClick={toggle}
-                  className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                     route.page === 'community'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
                   <span>发现</span>
-                  <Icon name="chevron-down" size={13} />
+                  <Icon name="chevron-down" size={12.5} />
                 </button>
               )}
               items={[
@@ -270,9 +309,9 @@ export default function App() {
                 type="button"
                 aria-current={route.page === 'admin' ? 'page' : undefined}
                 onClick={() => navigate({ page: 'admin' })}
-                className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-[var(--radius-md)] text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   route.page === 'admin'
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                 }`}
               >
@@ -284,8 +323,21 @@ export default function App() {
 
           <div className="flex-1" />
 
-          {/* 右侧紧凑操作区：继续编辑（按需） + 明暗切换 + 单一账号胶囊 */}
+          {/* 右侧紧凑工作室操作区：⌘K 搜索 + 继续编辑 + 深浅切换 + 账号 */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="打开全局命令面板"
+              className="hidden md:inline-flex items-center gap-2 h-7 px-2.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+            >
+              <Icon name="search" size={13} />
+              <span>搜索或跳转</span>
+              <kbd className="font-studio-mono text-[10px] px-1 py-0.5 rounded-[3px] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-muted)]">
+                ⌘K
+              </kbd>
+            </button>
+
             {lastEditor && (
               <Button
                 variant="accent"
@@ -306,7 +358,7 @@ export default function App() {
 
             <IconButton
               icon={dark ? 'sun' : 'moon'}
-              label={dark ? '切换至浅色暖纸模式' : '切换至深色曜石模式'}
+              label={dark ? '切换至浅色画布' : '切换至深色画布'}
               size="sm"
               onClick={toggleDark}
             />
@@ -321,9 +373,9 @@ export default function App() {
                     aria-haspopup="menu"
                     aria-label="账号菜单"
                     onClick={toggle}
-                    className="inline-flex items-center gap-2 h-8 pl-1.5 pr-2.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 h-7 pl-1 pr-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
                   >
-                    <span className="w-5 h-5 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold flex items-center justify-center">
                       {userInitial}
                     </span>
                     <span className="hidden sm:inline text-xs font-medium text-[var(--ink-primary)] max-w-[110px] truncate">
@@ -383,9 +435,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* 状态与同步横幅（Warm Paper 语义 Alert，零暗色白块） */}
+      {/* 状态与同步横幅 */}
       {(hasLocalToSync || syncMsg || err) && (
-        <div className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 space-y-2">
+        <div className="max-w-[1360px] w-full mx-auto px-3.5 sm:px-5 pt-3 space-y-2">
           {hasLocalToSync && localSum && (
             <Alert
               tone="info"
@@ -428,9 +480,7 @@ export default function App() {
           {syncMsg && (
             <Alert
               tone="success"
-              action={
-                <IconButton icon="x" label="关闭提示" size="sm" onClick={() => setSyncMsg('')} />
-              }
+              action={<IconButton icon="x" label="关闭提示" size="sm" onClick={() => setSyncMsg('')} />}
             >
               {syncMsg}
             </Alert>
@@ -446,7 +496,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 主内容区（<1024px 底部预留 64px 避免被底部导航遮挡） */}
+      {/* 主内容区 */}
       <main aria-label="主要内容" className="flex-1 pb-20 lg:pb-8">
         <ErrorBoundary>
           <Suspense fallback={PAGE_FALLBACK}>
@@ -496,10 +546,10 @@ export default function App() {
         </ErrorBoundary>
       </main>
 
-      {/* 移动端/平板（<1024px）固定 56px 底部 4-Tab 导航栏（每项触控区 >= 48x48px，尊重安全区） */}
+      {/* 移动端/平板（<1024px）扁平 56px 底部 4-Tab 导航 */}
       <nav
         aria-label="移动端主导航"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 h-14">
           {CORE_TABS.map(tab => {
@@ -527,6 +577,7 @@ export default function App() {
         reason={loginPrompt.reason}
         onClose={() => setLoginPrompt({ open: false })}
       />
+      {paletteNode}
     </div>
   )
 }
