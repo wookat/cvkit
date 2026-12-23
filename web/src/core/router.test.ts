@@ -35,9 +35,9 @@ describe('History SPA router', () => {
     expect(parseRoute('/editor', '')).toMatchObject({ page: 'templates' })
   })
 
-  it('routes / to landing for first-time guests and templates for returning/authed users', () => {
-    expect(parseRoute('/', '', { hasEntered: false }).page).toBe('landing')
-    expect(parseRoute('/', '', { hasEntered: true }).page).toBe('templates')
+  it('always routes / to the official product landing page', () => {
+    expect(parseRoute('/', '').page).toBe('landing')
+    expect(parseRoute('/unknown-path', '').page).toBe('landing')
   })
 
   it('builds canonical URLs for every page', () => {

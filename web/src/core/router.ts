@@ -35,11 +35,7 @@ const STATIC_PATHS: Readonly<Record<string, PageKey>> = {
   '/builder': 'builder',
 }
 
-export function parseRoute(
-  pathname: string,
-  search: string,
-  opts?: { hasEntered?: boolean },
-): AppRoute {
+export function parseRoute(pathname: string, search: string): AppRoute {
   const qs = new URLSearchParams(search)
   const r = qs.get('r') || undefined
   const tpl = qs.get('tpl') || ''
@@ -77,8 +73,9 @@ export function parseRoute(
     return { page: staticPage, templateId: '', exampleId: '' }
   }
 
+  // 根路径 `/` 始终展示正式产品官网落地页，工作台与模板社区使用显式路径 `/templates`、`/resumes`
   return {
-    page: opts?.hasEntered ? 'templates' : 'landing',
+    page: 'landing',
     templateId: '',
     exampleId: '',
   }
@@ -117,12 +114,11 @@ export function navigate(
   }
 }
 
-export function useAppRoute(hasEntered: boolean): AppRoute {
+export function useAppRoute(): AppRoute {
   const read = () =>
     parseRoute(
       typeof location !== 'undefined' ? location.pathname : '/',
       typeof location !== 'undefined' ? location.search : '',
-      { hasEntered },
     )
 
   const [route, setRoute] = useState<AppRoute>(read)
@@ -136,8 +132,7 @@ export function useAppRoute(hasEntered: boolean): AppRoute {
       window.removeEventListener('popstate', onChange)
       window.removeEventListener(ROUTE_EVENT, onChange)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasEntered])
+  }, [])
 
   return route
 }

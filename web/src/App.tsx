@@ -73,8 +73,8 @@ export default function App() {
   const { toast, confirm } = useFeedback()
   const { dark, toggleDark } = useTheme()
 
-  const [entered, setEntered] = useState(() => localStore.hasSyncableData())
-  const route = useAppRoute(entered || isAuthed)
+  const route = useAppRoute()
+  const hasDrafts = localStore.hasSyncableData()
   const [lastEditor, setLastEditor] = useState<{ templateId: string; resumeId?: string } | null>(null)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [cmdMounted, setCmdMounted] = useState(false)
@@ -86,10 +86,6 @@ export default function App() {
   const [syncMsg, setSyncMsg] = useState('')
   const [syncTick, setSyncTick] = useState(0)
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
-
-  useEffect(() => {
-    if (isAuthed) setEntered(true)
-  }, [isAuthed])
 
   useEffect(() => {
     if (route.page === 'editor' && (route.resumeId || route.templateId)) {
@@ -155,11 +151,9 @@ export default function App() {
         dark={dark}
         onClose={() => setCmdOpen(false)}
         onNavigate={page => {
-          setEntered(true)
           navigate({ page })
         }}
         onPickTemplate={tplId => {
-          setEntered(true)
           navigate({ page: 'editor', templateId: tplId })
         }}
         onToggleDark={toggleDark}
@@ -167,20 +161,19 @@ export default function App() {
     </Suspense>
   ) : null
 
-  // 首访无草稿落地页
+  // 正式产品官网落地页（/ 永远可访问；已登录与有草稿用户展示直达工作台入口）
   if (route.page === 'landing') {
     return (
       <>
         <Suspense fallback={PAGE_FALLBACK}>
           <Landing
-            onEnter={() => {
-              setEntered(true)
-              navigate({ page: 'templates' })
-            }}
-            onPickTemplate={tplId => {
-              setEntered(true)
-              navigate({ page: 'editor', templateId: tplId })
-            }}
+            isAuthed={isAuthed}
+            userName={me?.name || me?.email || ''}
+            hasDrafts={hasDrafts}
+            onEnter={() => navigate({ page: 'templates' })}
+            onGoResumes={() => navigate({ page: 'resumes' })}
+            onGoAccount={() => navigate({ page: 'account' })}
+            onPickTemplate={tplId => navigate({ page: 'editor', templateId: tplId })}
             onLogin={() => login()}
           />
         </Suspense>
@@ -266,7 +259,8 @@ export default function App() {
         <div className="max-w-[1360px] mx-auto h-full px-3.5 sm:px-5 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate({ page: 'templates' })}
+            title="返回 cvkit 官网首页"
+            onClick={() => navigate({ page: 'landing' })}
             className="inline-flex items-center gap-2 font-semibold text-[14px] tracking-tight text-[var(--ink-primary)] mr-1 sm:mr-2 cursor-pointer shrink-0"
           >
             <BrandMark size={18} />
