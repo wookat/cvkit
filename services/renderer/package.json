@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "node scripts/stage-assets.mjs && wrangler dev",
+    "stage-assets": "node scripts/stage-assets.mjs",
+    "deploy": "node scripts/stage-assets.mjs && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "cf-typegen": "wrangler types"
   },

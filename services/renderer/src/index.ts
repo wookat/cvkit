@@ -1,9 +1,11 @@
 // cvkit-render — 无状态云原生渲染与排版测量 Worker（仅通过 Service Binding 被 cvkit Pages 调用）
-// 安全沙箱：禁用页面 JS 执行，仅放行 data:/about: 与主站同源静态样式/字体资产。
+// 安全沙箱：禁用页面 JS 执行，所有同源 CSS/字体/图片通过 Worker 边端 ASSETS 绑定直出，零公网回源。
 import puppeteer from '@cloudflare/puppeteer'
+import { createAssetLoader, isAllowedAssetUrl } from './assets'
 
 export interface Env {
   BROWSER: Fetcher
+  ASSETS?: Fetcher
 }
 
 const A4_WIDTH_PX = 794
@@ -37,30 +39,6 @@ function inferAllowedOrigin(body: RenderBody): string | null {
     return new URL(raw).origin
   } catch {
     return null
-  }
-}
-
-const SAFE_DATA_ASSET_RE = /^data:(image\/(jpeg|jpg|png|webp|gif)|font\/(woff2|woff|ttf|otf));base64,/i
-
-function isAllowedAssetUrl(reqUrl: string, allowedOrigin: string | null): boolean {
-  if (reqUrl.startsWith('about:')) {
-    return true
-  }
-  if (reqUrl.startsWith('data:')) {
-    return SAFE_DATA_ASSET_RE.test(reqUrl)
-  }
-  if (!allowedOrigin) return false
-  try {
-    const u = new URL(reqUrl)
-    if (u.origin !== allowedOrigin) return false
-    return (
-      u.pathname === '/common.css' ||
-      u.pathname.startsWith('/css/') ||
-      u.pathname.startsWith('/fonts/') ||
-      u.pathname.startsWith('/images/')
-    )
-  } catch {
-    return false
   }
 }
 
@@ -127,18 +105,46 @@ export default {
       const page = await browser.newPage()
       await page.setJavaScriptEnabled(false)
       await page.setRequestInterception(true)
-      page.on('request', (intercepted: any) => {
-        const reqUrl = String(intercepted.url() || '')
-        if (isAllowedAssetUrl(reqUrl, allowedOrigin)) {
-          intercepted.continue()
-        } else {
-          intercepted.abort('blockedbyclient')
+      const loadAsset = createAssetLoader(env.ASSETS, allowedOrigin, 4)
+      let assetHits = 0
+      let assetMisses = 0
+      page.on('request', async (intercepted: any) => {
+        try {
+          const reqUrl = String(intercepted.url() || '')
+          if (!isAllowedAssetUrl(reqUrl, allowedOrigin)) {
+            await intercepted.abort('blockedbyclient')
+            return
+          }
+          if (reqUrl.startsWith('about:') || reqUrl.startsWith('data:')) {
+            await intercepted.continue()
+            return
+          }
+          if (env.ASSETS) {
+            const asset = await loadAsset(reqUrl)
+            if (asset) {
+              assetHits += 1
+              await intercepted.respond(asset)
+              return
+            }
+            assetMisses += 1
+            await intercepted.abort('failed')
+            return
+          }
+          await intercepted.continue()
+        } catch {
+          try {
+            await intercepted.abort('failed')
+          } catch {}
         }
       })
 
       await page.setViewport({ width, height: A4_HEIGHT_PX, deviceScaleFactor: 2 })
-      await page.setContent(body.html, { waitUntil: 'networkidle0', timeout: 20000 })
-      await page.evaluate(() => document.fonts?.ready)
+      // 使用确定性 load + 原生 document.fonts.ready（禁用页面 JS 时严禁在 page.evaluate 内依赖 setTimeout / requestAnimationFrame）
+      await page.setContent(body.html, { waitUntil: 'load', timeout: 15000 })
+      await Promise.race([
+        page.evaluate(() => document.fonts?.ready),
+        new Promise<void>((res) => setTimeout(res, 8000)),
+      ])
 
       const metrics = await measureDom(page, body.targetPages)
 
@@ -177,6 +183,8 @@ export default {
         durationMs: Date.now() - t0,
         pageCount: metrics.pageCount,
         overflowPx: metrics.overflowPx,
+        assetHits,
+        assetMisses,
       })
 
       return new Response(outBytes.slice().buffer, {

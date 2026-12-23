@@ -5,7 +5,89 @@ import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { skinHref, type CatalogEntry } from './composer'
 import type { PreviewHandle } from './PreviewPane'
-import { FONT_STYLESHEETS, PAPER_RESET, type PaperOptions } from './renderContract'
+import { FONT_STYLESHEETS, type PaperOptions } from './renderContract'
+
+export function buildPrintHtml(params: {
+  origin: string
+  title: string
+  skinPath: string
+  bodyHtml: string
+  showBrand: boolean
+}): string {
+  const baseOrigin = params.origin.replace(/\/+$/, '')
+  const safeOrigin = escapeAttr(baseOrigin)
+  const safeTitle = escapeAttr(params.title || 'cvkit 简历')
+  const safeSkin = escapeAttr(params.skinPath.startsWith('/') ? params.skinPath : `/${params.skinPath}`)
+  const fontLinks = FONT_STYLESHEETS.map(
+    href => `<link rel="stylesheet" href="${safeOrigin}${escapeAttr(href)}">`,
+  ).join('')
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${safeOrigin}/"><title>${safeTitle}</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}</style>
+<link rel="stylesheet" href="${safeOrigin}/common.css">
+<link rel="stylesheet" href="${safeOrigin}${safeSkin}">
+${fontLinks}
+<style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
+</head><body>${params.bodyHtml}
+${params.showBrand ? '<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:\'Noto Sans SC\',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">由 cvkit 制作 · codecv.zalize.com</div>' : ''}
+</body></html>`
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([
+    promise,
+    new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms)),
+  ])
+}
+
+async function waitForPrintDocumentReady(w: Window): Promise<void> {
+  const doc = w.document
+  if (doc.readyState !== 'complete') {
+    await withTimeout(
+      new Promise<void>(resolve => {
+        w.addEventListener('load', () => resolve(), { once: true })
+      }),
+      6000,
+    )
+  }
+
+  // 等待全部样式表挂载完毕（避免 about:blank document.write 后样式未应用即打印）
+  const links = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'))
+  await withTimeout(
+    Promise.all(
+      links.map(link => {
+        if (link.sheet) return Promise.resolve()
+        return new Promise<void>(resolve => {
+          link.addEventListener('load', () => resolve(), { once: true })
+          link.addEventListener('error', () => resolve(), { once: true })
+        })
+      }),
+    ),
+    6000,
+  )
+
+  // 等待全部图片（含头像占位与上传照片）解码完毕
+  const imgs = Array.from(doc.querySelectorAll<HTMLImageElement>('img'))
+  await withTimeout(
+    Promise.all(
+      imgs.map(img => {
+        if (img.complete) return Promise.resolve()
+        return new Promise<void>(resolve => {
+          img.addEventListener('load', () => resolve(), { once: true })
+          img.addEventListener('error', () => resolve(), { once: true })
+        })
+      }),
+    ),
+    4000,
+  )
+
+  const fontsReady = (doc as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready
+  if (fontsReady) await withTimeout(Promise.resolve(fontsReady), 4000)
+
+  // 给浏览器两帧完成最终布局与绘制
+  await new Promise<void>(resolve =>
+    w.requestAnimationFrame(() => w.requestAnimationFrame(() => resolve())),
+  )
+}
 
 export function compressAvatarFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -101,28 +183,22 @@ export function useResumeExport(params: {
       toast('请允许浏览器弹出窗口以进行打印导出', 'error')
       return
     }
-    const safeTitle = escapeAttr(params.title.trim() || params.meta?.name || 'cvkit 简历')
-    const safeSkin = escapeAttr(skinHref(params.meta?.slug ?? params.tplId))
-    w.document.write(
-      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title>
-      <link rel="stylesheet" href="${safeSkin}">
-      ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${escapeAttr(href)}">`).join('')}
-      <style>${PAPER_RESET}@page{size:A4;margin:0}body{margin:0}.markdown-transform-html{width:210mm;margin:0 auto}</style>
-      </head><body>${body}
-      ${showBrand ? '<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;letter-spacing:.5px">由 cvkit 制作 · codecv.zalize.com</div>' : ''}
-      </body></html>`,
-    )
+    const html = buildPrintHtml({
+      origin: window.location.origin,
+      title: params.title.trim() || params.meta?.name || 'cvkit 简历',
+      skinPath: skinHref(params.meta?.slug ?? params.tplId),
+      bodyHtml: body,
+      showBrand,
+    })
+    w.document.open()
+    w.document.write(html)
     w.document.close()
-    // 严格遵守 CSP script-src 'self'（无 inline script），由 opener 触发打印
-    const runPrint = () => {
-      const fontsReady = (w.document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready
-      Promise.resolve(fontsReady).finally(() => {
-        w.focus()
-        w.print()
-      })
-    }
-    if (w.document.readyState === 'complete') runPrint()
-    else w.addEventListener('load', runPrint, { once: true })
+    // 严格遵守 CSP script-src 'self'（无 inline script），等待样式/字体/图片就绪后再触发打印
+    void waitForPrintDocumentReady(w).finally(() => {
+      if (w.closed) return
+      w.focus()
+      w.print()
+    })
   }
 
   return { exporting, exportCloud, exportMarkdown, printPdf }

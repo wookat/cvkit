@@ -13,6 +13,7 @@ dist
 dist-ssr
 .cache
 .wrangler
+services/renderer/.assets
 *.local
 
 # Editor directories and files

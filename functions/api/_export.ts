@@ -30,7 +30,7 @@ function buildRenderHtml(origin: string, paperHtml: string, style: string, brand
 <link rel="stylesheet" href="/fonts/iconfont.css">
 <link rel="stylesheet" href="/common.css">
 ${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
-<style>@page{size:A4;margin:0}body{margin:0;padding:0;font-size:16px}.markdown-transform-html{width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
+<style>@page{size:A4;margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
 </head><body>
 ${paperHtml}
 ${brand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">由 cvkit 制作 · codecv.zalize.com</div>` : ''}

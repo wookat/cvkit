@@ -50,7 +50,8 @@ export function createResumePaper(markdown: string, seed: TemplateSeed = {}, opt
   if (seed.avatar && (photo || seed.avatar.url)) {
     const avatar = owner.createElement('img')
     avatar.alt = '个人头像'
-    avatar.src = photo || seed.avatar.url || ''
+    const rawUrl = photo || seed.avatar.url || ''
+    avatar.src = rawUrl === 'avatar.jpg' ? '/images/avatar-placeholder.svg' : rawUrl
     const radii: Record<string, string> = { circle: '50%', square: '0', 'round-square': '10px', banner: '999px' }
     avatar.style.cssText = `position:absolute;top:${seed.avatar.top}px;left:${seed.avatar.left}px;z-index:3;border-radius:${radii[seed.avatar.type || 'square'] || '0'}`
     if (seed.avatar.width) avatar.style.width = `${seed.avatar.width}px`

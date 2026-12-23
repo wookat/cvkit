@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Hono } from 'hono'
 import { parseHTML } from 'linkedom/worker'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl } from '../_paper'
+import { createAssetLoader, fetchAssetForChromium, isAllowedAssetUrl } from '../../services/renderer/src/assets'
 import exportRoute from './_export'
 import { toBase64Url } from '../../shared/zalize-auth/pkce'
 
@@ -180,5 +181,67 @@ describe('functions/api/_export security & server-side rendering', () => {
     expect(rPro.status).toBe(200)
     expect(rPro.headers.get('content-disposition')).toContain(`filename*=UTF-8''${encodeURIComponent('前端简历')}.pdf`)
     expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
+    expect(capturedHtml[capturedHtml.length - 1]).toContain('print-color-adjust:exact')
+  })
+
+  it('renderer asset sandbox allows /iconfont.colors.css and serves assets directly from env.ASSETS with CORS header (bypassing public WAF)', async () => {
+    const origin = 'https://codecv.zalize.com'
+    expect(isAllowedAssetUrl(`${origin}/common.css`, origin)).toBe(true)
+    expect(isAllowedAssetUrl(`${origin}/iconfont.colors.css`, origin)).toBe(true)
+    expect(isAllowedAssetUrl(`${origin}/css/style_22.css`, origin)).toBe(true)
+    expect(isAllowedAssetUrl(`${origin}/fonts/slices/x.woff2`, origin)).toBe(true)
+    expect(isAllowedAssetUrl(`${origin}/images/avatar-placeholder.svg`, origin)).toBe(true)
+    expect(isAllowedAssetUrl('https://evil.example/common.css', origin)).toBe(false)
+    expect(isAllowedAssetUrl(`${origin}/api/me`, origin)).toBe(false)
+
+    const fakeAssets = {
+      fetch: async (req: Request) => {
+        const u = new URL(req.url)
+        if (u.pathname === '/common.css') {
+          return new Response('.markdown-transform-html{padding:30px}', {
+            status: 200,
+            headers: { 'content-type': 'text/css; charset=utf-8' },
+          })
+        }
+        return new Response('not found', { status: 404 })
+      },
+    }
+
+    const hit = await fetchAssetForChromium(fakeAssets, `${origin}/common.css?v=1`, origin)
+    expect(hit).not.toBeNull()
+    expect(hit?.status).toBe(200)
+    expect(hit?.contentType).toContain('text/css')
+    expect(hit?.headers['access-control-allow-origin']).toBe('*')
+    expect(new TextDecoder().decode(hit!.body)).toContain('padding:30px')
+
+    const miss = await fetchAssetForChromium(fakeAssets, `${origin}/css/missing.css`, origin)
+    expect(miss).toBeNull()
+
+    // createAssetLoader caps concurrent ASSETS fetches to <= 4 and deduplicates identical pathnames
+    let inFlight = 0
+    let maxInFlight = 0
+    let totalCalls = 0
+    const slowAssets = {
+      fetch: async (req: Request) => {
+        inFlight++
+        totalCalls++
+        if (inFlight > maxInFlight) maxInFlight = inFlight
+        await new Promise(res => setTimeout(res, 15))
+        inFlight--
+        return new Response(`body-${new URL(req.url).pathname}`, {
+          status: 200,
+          headers: { 'content-type': 'font/woff2' },
+        })
+      },
+    }
+    const loader = createAssetLoader(slowAssets, origin, 4)
+    const urls = [
+      ...Array.from({ length: 10 }, (_, i) => `${origin}/fonts/slices/s${i}.woff2`),
+      `${origin}/fonts/slices/s0.woff2?dup=1`,
+    ]
+    const results = await Promise.all(urls.map(u => loader(u)))
+    expect(results.every(r => r?.status === 200)).toBe(true)
+    expect(maxInFlight).toBeLessThanOrEqual(4)
+    expect(totalCalls).toBe(10)
   })
 })
