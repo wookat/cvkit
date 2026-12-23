@@ -3,15 +3,22 @@ import { markdownToHTML } from './index'
 export function fontMark(html: string): string {
   return html.replace(
     /!(bg|c)<a href="?(#[0-9a-fA-F]{3,8})"?>([\s\S]*?)<\/a>/g,
-    (_, kind, color, text) => kind === 'bg'
-      ? `<span class="font-bg" style="background:${color}">${text}</span>`
-      : `<span style="color:${color}">${text}</span>`
+    (_, kind, color, text) =>
+      kind === 'bg'
+        ? `<span class="font-bg" style="background:${color}">${text}</span>`
+        : `<span style="color:${color}">${text}</span>`,
   )
 }
 
-export function convertResumeDOM(markdown: string, owner: Document = document): HTMLDivElement {
+export function convertResumeDOM(
+  markdown: string,
+  owner: Document = document,
+  options?: { sourceMap?: boolean },
+): HTMLDivElement {
   const fragment = owner.createElement('div')
-  fragment.innerHTML = fontMark(markdownToHTML(markdown))
+  fragment.innerHTML = fontMark(
+    markdownToHTML(markdown, options?.sourceMap ? { sourceMap: true } : undefined),
+  )
   const main = fragment.querySelector('.main-layout')
   const source = main || fragment
   const result = owner.createElement('div')

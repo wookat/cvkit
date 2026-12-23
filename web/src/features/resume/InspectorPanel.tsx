@@ -50,6 +50,8 @@ export interface InspectorPanelProps {
   onOptsChange: (next: PaperOptions) => void
   autoFitZoom: boolean
   onAutoFitZoomChange: (v: boolean) => void
+  liveZoom: number
+  onUserZoomChange: (v: number | 'auto') => void
   seed?: TemplateSeed
   colorInputVal: string
   targetPages: number | null
@@ -76,6 +78,8 @@ export default function InspectorPanel({
   onOptsChange,
   autoFitZoom,
   onAutoFitZoomChange,
+  liveZoom,
+  onUserZoomChange,
   seed,
   colorInputVal,
   targetPages,
@@ -549,21 +553,35 @@ export default function InspectorPanel({
       {/* 6. 画布缩放 + 快捷交付 */}
       <div className="p-3 space-y-2.5">
         <div className="space-y-1.5">
-          <span className="text-[11px] font-semibold">画布缩放</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold">画布缩放</span>
+            <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">
+              {Math.round(liveZoom * 100)}%
+            </span>
+          </div>
+          <Slider
+            label="画布缩放比例"
+            min={30}
+            max={200}
+            step={5}
+            value={clamp(Math.round(liveZoom * 100), 30, 200)}
+            onChange={pct => onUserZoomChange(Number((pct / 100).toFixed(2)))}
+          />
           <div className="grid grid-cols-4 gap-1">
             {ZOOM_PRESETS.map(z => {
               const active =
-                z.value === 'auto' ? autoFitZoom : !autoFitZoom && String(opts.zoom ?? 1) === z.value
+                z.value === 'auto'
+                  ? autoFitZoom
+                  : !autoFitZoom && Math.abs((opts.zoom ?? 1) - Number(z.value)) < 0.015
               return (
                 <button
                   key={z.value}
                   type="button"
                   onClick={() => {
                     if (z.value === 'auto') {
-                      onAutoFitZoomChange(true)
+                      onUserZoomChange('auto')
                     } else {
-                      onAutoFitZoomChange(false)
-                      onOptsChange({ ...opts, zoom: Number(z.value) })
+                      onUserZoomChange(Number(z.value))
                     }
                   }}
                   className={`h-7 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer transition-colors ${

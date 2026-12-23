@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Bold,
   BookOpen,
   Briefcase,
   Check,
@@ -11,6 +12,8 @@ import {
   ChevronRight,
   ChevronUp,
   Cloud,
+  Code,
+  Columns2,
   Command,
   Copy,
   Diamond,
@@ -22,13 +25,16 @@ import {
   Folder,
   GripVertical,
   Heart,
+  Highlighter,
   History,
   Image,
+  Italic,
   KeyRound,
   Layers,
   LayoutGrid,
   Link2,
   List,
+  ListOrdered,
   LogOut,
   Maximize2,
   Minus,
@@ -40,6 +46,8 @@ import {
   PencilLine,
   Plus,
   Printer,
+  Quote,
+  Redo2,
   RefreshCw,
   Search,
   Share2,
@@ -49,6 +57,7 @@ import {
   Sun,
   Table2,
   Trash2,
+  Undo2,
   Upload,
   User,
   Wand2,
@@ -117,6 +126,15 @@ export type IconName =
   | 'eye'
   | 'eye-off'
   | 'move'
+  | 'bold'
+  | 'italic'
+  | 'code'
+  | 'columns'
+  | 'highlighter'
+  | 'list-ordered'
+  | 'quote'
+  | 'undo'
+  | 'redo'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -175,6 +193,15 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   eye: Eye,
   'eye-off': EyeOff,
   move: Move,
+  bold: Bold,
+  italic: Italic,
+  code: Code,
+  columns: Columns2,
+  highlighter: Highlighter,
+  'list-ordered': ListOrdered,
+  quote: Quote,
+  undo: Undo2,
+  redo: Redo2,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

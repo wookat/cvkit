@@ -5,8 +5,9 @@ export function getTitleLevel(level: string) {
   return level.length > 6 ? 6 : level.length
 }
 
-export function parseTitle(s: string) {
+export function parseTitle(s: string, line?: number) {
+  const attr = line !== undefined ? ` data-md-line="${line}"` : ''
   return s.trim().replace(matchTitle, ($1, $2, $3) => {
-    return `<h${getTitleLevel($2)}>${parseNormalText($3, true)}</h${getTitleLevel($2)}>`
+    return `<h${getTitleLevel($2)}${attr}>${parseNormalText($3, true)}</h${getTitleLevel($2)}>`
   })
 }

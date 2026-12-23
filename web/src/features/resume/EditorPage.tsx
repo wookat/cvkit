@@ -19,7 +19,7 @@ import { createAtelierCmExtensions } from './atelierCmTheme'
 import { CATALOG_MAP, composeMd, coverHref, skinHref, templateMeta, type SelItem } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
-import EditorToolbar, { type StudioPaneMode } from './EditorToolbar'
+import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
 import {
   hasInlineAvatarMarkdown,
   insertMarkdownImage,
@@ -31,6 +31,8 @@ import { parseMarkdownOutline } from './outline'
 import { parseStoredPaperOpts, serializePaperOpts } from './paperOpts'
 import PreviewPane, {
   A4_HEIGHT_PX,
+  MAX_CANVAS_ZOOM,
+  MIN_CANVAS_ZOOM,
   type AvatarMeasuredBox,
   type InlineImageRef,
   type PageMetrics,
@@ -97,10 +99,17 @@ export default function EditorPage({
   const [sels, setSels] = useState<SelItem[]>([])
   const [initSelRefs, setInitSelRefs] = useState<Array<{ itemId: string; variantId: string | null; ord: number }>>([])
   const [pendingRecompose, setPendingRecompose] = useState(false)
-  const [mode, setMode] = useState<'md' | 'rich'>('md')
-  const [paneMode, setPaneMode] = useState<StudioPaneMode>('split')
+  const [editMode, setEditMode] = useState<StudioEditMode>('source')
+  const [splitPreview, setSplitPreview] = useState(true)
   const [leftTab, setLeftTab] = useState<'outline' | 'master'>('outline')
-  const [mobilePane, setMobilePane] = useState<'master' | 'edit' | 'preview'>('edit')
+  const [mobilePane, setMobilePane] = useState<'master' | 'source' | 'md' | 'canvas'>('canvas')
+  const [undoDepth, setUndoDepth] = useState(0)
+  const [redoDepth, setRedoDepth] = useState(0)
+  const undoStackRef = useRef<string[]>([])
+  const redoStackRef = useRef<string[]>([])
+  const lastUndoAtRef = useRef(0)
+  const mdLatestRef = useRef(md)
+  mdLatestRef.current = md
   const [libOpen, setLibOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1200 : true,
   )
@@ -340,20 +349,120 @@ export default function EditorPage({
     onBack()
   }
 
+  const handleUserZoomChange = useCallback((next: number | 'auto') => {
+    if (next === 'auto') {
+      setAutoFitZoom(true)
+    } else {
+      const clamped = Math.min(MAX_CANVAS_ZOOM, Math.max(MIN_CANVAS_ZOOM, Number(next.toFixed(2))))
+      setAutoFitZoom(false)
+      setOpts(prev => ({ ...prev, zoom: clamped }))
+    }
+  }, [])
+
+  const handleCanvasMdChange = useCallback((nextMd: string) => {
+    const prev = mdLatestRef.current
+    if (nextMd === prev) return
+    const nowTs = Date.now()
+    if (nowTs - lastUndoAtRef.current > 450 || !undoStackRef.current.length) {
+      undoStackRef.current.push(prev)
+      if (undoStackRef.current.length > 60) undoStackRef.current.shift()
+    }
+    lastUndoAtRef.current = nowTs
+    redoStackRef.current = []
+    setUndoDepth(undoStackRef.current.length)
+    setRedoDepth(0)
+    dirtyRef.current = true
+    manualEditRef.current = true
+    mdLatestRef.current = nextMd
+    setMd(nextMd)
+  }, [])
+
+  const handleCanvasUndo = useCallback(() => {
+    const prev = undoStackRef.current.pop()
+    if (prev === undefined) return
+    redoStackRef.current.push(mdLatestRef.current)
+    setUndoDepth(undoStackRef.current.length)
+    setRedoDepth(redoStackRef.current.length)
+    dirtyRef.current = true
+    manualEditRef.current = true
+    mdLatestRef.current = prev
+    setMd(prev)
+  }, [])
+
+  const handleCanvasRedo = useCallback(() => {
+    const next = redoStackRef.current.pop()
+    if (next === undefined) return
+    undoStackRef.current.push(mdLatestRef.current)
+    setUndoDepth(undoStackRef.current.length)
+    setRedoDepth(redoStackRef.current.length)
+    dirtyRef.current = true
+    manualEditRef.current = true
+    mdLatestRef.current = next
+    setMd(next)
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (!(e.ctrlKey || e.metaKey)) return
+      const key = e.key.toLowerCase()
+      if (key === 's') {
         e.preventDefault()
         void flushSaveNow()
+        return
+      }
+      // 画布快捷键：Ctrl/Cmd + = / - / 0 实时缩放；非源码/MD 输入焦点时支持 Ctrl/Cmd + Z 撤销重做
+      const target = e.target as HTMLElement | null
+      const inEditorInput = Boolean(
+        target?.closest('.cm-editor, .ProseMirror, input, textarea, select'),
+      )
+      if (key === '=' || key === '+') {
+        if (!inEditorInput) {
+          e.preventDefault()
+          handleUserZoomChange(liveZoom + 0.1)
+        }
+        return
+      }
+      if (key === '-') {
+        if (!inEditorInput) {
+          e.preventDefault()
+          handleUserZoomChange(liveZoom - 0.1)
+        }
+        return
+      }
+      if (key === '0') {
+        if (!inEditorInput) {
+          e.preventDefault()
+          handleUserZoomChange('auto')
+        }
+        return
+      }
+      if (!inEditorInput && key === 'z') {
+        if (e.shiftKey) {
+          if (redoStackRef.current.length) {
+            e.preventDefault()
+            handleCanvasRedo()
+          }
+        } else if (undoStackRef.current.length) {
+          e.preventDefault()
+          handleCanvasUndo()
+        }
+        return
+      }
+      if (!inEditorInput && key === 'y' && redoStackRef.current.length) {
+        e.preventDefault()
+        handleCanvasRedo()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flushSaveNow])
+  }, [flushSaveNow, handleCanvasRedo, handleCanvasUndo, handleUserZoomChange, liveZoom])
 
   const jumpToLine = (lineNumber: number) => {
-    if (paneMode === 'canvas') setPaneMode('split')
-    if (mode !== 'md') setMode('md')
+    if (isDesktop) {
+      if (editMode === 'canvas') setEditMode('source')
+    } else if (mobilePane !== 'source') {
+      setMobilePane('source')
+    }
     requestAnimationFrame(() => {
       const view = cmRef.current?.view
       if (!view) return
@@ -474,12 +583,12 @@ export default function EditorPage({
     try {
       const dataUrl = await compressInlineImageFile(f)
       const baseAlt = f.name.replace(/\.[^.]+$/, '').slice(0, 24) || '插图'
-      const cursor = mode === 'md' ? cmRef.current?.view?.state.selection.main.head : undefined
+      const cursor = editMode === 'source' ? cmRef.current?.view?.state.selection.main.head : undefined
       const { md: nextMd, nextCursor } = insertMarkdownImage(md, dataUrl, baseAlt, cursor)
       dirtyRef.current = true
       manualEditRef.current = true
       setMd(nextMd)
-      if (mode === 'md') {
+      if (editMode === 'source') {
         requestAnimationFrame(() => {
           const view = cmRef.current?.view
           if (!view) return
@@ -542,11 +651,11 @@ export default function EditorPage({
     if (!targetPages || fitting) return
     setFitting(true)
     setFitHint('')
-    if (!isDesktop && mobilePane !== 'preview') {
-      setMobilePane('preview')
+    if (!isDesktop && mobilePane !== 'canvas') {
+      setMobilePane('canvas')
       await waitFrames()
-    } else if (isDesktop && paneMode === 'source') {
-      setPaneMode('split')
+    } else if (isDesktop && editMode !== 'canvas' && !splitPreview) {
+      setSplitPreview(true)
       await waitFrames()
     }
     const targetH = targetPages * A4_HEIGHT_PX
@@ -669,40 +778,45 @@ export default function EditorPage({
     )
   }, [tplSearch])
 
-  const editorNode =
-    mode === 'md' ? (
-      <CodeMirror
-        ref={cmRef}
-        value={md}
-        height="100%"
-        style={{ height: '100%' }}
-        theme={dark ? 'dark' : 'light'}
-        extensions={cmExtensions}
-        onChange={v => {
+  const sourceEditorNode = (
+    <CodeMirror
+      ref={cmRef}
+      value={md}
+      height="100%"
+      style={{ height: '100%' }}
+      theme={dark ? 'dark' : 'light'}
+      extensions={cmExtensions}
+      onChange={v => {
+        dirtyRef.current = true
+        manualEditRef.current = true
+        setMd(v)
+      }}
+    />
+  )
+
+  const mdEditorNode = (
+    <Suspense
+      fallback={
+        <div className="p-5 space-y-3">
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton lines={6} />
+        </div>
+      }
+    >
+      <ContentEditor
+        md={md}
+        fullWidth={isDesktop ? !splitPreview : true}
+        onInsertImage={f => void insertInlineImage(f)}
+        onMd={v => {
           dirtyRef.current = true
           manualEditRef.current = true
           setMd(v)
         }}
       />
-    ) : (
-      <Suspense
-        fallback={
-          <div className="p-5 space-y-3">
-            <Skeleton className="h-6 w-1/3" />
-            <Skeleton lines={6} />
-          </div>
-        }
-      >
-        <ContentEditor
-          md={md}
-          onMd={v => {
-            dirtyRef.current = true
-            manualEditRef.current = true
-            setMd(v)
-          }}
-        />
-      </Suspense>
-    )
+    </Suspense>
+  )
+
+  const editorNode = editMode === 'source' ? sourceEditorNode : mdEditorNode
 
   const masterNode = (
     <MasterLibrary
@@ -802,6 +916,8 @@ export default function EditorPage({
           templateName={meta?.name ?? tplId}
           onMetrics={setPageMetrics}
           onZoomChange={setLiveZoom}
+          onUserZoomChange={handleUserZoomChange}
+          onCanvasMdChange={handleCanvasMdChange}
           onAvatarChange={handleAvatarChange}
           onAvatarBoxChange={setAvatarBox}
           onRequestReplaceAvatar={() => avatarPickerRef.current?.click()}
@@ -823,6 +939,8 @@ export default function EditorPage({
       onOptsChange={handleOptsChange}
       autoFitZoom={autoFitZoom}
       onAutoFitZoomChange={setAutoFitZoom}
+      liveZoom={liveZoom}
+      onUserZoomChange={handleUserZoomChange}
       seed={seed}
       colorInputVal={colorInputVal}
       targetPages={targetPages}
@@ -886,15 +1004,20 @@ export default function EditorPage({
         onToggleLib={() => setLibOpen(v => !v)}
         inspectorOpen={inspectorOpen}
         onToggleInspector={() => setInspectorOpen(v => !v)}
-        paneMode={paneMode}
-        onPaneModeChange={setPaneMode}
-        mode={mode}
-        onModeChange={setMode}
+        editMode={editMode}
+        onEditModeChange={setEditMode}
+        splitPreview={splitPreview}
+        onToggleSplitPreview={() => setSplitPreview(v => !v)}
+        canUndo={undoDepth > 0}
+        canRedo={redoDepth > 0}
+        onUndo={handleCanvasUndo}
+        onRedo={handleCanvasRedo}
         opts={opts}
         onOptsChange={handleOptsChange}
         autoFitZoom={autoFitZoom}
         onAutoFitZoomChange={setAutoFitZoom}
         liveZoom={liveZoom}
+        onUserZoomChange={handleUserZoomChange}
         seed={seed}
         colorInputVal={colorInputVal}
         targetPages={targetPages}
@@ -980,20 +1103,23 @@ export default function EditorPage({
               </>
             )}
 
-            {paneMode !== 'canvas' && (
+            {editMode !== 'canvas' && (
               <>
                 <Panel id="studio-editor" minSize={240}>
-                  <section aria-label="简历内容编辑区" className="h-full bg-[var(--surface-card)] overflow-hidden">
+                  <section
+                    aria-label={editMode === 'source' ? '原始源码编辑区' : '标准 Markdown 编辑区'}
+                    className="h-full bg-[var(--surface-card)] overflow-hidden"
+                  >
                     {editorNode}
                   </section>
                 </Panel>
-                {paneMode === 'split' && <Separator className="studio-resize-handle" />}
+                {splitPreview && <Separator className="studio-resize-handle" />}
               </>
             )}
 
-            {paneMode !== 'source' && (
+            {(editMode === 'canvas' || splitPreview) && (
               <Panel id="studio-preview" minSize={280}>
-                <section aria-label="简历 A4 预览区" className="h-full overflow-hidden">
+                <section aria-label="完整简历画布直改区" className="h-full overflow-hidden">
                   {previewNode}
                 </section>
               </Panel>
@@ -1022,29 +1148,23 @@ export default function EditorPage({
               onChange={setMobilePane}
               options={[
                 { value: 'master', label: '母库', icon: 'layers' },
-                { value: 'edit', label: '编辑', icon: 'edit' },
-                { value: 'preview', label: '预览', icon: 'file-text' },
+                { value: 'source', label: '源码', icon: 'code' },
+                { value: 'md', label: 'MD', icon: 'edit' },
+                { value: 'canvas', label: '画布', icon: 'file-text' },
               ]}
             />
-            {mobilePane === 'edit' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="shrink-0"
-                onClick={() => setMode(m => (m === 'md' ? 'rich' : 'md'))}
-              >
-                {mode === 'md' ? '内容' : '源码'}
-              </Button>
-            )}
           </div>
           <div className="flex-1 min-h-0 overflow-hidden relative">
             <div className={mobilePane === 'master' ? 'h-full overflow-y-auto bg-[var(--surface-card)]' : 'hidden'}>
               {masterNode}
             </div>
-            <div className={mobilePane === 'edit' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
-              {editorNode}
+            <div className={mobilePane === 'source' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
+              {sourceEditorNode}
             </div>
-            <div className={mobilePane === 'preview' ? 'h-full overflow-hidden' : 'hidden'}>
+            <div className={mobilePane === 'md' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
+              {mdEditorNode}
+            </div>
+            <div className={mobilePane === 'canvas' ? 'h-full overflow-hidden' : 'hidden'}>
               {previewNode}
             </div>
           </div>

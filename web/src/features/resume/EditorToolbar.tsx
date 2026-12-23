@@ -1,4 +1,4 @@
-// 编辑器 44px Figma UI3 紧凑工作室顶栏：返回 + 行内标题 + 居中三段布局切换 + 诚实缩放 + 左/右侧栏开关 + 单一主导出菜单
+// 编辑器 44px Figma UI3 紧凑工作室顶栏：返回 + 行内标题 + 居中三态编辑切换（原始源码/标准 MD/完整画布）+ 可选分屏预览 + 撤销重做 + 唯一主导出菜单
 import { isLocalId } from '../../core/localStore'
 import { useTheme } from '../../core/theme'
 import { Button, DropdownMenu, Icon, IconButton, Popover, Tabs } from '../../design-system'
@@ -6,7 +6,7 @@ import InspectorPanel from './InspectorPanel'
 import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
 import type { PaperOptions, TemplateSeed } from './renderContract'
 
-export type StudioPaneMode = 'split' | 'source' | 'canvas'
+export type StudioEditMode = 'source' | 'md' | 'canvas'
 
 export default function EditorToolbar({
   title,
@@ -18,15 +18,20 @@ export default function EditorToolbar({
   onToggleLib,
   inspectorOpen,
   onToggleInspector,
-  paneMode,
-  onPaneModeChange,
-  mode,
-  onModeChange,
+  editMode,
+  onEditModeChange,
+  splitPreview,
+  onToggleSplitPreview,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   opts,
   onOptsChange,
   autoFitZoom,
   onAutoFitZoomChange,
   liveZoom,
+  onUserZoomChange,
   seed,
   colorInputVal,
   targetPages,
@@ -64,15 +69,20 @@ export default function EditorToolbar({
   onToggleLib: () => void
   inspectorOpen: boolean
   onToggleInspector: () => void
-  paneMode: StudioPaneMode
-  onPaneModeChange: (m: StudioPaneMode) => void
-  mode: 'md' | 'rich'
-  onModeChange: (m: 'md' | 'rich') => void
+  editMode: StudioEditMode
+  onEditModeChange: (m: StudioEditMode) => void
+  splitPreview: boolean
+  onToggleSplitPreview: () => void
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
   opts: PaperOptions
   onOptsChange: (next: PaperOptions) => void
   autoFitZoom: boolean
   onAutoFitZoomChange: (v: boolean) => void
   liveZoom: number
+  onUserZoomChange: (v: number | 'auto') => void
   seed?: TemplateSeed
   colorInputVal: string
   targetPages: number | null
@@ -124,7 +134,7 @@ export default function EditorToolbar({
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
         onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-40 md:w-44 px-2 rounded-[var(--radius-md)] border-[1.5px] border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[12.5px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
+        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-40 px-2 rounded-[var(--radius-md)] border-[1.5px] border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[12.5px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
       />
 
       {!saveErr && rid && (
@@ -137,26 +147,51 @@ export default function EditorToolbar({
         </span>
       )}
 
-      {/* 中区（桌面）：三段布局切换 + 源码/内容切换 */}
-      <div className="hidden lg:flex flex-1 items-center justify-center gap-2">
+      {/* 中区（桌面）：三态可编辑模式切换（原始源码 / 标准 MD / 完整画布）+ 可选分屏预览 + 画布撤销重做 */}
+      <div className="hidden lg:flex flex-1 items-center justify-center gap-1.5">
         <Tabs
           size="sm"
-          ariaLabel="工作台视窗布局"
-          value={paneMode}
-          onChange={onPaneModeChange}
+          ariaLabel="三态简历编辑模式"
+          value={editMode}
+          onChange={onEditModeChange}
           options={[
-            { value: 'split', label: '双栏编辑' },
-            { value: 'source', label: '专注源码' },
-            { value: 'canvas', label: '纯净画布' },
+            { value: 'source', label: '原始源码' },
+            { value: 'md', label: '标准 MD' },
+            { value: 'canvas', label: '完整画布' },
           ]}
         />
-        <Button
-          variant={mode === 'rich' ? 'accent' : 'ghost'}
-          size="sm"
-          onClick={() => onModeChange(mode === 'md' ? 'rich' : 'md')}
-        >
-          {mode === 'md' ? '切内容模式' : '切 Markdown'}
-        </Button>
+
+        {editMode !== 'canvas' && (
+          <Button
+            variant={splitPreview ? 'accent' : 'ghost'}
+            size="sm"
+            icon="columns"
+            aria-pressed={splitPreview}
+            title={splitPreview ? '关闭右侧实时画布分屏' : '开启右侧实时画布分屏'}
+            onClick={onToggleSplitPreview}
+          >
+            分屏预览
+          </Button>
+        )}
+
+        {(editMode === 'canvas' || splitPreview) && (canUndo || canRedo) && (
+          <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--border-default)]">
+            <IconButton
+              icon="undo"
+              label="撤销画布编辑（Ctrl+Z）"
+              size="sm"
+              disabled={!canUndo}
+              onClick={onUndo}
+            />
+            <IconButton
+              icon="redo"
+              label="重做画布编辑（Ctrl+Shift+Z）"
+              size="sm"
+              disabled={!canRedo}
+              onClick={onRedo}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex-1 lg:hidden" />
@@ -221,6 +256,8 @@ export default function EditorToolbar({
                 onOptsChange={onOptsChange}
                 autoFitZoom={autoFitZoom}
                 onAutoFitZoomChange={onAutoFitZoomChange}
+                liveZoom={liveZoom}
+                onUserZoomChange={onUserZoomChange}
                 seed={seed}
                 colorInputVal={colorInputVal}
                 targetPages={targetPages}

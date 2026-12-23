@@ -23,7 +23,15 @@ export function genTemplateStringOfNodes(nodes: IListItem[], isOrder: boolean) {
     const childrenString = node.children.length
       ? genTemplateStringOfNodes(node.children, isOrder)
       : ''
-    listString += `<li>${parseNormalText(node.value + childrenString, true)}</li>`
+    if (node.line !== undefined) {
+      if (node.children.length) {
+        listString += `<li><span data-md-line="${node.line}">${parseNormalText(node.value, true)}</span>${childrenString}</li>`
+      } else {
+        listString += `<li data-md-line="${node.line}">${parseNormalText(node.value, true)}</li>`
+      }
+    } else {
+      listString += `<li>${parseNormalText(node.value + childrenString, true)}</li>`
+    }
   }
   return `<${isOrder ? 'ol' : 'ul'}>${listString}</${isOrder ? 'ol' : 'ul'}>`
 }

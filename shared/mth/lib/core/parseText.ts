@@ -1,7 +1,7 @@
 import { parseImage } from './parseImage'
 import { parseSuperLink } from './parseSuperLink'
 
-export function parseNormalText(text: string, inner = false) {
+export function parseNormalText(text: string, inner = false, line?: number) {
   let result = processStrongText(text)
   result = processObliqueText(result)
   result = parseSingleLineCode(result)
@@ -9,7 +9,8 @@ export function parseNormalText(text: string, inner = false) {
   result = parseImage(result)
   result = parseSuperLink(result)
   result = parseIcon(result)
-  return inner ? result : `<p>${result}</p>`
+  if (inner) return result
+  return line !== undefined ? `<p data-md-line="${line}">${result}</p>` : `<p>${result}</p>`
 }
 
 function processStrongText(text: string) {
