@@ -46,5 +46,16 @@ describe('History SPA router', () => {
     expect(buildRouteUrl({ page: 'progress' })).toBe('/progress')
     expect(buildRouteUrl({ page: 'editor', resumeId: 'r_1' })).toBe('/editor?r=r_1')
     expect(buildRouteUrl({ page: 'editor', templateId: '22' })).toBe('/editor?tpl=22')
+    expect(buildRouteUrl({ page: 'live', resumeId: 'r_1', watchToken: 'lwt_abc' })).toBe('/live/r_1?t=lwt_abc')
+  })
+
+  it('parses /live/:id?t=... live watch routes', () => {
+    expect(parseRoute('/live/r_live_1', '?t=lwt_tok123')).toEqual({
+      page: 'live',
+      resumeId: 'r_live_1',
+      templateId: '',
+      exampleId: '',
+      watchToken: 'lwt_tok123',
+    })
   })
 })

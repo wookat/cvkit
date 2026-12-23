@@ -1,16 +1,18 @@
-// MCP endpoint：/api/mcp —— AI Agent 操作简历系统的唯一入口（零 any + isError 契约 + 共享 _ctx）
+// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（26 工具 + 实时观摩流 + 版本快照 + 零 any）
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { eq, and, asc, inArray } from 'drizzle-orm'
-import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
-import { enforceResumeQuota, isPaidTier } from '../_quota'
-import { sanitizePhotoDataUrl } from '../_paper'
-import * as s from '../schema'
 import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
 import { SectionEnum } from '../../shared/schemas'
-import type { PaperOptions } from '../../web/src/features/resume/renderContract'
-import { renderResume, type RenderOutput } from './_export'
+import { insertMarkdownImage } from '../../web/src/features/resume/imageMarkdown'
+import { INSERT_SNIPPETS, insertSnippetIntoMd } from '../../web/src/features/resume/insertSnippets'
+import type { AvatarConfig, PaperOptions } from '../../web/src/features/resume/renderContract'
+import catalogJson from '../../web/src/features/templates/catalog.json'
+import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
+import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
+import { enforceResumeQuota, isPaidTier } from '../_quota'
+import * as s from '../schema'
 import {
   chunkIds,
   getDb,
@@ -21,19 +23,75 @@ import {
   ownMasterBy,
   ownResumeBy,
   ownVariantBy,
-  parsePaperOptsJson,
   safeWaitUntil,
   uid,
   validateOwnedSelections,
   type ApiContext,
 } from './_ctx'
 import { problem } from './_errors'
+import { renderResume, type RenderOutput } from './_export'
+import {
+  buildResumeLinks,
+  computeChangedLines,
+  deleteResumeExtra,
+  getOrCreateLiveWatchToken,
+  listResumeActivities,
+  loadResumeExtras,
+  recordResumeActivity,
+  snapshotResumeVersion,
+  upsertResumeExtra,
+} from './_live'
+import {
+  applyLayoutEdit,
+  applyResumePatches,
+  formatNumberedLines,
+  sanitizeInlineImageSrc,
+  type ResumePatchOp,
+} from './_mcpPatch'
+
+interface CatalogMeta {
+  name: string
+  slug: string
+  tags?: string[]
+  primaryColor?: string
+  font?: string
+  desc?: string
+}
+
+const CATALOG = catalogJson as Record<string, CatalogMeta>
+const CATALOG_LIST = Object.entries(CATALOG).map(([id, meta]) => ({ id, ...meta }))
 
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
+const jsonText = (data: unknown) => text(JSON.stringify(data))
 const toolErr = (code: string, detail: string) => ({
   isError: true as const,
   content: [{ type: 'text' as const, text: JSON.stringify({ code, detail }) }],
 })
+
+const PatchEditSchema = z.discriminatedUnion('mode', [
+  z.object({
+    mode: z.literal('replace_text'),
+    target: z.string().min(1),
+    replacement: z.string(),
+    replaceAll: z.boolean().optional(),
+  }),
+  z.object({
+    mode: z.literal('replace_lines'),
+    startLine: z.number().int().min(1),
+    endLine: z.number().int().min(1).optional(),
+    content: z.string(),
+  }),
+  z.object({
+    mode: z.literal('insert_after_line'),
+    line: z.number().int().min(0),
+    content: z.string(),
+  }),
+  z.object({
+    mode: z.literal('delete_lines'),
+    startLine: z.number().int().min(1),
+    endLine: z.number().int().min(1).optional(),
+  }),
+])
 
 export default function mcpRoute() {
   return async (c: ApiContext) => {
@@ -45,6 +103,7 @@ export default function mcpRoute() {
       return problem(c, 401, 'unauthorized', '需要有效的 Z Account JWT 或个人 MCP 令牌（cvk_*）')
     }
     const userId = principal.userId
+    const origin = new URL(c.req.url).origin
     c.set('principal', principal)
     c.set('userId', userId)
     const db = getDb(c.env.DB)
@@ -54,22 +113,87 @@ export default function mcpRoute() {
     const ownV = (id: string) => ownVariantBy(db, userId, id)
     const ownR = (id: string) => ownResumeBy(db, userId, id)
 
-    const server = new McpServer({ name: 'cvkit', version: '2.1.0' })
+    const linksFor = async (resumeId: string, shared = false) => {
+      const token = await getOrCreateLiveWatchToken(c.env.UPSTASH_KV, resumeId, userId)
+      return buildResumeLinks(origin, resumeId, token, shared)
+    }
 
-    server.tool('master_list', '列出当前用户的大简历库', {}, async () =>
-      text(JSON.stringify(await db.select().from(s.masterResume).where(eq(s.masterResume.userId, userId)))),
+    const server = new McpServer({ name: 'cvkit', version: '3.0.0' })
+
+    // =========================================================================
+    // 1. 模板与结构化片段发现（2 工具）
+    // =========================================================================
+    server.tool(
+      'template_list',
+      '检索 cvkit 全部 114 套免费简历模板皮肤（支持按岗位/语言/风格关键词或标签筛选）',
+      {
+        query: z.string().optional().describe('关键词搜索（如 前端 / Java / 英文 / 极简 / 校招 / 头像）'),
+        tag: z.string().optional().describe('按标签精确过滤（如 通用 / 英文 / 校招 / 社招 / 程序员）'),
+        limit: z.number().int().min(1).max(120).optional().default(20),
+      },
+      async ({ query, tag, limit }) => {
+        const q = (query || '').trim().toLowerCase()
+        const t = (tag || '').trim().toLowerCase()
+        const matched = CATALOG_LIST.filter(item => {
+          if (t && !(item.tags ?? []).some(x => x.toLowerCase() === t)) return false
+          if (!q) return true
+          return (
+            item.id.toLowerCase().includes(q) ||
+            item.name.toLowerCase().includes(q) ||
+            (item.desc || '').toLowerCase().includes(q) ||
+            (item.tags ?? []).some(x => x.toLowerCase().includes(q))
+          )
+        })
+        return jsonText({
+          total: matched.length,
+          templates: matched.slice(0, limit).map(m => ({
+            templateId: m.id,
+            name: m.name,
+            tags: m.tags ?? [],
+            primaryColor: m.primaryColor ?? '',
+            font: m.font ?? '',
+            desc: m.desc ?? '',
+            previewUrl: `${origin}/t/${m.id}`,
+          })),
+        })
+      },
     )
 
-    server.tool('master_get', '读取某大简历的全部条目与多版本写法', { masterId: z.string() }, async ({ masterId }) => {
+    server.tool(
+      'snippet_list',
+      '列出内置一键插入简历模块与多栏/表格/分割线规范模板（配合 resume_insert_block 使用）',
+      { category: z.enum(['section', 'layout']).optional() },
+      async ({ category }) => {
+        const list = category ? INSERT_SNIPPETS.filter(x => x.category === category) : INSERT_SNIPPETS
+        return jsonText({
+          snippets: list.map(x => ({
+            snippetId: x.id,
+            category: x.category,
+            label: x.label,
+            desc: x.desc,
+            markdown: x.markdown,
+          })),
+        })
+      },
+    )
+
+    // =========================================================================
+    // 2. 大简历母库管理（5 工具 — 完整向后兼容）
+    // =========================================================================
+    server.tool('master_list', '列出当前用户的大简历母库', {}, async () =>
+      jsonText(await db.select().from(s.masterResume).where(eq(s.masterResume.userId, userId))),
+    )
+
+    server.tool('master_get', '读取某大简历母库的全部条目与多版本写法', { masterId: z.string() }, async ({ masterId }) => {
       if (!(await ownM(masterId))) return toolErr('not_found', '大简历母库不存在')
       const { items, variantsByItem } = await loadMasterBundle(db, masterId)
       const out = items.map(it => ({ ...it, variants: variantsByItem[it.id] ?? [] }))
-      return text(JSON.stringify({ masterId, sections: SECTION_TITLE, items: out }))
+      return jsonText({ masterId, sections: SECTION_TITLE, items: out })
     })
 
     server.tool(
       'item_upsert',
-      '新增或更新大简历条目及其一个写法版本',
+      '新增或更新大简历母库条目及其一个写法版本',
       {
         masterId: z.string(),
         itemId: z.string().optional(),
@@ -109,13 +233,13 @@ export default function mcpRoute() {
           contentMd: p.contentMd,
           createdAt: now(),
         })
-        return text(JSON.stringify({ itemId: iid, variantId: vid }))
+        return jsonText({ itemId: iid, variantId: vid })
       },
     )
 
     server.tool(
       'variant_update',
-      '修改已有写法版本内容',
+      '修改已有母库写法版本内容',
       { variantId: z.string(), label: z.string().optional(), contentMd: z.string() },
       async ({ variantId, label, contentMd }) => {
         if (!(await ownV(variantId))) return toolErr('not_found', '条目版本不存在')
@@ -123,13 +247,13 @@ export default function mcpRoute() {
           .update(s.itemVariant)
           .set({ ...(label ? { label } : {}), contentMd })
           .where(eq(s.itemVariant.id, variantId))
-        return text(JSON.stringify({ ok: true }))
+        return jsonText({ ok: true })
       },
     )
 
     server.tool(
       'master_import_structured',
-      '把从旧简历或对话整理的整份经历一次性导入大简历（支持每条多个岗位版本）',
+      '把从旧简历或对话整理的整份经历一次性导入大简历母库（支持每条多个岗位版本）',
       {
         name: z.string().default('我的大简历'),
         items: z.array(
@@ -169,13 +293,139 @@ export default function mcpRoute() {
           }
           count++
         }
-        return text(JSON.stringify({ masterId: master.id, items: count }))
+        return jsonText({ masterId: master.id, items: count })
+      },
+    )
+
+    // =========================================================================
+    // 3. 简历生命周期管理（7 工具）
+    // =========================================================================
+    server.tool('resume_list', '列出当前用户云端全部简历（含实时观摩与编辑器直达链接）', {}, async () => {
+      const rows = await db
+        .select()
+        .from(s.resume)
+        .where(eq(s.resume.userId, userId))
+      const sorted = [...rows].sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))
+      const list = await Promise.all(
+        sorted.map(async r => {
+          const extras = await loadResumeExtras(c.env.DB, r.id)
+          const links = await linksFor(r.id, extras.shared)
+          return {
+            resumeId: r.id,
+            title: r.title,
+            templateId: r.templateId,
+            masterId: r.masterId,
+            targetPages: r.targetPages,
+            shared: extras.shared,
+            updatedAt: r.updatedAt,
+            ...links,
+          }
+        }),
+      )
+      return jsonText({ total: list.length, resumes: list })
+    })
+
+    server.tool(
+      'resume_create',
+      '直接创建一份独立云端简历（无需母库；可选自动载入模板示例正文，返回实时观摩链接 liveWatchUrl）',
+      {
+        templateId: z.string().default('22'),
+        title: z.string().max(120).optional(),
+        contentMd: z.string().max(120_000).optional(),
+        useTemplateSeed: z.boolean().optional().default(true),
+        targetPages: z.number().int().min(1).max(10).nullable().optional(),
+        targetJd: z.string().max(6_000).optional(),
+      },
+      async ({ templateId, title, contentMd, useTemplateSeed, targetPages, targetJd }) => {
+        const normTpl = templateId.replace(/^cv-/, '')
+        if (!isValidTemplateId(normTpl)) {
+          return toolErr('validation_error', `无效的 templateId：${templateId}，请先调用 template_list 查询`)
+        }
+        const ent = await resolveEffectiveEntitlements(c.env, principal)
+        const q = await enforceResumeQuota(c.env.DB, userId, ent.tier)
+        if (!q.ok) {
+          return toolErr('quota_exceeded', `云端简历份数已达上限（${q.quota}），请删除旧简历或升级会员`)
+        }
+        let finalMd = contentMd ?? ''
+        if (!finalMd && useTemplateSeed) {
+          try {
+            const seed = await templateSeed(c.env, c.req.url, normTpl)
+            finalMd = seed.content || ''
+          } catch {
+            finalMd = ''
+          }
+        }
+        const finalTitle = title?.trim() || CATALOG[normTpl]?.name || `简历-${normTpl}`
+        const ts = now()
+        const row = {
+          id: uid(),
+          userId,
+          masterId: null,
+          templateId: normTpl,
+          title: finalTitle,
+          targetJd: targetJd ?? '',
+          contentMd: finalMd,
+          targetPages: targetPages ?? null,
+          createdAt: ts,
+          updatedAt: ts,
+        }
+        await db.insert(s.resume).values(row)
+        await recordResumeActivity(c.env.DB, {
+          resumeId: row.id,
+          actor: 'agent',
+          action: 'create',
+          summary: `Agent 创建简历「${finalTitle}」（模板 ${normTpl}）`,
+          changedLines: finalMd ? [0, 1, 2] : [],
+        })
+        const links = await linksFor(row.id)
+        return jsonText({
+          resumeId: row.id,
+          title: row.title,
+          templateId: row.templateId,
+          targetPages: row.targetPages,
+          ...links,
+          md: finalMd,
+        })
+      },
+    )
+
+    server.tool(
+      'resume_get',
+      '读取简历完整状态：元信息、Markdown 正文、排版参数、头像状态、最近操作轨迹与实时观摩链接',
+      { resumeId: z.string(), withLineNumbers: z.boolean().optional().default(false) },
+      async ({ resumeId, withLineNumbers }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const [extras, activities] = await Promise.all([
+          loadResumeExtras(c.env.DB, resumeId),
+          listResumeActivities(c.env.DB, resumeId, 10),
+        ])
+        const md = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const links = await linksFor(resumeId, extras.shared)
+        return jsonText({
+          resumeId: r.id,
+          title: r.title,
+          templateId: r.templateId,
+          masterId: r.masterId,
+          targetPages: r.targetPages,
+          targetJd: r.targetJd,
+          opts: extras.opts,
+          hasPhoto: Boolean(extras.photo),
+          shared: extras.shared,
+          updatedAt: r.updatedAt,
+          ...links,
+          md: withLineNumbers ? formatNumberedLines(md) : md,
+          activities,
+        })
       },
     )
 
     server.tool(
       'resume_select',
-      '为大简历按 JD 与目标页数建一份岗位简历：写选取清单并返回合成 md',
+      '从大简历母库按 JD 与目标页数拼装建一份岗位简历，落库并返回合成 md 与实时观摩链接',
       {
         masterId: z.string(),
         templateId: z.string().refine(isValidTemplateId, 'invalid templateId'),
@@ -224,7 +474,61 @@ export default function mcpRoute() {
         }
         const md = await composeFor(db, row.id, title ?? '', userId)
         await db.update(s.resume).set({ contentMd: md }).where(eq(s.resume.id, row.id))
-        return text(JSON.stringify({ resumeId: row.id, targetPages: row.targetPages, md }))
+        await recordResumeActivity(c.env.DB, {
+          resumeId: row.id,
+          actor: 'agent',
+          action: 'select',
+          summary: `从母库按 JD 拼装简历「${row.title || templateId}」（${deduped.length} 条经历）`,
+        })
+        const links = await linksFor(row.id)
+        return jsonText({ resumeId: row.id, targetPages: row.targetPages, ...links, md })
+      },
+    )
+
+    server.tool(
+      'resume_update_meta',
+      '更新简历标题、切换皮肤模板、目标页数或目标 JD',
+      {
+        resumeId: z.string(),
+        title: z.string().max(120).optional(),
+        templateId: z.string().optional(),
+        targetPages: z.number().int().min(1).max(10).nullable().optional(),
+        targetJd: z.string().max(6_000).optional(),
+      },
+      async ({ resumeId, title, templateId, targetPages, targetJd }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const patch: Partial<typeof s.resume.$inferInsert> = { updatedAt: now() }
+        const desc: string[] = []
+        if (title !== undefined) {
+          patch.title = title
+          desc.push(`改名「${title}」`)
+        }
+        if (templateId !== undefined) {
+          const normTpl = templateId.replace(/^cv-/, '')
+          if (!isValidTemplateId(normTpl)) return toolErr('validation_error', `无效的 templateId：${templateId}`)
+          patch.templateId = normTpl
+          desc.push(`换肤 ${normTpl}`)
+        }
+        if (targetPages !== undefined) {
+          patch.targetPages = targetPages
+          desc.push(targetPages ? `目标 ${targetPages} 页` : '页数自适应')
+        }
+        if (targetJd !== undefined) {
+          patch.targetJd = targetJd
+          desc.push('更新目标 JD')
+        }
+        await db
+          .update(s.resume)
+          .set(patch)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'update_meta',
+          summary: desc.join(' · ') || '更新简历元信息',
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({ ok: true, resumeId, ...links })
       },
     )
 
@@ -238,31 +542,469 @@ export default function mcpRoute() {
           .update(s.resume)
           .set({ targetPages, updatedAt: now() })
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-        return text(JSON.stringify({ ok: true, resumeId, targetPages }))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'set_pages',
+          summary: targetPages ? `设置目标页数为 ${targetPages} 页` : '取消页数限制（自适应）',
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({ ok: true, resumeId, targetPages, ...links })
       },
     )
 
-    server.tool('resume_md_get', '读简历当前 md', { resumeId: z.string() }, async ({ resumeId }) => {
-      const [r] = await db
-        .select()
-        .from(s.resume)
-        .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-      if (!r) return toolErr('not_found', '简历不存在')
-      return text(r.contentMd || (await composeFor(db, resumeId, r.title, userId)))
+    server.tool('resume_delete', '删除指定云端简历', { resumeId: z.string() }, async ({ resumeId }) => {
+      if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+      await db.delete(s.resume).where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+      return jsonText({ ok: true, resumeId })
     })
 
-    server.tool('resume_md_set', '整文改写简历 md', { resumeId: z.string(), md: z.string() }, async ({ resumeId, md }) => {
+    // =========================================================================
+    // 4. 精准正文、多栏/表格、样式、头像与正文图片编辑（8 工具）
+    // =========================================================================
+    server.tool(
+      'resume_md_get',
+      '读取简历当前 Markdown 正文（设 withLineNumbers=true 返回带 1-based 行号版本便于精准 patch）',
+      { resumeId: z.string(), withLineNumbers: z.boolean().optional().default(false) },
+      async ({ resumeId, withLineNumbers }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const md = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        return text(withLineNumbers ? formatNumberedLines(md) : md)
+      },
+    )
+
+    server.tool(
+      'resume_md_set',
+      '整文改写简历 Markdown（自动保存旧版历史快照、计算变动行并推送至实时观摩页）',
+      {
+        resumeId: z.string(),
+        md: z.string().max(120_000),
+        summary: z.string().max(180).optional(),
+      },
+      async ({ resumeId, md, summary }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const prevMd = r.contentMd || ''
+        if (prevMd && prevMd !== md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+        const changedLines = computeChangedLines(prevMd, md)
+        await db
+          .update(s.resume)
+          .set({ contentMd: md, updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'md_set',
+          summary: summary?.trim() || `更新简历正文（变动 ${changedLines.length} 行）`,
+          changedLines,
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({ ok: true, resumeId, changedLines, ...links })
+      },
+    )
+
+    server.tool(
+      'resume_patch',
+      '外科手术式精准局部编辑（支持 replace_text / replace_lines / insert_after_line / delete_lines，行号均为 1-based）',
+      {
+        resumeId: z.string(),
+        edits: z.array(PatchEditSchema).min(1).max(30),
+        summary: z.string().max(180).optional(),
+      },
+      async ({ resumeId, edits, summary }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const prevMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const patched = applyResumePatches(prevMd, edits as ResumePatchOp[])
+        if (!patched.ok) return toolErr('patch_failed', patched.error)
+        if (prevMd && prevMd !== patched.md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+        await db
+          .update(s.resume)
+          .set({ contentMd: patched.md, updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'patch',
+          summary: summary?.trim() || `精准修改 ${patched.appliedCount} 处内容`,
+          changedLines: patched.changedLines,
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({
+          ok: true,
+          resumeId,
+          appliedCount: patched.appliedCount,
+          changedLines: patched.changedLines,
+          lineCount: patched.md.split('\n').length,
+          ...links,
+        })
+      },
+    )
+
+    server.tool(
+      'resume_insert_block',
+      '安全插入规范简历模块（实习/项目/教育/多栏对齐行/表格/分割线或自定义片段）；若目标行位于多栏或表格内部会自动跳至块尾避免破坏边界',
+      {
+        resumeId: z.string(),
+        snippetId: z.string().optional().describe('内置片段 ID（调用 snippet_list 查看）'),
+        markdown: z.string().max(20_000).optional().describe('自定义 Markdown 片段（与 snippetId 二选一）'),
+        afterLine: z.number().int().min(1).optional().describe('插在该 1-based 行之后；省略则追加文末'),
+        summary: z.string().max(180).optional(),
+      },
+      async ({ resumeId, snippetId, markdown, afterLine, summary }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+
+        let snippet = snippetId ? INSERT_SNIPPETS.find(x => x.id === snippetId) : undefined
+        if (snippetId && !snippet) {
+          return toolErr('validation_error', `未知 snippetId：${snippetId}，请先调用 snippet_list 查询`)
+        }
+        if (!snippet) {
+          if (!markdown?.trim()) {
+            return toolErr('validation_error', 'snippetId 与 markdown 至少需提供一项')
+          }
+          snippet = {
+            id: 'custom',
+            category: 'section',
+            label: '自定义模块',
+            desc: '',
+            markdown: markdown.trim(),
+            firstEditableOffset: 0,
+          }
+        }
+        const prevMd = r.contentMd || ''
+        const res = insertSnippetIntoMd(prevMd, snippet, afterLine !== undefined ? afterLine - 1 : undefined)
+        if (prevMd && prevMd !== res.md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+        const changedLines = computeChangedLines(prevMd, res.md)
+        await db
+          .update(s.resume)
+          .set({ contentMd: res.md, updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'insert_block',
+          summary: summary?.trim() || `插入模块「${snippet.label}」`,
+          changedLines: changedLines.length ? changedLines : [res.focusLineIdx],
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({
+          ok: true,
+          resumeId,
+          insertedLabel: snippet.label,
+          focusLine: res.focusLineIdx + 1,
+          changedLines,
+          ...links,
+        })
+      },
+    )
+
+    server.tool(
+      'resume_layout_edit',
+      '结构化编辑多栏（::: start ... ::: end）列对齐/列宽/增删列，或 GFM 表格列对齐/增删行列',
+      {
+        resumeId: z.string(),
+        line: z.number().int().min(1).describe('目标行号（1-based，可先用 resume_md_get(withLineNumbers=true) 查看）'),
+        action: z.enum([
+          'set_col_style',
+          'add_col',
+          'remove_col',
+          'set_table_align',
+          'add_table_col',
+          'remove_table_col',
+          'add_table_row',
+          'remove_table_row',
+        ]),
+        col: z.number().int().min(0).optional().describe('表格列索引（0-based，仅表格操作使用）'),
+        align: z.enum(['left', 'center', 'right']).optional(),
+        width: z.union([z.number().min(10).max(90), z.literal('auto')]).optional(),
+        placeholder: z.string().max(120).optional(),
+        summary: z.string().max(180).optional(),
+      },
+      async ({ resumeId, line, action, col, align, width, placeholder, summary }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const prevMd = r.contentMd || ''
+        const res = applyLayoutEdit(prevMd, { line, action, col, align, width, placeholder })
+        if (!res.ok) return toolErr('layout_edit_failed', res.error)
+        if (prevMd && prevMd !== res.md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+        await db
+          .update(s.resume)
+          .set({ contentMd: res.md, updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'layout_edit',
+          summary: summary?.trim() || res.summary,
+          changedLines: res.changedLines,
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({ ok: true, resumeId, changedLines: res.changedLines, ...links })
+      },
+    )
+
+    server.tool(
+      'resume_style_set',
+      '调整简历主题配色、字号（11-18px）、行距（1.1-2.2）或字体（自动持久化到云端排版配置）',
+      {
+        resumeId: z.string(),
+        color: z.string().optional().describe('十六进制主色，如 #0072E5'),
+        fontSize: z.number().min(11).max(18).optional(),
+        lineHeight: z.number().min(1.1).max(2.2).optional(),
+        fontFamily: z.string().max(80).optional(),
+        reset: z.boolean().optional().default(false),
+        summary: z.string().max(180).optional(),
+      },
+      async ({ resumeId, color, fontSize, lineHeight, fontFamily, reset, summary }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const cur = await loadResumeExtras(c.env.DB, resumeId)
+        const base: PaperOptions = reset ? { avatar: cur.opts.avatar } : { ...cur.opts }
+        if (color !== undefined) base.color = color
+        if (fontSize !== undefined) base.fontSize = fontSize
+        if (lineHeight !== undefined) base.lineHeight = lineHeight
+        if (fontFamily !== undefined) base.fontFamily = fontFamily
+        const safeOpts = sanitizePaperOptions(base)
+        await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(safeOpts))
+        await db
+          .update(s.resume)
+          .set({ updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'style_set',
+          summary:
+            summary?.trim() ||
+            (reset
+              ? '重置排版样式为模板默认'
+              : `调整排版样式（${[
+                  color ? `配色 ${color}` : '',
+                  fontSize ? `字号 ${fontSize}px` : '',
+                  lineHeight ? `行距 ${lineHeight}` : '',
+                  fontFamily ? `字体 ${fontFamily}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' / ') || '样式微调'}）`),
+        })
+        const links = await linksFor(resumeId, cur.shared)
+        return jsonText({ ok: true, resumeId, opts: safeOpts, ...links })
+      },
+    )
+
+    server.tool(
+      'resume_avatar_set',
+      '上传/替换/清空简历头像，或精确调整头像显隐、浮动坐标（A4 px）、宽度（40-260px）与形状（circle/round-square/square）',
+      {
+        resumeId: z.string(),
+        photoDataUrl: z.string().max(512_000).optional().describe('data:image/(png|jpeg|webp);base64,...（<=512KB）'),
+        clearPhoto: z.boolean().optional(),
+        hidden: z.boolean().optional(),
+        floating: z.boolean().optional(),
+        left: z.number().min(0).max(750).optional(),
+        top: z.number().min(0).max(1080).optional(),
+        width: z.number().min(40).max(260).optional(),
+        shape: z.enum(['circle', 'round-square', 'square']).optional(),
+        resetPosition: z.boolean().optional(),
+        summary: z.string().max(180).optional(),
+      },
+      async ({
+        resumeId,
+        photoDataUrl,
+        clearPhoto,
+        hidden,
+        floating,
+        left,
+        top,
+        width,
+        shape,
+        resetPosition,
+        summary,
+      }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const cur = await loadResumeExtras(c.env.DB, resumeId)
+        if (clearPhoto) {
+          await deleteResumeExtra(c.env.DB, resumeId, 'photo')
+        } else if (photoDataUrl !== undefined) {
+          const safePhoto = sanitizePhotoDataUrl(photoDataUrl)
+          if (!safePhoto) {
+            return toolErr('validation_error', '头像必须是合法的 PNG/JPEG/WebP Base64 data URL 且不超过 512KB')
+          }
+          await upsertResumeExtra(c.env.DB, resumeId, 'photo', safePhoto)
+        }
+
+        const nextAvatar: AvatarConfig = resetPosition ? {} : { ...(cur.opts.avatar ?? {}) }
+        if (hidden !== undefined) nextAvatar.hidden = hidden
+        if (floating !== undefined) nextAvatar.floating = floating
+        if (left !== undefined) {
+          nextAvatar.left = left
+          nextAvatar.floating = true
+        }
+        if (top !== undefined) {
+          nextAvatar.top = top
+          nextAvatar.floating = true
+        }
+        if (width !== undefined) nextAvatar.width = width
+        if (shape !== undefined) nextAvatar.shape = shape
+
+        const nextOpts = sanitizePaperOptions({
+          ...cur.opts,
+          avatar: Object.keys(nextAvatar).length > 0 ? nextAvatar : undefined,
+        })
+        await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(nextOpts))
+        await db
+          .update(s.resume)
+          .set({ updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'avatar_set',
+          summary: summary?.trim() || (clearPhoto ? '移除自定义头像' : photoDataUrl ? '更新简历头像并定位' : '调整头像样式与位置'),
+        })
+        const links = await linksFor(resumeId, cur.shared)
+        return jsonText({ ok: true, resumeId, opts: nextOpts, ...links })
+      },
+    )
+
+    server.tool(
+      'resume_image_insert',
+      '向简历正文插入图片（支持安全 https:// 图片链接或 <=90KB 的 PNG/JPEG/WebP data URL）',
+      {
+        resumeId: z.string(),
+        imageSrc: z.string().max(90_000),
+        alt: z.string().max(60).optional().default('项目截图'),
+        afterLine: z.number().int().min(1).optional().describe('插在该 1-based 行后；省略则插在文末'),
+        summary: z.string().max(180).optional(),
+      },
+      async ({ resumeId, imageSrc, alt, afterLine, summary }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const safeSrc = sanitizeInlineImageSrc(imageSrc)
+        if (!safeSrc) {
+          return toolErr('validation_error', '图片需为合法的 https:// 链接或不超过 90KB 的 PNG/JPEG/WebP data URL')
+        }
+        const prevMd = r.contentMd || ''
+        let cursorOffset: number | undefined
+        if (afterLine !== undefined) {
+          const lines = prevMd.split('\n')
+          const clamped = Math.min(Math.max(1, afterLine), lines.length)
+          cursorOffset = lines.slice(0, clamped).join('\n').length
+        }
+        const { md: nextMd } = insertMarkdownImage(prevMd, safeSrc, alt, cursorOffset)
+        if (prevMd && prevMd !== nextMd) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+        const changedLines = computeChangedLines(prevMd, nextMd)
+        await db
+          .update(s.resume)
+          .set({ contentMd: nextMd, updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'image_insert',
+          summary: summary?.trim() || `插入正文图片「${alt}」`,
+          changedLines,
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({ ok: true, resumeId, changedLines, ...links })
+      },
+    )
+
+    // =========================================================================
+    // 5. 分享、历史回滚、视觉自查与多格式导出（5 工具）
+    // =========================================================================
+    server.tool(
+      'resume_share_set',
+      '开启或关闭简历公开只读分享链接（/r/:id）',
+      { resumeId: z.string(), enabled: z.boolean() },
+      async ({ resumeId, enabled }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        if (enabled) {
+          await upsertResumeExtra(c.env.DB, resumeId, 'share_on', '1')
+        } else {
+          await deleteResumeExtra(c.env.DB, resumeId, 'share_on')
+        }
+        await db
+          .update(s.resume)
+          .set({ updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'share_set',
+          summary: enabled ? '开启公开分享链接' : '关闭公开分享链接',
+        })
+        const links = await linksFor(resumeId, enabled)
+        return jsonText({ ok: true, resumeId, shared: enabled, ...links })
+      },
+    )
+
+    server.tool('resume_versions', '列出简历最近 30 条自动保存的历史快照（可随时回滚）', { resumeId: z.string() }, async ({ resumeId }) => {
       if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
-      await db
-        .update(s.resume)
-        .set({ contentMd: md, updatedAt: now() })
-        .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-      return text(JSON.stringify({ ok: true }))
+      const res = await c.env.DB.prepare(
+        'SELECT id, substr(content_md,1,80) AS preview, created_at AS createdAt FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30',
+      )
+        .bind(resumeId)
+        .all<{ id: string; preview: string; createdAt: number }>()
+      return jsonText({ resumeId, versions: res.results ?? [] })
     })
 
     server.tool(
+      'resume_restore_version',
+      '将简历回滚到指定历史快照（回滚前会自动备份当前版本）',
+      { resumeId: z.string(), versionId: z.string() },
+      async ({ resumeId, versionId }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const v = await c.env.DB.prepare('SELECT content_md FROM resume_version WHERE id=? AND resume_id=?')
+          .bind(versionId, resumeId)
+          .first<{ content_md: string }>()
+        if (!v) return toolErr('not_found', '历史版本不存在')
+        if (r.contentMd && r.contentMd !== v.content_md) {
+          await snapshotResumeVersion(c.env.DB, resumeId, r.contentMd)
+        }
+        const changedLines = computeChangedLines(r.contentMd || '', v.content_md)
+        await db
+          .update(s.resume)
+          .set({ contentMd: v.content_md, updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'restore',
+          summary: '回滚至历史版本快照',
+          changedLines,
+        })
+        const links = await linksFor(resumeId)
+        return jsonText({ ok: true, resumeId, versionId, changedLines, ...links })
+      },
+    )
+
+    server.tool(
       'resume_inspect',
-      '把简历 md 套皮肤渲染成 PNG 并返回真实页数/溢出像素（视觉自查闭环）',
+      '把简历套皮肤渲染成高清 PNG 并返回真实页数/溢出像素/适配状态与实时观摩链接（视觉自查闭环，无水印）',
       {
         resumeId: z.string().optional(),
         md: z.string().optional(),
@@ -275,6 +1017,7 @@ export default function mcpRoute() {
         let tpl = templateId || '22'
         let savedOpts: PaperOptions = {}
         let savedPhoto = ''
+        let shared = false
         if (resumeId) {
           const [r] = await db
             .select()
@@ -284,17 +1027,31 @@ export default function mcpRoute() {
           if (!contentMd) contentMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
           if (tp === null) tp = r.targetPages ?? null
           if (!templateId) tpl = r.templateId
-          const extras = await loadResumeRenderExtras(db, resumeId)
+          const extras = await loadResumeExtras(c.env.DB, resumeId)
           savedOpts = extras.opts
           savedPhoto = extras.photo
+          shared = extras.shared
         }
         if (!isValidTemplateId(tpl)) return toolErr('validation_error', 'templateId 不在有效模板列表中')
         const out = await renderKind(c, contentMd, tpl, 'png', false, tp, savedOpts, savedPhoto)
         if (!out) return toolErr('render_failed', '渲染服务暂不可用')
+
+        let links: { editorUrl?: string; liveWatchUrl?: string; shareUrl?: string } = {}
+        if (resumeId) {
+          await recordResumeActivity(c.env.DB, {
+            resumeId,
+            actor: 'agent',
+            action: 'inspect',
+            summary: `视觉自查：${out.metrics.pageCount} 页${
+              out.metrics.targetPages ? ` / 目标 ${out.metrics.targetPages} 页` : ''
+            }${out.metrics.fits ? '（版面达标）' : `（超出 ${out.metrics.overflowPx}px）`}`,
+          })
+          links = await linksFor(resumeId, shared)
+        }
         return {
           content: [
             { type: 'image' as const, data: b64(out.bytes), mimeType: 'image/png' },
-            { type: 'text' as const, text: JSON.stringify(out.metrics) },
+            { type: 'text' as const, text: JSON.stringify({ ...out.metrics, ...links }) },
           ],
         }
       },
@@ -302,9 +1059,13 @@ export default function mcpRoute() {
 
     server.tool(
       'resume_export',
-      '导出简历 PDF 并返回实际页数指标（cvkit-render 云原生渲染）',
-      { resumeId: z.string(), filename: z.string().optional() },
-      async ({ resumeId, filename }) => {
+      '导出简历 PDF / PNG / Markdown 并返回真实页数指标与实时观摩链接（PDF/PNG 由 cvkit-render 云原生渲染）',
+      {
+        resumeId: z.string(),
+        format: z.enum(['pdf', 'png', 'md']).optional().default('pdf'),
+        filename: z.string().optional(),
+      },
+      async ({ resumeId, format, filename }) => {
         const [r] = await db
           .select()
           .from(s.resume)
@@ -312,31 +1073,62 @@ export default function mcpRoute() {
         if (!r) return toolErr('not_found', '简历不存在')
         const [ent, extras] = await Promise.all([
           resolveEffectiveEntitlements(c.env, principal),
-          loadResumeRenderExtras(db, resumeId),
+          loadResumeExtras(c.env.DB, resumeId),
         ])
         const contentMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const baseName = encodeURIComponent(filename || r.title || 'resume')
+        const links = await linksFor(resumeId, extras.shared)
+
+        if (format === 'md') {
+          await recordResumeActivity(c.env.DB, {
+            resumeId,
+            actor: 'agent',
+            action: 'export',
+            summary: '导出 Markdown (.md)',
+          })
+          return {
+            content: [
+              {
+                type: 'resource' as const,
+                resource: {
+                  uri: `file:///${baseName}.md`,
+                  mimeType: 'text/markdown',
+                  text: contentMd,
+                },
+              },
+              { type: 'text' as const, text: JSON.stringify({ format: 'md', bytes: contentMd.length, ...links }) },
+            ],
+          }
+        }
+
         const out = await renderKind(
           c,
           contentMd,
           r.templateId,
-          'pdf',
+          format,
           !isPaidTier(ent.tier),
           r.targetPages ?? null,
           extras.opts,
           extras.photo,
         )
         if (!out) return toolErr('render_failed', '渲染服务暂不可用')
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'export',
+          summary: `导出 ${format.toUpperCase()}（${out.metrics.pageCount} 页）`,
+        })
         return {
           content: [
             {
               type: 'resource' as const,
               resource: {
-                uri: `file:///${encodeURIComponent(filename || r.title || 'resume')}.pdf`,
-                mimeType: 'application/pdf',
+                uri: `file:///${baseName}.${format}`,
+                mimeType: format === 'png' ? 'image/png' : 'application/pdf',
                 blob: b64(out.bytes),
               },
             },
-            { type: 'text' as const, text: JSON.stringify(out.metrics) },
+            { type: 'text' as const, text: JSON.stringify({ format, ...out.metrics, ...links }) },
           ],
         }
       },
@@ -345,19 +1137,6 @@ export default function mcpRoute() {
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
     await server.connect(transport)
     return transport.handleRequest(c.req.raw)
-  }
-}
-
-async function loadResumeRenderExtras(
-  db: ReturnType<typeof getDb>,
-  resumeId: string,
-): Promise<{ opts: PaperOptions; photo: string }> {
-  const rows = await db.select().from(s.resumeExtra).where(eq(s.resumeExtra.resumeId, resumeId))
-  const optsRaw = rows.find(x => x.fieldKey === 'paper_opts')?.valueMd
-  const photoRaw = rows.find(x => x.fieldKey === 'photo')?.valueMd
-  return {
-    opts: parsePaperOptsJson(optsRaw),
-    photo: sanitizePhotoDataUrl(photoRaw),
   }
 }
 

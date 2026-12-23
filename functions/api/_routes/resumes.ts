@@ -20,6 +20,14 @@ import {
   type ApiEnv,
 } from '../_ctx'
 import { problem } from '../_errors'
+import {
+  LIVE_WATCH_TTL_SEC,
+  buildResumeLinks,
+  computeChangedLines,
+  getOrCreateLiveWatchToken,
+  recordResumeActivity,
+  snapshotResumeVersion,
+} from '../_live'
 
 const ResumeBody = z.object({
   masterId: z.string().nullable().optional(),
@@ -90,7 +98,28 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       updatedAt: ts,
     }
     await dbOf(c).insert(s.resume).values(row)
+    const actor = c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user'
+    await recordResumeActivity(c.env.DB, {
+      resumeId: row.id,
+      actor,
+      action: 'create',
+      summary: `创建简历「${row.title || row.templateId}」`,
+    })
     return c.json({ ...row, shared: false }, 201)
+  })
+
+  app.post('/resumes/:id/live-token', async c => {
+    const rid = c.req.param('id')
+    if (!(await ownResume(c, rid))) return notFound(c, '简历不存在')
+    const token = await getOrCreateLiveWatchToken(c.env.UPSTASH_KV, rid, c.get('userId'))
+    const origin = new URL(c.req.url).origin
+    const links = buildResumeLinks(origin, rid, token)
+    return c.json({
+      token,
+      expiresInSec: LIVE_WATCH_TTL_SEC,
+      editorUrl: links.editorUrl,
+      liveWatchUrl: links.liveWatchUrl,
+    })
   })
 
   app.get('/resumes/:id', async c => {
@@ -119,23 +148,32 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .limit(1)
     if (!cur.length) return notFound(c, '简历不存在')
     if (b.contentMd !== undefined && cur[0].contentMd && cur[0].contentMd !== b.contentMd) {
-      await execBatch(c.env.DB, [
-        c.env.DB.prepare('INSERT INTO resume_version(id,resume_id,content_md,created_at) VALUES(?,?,?,?)').bind(
-          uid(),
-          rid,
-          cur[0].contentMd,
-          now(),
-        ),
-        c.env.DB.prepare(
-          `DELETE FROM resume_version WHERE resume_id=? AND id NOT IN
-           (SELECT id FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30)`,
-        ).bind(rid, rid),
-      ])
+      await snapshotResumeVersion(c.env.DB, rid, cur[0].contentMd)
     }
+    const ts = now()
     await dbOf(c)
       .update(s.resume)
-      .set({ ...b, updatedAt: now() })
+      .set({ ...b, updatedAt: ts })
       .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+    const actor = c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user'
+    const changedLines =
+      b.contentMd !== undefined ? computeChangedLines(cur[0].contentMd || '', b.contentMd) : []
+    const summaryParts: string[] = []
+    if (b.contentMd !== undefined && b.contentMd !== cur[0].contentMd) summaryParts.push('更新正文')
+    if (b.templateId !== undefined && b.templateId !== cur[0].templateId) summaryParts.push(`切换模板 ${b.templateId}`)
+    if (b.title !== undefined && b.title !== cur[0].title) summaryParts.push(`改名「${b.title}」`)
+    if (b.targetPages !== undefined && b.targetPages !== cur[0].targetPages) {
+      summaryParts.push(b.targetPages ? `目标 ${b.targetPages} 页` : '页数自适应')
+    }
+    if (summaryParts.length > 0) {
+      await recordResumeActivity(c.env.DB, {
+        resumeId: rid,
+        actor,
+        action: b.contentMd !== undefined ? 'update_md' : 'update_meta',
+        summary: summaryParts.join(' · '),
+        changedLines,
+      })
+    }
     return c.json({ ok: true })
   })
 
@@ -159,6 +197,12 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .update(s.resume)
       .set({ contentMd: v.content_md, updatedAt: now() })
       .where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
+    await recordResumeActivity(c.env.DB, {
+      resumeId: c.req.param('id'),
+      actor: c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user',
+      action: 'restore',
+      summary: '恢复历史版本快照',
+    })
     return c.json({ ok: true, contentMd: v.content_md })
   })
 
@@ -190,6 +234,16 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       ),
     ]
     await execBatch(c.env.DB, stmts)
+    await dbOf(c)
+      .update(s.resume)
+      .set({ updatedAt: now() })
+      .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+    await recordResumeActivity(c.env.DB, {
+      resumeId: rid,
+      actor: c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user',
+      action: 'update_selections',
+      summary: '更新母库条目选取',
+    })
     return c.json({ ok: true })
   })
 
@@ -205,6 +259,16 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       ),
     ]
     await execBatch(c.env.DB, stmts)
+    await dbOf(c)
+      .update(s.resume)
+      .set({ updatedAt: now() })
+      .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+    await recordResumeActivity(c.env.DB, {
+      resumeId: rid,
+      actor: c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user',
+      action: 'update_extras',
+      summary: '更新排版样式 / 头像 / 分享设置',
+    })
     return c.json({ ok: true })
   })
 }

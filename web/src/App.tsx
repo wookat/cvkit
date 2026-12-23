@@ -27,6 +27,7 @@ const Landing = lazy(() => import('./features/landing/Landing'))
 const ResumeList = lazy(() => import('./features/resume/ResumeList'))
 const TemplateGallery = lazy(() => import('./features/templates/TemplateGallery'))
 const EditorPage = lazy(() => import('./features/resume/EditorPage'))
+const LiveWatchPage = lazy(() => import('./features/resume/LiveWatchPage'))
 const MasterManagerPage = lazy(() => import('./features/master/MasterManagerPage'))
 const AccountPage = lazy(() => import('./features/account/AccountPage'))
 const AdminPage = lazy(() => import('./features/admin/AdminPage'))
@@ -56,6 +57,7 @@ const PAGE_TITLE: Readonly<Record<PageKey, string>> = {
   landing: 'cvkit',
   templates: '模板社区',
   editor: '工作台',
+  live: '实时观摩',
   resumes: '我的简历',
   master: '大简历母库',
   progress: '投递进度',
@@ -184,6 +186,17 @@ export default function App() {
         </Suspense>
         {paletteNode}
       </>
+    )
+  }
+
+  // 零登录实时观摩页面（/live/:id?t=<watchToken>）
+  if (route.page === 'live' && route.resumeId) {
+    return (
+      <ErrorBoundary fallbackTitle="实时观摩视图渲染失败">
+        <Suspense fallback={PAGE_FALLBACK}>
+          <LiveWatchPage resumeId={route.resumeId} watchToken={route.watchToken} />
+        </Suspense>
+      </ErrorBoundary>
     )
   }
 

@@ -9,6 +9,7 @@ import { TPL_SET } from '../../_catalog'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../../_paper'
 import * as s from '../../schema'
 import exportRoute, { measureResume, renderResume } from '../_export'
+import { getResumeLiveState, verifyLiveWatchToken } from '../_live'
 import mcpRoute from '../_mcp'
 import { dbOf, notFound, rateLimit, rl429, safeWaitUntil, type ApiEnv } from '../_ctx'
 import { problem, zodFieldErrors } from '../_errors'
@@ -137,10 +138,44 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     return c.json(r.results ?? [])
   })
 
+  // 实时观摩流（支持免登录 24h 签名 watchToken ?t=lwt_... 或已登录简历所有者 JWT/cvk_*）
+  app.get('/live/:id', async c => {
+    c.header('Cache-Control', 'no-store')
+    const id = c.req.param('id')
+    const watchToken = c.req.query('t')
+    const sinceRaw = c.req.query('since')
+    const uRaw = c.req.query('u')
+    const sinceRev = sinceRaw !== undefined && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : undefined
+    const sinceUpdatedAt = uRaw !== undefined && /^\d+$/.test(uRaw) ? Number(uRaw) : undefined
+
+    const tokenValid = watchToken ? await verifyLiveWatchToken(c.env.UPSTASH_KV, watchToken, id) : false
+    let authedUserId = ''
+    if (!tokenValid) {
+      const principal = await resolvePrincipal(c.req.raw, c.env, {
+        allowMcpToken: true,
+        waitUntil: p => safeWaitUntil(c, p),
+      })
+      if (!principal) {
+        return problem(c, 401, 'unauthorized', '实时观摩链接无效或已过期，请让 Agent 重新生成或登录账号查看')
+      }
+      authedUserId = principal.userId
+    }
+
+    const state = await getResumeLiveState(c.env, id, { sinceRev, sinceUpdatedAt })
+    if (!state) return notFound(c, '简历不存在或已被删除')
+    if (!tokenValid && state.userId !== authedUserId) {
+      return notFound(c, '简历不存在')
+    }
+    return c.json(state.payload)
+  })
+
   app.post('/export', exportRoute())
 
   app.post('/measure', async c => {
-    const principal = await resolvePrincipal(c.req.raw, c.env, { allowMcpToken: false })
+    const principal = await resolvePrincipal(c.req.raw, c.env, {
+      allowMcpToken: true,
+      waitUntil: p => safeWaitUntil(c, p),
+    })
     if (principal) {
       c.set('principal', principal)
       c.set('userId', principal.userId)

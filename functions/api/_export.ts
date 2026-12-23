@@ -5,7 +5,7 @@ import type { PaperOptions } from '../../web/src/features/resume/renderContract'
 import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { isPaidTier } from '../_quota'
-import { rateLimit, rl429, type ApiContext } from './_ctx'
+import { rateLimit, rl429, safeWaitUntil, type ApiContext } from './_ctx'
 import { logJson, problem, zodFieldErrors } from './_errors'
 
 export interface RenderMetrics {
@@ -174,7 +174,10 @@ export default function exportRoute() {
     }
     const body = parsed.data
 
-    const principal = await resolvePrincipal(c.req.raw, c.env)
+    const principal = await resolvePrincipal(c.req.raw, c.env, {
+      allowMcpToken: true,
+      waitUntil: p => safeWaitUntil(c, p),
+    })
     if (principal) {
       c.set('principal', principal)
       c.set('userId', principal.userId)

@@ -6,6 +6,7 @@ import type {
   ApiProblem,
   GalleryResumeSummary,
   ItemVariant,
+  LiveTokenResponse,
   MasterBundle,
   MasterItem,
   MasterSummary,
@@ -18,6 +19,7 @@ import type {
   ProgressEvent,
   ProgressRecord,
   ResumeDetail,
+  ResumeLivePayload,
   ResumeSummary,
   ResumeVersion,
   SelectionRef,
@@ -230,6 +232,24 @@ export const api = {
     req<{ ok: true }>(`/resumes/${id}/extras`, { method: 'PUT', body: JSON.stringify(map) }),
   saveSelections: (id: string, list: SelectionRef[]) =>
     req<{ ok: true }>(`/resumes/${id}/selections`, { method: 'PUT', body: JSON.stringify(list) }),
+  liveToken: (id: string) => req<LiveTokenResponse>(`/resumes/${id}/live-token`, { method: 'POST', body: '{}' }),
+  liveResume: async (
+    id: string,
+    params?: { token?: string; since?: number; updatedAt?: number; signal?: AbortSignal },
+  ): Promise<ResumeLivePayload> => {
+    const qs = new URLSearchParams()
+    if (params?.token) qs.set('t', params.token)
+    if (typeof params?.since === 'number') qs.set('since', String(params.since))
+    if (typeof params?.updatedAt === 'number') qs.set('u', String(params.updatedAt))
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    const path = `/live/${encodeURIComponent(id)}${suffix}`
+    if (params?.token) {
+      const res = await fetch(BASE + path, { signal: params.signal, cache: 'no-store' })
+      if (!res.ok) throw await parseError(res)
+      return (await res.json()) as ResumeLivePayload
+    }
+    return req<ResumeLivePayload>(path, { signal: params?.signal, cache: 'no-store' })
+  },
 
   // 服务端安全导出（免登录按 IP 限流可用，已登录自动 401 刷新重试）与测量
   measure: (b: { md: string; templateId: string; opts?: PaperOptions; photo?: string; targetPages?: number | null }) =>

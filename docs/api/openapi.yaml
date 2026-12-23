@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: cvkit HTTP API
-  version: 2.1.0
+  version: 3.0.0
   description: >
-    cvkit 在线简历系统 REST API 契约（统一 camelCase JSON、100% Zod 校验、RFC 9457 Problem Details 错误信封与全链路 X-Request-Id）。
-    AI Agent 直连请使用 Streamable HTTP MCP 端点 `/api/mcp`。
+    cvkit Agent-Native 在线简历系统 REST API 契约（统一 camelCase JSON、100% Zod 校验、RFC 9457 Problem Details 错误信封、全链路 X-Request-Id 与实时观摩流）。
+    同一把个人 `cvk_*` 令牌同时解锁 Streamable HTTP MCP v3（`/api/mcp`，26 个工具）与全部业务 REST API（令牌管理与管理后台严格限 JWT）。
 servers:
   - url: https://codecv.zalize.com
     description: Production
@@ -18,7 +18,7 @@ components:
     McpToken:
       type: http
       scheme: bearer
-      description: 仅用于 `/api/mcp` 的个人长期令牌（`cvk_*`）
+      description: 个人长期 API / MCP 令牌（`cvk_*`），可用于 `/api/mcp` 与全部业务 REST API（不含 `/api/mcp-tokens*` 与 `/api/admin/*`）
   schemas:
     ProblemDetails:
       type: object
@@ -137,9 +137,45 @@ paths:
         '429': { description: Rate limited }
   /api/measure:
     post:
-      summary: 无头测量 A4 高度与溢出诊断
+      summary: 无头测量 A4 高度与溢出诊断（支持 JWT / cvk_* 或访客限流）
       responses:
         '200': { description: Page metrics JSON }
+  /api/live/{id}:
+    get:
+      summary: 零登录实时观摩简历状态与 Agent 操作轨迹（支持 ?t=lwt_... 签名令牌或所有者鉴权，?since=rev 轻量短路）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: t
+          in: query
+          required: false
+          schema: { type: string }
+        - name: since
+          in: query
+          required: false
+          schema: { type: integer }
+        - name: u
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200': { description: Live snapshot or unchanged rev short-circuit }
+        '401': { description: Invalid or expired live watch token }
+        '404': { description: Resume not found }
+  /api/resumes/{id}/live-token:
+    post:
+      security: [{ ZAccountJwt: [] }, { McpToken: [] }]
+      summary: 为指定简历签发或复用稳定的 24 小时只读实时观摩链接（/live/:id?t=lwt_...）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Live watch token and URLs }
+        '404': { description: Resume not found }
   /api/posts:
     get:
       summary: 公开社区帖子列表（camelCase）

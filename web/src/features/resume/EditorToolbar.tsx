@@ -49,6 +49,7 @@ export default function EditorToolbar({
   onInsertImage,
   rid,
   onOpenHistory,
+  onCopyLiveLink,
   aiOpen,
   onToggleAi,
   saveErr,
@@ -101,6 +102,7 @@ export default function EditorToolbar({
   onInsertImage: (f: File) => void
   rid?: string
   onOpenHistory: () => void
+  onCopyLiveLink?: () => void
   aiOpen: boolean
   onToggleAi: () => void
   saveErr: string
@@ -330,6 +332,16 @@ export default function EditorToolbar({
           {targetPages ? `/${targetPages}` : ''} 页 · {Math.round(liveZoom * 100)}%
         </span>
       </div>
+
+      {rid && !isLocalId(rid) && onCopyLiveLink && (
+        <IconButton
+          icon="eye"
+          label="复制 Agent 实时观摩链接（免登录实时看 Agent 改简历）"
+          size="sm"
+          className="hidden sm:inline-flex"
+          onClick={onCopyLiveLink}
+        />
+      )}
 
       {rid && (
         <IconButton

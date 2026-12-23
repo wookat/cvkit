@@ -10,7 +10,7 @@ import {
   resolveEffectiveEntitlements,
 } from '../../_auth'
 import { QUOTA_BY_TIER, isPaidTier } from '../../_quota'
-import { calcStreak, notFound, now, uid, type ApiEnv } from '../_ctx'
+import { calcStreak, forbidden, notFound, now, uid, type ApiEnv } from '../_ctx'
 import { problem } from '../_errors'
 
 export function registerAccountRoutes(app: Hono<ApiEnv>) {
@@ -65,6 +65,9 @@ export function registerAccountRoutes(app: Hono<ApiEnv>) {
   })
 
   app.get('/mcp-tokens', async c => {
+    if (c.get('principal').authKind !== 'jwt') {
+      return forbidden(c, '管理个人 API 令牌需通过网页登录 Zalize 账号操作')
+    }
     const r = await c.env.DB.prepare(
       'SELECT id, name, token_prefix AS prefix, last_used_at AS lastUsedAt, created_at AS createdAt FROM mcp_tokens WHERE user_id=? ORDER BY created_at DESC LIMIT 20',
     )
@@ -75,6 +78,9 @@ export function registerAccountRoutes(app: Hono<ApiEnv>) {
 
   app.post('/mcp-tokens', async c => {
     const p = c.get('principal')
+    if (p.authKind !== 'jwt') {
+      return forbidden(c, '签发个人 API 令牌需通过网页登录 Zalize 账号操作')
+    }
     await ensureUserState(c.env.DB, p)
     const body = McpTokenCreateSchema.parse(await c.req.json().catch(() => ({})))
     const cnt = await c.env.DB.prepare('SELECT COUNT(*) c FROM mcp_tokens WHERE user_id=?')
@@ -95,6 +101,9 @@ export function registerAccountRoutes(app: Hono<ApiEnv>) {
   })
 
   app.delete('/mcp-tokens/:id', async c => {
+    if (c.get('principal').authKind !== 'jwt') {
+      return forbidden(c, '吊销个人 API 令牌需通过网页登录 Zalize 账号操作')
+    }
     const res = await c.env.DB.prepare('DELETE FROM mcp_tokens WHERE id=? AND user_id=?')
       .bind(c.req.param('id'), c.get('userId'))
       .run()

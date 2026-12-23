@@ -1,4 +1,4 @@
-// Drizzle schema — cvkit 全量活跃表（对齐 migrations/0015~0023）
+// Drizzle schema — cvkit 全量活跃表（对齐 migrations/0015~0025）
 import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
 
 export const masterResume = sqliteTable('master_resume', {
@@ -59,6 +59,16 @@ export const resumeVersion = sqliteTable('resume_version', {
   id: text('id').primaryKey(),
   resumeId: text('resume_id').notNull(),
   contentMd: text('content_md').notNull(),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const resumeActivity = sqliteTable('resume_activity', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  resumeId: text('resume_id').notNull(),
+  actor: text('actor').notNull().default('agent'),
+  action: text('action').notNull(),
+  summary: text('summary').notNull().default(''),
+  changedLinesJson: text('changed_lines_json').notNull().default('[]'),
   createdAt: integer('created_at').notNull(),
 })
 

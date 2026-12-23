@@ -85,6 +85,42 @@ export interface ResumeVersion {
   createdAt: number
 }
 
+export interface ResumeActivityItem {
+  id: number
+  resumeId: string
+  actor: 'agent' | 'user'
+  action: string
+  summary: string
+  changedLines: number[]
+  createdAt: number
+}
+
+export interface ResumeLiveSnapshot {
+  id: string
+  title: string
+  templateId: string
+  contentMd: string
+  targetPages: number | null
+  opts: Record<string, unknown>
+  photo: string
+  shared: boolean
+}
+
+export interface ResumeLivePayload {
+  changed: boolean
+  rev: number
+  updatedAt: number
+  resume?: ResumeLiveSnapshot
+  activities?: ResumeActivityItem[]
+}
+
+export interface LiveTokenResponse {
+  token: string
+  expiresInSec: number
+  editorUrl: string
+  liveWatchUrl: string
+}
+
 export interface ProgressRecord {
   id: string
   name: string

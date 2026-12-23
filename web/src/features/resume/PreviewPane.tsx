@@ -62,6 +62,15 @@ hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:2px solid #
 table:has([data-cv-editing="1"]){outline:1.5px dashed rgba(0,114,229,0.5);outline-offset:3px}
 `
 
+const LIVE_PULSE_CSS = `
+@keyframes cvLiveFlash{
+  0%{background:rgba(0,114,229,0.24);outline:2px solid #0072E5;outline-offset:2px}
+  65%{background:rgba(0,114,229,0.12);outline:2px solid rgba(0,114,229,0.65);outline-offset:2px}
+  100%{background:transparent;outline:2px solid transparent;outline-offset:2px}
+}
+[data-cv-live-pulse="1"]{animation:cvLiveFlash 2.2s ease-out forwards;border-radius:3px}
+`
+
 export interface SectionHeight {
   title: string
   heightPx: number
@@ -175,6 +184,8 @@ const PreviewPane = forwardRef<
     photo?: string
     targetPages?: number | null
     templateName?: string
+    highlightLines?: number[]
+    highlightKey?: number
     onMetrics?: (m: PageMetrics) => void
     onZoomChange?: (zoom: number) => void
     onUserZoomChange?: (zoom: number | 'auto') => void
@@ -195,6 +206,8 @@ const PreviewPane = forwardRef<
     photo,
     targetPages = null,
     templateName,
+    highlightLines,
+    highlightKey = 0,
     onMetrics,
     onZoomChange,
     onUserZoomChange,
@@ -232,6 +245,7 @@ const PreviewPane = forwardRef<
 
   const interactive = Boolean(onAvatarChange || onRequestReplaceAvatar)
   const canEditCanvas = Boolean(onCanvasMdChange)
+  const needsSourceMap = canEditCanvas || highlightLines !== undefined
 
   const [fitZoom, setFitZoom] = useState(0.75)
   const effectiveZoom = autoFit ? fitZoom : clamp(opts.zoom ?? 1, MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM)
@@ -741,6 +755,11 @@ const PreviewPane = forwardRef<
       root.appendChild(editHintStyle)
     }
 
+    const livePulseStyle = document.createElement('style')
+    livePulseStyle.setAttribute('data-cv-live-pulse-style', '1')
+    livePulseStyle.textContent = LIVE_PULSE_CSS
+    root.appendChild(livePulseStyle)
+
     const paper = document.createElement('div')
     paper.className = 'markdown-transform-html jufe'
     root.appendChild(paper)
@@ -929,7 +948,7 @@ const PreviewPane = forwardRef<
       paper.innerHTML = convertResumeDOM(
         deferredMd,
         document,
-        canEditCanvas ? { sourceMap: true } : undefined,
+        needsSourceMap ? { sourceMap: true } : undefined,
       ).innerHTML
       applyPaperStyle(paper, seed, optsRef.current)
       applyAvatarToPaper(paper, seed, optsRef.current, photo || '')
@@ -981,6 +1000,31 @@ const PreviewPane = forwardRef<
     const id = requestAnimationFrame(measureAndEmit)
     return () => cancelAnimationFrame(id)
   }, [targetPages, cssReady, effectiveZoom, measureAndEmit])
+
+  // Agent 实时修改行电光蓝高亮脉冲与自动平滑滚动定位
+  useEffect(() => {
+    const paper = paperRef.current
+    if (!paper || !highlightKey || !highlightLines?.length) return
+    const prev = paper.querySelectorAll('[data-cv-live-pulse="1"]')
+    for (const el of prev) el.removeAttribute('data-cv-live-pulse')
+
+    const targets: HTMLElement[] = []
+    for (const ln of highlightLines) {
+      const matched = paper.querySelectorAll(`[data-md-line="${ln}"]`)
+      for (const el of matched) {
+        const hm = el as HTMLElement
+        hm.setAttribute('data-cv-live-pulse', '1')
+        targets.push(hm)
+      }
+    }
+    if (targets.length > 0 && typeof targets[0].scrollIntoView === 'function') {
+      targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+    const timer = setTimeout(() => {
+      for (const hm of targets) hm.removeAttribute('data-cv-live-pulse')
+    }, 2300)
+    return () => clearTimeout(timer)
+  }, [highlightKey, highlightLines, deferredMd])
 
   useEffect(() => {
     if (!selectedKey) return

@@ -5,6 +5,7 @@ export type PageKey =
   | 'landing'
   | 'templates'
   | 'editor'
+  | 'live'
   | 'resumes'
   | 'master'
   | 'progress'
@@ -18,6 +19,7 @@ export interface AppRoute {
   templateId: string
   resumeId?: string
   exampleId: string
+  watchToken?: string
 }
 
 const ROUTE_EVENT = 'cvkit:route'
@@ -43,6 +45,18 @@ export function parseRoute(
   const tpl = qs.get('tpl') || ''
   const ex = qs.get('ex') || ''
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
+
+  // 免登录实时观摩 Agent 编辑路由：/live/:id?t=<watchToken>
+  const liveMatch = cleanPath.match(/^\/live\/([^/]+)$/)
+  if (liveMatch) {
+    return {
+      page: 'live',
+      resumeId: decodeURIComponent(liveMatch[1]),
+      templateId: '',
+      exampleId: '',
+      watchToken: qs.get('t') || undefined,
+    }
+  }
 
   // 兼容旧链接 /?r=... /?tpl=... 以及规范路径 /editor?r=... /editor?tpl=...
   if (r || tpl) {
@@ -72,6 +86,10 @@ export function parseRoute(
 
 export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): string {
   if (route.page === 'landing') return '/'
+  if (route.page === 'live' && route.resumeId) {
+    const base = `/live/${encodeURIComponent(route.resumeId)}`
+    return route.watchToken ? `${base}?t=${encodeURIComponent(route.watchToken)}` : base
+  }
   if (route.page === 'editor') {
     const qs = new URLSearchParams()
     if (route.resumeId) qs.set('r', route.resumeId)

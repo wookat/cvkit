@@ -145,6 +145,11 @@ export default function EditorPage({
   const [saveErr, setSaveErr] = useState('')
   const [syncingOne, setSyncingOne] = useState(false)
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
+  const [liveHighlightLines, setLiveHighlightLines] = useState<number[]>([])
+  const [liveHighlightKey, setLiveHighlightKey] = useState(0)
+  const liveRevRef = useRef<number | undefined>(undefined)
+  const liveUpdatedAtRef = useRef<number | undefined>(undefined)
+  const liveSeededRef = useRef(false)
 
   const dirtyRef = useRef(false)
   const optsDirtyRef = useRef(false)
@@ -342,6 +347,90 @@ export default function EditorPage({
     },
     [rid, repo, md, title, meta?.name, tplId, opts, toast],
   )
+
+  // 云端简历实时监听 Agent / 远程变更（2s 可见性感知轮询，无本地脏数据时自动热同步并蓝光脉冲提示）
+  useEffect(() => {
+    if (!isAuthed || !rid || isLocalId(rid)) return
+    liveRevRef.current = undefined
+    liveUpdatedAtRef.current = undefined
+    liveSeededRef.current = false
+    const ac = new AbortController()
+
+    const poll = async () => {
+      if (document.visibilityState !== 'visible' || !hydratedRef.current) return
+      try {
+        const res = await api.liveResume(rid, {
+          since: liveRevRef.current,
+          updatedAt: liveUpdatedAtRef.current,
+          signal: ac.signal,
+        })
+        if (ac.signal.aborted) return
+        if (!res.changed || !res.resume) return
+        const seeded = liveSeededRef.current
+        liveSeededRef.current = true
+        liveRevRef.current = res.rev
+        liveUpdatedAtRef.current = res.updatedAt
+        if (!seeded) return
+        if (dirtyRef.current || optsDirtyRef.current) return
+
+        const latest = res.activities?.[0]
+        const remote = res.resume
+        const mdChanged = remote.contentMd !== mdLatestRef.current
+        const isAgentEdit = latest?.actor === 'agent'
+        if (!mdChanged && !isAgentEdit) return
+
+        if (mdChanged) {
+          mdLatestRef.current = remote.contentMd
+          setMd(remote.contentMd)
+        }
+        if (remote.title) setTitle(remote.title)
+        if (remote.templateId) setTplId(remote.templateId)
+        setTargetPages(remote.targetPages ?? null)
+        setPhoto(remote.photo || '')
+        extrasRef.current.photo = remote.photo || ''
+        if (remote.opts && Object.keys(remote.opts).length > 0) {
+          setOpts(prev => ({ ...prev, ...(remote.opts as PaperOptions) }))
+          extrasRef.current.paper_opts = JSON.stringify(remote.opts)
+        }
+        if (latest?.changedLines.length) {
+          setLiveHighlightLines(latest.changedLines)
+          setLiveHighlightKey(k => k + 1)
+        }
+        if (latest?.summary) {
+          toast(`${isAgentEdit ? 'Agent 实时更新' : '已同步云端更新'}：${latest.summary}`, 'success')
+        }
+      } catch {
+        // 静默忽略网络抖动
+      }
+    }
+
+    void poll()
+    const timer = setInterval(() => void poll(), 2000)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void poll()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      ac.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [isAuthed, rid, toast])
+
+  const handleCopyLiveLink = useCallback(async () => {
+    if (!rid || isLocalId(rid)) return
+    try {
+      const res = await api.liveToken(rid)
+      try {
+        await navigator.clipboard.writeText(res.liveWatchUrl)
+        toast('已复制 24 小时实时观摩链接，可在任意浏览器实时看 Agent 改简历', 'success')
+      } catch {
+        window.open(res.liveWatchUrl, '_blank', 'noopener,noreferrer')
+      }
+    } catch (e: unknown) {
+      toast(`生成实时观摩链接失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }, [rid, toast])
 
   const handleBack = async () => {
     if (rid && hydratedRef.current && (dirtyRef.current || optsDirtyRef.current)) {
@@ -949,6 +1038,8 @@ export default function EditorPage({
           photo={photo}
           targetPages={targetPages}
           templateName={meta?.name ?? tplId}
+          highlightLines={liveHighlightLines}
+          highlightKey={liveHighlightKey}
           onMetrics={setPageMetrics}
           onZoomChange={setLiveZoom}
           onUserZoomChange={handleUserZoomChange}
@@ -1072,6 +1163,7 @@ export default function EditorPage({
         onClearPhoto={() => void clearPhoto()}
         onInsertImage={f => void insertInlineImage(f)}
         rid={rid}
+        onCopyLiveLink={rid && !isLocalId(rid) ? () => void handleCopyLiveLink() : undefined}
         onOpenHistory={async () => {
           if (!rid) return
           setHist(await repo.resumeVersions(rid).catch(() => []))

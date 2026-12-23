@@ -6,6 +6,7 @@ import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { localStore } from '../../core/localStore'
 import { Alert, Badge, Button, Card, Icon, Input } from '../../design-system'
+import AgentIntegrationHub from './AgentIntegrationHub'
 
 const TIER_LABEL: Readonly<Record<string, string>> = {
   free: '免费版',
@@ -51,15 +52,6 @@ const TIERS = [
     ],
   },
 ] as const
-
-async function copySafe(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
 
 function LocalBackupCard({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { toast, confirm } = useFeedback()
@@ -174,16 +166,13 @@ function TierMatrix({ currentTier }: { currentTier?: string }) {
 
 export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
-  const { toast, confirm } = useFeedback()
+  const { toast } = useFeedback()
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
   const [tokens, setTokens] = useState<McpTokenMeta[]>([])
-  const [tokName, setTokName] = useState('')
-  const [createdToken, setCreatedToken] = useState('')
-  const [copied, setCopied] = useState('')
 
   const loadTokens = useCallback(() => {
     if (isAuthed) api.mcpTokens().then(setTokens).catch(() => {})
@@ -222,24 +211,17 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           </Button>
         </Card>
 
+        <AgentIntegrationHub
+          isAuthed={false}
+          tokens={[]}
+          onTokensChanged={loadTokens}
+          onLogin={() => login()}
+        />
         <LocalBackupCard onLocalChanged={onLocalChanged} />
         <TierMatrix currentTier="free" />
       </div>
     )
   }
-
-  const mcpSnippet = JSON.stringify(
-    {
-      mcpServers: {
-        cvkit: {
-          url: `${location.origin}/api/mcp`,
-          headers: { Authorization: `Bearer ${createdToken || 'cvk_REPLACE_WITH_YOUR_TOKEN'}` },
-        },
-      },
-    },
-    null,
-    2,
-  )
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
@@ -404,158 +386,13 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
       <TierMatrix currentTier={me.tier} />
       <LocalBackupCard onLocalChanged={onLocalChanged} />
-
-      {/* 个人 MCP API Token 管理 */}
-      <Card padding="lg" className="space-y-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Icon name="wand" size={16} className="text-[var(--accent-fg)]" />
-            <h2 className="text-sm font-semibold">个人 MCP API 令牌（AI Agent 直连）</h2>
-          </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            供 Cursor、Antigravity、Claude、Codex 等客户端直连{' '}
-            <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
-              {location.origin}/api/mcp
-            </code>
-            。完整密钥仅在创建时展示一次。
-          </p>
-        </div>
-
-        <div className="flex gap-2 items-end flex-wrap">
-          <Input
-            aria-label="MCP 令牌名称"
-            wrapperClassName="flex-1 min-w-[180px]"
-            placeholder="令牌备注（如 Cursor / Antigravity）"
-            value={tokName}
-            onChange={e => setTokName(e.target.value)}
-          />
-          <Button
-            variant="primary"
-            size="md"
-            icon="plus"
-            onClick={async () => {
-              try {
-                const res = await api.createMcpToken(tokName.trim() || '我的 MCP 令牌')
-                setCreatedToken(res.token)
-                setTokName('')
-                toast('已生成新的 MCP 令牌', 'success')
-                loadTokens()
-              } catch (e: unknown) {
-                setErr(e instanceof Error ? e.message : String(e))
-              }
-            }}
-          >
-            生成新令牌
-          </Button>
-        </div>
-
-        {createdToken && (
-          <Alert tone="success" title="新令牌已生成（关闭页面后无法再次查看完整密钥）">
-            <div className="flex gap-2 items-center mt-2 flex-wrap">
-              <code className="flex-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-1.5 font-studio-mono text-xs break-all text-[var(--ink-primary)]">
-                {createdToken}
-              </code>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={copied === 'tok' ? 'check' : 'copy'}
-                onClick={async () => {
-                  const ok = await copySafe(createdToken)
-                  if (ok) {
-                    setCopied('tok')
-                    toast('令牌已复制', 'success')
-                    setTimeout(() => setCopied(''), 2000)
-                  } else {
-                    toast('无法访问剪贴板，请手动选中复制', 'error')
-                  }
-                }}
-              >
-                {copied === 'tok' ? '已复制' : '复制令牌'}
-              </Button>
-            </div>
-          </Alert>
-        )}
-
-        {tokens.length > 0 && (
-          <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-default)]">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                  <th className="p-2.5 font-semibold">名称</th>
-                  <th className="p-2.5 font-semibold">前缀</th>
-                  <th className="p-2.5 font-semibold">最近使用</th>
-                  <th className="p-2.5 font-semibold">创建时间</th>
-                  <th className="p-2.5 font-semibold text-right">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-default)]">
-                {tokens.map(t => (
-                  <tr key={t.id}>
-                    <td className="p-2.5 font-medium">{t.name}</td>
-                    <td className="p-2.5 font-studio-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
-                    <td className="p-2.5 text-[var(--ink-secondary)]">
-                      {t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleString() : '未使用'}
-                    </td>
-                    <td className="p-2.5 text-[var(--ink-muted)]">
-                      {new Date(t.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="p-2.5 text-right">
-                      <button
-                        type="button"
-                        className="text-[var(--status-danger-fg)] hover:underline cursor-pointer"
-                        onClick={async () => {
-                          const ok = await confirm(
-                            `确认吊销 MCP 令牌「${t.name}」？使用该令牌的客户端将立即失去访问权限。`,
-                            { title: '吊销令牌', danger: true },
-                          )
-                          if (!ok) return
-                          try {
-                            await api.deleteMcpToken(t.id)
-                            toast('令牌已吊销')
-                            loadTokens()
-                          } catch (e: unknown) {
-                            toast(`吊销失败：${e instanceof Error ? e.message : String(e)}`, 'error')
-                          }
-                        }}
-                      >
-                        吊销
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <details className="text-xs">
-          <summary className="cursor-pointer font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
-            查看 MCP 客户端配置 JSON
-          </summary>
-          <div className="mt-2 space-y-2">
-            <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed">
-              {mcpSnippet}
-            </pre>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={copied === 'json' ? 'check' : 'copy'}
-              onClick={async () => {
-                const ok = await copySafe(mcpSnippet)
-                if (ok) {
-                  setCopied('json')
-                  toast('MCP JSON 配置已复制', 'success')
-                  setTimeout(() => setCopied(''), 2000)
-                } else {
-                  toast('无法访问剪贴板，请手动复制 JSON 配置', 'error')
-                }
-              }}
-            >
-              {copied === 'json' ? '已复制配置' : '复制 JSON 配置'}
-            </Button>
-          </div>
-        </details>
-      </Card>
+      <AgentIntegrationHub
+        isAuthed={isAuthed}
+        tokens={tokens}
+        onTokensChanged={loadTokens}
+        onLogin={() => login()}
+        onError={setErr}
+      />
     </div>
   )
 }
