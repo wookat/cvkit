@@ -1,0 +1,38 @@
+// 实时 Markdown 文档大纲解析器（解析 # / ## / ### 标题与 1-based 行号，自动忽略围栏代码块）
+
+export interface OutlineNode {
+  id: string
+  level: 1 | 2 | 3
+  title: string
+  line: number
+}
+
+export function parseMarkdownOutline(md: string): OutlineNode[] {
+  if (!md || !md.trim()) return []
+  const lines = md.split(/\r?\n/)
+  const nodes: OutlineNode[] = []
+  let inFence = false
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim()
+    if (raw.startsWith('```') || raw.startsWith('~~~')) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+
+    const m = raw.match(/^(#{1,3})\s+(.+)$/)
+    if (!m) continue
+    const level = m[1].length as 1 | 2 | 3
+    const title = m[2].replace(/\*\*|__|`/g, '').trim()
+    if (!title) continue
+    nodes.push({
+      id: `L${i + 1}`,
+      level,
+      title,
+      line: i + 1,
+    })
+  }
+
+  return nodes
+}

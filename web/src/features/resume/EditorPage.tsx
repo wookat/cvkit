@@ -1,7 +1,8 @@
-// 编辑器页：52px 单行工作台、可折叠 296px 母库、Atelier 双主题 CodeMirror、自适应 A4 预览与移动端三段切换
+// 编辑器页：Figma UI3 可拖拽四栏工作台（react-resizable-panels + 实时大纲/母库左栏 + CodeMirror + 点阵 A4 画板 + 右侧属性面板）
 import { markdown } from '@codemirror/lang-markdown'
-import CodeMirror from '@uiw/react-codemirror'
+import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Group, Panel, Separator } from 'react-resizable-panels'
 import type { ResumeVersion } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
@@ -17,7 +18,9 @@ import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
 import { CATALOG_MAP, composeMd, coverHref, skinHref, templateMeta, type SelItem } from './composer'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
-import EditorToolbar from './EditorToolbar'
+import EditorToolbar, { type StudioPaneMode } from './EditorToolbar'
+import InspectorPanel from './InspectorPanel'
+import { parseMarkdownOutline } from './outline'
 import { parseStoredPaperOpts, serializePaperOpts } from './paperOpts'
 import PreviewPane, { A4_HEIGHT_PX, type PageMetrics, type PreviewHandle } from './PreviewPane'
 import type { PaperOptions } from './renderContract'
@@ -64,15 +67,21 @@ export default function EditorPage({
   const [initSelRefs, setInitSelRefs] = useState<Array<{ itemId: string; variantId: string | null; ord: number }>>([])
   const [pendingRecompose, setPendingRecompose] = useState(false)
   const [mode, setMode] = useState<'md' | 'rich'>('md')
+  const [paneMode, setPaneMode] = useState<StudioPaneMode>('split')
+  const [leftTab, setLeftTab] = useState<'outline' | 'master'>('outline')
   const [mobilePane, setMobilePane] = useState<'master' | 'edit' | 'preview'>('edit')
   const [libOpen, setLibOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true,
+    typeof window !== 'undefined' ? window.innerWidth >= 1200 : true,
+  )
+  const [inspectorOpen, setInspectorOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
   )
   const [tplDrawerOpen, setTplDrawerOpen] = useState(false)
   const [tplSearch, setTplSearch] = useState('')
 
   const [opts, setOpts] = useState<PaperOptions>({ zoom: 1, color: '' })
   const [autoFitZoom, setAutoFitZoom] = useState(true)
+  const [liveZoom, setLiveZoom] = useState(0.75)
   const [targetPages, setTargetPages] = useState<number | null>(null)
   const [pageMetrics, setPageMetrics] = useState<PageMetrics | null>(null)
   const [fitting, setFitting] = useState(false)
@@ -80,6 +89,7 @@ export default function EditorPage({
   const [fitHint, setFitHint] = useState('')
   const { seed, error: seedError } = useTemplateSeed(tplId)
   const preview = useRef<PreviewHandle>(null)
+  const cmRef = useRef<ReactCodeMirrorRef>(null)
   const [photo, setPhoto] = useState('')
   const extrasRef = useRef<Record<string, string>>({})
   const [rid, setRid] = useState<string | undefined>(initRid)
@@ -100,6 +110,7 @@ export default function EditorPage({
   const optsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const cmExtensions = useMemo(() => [markdown(), ...createAtelierCmExtensions(dark)], [dark])
+  const outlineNodes = useMemo(() => parseMarkdownOutline(md), [md])
 
   const { exporting, exportCloud, exportMarkdown, printPdf } = useResumeExport({
     md,
@@ -117,7 +128,6 @@ export default function EditorPage({
     if (initMasterId && !activeMasterId) setActiveMasterId(initMasterId)
   }, [initMasterId, activeMasterId])
 
-  // 载入已有简历（local_* 或云端 ID）或免登录直建本地草稿
   useEffect(() => {
     if (status === 'loading') return
     if (initRid) {
@@ -184,10 +194,8 @@ export default function EditorPage({
         })
         .catch((e: unknown) => setSaveErr(`创建草稿失败：${e instanceof Error ? e.message : String(e)}`))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initRid, status])
 
-  // 范文模式
   const [exampleMd, setExampleMd] = useState('')
   useEffect(() => {
     if (initRid || !exampleId) return
@@ -211,7 +219,6 @@ export default function EditorPage({
         }
       })
       .catch(() => {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exampleId])
 
   useEffect(() => {
@@ -231,7 +238,6 @@ export default function EditorPage({
     }
   }, [seed, initRid])
 
-  // md 防抖落库（800ms）
   useEffect(() => {
     if (!rid || !hydratedRef.current || !dirtyRef.current) return
     clearTimeout(saveTimer.current)
@@ -245,7 +251,6 @@ export default function EditorPage({
     return () => clearTimeout(saveTimer.current)
   }, [md, rid, repo])
 
-  // paper_opts 防抖落库（500ms）
   useEffect(() => {
     if (!rid || !hydratedRef.current || !optsDirtyRef.current) return
     clearTimeout(optsTimer.current)
@@ -258,10 +263,8 @@ export default function EditorPage({
       optsDirtyRef.current = false
     }, 500)
     return () => clearTimeout(optsTimer.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, rid, repo])
 
-  // Ctrl/Cmd + S 立即保存
   const flushSaveNow = useCallback(
     async (silent = false) => {
       if (!rid || !hydratedRef.current) return
@@ -301,6 +304,22 @@ export default function EditorPage({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [flushSaveNow])
+
+  const jumpToLine = (lineNumber: number) => {
+    if (paneMode === 'canvas') setPaneMode('split')
+    if (mode !== 'md') setMode('md')
+    requestAnimationFrame(() => {
+      const view = cmRef.current?.view
+      if (!view) return
+      const clamped = Math.min(Math.max(1, lineNumber), view.state.doc.lines)
+      const line = view.state.doc.line(clamped)
+      view.dispatch({
+        selection: { anchor: line.from },
+        scrollIntoView: true,
+      })
+      view.focus()
+    })
+  }
 
   const handleOptsChange = (next: PaperOptions) => {
     if (
@@ -386,8 +405,7 @@ export default function EditorPage({
     if (!targetPages || fitting) return
     setFitting(true)
     setFitHint('')
-    // 移动端若当前不在预览页，先切换至预览页确保测量高度准确
-    if (typeof window !== 'undefined' && window.innerWidth < 768 && mobilePane !== 'preview') {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && mobilePane !== 'preview') {
       setMobilePane('preview')
       await waitFrames()
     }
@@ -497,7 +515,7 @@ export default function EditorPage({
   const colorInputVal = (() => {
     const c = opts.color || seed?.primaryBgColor || ''
     const m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
-    return m ? (m[1].length === 3 ? `#${[...m[1]].map(x => x + x).join('')}` : c) : '#1C1917'
+    return m ? (m[1].length === 3 ? `#${[...m[1]].map(x => x + x).join('')}` : c) : '#0072E5'
   })()
 
   const filteredTemplates = useMemo(() => {
@@ -514,6 +532,7 @@ export default function EditorPage({
   const editorNode =
     mode === 'md' ? (
       <CodeMirror
+        ref={cmRef}
         value={md}
         height="100%"
         style={{ height: '100%' }}
@@ -558,6 +577,70 @@ export default function EditorPage({
     />
   )
 
+  const outlineNode = (
+    <div className="p-2.5 space-y-1">
+      <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] flex items-center justify-between">
+        <span>实时文档结构</span>
+        <span className="font-studio-mono">{outlineNodes.length}</span>
+      </div>
+      {!outlineNodes.length ? (
+        <div className="px-2 py-6 text-center text-xs text-[var(--ink-muted)]">
+          使用 <code>#</code> / <code>##</code> 标题后，结构大纲会实时显示在这里。
+        </div>
+      ) : (
+        outlineNodes.map(node => (
+          <button
+            key={node.id}
+            type="button"
+            onClick={() => jumpToLine(node.line)}
+            className={`w-full h-7 px-2 rounded-[var(--radius-md)] flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors ${
+              node.level === 3 ? 'pl-6' : node.level === 2 ? 'pl-3' : 'font-semibold text-[var(--ink-primary)]'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={
+                  node.level === 1
+                    ? 'text-[var(--accent-fg)]'
+                    : node.level === 2
+                      ? 'text-[var(--comp-fg)]'
+                      : 'text-[var(--ink-muted)]'
+                }
+              >
+                {node.level === 1 ? '#' : node.level === 2 ? '◆' : '·'}
+              </span>
+              <span className="truncate">{node.title}</span>
+            </span>
+            <span className="font-studio-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+              L{node.line}
+            </span>
+          </button>
+        ))
+      )}
+    </div>
+  )
+
+  const leftRailNode = (
+    <div className="h-full flex flex-col bg-[var(--surface-card)] overflow-hidden">
+      <div className="p-2 border-b border-[var(--border-default)] shrink-0">
+        <Tabs
+          size="sm"
+          fullWidth
+          ariaLabel="左侧工作台面板"
+          value={leftTab}
+          onChange={setLeftTab}
+          options={[
+            { value: 'outline', label: '大纲图层' },
+            { value: 'master', label: '母库组件' },
+          ]}
+        />
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        {leftTab === 'outline' ? outlineNode : masterNode}
+      </div>
+    </div>
+  )
+
   const previewNode = (
     <div className="h-full flex flex-col">
       {seedError && (
@@ -575,14 +658,44 @@ export default function EditorPage({
           autoFit={autoFitZoom}
           photo={photo}
           targetPages={targetPages}
+          templateName={meta?.name ?? tplId}
           onMetrics={setPageMetrics}
+          onZoomChange={setLiveZoom}
         />
       </div>
     </div>
   )
 
+  const inspectorNode = (
+    <InspectorPanel
+      tplName={meta?.name ?? tplId}
+      onOpenTemplateDrawer={() => setTplDrawerOpen(true)}
+      opts={opts}
+      onOptsChange={handleOptsChange}
+      autoFitZoom={autoFitZoom}
+      onAutoFitZoomChange={setAutoFitZoom}
+      seed={seed}
+      colorInputVal={colorInputVal}
+      targetPages={targetPages}
+      onTargetPagesChange={v => {
+        setTargetPages(v)
+        setFitHint('')
+        if (rid) repo.updateResume(rid, { targetPages: v }).catch(() => setSaveErr('页数设置保存失败'))
+      }}
+      pageMetrics={pageMetrics}
+      fitting={fitting}
+      onAutoFit={() => void handleAutoFit()}
+      hasAvatar={Boolean(seed?.avatar)}
+      hasPhoto={Boolean(photo)}
+      onUploadPhoto={f => void uploadPhoto(f)}
+      onExportMd={exportMarkdown}
+      onExportPng={() => void exportCloud('png')}
+      exporting={exporting}
+    />
+  )
+
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+    <div className="h-screen flex flex-col overflow-hidden bg-[var(--surface-card)] text-[var(--ink-primary)]">
       <EditorToolbar
         title={title}
         onTitleChange={setTitle}
@@ -595,12 +708,17 @@ export default function EditorPage({
         onOpenTemplateDrawer={() => setTplDrawerOpen(true)}
         libOpen={libOpen}
         onToggleLib={() => setLibOpen(v => !v)}
+        inspectorOpen={inspectorOpen}
+        onToggleInspector={() => setInspectorOpen(v => !v)}
+        paneMode={paneMode}
+        onPaneModeChange={setPaneMode}
         mode={mode}
         onModeChange={setMode}
         opts={opts}
         onOptsChange={handleOptsChange}
         autoFitZoom={autoFitZoom}
         onAutoFitZoomChange={setAutoFitZoom}
+        liveZoom={liveZoom}
         seed={seed}
         colorInputVal={colorInputVal}
         targetPages={targetPages}
@@ -635,9 +753,11 @@ export default function EditorPage({
         onBack={() => void handleBack()}
       />
 
-      {/* 保存错误横幅（不挤压 52px 顶栏） */}
       {saveErr && (
-        <div className="px-3 sm:px-4 py-1.5 border-b border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs flex items-center justify-between gap-2 shrink-0" role="alert">
+        <div
+          className="px-3.5 py-1.5 border-b border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs flex items-center justify-between gap-2 shrink-0"
+          role="alert"
+        >
           <span className="truncate">{saveErr}</span>
           <Button variant="ghost" size="sm" onClick={() => setSaveErr('')}>
             关闭
@@ -645,9 +765,8 @@ export default function EditorPage({
         </div>
       )}
 
-      {/* 超页提示条（语义 Warning Alert + 一键 AI 精简闭环） */}
       {fitHint && (
-        <div className="px-3 sm:px-4 py-2 border-b border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div className="px-3.5 py-1.5 border-b border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Icon name="alert-circle" size={14} />
             <span>{fitHint}</span>
@@ -669,30 +788,53 @@ export default function EditorPage({
         </div>
       )}
 
-      {/* 桌面端（>=768px）：严格 shrink-0 / min-w-0 三栏工作台，绝不挤压侧栏 */}
-      <div className="hidden md:flex flex-1 min-h-0 overflow-hidden">
-        {libOpen && (
-          <aside
-            aria-label="大简历母库"
-            className="w-[296px] shrink-0 border-r border-[var(--border-default)] bg-[var(--surface-card)] overflow-y-auto"
-          >
-            {masterNode}
-          </aside>
-        )}
-        <section
-          aria-label="简历内容编辑区"
-          className="min-w-0 flex-1 max-w-[540px] border-r border-[var(--border-default)] bg-[var(--surface-card)] flex flex-col overflow-hidden"
-        >
-          {editorNode}
-        </section>
-        <section aria-label="简历 A4 预览区" className="min-w-0 flex-1 overflow-hidden">
-          {previewNode}
-        </section>
+      {/* 桌面端（>=1024px）：react-resizable-panels 真实可拖拽 Figma UI3 四栏工作台 */}
+      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
+        <Group orientation="horizontal" className="h-full w-full">
+          {libOpen && (
+            <>
+              <Panel id="studio-left" defaultSize={224} minSize={184} maxSize={340}>
+                {leftRailNode}
+              </Panel>
+              <Separator className="studio-resize-handle" />
+            </>
+          )}
+
+          {paneMode !== 'canvas' && (
+            <>
+              <Panel id="studio-editor" defaultSize={paneMode === 'source' ? '100%' : '42%'} minSize={280}>
+                <section aria-label="简历内容编辑区" className="h-full bg-[var(--surface-card)] overflow-hidden">
+                  {editorNode}
+                </section>
+              </Panel>
+              {paneMode === 'split' && <Separator className="studio-resize-handle" />}
+            </>
+          )}
+
+          {paneMode !== 'source' && (
+            <Panel id="studio-preview" defaultSize={paneMode === 'canvas' ? '100%' : '58%'} minSize={340}>
+              <section aria-label="简历 A4 预览区" className="h-full overflow-hidden">
+                {previewNode}
+              </section>
+            </Panel>
+          )}
+
+          {inspectorOpen && (
+            <>
+              <Separator className="studio-resize-handle" />
+              <Panel id="studio-inspector" defaultSize={252} minSize={220} maxSize={320}>
+                <aside aria-label="排版属性面板" className="h-full overflow-hidden">
+                  {inspectorNode}
+                </aside>
+              </Panel>
+            </>
+          )}
+        </Group>
       </div>
 
-      {/* 移动端（<768px）：单屏三段切换 [母库 | 编辑 | 预览]，零多层嵌套滚动与零裁切 */}
-      <div className="flex md:hidden flex-1 flex-col min-h-0 overflow-hidden">
-        <div className="h-11 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2 shrink-0">
+      {/* 移动端与窄平板（<1024px）：单屏三段切换 [母库 | 编辑 | 预览] */}
+      <div className="flex lg:hidden flex-1 flex-col min-h-0 overflow-hidden">
+        <div className="h-10 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2 shrink-0">
           <Tabs
             size="sm"
             fullWidth
@@ -723,14 +865,13 @@ export default function EditorPage({
           <div className={mobilePane === 'edit' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
             {editorNode}
           </div>
-          {/* 保持预览常驻挂载，确保移动端任意 Tab 下点击打印/PDF与测量均立即可用 */}
           <div className={mobilePane === 'preview' ? 'h-full overflow-hidden' : 'hidden'}>
             {previewNode}
           </div>
         </div>
       </div>
 
-      {/* 模板切换抽屉 */}
+      {/* 模板切换抽屉（扁平色块舞台） */}
       <Drawer
         open={tplDrawerOpen}
         onClose={() => setTplDrawerOpen(false)}
@@ -755,21 +896,23 @@ export default function EditorPage({
                   key={id}
                   type="button"
                   onClick={() => handleTemplateChange(id)}
-                  className={`text-left rounded-[var(--radius-lg)] border overflow-hidden cursor-pointer transition-all ${
+                  className={`text-left rounded-[var(--radius-lg)] border-[1.5px] overflow-hidden cursor-pointer transition-colors ${
                     active
-                      ? 'border-[var(--accent-fg)] ring-2 ring-[var(--accent-soft)]'
-                      : 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]'
+                      : 'border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-subtle)]'
                   }`}
                 >
-                  <div className="aspect-[3/4] bg-[var(--surface-subtle)] overflow-hidden">
-                    <img
-                      src={coverHref(id, t.slug)}
-                      alt={t.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover object-top"
-                    />
+                  <div className="p-2.5 pb-1.5">
+                    <div className="aspect-[210/297] bg-white border border-[var(--border-default)] overflow-hidden">
+                      <img
+                        src={coverHref(id, t.slug)}
+                        alt={t.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
                   </div>
-                  <div className="p-2 bg-[var(--surface-card)] border-t border-[var(--border-default)]">
+                  <div className="px-2.5 py-1.5 bg-[var(--surface-card)] border-t border-[var(--border-default)]">
                     <div className="text-xs font-medium truncate">{t.name}</div>
                   </div>
                 </button>
@@ -779,7 +922,6 @@ export default function EditorPage({
         </div>
       </Drawer>
 
-      {/* 版本历史抽屉 */}
       <VersionHistoryDrawer
         open={histOpen}
         rid={rid}
@@ -801,21 +943,28 @@ export default function EditorPage({
         onClose={() => setHistOpen(false)}
       />
 
-      {/* AI 助手浮层 */}
       {aiOpen && (
-        <Suspense fallback={null}>
-          <AiPanel
-            md={md}
-            onClose={() => setAiOpen(false)}
-            onApply={(text, applyMode) => {
-              dirtyRef.current = true
-              manualEditRef.current = true
-              setMd(prev => (applyMode === 'replace' ? text : `${prev}\n${text}`))
-              setAiOpen(false)
-              toast('已应用 AI 改稿结果', 'success')
-            }}
-          />
-        </Suspense>
+        <Drawer
+          open={aiOpen}
+          onClose={() => setAiOpen(false)}
+          title="AI 简历助手"
+          description="润色表达、综合诊断评分或按目标岗位 JD 定制简历"
+          side="right"
+          widthClass="w-full max-w-[400px]"
+        >
+          <Suspense fallback={<Skeleton lines={6} />}>
+            <AiPanel
+              md={md}
+              onApply={(next, applyMode) => {
+                dirtyRef.current = true
+                manualEditRef.current = true
+                setMd(cur => (applyMode === 'append' ? `${cur}\n\n${next}` : next))
+                toast('已应用 AI 改写，原文保存在版本历史', 'success')
+              }}
+              onClose={() => setAiOpen(false)}
+            />
+          </Suspense>
+        </Drawer>
       )}
 
       <LoginPromptModal

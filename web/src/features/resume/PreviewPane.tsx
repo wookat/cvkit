@@ -1,11 +1,11 @@
-// 预览窗格：双轨高性能渲染 + 容器自适应 fit-to-width 缩放 + 暗色模式下仅 A4 纸保持纯白本色
+// 预览窗格：Figma 点阵画布舞台 + 真实 794x1123 坐标系 fit-to-width 缩放 + 零阴影 1px A4 画板框
 import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { convertResumeDOM } from '../../../../shared/mth/render'
-import { Badge } from '../../design-system'
+import { Icon } from '../../design-system'
 import { applyPaperStyle, PAPER_RESET, type PaperOptions, type TemplateSeed } from './renderContract'
 
 export const A4_HEIGHT_PX = 1123
-const A4_WIDTH_PX = 794
+export const A4_WIDTH_PX = 794
 
 export interface SectionHeight {
   title: string
@@ -43,23 +43,38 @@ const PreviewPane = forwardRef<
     autoFit?: boolean
     photo?: string
     targetPages?: number | null
+    templateName?: string
     onMetrics?: (m: PageMetrics) => void
+    onZoomChange?: (zoom: number) => void
   }
 >(function PreviewPane(
-  { md, skinCss, seed = {}, opts = {}, autoFit = false, photo, targetPages = null, onMetrics },
+  {
+    md,
+    skinCss,
+    seed = {},
+    opts = {},
+    autoFit = false,
+    photo,
+    targetPages = null,
+    templateName,
+    onMetrics,
+    onZoomChange,
+  },
   apiRef,
 ) {
   const containerRef = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLDivElement | null>(null)
   const onMetricsRef = useRef(onMetrics)
+  const onZoomChangeRef = useRef(onZoomChange)
   const targetPagesRef = useRef(targetPages)
   const optsRef = useRef(opts)
   onMetricsRef.current = onMetrics
+  onZoomChangeRef.current = onZoomChange
   targetPagesRef.current = targetPages
   optsRef.current = opts
 
-  const [fitZoom, setFitZoom] = useState(1)
+  const [fitZoom, setFitZoom] = useState(0.75)
   const effectiveZoom = autoFit ? fitZoom : opts.zoom ?? 1
   const zoomRef = useRef(effectiveZoom)
   zoomRef.current = effectiveZoom
@@ -75,13 +90,17 @@ const PreviewPane = forwardRef<
     sectionHeights: [],
   })
 
+  useEffect(() => {
+    onZoomChangeRef.current?.(effectiveZoom)
+  }, [effectiveZoom])
+
   // 容器宽度变化时自动贴合 A4 宽度（移动端 390px 零裁切、桌面分栏完整可见）
   useEffect(() => {
     if (!autoFit) return
     const el = containerRef.current
     if (!el) return
     const calc = () => {
-      const avail = el.clientWidth - 28
+      const avail = el.clientWidth - 40
       if (avail <= 0) return
       const next = Math.min(1, Math.max(0.32, Number((avail / A4_WIDTH_PX).toFixed(3))))
       setFitZoom(next)
@@ -105,10 +124,10 @@ const PreviewPane = forwardRef<
     const sectionHeights: SectionHeight[] = el
       ? Array.from(el.querySelectorAll('.resume-module')).map(mod => {
           const hm = mod as HTMLElement
-          const rawH = hm.offsetHeight || hm.getBoundingClientRect().height / zoom
+          const mRawH = hm.offsetHeight || hm.getBoundingClientRect().height / zoom
           return {
             title: (mod.querySelector('h2')?.textContent || '未命名小节').trim().slice(0, 32),
-            heightPx: Math.ceil(rawH),
+            heightPx: Math.ceil(mRawH),
           }
         })
       : []
@@ -134,11 +153,9 @@ const PreviewPane = forwardRef<
       paperHTML: () => paperRef.current?.outerHTML || '',
       measure: compute,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
 
-  // 1. 仅在换肤时初始化 Shadow Root、样式表与单例 ResizeObserver
   useEffect(() => {
     if (!host.current) return
     const root = host.current.shadowRoot || host.current.attachShadow({ mode: 'open' })
@@ -169,10 +186,8 @@ const PreviewPane = forwardRef<
       ro.disconnect()
       paperRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skinCss])
 
-  // 2. 轨道一（内容解析）：原地更新 paper 内容与头像
   useEffect(() => {
     const paper = paperRef.current
     if (!paper) return
@@ -194,47 +209,62 @@ const PreviewPane = forwardRef<
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deferredMd, seed, photo, skinCss])
 
-  // 3. 轨道二（样式更新）：调字号/行距/主题色/字体零 Markdown 重解析
   useEffect(() => {
     const paper = paperRef.current
     if (!paper) return
     applyPaperStyle(paper, seed, opts)
     const id = requestAnimationFrame(measureAndEmit)
     return () => cancelAnimationFrame(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, seed, skinCss])
 
-  // 4. 轨道三（目标页数变化）：仅重算溢出指标
   useEffect(() => {
     const id = requestAnimationFrame(measureAndEmit)
     return () => cancelAnimationFrame(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetPages])
 
-  const badgeTone = !targetPages ? 'neutral' : metrics.fits ? 'success' : 'warning'
+  const scaledWidth = Math.round(A4_WIDTH_PX * effectiveZoom)
+  const overTarget = Boolean(targetPages && !metrics.fits)
 
   return (
-    <div ref={containerRef} className="h-full overflow-auto bg-[var(--surface-canvas)] px-3 sm:px-5 py-3.5">
-      <div className="flex items-center justify-center mb-3 gap-2">
-        <Badge tone={badgeTone} size="md">
-          {targetPages
-            ? metrics.fits
-              ? `当前 ${metrics.pageCount} / ${targetPages} 页 · 剩余 ${Math.max(0, -metrics.overflowPx)}px`
-              : `当前 ${metrics.pageCount} / ${targetPages} 页 · 超出 ${metrics.overflowPx}px`
-            : `当前 ${metrics.pageCount} 页 · ${metrics.contentHeightPx}px`}
-          {autoFit && ` · ${Math.round(effectiveZoom * 100)}%`}
-        </Badge>
-      </div>
+    <div ref={containerRef} className="h-full overflow-auto canvas-stage px-4 sm:px-6 py-5">
       {err && (
-        <div role="alert" className="text-[var(--status-danger-fg)] text-xs text-center mb-2">
+        <div role="alert" className="text-[var(--status-danger-fg)] text-xs text-center mb-3">
           渲染错误：{err}
         </div>
       )}
+
+      {/* Figma 风格 A4 画板头（画板名 + 真实 210×297mm 与实时缩放比） */}
       <div
-        className="re-render mx-auto relative shadow-[var(--shadow-lg)] rounded-[2px]"
+        className="mx-auto mb-1.5 flex items-center justify-between gap-3 px-0.5"
+        style={{ width: scaledWidth, maxWidth: '100%' }}
+      >
+        <div
+          className={`flex items-center gap-1.5 text-[11px] font-medium truncate ${
+            overTarget ? 'text-[var(--status-danger-fg)]' : 'text-[var(--accent-fg)]'
+          }`}
+        >
+          <Icon name="maximize" size={11.5} />
+          <span className="truncate">
+            A4 画板 · {templateName || '简历预览'}
+            {targetPages
+              ? metrics.fits
+                ? ` · ${metrics.pageCount}/${targetPages} 页`
+                : ` · 超出 ${metrics.overflowPx}px`
+              : ` · ${metrics.pageCount} 页`}
+          </span>
+        </div>
+        <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+          210 × 297 mm · {Math.round(effectiveZoom * 100)}%
+        </span>
+      </div>
+
+      {/* 零阴影锐利 1.5px 边框 A4 画板 */}
+      <div
+        className={`re-render mx-auto relative border-[1.5px] ${
+          overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
+        }`}
         style={{ width: A4_WIDTH_PX, zoom: effectiveZoom }}
       >
         <div ref={host} data-resume-preview />
@@ -246,7 +276,11 @@ const PreviewPane = forwardRef<
                 <div
                   key={y}
                   className={`absolute left-0 right-0 border-t-2 border-dashed ${
-                    isTarget ? 'border-emerald-600/80' : 'border-blue-400/50'
+                    isTarget
+                      ? overTarget
+                        ? 'border-[var(--status-danger-solid)]'
+                        : 'border-[var(--status-success-fg)]'
+                      : 'border-[var(--brand-ring)]/40'
                   }`}
                   style={{ top: y }}
                 />

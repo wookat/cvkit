@@ -1,4 +1,4 @@
-// 模板中心：三轴结构化筛选 + 移动端单行横滑胶囊 + 乐观收藏回滚 + 筛选同步的 Dialog 预览窗
+// 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 无边框浅灰筛选胶囊 + 点阵画布 Base UI 预览弹窗
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { useRepo } from '../../core/useRepo'
@@ -10,6 +10,15 @@ import { cleanCardTags, matchTaxonomy, TAXONOMY_GROUPS, type TaxonomyFilter } fr
 const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 
 const ALL_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = Object.entries(CATALOG_MAP)
+
+const STAGE_VARS = [
+  'var(--stage-blue)',
+  'var(--stage-purple)',
+  'var(--stage-green)',
+  'var(--stage-neutral)',
+  'var(--stage-coral)',
+  'var(--stage-amber)',
+] as const
 
 export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
   const repo = useRepo()
@@ -69,18 +78,16 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     try {
       await repo.setFavorite(id, nextOn)
     } catch {
-      // 失败回滚
       setFavs(prev => (nextOn ? prev.filter(x => x !== id) : prev.includes(id) ? prev : [...prev, id]))
       toast('收藏状态保存失败，请稍后重试', 'error')
     }
   }
 
-  // 预览区自动缩放贴合容器宽度
   useEffect(() => {
     if (!pv) return
     const el = bodyRef.current
     const fitPreview = () => {
-      const avail = (el?.clientWidth ?? 820) - 40
+      const avail = (el?.clientWidth ?? 820) - 48
       setZoom(Math.min(1, Math.max(0.4, avail / 794)))
     }
     fitPreview()
@@ -89,13 +96,11 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     return () => ro.disconnect()
   }, [pv])
 
-  // 预览打开或切换时自动滚动定位高亮项
   useEffect(() => {
     if (!pv) return
     activeItemRef.current?.scrollIntoView({ block: 'nearest' })
   }, [pv])
 
-  // 预览弹窗支持 ↑/↓ 键盘切换当前筛选结果
   useEffect(() => {
     if (!pv || shown.length <= 1) return
     const onKey = (e: KeyboardEvent) => {
@@ -120,50 +125,65 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-      {/* 标题与搜索行 */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
-            模板中心
-          </h1>
-          <Badge tone="neutral" size="md">
-            {shown.length} / {ALL_ENTRIES.length} 套
-          </Badge>
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+      {/* 标题与搜索行（去外框盒子，清爽留白） */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)]">
+              模板社区
+            </h1>
+            <Badge tone="neutral" size="md" className="font-studio-mono">
+              {shown.length} / {ALL_ENTRIES.length} 套
+            </Badge>
+          </div>
+          <p className="text-xs text-[var(--ink-secondary)]">
+            柔和色块舞台直览 · 点选预览或一键套用进入高密度工作台
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:ml-auto flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           <button
             type="button"
             onClick={() => setOnlyFav(v => !v)}
-            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-[var(--radius-md)] border text-xs font-medium cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
               onlyFav
-                ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
-                : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-strong)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
             <Icon
               name={onlyFav ? 'heart-filled' : 'heart'}
-              size={14}
+              size={13.5}
               className={onlyFav ? '' : 'text-[var(--status-danger-fg)]'}
             />
             <span>收藏 ({favs.length})</span>
           </button>
 
-          <div className="relative flex-1 sm:flex-none sm:w-60">
+          <div className="relative flex-1 sm:flex-none sm:w-64">
             <Icon
               name="search"
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
+              size={13.5}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
             />
             <input
-              type="search"
+              type="text"
               aria-label="搜索模板名称、标签或编号"
               placeholder="搜索岗位、风格或编号…"
               value={q}
               onChange={e => setQ(e.target.value)}
-              className="w-full h-9 pl-8 pr-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs focus:outline-none focus:border-[var(--accent-fg)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+              className="w-full h-8 pl-8 pr-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs transition-colors"
             />
+            {q && (
+              <button
+                type="button"
+                aria-label="清空搜索词"
+                onClick={() => setQ('')}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="x" size={12} />
+              </button>
+            )}
           </div>
 
           {hasFilter && (
@@ -174,23 +194,23 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         </div>
       </div>
 
-      {/* 三轴结构化筛选条：桌面清晰分行，移动端单行横滑不堆叠 */}
-      <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 py-3 space-y-2.5 shadow-[var(--shadow-sm)]">
+      {/* 无边框扁平三轴胶囊筛选（告别旧版盒中盒） */}
+      <div className="space-y-2 pb-1">
         {TAXONOMY_GROUPS.map(group => {
           const activeVal = filter[group.key] || ''
           return (
-            <div key={group.key} className="flex items-center gap-2.5 min-w-0">
-              <span className="text-[11px] font-semibold text-[var(--ink-muted)] w-14 shrink-0">
+            <div key={group.key} className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">
                 {group.label}
               </span>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap py-0.5 min-w-0">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0">
                 <button
                   type="button"
                   onClick={() => setFilter(prev => ({ ...prev, [group.key]: undefined }))}
-                  className={`shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                  className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                     !activeVal
-                      ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
-                      : 'bg-[var(--surface-canvas)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   全部
@@ -207,10 +227,10 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                           [group.key]: selected ? undefined : opt.value,
                         }))
                       }
-                      className={`shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                      className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                         selected
-                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
-                          : 'bg-[var(--surface-canvas)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                          : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
                       {opt.label}
@@ -223,12 +243,12 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         })}
       </div>
 
-      {/* 模板卡片网格 */}
+      {/* 4 列柔和色块舞台（Figma Community 风格 · 零投影 · 清晰 A4 比例） */}
       {!shown.length ? (
         <EmptyState
           icon="search"
           title="当前筛选条件下没有匹配的模板"
-          description="试试切换求职阶段、放宽岗位方向，或清空关键词查看全部 114 套皮肤。"
+          description="试试放宽岗位方向、切换求职阶段，或清空关键词查看全部 114 套皮肤。"
           action={
             <Button variant="primary" size="sm" onClick={resetFilters}>
               查看全部模板
@@ -236,60 +256,77 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
           }
         />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5">
-          {shown.map(([id, t]) => {
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8">
+          {shown.map(([id, t], idx) => {
             const isFav = favSet.has(id)
             const tags = cleanCardTags(t.tags ?? [], 2)
             return (
-              <div key={id} className="relative group">
-                <button
-                  type="button"
-                  onClick={() => void openPreview(id)}
-                  onMouseEnter={() => {
-                    void loadTemplateSeed(id).catch(() => {})
-                  }}
-                  className="w-full text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden shadow-[var(--shadow-sm)] group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-md)] group-hover:border-[var(--border-strong)] transition-all duration-200 cursor-pointer"
+              <div key={id} className="group">
+                <div
+                  className="relative rounded-[10px] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors cursor-pointer"
+                  style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
                 >
-                  <div className="aspect-[3/4] w-full overflow-hidden bg-[var(--surface-subtle)]">
-                    <img
-                      src={coverHref(id, t.slug)}
-                      alt={t.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                    />
-                  </div>
-                  <div className="p-2.5 border-t border-[var(--border-default)]">
-                    <div className="font-medium text-xs text-[var(--ink-primary)] truncate">{t.name}</div>
-                    <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                      {tags.join(' · ') || '通用简历'}
+                  <button
+                    type="button"
+                    aria-label={`预览模板 ${t.name}`}
+                    onClick={() => void openPreview(id)}
+                    onMouseEnter={() => {
+                      void loadTemplateSeed(id).catch(() => {})
+                    }}
+                    className="w-full block text-left cursor-pointer"
+                  >
+                    <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
+                      <img
+                        src={coverHref(id, t.slug)}
+                        alt={t.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label={isFav ? `取消收藏 ${t.name}` : `收藏模板 ${t.name}`}
+                    aria-pressed={isFav}
+                    onClick={e => {
+                      e.stopPropagation()
+                      void toggleFav(id)
+                    }}
+                    className={`absolute top-2.5 right-2.5 h-7 w-7 rounded-[var(--radius-md)] border flex items-center justify-center cursor-pointer transition-colors ${
+                      isFav
+                        ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]'
+                        : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-default)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[var(--status-danger-fg)]'
+                    }`}
+                  >
+                    <Icon name={isFav ? 'heart-filled' : 'heart'} size={13.5} />
+                  </button>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[13px] text-[var(--ink-primary)] truncate">{t.name}</div>
+                    <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                      <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+                        #{id}
+                      </span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
+                        {tags[0] || '通用版式'}
+                      </span>
                     </div>
                   </div>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label={isFav ? `取消收藏 ${t.name}` : `收藏模板 ${t.name}`}
-                  aria-pressed={isFav}
-                  onClick={e => {
-                    e.stopPropagation()
-                    void toggleFav(id)
-                  }}
-                  className={`absolute top-2 right-2 h-8 w-8 rounded-full border flex items-center justify-center shadow-[var(--shadow-sm)] cursor-pointer transition-colors ${
-                    isFav
-                      ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]'
-                      : 'bg-[var(--surface-card)]/95 text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--status-danger-fg)] hover:border-[var(--border-strong)]'
-                  }`}
-                >
-                  <Icon name={isFav ? 'heart-filled' : 'heart'} size={14} />
-                </button>
+                  <Button variant="secondary" size="sm" onClick={() => onPick(id)}>
+                    套用
+                  </Button>
+                </div>
               </div>
             )
           })}
         </div>
       )}
 
-      {/* 模板预览 Dialog（严格同步当前筛选结果 shown + 焦点陷阱 + 键盘 ↑/↓ 切换） */}
+      {/* 模板预览 Dialog（Base UI + 点阵画布 + 键盘 ↑/↓ 切换） */}
       <Dialog
         open={Boolean(pv)}
         onClose={() => setPv(null)}
@@ -332,9 +369,9 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
             >
               <div className="px-3 py-2 border-b border-[var(--border-default)] text-[11px] font-medium text-[var(--ink-muted)] flex items-center justify-between">
                 <span>当前列表（{shown.length}）</span>
-                <span>↑ / ↓</span>
+                <span className="font-studio-mono">↑ / ↓</span>
               </div>
-              <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
                 {shown.map(([id, t]) => {
                   const active = id === pv.id
                   return (
@@ -363,19 +400,16 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               </div>
             </aside>
 
-            <div
-              ref={bodyRef}
-              className="flex-1 min-w-0 overflow-auto bg-[var(--surface-canvas)] p-4 sm:p-6 flex justify-center items-start"
-            >
+            <div ref={bodyRef} className="flex-1 min-w-0 overflow-auto canvas-stage">
               {pvLoading ? (
-                <div className="w-[560px] max-w-full space-y-3 pt-6">
+                <div className="w-[560px] max-w-full mx-auto space-y-3 p-6">
                   <Skeleton className="h-8 w-2/3" />
                   <Skeleton lines={8} />
                 </div>
               ) : (
                 <Suspense
                   fallback={
-                    <div className="w-[560px] max-w-full space-y-3 pt-6">
+                    <div className="w-[560px] max-w-full mx-auto space-y-3 p-6">
                       <Skeleton className="h-8 w-2/3" />
                       <Skeleton lines={8} />
                     </div>
@@ -386,6 +420,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                     skinCss={skinHref(pv.seed.slug ?? `cv-${pv.id}`)}
                     seed={pv.seed}
                     opts={{ zoom }}
+                    templateName={pvMeta?.name}
                   />
                 </Suspense>
               )}

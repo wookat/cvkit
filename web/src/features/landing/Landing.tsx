@@ -1,27 +1,54 @@
-// 落地页：Warm Paper Atelier 人文杂志排版 · 12 套静态 WebP 封面直出 · 免登录即写
+// 落地页：Figma Creative Studio 扁平零阴影设计 · 可交互点阵画布展示窗 · 8 套色块舞台精选皮肤
+import { useState } from 'react'
 import { useTheme } from '../../core/theme'
-import { Badge, Button, Card, Icon, IconButton } from '../../design-system'
+import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
 import { CATALOG_MAP, coverHref } from '../resume/composer'
 import { cleanCardTags } from '../templates/taxonomy'
 
-const FEATURED_IDS = Object.keys(CATALOG_MAP).slice(0, 12)
+const FEATURED_IDS = Object.keys(CATALOG_MAP).slice(0, 8)
 const TOTAL_TEMPLATES = Object.keys(CATALOG_MAP).length
 
-const PILLARS = [
+const STAGE_VARS = [
+  'var(--stage-blue)',
+  'var(--stage-purple)',
+  'var(--stage-green)',
+  'var(--stage-neutral)',
+  'var(--stage-coral)',
+  'var(--stage-amber)',
+] as const
+
+const HERO_SWATCHES = [
+  { hex: '#0072E5', label: '电光蓝' },
+  { hex: '#7B2CBF', label: '组件紫' },
+  { hex: '#0D7A40', label: '祖母绿' },
+  { hex: '#D93818', label: '珊瑚橙' },
+  { hex: '#18181B', label: '纯墨黑' },
+] as const
+
+const CAPABILITIES = [
   {
-    index: '01',
-    title: '打开即写，本地隐私优先',
-    desc: '免注册免登录即可套用全部 114 套中文排版皮肤，源码与所见即所得双模式编辑，草稿自动保存在本地浏览器。',
+    icon: 'sidebar' as const,
+    tone: 'bg-[var(--accent-soft)] text-[var(--accent-fg)]',
+    title: '高密度精准工作台',
+    desc: '字号、行距、主题色与大纲同屏微调，可拖拽分栏，高频操作零弹窗跳转。',
   },
   {
-    index: '02',
-    title: '一份母库，多版本精准投递',
-    desc: '把全部经历、项目与成果沉淀为「大简历母库」，同一项目按前端、全栈或算法方向维护多版写法，按需拼装。',
+    icon: 'diamond' as const,
+    tone: 'bg-[var(--comp-soft)] text-[var(--comp-fg)]',
+    title: '组件化大简历母库',
+    desc: '把过往经历与多版本写法沉淀为可复用组件，按不同岗位 JD 一键拼装。',
   },
   {
-    index: '03',
-    title: '印刷级排版，双链路免费导出',
-    desc: '支持浏览器矢量打印与云端无头 Chromium 高清 PDF / PNG / Markdown 导出，智能控页，中文字体真实还原。',
+    icon: 'file-text' as const,
+    tone: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+    title: '智能控页矢量 PDF',
+    desc: '真实 A4 坐标系实时测高与一键适配页数，免费导出可检索高清 PDF / PNG。',
+  },
+  {
+    icon: 'command' as const,
+    tone: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
+    title: '原生 AI 与 MCP 协同',
+    desc: '免登录即写并留存本地，登录 Zalize 账号一键同步云端并直连 AI MCP 代理。',
   },
 ] as const
 
@@ -43,31 +70,32 @@ export default function Landing({
   onLogin: () => void
 }) {
   const { dark, toggleDark } = useTheme()
+  const [heroAccent, setHeroAccent] = useState('#0072E5')
+  const [mods, setMods] = useState({ exp1: true, exp2: true, proj: true })
+
+  const matchScore = 74 + (mods.exp1 ? 8 : 0) + (mods.exp2 ? 6 : 0) + (mods.proj ? 6 : 0)
+  const fillPct = 52 + (mods.exp1 ? 16 : 0) + (mods.exp2 ? 12 : 0) + (mods.proj ? 11 : 0)
 
   return (
-    <div className="min-h-screen atelier-hero flex flex-col">
-      {/* 52px 静谧单行导航 */}
-      <header className="sticky top-0 z-[var(--z-header)] h-[52px] border-b border-[var(--border-default)] bg-[var(--surface-card)]/90 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="font-atelier-serif font-bold text-lg tracking-tight text-[var(--ink-primary)]">
-              cvkit
-            </span>
-            <Badge tone="neutral" className="hidden sm:inline-flex">
-              Warm Paper Atelier
-            </Badge>
+    <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
+      {/* 48px 独立营销顶栏（零阴影、零工作台控件泄漏） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-12 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1180px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BrandMark size={18} />
+            <span className="font-semibold text-[14.5px] tracking-tight text-[var(--ink-primary)]">cvkit</span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <a
               href="/gallery"
-              className="hidden sm:inline-flex items-center gap-1 px-3 h-8 rounded-[var(--radius-md)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 h-7 rounded-[var(--radius-md)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
             >
               <span>简历广场</span>
               <Icon name="external-link" size={12} />
             </a>
             <IconButton
               icon={dark ? 'sun' : 'moon'}
-              label={dark ? '切换至浅色暖纸模式' : '切换至深色曜石模式'}
+              label={dark ? '切换至浅色画布' : '切换至深色画布'}
               size="sm"
               onClick={toggleDark}
             />
@@ -75,77 +103,242 @@ export default function Landing({
               登录
             </Button>
             <Button variant="primary" size="sm" iconRight="arrow-right" onClick={onEnter}>
-              开始制作
+              打开工作台
             </Button>
           </div>
         </div>
       </header>
 
       <main className="flex-1">
-        {/* Hero — 自托管 Noto Serif SC (400/700) 人文展示排版 */}
-        <section className="max-w-4xl mx-auto text-center pt-14 sm:pt-20 pb-12 sm:pb-16 px-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 py-1 text-xs font-medium text-[var(--ink-secondary)] shadow-[var(--shadow-sm)] mb-6">
-            <Icon name="sparkles" size={13} className="text-[var(--accent-fg)]" />
-            <span>免登录即写 · {TOTAL_TEMPLATES} 套中文皮肤 · 免费导出 PDF</span>
+        {/* Hero — 清晰两行结构 + 独立无碰撞 Figma 蓝框选中态 */}
+        <section className="max-w-[820px] mx-auto text-center pt-12 sm:pt-16 pb-10 px-5">
+          <div className="mb-6 flex justify-center">
+            <Badge tone="component" size="md">
+              <Icon name="diamond" size={11.5} />
+              <span>Markdown 驱动 · {TOTAL_TEMPLATES} 套中文排版皮肤 · 原生支持 AI MCP</span>
+            </Badge>
           </div>
 
-          <h1 className="font-atelier-serif font-bold text-[2rem] sm:text-[3rem] leading-[1.2] tracking-tight text-[var(--ink-primary)] mb-5">
-            一份经历母库，
-            <br />
-            雕琢每一份目标简历
+          <h1 className="text-[32px] sm:text-[48px] font-bold tracking-[-0.035em] leading-[1.2] text-[var(--ink-primary)]">
+            <span className="block">像在 Figma 里一样，打磨</span>
+            <span className="block mt-5">
+              <span className="relative inline-flex items-center border-[1.5px] border-[var(--brand-ring)] px-3.5 pt-1 pb-1.5 leading-[1.1] text-[var(--accent-fg)]">
+                <span aria-hidden="true" className="absolute -top-[3.5px] -left-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
+                <span aria-hidden="true" className="absolute -top-[3.5px] -right-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
+                <span aria-hidden="true" className="absolute -bottom-[3.5px] -left-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
+                <span aria-hidden="true" className="absolute -bottom-[3.5px] -right-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
+                <span className="absolute -top-[21px] -left-[1.5px] font-studio-mono text-[10.5px] font-medium px-2 py-[2px] rounded-t-[4px] bg-[var(--action-primary-bg)] text-white leading-tight whitespace-nowrap">
+                  Frame · A4 像素级排版
+                </span>
+                每一份精准简历
+              </span>
+            </span>
           </h1>
 
-          <p className="text-[15px] sm:text-base text-[var(--ink-secondary)] max-w-2xl mx-auto leading-[1.75] mb-8">
-            打开浏览器直接开写，无需注册登录。把过往实习、项目与获奖沉淀进「大简历母库」，同一段经历维护多套岗位写法；按需套用专业中文皮肤、一键控页并高清导出。
+          <p className="mt-6 text-[14.5px] sm:text-[15.5px] text-[var(--ink-secondary)] max-w-[590px] mx-auto leading-[1.7]">
+            高信息密度而不杂乱。一份简历母库按岗位自由拼装，右侧实时微调字号、行距与主题色，一键控页并免费导出高清矢量 PDF。免登录直接开写。
           </p>
 
-          <div className="flex items-center justify-center gap-3 flex-wrap">
+          <div className="mt-7 flex items-center justify-center gap-2.5 flex-wrap">
             <Button variant="primary" size="lg" iconRight="arrow-right" onClick={onEnter}>
               免登录免费开始
             </Button>
-            <a
-              href="/gallery"
-              className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-            >
-              <span>浏览精选范例</span>
-              <Icon name="external-link" size={15} className="text-[var(--ink-secondary)]" />
-            </a>
-          </div>
-
-          <div className="mt-7 flex items-center justify-center gap-x-5 gap-y-2 flex-wrap text-xs text-[var(--ink-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="shield" size={13} />
-              本地草稿私有留存
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="cloud" size={13} />
-              登录 Zalize 账号一键同步云端
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="wand" size={13} />
-              支持 AI 按 JD 定制与 MCP 直连
-            </span>
+            <Button variant="secondary" size="lg" onClick={onEnter}>
+              浏览 {TOTAL_TEMPLATES} 套模板
+            </Button>
           </div>
         </section>
 
-        {/* 12 套静态 WebP 精选模板展墙（零 /api/thumb 延迟与裂图） */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+        {/* 交互式 Figma 点阵画布展示窗（真交互：左侧开关裁剪、右侧实时改色、中间 210:297 A4 预演） */}
+        <section className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-14">
+          <div className="rounded-[12px] border border-[var(--border-default)] canvas-stage p-4 sm:p-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* 左：紧凑母库组件开关 */}
+              <div className="lg:col-span-3 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold">母库组件勾选</span>
+                  <Badge tone="component">
+                    <Icon name="diamond" size={10} />
+                    实时裁剪
+                  </Badge>
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
+                    <span className="font-medium truncate">星辰数据 · 架构经历</span>
+                    <Switch
+                      checked={mods.exp1}
+                      onCheckedChange={v => setMods(m => ({ ...m, exp1: v }))}
+                      label="切换星辰数据经历"
+                    />
+                  </div>
+                  <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
+                    <span className="font-medium truncate">云帆互动 · 协作画布</span>
+                    <Switch
+                      checked={mods.exp2}
+                      onCheckedChange={v => setMods(m => ({ ...m, exp2: v }))}
+                      label="切换云帆互动经历"
+                    />
+                  </div>
+                  <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
+                    <span className="font-medium truncate">代表开源项目块</span>
+                    <Switch
+                      checked={mods.proj}
+                      onCheckedChange={v => setMods(m => ({ ...m, proj: v }))}
+                      label="切换代表项目"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11.5px]">
+                  <span className="text-[var(--ink-muted)]">目标 JD 匹配度</span>
+                  <span className="font-studio-mono font-semibold text-[var(--status-success-fg)]">
+                    {matchScore}%
+                  </span>
+                </div>
+              </div>
+
+              {/* 中：真实 210:297 A4 零阴影画板 */}
+              <div className="lg:col-span-6 flex flex-col items-center">
+                <div className="w-full max-w-[356px]">
+                  <div className="flex items-center justify-between mb-1.5 text-[11px]">
+                    <span className="font-medium text-[var(--accent-fg)]">Frame 1 · 资深架构师（一页版）</span>
+                    <span className="font-studio-mono text-[var(--ink-muted)]">210 × 297 mm</span>
+                  </div>
+                  <div className="aspect-[210/297] w-full bg-white text-[#18181B] border-[1.5px] border-[var(--brand-ring)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.55]">
+                    <div className="pb-2.5 mb-3 border-b border-[#E5E6EB]">
+                      <div className="text-[17px] font-bold tracking-tight text-[#111114]">林知远</div>
+                      <div className="text-[9.5px] text-[#52525B] mt-0.5">
+                        高级前端架构师 · 上海 · zhiyuan.lin@example.com · github.com/linzy
+                      </div>
+                    </div>
+
+                    {(mods.exp1 || mods.exp2) && (
+                      <div className="mb-3">
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                          <span className="font-bold text-[10.5px] text-[#111114]">工作经历</span>
+                        </div>
+                        {mods.exp1 && (
+                          <div className="mb-2">
+                            <div className="flex justify-between font-semibold text-[#18181B]">
+                              <span>星辰数据科技 · 资深前端架构师</span>
+                              <span className="font-studio-mono font-normal text-[#71717A] text-[9px]">2022–至今</span>
+                            </div>
+                            <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                              <li>基于 Base UI + Tailwind v4 构建高密度设计系统，画布稳定 60fps。</li>
+                              <li>优化构建拆包与边缘缓存，首屏 LCP 缩短 62%，主包压降至 78 kB。</li>
+                              <li>设计矢量 PDF 导出管线与 114 套模板像素回归门禁，缺陷率降 74%。</li>
+                            </ul>
+                          </div>
+                        )}
+                        {mods.exp2 && (
+                          <div>
+                            <div className="flex justify-between font-semibold text-[#18181B]">
+                              <span>云帆互动 · 高级前端工程师</span>
+                              <span className="font-studio-mono font-normal text-[#71717A] text-[9px]">2019–2022</span>
+                            </div>
+                            <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                              <li>负责实时协作画布与编辑器内核开发，支持千级节点平滑缩放。</li>
+                              <li>落地 TypeScript 严格模式与 OpenAPI 契约，联调返工成本降 55%。</li>
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {mods.proj && (
+                      <div className="mb-3">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                          <span className="font-bold text-[10.5px] text-[#111114]">代表项目</span>
+                        </div>
+                        <div className="flex justify-between font-semibold text-[#18181B]">
+                          <span>cvkit · Markdown 精准简历引擎</span>
+                          <span className="font-studio-mono font-normal text-[#71717A] text-[9px]">2.1k Stars</span>
+                        </div>
+                        <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                          <li>自研 A4 坐标系智能一页收敛与 114 套皮肤热切，原生支持 MCP 协议。</li>
+                        </ul>
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                        <span className="font-bold text-[10.5px] text-[#111114]">技术栈与教育</span>
+                      </div>
+                      <div className="text-[#3F3F46]">
+                        TypeScript · React 19 · Base UI · Tailwind v4 · Cloudflare Workers · Drizzle
+                      </div>
+                      <div className="flex justify-between mt-1 text-[#18181B]">
+                        <span className="font-semibold">华东理工大学 · 计算机科学与技术 本科</span>
+                        <span className="font-studio-mono text-[#71717A] text-[9px]">2015–2019</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 右：紧凑实时主题色与进入工作台 */}
+              <div className="lg:col-span-3 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-3.5 space-y-3">
+                <div className="text-xs font-semibold">实时排版属性</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+                    <div className="text-[10px] text-[var(--ink-muted)]">正文字号</div>
+                    <div className="font-studio-mono text-xs font-semibold mt-0.5">14 px</div>
+                  </div>
+                  <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+                    <div className="text-[10px] text-[var(--ink-muted)]">行距倍数</div>
+                    <div className="font-studio-mono text-xs font-semibold mt-0.5">1.55 ×</div>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--ink-muted)] mb-1.5">点选切换主题色（实时生效）</div>
+                  <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
+                </div>
+                <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11.5px] font-medium">
+                  ✓ {fillPct}% 满页均衡 · 矢量文字可读
+                </div>
+                <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={onEnter}>
+                  进入完整工作台
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 四大核心能力：柔和填充色块 + 语义色图标（零投影） */}
+        <section className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-14">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {CAPABILITIES.map(cap => (
+              <div key={cap.title} className="p-4 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)]">
+                <div className={`w-8 h-8 rounded-[var(--radius-lg)] flex items-center justify-center mb-3 ${cap.tone}`}>
+                  <Icon name={cap.icon} size={16} />
+                </div>
+                <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">{cap.title}</h2>
+                <p className="mt-1.5 text-xs text-[var(--ink-secondary)] leading-relaxed">{cap.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 8 套精选皮肤：Figma Community 4 列柔和色块舞台（零投影） */}
+        <section className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-16">
           <div className="flex items-end justify-between gap-4 mb-5">
             <div>
-              <h2 className="font-atelier-serif font-bold text-xl sm:text-2xl text-[var(--ink-primary)]">
-                精选中文排版皮肤
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+                精选排版模板
               </h2>
-              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1">
-                点击任意版式即刻进入沉浸式双栏工作台，所见即所得
+              <p className="text-xs text-[var(--ink-secondary)] mt-1">
+                柔和色块舞台直览，点击任意版式即刻进入 Figma 风格多栏工作台
               </p>
             </div>
-            <Button variant="ghost" size="sm" iconRight="arrow-right" onClick={onEnter}>
+            <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter}>
               全部 {TOTAL_TEMPLATES} 套
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
-            {FEATURED_IDS.map(id => {
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-7">
+            {FEATURED_IDS.map((id, idx) => {
               const t = CATALOG_MAP[id]
               const tags = cleanCardTags(t.tags ?? [], 2)
               return (
@@ -153,49 +346,42 @@ export default function Landing({
                   key={id}
                   type="button"
                   onClick={() => onPickTemplate(id)}
-                  className="group text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden shadow-[var(--shadow-sm)] hover:-translate-y-1 hover:shadow-[var(--shadow-md)] hover:border-[var(--border-strong)] transition-all duration-200 cursor-pointer"
+                  className="group text-left cursor-pointer"
                 >
-                  <div className="aspect-[3/4] w-full overflow-hidden bg-[var(--surface-subtle)]">
-                    <img
-                      src={coverHref(id, t.slug)}
-                      alt={t.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                    />
-                  </div>
-                  <div className="px-2.5 py-2 border-t border-[var(--border-default)]">
-                    <div className="text-xs font-medium text-[var(--ink-primary)] truncate">{t.name}</div>
-                    <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                      {tags.join(' · ') || '通用版式'}
+                  <div
+                    className="rounded-[10px] p-3.5 pb-2.5 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
+                    style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
+                  >
+                    <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
+                      <img
+                        src={coverHref(id, t.slug)}
+                        alt={t.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover object-top"
+                      />
                     </div>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">{t.name}</div>
+                      <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
+                        {tags.join(' · ') || '通用版式'}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[11.5px] font-medium px-2 py-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent-fg)] transition-colors">
+                      套用
+                    </span>
                   </div>
                 </button>
               )
             })}
           </div>
         </section>
-
-        {/* 三大核心工艺原则 */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-            {PILLARS.map(p => (
-              <Card key={p.index} padding="lg" className="space-y-3">
-                <div className="font-atelier-serif text-sm font-bold text-[var(--accent-fg)] tracking-wider">
-                  {p.index}
-                </div>
-                <h3 className="text-[15px] font-semibold text-[var(--ink-primary)] leading-snug">
-                  {p.title}
-                </h3>
-                <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">{p.desc}</p>
-              </Card>
-            ))}
-          </div>
-        </section>
       </main>
 
-      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)]/60 py-7 px-4 text-xs text-[var(--ink-muted)]">
-        <div className="max-w-6xl mx-auto space-y-3">
+      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-6 px-4 text-xs text-[var(--ink-muted)]">
+        <div className="max-w-[1140px] mx-auto space-y-3">
           <nav aria-label="按职业找简历" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
             <a href="/jianli" className="hover:text-[var(--ink-primary)] hover:underline">
               按职业找简历
@@ -212,7 +398,7 @@ export default function Landing({
               前端简历范文
             </a>
           </nav>
-          <div className="text-center text-[var(--ink-muted)]">cvkit · codecv.zalize.com</div>
+          <div className="text-center font-studio-mono text-[11px]">cvkit · codecv.zalize.com</div>
         </div>
       </footer>
     </div>
