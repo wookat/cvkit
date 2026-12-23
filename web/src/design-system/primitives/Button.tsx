@@ -1,4 +1,4 @@
-// Button & IconButton 原语：默认 type="button"、loading aria-busy、Warm Paper Atelier 语义变体
+// Button & IconButton 原语：Figma Studio UI3 高密度扁平控件（28/32/38px、填充态、零阴影）
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
@@ -18,19 +18,19 @@ const VARIANT_CLS: Record<ButtonVariant, string> = {
   primary:
     'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent hover:bg-[var(--action-primary-hover)]',
   secondary:
-    'bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]',
+    'bg-[var(--surface-subtle)] text-[var(--ink-primary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]',
   ghost:
     'bg-transparent text-[var(--ink-secondary)] border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
   danger:
-    'bg-[var(--status-danger-solid)] text-[#FFFDF9] border-transparent hover:bg-[var(--status-danger-solid-hover)]',
+    'bg-[var(--status-danger-solid)] text-[#FFFFFF] border-transparent hover:bg-[var(--status-danger-solid-hover)]',
   accent:
-    'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-transparent hover:border-[var(--accent-fg)]',
+    'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-transparent hover:bg-[var(--accent-soft)] hover:border-[var(--brand-ring)]',
 }
 
 const SIZE_CLS: Record<ButtonSize, string> = {
-  sm: 'h-8 px-2.5 text-xs gap-1.5 rounded-[var(--radius-md)]',
-  md: 'h-9 px-3.5 text-[13px] gap-1.5 rounded-[var(--radius-md)]',
-  lg: 'h-11 px-5 text-sm gap-2 rounded-[var(--radius-lg)]',
+  sm: 'h-7 px-2.5 text-xs gap-1.5 rounded-[var(--radius-md)]',
+  md: 'h-8 px-3 text-[13px] gap-1.5 rounded-[var(--radius-md)]',
+  lg: 'h-[38px] px-4 text-[13.5px] gap-2 rounded-[var(--radius-lg)]',
 }
 
 export function Button({
@@ -52,13 +52,13 @@ export function Button({
       type={type}
       disabled={isDisabled}
       aria-busy={loading ? 'true' : undefined}
-      className={`${displayCls} items-center justify-center font-medium border whitespace-nowrap select-none cursor-pointer transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${className}`}
+      className={`${displayCls} items-center justify-center font-medium border whitespace-nowrap select-none cursor-pointer transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${SIZE_CLS[size]} ${className}`}
       {...rest}
     >
       {loading ? (
         <svg
-          width={size === 'sm' ? 13 : 15}
-          height={size === 'sm' ? 13 : 15}
+          width={size === 'sm' ? 13 : 14}
+          height={size === 'sm' ? 13 : 14}
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
@@ -68,11 +68,11 @@ export function Button({
           <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       ) : icon ? (
-        <Icon name={icon} size={size === 'sm' ? 14 : size === 'lg' ? 17 : 15} />
+        <Icon name={icon} size={size === 'sm' ? 13.5 : size === 'lg' ? 16 : 14.5} />
       ) : null}
       {children}
       {!loading && iconRight ? (
-        <Icon name={iconRight} size={size === 'sm' ? 14 : size === 'lg' ? 17 : 15} />
+        <Icon name={iconRight} size={size === 'sm' ? 13.5 : size === 'lg' ? 16 : 14.5} />
       ) : null}
     </button>
   )
@@ -87,9 +87,9 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
 }
 
 const ICON_BTN_SIZE: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'h-8 w-8 sm:h-8 sm:w-8 min-h-[32px] min-w-[32px] rounded-[var(--radius-md)]',
-  md: 'h-9 w-9 min-h-[36px] min-w-[36px] rounded-[var(--radius-md)]',
-  lg: 'h-11 w-11 min-h-[44px] min-w-[44px] rounded-[var(--radius-md)]',
+  sm: 'h-7 w-7 min-h-[28px] min-w-[28px] rounded-[var(--radius-md)]',
+  md: 'h-8 w-8 min-h-[32px] min-w-[32px] rounded-[var(--radius-md)]',
+  lg: 'h-10 w-10 min-h-[40px] min-w-[40px] rounded-[var(--radius-lg)]',
 }
 
 export function IconButton({
@@ -108,10 +108,10 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={`${displayCls} items-center justify-center border shrink-0 cursor-pointer transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${ICON_BTN_SIZE[size]} ${className}`}
+      className={`${displayCls} items-center justify-center border shrink-0 cursor-pointer transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${ICON_BTN_SIZE[size]} ${className}`}
       {...rest}
     >
-      <Icon name={icon} size={iconSize ?? (size === 'sm' ? 15 : size === 'lg' ? 19 : 16)} />
+      <Icon name={icon} size={iconSize ?? (size === 'sm' ? 14 : size === 'lg' ? 18 : 15)} />
     </button>
   )
 }

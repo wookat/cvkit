@@ -1,8 +1,7 @@
-// Dialog 居中弹窗原语：深暖幕布、aria-labelledby、Escape、键盘焦点陷阱与关闭回焦
-import { useId, useRef, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+// Dialog 居中弹窗原语：基于 @base-ui/react/dialog 无头底座（原生焦点陷阱、Escape、无障碍标题与零阴影扁平表面）
+import { Dialog as BaseDialog } from '@base-ui/react/dialog'
+import type { ReactNode } from 'react'
 import { IconButton } from './Button'
-import { useDialogFocus } from './focusTrap'
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full'
 
@@ -39,64 +38,59 @@ export function Dialog({
   bodyClassName = 'p-5',
   children,
 }: DialogProps) {
-  const titleId = useId()
-  const descId = useId()
-  const panelRef = useRef<HTMLDivElement>(null)
-
-  useDialogFocus(open, panelRef, onClose)
-
-  if (!open) return null
-
-  const node = (
-    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-3 sm:p-4">
-      {/* 深暖遮罩背景 */}
-      <div
-        aria-hidden="true"
-        style={{ animation: 'atelierFadeIn var(--dur-fast) ease' }}
-        className="fixed inset-0 bg-[var(--surface-scrim)] backdrop-blur-[4px]"
-        onClick={onClose}
-      />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descId : undefined}
-        tabIndex={-1}
-        style={{ backgroundColor: 'var(--surface-card)', animation: 'atelierPopIn var(--dur-base) var(--ease-out)' }}
-        className={`relative z-10 flex flex-col max-h-[92vh] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[var(--shadow-lg)] ${SIZE_CLS[size]}`}
-      >
-        {hideHeader ? (
-          <h2 id={titleId} className="sr-only">
-            {title}
-          </h2>
-        ) : (
-          <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border-default)] shrink-0">
-            <div className="min-w-0">
-              <h2 id={titleId} className="text-base font-semibold text-[var(--ink-primary)] leading-snug">
-                {title}
-              </h2>
-              {description && (
-                <p id={descId} className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-                  {description}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {headerExtra}
-              <IconButton icon="x" label="关闭弹窗" size="sm" onClick={onClose} />
-            </div>
-          </div>
-        )}
-        <div className={`flex-1 min-h-0 overflow-auto ${bodyClassName}`}>{children}</div>
-        {footer && (
-          <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-default)] bg-[var(--surface-card)] shrink-0">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
+  return (
+    <BaseDialog.Root
+      open={open}
+      modal
+      onOpenChange={next => {
+        if (!next) onClose()
+      }}
+    >
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop
+          style={{ animation: 'studioFadeIn var(--dur-fast) ease' }}
+          className="fixed inset-0 z-[var(--z-modal)] bg-[var(--surface-scrim)]"
+        />
+        <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-3 sm:p-4 pointer-events-none">
+          <BaseDialog.Popup
+            aria-modal="true"
+            style={{
+              backgroundColor: 'var(--surface-card)',
+              animation: 'studioPopIn var(--dur-base) var(--ease-out)',
+            }}
+            className={`pointer-events-auto relative flex flex-col max-h-[92vh] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] ${SIZE_CLS[size]}`}
+          >
+            {hideHeader ? (
+              <BaseDialog.Title className="sr-only">{title}</BaseDialog.Title>
+            ) : (
+              <div className="flex items-start justify-between gap-3 px-4 py-3.5 border-b border-[var(--border-default)] shrink-0">
+                <div className="min-w-0">
+                  <BaseDialog.Title className="text-[14px] font-semibold text-[var(--ink-primary)] leading-snug">
+                    {title}
+                  </BaseDialog.Title>
+                  {description && (
+                    <BaseDialog.Description className="text-xs text-[var(--ink-secondary)] mt-0.5 leading-relaxed">
+                      {description}
+                    </BaseDialog.Description>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {headerExtra}
+                  <BaseDialog.Close
+                    render={<IconButton icon="x" label="关闭弹窗" size="sm" />}
+                  />
+                </div>
+              </div>
+            )}
+            <div className={`flex-1 min-h-0 overflow-auto ${bodyClassName}`}>{children}</div>
+            {footer && (
+              <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-[var(--border-default)] bg-[var(--surface-card)] shrink-0">
+                {footer}
+              </div>
+            )}
+          </BaseDialog.Popup>
+        </div>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
   )
-
-  return typeof document !== 'undefined' ? createPortal(node, document.body) : node
 }

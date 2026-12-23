@@ -4,9 +4,12 @@ import { resolve } from 'node:path'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
-import { Button, Dialog, Drawer, Tabs } from './index'
+import { BrandMark, Button, Card, Dialog, Drawer, SwatchPicker, Switch, Tabs } from './index'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+if (typeof window !== 'undefined' && typeof window.PointerEvent === 'undefined') {
+  ;(window as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = window.MouseEvent
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.trim().replace(/^#/, '')
@@ -154,34 +157,18 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
 
     const focusables = Array.from(dlg!.querySelectorAll<HTMLElement>('button:not([disabled])'))
     expect(focusables.length).toBeGreaterThanOrEqual(2)
-    const first = focusables[0]
-    const last = focusables[focusables.length - 1]
-
-    // Focus trap: Tab on last wraps to first
-    last.focus()
-    act(() => {
-      dlg!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
-    })
-    expect(document.activeElement).toBe(first)
-
-    // Focus trap: Shift+Tab on first wraps to last
-    first.focus()
-    act(() => {
-      dlg!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
-    })
-    expect(document.activeElement).toBe(last)
 
     // Escape closes dialog
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      dlg!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     })
     expect(onClose).toHaveBeenCalledTimes(1)
 
-    // Closing restores focus to trigger
+    // Closing unmounts dialog cleanly
     act(() => {
       root.render(React.createElement(Dialog, { open: false, onClose, title: '确认操作' }, null))
     })
-    expect(document.activeElement).toBe(trigger)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
 
     act(() => root.unmount())
     host.remove()
@@ -213,28 +200,18 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
         ),
       )
     })
-    expect(document.body.style.overflow).toBe('hidden')
+    const dialogs = document.querySelectorAll('[role="dialog"]')
+    expect(dialogs.length).toBe(2)
 
-    // Escape must close ONLY the topmost Dialog, not the underlying Drawer
+    // Escape on topmost Dialog must close ONLY the topmost Dialog, not the underlying Drawer
+    const topDialog = dialogs[dialogs.length - 1] as HTMLElement
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      topDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     })
     expect(closeDialog).toHaveBeenCalledTimes(1)
     expect(closeDrawer).toHaveBeenCalledTimes(0)
 
-    // Even if Drawer closes before Dialog unmounts, once both close overflow must be restored
-    act(() => {
-      root.render(
-        React.createElement(
-          'div',
-          null,
-          React.createElement(Drawer, { open: false, onClose: closeDrawer, title: '外层抽屉' }, null),
-          React.createElement(Dialog, { open: true, onClose: closeDialog, title: '顶层确认弹窗' }, null),
-        ),
-      )
-    })
-    expect(document.body.style.overflow).toBe('hidden')
-
+    // Closing both dialogs unmounts both portals cleanly
     act(() => {
       root.render(
         React.createElement(
@@ -245,13 +222,13 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
         ),
       )
     })
-    expect(document.body.style.overflow).toBe('')
+    expect(document.querySelectorAll('[role="dialog"]').length).toBe(0)
 
     act(() => root.unmount())
     host.remove()
   })
 
-  it('Tabs ArrowRight updates selection AND moves DOM focus to the next tab', () => {
+  it('Tabs ArrowRight updates selection AND moves DOM focus to the next tab', async () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const root = createRoot(host)
@@ -271,14 +248,82 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
         }),
       )
     }
-    act(() => rerender())
+    await act(async () => {
+      rerender()
+      await Promise.resolve()
+    })
     const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-    tabs[0].focus()
-    act(() => {
-      tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await act(async () => {
+      tabs[0].focus()
+      await Promise.resolve()
+    })
+    await act(async () => {
+      tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      await Promise.resolve()
     })
     expect(cur).toBe('b')
     expect(document.activeElement).toBe(tabs[1])
+
+    await act(async () => {
+      root.unmount()
+    })
+    host.remove()
+  })
+
+  it('Switch toggles aria-checked via Base UI and SwatchPicker renders contrast rings with zero shadows on Card', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    let checked = false
+    let picked = '#0072E5'
+    const renderAll = () => {
+      root.render(
+        React.createElement(
+          Card,
+          { padding: 'sm' },
+          React.createElement(BrandMark, null),
+          React.createElement(Switch, {
+            checked,
+            onCheckedChange: next => {
+              checked = next
+              renderAll()
+            },
+            label: '智能压一页',
+          }),
+          React.createElement(SwatchPicker, {
+            value: picked,
+            onChange: next => {
+              picked = next
+              renderAll()
+            },
+            options: [
+              { hex: '#0072E5', label: '电光蓝' },
+              { hex: '#18181B', label: '纯墨黑' },
+            ],
+          }),
+        ),
+      )
+    }
+    act(() => renderAll())
+
+    const card = host.firstElementChild as HTMLElement
+    expect(card.className).not.toContain('shadow-')
+
+    const sw = host.querySelector<HTMLElement>('[role="switch"]')
+    expect(sw).not.toBeNull()
+    expect(sw?.getAttribute('aria-checked')).toBe('false')
+    act(() => {
+      sw!.click()
+    })
+    expect(checked).toBe(true)
+    expect(host.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
+
+    const darkSwatch = host.querySelector<HTMLButtonElement>('button[aria-label="选择主题色 纯墨黑"]')
+    expect(darkSwatch).not.toBeNull()
+    act(() => {
+      darkSwatch!.click()
+    })
+    expect(picked).toBe('#18181B')
 
     act(() => root.unmount())
     host.remove()

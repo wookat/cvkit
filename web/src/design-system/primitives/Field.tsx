@@ -1,4 +1,4 @@
-// 表单输入原语：Input / Textarea / Select（显式 label + hint + 就近 error 校验）
+// 表单输入原语：Figma UI3 填充色块控件（浅灰填底、无黑框、浅/深双色电光蓝精准聚焦边）
 import {
   useId,
   type InputHTMLAttributes,
@@ -14,7 +14,7 @@ interface FieldChromeProps {
 }
 
 const CONTROL_BASE =
-  'w-full rounded-[var(--radius-md)] border bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-[13px] px-3 py-2 transition-colors duration-150 focus:outline-none focus:border-[var(--accent-fg)] focus:ring-2 focus:ring-[var(--accent-soft)] disabled:opacity-50 disabled:cursor-not-allowed'
+  'w-full rounded-[var(--radius-md)] border-[1.5px] bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-[12.5px] px-2.5 py-1.5 transition-colors duration-100 hover:bg-[var(--surface-hover)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldChromeProps {}
 
@@ -33,7 +33,7 @@ export function Input({
   return (
     <div className={`flex flex-col gap-1 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-xs font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -41,15 +41,15 @@ export function Input({
         id={fieldId}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={descId}
-        className={`${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-strong)]'} ${className}`}
+        className={`h-8 ${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
         {...rest}
       />
       {error ? (
-        <span id={`${fieldId}-err`} className="text-xs text-[var(--status-danger-fg)]" role="alert">
+        <span id={`${fieldId}-err`} className="text-[11px] text-[var(--status-danger-fg)]" role="alert">
           {error}
         </span>
       ) : hint ? (
-        <span id={`${fieldId}-hint`} className="text-xs text-[var(--ink-muted)]">
+        <span id={`${fieldId}-hint`} className="text-[11px] text-[var(--ink-muted)]">
           {hint}
         </span>
       ) : null}
@@ -74,7 +74,7 @@ export function Textarea({
   return (
     <div className={`flex flex-col gap-1 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-xs font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -82,15 +82,15 @@ export function Textarea({
         id={fieldId}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={descId}
-        className={`${CONTROL_BASE} leading-relaxed ${error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-strong)]'} ${className}`}
+        className={`${CONTROL_BASE} leading-relaxed py-2 ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
         {...rest}
       />
       {error ? (
-        <span id={`${fieldId}-err`} className="text-xs text-[var(--status-danger-fg)]" role="alert">
+        <span id={`${fieldId}-err`} className="text-[11px] text-[var(--status-danger-fg)]" role="alert">
           {error}
         </span>
       ) : hint ? (
-        <span id={`${fieldId}-hint`} className="text-xs text-[var(--ink-muted)]">
+        <span id={`${fieldId}-hint`} className="text-[11px] text-[var(--ink-muted)]">
           {hint}
         </span>
       ) : null}
@@ -116,7 +116,7 @@ export function Select({
   return (
     <div className={`flex flex-col gap-1 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-xs font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
           {label}
         </label>
       )}
@@ -124,17 +124,17 @@ export function Select({
         id={fieldId}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={descId}
-        className={`${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-strong)]'} ${className}`}
+        className={`h-8 ${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
         {...rest}
       >
         {children}
       </select>
       {error ? (
-        <span id={`${fieldId}-err`} className="text-xs text-[var(--status-danger-fg)]" role="alert">
+        <span id={`${fieldId}-err`} className="text-[11px] text-[var(--status-danger-fg)]" role="alert">
           {error}
         </span>
       ) : hint ? (
-        <span id={`${fieldId}-hint`} className="text-xs text-[var(--ink-muted)]">
+        <span id={`${fieldId}-hint`} className="text-[11px] text-[var(--ink-muted)]">
           {hint}
         </span>
       ) : null}

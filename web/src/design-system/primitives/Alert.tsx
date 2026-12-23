@@ -1,4 +1,4 @@
-// Alert 语义提示横幅原语
+// Alert 扁平语义提示横幅原语
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
@@ -38,7 +38,7 @@ export function Alert({ tone = 'info', title, children, action, className = '' }
       role={tone === 'danger' ? 'alert' : 'status'}
       className={`flex items-start gap-2.5 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-xs leading-relaxed ${cfg.box} ${className}`}
     >
-      <Icon name={cfg.icon} size={15} className="mt-0.5" />
+      <Icon name={cfg.icon} size={14.5} className="mt-0.5" />
       <div className="flex-1 min-w-0">
         {title && <div className="font-semibold mb-0.5">{title}</div>}
         <div>{children}</div>

@@ -1,4 +1,4 @@
-// Skeleton 脉动骨架占位原语
+// Skeleton 扁平骨架占位原语
 export interface SkeletonProps {
   className?: string
   lines?: number

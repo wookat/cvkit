@@ -1,4 +1,4 @@
-// EmptyState 空状态引导原语
+// EmptyState 扁平空状态引导原语
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
@@ -13,10 +13,10 @@ export interface EmptyStateProps {
 export function EmptyState({ icon = 'file-text', title, description, action, className = '' }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center text-center rounded-[var(--radius-xl)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-card)] px-6 py-12 ${className}`}
+      className={`flex flex-col items-center justify-center text-center rounded-[var(--radius-xl)] bg-[var(--surface-subtle)] px-6 py-12 ${className}`}
     >
-      <div className="w-11 h-11 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)] flex items-center justify-center mb-3">
-        <Icon name={icon} size={20} />
+      <div className="w-10 h-10 rounded-[var(--radius-lg)] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] flex items-center justify-center mb-3">
+        <Icon name={icon} size={18} />
       </div>
       <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{title}</h3>
       {description && (

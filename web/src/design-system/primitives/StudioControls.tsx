@@ -1,0 +1,114 @@
+// Figma Studio UI3 专用高频控件原语：Switch / Slider（Base UI）/ SwatchPicker / BrandMark
+import { Slider as BaseSlider } from '@base-ui/react/slider'
+import { Switch as BaseSwitch } from '@base-ui/react/switch'
+
+export interface SwitchProps {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  label: string
+  disabled?: boolean
+  className?: string
+}
+
+export function Switch({ checked, onCheckedChange, label, disabled = false, className = '' }: SwitchProps) {
+  return (
+    <BaseSwitch.Root
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      disabled={disabled}
+      aria-label={label}
+      className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border-0 p-0.5 cursor-pointer transition-colors duration-100 bg-[var(--surface-hover)] data-[checked]:bg-[var(--action-primary-bg)] disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+    >
+      <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-white transition-transform duration-100 translate-x-0 data-[checked]:translate-x-3.5" />
+    </BaseSwitch.Root>
+  )
+}
+
+export interface SliderProps {
+  value: number
+  min: number
+  max: number
+  step?: number
+  label: string
+  onChange: (value: number) => void
+  className?: string
+}
+
+export function Slider({ value, min, max, step = 1, label, onChange, className = '' }: SliderProps) {
+  return (
+    <BaseSlider.Root
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      aria-label={label}
+      onValueChange={next => {
+        const num = Array.isArray(next) ? next[0] : next
+        if (typeof num === 'number') onChange(num)
+      }}
+      className={`relative flex items-center select-none touch-none py-1.5 ${className}`}
+    >
+      <BaseSlider.Control className="flex w-full items-center cursor-pointer">
+        <BaseSlider.Track className="relative h-1 w-full rounded-full bg-[var(--surface-hover)]">
+          <BaseSlider.Indicator className="h-full rounded-full bg-[var(--action-primary-bg)]" />
+          <BaseSlider.Thumb className="h-3 w-3 rounded-full bg-[var(--action-primary-bg)] border-2 border-[var(--surface-card)] cursor-pointer" />
+        </BaseSlider.Track>
+      </BaseSlider.Control>
+    </BaseSlider.Root>
+  )
+}
+
+export interface SwatchOption {
+  hex: string
+  label: string
+}
+
+export interface SwatchPickerProps {
+  value: string
+  options: ReadonlyArray<SwatchOption>
+  onChange: (hex: string) => void
+  className?: string
+}
+
+export function SwatchPicker({ value, options, onChange, className = '' }: SwatchPickerProps) {
+  const cur = value.toLowerCase()
+  return (
+    <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+      {options.map(opt => {
+        const active = cur === opt.hex.toLowerCase()
+        return (
+          <button
+            key={opt.hex}
+            type="button"
+            aria-label={`选择主题色 ${opt.label}`}
+            aria-pressed={active}
+            title={opt.label}
+            onClick={() => onChange(opt.hex)}
+            className={`w-5 h-5 rounded-[5px] cursor-pointer transition-transform ${
+              active ? 'outline-2 outline-[var(--brand-ring)] outline-offset-2' : 'hover:scale-105'
+            }`}
+            style={{
+              backgroundColor: opt.hex,
+              border: '1.5px solid var(--swatch-ring)',
+            }}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+export function BrandMark({ size = 18 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid grid-cols-2 gap-[2px] shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <span className="rounded-[2.5px] bg-[#F24822]" />
+      <span className="rounded-[2.5px] bg-[#9747FF]" />
+      <span className="rounded-[2.5px] bg-[#0D99FF]" />
+      <span className="rounded-[2.5px] bg-[#14AE5C]" />
+    </span>
+  )
+}
