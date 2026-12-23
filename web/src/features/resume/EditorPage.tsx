@@ -36,6 +36,23 @@ const CATALOG_ENTRIES = Object.entries(CATALOG_MAP)
 const waitFrames = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true,
+  )
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
+    setIsDesktop(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return isDesktop
+}
+
 export default function EditorPage({
   templateId: initTpl,
   exampleId,
@@ -57,6 +74,7 @@ export default function EditorPage({
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark } = useTheme()
+  const isDesktop = useIsDesktop()
 
   const [tplId, setTplId] = useState(initTpl || '22')
   const meta = templateMeta(tplId)
@@ -94,6 +112,7 @@ export default function EditorPage({
   const extrasRef = useRef<Record<string, string>>({})
   const [rid, setRid] = useState<string | undefined>(initRid)
   const [aiOpen, setAiOpen] = useState(false)
+  const [aiMounted, setAiMounted] = useState(false)
   const [histOpen, setHistOpen] = useState(false)
   const [hist, setHist] = useState<ResumeVersion[]>([])
   const [saveErr, setSaveErr] = useState('')
@@ -123,6 +142,10 @@ export default function EditorPage({
     isPro: Boolean(isAuthed && me?.isPro),
     previewRef: preview,
   })
+
+  useEffect(() => {
+    if (aiOpen) setAiMounted(true)
+  }, [aiOpen])
 
   useEffect(() => {
     if (initMasterId && !activeMasterId) setActiveMasterId(initMasterId)
@@ -405,8 +428,11 @@ export default function EditorPage({
     if (!targetPages || fitting) return
     setFitting(true)
     setFitHint('')
-    if (typeof window !== 'undefined' && window.innerWidth < 1024 && mobilePane !== 'preview') {
+    if (!isDesktop && mobilePane !== 'preview') {
       setMobilePane('preview')
+      await waitFrames()
+    } else if (isDesktop && paneMode === 'source') {
+      setPaneMode('split')
       await waitFrames()
     }
     const targetH = targetPages * A4_HEIGHT_PX
@@ -636,7 +662,8 @@ export default function EditorPage({
         />
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto">
-        {leftTab === 'outline' ? outlineNode : masterNode}
+        <div className={leftTab === 'outline' ? 'block' : 'hidden'}>{outlineNode}</div>
+        <div className={leftTab === 'master' ? 'h-full' : 'hidden'}>{masterNode}</div>
       </div>
     </div>
   )
@@ -788,88 +815,89 @@ export default function EditorPage({
         </div>
       )}
 
-      {/* 桌面端（>=1024px）：react-resizable-panels 真实可拖拽 Figma UI3 四栏工作台 */}
-      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
-        <Group orientation="horizontal" className="h-full w-full">
-          {libOpen && (
-            <>
-              <Panel id="studio-left" defaultSize={224} minSize={184} maxSize={340}>
-                {leftRailNode}
-              </Panel>
-              <Separator className="studio-resize-handle" />
-            </>
-          )}
+      {/* 单一活跃工作区树：桌面端（>=1024px）拖拽四栏 / 移动端（<1024px）三段切换，确保 preview/cmRef 与 MasterLibrary 不双挂载 */}
+      {isDesktop ? (
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          <Group orientation="horizontal" className="h-full w-full">
+            {libOpen && (
+              <>
+                <Panel id="studio-left" defaultSize={224} minSize={168} maxSize={340}>
+                  {leftRailNode}
+                </Panel>
+                <Separator className="studio-resize-handle" />
+              </>
+            )}
 
-          {paneMode !== 'canvas' && (
-            <>
-              <Panel id="studio-editor" defaultSize={paneMode === 'source' ? '100%' : '42%'} minSize={280}>
-                <section aria-label="简历内容编辑区" className="h-full bg-[var(--surface-card)] overflow-hidden">
-                  {editorNode}
+            {paneMode !== 'canvas' && (
+              <>
+                <Panel id="studio-editor" minSize={240}>
+                  <section aria-label="简历内容编辑区" className="h-full bg-[var(--surface-card)] overflow-hidden">
+                    {editorNode}
+                  </section>
+                </Panel>
+                {paneMode === 'split' && <Separator className="studio-resize-handle" />}
+              </>
+            )}
+
+            {paneMode !== 'source' && (
+              <Panel id="studio-preview" minSize={280}>
+                <section aria-label="简历 A4 预览区" className="h-full overflow-hidden">
+                  {previewNode}
                 </section>
               </Panel>
-              {paneMode === 'split' && <Separator className="studio-resize-handle" />}
-            </>
-          )}
+            )}
 
-          {paneMode !== 'source' && (
-            <Panel id="studio-preview" defaultSize={paneMode === 'canvas' ? '100%' : '58%'} minSize={340}>
-              <section aria-label="简历 A4 预览区" className="h-full overflow-hidden">
-                {previewNode}
-              </section>
-            </Panel>
-          )}
-
-          {inspectorOpen && (
-            <>
-              <Separator className="studio-resize-handle" />
-              <Panel id="studio-inspector" defaultSize={252} minSize={220} maxSize={320}>
-                <aside aria-label="排版属性面板" className="h-full overflow-hidden">
-                  {inspectorNode}
-                </aside>
-              </Panel>
-            </>
-          )}
-        </Group>
-      </div>
-
-      {/* 移动端与窄平板（<1024px）：单屏三段切换 [母库 | 编辑 | 预览] */}
-      <div className="flex lg:hidden flex-1 flex-col min-h-0 overflow-hidden">
-        <div className="h-10 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2 shrink-0">
-          <Tabs
-            size="sm"
-            fullWidth
-            ariaLabel="移动端编辑视图"
-            value={mobilePane}
-            onChange={setMobilePane}
-            options={[
-              { value: 'master', label: '母库', icon: 'layers' },
-              { value: 'edit', label: '编辑', icon: 'edit' },
-              { value: 'preview', label: '预览', icon: 'file-text' },
-            ]}
-          />
-          {mobilePane === 'edit' && (
-            <Button
-              variant="secondary"
+            {inspectorOpen && (
+              <>
+                <Separator className="studio-resize-handle" />
+                <Panel id="studio-inspector" defaultSize={252} minSize={216} maxSize={320}>
+                  <aside aria-label="排版属性面板" className="h-full overflow-hidden">
+                    {inspectorNode}
+                  </aside>
+                </Panel>
+              </>
+            )}
+          </Group>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
+          <div className="h-10 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2 shrink-0">
+            <Tabs
               size="sm"
-              className="shrink-0"
-              onClick={() => setMode(m => (m === 'md' ? 'rich' : 'md'))}
-            >
-              {mode === 'md' ? '内容' : '源码'}
-            </Button>
-          )}
+              fullWidth
+              ariaLabel="移动端编辑视图"
+              value={mobilePane}
+              onChange={setMobilePane}
+              options={[
+                { value: 'master', label: '母库', icon: 'layers' },
+                { value: 'edit', label: '编辑', icon: 'edit' },
+                { value: 'preview', label: '预览', icon: 'file-text' },
+              ]}
+            />
+            {mobilePane === 'edit' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setMode(m => (m === 'md' ? 'rich' : 'md'))}
+              >
+                {mode === 'md' ? '内容' : '源码'}
+              </Button>
+            )}
+          </div>
+          <div className="flex-1 min-h-0 overflow-hidden relative">
+            <div className={mobilePane === 'master' ? 'h-full overflow-y-auto bg-[var(--surface-card)]' : 'hidden'}>
+              {masterNode}
+            </div>
+            <div className={mobilePane === 'edit' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
+              {editorNode}
+            </div>
+            <div className={mobilePane === 'preview' ? 'h-full overflow-hidden' : 'hidden'}>
+              {previewNode}
+            </div>
+          </div>
         </div>
-        <div className="flex-1 min-h-0 overflow-hidden relative">
-          <div className={mobilePane === 'master' ? 'h-full overflow-y-auto bg-[var(--surface-card)]' : 'hidden'}>
-            {masterNode}
-          </div>
-          <div className={mobilePane === 'edit' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
-            {editorNode}
-          </div>
-          <div className={mobilePane === 'preview' ? 'h-full overflow-hidden' : 'hidden'}>
-            {previewNode}
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* 模板切换抽屉（扁平色块舞台） */}
       <Drawer
@@ -943,7 +971,7 @@ export default function EditorPage({
         onClose={() => setHistOpen(false)}
       />
 
-      {aiOpen && (
+      {aiMounted && (
         <Drawer
           open={aiOpen}
           onClose={() => setAiOpen(false)}

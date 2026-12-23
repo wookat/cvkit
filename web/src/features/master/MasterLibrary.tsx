@@ -365,10 +365,10 @@ export default function MasterLibrary({
 
       <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
         <div className="text-[11px] font-semibold text-[var(--ink-secondary)]">快速新增条目</div>
-        <div className="flex gap-1.5">
+        <div className="space-y-1.5">
           <Select
             aria-label="新条目类别"
-            className="h-8 py-1 text-xs"
+            controlSize="sm"
             value={newItem.section}
             onChange={e => setNewItem({ ...newItem, section: e.target.value as SectionKey })}
           >
@@ -380,9 +380,8 @@ export default function MasterLibrary({
           </Select>
           <Input
             aria-label="新条目标题"
-            wrapperClassName="flex-1 min-w-0"
-            className="h-8 py-1 text-xs"
-            placeholder="条目标题"
+            controlSize="sm"
+            placeholder="输入条目标题…"
             value={newItem.title}
             onChange={e => setNewItem({ ...newItem, title: e.target.value })}
           />

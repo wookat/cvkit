@@ -24,7 +24,16 @@ export function parseMarkdownOutline(md: string): OutlineNode[] {
     const m = raw.match(/^(#{1,3})\s+(.+)$/)
     if (!m) continue
     const level = m[1].length as 1 | 2 | 3
-    const title = m[2].replace(/\*\*|__|`/g, '').trim()
+    const title = m[2]
+      .replace(/\*\*|__|`/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/\s+/g, ' ')
+      .trim()
     if (!title) continue
     nodes.push({
       id: `L${i + 1}`,

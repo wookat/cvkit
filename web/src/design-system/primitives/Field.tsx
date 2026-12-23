@@ -11,10 +11,16 @@ interface FieldChromeProps {
   hint?: string
   error?: string
   wrapperClassName?: string
+  controlSize?: 'sm' | 'md'
 }
 
 const CONTROL_BASE =
-  'w-full rounded-[var(--radius-md)] border-[1.5px] bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-[12.5px] px-2.5 py-1.5 transition-colors duration-100 hover:bg-[var(--surface-hover)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
+  'w-full rounded-[var(--radius-md)] border-[1.5px] bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] px-2.5 transition-colors duration-100 hover:bg-[var(--surface-hover)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
+
+const CONTROL_SIZE_CLS: Record<'sm' | 'md', string> = {
+  sm: 'h-7 py-0 text-[11.5px]',
+  md: 'h-8 py-1.5 text-[12.5px]',
+}
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldChromeProps {}
 
@@ -23,6 +29,7 @@ export function Input({
   hint,
   error,
   id,
+  controlSize = 'md',
   className = '',
   wrapperClassName = '',
   ...rest
@@ -41,7 +48,7 @@ export function Input({
         id={fieldId}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={descId}
-        className={`h-8 ${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
+        className={`${CONTROL_SIZE_CLS[controlSize]} ${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
         {...rest}
       />
       {error ? (
@@ -82,7 +89,7 @@ export function Textarea({
         id={fieldId}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={descId}
-        className={`${CONTROL_BASE} leading-relaxed py-2 ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
+        className={`${CONTROL_BASE} text-[12.5px] leading-relaxed py-2 ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
         {...rest}
       />
       {error ? (
@@ -105,6 +112,7 @@ export function Select({
   hint,
   error,
   id,
+  controlSize = 'md',
   className = '',
   wrapperClassName = '',
   children,
@@ -124,7 +132,7 @@ export function Select({
         id={fieldId}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={descId}
-        className={`h-8 ${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
+        className={`${CONTROL_SIZE_CLS[controlSize]} ${CONTROL_BASE} ${error ? 'border-[var(--status-danger-fg)]' : 'border-transparent'} ${className}`}
         {...rest}
       >
         {children}

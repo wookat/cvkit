@@ -76,7 +76,7 @@ export default function InspectorPanel({
   const targetH = (targetPages ?? Math.max(1, pageMetrics?.pageCount ?? 1)) * A4_HEIGHT_PX
   const fillPct = pageMetrics
     ? Math.min(130, Math.round((pageMetrics.contentHeightPx / targetH) * 100))
-    : 85
+    : null
 
   const stepFont = (delta: number) => {
     const next = Math.min(24, Math.max(8, Number((curFontSize + delta).toFixed(1))))
@@ -105,7 +105,7 @@ export default function InspectorPanel({
           <button
             type="button"
             onClick={() => {
-              onOptsChange({ zoom: opts.zoom, color: '' })
+              onOptsChange({ zoom: opts.zoom, showPages: opts.showPages, color: '' })
               onTargetPagesChange(null)
               onAutoFitZoomChange(true)
             }}
@@ -171,13 +171,13 @@ export default function InspectorPanel({
 
           <Select
             label="行距"
-            className="!h-7 !py-0 text-[11.5px]"
+            controlSize="sm"
             value={opts.lineHeight ?? ''}
             onChange={e =>
               onOptsChange({ ...opts, lineHeight: e.target.value ? Number(e.target.value) : undefined })
             }
           >
-            <option value="">默认 ({seed?.lineHeight ?? 25}px)</option>
+            <option value="">默认 {seed?.lineHeight ?? 25}px</option>
             {LINE_HEIGHTS.map(v => (
               <option key={v} value={v}>
                 {v} 倍
@@ -188,7 +188,7 @@ export default function InspectorPanel({
 
         <Select
           label="正文字体"
-          className="!h-7 !py-0 text-[11.5px]"
+          controlSize="sm"
           value={opts.fontFamily || ''}
           onChange={e => onOptsChange({ ...opts, fontFamily: e.target.value || undefined })}
         >
@@ -217,6 +217,7 @@ export default function InspectorPanel({
           </label>
         </div>
         <SwatchPicker
+          columns={4}
           value={colorInputVal}
           options={STUDIO_SWATCHES}
           onChange={hex => onOptsChange({ ...opts, color: hex })}
@@ -229,10 +230,14 @@ export default function InspectorPanel({
           <span className="text-[11px] font-semibold">目标页数与控页</span>
           <span
             className={`font-studio-mono text-[11px] font-medium ${
-              needsFit ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]'
+              fillPct === null
+                ? 'text-[var(--ink-muted)]'
+                : needsFit
+                  ? 'text-[var(--status-danger-fg)]'
+                  : 'text-[var(--status-success-fg)]'
             }`}
           >
-            {fillPct}%{needsFit ? ' 超页' : ''}
+            {fillPct === null ? '—' : `${fillPct}%${needsFit ? ' 超页' : ''}`}
           </span>
         </div>
 
@@ -240,7 +245,7 @@ export default function InspectorPanel({
           <div
             className="h-full rounded-full transition-all duration-150"
             style={{
-              width: `${Math.min(100, fillPct)}%`,
+              width: `${fillPct === null ? 0 : Math.min(100, fillPct)}%`,
               backgroundColor: needsFit ? 'var(--status-danger-solid)' : 'var(--status-success-fg)',
             }}
           />

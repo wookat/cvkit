@@ -26,6 +26,14 @@ describe('parseMarkdownOutline', () => {
     ])
   })
 
+  it('decodes HTML entities like &nbsp; and strips markdown links/formatting in headings', () => {
+    const md = '### 小C &nbsp;&nbsp; Web前端开发工程师\n## **工作** &amp; 项目'
+    expect(parseMarkdownOutline(md)).toEqual([
+      { id: 'L1', level: 3, title: '小C Web前端开发工程师', line: 1 },
+      { id: 'L2', level: 2, title: '工作 & 项目', line: 2 },
+    ])
+  })
+
   it('returns empty array for empty or whitespace-only markdown', () => {
     expect(parseMarkdownOutline('')).toEqual([])
     expect(parseMarkdownOutline('   \n\n  ')).toEqual([])

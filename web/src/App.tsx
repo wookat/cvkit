@@ -75,6 +75,7 @@ export default function App() {
   const route = useAppRoute(entered || isAuthed)
   const [lastEditor, setLastEditor] = useState<{ templateId: string; resumeId?: string } | null>(null)
   const [cmdOpen, setCmdOpen] = useState(false)
+  const [cmdMounted, setCmdMounted] = useState(false)
 
   const [masters, setMasters] = useState<MasterSummary[]>([])
   const [masterId, setMasterId] = useState('')
@@ -94,10 +95,27 @@ export default function App() {
     }
   }, [route.page, route.resumeId, route.templateId])
 
-  // 全局 ⌘K / Ctrl+K 打开命令面板（不抢占普通输入）
+  useEffect(() => {
+    if (cmdOpen) setCmdMounted(true)
+  }, [cmdOpen])
+
+  // 全局 ⌘K / Ctrl+K 打开命令面板（兼容 IME、不抢占 macOS 输入框/编辑器内 Ctrl+K）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (e.isComposing || e.altKey || e.shiftKey) return
+      if (e.key.toLowerCase() !== 'k') return
+      const isMac =
+        typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent)
+      const active = document.activeElement as HTMLElement | null
+      const inEditable = Boolean(
+        active &&
+          (active.tagName === 'INPUT' ||
+            active.tagName === 'TEXTAREA' ||
+            active.isContentEditable ||
+            active.closest('.cm-editor')),
+      )
+      if (isMac && e.ctrlKey && !e.metaKey && inEditable) return
+      if (e.metaKey || e.ctrlKey) {
         e.preventDefault()
         setCmdOpen(v => !v)
       }
@@ -128,7 +146,7 @@ export default function App() {
     loadMasters()
   }, [status, isAuthed, syncTick, loadMasters])
 
-  const paletteNode = cmdOpen ? (
+  const paletteNode = cmdMounted ? (
     <Suspense fallback={null}>
       <CommandPalette
         open={cmdOpen}

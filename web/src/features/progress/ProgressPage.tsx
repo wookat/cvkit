@@ -252,7 +252,8 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
         <div className="grid grid-cols-2 gap-2">
           <Select
             aria-label="投递状态"
-            className="!h-7 !py-0 text-xs"
+            controlSize="sm"
+            className="text-xs"
             value={p.status}
             onChange={e => void changeStatus(p, e.target.value as ProgressStage)}
           >
@@ -264,7 +265,8 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
           </Select>
           <Select
             aria-label="绑定简历"
-            className="!h-7 !py-0 text-xs"
+            controlSize="sm"
+            className="text-xs"
             value={p.resumeId || ''}
             onChange={async e => {
               try {
@@ -451,17 +453,17 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       </div>
 
       {/* 3-KPI 扁平漏斗汇总条（柔和色块，零阴影） */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between">
-          <span className="text-xs text-[var(--ink-secondary)]">总投递岗位</span>
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between gap-1">
+          <span className="text-xs text-[var(--ink-secondary)] whitespace-nowrap">总投递</span>
           <span className="font-studio-mono text-lg font-bold text-[var(--ink-primary)]">{list.length}</span>
         </div>
-        <div className="px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between">
-          <span className="text-xs text-[var(--ink-secondary)]">笔面试推进中</span>
+        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between gap-1">
+          <span className="text-xs text-[var(--ink-secondary)] whitespace-nowrap">面试中</span>
           <span className="font-studio-mono text-lg font-bold text-[var(--accent-fg)]">{interviewingCount}</span>
         </div>
-        <div className="px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between">
-          <span className="text-xs text-[var(--ink-secondary)]">已获 Offer</span>
+        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between gap-1">
+          <span className="text-xs text-[var(--ink-secondary)] whitespace-nowrap">Offer</span>
           <span className="font-studio-mono text-lg font-bold text-[var(--status-success-fg)]">{offerCount}</span>
         </div>
       </div>

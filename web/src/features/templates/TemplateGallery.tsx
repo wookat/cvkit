@@ -105,6 +105,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     if (!pv || shown.length <= 1) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      if (document.querySelector('[cmdk-root]')) return
       const idx = shown.findIndex(([id]) => id === pv.id)
       if (idx < 0) return
       e.preventDefault()
@@ -297,7 +298,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                     className={`absolute top-2.5 right-2.5 h-7 w-7 rounded-[var(--radius-md)] border flex items-center justify-center cursor-pointer transition-colors ${
                       isFav
                         ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]'
-                        : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-default)] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[var(--status-danger-fg)]'
+                        : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-default)] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-[var(--status-danger-fg)]'
                     }`}
                   >
                     <Icon name={isFav ? 'heart-filled' : 'heart'} size={13.5} />

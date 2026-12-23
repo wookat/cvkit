@@ -1,11 +1,11 @@
 // Button & IconButton 原语：Figma Studio UI3 高密度扁平控件（28/32/38px、填充态、零阴影）
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, RefAttributes } from 'react'
 import { Icon, type IconName } from './Icon'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, RefAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
   loading?: boolean
@@ -78,7 +78,9 @@ export function Button({
   )
 }
 
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+export interface IconButtonProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>,
+    RefAttributes<HTMLButtonElement> {
   icon: IconName
   label: string
   variant?: 'ghost' | 'secondary' | 'primary' | 'danger' | 'accent'

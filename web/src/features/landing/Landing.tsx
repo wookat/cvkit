@@ -119,7 +119,7 @@ export default function Landing({
             </Badge>
           </div>
 
-          <h1 className="text-[32px] sm:text-[48px] font-bold tracking-[-0.035em] leading-[1.2] text-[var(--ink-primary)]">
+          <h1 className="text-[28px] sm:text-[48px] font-bold tracking-[-0.035em] leading-[1.2] text-[var(--ink-primary)]">
             <span className="block">像在 Figma 里一样，打磨</span>
             <span className="block mt-5">
               <span className="relative inline-flex items-center border-[1.5px] border-[var(--brand-ring)] px-3.5 pt-1 pb-1.5 leading-[1.1] text-[var(--accent-fg)]">

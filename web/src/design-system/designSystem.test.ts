@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
-import { BrandMark, Button, Card, Dialog, Drawer, SwatchPicker, Switch, Tabs } from './index'
+import { BrandMark, Button, Card, Dialog, Drawer, DropdownMenu, Popover, SwatchPicker, Switch, Tabs } from './index'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 if (typeof window !== 'undefined' && typeof window.PointerEvent === 'undefined') {
@@ -95,6 +95,10 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     expect(contrastRatio(dark['--accent-fg'], dark['--surface-card'])).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(dark['--accent-fg'], dark['--accent-soft'])).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(dark['--border-strong'], dark['--surface-card'])).toBeGreaterThanOrEqual(3.0)
+    expect(contrastRatio('#FFFFFF', dark['--status-danger-solid'])).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(light['--brand-ring'], light['--surface-card'])).toBeGreaterThanOrEqual(3.0)
+    expect(tokensCss).toContain('@layer base')
+    expect(Number(light['--z-popover'])).toBeGreaterThan(Number(light['--z-modal']))
   })
 
   it('Button defaults to type="button" and sets aria-busy + disabled when loading', () => {
@@ -326,6 +330,67 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     expect(picked).toBe('#18181B')
 
     act(() => root.unmount())
+    host.remove()
+  })
+
+  it('Popover toggles open and closed on trigger re-click via Base UI Trigger and DropdownMenu renders menuitem without wrapper divs', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const onPick = vi.fn()
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(
+            Popover,
+            {
+              trigger: ({ open, toggle }) =>
+                React.createElement('button', { type: 'button', id: 'pop-btn', 'aria-expanded': open, onClick: toggle }, '排版'),
+            },
+            () => React.createElement('div', { id: 'pop-body' }, '内容'),
+          ),
+          React.createElement(DropdownMenu, {
+            trigger: ({ open, toggle }) =>
+              React.createElement('button', { type: 'button', id: 'menu-btn', 'aria-expanded': open, onClick: toggle }, '菜单'),
+            items: [{ id: 'a', label: '操作 A', onSelect: onPick }],
+          }),
+        ),
+      )
+      await Promise.resolve()
+    })
+
+    const popBtn = host.querySelector<HTMLButtonElement>('#pop-btn')!
+    await act(async () => {
+      popBtn.click()
+      await Promise.resolve()
+    })
+    expect(document.getElementById('pop-body')).not.toBeNull()
+    expect(popBtn.getAttribute('aria-controls')).toBeTruthy()
+
+    // Clicking trigger a second time must cleanly toggle closed
+    await act(async () => {
+      popBtn.click()
+      await Promise.resolve()
+    })
+    expect(document.getElementById('pop-body')).toBeNull()
+
+    // DropdownMenu renders direct role="menuitem" children inside role="menu" (no wrapper div)
+    const menuBtn = host.querySelector<HTMLButtonElement>('#menu-btn')!
+    await act(async () => {
+      menuBtn.click()
+      await Promise.resolve()
+    })
+    const menu = document.querySelector('[role="menu"]')
+    expect(menu).not.toBeNull()
+    const item = menu?.querySelector('[role="menuitem"]')
+    expect(item?.parentElement).toBe(menu)
+
+    await act(async () => {
+      root.unmount()
+    })
     host.remove()
   })
 })

@@ -54,9 +54,9 @@
   /* Z-Index Ladder */
   --z-sticky: 20;
   --z-header: 30;
-  --z-popover: 45;
   --z-drawer: 55;
   --z-modal: 65;
+  --z-popover: 70;
   --z-toast: 75;
 
   /* Snappy Studio Motion */
@@ -86,7 +86,7 @@
 
   --accent-fg: #005EC4;
   --accent-soft: #E6F3FF;
-  --brand-ring: #0D99FF;
+  --brand-ring: #0B8AE6;
 
   /* Figma Functional Semantic Accents */
   --comp-fg: #7B2CBF;
@@ -174,8 +174,8 @@ html.cv-dark {
   --status-danger-bg: #3D1F19;
   --status-danger-fg: #FFA08C;
   --status-danger-border: #663228;
-  --status-danger-solid: #E04322;
-  --status-danger-solid-hover: #C93312;
+  --status-danger-solid: #D93818;
+  --status-danger-solid-hover: #B82B0F;
 
   --shadow-sm: none;
   --shadow-md: none;
@@ -189,34 +189,36 @@ html.cv-dark {
   --stage-amber: #2B2922;
 }
 
-/* Global base & WCAG 2.2 electric-blue focus ring */
-html {
-  color-scheme: light;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+/* Global base & WCAG 2.2 electric-blue focus ring (layered so Tailwind utilities override cleanly) */
+@layer base {
+  html {
+    color-scheme: light;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-html.cv-dark {
-  color-scheme: dark;
-}
+  html.cv-dark {
+    color-scheme: dark;
+  }
 
-body {
-  background: var(--surface-card);
-  color: var(--ink-primary);
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: 1.5;
-  margin: 0;
-}
+  body {
+    background: var(--surface-card);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    margin: 0;
+  }
 
-*:focus {
-  outline: none;
-}
+  *:focus {
+    outline: none;
+  }
 
-*:focus-visible {
-  outline: 2px solid var(--brand-ring);
-  outline-offset: 1px;
+  *:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 1px;
+  }
 }
 
 .font-studio-mono {

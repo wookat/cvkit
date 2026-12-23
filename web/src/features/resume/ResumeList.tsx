@@ -275,7 +275,7 @@ export default function ResumeList({
             <input
               type="text"
               aria-label="搜索简历标题或模板"
-              placeholder="搜索简历或模板…"
+              placeholder="搜索简历…"
               value={q}
               onChange={e => setQ(e.target.value)}
               className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors"

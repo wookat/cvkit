@@ -67,4 +67,45 @@ describe('CommandPalette (cmdk + Base UI Dialog)', () => {
     })
     host.remove()
   })
+
+  it('filters commands interactively when typing into the cmdk search input', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+
+    await act(async () => {
+      root.render(
+        React.createElement(CommandPalette, {
+          open: true,
+          dark: false,
+          onClose: vi.fn(),
+          onNavigate: vi.fn(),
+          onPickTemplate: vi.fn(),
+          onToggleDark: vi.fn(),
+        }),
+      )
+      await Promise.resolve()
+    })
+
+    const beforeCount = document.querySelectorAll('[cmdk-item]').length
+    const input = document.querySelector<HTMLInputElement>('[cmdk-input]')
+    expect(input).not.toBeNull()
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '投递进度')
+      input!.dispatchEvent(new Event('input', { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    const afterItems = Array.from(document.querySelectorAll<HTMLElement>('[cmdk-item]'))
+    expect(afterItems.length).toBeGreaterThan(0)
+    expect(afterItems.length).toBeLessThan(beforeCount)
+    expect(afterItems.some(el => el.textContent?.includes('投递进度'))).toBe(true)
+
+    await act(async () => {
+      root.unmount()
+    })
+    host.remove()
+  })
 })

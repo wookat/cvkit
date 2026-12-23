@@ -67,13 +67,20 @@ export interface SwatchPickerProps {
   value: string
   options: ReadonlyArray<SwatchOption>
   onChange: (hex: string) => void
+  columns?: 4 | 5
   className?: string
 }
 
-export function SwatchPicker({ value, options, onChange, className = '' }: SwatchPickerProps) {
+export function SwatchPicker({ value, options, onChange, columns, className = '' }: SwatchPickerProps) {
   const cur = value.toLowerCase()
+  const layoutCls =
+    columns === 4
+      ? 'grid grid-cols-4 gap-2 w-fit'
+      : columns === 5
+        ? 'grid grid-cols-5 gap-2 w-fit'
+        : 'flex items-center gap-1.5 flex-wrap'
   return (
-    <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+    <div className={`${layoutCls} ${className}`}>
       {options.map(opt => {
         const active = cur === opt.hex.toLowerCase()
         return (
