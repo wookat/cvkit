@@ -30,6 +30,43 @@ interface Fetcher {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
 }
 
+interface R2HTTPMetadata {
+  contentType?: string
+  cacheControl?: string
+  contentDisposition?: string
+  contentEncoding?: string
+  contentLanguage?: string
+}
+
+interface R2PutOptions {
+  httpMetadata?: R2HTTPMetadata
+  customMetadata?: Record<string, string>
+}
+
+interface R2Object {
+  key: string
+  size: number
+  httpEtag?: string
+  httpMetadata?: R2HTTPMetadata
+  customMetadata?: Record<string, string>
+}
+
+interface R2ObjectBody extends R2Object {
+  body: ReadableStream
+  arrayBuffer(): Promise<ArrayBuffer>
+}
+
+interface R2Bucket {
+  head(key: string): Promise<R2Object | null>
+  get(key: string): Promise<R2ObjectBody | null>
+  put(
+    key: string,
+    value: ReadableStream | ArrayBuffer | ArrayBufferView | string | Blob,
+    options?: R2PutOptions,
+  ): Promise<R2Object | null>
+  delete(keys: string | string[]): Promise<void>
+}
+
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void
   passThroughOnException(): void

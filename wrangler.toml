@@ -18,3 +18,7 @@ service = "cvkit-render"
 [[services]]
 binding = "ZACCOUNT"
 service = "zalize-account"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "cvkit-media"

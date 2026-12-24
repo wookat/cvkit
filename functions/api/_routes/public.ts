@@ -10,6 +10,7 @@ import type { GalleryResumeSummary, MianjingEntry, PostComment, PostSummary } fr
 import { resolvePrincipal } from '../../_auth'
 import { TPL_SET } from '../../_catalog'
 import { getPublicLlmInfo } from '../../_llm'
+import { decodeRasterDataUrl, MAX_MEDIA_BYTES, storeMediaBuffer } from '../../_media'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../../_paper'
 import * as s from '../../schema'
 import exportRoute, { measureResume, renderResume } from '../_export'
@@ -241,6 +242,68 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     }
 
     return c.json(structureRawResumeText(text.slice(0, 100_000), filename))
+  })
+
+  // POST /media — R2 同源图床上传（免登录按 IP 10次/分可用，登录用户 30次/分；支持 multipart 与 JSON dataUrl）
+  app.post('/media', async c => {
+    const principal = await resolvePrincipal(c.req.raw, c.env, {
+      allowMcpToken: true,
+      waitUntil: p => safeWaitUntil(c, p),
+    })
+    if (principal) {
+      c.set('principal', principal)
+      c.set('userId', principal.userId)
+      if (!(await rateLimit(c, 'media:user', 30, 60))) return rl429(c)
+    } else {
+      if (!(await rateLimit(c, 'media:guest', 10, 60))) return rl429(c)
+    }
+
+    if (!c.env.MEDIA) {
+      return problem(c, 503, 'media_unavailable', '图床服务暂不可用，请稍后再试')
+    }
+
+    const ct = (c.req.header('content-type') || '').toLowerCase()
+    let bytes: Uint8Array | null = null
+
+    if (ct.includes('multipart/form-data')) {
+      const form = await c.req.formData().catch(() => null)
+      const file = form?.get('file')
+      if (!file || typeof file === 'string') {
+        return problem(c, 400, 'validation_error', '请通过 multipart 表单的 file 字段上传图片')
+      }
+      if (file.size > MAX_MEDIA_BYTES) {
+        return problem(c, 413, 'payload_too_large', '单张图片体积不能超过 2MB')
+      }
+      bytes = new Uint8Array(await file.arrayBuffer())
+    } else if (ct.includes('application/json')) {
+      const body = (await c.req.json().catch(() => null)) as { dataUrl?: unknown } | null
+      if (!body || typeof body.dataUrl !== 'string') {
+        return problem(c, 400, 'validation_error', '缺少有效的 dataUrl 图片数据')
+      }
+      bytes = decodeRasterDataUrl(body.dataUrl)
+      if (!bytes) {
+        return problem(c, 415, 'unsupported_media_type', '仅支持上传 WebP、JPEG、PNG 或 GIF 格式的位图图片（≤2MB）')
+      }
+    } else {
+      return problem(c, 400, 'validation_error', '请使用 multipart/form-data 或 JSON { dataUrl } 上传图片')
+    }
+
+    const stored = await storeMediaBuffer(c.env.MEDIA, bytes, {
+      scope: principal ? 'user' : 'guest',
+      userId: principal?.userId,
+    })
+    if (!stored.ok) {
+      return problem(c, stored.status, stored.code, stored.detail)
+    }
+
+    const origin = new URL(c.req.url).origin
+    return c.json({
+      id: stored.key,
+      path: stored.path,
+      url: `${origin}${stored.path}`,
+      bytes: stored.bytes,
+      contentType: stored.contentType,
+    })
   })
 
   app.post('/export', exportRoute())

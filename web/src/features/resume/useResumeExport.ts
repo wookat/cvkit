@@ -3,7 +3,7 @@ import { useState, type RefObject } from 'react'
 import { BRAND, brandWatermarkText } from '../../../../shared/brand'
 import { escapeAttr } from '../../../../shared/mth/utils'
 import { useFeedback } from '../../components/Feedback'
-import { api } from '../../core/api/client'
+import { api, ApiError } from '../../core/api/client'
 import { skinHref, type CatalogEntry } from './composer'
 import { buildResumeDocxBytes } from './docxExport'
 import type { PreviewHandle } from './PreviewPane'
@@ -190,6 +190,96 @@ export function compressInlineImageFile(file: File): Promise<string> {
     }
     img.src = objectUrl
   })
+}
+
+function canvasToBlob(cv: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob | null> {
+  return new Promise(resolve => {
+    try {
+      cv.toBlob(blob => resolve(blob), mime, quality)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+/** 将本地图片缩放为高清晰 WebP（保留透明通道，适合证件照与透明水印），用于上传 Cloudflare R2 图床 */
+export function prepareUploadImageBlob(
+  file: File,
+  kind: 'avatar' | 'inline',
+): Promise<{ blob: Blob; filename: string }> {
+  return new Promise((resolve, reject) => {
+    // 动态 GIF 直接透传（<= 2MB）
+    if (file.type === 'image/gif' && file.size <= 2 * 1024 * 1024) {
+      resolve({ blob: file, filename: 'image.gif' })
+      return
+    }
+    const objectUrl = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      void (async () => {
+        try {
+          const maxSide = kind === 'avatar' ? 720 : 1400
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height, 1))
+          const cv = document.createElement('canvas')
+          cv.width = Math.max(1, Math.round(img.width * scale))
+          cv.height = Math.max(1, Math.round(img.height * scale))
+          const ctx = cv.getContext('2d')
+          if (!ctx) throw new Error('无法初始化画布')
+          // 保留 PNG/WebP Alpha 透明通道，确保校徽与水印透明背景无白块
+          ctx.clearRect(0, 0, cv.width, cv.height)
+          ctx.drawImage(img, 0, 0, cv.width, cv.height)
+
+          const webp = await canvasToBlob(cv, 'image/webp', kind === 'avatar' ? 0.88 : 0.86)
+          if (webp && webp.type === 'image/webp' && webp.size <= 1.9 * 1024 * 1024) {
+            resolve({ blob: webp, filename: `${kind}.webp` })
+            return
+          }
+          if (file.type === 'image/png') {
+            const png = await canvasToBlob(cv, 'image/png')
+            if (png && png.size <= 1.9 * 1024 * 1024) {
+              resolve({ blob: png, filename: `${kind}.png` })
+              return
+            }
+          }
+          // 兜底 JPEG（垫白底防透明通道变黑）
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, cv.width, cv.height)
+          ctx.drawImage(img, 0, 0, cv.width, cv.height)
+          const jpg = await canvasToBlob(cv, 'image/jpeg', 0.86)
+          if (!jpg) throw new Error('图片编码失败')
+          resolve({ blob: jpg, filename: `${kind}.jpg` })
+        } catch (err) {
+          reject(err)
+        } finally {
+          URL.revokeObjectURL(objectUrl)
+        }
+      })()
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('图片读取失败，请确认文件为有效图片'))
+    }
+    img.src = objectUrl
+  })
+}
+
+/** 优先上传到同源 Cloudflare R2 图床返回 /i/<hex12>.<ext>；仅在纯离线本地无后端时回退为压缩 data URL */
+export async function uploadImageFile(
+  file: File,
+  kind: 'avatar' | 'inline',
+): Promise<{ src: string; hosted: boolean }> {
+  const { blob, filename } = await prepareUploadImageBlob(file, kind)
+  try {
+    const res = await api.uploadMedia(blob, filename)
+    return { src: res.path, hosted: true }
+  } catch (err: unknown) {
+    // 明确校验错误或限流错误直接抛给用户，不静默塞入 Base64
+    if (err instanceof ApiError && [400, 413, 415, 429].includes(err.status)) {
+      throw err
+    }
+    const fallback = kind === 'avatar' ? await compressAvatarFile(file) : await compressInlineImageFile(file)
+    return { src: fallback, hosted: false }
+  }
 }
 
 export function useResumeExport(params: {

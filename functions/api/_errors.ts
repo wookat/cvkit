@@ -9,10 +9,13 @@ export type ErrorCode =
   | 'forbidden'
   | 'not_found'
   | 'validation_error'
+  | 'payload_too_large'
+  | 'unsupported_media_type'
   | 'quota_exceeded'
   | 'rate_limited'
   | 'llm_not_configured'
   | 'llm_upstream_error'
+  | 'media_unavailable'
   | 'render_failed'
   | 'timeout'
   | 'internal_error'
@@ -22,10 +25,13 @@ const DEFAULT_TITLES: Record<ErrorCode, string> = {
   forbidden: '无权执行此操作',
   not_found: '请求的资源不存在',
   validation_error: '请求参数无效',
+  payload_too_large: '文件体积超出限制',
+  unsupported_media_type: '不支持的文件格式',
   quota_exceeded: '额度已达上限',
   rate_limited: '操作过于频繁',
   llm_not_configured: 'AI 服务未配置',
   llm_upstream_error: 'AI 服务暂时不可用',
+  media_unavailable: '图床服务暂不可用',
   render_failed: '渲染服务暂时不可用',
   timeout: '服务响应超时',
   internal_error: '服务内部错误',

@@ -1,7 +1,18 @@
-// cvkit-render 静态资产沙箱校验与边端 ASSETS 直出适配（避免无头 Chromium 经公网回源触发 WAF 403）
+// cvkit-render 静态资产沙箱校验、边端 ASSETS 与 R2 MEDIA 直出适配（零公网回源，规避 WAF 403）
 
 export const SAFE_DATA_ASSET_RE =
   /^data:(image\/(jpeg|jpg|png|webp|gif)|font\/(woff2|woff|ttf|otf));base64,/i
+
+export const MEDIA_PATH_RE = /^\/i\/([0-9a-f]{12,20}\.(?:webp|jpg|png|gif))$/
+
+export interface MediaBucketLike {
+  get: (
+    key: string,
+  ) => Promise<{
+    arrayBuffer: () => Promise<ArrayBuffer>
+    httpMetadata?: { contentType?: string }
+  } | null>
+}
 
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   '.css': 'text/css; charset=utf-8',
@@ -42,7 +53,8 @@ export function isAllowedAssetUrl(reqUrl: string, allowedOrigin: string | null):
       u.pathname === '/common.css' ||
       u.pathname.startsWith('/css/') ||
       u.pathname.startsWith('/fonts/') ||
-      u.pathname.startsWith('/images/')
+      u.pathname.startsWith('/images/') ||
+      MEDIA_PATH_RE.test(u.pathname)
     )
   } catch {
     return false
@@ -60,11 +72,29 @@ export async function fetchAssetForChromium(
   assets: { fetch: (req: Request) => Promise<Response> } | undefined,
   reqUrl: string,
   allowedOrigin: string | null,
+  media?: MediaBucketLike,
 ): Promise<ChromiumAssetResponse | null> {
-  if (!assets || !isAllowedAssetUrl(reqUrl, allowedOrigin)) return null
+  if (!isAllowedAssetUrl(reqUrl, allowedOrigin)) return null
   if (reqUrl.startsWith('about:') || reqUrl.startsWith('data:')) return null
   try {
     const u = new URL(reqUrl)
+    const mediaMatch = MEDIA_PATH_RE.exec(u.pathname)
+    if (mediaMatch) {
+      if (!media) return null
+      const obj = await media.get(mediaMatch[1])
+      if (!obj) return null
+      const body = new Uint8Array(await obj.arrayBuffer())
+      return {
+        status: 200,
+        contentType: obj.httpMetadata?.contentType || guessContentType(u.pathname),
+        headers: {
+          'access-control-allow-origin': '*',
+          'cache-control': 'public, max-age=31536000, immutable',
+        },
+        body,
+      }
+    }
+    if (!assets) return null
     // 通过 Cloudflare Workers Static Assets 绑定直接边端内网读取，彻底规避公网回源与 WAF 拦截
     const resp = await assets.fetch(new Request(`https://assets.local${u.pathname}`))
     if (!resp.ok) return null
@@ -83,11 +113,12 @@ export async function fetchAssetForChromium(
   }
 }
 
-// 限制 Workers 同时并发的 ASSETS 子请求数（<=4，避免超过 Workers 6 并发子请求上限导致字体分片超时）并去重同路径请求
+// 限制 Workers 同时并发的 ASSETS / R2 子请求数（<=4，避免超过 Workers 6 并发子请求上限导致字体分片超时）并去重同路径请求
 export function createAssetLoader(
   assets: { fetch: (req: Request) => Promise<Response> } | undefined,
   allowedOrigin: string | null,
   maxConcurrency = 4,
+  media?: MediaBucketLike,
 ) {
   let active = 0
   const queue: Array<() => void> = []
@@ -110,7 +141,7 @@ export function createAssetLoader(
   }
 
   return (reqUrl: string): Promise<ChromiumAssetResponse | null> => {
-    if (!assets || !isAllowedAssetUrl(reqUrl, allowedOrigin)) return Promise.resolve(null)
+    if ((!assets && !media) || !isAllowedAssetUrl(reqUrl, allowedOrigin)) return Promise.resolve(null)
     if (reqUrl.startsWith('about:') || reqUrl.startsWith('data:')) return Promise.resolve(null)
     let key: string
     try {
@@ -123,7 +154,7 @@ export function createAssetLoader(
     const task = (async () => {
       await acquire()
       try {
-        return await fetchAssetForChromium(assets, reqUrl, allowedOrigin)
+        return await fetchAssetForChromium(assets, reqUrl, allowedOrigin, media)
       } finally {
         release()
       }

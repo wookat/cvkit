@@ -15,6 +15,12 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "cvkit-media"
+    }
+  ],
   "observability": {
     "enabled": true,
     "traces": {

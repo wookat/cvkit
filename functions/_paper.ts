@@ -1,16 +1,21 @@
 import { parseHTML } from 'linkedom/worker'
 import { sanitizeClientPaperOpts } from '../web/src/features/resume/paperOpts'
 import { createResumePaper, type PaperOptions, type TemplateSeed } from '../web/src/features/resume/renderContract'
+import { MEDIA_PATH_RE } from './_media'
 
-const PHOTO_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/
+const PHOTO_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/
+const LOCAL_IMAGE_PATH_RE = /^\/images\/[A-Za-z0-9_.-]+\.(?:svg|png|jpe?g|webp|gif)$/i
 const MAX_PHOTO_CHARS = 512_000
 
 export function sanitizePhotoDataUrl(photo?: string): string {
   if (!photo || typeof photo !== 'string') return ''
   const trimmed = photo.trim()
-  if (trimmed.length > MAX_PHOTO_CHARS) return ''
+  if (!trimmed || trimmed.length > MAX_PHOTO_CHARS) return ''
+  if (MEDIA_PATH_RE.test(trimmed) || LOCAL_IMAGE_PATH_RE.test(trimmed)) return trimmed
   return PHOTO_DATA_URL_RE.test(trimmed) ? trimmed : ''
 }
+
+export const sanitizePhotoSrc = sanitizePhotoDataUrl
 
 export function sanitizePaperOptions(raw?: unknown): PaperOptions {
   return sanitizeClientPaperOpts(raw)

@@ -39,7 +39,9 @@ export interface LayoutEditParams {
   placeholder?: string
 }
 
-const INLINE_IMAGE_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/
+const INLINE_IMAGE_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/
+const INLINE_IMAGE_MEDIA_PATH_RE = /^\/i\/[0-9a-f]{12,20}\.(?:webp|jpg|png|gif)$/
+const INLINE_IMAGE_LOCAL_PATH_RE = /^\/images\/[A-Za-z0-9_.-]+\.(?:svg|png|jpe?g|webp|gif)$/i
 const INLINE_IMAGE_HTTPS_RE = /^https:\/\/[^\s)"'<>]{4,500}$/i
 const MAX_INLINE_IMAGE_CHARS = 90_000
 
@@ -52,6 +54,7 @@ export function formatNumberedLines(md: string): string {
 export function sanitizeInlineImageSrc(raw: string): string {
   const trimmed = String(raw || '').trim()
   if (!trimmed) return ''
+  if (INLINE_IMAGE_MEDIA_PATH_RE.test(trimmed) || INLINE_IMAGE_LOCAL_PATH_RE.test(trimmed)) return trimmed
   if (trimmed.startsWith('data:image/')) {
     if (trimmed.length > MAX_INLINE_IMAGE_CHARS) return ''
     return INLINE_IMAGE_DATA_URL_RE.test(trimmed) ? trimmed : ''

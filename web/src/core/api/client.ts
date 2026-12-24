@@ -49,8 +49,9 @@ async function doFetch(path: string, init: RequestInit | undefined, forceRefresh
   const token = await zalizeAuth.getToken({ forceRefresh }).catch(() => null)
   const method = (init?.method || 'GET').toUpperCase()
   const hasBody = init?.body !== undefined && method !== 'GET' && method !== 'HEAD'
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
   const headers: Record<string, string> = {
-    ...(hasBody ? { 'content-type': 'application/json' } : {}),
+    ...(hasBody && !isFormData ? { 'content-type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(init?.headers as Record<string, string> | undefined),
   }
@@ -263,6 +264,16 @@ export const api = {
       suggestedTemplateId: string
       suggestedPaperSize: 'a4' | 'letter'
     }>('/import-draft', { method: 'POST', body: JSON.stringify(b) }),
+
+  // R2 同源图床上传（免登录按 IP 10次/分可用，登录用户 30次/分，返回极简短链 /i/<hex12>.<ext>）
+  uploadMedia: (file: Blob, filename = 'image.webp') => {
+    const fd = new FormData()
+    fd.append('file', file, filename)
+    return req<{ id: string; path: string; url: string; bytes: number; contentType: string }>('/media', {
+      method: 'POST',
+      body: fd,
+    })
+  },
 
   // 服务端安全导出（免登录按 IP 限流可用，已登录自动 401 刷新重试）与测量
   measure: (b: { md: string; templateId: string; opts?: PaperOptions; photo?: string; targetPages?: number | null }) =>

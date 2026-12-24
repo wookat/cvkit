@@ -20,6 +20,7 @@ import { problem } from './_errors'
 export type Bindings = AuthEnv & LlmEnv & {
   RENDERER?: Fetcher
   ASSETS?: { fetch: (r: Request) => Promise<Response> }
+  MEDIA?: R2Bucket
 }
 
 export type ApiEnv = {

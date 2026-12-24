@@ -6,6 +6,7 @@ import { createAssetLoader, isAllowedAssetUrl } from './assets'
 export interface Env {
   BROWSER: Fetcher
   ASSETS?: Fetcher
+  MEDIA?: R2Bucket
 }
 
 const PAPER_SPEC = {
@@ -109,7 +110,7 @@ export default {
       const page = await browser.newPage()
       await page.setJavaScriptEnabled(false)
       await page.setRequestInterception(true)
-      const loadAsset = createAssetLoader(env.ASSETS, allowedOrigin, 4)
+      const loadAsset = createAssetLoader(env.ASSETS, allowedOrigin, 4, env.MEDIA)
       let assetHits = 0
       let assetMisses = 0
       page.on('request', async (intercepted: any) => {
@@ -123,7 +124,7 @@ export default {
             await intercepted.continue()
             return
           }
-          if (env.ASSETS) {
+          if (env.ASSETS || env.MEDIA) {
             const asset = await loadAsset(reqUrl)
             if (asset) {
               assetHits += 1
