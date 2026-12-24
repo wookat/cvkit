@@ -53,8 +53,8 @@ const CATALOG_LIST = Object.entries(CATALOG)
   .map(([id, meta]) => ({ id, ...meta }))
   .sort((a, b) => (a.tier === 'flagship' ? 0 : 1) - (b.tier === 'flagship' ? 0 : 1))
 
-const MAX_AGENT_ROUNDS = 5
-const GUEST_MAX_AGENT_ROUNDS = 3
+const MAX_AGENT_ROUNDS = 6
+const GUEST_MAX_AGENT_ROUNDS = 4
 const MAX_TOOL_CALLS_PER_ROUND = 8
 const MAX_AGENT_MD_CHARS = 80_000
 const MD_EXTERNAL_IMG_RE = /!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/gi
@@ -376,17 +376,19 @@ function buildSystemPrompt(state: AgentLiveState): string {
     .filter(c => c.status !== 'pass')
     .map(c => `[${c.status}] ${c.labelZh}：${c.detailZh}`)
   const metricsSummary = state.pageMetrics
-    ? `当前 ${state.pageMetrics.pageCount} 页（内容高 ${state.pageMetrics.contentHeightPx}px，${
-        state.pageMetrics.fits ? '未超页' : `超出目标页 ${state.pageMetrics.overflowPx}px`
-      }${
-        state.pageMetrics.sectionHeights?.length
-          ? `；最占高度模块：${[...state.pageMetrics.sectionHeights]
-              .sort((a, b) => b.heightPx - a.heightPx)
-              .slice(0, 4)
-              .map(x => `${x.title}(${x.heightPx}px)`)
-              .join('、')}`
-          : ''
-      }）`
+    ? state.mutationCount > 0
+      ? `本轮改动前为 ${state.pageMetrics.pageCount} 页（原超出 ${state.pageMetrics.overflowPx}px）；你已执行 ${state.mutationCount} 项实时编辑，浏览器画布将自动重算最新页数，请勿基于改动前的旧溢出值反复调参`
+      : `当前 ${state.pageMetrics.pageCount} 页（内容高 ${state.pageMetrics.contentHeightPx}px，${
+          state.pageMetrics.fits ? '未超页' : `超出目标页 ${state.pageMetrics.overflowPx}px`
+        }${
+          state.pageMetrics.sectionHeights?.length
+            ? `；最占高度模块：${[...state.pageMetrics.sectionHeights]
+                .sort((a, b) => b.heightPx - a.heightPx)
+                .slice(0, 4)
+                .map(x => `${x.title}(${x.heightPx}px)`)
+                .join('、')}`
+            : ''
+        }）`
     : '未知（待画布测量）'
 
   const optsSummary = JSON.stringify({
@@ -1055,9 +1057,16 @@ export function runResumeAgentStream(
         for (let round = 0; round < maxRounds; round++) {
           if (aborted || closed) break
           const allowTools = round < maxRounds - 1
+          if (!allowTools && state.mutationCount > 0) {
+            llmMessages.push({
+              role: 'user',
+              content: '请不再调用任何工具，直接用简洁要点向用户汇报你本轮已完成的全部改动与效果。',
+            })
+          }
           const res = await callLlmStream(c.env, {
             messages: llmMessages,
-            tools: allowTools ? AGENT_TOOLS : undefined,
+            tools: AGENT_TOOLS,
+            toolChoice: allowTools ? 'auto' : 'none',
             model: effectiveModel,
             temperature: 0.3,
             signal: streamAc.signal,

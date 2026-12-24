@@ -218,6 +218,7 @@ export async function callLlmStream(
   opts: {
     messages: LlmMessage[]
     tools?: LlmToolDef[]
+    toolChoice?: 'auto' | 'none'
     model?: string
     temperature?: number
     maxTokens?: number
@@ -250,7 +251,7 @@ export async function callLlmStream(
   }
   if (opts.tools?.length) {
     payload.tools = opts.tools
-    payload.tool_choice = 'auto'
+    payload.tool_choice = opts.toolChoice ?? 'auto'
   }
   if (opts.maxTokens) payload.max_tokens = opts.maxTokens
 
@@ -279,11 +280,12 @@ export async function callLlmStream(
     }
 
     const ct = (r.headers.get('content-type') || '').toLowerCase()
+    const stripDsmlTail = (s: string) => s.replace(/<[|｜]{1,2}\s*DSML\s*[|｜]{1,2}[\s\S]*$/i, '').trimEnd()
     if (ct.includes('application/json') || !r.body) {
       const data = (await r.json()) as RawStreamChunk
       const choice = data?.choices?.[0]
       const msg = choice?.message
-      const text = msg?.content || ''
+      const text = stripDsmlTail(msg?.content || '')
       const reasoning = msg?.reasoning_content || ''
       if (reasoning && opts.onReasoning) await opts.onReasoning(reasoning)
       if (text && opts.onDelta) await opts.onDelta(text)
@@ -304,7 +306,40 @@ export async function callLlmStream(
     let text = ''
     let reasoning = ''
     let finishReason = ''
+    let dsmlSuppressed = false
+    let pendingContent = ''
     const toolMap = new Map<number, { id: string; name: string; args: string }>()
+
+    const emitSafeContent = async (chunk: string) => {
+      if (dsmlSuppressed || !chunk) return
+      pendingContent += chunk
+      const dsmlMatch = pendingContent.match(/<[|｜]{1,2}\s*DSML/i)
+      if (dsmlMatch && dsmlMatch.index !== undefined) {
+        const cleanBefore = pendingContent.slice(0, dsmlMatch.index).trimEnd()
+        pendingContent = ''
+        dsmlSuppressed = true
+        if (cleanBefore) {
+          text += cleanBefore
+          if (opts.onDelta) await opts.onDelta(cleanBefore)
+        }
+        return
+      }
+      // 保留末尾可能截断的 `<｜DSML` 前缀（最多 10 字符），其余立即流式吐出
+      const maybeStart = pendingContent.lastIndexOf('<')
+      if (maybeStart >= 0 && pendingContent.length - maybeStart <= 12) {
+        const safePart = pendingContent.slice(0, maybeStart)
+        pendingContent = pendingContent.slice(maybeStart)
+        if (safePart) {
+          text += safePart
+          if (opts.onDelta) await opts.onDelta(safePart)
+        }
+        return
+      }
+      const flush = pendingContent
+      pendingContent = ''
+      text += flush
+      if (opts.onDelta) await opts.onDelta(flush)
+    }
 
     const consumeLine = async (rawLine: string) => {
       const line = rawLine.trim()
@@ -328,8 +363,7 @@ export async function callLlmStream(
         if (opts.onReasoning) await opts.onReasoning(delta.reasoning_content)
       }
       if (typeof delta.content === 'string' && delta.content) {
-        text += delta.content
-        if (opts.onDelta) await opts.onDelta(delta.content)
+        await emitSafeContent(delta.content)
       }
       if (Array.isArray(delta.tool_calls)) {
         for (const tc of delta.tool_calls) {
@@ -355,6 +389,14 @@ export async function callLlmStream(
     buffer += decoder.decode()
     if (buffer.trim()) {
       for (const l of buffer.split('\n')) await consumeLine(l)
+    }
+    if (!dsmlSuppressed && pendingContent) {
+      const tail = stripDsmlTail(pendingContent)
+      pendingContent = ''
+      if (tail) {
+        text += tail
+        if (opts.onDelta) await opts.onDelta(tail)
+      }
     }
 
     const toolCalls: LlmToolCall[] = [...toolMap.entries()]

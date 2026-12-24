@@ -158,4 +158,37 @@ describe('functions/_llm', () => {
       expect(res.toolCalls).toEqual([])
     }
   })
+
+  it('strips leaked DeepSeek DSML markup from streamed content deltas cleanly', async () => {
+    const ssePayload = [
+      'data: {"choices":[{"delta":{"content":"已完成优化。"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"  <｜｜DSML"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"｜｜ calls><｜｜DSML｜｜ invoke name=\\"update_design\\">"}}]}\n\n',
+      'data: [DONE]\n\n',
+    ].join('')
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(ssePayload))
+        c.close()
+      },
+    })
+    const deltas: string[] = []
+    const res = await callLlmStream(
+      { LLM_API_KEY: 'sk-test', LLM_MODEL: 'deepseek-flash' },
+      {
+        messages: [{ role: 'user', content: 'hi' }],
+        toolChoice: 'none',
+        onDelta: d => {
+          deltas.push(d)
+        },
+        fetchFn: async () => new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      },
+    )
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.text).toBe('已完成优化。')
+      expect(deltas.join('')).toBe('已完成优化。')
+      expect(res.text).not.toContain('DSML')
+    }
+  })
 })
