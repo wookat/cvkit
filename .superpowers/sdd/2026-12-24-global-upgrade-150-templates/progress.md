@@ -14,3 +14,4 @@ Task 1: complete (tests: shared/brand.test.ts + functions/ssr.test.ts + designSy
 Task 2: complete (tests: lint + typecheck + designSystem.test.ts + useResumeExport.test.ts → 9/9 PASS)
 Task 3: complete (tests: npm run gate 29/29 files 232/232 tests + verify-render identical=114 + cssCache/icons/useResumeExport PASS)
 Task 4: complete (upgraded css=40, scrubbed seeds=10, deleted legacy third-party media; npm run gate 30/30 files 234/234 tests, identical=114 regression=0)
+Task 5: complete (Ruling: compiled self-contained flagship archetype CSS per skin instead of extra @import to preserve zero-FOUC 1-file BASE_CSS_HREFS and zero leakage onto classic 114; tests: npm run gate 30/30 files 270/270 tests, 150/150 covers + verify-render identical=150)

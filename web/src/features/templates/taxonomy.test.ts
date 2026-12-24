@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import catalog from './catalog.json'
-import { TAXONOMY_GROUPS, matchTaxonomy, normalizeTemplateTag } from './taxonomy'
+import { TAXONOMY_GROUPS, matchTemplateMeta, matchTaxonomy, normalizeTemplateTag } from './taxonomy'
 
 describe('Template gallery structured 3-axis taxonomy', () => {
   it('deduplicates synonym tags cleanly', () => {
@@ -29,5 +29,18 @@ describe('Template gallery structured 3-axis taxonomy', () => {
     const minimalCount = entries.filter(t => matchTaxonomy(t.tags ?? [], { style: 'minimal' })).length
     expect(campusCount).toBeGreaterThan(50)
     expect(minimalCount).toBeGreaterThan(20)
+  })
+
+  it('supports 150-template flagship tier and language filtering', () => {
+    const all = Object.values(
+      catalog as Record<string, { tags?: string[]; tier?: 'flagship' | 'classic'; lang?: 'zh' | 'en' | 'bilingual' }>,
+    )
+    expect(all).toHaveLength(150)
+    const flagships = all.filter(t => matchTemplateMeta(t, { tier: 'flagship' }))
+    const enOnly = all.filter(t => matchTemplateMeta(t, { lang: 'en' }))
+    const bilingual = all.filter(t => matchTemplateMeta(t, { lang: 'bilingual' }))
+    expect(flagships).toHaveLength(36)
+    expect(enOnly.length).toBeGreaterThanOrEqual(24)
+    expect(bilingual.length).toBeGreaterThanOrEqual(2)
   })
 })

@@ -2,15 +2,23 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { useRepo } from '../../core/useRepo'
-import { Badge, Button, Dialog, EmptyState, Icon, Skeleton } from '../../design-system'
+import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverHref, skinHref, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
-import { cleanCardTags, matchTaxonomy, TAXONOMY_GROUPS, type TaxonomyFilter } from './taxonomy'
+import { cleanCardTags, matchTaxonomy, matchTemplateMeta, TAXONOMY_GROUPS, type TaxonomyFilter } from './taxonomy'
 
 const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 
 const ALL_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = Object.entries(CATALOG_MAP)
+const FLAGSHIP_COUNT = ALL_ENTRIES.filter(([, t]) => t.tier === 'flagship').length
+
+const LANG_OPTIONS = [
+  { value: 'all', label: '全部语言' },
+  { value: 'zh', label: '中文' },
+  { value: 'en', label: 'English' },
+  { value: 'bilingual', label: '中英双语' },
+] as const
 
 const STAGE_VARS = [
   'var(--stage-blue)',
@@ -55,6 +63,8 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
 
   const [favs, setFavs] = useState<string[]>([])
   const [onlyFav, setOnlyFav] = useState(false)
+  const [tier, setTier] = useState<'all' | 'flagship'>('all')
+  const [langFilter, setLangFilter] = useState<'all' | 'zh' | 'en' | 'bilingual'>('all')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<TaxonomyFilter>({})
   const [pvTargetId, setPvTargetId] = useState<string | null>(null)
@@ -78,6 +88,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
     const query = q.trim().toLowerCase()
     return ALL_ENTRIES.filter(([id, t]) => {
       if (onlyFav && !favSet.has(id)) return false
+      if (!matchTemplateMeta(t, { tier, lang: langFilter })) return false
       if (!matchTaxonomy(t.tags ?? [], filter)) return false
       if (!query) return true
       return (
@@ -86,9 +97,11 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         (t.tags ?? []).some(x => x.toLowerCase().includes(query))
       )
     })
-  }, [onlyFav, favSet, filter, q])
+  }, [onlyFav, favSet, tier, langFilter, filter, q])
 
-  const hasFilter = Boolean(onlyFav || q.trim() || filter.stage || filter.role || filter.style)
+  const hasFilter = Boolean(
+    onlyFav || tier !== 'all' || langFilter !== 'all' || q.trim() || filter.stage || filter.role || filter.style,
+  )
 
   const warmTemplate = useCallback((id: string, slug?: string) => {
     void loadTemplateSeed(id).catch(() => {})
@@ -189,6 +202,8 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
 
   const resetFilters = () => {
     setOnlyFav(false)
+    setTier('all')
+    setLangFilter('all')
     setQ('')
     setFilter({})
   }
@@ -212,6 +227,15 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <Tabs
+            ariaLabel="模板层级"
+            value={tier}
+            onChange={setTier}
+            options={[
+              { value: 'all', label: `全部 (${ALL_ENTRIES.length})` },
+              { value: 'flagship', label: `旗舰原创 (${FLAGSHIP_COUNT})` },
+            ]}
+          />
           <button
             type="button"
             onClick={() => setOnlyFav(v => !v)}
@@ -263,8 +287,30 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         </div>
       </div>
 
-      {/* 无边框扁平三轴胶囊筛选（告别旧版盒中盒） */}
+      {/* 无边框扁平多轴胶囊筛选（语言 + 阶段 + 岗位 + 风格） */}
       <div className="space-y-2 pb-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">语言版本</span>
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
+            {LANG_OPTIONS.map(opt => {
+              const selected = langFilter === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setLangFilter(opt.value)}
+                  className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                    selected
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
         {TAXONOMY_GROUPS.map(group => {
           const activeVal = filter[group.key] || ''
           return (
@@ -378,11 +424,22 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
-                        #{id}
-                      </span>
+                      {t.tier === 'flagship' ? (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
+                          旗舰
+                        </span>
+                      ) : (
+                        <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+                          #{id}
+                        </span>
+                      )}
+                      {t.defaultPaper === 'letter' && (
+                        <span className="font-studio-mono text-[10px] px-1 py-0.5 rounded-[4px] bg-[var(--comp-soft)] text-[var(--comp-fg)] shrink-0">
+                          Letter
+                        </span>
+                      )}
                       <span className="text-[11px] px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
-                        {tags[0] || '通用版式'}
+                        {tags[0] || 'ATS 通用'}
                       </span>
                     </div>
                     <Button

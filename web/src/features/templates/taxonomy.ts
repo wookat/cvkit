@@ -20,6 +20,26 @@ export interface TaxonomyFilter {
   style?: string
 }
 
+export interface TemplateMetaFilter {
+  tier?: 'all' | 'flagship' | 'classic'
+  lang?: 'all' | 'zh' | 'en' | 'bilingual'
+}
+
+export function matchTemplateMeta(
+  meta: { tier?: 'flagship' | 'classic'; lang?: 'zh' | 'en' | 'bilingual' },
+  filter: TemplateMetaFilter,
+): boolean {
+  if (filter.tier && filter.tier !== 'all') {
+    const t = meta.tier ?? 'classic'
+    if (t !== filter.tier) return false
+  }
+  if (filter.lang && filter.lang !== 'all') {
+    const l = meta.lang ?? 'zh'
+    if (l !== filter.lang) return false
+  }
+  return true
+}
+
 const SYNONYM_MAP: Readonly<Record<string, string>> = {
   应届: '校招/应届',
   应届生: '校招/应届',

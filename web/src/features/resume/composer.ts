@@ -7,6 +7,10 @@ export interface CatalogEntry {
   slug: string
   tags?: string[]
   category?: string
+  tier?: 'flagship' | 'classic'
+  lang?: 'zh' | 'en' | 'bilingual'
+  ats?: boolean
+  defaultPaper?: 'a4' | 'letter'
   primaryColor?: string
   primaryBgColor?: string
   font?: string
