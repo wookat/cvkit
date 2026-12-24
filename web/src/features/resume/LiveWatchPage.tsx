@@ -10,7 +10,7 @@ import { Alert, Badge, BrandMark, Button, DropdownMenu, Icon, IconButton, Skelet
 import { skinHref, templateMeta } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import PreviewPane, { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM, type PageMetrics, type PreviewHandle } from './PreviewPane'
-import type { PaperOptions } from './renderContract'
+import { PAPER_DIMENSIONS, resolvePaperSize, type PaperOptions } from './renderContract'
 import { useResumeExport } from './useResumeExport'
 import { useTemplateSeed } from './useTemplateSeed'
 
@@ -245,7 +245,7 @@ export default function LiveWatchPage({
         <div className="flex items-center gap-1.5 shrink-0">
           {pageMetrics && (
             <span className="hidden xl:inline-flex items-center h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] font-studio-mono text-[11px] text-[var(--ink-secondary)]">
-              A4 · {pageMetrics.pageCount}
+              {PAPER_DIMENSIONS[resolvePaperSize(paperOpts, seed)].label} · {pageMetrics.pageCount}
               {snap?.targetPages ? `/${snap.targetPages}` : ''} 页
             </span>
           )}

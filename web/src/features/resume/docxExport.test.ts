@@ -18,7 +18,7 @@ alex@cvkit.example | +86 138-0000-1234 | R&D <Lead>
 2022.06 – 至今
 ::: end
 - 主导 **React 19** & \`TypeScript\` 设计系统落地，LCP 缩短 62%
-- 负责 A < B & C > D 复杂表达式引擎与 *高并发* 渲染管线
+- 负责 A < B & C > D 与 std::vector<int> / Array<bool> 复杂表达式引擎与 *高并发* 渲染管线
 
 | 维度 | 成果 |
 | --- | --- |
@@ -47,13 +47,17 @@ alex@cvkit.example | +86 138-0000-1234 | R&D <Lead>
     expect(parsed.value).toContain('资深前端架构师')
     expect(parsed.value).toContain('2022.06 – 至今')
     expect(parsed.value).toContain('A < B & C > D')
+    expect(parsed.value).toContain('std::vector<int>')
+    expect(parsed.value).toContain('Array<bool>')
     expect(parsed.value).toContain('首屏耗时')
     expect(parsed.value).toContain('94%')
 
-    // Verify A4 twips (11906 x 16838) are written into word/document.xml (stored uncompressed in ZIP)
+    // Verify OOXML schema invariants: A4 twips, <w:tblGrid>/<w:gridCol>, trailing <w:p/> after table
     const rawStr = new TextDecoder().decode(bytes)
     expect(rawStr).toContain('w:w="11906"')
     expect(rawStr).toContain('w:h="16838"')
+    expect(rawStr).toContain('<w:tblGrid><w:gridCol')
+    expect(rawStr).toContain('</w:tbl><w:p/>')
   })
 
   it('writes US Letter twips (12240 x 15840) when paperSize is letter', async () => {

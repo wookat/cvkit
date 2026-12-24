@@ -5,14 +5,14 @@ import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
 import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../design-system'
-import { CATALOG_MAP, coverHref, skinHref, type CatalogEntry } from '../resume/composer'
+import { CATALOG_MAP, coverHref, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
 import { cleanCardTags, matchTaxonomy, matchTemplateMeta, TAXONOMY_GROUPS, type TaxonomyFilter } from './taxonomy'
 
 const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 
-const ALL_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = Object.entries(CATALOG_MAP)
+const ALL_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = SORTED_CATALOG_ENTRIES
 const FLAGSHIP_COUNT = ALL_ENTRIES.filter(([, t]) => t.tier === 'flagship').length
 
 const LANG_OPTIONS: ReadonlyArray<{ value: 'all' | 'zh' | 'en' | 'bilingual'; labelKey: I18nKey }> = [
@@ -178,7 +178,8 @@ export default function TemplateGallery({
     const el = bodyRef.current
     const fitPreview = () => {
       const avail = (el?.clientWidth ?? 820) - 48
-      setZoom(Math.min(1, Math.max(0.4, avail / 794)))
+      const baseW = pv?.id && CATALOG_MAP[pv.id]?.defaultPaper === 'letter' ? 816 : 794
+      setZoom(Math.min(1, Math.max(0.4, avail / baseW)))
     }
     fitPreview()
     const ro = new ResizeObserver(fitPreview)

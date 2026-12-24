@@ -16,7 +16,7 @@ import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Drawer, Icon, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
-import { CATALOG_MAP, composeMd, coverHref, skinHref, templateMeta, type SelItem } from './composer'
+import { CATALOG_MAP, composeMd, coverHref, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
 import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
@@ -31,7 +31,6 @@ import InspectorPanel from './InspectorPanel'
 import { parseMarkdownOutline } from './outline'
 import { parseStoredPaperOpts, serializePaperOpts } from './paperOpts'
 import PreviewPane, {
-  A4_HEIGHT_PX,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   type AvatarMeasuredBox,
@@ -39,7 +38,7 @@ import PreviewPane, {
   type PageMetrics,
   type PreviewHandle,
 } from './PreviewPane'
-import type { AvatarConfig, PaperOptions } from './renderContract'
+import { PAPER_DIMENSIONS, resolvePaperSize, type AvatarConfig, type PaperOptions } from './renderContract'
 import { compressAvatarFile, compressInlineImageFile, useResumeExport } from './useResumeExport'
 import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
@@ -47,7 +46,7 @@ import VersionHistoryDrawer from './VersionHistoryDrawer'
 const ContentEditor = lazy(() => import('./ContentEditor'))
 const AiPanel = lazy(() => import('./AiPanel'))
 
-const CATALOG_ENTRIES = Object.entries(CATALOG_MAP)
+const CATALOG_ENTRIES = SORTED_CATALOG_ENTRIES
 
 const waitFrames = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -333,7 +332,7 @@ export default function EditorPage({
       optsDirtyRef.current = false
     }, 500)
     return () => clearTimeout(optsTimer.current)
-  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, avatarOptsKey, rid, repo])
+  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, opts.paperSize, opts.atsBlind, avatarOptsKey, rid, repo])
 
   const flushSaveNow = useCallback(
     async (silent = false) => {
@@ -618,6 +617,8 @@ export default function EditorPage({
         next.fontSize !== opts.fontSize ||
         next.lineHeight !== opts.lineHeight ||
         next.fontFamily !== opts.fontFamily ||
+        next.paperSize !== opts.paperSize ||
+        next.atsBlind !== opts.atsBlind ||
         JSON.stringify(next.avatar ?? null) !== JSON.stringify(opts.avatar ?? null))
     ) {
       optsDirtyRef.current = true
@@ -793,7 +794,7 @@ export default function EditorPage({
       setSplitPreview(true)
       await waitFrames()
     }
-    const targetH = targetPages * A4_HEIGHT_PX
+    const targetH = targetPages * PAPER_DIMENSIONS[resolvePaperSize(opts, seed)].heightPx
     let curFont = opts.fontSize ?? 14
     let curLh = opts.lineHeight ?? 1.5
     let latest = preview.current?.measure() ?? pageMetrics
@@ -849,7 +850,8 @@ export default function EditorPage({
         .slice(0, 3)
         .map(s => `${s.title}(${s.heightPx}px)`)
         .join('、')
-      const diag = `目标 ${targetPages} 页 A4，当前超出 ${latest?.overflowPx ?? 100}px；最占高度小节：${
+      const paperLbl = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)].label
+      const diag = `目标 ${targetPages} 页 ${paperLbl}，当前超出 ${latest?.overflowPx ?? 100}px；最占高度小节：${
         top || '正文过长'
       }`
       const res = await api.ai('condense', md, diag)
@@ -1320,7 +1322,7 @@ export default function EditorPage({
         open={tplDrawerOpen}
         onClose={() => setTplDrawerOpen(false)}
         title="更换排版皮肤"
-        description={`共 ${CATALOG_ENTRIES.length} 套中文皮肤，切换皮肤不会丢失当前正文`}
+        description={`共 ${CATALOG_ENTRIES.length} 套中英文原创与精修皮肤，切换皮肤不会丢失当前正文`}
         side="left"
         widthClass="w-full max-w-[420px]"
       >

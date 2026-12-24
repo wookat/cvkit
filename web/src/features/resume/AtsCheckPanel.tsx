@@ -94,7 +94,7 @@ export default function AtsCheckPanel({
               chk.status === 'pass'
                 ? 'bg-[var(--status-success-fg)]'
                 : chk.status === 'warn'
-                  ? 'bg-[#D97706]'
+                  ? 'bg-[var(--status-warning-fg)]'
                   : 'bg-[var(--status-danger-solid)]'
             return (
               <div
@@ -168,7 +168,7 @@ export default function AtsCheckPanel({
 
             {report.jdMatch.missing.length > 0 && (
               <div className="space-y-1">
-                <div className="text-[10.5px] font-medium text-[#B45309] dark:text-[#FBBF24]">
+                <div className="text-[10.5px] font-medium text-[var(--status-warning-fg)]">
                   {t('ats.jdMissing', { count: report.jdMatch.missing.length })}
                 </div>
                 <div className="flex flex-wrap gap-1">

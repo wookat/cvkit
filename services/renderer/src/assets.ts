@@ -40,7 +40,6 @@ export function isAllowedAssetUrl(reqUrl: string, allowedOrigin: string | null):
     if (u.origin !== allowedOrigin) return false
     return (
       u.pathname === '/common.css' ||
-      u.pathname === '/iconfont.colors.css' ||
       u.pathname.startsWith('/css/') ||
       u.pathname.startsWith('/fonts/') ||
       u.pathname.startsWith('/images/')

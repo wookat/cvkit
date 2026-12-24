@@ -211,6 +211,9 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     }
 
     const extName = filename.toLowerCase().split('.').pop() || ''
+    if (!['pdf', 'docx', 'md', 'markdown', 'txt'].includes(extName)) {
+      return problem(c, 400, 'validation_error', '仅支持导入 .pdf、.docx、.md 或 .txt 格式的简历文件')
+    }
     let text = ''
     if (extName === 'pdf') {
       try {
@@ -236,7 +239,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       return problem(c, 422, 'validation_error', '未提取到有效简历文本，请检查文件是否为扫描图片 PDF')
     }
 
-    return c.json(structureRawResumeText(text, filename))
+    return c.json(structureRawResumeText(text.slice(0, 100_000), filename))
   })
 
   app.post('/export', exportRoute())

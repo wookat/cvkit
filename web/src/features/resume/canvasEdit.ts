@@ -33,8 +33,8 @@ function serializeNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): string {
     // 绝不吞入嵌套子列表或尾部换行占位
     if (tag === 'UL' || tag === 'OL' || tag === 'BR') continue
 
-    // iconfont 图标保真：<i class="iconfont icon-vuejs"></i> -> icon:vuejs
-    if (tag === 'I' && el.classList.contains('iconfont')) {
+    // iconfont 图标保真：<i class="cv-ic iconfont icon-vuejs"><svg>...</svg></i> -> icon:vuejs
+    if ((tag === 'I' || tag === 'SPAN') && el.classList.contains('iconfont')) {
       const m = ICON_CLASS_RE.exec(el.className)
       if (m) {
         out += `icon:${m[1]}`

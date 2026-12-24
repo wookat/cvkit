@@ -54,13 +54,19 @@ interface CatalogMeta {
   name: string
   slug: string
   tags?: string[]
+  tier?: 'flagship' | 'classic'
+  lang?: 'zh' | 'en' | 'bilingual'
+  ats?: boolean
+  defaultPaper?: 'a4' | 'letter'
   primaryColor?: string
   font?: string
   desc?: string
 }
 
 const CATALOG = catalogJson as Record<string, CatalogMeta>
-const CATALOG_LIST = Object.entries(CATALOG).map(([id, meta]) => ({ id, ...meta }))
+const CATALOG_LIST = Object.entries(CATALOG)
+  .map(([id, meta]) => ({ id, ...meta }))
+  .sort((a, b) => (a.tier === 'flagship' ? 0 : 1) - (b.tier === 'flagship' ? 0 : 1))
 
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
 const jsonText = (data: unknown) => text(JSON.stringify(data))
@@ -126,11 +132,11 @@ export default function mcpRoute() {
     // =========================================================================
     server.tool(
       'template_list',
-      '检索 cvkit 全部 114 套免费简历模板皮肤（支持按岗位/语言/风格关键词或标签筛选）',
+      '检索 cvkit 全部 150 套免费简历模板皮肤（含 36 套国际旗舰原创 + 114 套现代精修，支持按岗位/语言/风格关键词或标签筛选）',
       {
-        query: z.string().optional().describe('关键词搜索（如 前端 / Java / 英文 / 极简 / 校招 / 头像）'),
+        query: z.string().optional().describe('关键词搜索（如 前端 / Java / 英文 / 极简 / 校招 / 头像 / flagship）'),
         tag: z.string().optional().describe('按标签精确过滤（如 通用 / 英文 / 校招 / 社招 / 程序员）'),
-        limit: z.number().int().min(1).max(120).optional().default(20),
+        limit: z.number().int().min(1).max(150).optional().default(20),
       },
       async ({ query, tag, limit }) => {
         const q = (query || '').trim().toLowerCase()
@@ -141,6 +147,8 @@ export default function mcpRoute() {
           return (
             item.id.toLowerCase().includes(q) ||
             item.name.toLowerCase().includes(q) ||
+            (item.tier || '').toLowerCase().includes(q) ||
+            (item.lang || '').toLowerCase().includes(q) ||
             (item.desc || '').toLowerCase().includes(q) ||
             (item.tags ?? []).some(x => x.toLowerCase().includes(q))
           )
@@ -150,6 +158,10 @@ export default function mcpRoute() {
           templates: matched.slice(0, limit).map(m => ({
             templateId: m.id,
             name: m.name,
+            tier: m.tier ?? 'classic',
+            lang: m.lang ?? 'zh',
+            ats: m.ats ?? true,
+            defaultPaper: m.defaultPaper ?? 'a4',
             tags: m.tags ?? [],
             primaryColor: m.primaryColor ?? '',
             font: m.font ?? '',
@@ -812,6 +824,8 @@ export default function mcpRoute() {
                   fontSize ? `字号 ${fontSize}px` : '',
                   lineHeight ? `行距 ${lineHeight}` : '',
                   fontFamily ? `字体 ${fontFamily}` : '',
+                  paperSize ? `纸张 ${paperSize.toUpperCase()}` : '',
+                  atsBlind !== undefined ? (atsBlind ? '开启无照片ATS模式' : '关闭无照片ATS模式') : '',
                 ]
                   .filter(Boolean)
                   .join(' / ') || '样式微调'}）`),

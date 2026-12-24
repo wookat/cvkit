@@ -995,7 +995,7 @@ const PreviewPane = forwardRef<
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [deferredMd, seed, photo, skinCss, avatarOptsKey, canEditCanvas, measureAndEmit, activateTextEdit])
+  }, [deferredMd, seed, photo, skinCss, avatarOptsKey, opts.atsBlind, canEditCanvas, measureAndEmit, activateTextEdit])
 
   useEffect(() => {
     const paper = paperRef.current
@@ -1003,7 +1003,7 @@ const PreviewPane = forwardRef<
     applyPaperStyle(paper, seed, opts)
     const id = requestAnimationFrame(measureAndEmit)
     return () => cancelAnimationFrame(id)
-  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, seed, skinCss, measureAndEmit])
+  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, paperSize, seed, skinCss, measureAndEmit])
 
   useEffect(() => {
     const id = requestAnimationFrame(measureAndEmit)
@@ -1052,7 +1052,8 @@ const PreviewPane = forwardRef<
 
   const getPaperScaleX = () => {
     const pRect = paperRef.current?.getBoundingClientRect()
-    return pRect && pRect.width > 0 ? pRect.width / A4_WIDTH_PX : zoomRef.current || 1
+    const w = paperDimRef.current.widthPx
+    return pRect && pRect.width > 0 ? pRect.width / w : zoomRef.current || 1
   }
 
   const startAvatarPointer = (
@@ -1097,10 +1098,11 @@ const PreviewPane = forwardRef<
 
     let next: ActiveDrag
     if (cur.mode === 'move') {
-      const maxX = Math.max(0, Math.min(750, A4_WIDTH_PX - cur.originWidth))
+      const dim = paperDimRef.current
+      const maxX = Math.max(0, Math.min(750, dim.widthPx - cur.originWidth))
       const maxY = Math.max(
         0,
-        Math.min(1080, Math.max(A4_HEIGHT_PX, metrics.contentHeightPx) - cur.originHeight),
+        Math.min(1080, Math.max(dim.heightPx, metrics.contentHeightPx) - cur.originHeight),
       )
       const left = Math.round(clamp(cur.originLeft + dx, 0, maxX))
       const top = Math.round(clamp(cur.originTop + dy, 0, maxY))
@@ -1293,7 +1295,8 @@ const PreviewPane = forwardRef<
 
             {opts.showPages !== false && (
               <div className="absolute inset-0 pointer-events-none">
-                {[1123, 2246, 3369, 4492].map((y, idx) => {
+                {[1, 2, 3, 4].map((pageIdx, idx) => {
+                  const y = pageIdx * paperDim.heightPx
                   const isTarget = targetPages === idx + 1
                   return (
                     <div

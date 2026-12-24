@@ -5,11 +5,11 @@ import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
 import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, Tabs } from '../../design-system'
-import { CATALOG_MAP, coverHref } from '../resume/composer'
+import { CATALOG_MAP, coverHref, SORTED_CATALOG_ENTRIES } from '../resume/composer'
 import { cleanCardTags } from '../templates/taxonomy'
 
-const FEATURED_IDS = Object.keys(CATALOG_MAP).slice(0, 8)
-const TOTAL_TEMPLATES = Object.keys(CATALOG_MAP).length
+const FEATURED_IDS = SORTED_CATALOG_ENTRIES.slice(0, 8).map(([id]) => id)
+const TOTAL_TEMPLATES = SORTED_CATALOG_ENTRIES.length
 
 const STAGE_VARS = [
   'var(--stage-blue)',

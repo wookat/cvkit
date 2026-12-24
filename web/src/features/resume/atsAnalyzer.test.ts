@@ -42,13 +42,13 @@ TypeScript, Go, Rust, PostgreSQL, Kubernetes, Cloudflare Workers`
 
   it('flags US Letter photo compliance warning when photo is shown without atsBlind and computes bilingual JD keyword match', () => {
     const md = `# 张知远
-zhiyuan@example.cn
+john_doe@example.cn
 
 ## 工作经历
-- 负责 React 19、TypeScript、Cloudflare Workers 架构开发，性能优化 45%
+- 负责 React 19、TypeScript、Cloudflare Workers 与 Array<string> 类型系统开发，性能优化 45%
 - 主导 Node.js 边缘网关建设与单元测试体系`
 
-    const jd = `Looking for a Senior Frontend Engineer experienced with TypeScript, React, Cloudflare Workers, GraphQL, Docker, and Kubernetes. 熟悉 Node.js 性能优化与微前端架构。`
+    const jd = `Looking for a Senior Frontend Engineer experienced with React/TypeScript, Cloudflare Workers, GraphQL/Docker, and Kubernetes. 熟悉 Node.js 性能优化与微前端架构。`
 
     const report = analyzeResumeAts(md, {
       jd,
@@ -58,6 +58,9 @@ zhiyuan@example.cn
       pageCount: 2,
       targetPages: 1,
     })
+
+    expect(report.plainText).toContain('john_doe@example.cn')
+    expect(report.plainText).toContain('Array<string>')
 
     const photoWarn = report.checks.find(c => c.id === 'photo-compliance')
     expect(photoWarn?.status).toBe('warn')
@@ -74,5 +77,6 @@ zhiyuan@example.cn
     expect(matchedLower).toContain('react')
     expect(missingLower).toContain('kubernetes')
     expect(missingLower).toContain('graphql')
+    expect(missingLower).toContain('docker')
   })
 })

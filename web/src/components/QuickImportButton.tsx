@@ -41,13 +41,17 @@ export default function QuickImportButton({
   const [busy, setBusy] = useState(false)
 
   const handleFile = async (file: File) => {
+    const ext = file.name.toLowerCase().split('.').pop() || ''
+    if (!['pdf', 'docx', 'md', 'markdown', 'txt'].includes(ext)) {
+      toast(t('import.failed', { reason: 'PDF / DOCX / MD / TXT only' }), 'error')
+      return
+    }
     if (file.size > MAX_IMPORT_BYTES) {
-      toast(t('import.failed', { reason: '文件超过 6MB 限制' }), 'error')
+      toast(t('import.failed', { reason: 'Max 6MB' }), 'error')
       return
     }
     setBusy(true)
     try {
-      const ext = file.name.toLowerCase().split('.').pop() || ''
       const draft =
         ext === 'md' || ext === 'markdown' || ext === 'txt'
           ? structureRawResumeText(await file.text(), file.name)

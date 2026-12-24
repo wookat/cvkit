@@ -110,12 +110,15 @@ function isContactLike(line: string): boolean {
   return /@|https?:\/\/|github\.com|linkedin\.com|\+?\d[\d\s\-()]{7,}|[|｜]/.test(line)
 }
 
+const MAX_STRUCTURED_MD_CHARS = 100_000
+
 export function structureRawResumeText(rawInput: string, filename?: string): StructuredResumeDraft {
   const normalized = String(rawInput || '')
     .replace(/\r\n?/g, '\n')
     .split('\0')
     .join('')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .slice(0, MAX_STRUCTURED_MD_CHARS)
   const trimmed = normalized.trim()
   const fallbackTitle = cleanFilenameTitle(filename) || '导入简历'
 
@@ -140,7 +143,7 @@ export function structureRawResumeText(rawInput: string, filename?: string): Str
     const h1 = trimmed.match(/^#\s+(.+)$/m)?.[1]?.replace(/[*_`]/g, '').trim()
     return {
       title: (h1 || fallbackTitle).slice(0, 60),
-      md: rawInput,
+      md: normalized,
       detectedLang,
       suggestedTemplateId,
       suggestedPaperSize,
@@ -222,7 +225,7 @@ export function structureRawResumeText(rawInput: string, filename?: string): Str
 
   return {
     title,
-    md: `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`,
+    md: `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_STRUCTURED_MD_CHARS)}\n`,
     detectedLang,
     suggestedTemplateId,
     suggestedPaperSize,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
+import { markdownToHTML } from '../../../../shared/mth'
 import { convertResumeDOM } from '../../../../shared/mth/render'
 import {
   applyCanvasLineEdit,
@@ -82,6 +83,14 @@ describe('Task 1: opt-in line sourceMap & bidirectional canvas DOM <-> Markdown 
     expect(serializeEditableDomToMd(el)).toBe(
       'icon:bytedance **字节跳动** · *前端* · `TypeScript` · [GitHub](https://github.com/wookat) · !bg[核心](#ffdc63) · !c[亮点](#0072e5)',
     )
+
+    // Real markdownToHTML round-trip with inline SVG <i class="cv-ic iconfont icon-...">
+    const rendered = document.createElement('div')
+    rendered.innerHTML = markdownToHTML('icon:github **项目架构** · icon:email hello@cvkit.dev')
+    const p = rendered.querySelector('p') as HTMLElement
+    expect(p).toBeTruthy()
+    expect(p.querySelector('i.iconfont.icon-github svg')).toBeTruthy()
+    expect(serializeEditableDomToMd(p)).toBe('icon:github **项目架构** · icon:email hello@cvkit.dev')
   })
 
   it('applies single-line edits preserving heading/list/quote/table prefixes and protects ::: directives', () => {

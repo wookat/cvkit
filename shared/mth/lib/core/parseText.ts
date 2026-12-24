@@ -89,6 +89,6 @@ function parseSingleLineCode(text: string) {
 // 处理图标（100% 原创内联 SVG，兼容所有 icon:* 语法且零第三方字体依赖）
 function parseIcon(text: string) {
   return text.replace(/icon:(\w+)(\s|\b)/g, ($, $1) => {
-    return `<span class="cv-ic iconfont icon-${$1}" aria-hidden="true">${renderInlineSvgIcon($1)}</span>`
+    return `<i class="cv-ic iconfont icon-${$1}" aria-hidden="true">${renderInlineSvgIcon($1)}</i>`
   })
 }

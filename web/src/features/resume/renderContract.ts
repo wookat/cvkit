@@ -234,7 +234,7 @@ export function applyAvatarToPaper(
       img.style.height = activeShape === 'circle' ? `${w}px` : `${Math.round(w * 1.25)}px`
       img.style.objectFit = 'cover'
     } else if (activeShape === 'circle') {
-      img.style.height = '26mm'
+      img.style.height = '98px'
       img.style.objectFit = 'cover'
     }
   }
@@ -245,7 +245,7 @@ export function applyAvatarToPaper(
 export const PAPER_RESET = `
 :host{display:block;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal}
 *{margin:0;padding:0;box-sizing:border-box}
-.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;min-height:1123px}
+.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;min-height:var(--paper-height,1123px)}
 `
 
 export function paperStyle(seed: TemplateSeed, opts: PaperOptions = {}): Record<string, string> {
@@ -256,6 +256,7 @@ export function paperStyle(seed: TemplateSeed, opts: PaperOptions = {}): Record<
     '--paper-height': `${dim.heightPx}px`,
     '--A4_width': `${dim.widthPx}px`,
     '--A4_height': `${dim.heightPx}px`,
+    'min-height': `${dim.heightPx}px`,
     '--markdown-primary-color': seed.primaryColor || '#000',
     '--markdown-primary-bg-color': opts.color || seed.primaryBgColor || '#333',
     'font-family': opts.fontFamily || `"${seed.font || 'Noto Serif SC'}", 'Noto Sans SC', serif`,

@@ -117,12 +117,14 @@ export function extractAtsPlainText(md: string): string {
   const cleanInline = (s: string): string =>
     s
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
+      .replace(/!(?:bg|c)\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/\bicon:[a-z0-9_-]+\b/gi, '')
-      .replace(/<[^>]+>/g, ' ')
+      .replace(/<\/?(?:span|div|strong|em|b|i|a|br|p|h[1-6])(?:\s[^>]*)?\/?>/gi, ' ')
       .replace(/^\s*#{1,6}\s+/, '')
       .replace(/^\s*>\s?/, '')
-      .replace(/[*_`~]/g, '')
+      .replace(/[*`~]/g, '')
+      .replace(/(^|\s)_([^_\s][^_]*?)_(?=\s|$|[.,;:!?])/g, '$1$2')
       .replace(/\s+/g, ' ')
       .trim()
 
@@ -139,7 +141,7 @@ export function extractAtsPlainText(md: string): string {
       colCells = []
       continue
     }
-    if (/^:::\s*(?:headStart|headEnd|\d+|left|center|right|$)/i.test(trimmed)) {
+    if (/^:::\s*(?:headStart|headEnd|mainStart|mainEnd|\d+|left|center|right|$)/i.test(trimmed)) {
       continue
     }
     if (/^[-*_]{3,}$/.test(trimmed)) continue
@@ -209,14 +211,15 @@ function extractJdKeywords(jd: string): string[] {
     if (raw.includes(term)) add(term)
   }
 
-  // 3. English/tech single tokens
-  const enTokens = raw.match(/[A-Za-z][A-Za-z0-9.+#/-]{1,24}/g) ?? []
+  // 3. English/tech single tokens (split slash-joined skills like React/TypeScript while preserving CI/CD via KNOWN_EN_PHRASES)
+  const enTokens = raw.match(/[A-Za-z][A-Za-z0-9.+#-]{1,24}/g) ?? []
   for (const tok of enTokens) {
     const lower = tok.toLowerCase().replace(/\.$/, '')
     if (lower.length < 2 || EN_STOP_WORDS.has(lower)) continue
     if (/^\d+$/.test(lower)) continue
-    // Skip fragments already covered by a multi-word phrase
-    const coveredByPhrase = Array.from(seen.keys()).some(k => k.includes(' ') && k.split(/\s+/).includes(lower))
+    const coveredByPhrase = Array.from(seen.keys()).some(
+      k => (k.includes(' ') || k.includes('/')) && k.split(/[\s/]+/).includes(lower),
+    )
     if (coveredByPhrase) continue
     add(tok.replace(/\.$/, ''))
   }

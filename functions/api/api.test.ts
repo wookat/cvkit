@@ -923,5 +923,12 @@ describe('overhauled /api/* and /api/mcp', () => {
       body: JSON.stringify({ filename: 'broken.pdf', data: btoa('not-a-valid-pdf') }),
     }), env)
     expect(corruptPdf.status).toBe(422)
+
+    const unsupportedExt = await app.fetch(new Request('https://codecv.zalize.com/api/import-draft', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.55' },
+      body: JSON.stringify({ filename: 'archive.zip', data: btoa('PK\x03\x04binary-payload-data-long-enough') }),
+    }), env)
+    expect(unsupportedExt.status).toBe(400)
   })
 })

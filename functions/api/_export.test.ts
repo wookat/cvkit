@@ -188,10 +188,10 @@ describe('functions/api/_export security & server-side rendering', () => {
     expect(capturedHtml[capturedHtml.length - 1]).toContain('print-color-adjust:exact')
   })
 
-  it('renderer asset sandbox allows /iconfont.colors.css and serves assets directly from env.ASSETS with CORS header (bypassing public WAF)', async () => {
+  it('renderer asset sandbox allows /common.css (rejecting deleted /iconfont.colors.css) and serves assets directly from env.ASSETS with CORS header', async () => {
     const origin = 'https://codecv.zalize.com'
     expect(isAllowedAssetUrl(`${origin}/common.css`, origin)).toBe(true)
-    expect(isAllowedAssetUrl(`${origin}/iconfont.colors.css`, origin)).toBe(true)
+    expect(isAllowedAssetUrl(`${origin}/iconfont.colors.css`, origin)).toBe(false)
     expect(isAllowedAssetUrl(`${origin}/css/style_22.css`, origin)).toBe(true)
     expect(isAllowedAssetUrl(`${origin}/fonts/slices/x.woff2`, origin)).toBe(true)
     expect(isAllowedAssetUrl(`${origin}/images/avatar-placeholder.svg`, origin)).toBe(true)

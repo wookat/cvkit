@@ -19,6 +19,15 @@ export interface CatalogEntry {
 
 export const CATALOG_MAP = catalog as Readonly<Record<string, CatalogEntry>>
 
+// ECMAScript 枚举对象键时会将整数键（"22".."109"）排在字符串键（"fg_*"）之前，此处显式按旗舰原创优先排序
+export const SORTED_CATALOG_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = Object.entries(CATALOG_MAP).sort(
+  ([, a], [, b]) => {
+    const af = a.tier === 'flagship' ? 0 : 1
+    const bf = b.tier === 'flagship' ? 0 : 1
+    return af - bf
+  },
+)
+
 export { coverHref, SECTION_TITLE, skinHref, type SelItem }
 
 export function composeMd(opts: {

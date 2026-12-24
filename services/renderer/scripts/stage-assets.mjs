@@ -8,7 +8,7 @@ const serviceDir = resolve(here, '..')
 const publicDir = resolve(serviceDir, '../../public')
 const outDir = resolve(serviceDir, '.assets')
 
-const ENTRIES = ['common.css', 'iconfont.colors.css', 'css', 'fonts', 'images']
+const ENTRIES = ['common.css', 'css', 'fonts', 'images']
 
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })

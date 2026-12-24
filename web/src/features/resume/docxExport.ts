@@ -120,8 +120,20 @@ function escapeXml(raw: string): string {
   let clean = ''
   for (let i = 0; i < raw.length; i++) {
     const code = raw.charCodeAt(i)
-    if (code === 0x09 || code === 0x0a || code === 0x0d || (code >= 0x20 && code <= 0xd7ff) || (code >= 0xe000 && code <= 0xfffd)) {
+    if (
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0d ||
+      (code >= 0x20 && code <= 0xd7ff) ||
+      (code >= 0xe000 && code <= 0xfffd)
+    ) {
       clean += raw[i]
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < raw.length) {
+      const low = raw.charCodeAt(i + 1)
+      if (low >= 0xdc00 && low <= 0xdfff) {
+        clean += raw[i] + raw[i + 1]
+        i++
+      }
     }
   }
   return clean
@@ -144,14 +156,35 @@ function normalizeHexColor(hex?: string): string {
 function stripNonTextTokens(s: string): string {
   return s
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
+    .replace(/!(?:bg|c)\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\bicon:[a-z0-9_-]+\b/gi, '')
-    .replace(/<\/?(?:span|div|strong|em|b|i|a|br)[^>]*>/gi, ' ')
+    .replace(/<\/?(?:span|div|strong|em|b|i|a|br)(?:\s[^>]*)?\/?>/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
-function buildInlineRunsXml(rawText: string, extraRPr = ''): string {
+interface RunStyleSpec {
+  bold?: boolean
+  italic?: boolean
+  code?: boolean
+  color?: string
+  szHalfPts?: number
+}
+
+function formatRPr(spec: RunStyleSpec): string {
+  // Strict ECMA-376 <w:rPr> element order: rFonts -> b -> i -> color -> sz -> szCs -> shd
+  let inner = ''
+  if (spec.code) inner += '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>'
+  if (spec.bold) inner += '<w:b/>'
+  if (spec.italic) inner += '<w:i/>'
+  if (spec.color) inner += `<w:color w:val="${spec.color}"/>`
+  if (spec.szHalfPts) inner += `<w:sz w:val="${spec.szHalfPts}"/><w:szCs w:val="${spec.szHalfPts}"/>`
+  if (spec.code) inner += '<w:shd w:val="clear" w:fill="F4F4F5"/>'
+  return inner ? `<w:rPr>${inner}</w:rPr>` : ''
+}
+
+function buildInlineRunsXml(rawText: string, baseStyle: RunStyleSpec = {}): string {
   const text = stripNonTextTokens(rawText)
   if (!text) return ''
 
@@ -159,29 +192,26 @@ function buildInlineRunsXml(rawText: string, extraRPr = ''): string {
   let lastIdx = 0
   let xml = ''
 
-  const emitRun = (val: string, styleXml: string) => {
+  const emitRun = (val: string, overrides: RunStyleSpec) => {
     if (!val) return
-    const rPr = `${extraRPr}${styleXml}`
-    xml += `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}<w:t xml:space="preserve">${escapeXml(val)}</w:t></w:r>`
+    const rPr = formatRPr({ ...baseStyle, ...overrides })
+    xml += `<w:r>${rPr}<w:t xml:space="preserve">${escapeXml(val)}</w:t></w:r>`
   }
 
   for (const m of text.matchAll(tokenRe)) {
     const idx = m.index ?? 0
-    if (idx > lastIdx) emitRun(text.slice(lastIdx, idx), '')
+    if (idx > lastIdx) emitRun(text.slice(lastIdx, idx), {})
     const tok = m[0]
     if (tok.startsWith('**') && tok.endsWith('**')) {
-      emitRun(tok.slice(2, -2), '<w:b/>')
+      emitRun(tok.slice(2, -2), { bold: true })
     } else if (tok.startsWith('`') && tok.endsWith('`')) {
-      emitRun(
-        tok.slice(1, -1),
-        '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:shd w:val="clear" w:fill="F4F4F5"/>',
-      )
+      emitRun(tok.slice(1, -1), { code: true })
     } else if (tok.startsWith('*') && tok.endsWith('*')) {
-      emitRun(tok.slice(1, -1), '<w:i/>')
+      emitRun(tok.slice(1, -1), { italic: true })
     }
     lastIdx = idx + tok.length
   }
-  if (lastIdx < text.length) emitRun(text.slice(lastIdx), '')
+  if (lastIdx < text.length) emitRun(text.slice(lastIdx), {})
   return xml
 }
 
@@ -216,39 +246,45 @@ function parseColDirectiveArgs(rest: string, defaultAlign: 'left' | 'center' | '
 function buildBorderlessColTableXml(cols: ColSpec[], usableWidthDxa: number): string {
   if (!cols.length) return ''
   const totalSpecified = cols.reduce((acc, c) => acc + c.widthPct, 0)
+  const colWidths = cols.map(col =>
+    Math.max(800, Math.round((usableWidthDxa * col.widthPct) / Math.max(1, totalSpecified))),
+  )
+  const gridXml = `<w:tblGrid>${colWidths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
   const cellsXml = cols
-    .map(col => {
-      const cellW = Math.max(800, Math.round((usableWidthDxa * col.widthPct) / Math.max(1, totalSpecified)))
+    .map((col, idx) => {
+      const cellW = colWidths[idx]
       const jc = col.align === 'right' ? 'right' : col.align === 'center' ? 'center' : 'left'
+      // Strict ECMA-376 <w:pPr> order: spacing -> jc
       const body = col.lines
         .filter(l => l.trim().length > 0)
-        .map(l => pXml(buildInlineRunsXml(l), `<w:jc w:val="${jc}"/><w:spacing w:before="40" w:after="40"/>`))
+        .map(l => pXml(buildInlineRunsXml(l), `<w:spacing w:before="40" w:after="40"/><w:jc w:val="${jc}"/>`))
         .join('')
       return `<w:tc><w:tcPr><w:tcW w:w="${cellW}" w:type="dxa"/><w:tcBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/></w:tcBorders></w:tcPr>${body || '<w:p/>'}</w:tc>`
     })
     .join('')
 
-  return `<w:tbl><w:tblPr><w:tblW w:w="${usableWidthDxa}" w:type="dxa"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tr>${cellsXml}</w:tr></w:tbl>`
+  return `<w:tbl><w:tblPr><w:tblW w:w="${usableWidthDxa}" w:type="dxa"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>${gridXml}<w:tr>${cellsXml}</w:tr></w:tbl>`
 }
 
 function buildGfmTableXml(rows: string[][], usableWidthDxa: number): string {
   if (!rows.length) return ''
   const colCount = Math.max(...rows.map(r => r.length), 1)
   const colW = Math.max(900, Math.floor(usableWidthDxa / colCount))
+  const gridXml = `<w:tblGrid>${Array.from({ length: colCount }, () => `<w:gridCol w:w="${colW}"/>`).join('')}</w:tblGrid>`
   const rowsXml = rows
     .map((row, rIdx) => {
       const isHeader = rIdx === 0
       const cells = Array.from({ length: colCount }, (_, cIdx) => {
         const text = row[cIdx] ?? ''
         const shd = isHeader ? '<w:shd w:val="clear" w:fill="F4F4F5"/>' : ''
-        const runs = buildInlineRunsXml(text, isHeader ? '<w:b/>' : '')
+        const runs = buildInlineRunsXml(text, isHeader ? { bold: true } : {})
         return `<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/>${shd}</w:tcPr>${pXml(runs, '<w:spacing w:before="40" w:after="40"/>')}</w:tc>`
       }).join('')
       return `<w:tr>${cells}</w:tr>`
     })
     .join('')
 
-  return `<w:tbl><w:tblPr><w:tblW w:w="${usableWidthDxa}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="E4E4E7"/><w:left w:val="single" w:sz="4" w:color="E4E4E7"/><w:bottom w:val="single" w:sz="4" w:color="E4E4E7"/><w:right w:val="single" w:sz="4" w:color="E4E4E7"/><w:insideH w:val="single" w:sz="4" w:color="E4E4E7"/><w:insideV w:val="single" w:sz="4" w:color="E4E4E7"/></w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>${rowsXml}</w:tbl>`
+  return `<w:tbl><w:tblPr><w:tblW w:w="${usableWidthDxa}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="E4E4E7"/><w:left w:val="single" w:sz="4" w:color="E4E4E7"/><w:bottom w:val="single" w:sz="4" w:color="E4E4E7"/><w:right w:val="single" w:sz="4" w:color="E4E4E7"/><w:insideH w:val="single" w:sz="4" w:color="E4E4E7"/><w:insideV w:val="single" w:sz="4" w:color="E4E4E7"/></w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>${gridXml}${rowsXml}</w:tbl>`
 }
 
 function buildDocumentBodyXml(md: string, accentHex: string, usableWidthDxa: number): string {
@@ -265,8 +301,8 @@ function buildDocumentBodyXml(md: string, accentHex: string, usableWidthDxa: num
       continue
     }
 
-    // Ignore headStart / headEnd wrappers
-    if (/^:::\s*(?:headStart|headEnd)\b/i.test(trimmed)) {
+    // Ignore headStart / headEnd / mainStart / mainEnd wrappers
+    if (/^:::\s*(?:headStart|headEnd|mainStart|mainEnd)\b/i.test(trimmed)) {
       i++
       continue
     }
@@ -337,40 +373,40 @@ function buildDocumentBodyXml(md: string, accentHex: string, usableWidthDxa: num
 
     // H1
     if (trimmed.startsWith('# ')) {
-      const runs = buildInlineRunsXml(trimmed.slice(2), '<w:b/><w:sz w:val="36"/><w:szCs w:val="36"/><w:color w:val="111114"/>')
+      const runs = buildInlineRunsXml(trimmed.slice(2), { bold: true, color: '111114', szHalfPts: 36 })
       blocks.push(pXml(runs, '<w:spacing w:before="40" w:after="80"/>'))
       i++
       continue
     }
 
-    // H2 (section header with accent border)
+    // H2 (section header with accent border; strict ECMA-376 <w:pPr> order: keepNext -> pBdr -> spacing)
     if (trimmed.startsWith('## ')) {
-      const runs = buildInlineRunsXml(trimmed.slice(3), `<w:b/><w:sz w:val="24"/><w:szCs w:val="24"/><w:color w:val="${accentHex}"/>`)
+      const runs = buildInlineRunsXml(trimmed.slice(3), { bold: true, color: accentHex, szHalfPts: 24 })
       blocks.push(
         pXml(
           runs,
-          `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${accentHex}"/></w:pBdr><w:spacing w:before="180" w:after="80"/><w:keepNext/>`,
+          `<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${accentHex}"/></w:pBdr><w:spacing w:before="180" w:after="80"/>`,
         ),
       )
       i++
       continue
     }
 
-    // H3
+    // H3 (strict ECMA-376 <w:pPr> order: keepNext -> spacing)
     if (trimmed.startsWith('### ')) {
-      const runs = buildInlineRunsXml(trimmed.slice(4), '<w:b/><w:sz w:val="21"/><w:szCs w:val="21"/><w:color w:val="18181B"/>')
-      blocks.push(pXml(runs, '<w:spacing w:before="110" w:after="40"/><w:keepNext/>'))
+      const runs = buildInlineRunsXml(trimmed.slice(4), { bold: true, color: '18181B', szHalfPts: 21 })
+      blocks.push(pXml(runs, '<w:keepNext/><w:spacing w:before="110" w:after="40"/>'))
       i++
       continue
     }
 
-    // Bullet / ordered list item
+    // Bullet / ordered list item (strict ECMA-376 <w:pPr> order: spacing -> ind)
     const bulletMatch = trimmed.match(/^(?:[-*+•]|(\d+[.)]))\s+(.*)$/)
     if (bulletMatch) {
       const prefix = bulletMatch[1] ? `${bulletMatch[1]} ` : '• '
       const prefixRun = `<w:r><w:rPr><w:color w:val="${accentHex}"/></w:rPr><w:t xml:space="preserve">${escapeXml(prefix)}</w:t></w:r>`
       const runs = buildInlineRunsXml(bulletMatch[2])
-      blocks.push(pXml(`${prefixRun}${runs}`, '<w:ind w:left="300" w:hanging="180"/><w:spacing w:before="20" w:after="40"/>'))
+      blocks.push(pXml(`${prefixRun}${runs}`, '<w:spacing w:before="20" w:after="40"/><w:ind w:left="300" w:hanging="180"/>'))
       i++
       continue
     }
@@ -383,7 +419,11 @@ function buildDocumentBodyXml(md: string, accentHex: string, usableWidthDxa: num
     i++
   }
 
-  return blocks.join('') || '<w:p/>'
+  // ECMA-376 requires a paragraph element immediately before <w:sectPr> when body ends with a table
+  if (!blocks.length || blocks[blocks.length - 1].endsWith('</w:tbl>')) {
+    blocks.push('<w:p/>')
+  }
+  return blocks.join('')
 }
 
 export function buildResumeDocxBytes(md: string, opts: DocxExportOptions = {}): Uint8Array {
