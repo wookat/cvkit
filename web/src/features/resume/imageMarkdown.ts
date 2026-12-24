@@ -1,4 +1,4 @@
-// Markdown 正文图片解析与安全编辑工具（识别内联头像 / 替换 / 删除 / 光标处插入）
+// Markdown 正文图片解析、稳定 Key 枚举、删除位移迁移与安全编辑工具（前后端 / MCP / 四态编辑共用）
 
 export interface MarkdownImageMatch {
   index: number
@@ -9,7 +9,14 @@ export interface MarkdownImageMatch {
   raw: string
 }
 
+export interface EnumeratedInlineImage extends MarkdownImageMatch {
+  key: string
+  canonicalSrc: string
+  occurrence: number
+}
+
 const MD_IMAGE_RE = /!\[([^\]]*)\]\(([^\s)]+)\)/g
+const SAME_ORIGIN_MEDIA_RE = /^https?:\/\/[^/\s]+(\/i\/[0-9a-f]{12,20}\.(?:webp|jpg|png|gif))$/i
 
 export function isAvatarImageRef(alt: string, src: string): boolean {
   const a = (alt || '').trim()
@@ -21,6 +28,37 @@ export function isAvatarImageRef(alt: string, src: string): boolean {
     /\/images\/avatar-placeholder\.svg$/i.test(s) ||
     s === 'avatar.jpg'
   )
+}
+
+/** 同步确定性 12 位十六进制摘要（供本地离线回退 data URL 映射为短 key，防止撑爆 paper_opts） */
+function shortHash12(input: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x01000193
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i)
+    h1 ^= ch
+    h1 = Math.imul(h1, 0x01000193) >>> 0
+    h2 ^= ch ^ (i & 0xff)
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0').slice(0, 4)}`
+}
+
+export function normalizeCanonicalImageSrc(rawSrc: string): string {
+  const trimmed = String(rawSrc || '').trim()
+  if (!trimmed) return ''
+  const mediaMatch = SAME_ORIGIN_MEDIA_RE.exec(trimmed)
+  if (mediaMatch) return mediaMatch[1]
+  if (trimmed.startsWith('data:')) {
+    return `data:${shortHash12(trimmed)}`
+  }
+  return trimmed
+}
+
+export function canonicalImageKey(src: string, occurrence = 0): string {
+  const canon = normalizeCanonicalImageSrc(src)
+  const safeOcc = Number.isFinite(occurrence) && occurrence >= 0 ? Math.floor(occurrence) : 0
+  return `${canon}#${safeOcc}`
 }
 
 export function findMarkdownImages(md: string): MarkdownImageMatch[] {
@@ -40,6 +78,115 @@ export function findMarkdownImages(md: string): MarkdownImageMatch[] {
   return list
 }
 
+/** 枚举全部非头像正文图片并分配稳定 key（<canonicalSrc>#<occurrence>） */
+export function enumerateInlineImages(md: string): EnumeratedInlineImage[] {
+  const counts = new Map<string, number>()
+  const out: EnumeratedInlineImage[] = []
+  for (const item of findMarkdownImages(md)) {
+    if (isAvatarImageRef(item.alt, item.src)) continue
+    const canonicalSrc = normalizeCanonicalImageSrc(item.src)
+    const occ = counts.get(canonicalSrc) ?? 0
+    counts.set(canonicalSrc, occ + 1)
+    out.push({
+      ...item,
+      canonicalSrc,
+      occurrence: occ,
+      key: `${canonicalSrc}#${occ}`,
+    })
+  }
+  return out
+}
+
+/** 删除重复图片中的第 deletedOcc 张时，原子把 k > deletedOcc 的样式配置前移至 k - 1 */
+export function shiftImageConfigsOnDelete<T>(
+  images: Record<string, T> | undefined,
+  src: string,
+  deletedOcc: number,
+): Record<string, T> | undefined {
+  if (!images) return undefined
+  const canon = normalizeCanonicalImageSrc(src)
+  const prefix = `${canon}#`
+  const next: Record<string, T> = {}
+  for (const [k, v] of Object.entries(images)) {
+    if (!k.startsWith(prefix)) {
+      next[k] = v
+      continue
+    }
+    const idx = Number(k.slice(prefix.length))
+    if (!Number.isInteger(idx) || idx < 0) {
+      next[k] = v
+      continue
+    }
+    if (idx === deletedOcc) continue
+    if (idx > deletedOcc) {
+      next[`${prefix}${idx - 1}`] = v
+    } else {
+      next[k] = v
+    }
+  }
+  return Object.keys(next).length > 0 ? next : undefined
+}
+
+/** 替换图片源时把原样式配置原子迁移至新 Key */
+export function migrateImageConfigKey<T>(
+  images: Record<string, T> | undefined,
+  oldKey: string,
+  newKey: string,
+): Record<string, T> | undefined {
+  if (!images || oldKey === newKey || !(oldKey in images)) return images
+  const next: Record<string, T> = { ...images }
+  next[newKey] = next[oldKey]
+  delete next[oldKey]
+  return Object.keys(next).length > 0 ? next : undefined
+}
+
+/** 导出 .md 时自动将站内相对短链 /i/<hex>.<ext> 补全为绝对 URL，确保外部阅读器/编辑器开箱可见（跳过代码块与行内代码） */
+export function expandMediaUrlsForExport(md: string, origin: string): string {
+  const cleanOrigin = String(origin || '').replace(/\/+$/, '')
+  if (!cleanOrigin || !md.includes('/i/')) return md
+  const lines = md.split('\n')
+  let inFence = false
+  return lines
+    .map(line => {
+      if (line.trimStart().startsWith('```')) {
+        inFence = !inFence
+        return line
+      }
+      if (inFence || !line.includes('/i/')) return line
+      let out = ''
+      let i = 0
+      const n = line.length
+      let plain = ''
+      const flush = () => {
+        if (!plain) return
+        out += plain.replace(
+          /!\[([^\]]*)\]\((\/i\/[0-9a-f]{12,20}\.(?:webp|jpg|png|gif))\)/g,
+          (_m, alt: string, path: string) => `![${alt}](${cleanOrigin}${path})`,
+        )
+        plain = ''
+      }
+      while (i < n) {
+        if (line[i] === '`') {
+          let tickLen = 1
+          while (i + tickLen < n && line[i + tickLen] === '`') tickLen++
+          const fence = '`'.repeat(tickLen)
+          const closeIdx = line.indexOf(fence, i + tickLen)
+          if (closeIdx !== -1) {
+            flush()
+            out += line.slice(i, closeIdx + tickLen)
+            i = closeIdx + tickLen
+            continue
+          }
+        }
+        plain += line[i]
+        i++
+      }
+      flush()
+      return out
+    })
+    .join('\n')
+}
+
 export function hasInlineAvatarMarkdown(md: string): boolean {
   return findMarkdownImages(md).some(item => isAvatarImageRef(item.alt, item.src))
 }
@@ -50,12 +197,14 @@ function locateImageMatch(
   targetAlt: string,
   occurrence: number,
 ): MarkdownImageMatch | null {
-  const all = findMarkdownImages(md)
-  const exact = all.filter(item => item.src === targetSrc && item.alt === targetAlt)
-  if (exact[occurrence]) return exact[occurrence]
-  const bySrc = all.filter(item => item.src === targetSrc)
+  const all = findMarkdownImages(md).filter(item => !isAvatarImageRef(item.alt, item.src))
+  const targetCanon = normalizeCanonicalImageSrc(targetSrc)
+  const bySrc = all.filter(
+    item => item.src === targetSrc || normalizeCanonicalImageSrc(item.src) === targetCanon,
+  )
   if (bySrc[occurrence]) return bySrc[occurrence]
-  return bySrc[0] ?? exact[0] ?? null
+  const exact = bySrc.filter(item => item.alt === targetAlt)
+  return exact[occurrence] ?? exact[0] ?? bySrc[0] ?? null
 }
 
 export function replaceMarkdownImageAt(
@@ -84,7 +233,6 @@ export function removeMarkdownImageAt(
   const nextNl = after.indexOf('\n')
   const lineTail = nextNl === -1 ? after : after.slice(0, nextNl)
   const lineHead = before.slice(lineStart)
-  // 若图片独占一行，则连同该行换行一起清理，保持 Markdown 整洁
   if (!lineHead.trim() && !lineTail.trim()) {
     const cutStart = lineStart > 0 ? lineStart - 1 : 0
     const cutEnd = nextNl === -1 ? md.length : hit.end + nextNl + (lineStart === 0 ? 1 : 0)

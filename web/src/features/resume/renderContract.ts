@@ -1,8 +1,21 @@
 import { convertResumeDOM } from '../../../../shared/mth/render'
-import { isAvatarImageRef } from './imageMarkdown'
+import { canonicalImageKey, isAvatarImageRef, normalizeCanonicalImageSrc } from './imageMarkdown'
 
 export type AvatarShape = 'circle' | 'square' | 'round-square'
 export type PaperSize = 'a4' | 'letter'
+export type ImageShadow = 'none' | 'soft' | 'strong'
+export type ImageAlign = 'left' | 'center' | 'right'
+export type ImagePlacement = 'inline' | 'floating' | 'watermark'
+
+/** 简历纸张内头像与正文图片的可选阴影预设（仅作用于简历纸张内 <img> 内联样式，绝不触碰工作台 UI） */
+export const IMAGE_SHADOW_CSS: Readonly<Record<ImageShadow, string>> = {
+  none: 'none',
+  soft: '0 4px 14px rgba(15, 23, 42, 0.14)',
+  strong: '0 10px 26px rgba(15, 23, 42, 0.24)',
+}
+
+export const DEFAULT_INLINE_IMAGE_WIDTH = 160
+export const DEFAULT_WATERMARK_OPACITY = 0.14
 
 export const PAPER_DIMENSIONS: Readonly<
   Record<
@@ -42,6 +55,22 @@ export interface AvatarConfig {
   top?: number
   width?: number
   shape?: AvatarShape
+  borderWidth?: number
+  borderColor?: string
+  shadow?: ImageShadow
+}
+
+export interface InlineImageConfig {
+  width?: number
+  align?: ImageAlign
+  placement?: ImagePlacement
+  left?: number
+  top?: number
+  opacity?: number
+  radius?: number
+  borderWidth?: number
+  borderColor?: string
+  shadow?: ImageShadow
 }
 
 export const ELEMENT_STYLE_KEYS = [
@@ -116,6 +145,7 @@ export type PaperOptions = {
   showPages?: boolean
   fontFamily?: string
   avatar?: AvatarConfig
+  images?: Record<string, InlineImageConfig>
   paperSize?: PaperSize
   atsBlind?: boolean
   marginY?: number
@@ -346,6 +376,12 @@ export function buildPaperExtraCss(opts?: PaperOptions): string {
     }
   }
 
+  if (opts.images && Object.values(opts.images).some(cfg => cfg?.placement === 'watermark')) {
+    rules.push(
+      '.markdown-transform-html.jufe[data-has-watermark="1"] > :not([data-cv-layer="watermark"]):not([data-cv-avatar="1"]):not([data-cv-layer="floating"]){position:relative;z-index:1}',
+    )
+  }
+
   if (opts.customCss) {
     const scoped = scopeCustomCss(opts.customCss)
     if (scoped) rules.push(scoped)
@@ -537,7 +573,130 @@ export function applyAvatarToPaper(
     }
   }
 
+  if (typeof cfg?.borderWidth === 'number' && cfg.borderWidth > 0) {
+    const bw = Math.round(cfg.borderWidth)
+    const bc = resolveImageBorderColor(cfg.borderColor)
+    img.style.border = `${bw}px solid ${bc}`
+  }
+  if (cfg?.shadow && cfg.shadow !== 'none') {
+    img.style.boxShadow = IMAGE_SHADOW_CSS[cfg.shadow]
+  }
+
   return img
+}
+
+export function resolveImageBorderColor(raw?: string): string {
+  const s = String(raw || '').trim()
+  if (!s || s === 'accent') return 'var(--markdown-primary-bg-color)'
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) return s
+  return 'var(--markdown-primary-bg-color)'
+}
+
+/** 四端同构正文图片与底层水印排版引擎（预览 / 打印 / 云端 PDF·PNG / 公开页 100% 同步；不误伤模板自带 /images/*.svg 校徽） */
+export function applyInlineImagesToPaper(
+  paper: HTMLElement,
+  _seed: TemplateSeed = {},
+  opts: PaperOptions = {},
+): HTMLImageElement[] {
+  const imgs = Array.from(paper.querySelectorAll('img')).filter(el => {
+    if (el.getAttribute('data-cv-avatar') === '1') return false
+    const alt = el.getAttribute('alt') || ''
+    const src = el.getAttribute('src') || ''
+    return !isAvatarImageRef(alt, src)
+  }) as HTMLImageElement[]
+
+  const counts = new Map<string, number>()
+  let hasWatermark = false
+
+  for (const img of imgs) {
+    const rawSrc = (img.getAttribute('src') || '').trim()
+    const canon = normalizeCanonicalImageSrc(rawSrc)
+    const occ = counts.get(canon) ?? 0
+    counts.set(canon, occ + 1)
+    const key = canonicalImageKey(rawSrc, occ)
+
+    img.setAttribute('data-cv-img-key', key)
+    img.setAttribute('data-cv-img-occ', String(occ))
+
+    const cfg = opts.images?.[key]
+    const isManagedAsset = rawSrc.startsWith('/i/') || rawSrc.startsWith('data:')
+    const placement: ImagePlacement = cfg?.placement ?? 'inline'
+    img.setAttribute('data-cv-layer', placement)
+
+    if (!cfg && !isManagedAsset) {
+      // 保留模板内置装饰/校徽（如 29.json 的 /images/school-badge-placeholder.svg）原有皮肤样式
+      continue
+    }
+
+    const widthPx = typeof cfg?.width === 'number' ? Math.round(cfg.width) : DEFAULT_INLINE_IMAGE_WIDTH
+    img.style.width = `${widthPx}px`
+    img.style.height = 'auto'
+    img.style.maxWidth = '100%'
+
+    if (typeof cfg?.radius === 'number' && cfg.radius > 0) {
+      img.style.borderRadius = `${Math.round(cfg.radius)}px`
+    }
+    if (typeof cfg?.borderWidth === 'number' && cfg.borderWidth > 0) {
+      img.style.border = `${Math.round(cfg.borderWidth)}px solid ${resolveImageBorderColor(cfg.borderColor)}`
+    }
+    if (cfg?.shadow && cfg.shadow !== 'none') {
+      img.style.boxShadow = IMAGE_SHADOW_CSS[cfg.shadow]
+    }
+
+    if (placement === 'watermark') {
+      hasWatermark = true
+      const parent = img.parentElement
+      if (parent && parent !== paper) {
+        paper.appendChild(img)
+        cleanupEmptyAvatarWrappers(parent)
+      }
+      const left = typeof cfg?.left === 'number' ? Math.round(cfg.left) : 220
+      const top = typeof cfg?.top === 'number' ? Math.round(cfg.top) : 320
+      const opacity = typeof cfg?.opacity === 'number' ? cfg.opacity : DEFAULT_WATERMARK_OPACITY
+      img.style.position = 'absolute'
+      img.style.left = `${left}px`
+      img.style.top = `${top}px`
+      img.style.zIndex = '0'
+      img.style.margin = '0'
+      img.style.opacity = String(opacity)
+      img.style.pointerEvents = 'none'
+      img.style.userSelect = 'none'
+    } else if (placement === 'floating') {
+      const parent = img.parentElement
+      if (parent && parent !== paper) {
+        paper.appendChild(img)
+        cleanupEmptyAvatarWrappers(parent)
+      }
+      const left = typeof cfg?.left === 'number' ? Math.round(cfg.left) : 520
+      const top = typeof cfg?.top === 'number' ? Math.round(cfg.top) : 120
+      img.style.position = 'absolute'
+      img.style.left = `${left}px`
+      img.style.top = `${top}px`
+      img.style.zIndex = '4'
+      img.style.margin = '0'
+      if (typeof cfg?.opacity === 'number') {
+        img.style.opacity = String(cfg.opacity)
+      }
+    } else {
+      const align: ImageAlign = cfg?.align ?? 'center'
+      img.style.display = 'block'
+      img.style.marginTop = '8px'
+      img.style.marginBottom = '8px'
+      img.style.marginLeft = align === 'left' ? '0px' : 'auto'
+      img.style.marginRight = align === 'right' ? '0px' : 'auto'
+      if (typeof cfg?.opacity === 'number') {
+        img.style.opacity = String(cfg.opacity)
+      }
+    }
+  }
+
+  if (hasWatermark) {
+    paper.setAttribute('data-has-watermark', '1')
+  } else {
+    paper.removeAttribute('data-has-watermark')
+  }
+
+  return imgs
 }
 
 export const PAPER_RESET = `
@@ -589,5 +748,6 @@ export function createResumePaper(
   paper.innerHTML = convertResumeDOM(markdown, owner).innerHTML
   applyPaperStyle(paper, seed, opts)
   applyAvatarToPaper(paper, seed, opts, photo, owner)
+  applyInlineImagesToPaper(paper, seed, opts)
   return paper
 }

@@ -6,6 +6,7 @@ import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { skinHref, type CatalogEntry } from './composer'
 import { buildResumeDocxBytes } from './docxExport'
+import { expandMediaUrlsForExport } from './imageMarkdown'
 import type { PreviewHandle } from './PreviewPane'
 import {
   buildPaperExtraCss,
@@ -326,7 +327,8 @@ export function useResumeExport(params: {
   }
 
   const exportMarkdown = () => {
-    const blob = new Blob([params.md], { type: 'text/markdown;charset=utf-8' })
+    const exportedMd = expandMediaUrlsForExport(params.md, window.location.origin)
+    const blob = new Blob([exportedMd], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

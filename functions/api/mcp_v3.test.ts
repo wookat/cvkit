@@ -287,7 +287,15 @@ function parseMcpText(rawSseOrJson: string): any {
     .find(l => l.startsWith('data:'))
   const payload = JSON.parse(dataLine ? dataLine.slice(5).trim() : rawSseOrJson)
   const textPart = payload?.result?.content?.find((x: any) => x.type === 'text')?.text
-  return { isError: Boolean(payload?.result?.isError), payload, data: textPart ? JSON.parse(textPart) : null }
+  let data: any = null
+  if (textPart) {
+    try {
+      data = JSON.parse(textPart)
+    } catch {
+      data = textPart
+    }
+  }
+  return { isError: Boolean(payload?.result?.isError), payload, data }
 }
 
 describe('_mcpPatch pure helpers', () => {
@@ -552,5 +560,128 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
 
     const del = await callTool('resume_delete', { resumeId: rid })
     expect(del.data.ok).toBe(true)
+  })
+
+  it('supports R2 auto-upload on avatar/image, avatar border/shadow, 28th tool resume_image_style, and .md absolute /i/ export', async () => {
+    const key = await makeKey('k-v3-media')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-v3-media', {
+      sub: 'u_agent', email: 'agent@zalize.com', name: 'AgentUser', email_verified: true,
+      role: 'user', permissions: [], tier: 'pro',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+    const { env } = makeRichEnv(key.pub, 'pro')
+    const r2Store = new Map<string, { body: Uint8Array; contentType?: string }>()
+    env.MEDIA = {
+      async head(k: string) {
+        return r2Store.has(k) ? { key: k } : null
+      },
+      async put(k: string, val: ArrayBuffer | Uint8Array, opts?: { httpMetadata?: { contentType?: string } }) {
+        r2Store.set(k, {
+          body: val instanceof Uint8Array ? val : new Uint8Array(val),
+          contentType: opts?.httpMetadata?.contentType,
+        })
+      },
+      async get(k: string) {
+        const hit = r2Store.get(k)
+        if (!hit) return null
+        return {
+          body: hit.body,
+          size: hit.body.byteLength,
+          httpMetadata: { contentType: hit.contentType },
+          async arrayBuffer() {
+            return hit.body.buffer.slice(hit.body.byteOffset, hit.body.byteOffset + hit.body.byteLength)
+          },
+        }
+      },
+    }
+
+    const callTool = async (name: string, args: Record<string, unknown> = {}) => {
+      const res = await app.fetch(new Request('https://codecv.zalize.com/api/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      }), env)
+      expect(res.status).toBe(200)
+      return parseMcpText(await res.text())
+    }
+
+    const tinyPngDataUrl =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+
+    const created = await callTool('resume_create', { templateId: '22', title: 'Media MCP Test' })
+    expect(created.isError).toBe(false)
+    const rid = created.data.resumeId as string
+
+    // 1. resume_avatar_set auto-uploads data:image/png to R2 /i/<hex12>.png and saves borderWidth/borderColor/shadow
+    const av = await callTool('resume_avatar_set', {
+      resumeId: rid,
+      photoDataUrl: tinyPngDataUrl,
+      width: 90,
+      shape: 'circle',
+      borderWidth: 2,
+      borderColor: 'accent',
+      shadow: 'strong',
+    })
+    expect(av.isError).toBe(false)
+    expect(av.data.photo).toMatch(/^\/i\/[0-9a-f]{12}\.png$/)
+    expect(av.data.opts.avatar.borderWidth).toBe(2)
+    expect(av.data.opts.avatar.borderColor).toBe('accent')
+    expect(av.data.opts.avatar.shadow).toBe('strong')
+
+    // 2. resume_image_insert auto-uploads data:image/png to R2 and records initial style
+    const ins = await callTool('resume_image_insert', {
+      resumeId: rid,
+      imageSrc: tinyPngDataUrl,
+      alt: '校徽水印',
+      width: 180,
+      align: 'center',
+      placement: 'inline',
+    })
+    expect(ins.isError).toBe(false)
+    expect(ins.data.imageSrc).toMatch(/^\/i\/[0-9a-f]{12}\.png$/)
+    expect(ins.data.imageKey).toMatch(/^\/i\/[0-9a-f]{12}\.png#0$/)
+
+    // 3. 28th MCP tool resume_image_style switches it to watermark with left/top/opacity
+    const styledImg = await callTool('resume_image_style', {
+      resumeId: rid,
+      imageSrc: ins.data.imageSrc,
+      occurrence: 0,
+      placement: 'watermark',
+      width: 240,
+      left: 260,
+      top: 320,
+      opacity: 0.14,
+      shadow: 'none',
+    })
+    expect(styledImg.isError).toBe(false)
+    const imgCfg = styledImg.data.opts.images[ins.data.imageKey]
+    expect(imgCfg.placement).toBe('watermark')
+    expect(imgCfg.width).toBe(240)
+    expect(imgCfg.opacity).toBe(0.14)
+
+    // 4. resume_export(format='md') expands /i/<key> to https://codecv.zalize.com/i/<key>
+    const expMd = await callTool('resume_export', { resumeId: rid, format: 'md' })
+    expect(expMd.isError).toBe(false)
+    const mdRes = expMd.payload.result.content.find((x: any) => x.type === 'resource')
+    expect(mdRes.resource.text).toContain(`![校徽水印](https://codecv.zalize.com${ins.data.imageSrc})`)
+
+    // 5. resume_image_style with remove=true deletes both md token and config cleanly
+    const removed = await callTool('resume_image_style', {
+      resumeId: rid,
+      imageSrc: ins.data.imageSrc,
+      occurrence: 0,
+      remove: true,
+    })
+    expect(removed.isError).toBe(false)
+    expect(removed.data.removedKey).toBe(ins.data.imageKey)
+    expect(removed.data.opts.images).toBeUndefined()
+    const mdAfter = await callTool('resume_md_get', { resumeId: rid })
+    expect(mdAfter.isError).toBe(false)
+    expect(mdAfter.payload.result.content[0].text).not.toContain(ins.data.imageSrc)
   })
 })

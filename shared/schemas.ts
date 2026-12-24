@@ -87,7 +87,7 @@ export const SelectionSaveListSchema = z.array(
 // 仅放行白名单扩展字段，且 photo 上限与 functions/_paper.ts MAX_PHOTO_CHARS = 512_000 严格一致
 export const ResumeExtrasSchema = z.strictObject({
   photo: z.string().max(MAX_PHOTO_CHARS, '照片数据不能超过 512KB').optional(),
-  paper_opts: z.string().max(12_000, '排版参数过长').optional(),
+  paper_opts: z.string().max(24_000, '排版参数过长').optional(),
   share_on: z.enum(['0', '1']).optional(),
 })
 

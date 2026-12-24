@@ -1,4 +1,4 @@
-// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（27 工具 + 实时观摩流 + 版本快照 + 零 any）
+// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（28 工具 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { and, asc, eq, inArray } from 'drizzle-orm'
@@ -6,11 +6,19 @@ import { z } from 'zod'
 import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import { SectionEnum } from '../../shared/schemas'
-import { insertMarkdownImage } from '../../web/src/features/resume/imageMarkdown'
+import {
+  canonicalImageKey,
+  enumerateInlineImages,
+  expandMediaUrlsForExport,
+  insertMarkdownImage,
+  removeMarkdownImageAt,
+  shiftImageConfigsOnDelete,
+} from '../../web/src/features/resume/imageMarkdown'
 import { INSERT_SNIPPETS, insertSnippetIntoMd } from '../../web/src/features/resume/insertSnippets'
-import type { AvatarConfig, PaperOptions } from '../../web/src/features/resume/renderContract'
+import type { AvatarConfig, InlineImageConfig, PaperOptions } from '../../web/src/features/resume/renderContract'
 import catalogJson from '../../web/src/features/templates/catalog.json'
 import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
+import { decodeRasterDataUrl, storeMediaBuffer } from '../_media'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { enforceResumeQuota, isPaidTier } from '../_quota'
 import * as s from '../schema'
@@ -786,28 +794,64 @@ export default function mcpRoute() {
 
     server.tool(
       'resume_style_set',
-      '调整简历主题配色、字号（11-18px）、行距（1.1-2.2）、字体、纸张规格（a4/letter）或欧美 ATS 无照片合规模式（自动持久化到云端）',
+      '调整简历主题配色、字号、行距、字距、段距、模块距、页边距、两端对齐、字体、元素样式、自定义 CSS、纸张规格或欧美 ATS 无照片模式（reset 时保留头像与正文图片配置）',
       {
         resumeId: z.string(),
         color: z.string().optional().describe('十六进制主色，如 #0072E5'),
         fontSize: z.number().min(11).max(18).optional(),
         lineHeight: z.number().min(1.1).max(2.2).optional(),
-        fontFamily: z.string().max(80).optional(),
+        fontFamily: z.string().max(120).optional(),
         paperSize: z.enum(['a4', 'letter']).optional(),
         atsBlind: z.boolean().optional(),
+        marginY: z.number().min(12).max(72).optional(),
+        marginX: z.number().min(16).max(72).optional(),
+        letterSpacing: z.number().min(-1).max(4).optional(),
+        paragraphGap: z.number().min(0).max(24).optional(),
+        moduleGap: z.number().min(0).max(36).optional(),
+        justify: z.boolean().optional(),
+        elementStyles: z.record(z.string(), z.unknown()).optional(),
+        customCss: z.string().max(3000).optional(),
         reset: z.boolean().optional().default(false),
         summary: z.string().max(180).optional(),
       },
-      async ({ resumeId, color, fontSize, lineHeight, fontFamily, paperSize, atsBlind, reset, summary }) => {
+      async ({
+        resumeId,
+        color,
+        fontSize,
+        lineHeight,
+        fontFamily,
+        paperSize,
+        atsBlind,
+        marginY,
+        marginX,
+        letterSpacing,
+        paragraphGap,
+        moduleGap,
+        justify,
+        elementStyles,
+        customCss,
+        reset,
+        summary,
+      }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
         const cur = await loadResumeExtras(c.env.DB, resumeId)
-        const base: PaperOptions = reset ? { avatar: cur.opts.avatar } : { ...cur.opts }
+        const base: PaperOptions = reset ? { avatar: cur.opts.avatar, images: cur.opts.images } : { ...cur.opts }
         if (color !== undefined) base.color = color
         if (fontSize !== undefined) base.fontSize = fontSize
         if (lineHeight !== undefined) base.lineHeight = lineHeight
         if (fontFamily !== undefined) base.fontFamily = fontFamily
         if (paperSize !== undefined) base.paperSize = paperSize
         if (atsBlind !== undefined) base.atsBlind = atsBlind || undefined
+        if (marginY !== undefined) base.marginY = marginY
+        if (marginX !== undefined) base.marginX = marginX
+        if (letterSpacing !== undefined) base.letterSpacing = letterSpacing
+        if (paragraphGap !== undefined) base.paragraphGap = paragraphGap
+        if (moduleGap !== undefined) base.moduleGap = moduleGap
+        if (justify !== undefined) base.justify = justify || undefined
+        if (elementStyles !== undefined) {
+          base.elementStyles = elementStyles as PaperOptions['elementStyles']
+        }
+        if (customCss !== undefined) base.customCss = customCss || undefined
         const safeOpts = sanitizePaperOptions(base)
         await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(safeOpts))
         await db
@@ -826,6 +870,9 @@ export default function mcpRoute() {
                   color ? `配色 ${color}` : '',
                   fontSize ? `字号 ${fontSize}px` : '',
                   lineHeight ? `行距 ${lineHeight}` : '',
+                  letterSpacing !== undefined ? `字距 ${letterSpacing}px` : '',
+                  paragraphGap !== undefined ? `段距 ${paragraphGap}px` : '',
+                  moduleGap !== undefined ? `模块距 ${moduleGap}px` : '',
                   fontFamily ? `字体 ${fontFamily}` : '',
                   paperSize ? `纸张 ${paperSize.toUpperCase()}` : '',
                   atsBlind !== undefined ? (atsBlind ? '开启无照片ATS模式' : '关闭无照片ATS模式') : '',
@@ -840,17 +887,24 @@ export default function mcpRoute() {
 
     server.tool(
       'resume_avatar_set',
-      '上传/替换/清空简历头像，或精确调整头像显隐、浮动坐标（A4 px）、宽度（40-260px）与形状（circle/round-square/square）',
+      '上传/替换/清空简历头像（支持 /i/<key> 短链或自动转存 R2 的 data URL），精准调整显隐、浮动坐标、宽度、形状及边框/阴影质感',
       {
         resumeId: z.string(),
-        photoDataUrl: z.string().max(512_000).optional().describe('data:image/(png|jpeg|webp);base64,...（<=512KB）'),
+        photoDataUrl: z
+          .string()
+          .max(512_000)
+          .optional()
+          .describe('/i/<hex12>.<ext> 短链或 data:image/(png|jpeg|webp);base64,...（自动转存 R2）'),
         clearPhoto: z.boolean().optional(),
         hidden: z.boolean().optional(),
         floating: z.boolean().optional(),
-        left: z.number().min(0).max(750).optional(),
+        left: z.number().min(0).max(780).optional(),
         top: z.number().min(0).max(1080).optional(),
         width: z.number().min(48).max(220).optional().describe('头像宽度（48-220px）'),
         shape: z.enum(['circle', 'round-square', 'square']).optional(),
+        borderWidth: z.number().min(0).max(6).optional().describe('头像边框粗细（0-6px）'),
+        borderColor: z.string().max(16).optional().describe('accent（跟随主题色）或十六进制颜色如 #ffffff'),
+        shadow: z.enum(['none', 'soft', 'strong']).optional().describe('头像阴影：none / soft / strong'),
         resetPosition: z.boolean().optional(),
         summary: z.string().max(180).optional(),
       },
@@ -864,18 +918,30 @@ export default function mcpRoute() {
         top,
         width,
         shape,
+        borderWidth,
+        borderColor,
+        shadow,
         resetPosition,
         summary,
       }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
         const cur = await loadResumeExtras(c.env.DB, resumeId)
+        let savedPhotoPath: string | undefined
         if (clearPhoto) {
           await deleteResumeExtra(c.env.DB, resumeId, 'photo')
         } else if (photoDataUrl !== undefined) {
-          const safePhoto = sanitizePhotoDataUrl(photoDataUrl)
+          let safePhoto = sanitizePhotoDataUrl(photoDataUrl)
           if (!safePhoto) {
-            return toolErr('validation_error', '头像必须是合法的 PNG/JPEG/WebP Base64 data URL 且不超过 512KB')
+            return toolErr('validation_error', '头像必须是合法的 /i/<key> 短链或 PNG/JPEG/WebP Base64 data URL（<=512KB）')
           }
+          if (safePhoto.startsWith('data:image/') && c.env.MEDIA) {
+            const rawBytes = decodeRasterDataUrl(safePhoto)
+            if (rawBytes) {
+              const stored = await storeMediaBuffer(c.env.MEDIA, rawBytes, { scope: 'user', userId })
+              if (stored.ok) safePhoto = stored.path
+            }
+          }
+          savedPhotoPath = safePhoto
           await upsertResumeExtra(c.env.DB, resumeId, 'photo', safePhoto)
         }
 
@@ -892,6 +958,9 @@ export default function mcpRoute() {
         }
         if (width !== undefined) nextAvatar.width = width
         if (shape !== undefined) nextAvatar.shape = shape
+        if (borderWidth !== undefined) nextAvatar.borderWidth = borderWidth
+        if (borderColor !== undefined) nextAvatar.borderColor = borderColor
+        if (shadow !== undefined) nextAvatar.shadow = shadow
 
         const nextOpts = sanitizePaperOptions({
           ...cur.opts,
@@ -906,33 +975,73 @@ export default function mcpRoute() {
           resumeId,
           actor: 'agent',
           action: 'avatar_set',
-          summary: summary?.trim() || (clearPhoto ? '移除自定义头像' : photoDataUrl ? '更新简历头像并定位' : '调整头像样式与位置'),
+          summary: summary?.trim() || (clearPhoto ? '移除自定义头像' : photoDataUrl ? '更新简历头像并定位' : '调整头像样式与质感'),
         })
         const links = await linksFor(resumeId, cur.shared)
-        return jsonText({ ok: true, resumeId, opts: nextOpts, ...links })
+        return jsonText({ ok: true, resumeId, ...(savedPhotoPath ? { photo: savedPhotoPath } : {}), opts: nextOpts, ...links })
       },
     )
 
     server.tool(
       'resume_image_insert',
-      '向简历正文插入图片（支持安全 https:// 图片链接或 <=90KB 的 PNG/JPEG/WebP data URL）',
+      '向简历正文插入图片（支持 /i/<key>、https:// 或自动转存 R2 的 data URL，并可同步设置初始宽度/对齐/浮动或底层水印）',
       {
         resumeId: z.string(),
-        imageSrc: z.string().max(90_000),
+        imageSrc: z.string().max(512_000),
         alt: z.string().max(60).optional().default('项目截图'),
         afterLine: z.number().int().min(1).optional().describe('插在该 1-based 行后；省略则插在文末'),
+        width: z.number().min(40).max(720).optional().default(160),
+        align: z.enum(['left', 'center', 'right']).optional(),
+        placement: z.enum(['inline', 'floating', 'watermark']).optional(),
+        left: z.number().min(0).max(780).optional(),
+        top: z.number().min(0).max(3300).optional(),
+        opacity: z.number().min(0.05).max(1).optional(),
+        radius: z.number().min(0).max(32).optional(),
+        borderWidth: z.number().min(0).max(4).optional(),
+        borderColor: z.string().max(16).optional(),
+        shadow: z.enum(['none', 'soft', 'strong']).optional(),
         summary: z.string().max(180).optional(),
       },
-      async ({ resumeId, imageSrc, alt, afterLine, summary }) => {
+      async ({
+        resumeId,
+        imageSrc,
+        alt,
+        afterLine,
+        width,
+        align,
+        placement,
+        left,
+        top,
+        opacity,
+        radius,
+        borderWidth,
+        borderColor,
+        shadow,
+        summary,
+      }) => {
         const [r] = await db
           .select()
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
-        const safeSrc = sanitizeInlineImageSrc(imageSrc)
-        if (!safeSrc) {
-          return toolErr('validation_error', '图片需为合法的 https:// 链接或不超过 90KB 的 PNG/JPEG/WebP data URL')
+
+        let finalSrc = ''
+        const trimmedSrc = imageSrc.trim()
+        if (trimmedSrc.startsWith('data:image/') && c.env.MEDIA) {
+          const rawBytes = decodeRasterDataUrl(trimmedSrc)
+          if (!rawBytes) {
+            return toolErr('validation_error', '图片需为合法的 PNG/JPEG/WebP/GIF 格式且不超过 2MB')
+          }
+          const stored = await storeMediaBuffer(c.env.MEDIA, rawBytes, { scope: 'user', userId })
+          if (!stored.ok) return toolErr('validation_error', stored.detail)
+          finalSrc = stored.path
+        } else {
+          finalSrc = sanitizeInlineImageSrc(trimmedSrc)
+          if (!finalSrc) {
+            return toolErr('validation_error', '图片需为合法的 /i/<key> 短链、https:// 链接或 <=90KB 的 PNG/JPEG/WebP data URL')
+          }
         }
+
         const prevMd = r.contentMd || ''
         let cursorOffset: number | undefined
         if (afterLine !== undefined) {
@@ -940,9 +1049,34 @@ export default function mcpRoute() {
           const clamped = Math.min(Math.max(1, afterLine), lines.length)
           cursorOffset = lines.slice(0, clamped).join('\n').length
         }
-        const { md: nextMd } = insertMarkdownImage(prevMd, safeSrc, alt, cursorOffset)
+        const { md: nextMd } = insertMarkdownImage(prevMd, finalSrc, alt, cursorOffset)
         if (prevMd && prevMd !== nextMd) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
         const changedLines = computeChangedLines(prevMd, nextMd)
+
+        // 计算新插入图片的稳定 canonicalKey 并写入初始排版配置
+        const enumerated = enumerateInlineImages(nextMd)
+        const matching = enumerated.filter(item => item.src === finalSrc)
+        const insertedItem = matching[matching.length - 1]
+        const cur = await loadResumeExtras(c.env.DB, resumeId)
+        const initCfg: InlineImageConfig = {
+          width,
+          ...(align ? { align } : {}),
+          ...(placement ? { placement } : {}),
+          ...(left !== undefined ? { left } : {}),
+          ...(top !== undefined ? { top } : {}),
+          ...(opacity !== undefined ? { opacity } : {}),
+          ...(radius !== undefined ? { radius } : {}),
+          ...(borderWidth !== undefined ? { borderWidth } : {}),
+          ...(borderColor !== undefined ? { borderColor } : {}),
+          ...(shadow !== undefined ? { shadow } : {}),
+        }
+        const imgKey = insertedItem ? insertedItem.key : canonicalImageKey(finalSrc, 0)
+        const nextOpts = sanitizePaperOptions({
+          ...cur.opts,
+          images: { ...(cur.opts.images ?? {}), [imgKey]: initCfg },
+        })
+        await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(nextOpts))
+
         await db
           .update(s.resume)
           .set({ contentMd: nextMd, updatedAt: now() })
@@ -954,8 +1088,124 @@ export default function mcpRoute() {
           summary: summary?.trim() || `插入正文图片「${alt}」`,
           changedLines,
         })
-        const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, changedLines: changedLines.map(n => n + 1), ...links })
+        const links = await linksFor(resumeId, cur.shared)
+        return jsonText({
+          ok: true,
+          resumeId,
+          imageSrc: finalSrc,
+          imageKey: imgKey,
+          changedLines: changedLines.map(n => n + 1),
+          opts: nextOpts,
+          ...links,
+        })
+      },
+    )
+
+    server.tool(
+      'resume_image_style',
+      '调整已插入正文图片的尺寸、左/中/右对齐、定位层级（inline 正文流 / floating 自由浮动 / watermark 底层水印）、坐标、透明度、圆角、边框与阴影，或删除该图片',
+      {
+        resumeId: z.string(),
+        imageSrc: z.string().min(1).max(500).describe('图片路径（如 /i/a8f20c94e1b7.webp）'),
+        occurrence: z.number().int().min(0).max(50).optional().default(0).describe('同路径图片的第几张（0-based）'),
+        width: z.number().min(40).max(720).optional(),
+        align: z.enum(['left', 'center', 'right']).optional(),
+        placement: z.enum(['inline', 'floating', 'watermark']).optional(),
+        left: z.number().min(0).max(780).optional(),
+        top: z.number().min(0).max(3300).optional(),
+        opacity: z.number().min(0.05).max(1).optional(),
+        radius: z.number().min(0).max(32).optional(),
+        borderWidth: z.number().min(0).max(4).optional(),
+        borderColor: z.string().max(16).optional(),
+        shadow: z.enum(['none', 'soft', 'strong']).optional(),
+        remove: z.boolean().optional().default(false),
+        summary: z.string().max(180).optional(),
+      },
+      async ({
+        resumeId,
+        imageSrc,
+        occurrence,
+        width,
+        align,
+        placement,
+        left,
+        top,
+        opacity,
+        radius,
+        borderWidth,
+        borderColor,
+        shadow,
+        remove,
+        summary,
+      }) => {
+        const [r] = await db
+          .select()
+          .from(s.resume)
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        if (!r) return toolErr('not_found', '简历不存在')
+        const cur = await loadResumeExtras(c.env.DB, resumeId)
+        const key = canonicalImageKey(imageSrc, occurrence)
+
+        if (remove) {
+          const prevMd = r.contentMd || ''
+          const nextMd = removeMarkdownImageAt(prevMd, imageSrc, '', occurrence)
+          if (prevMd && prevMd !== nextMd) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+          const shiftedImages = shiftImageConfigsOnDelete(cur.opts.images, imageSrc, occurrence)
+          const nextOpts = sanitizePaperOptions({ ...cur.opts, images: shiftedImages })
+          await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(nextOpts))
+          await db
+            .update(s.resume)
+            .set({ contentMd: nextMd, updatedAt: now() })
+            .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+          await recordResumeActivity(c.env.DB, {
+            resumeId,
+            actor: 'agent',
+            action: 'image_style',
+            summary: summary?.trim() || '移除正文图片',
+            changedLines: computeChangedLines(prevMd, nextMd),
+          })
+          const links = await linksFor(resumeId, cur.shared)
+          return jsonText({ ok: true, resumeId, removedKey: key, opts: nextOpts, ...links })
+        }
+
+        const nextImgCfg: InlineImageConfig = { ...(cur.opts.images?.[key] ?? {}) }
+        if (width !== undefined) nextImgCfg.width = width
+        if (align !== undefined) nextImgCfg.align = align
+        if (placement !== undefined) nextImgCfg.placement = placement
+        if (left !== undefined) nextImgCfg.left = left
+        if (top !== undefined) nextImgCfg.top = top
+        if (opacity !== undefined) nextImgCfg.opacity = opacity
+        if (radius !== undefined) nextImgCfg.radius = radius
+        if (borderWidth !== undefined) nextImgCfg.borderWidth = borderWidth
+        if (borderColor !== undefined) nextImgCfg.borderColor = borderColor
+        if (shadow !== undefined) nextImgCfg.shadow = shadow
+
+        const nextOpts = sanitizePaperOptions({
+          ...cur.opts,
+          images: { ...(cur.opts.images ?? {}), [key]: nextImgCfg },
+        })
+        await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(nextOpts))
+        await db
+          .update(s.resume)
+          .set({ updatedAt: now() })
+          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        await recordResumeActivity(c.env.DB, {
+          resumeId,
+          actor: 'agent',
+          action: 'image_style',
+          summary:
+            summary?.trim() ||
+            `调整图片样式（${[
+              placement === 'watermark' ? '底层水印' : placement === 'floating' ? '自由浮动' : placement === 'inline' ? '正文流' : '',
+              width !== undefined ? `宽 ${width}px` : '',
+              align ? `对齐 ${align}` : '',
+              opacity !== undefined ? `透明 ${Math.round(opacity * 100)}%` : '',
+            ]
+              .filter(Boolean)
+              .join(' / ') || '样式更新'}）`,
+        })
+        const links = await linksFor(resumeId, cur.shared)
+        return jsonText({ ok: true, resumeId, imageKey: key, opts: nextOpts, ...links })
       },
     )
 
@@ -1131,6 +1381,7 @@ export default function mcpRoute() {
         const links = await linksFor(resumeId, extras.shared)
 
         if (format === 'md') {
+          const exportedMd = expandMediaUrlsForExport(migrateLegacyCodeCvMd(contentMd), origin)
           await recordResumeActivity(c.env.DB, {
             resumeId,
             actor: 'agent',
@@ -1144,10 +1395,10 @@ export default function mcpRoute() {
                 resource: {
                   uri: `file:///${baseName}.md`,
                   mimeType: 'text/markdown',
-                  text: contentMd,
+                  text: exportedMd,
                 },
               },
-              { type: 'text' as const, text: JSON.stringify({ format: 'md', bytes: contentMd.length, ...links }) },
+              { type: 'text' as const, text: JSON.stringify({ format: 'md', bytes: exportedMd.length, ...links }) },
             ],
           }
         }
