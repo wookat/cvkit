@@ -1,10 +1,6 @@
 // 零闪烁（Zero-FOUC）样式缓存与内联打包器：并行预拉共享 CSS + 单次合并注入 Shadow DOM <style>，消除 @import 串行瀑布与黑白无样式闪屏
 
-export const BASE_CSS_HREFS = [
-  '/iconfont.colors.css',
-  '/common.css',
-  '/fonts/iconfont.css',
-] as const
+export const BASE_CSS_HREFS = ['/common.css'] as const
 
 const IMPORT_RULE_RE = /@import\s+(?:url\([^)]*\)|['"][^'"]*['"])\s*;/gi
 const RELATIVE_URL_RE = /url\(\s*(['"]?)(?!data:|https?:|\/|#)([^)'"]+)\1\s*\)/gi

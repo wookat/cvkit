@@ -222,7 +222,7 @@ export function applyPaperStyle(paper: HTMLElement, seed: TemplateSeed, opts: Pa
   for (const [name, value] of Object.entries(paperStyle(seed, opts))) paper.style.setProperty(name, value)
 }
 
-export const FONT_STYLESHEETS = ['/fonts/resume-fonts.css', '/fonts/iconfont.css']
+export const FONT_STYLESHEETS = ['/fonts/resume-fonts.css']
 
 export function createResumePaper(
   markdown: string,

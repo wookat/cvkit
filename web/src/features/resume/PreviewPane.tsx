@@ -783,7 +783,7 @@ const PreviewPane = forwardRef<
         })
         .catch(() => {
           if (cancelled) return
-          const hrefs = ['/fonts/iconfont.css', '/common.css', skinCss]
+          const hrefs = ['/common.css', skinCss]
           let remaining = hrefs.length
           const onOneDone = () => {
             remaining -= 1

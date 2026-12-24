@@ -38,7 +38,6 @@ function buildRenderHtml(
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${origin}/"><title>resume</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
 <link rel="stylesheet" href="/fonts/resume-fonts.css">
-<link rel="stylesheet" href="/fonts/iconfont.css">
 <link rel="stylesheet" href="/common.css">
 ${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
 <style>@page{size:A4;margin:10mm 0 0 0}@page :first{margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>

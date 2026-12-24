@@ -1,19 +1,19 @@
-@import "./iconfont.colors.css";
-
 :root {
   --A4_width: 794px;
   --A4_height: 1123px;
-  --icon_height: 1.3rem;
-  --super-link: #4572e3;
+  --paper-width: var(--A4_width);
+  --paper-height: var(--A4_height);
+  --icon_height: 1.05em;
+  --super-link: #005ec4;
   /* 简历缺 primaryColor/primaryBGColor 字段时的全局缺省值（老简历/导入简历）。
      JS 注入的 :root 规则位于文档流更后侧，同优先级下会覆盖这里的默认值；
      注入空值时声明无效被丢弃，同样回落到此处 */
-  --markdown-primary-color: #000;
-  --markdown-primary-bg-color: #333;
+  --markdown-primary-color: #18181b;
+  --markdown-primary-bg-color: #27272a;
 }
 
 .markdown-transform-html {
-  width: var(--A4_width);
+  width: var(--paper-width, var(--A4_width));
   font-size: 14px;
   /* 防止英文单词被截断 */
   word-break: break-word;
@@ -28,6 +28,24 @@
   color: var(--markdown-primary-color);
 }
 
+.markdown-transform-html .cv-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.markdown-transform-html .cv-ic svg {
+  width: 100%;
+  height: 100%;
+  margin-right: 0;
+  vertical-align: middle;
+}
+
 .markdown-transform-html svg {
   width: auto;
   height: var(--icon_height);
@@ -36,7 +54,6 @@
 }
 
 .markdown-transform-html .iconfont {
-  font-size: var(--icon_height);
   margin-right: 4px;
 }
 
@@ -46,10 +63,10 @@
   margin: 0 auto;
 }
 
-/* 头像大小 */
+/* 头像大小（纯像素刻度，兼容 A4 与 US Letter 双纸幅） */
 .markdown-transform-html img[alt*="个人头像"] {
-  width: 26mm;
-  height: 32mm;
+  width: 98px;
+  height: 121px;
   position: relative;
   object-fit: cover;
 }
@@ -220,7 +237,7 @@ hr {
   }
 }
 
-/* CodeCV 生产方言 !bg 背景色标记（标题内为整条色带，正文内为行内高亮） */
+/* 主题高亮 !bg 背景色标记（标题内为整条色带，正文内为行内高亮） */
 .markdown-transform-html .font-bg {
   display: inline-block;
   padding: 2px 10px;

@@ -11,3 +11,4 @@ Pre-flight: shared interfaces checked across Tasks 1–12:
 - Task 11 (`web/src/features/resume/docxExport.ts`: `buildResumeDocxBytes`) -> consumed by `useResumeExport.ts` & Editor export menus. OK.
 
 Task 1: complete (tests: shared/brand.test.ts + functions/ssr.test.ts + designSystem.test.ts → 15/15 PASS)
+Task 2: complete (tests: lint + typecheck + designSystem.test.ts + useResumeExport.test.ts → 9/9 PASS)

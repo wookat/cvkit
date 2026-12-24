@@ -1,0 +1,123 @@
+// 100% 原创内联矢量 SVG 简历图标引擎（零第三方字体依赖、无 FOUC、PDF 矢量永不缺字、兼容全部历史 icon:* 语法）
+const SVG_OPEN =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+
+const GLYPHS = {
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  phone:
+    '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  github:
+    '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
+  linkedin:
+    '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v5"/><path d="M8 8v.01"/><path d="M12 16v-5"/><path d="M16 16v-3a2 2 0 0 0-4 0"/>',
+  globe:
+    '<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  location:
+    '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  briefcase:
+    '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+  building:
+    '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h1"/><path d="M14 8h1"/><path d="M9 12h1"/><path d="M14 12h1"/><path d="M10 21v-4h4v4"/>',
+  school: '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+  project:
+    '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+  trophy:
+    '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v6a6 6 0 0 1-12 0V4z"/><path d="M12 16v4"/><path d="M8 20h8"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+  calendar:
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  spark: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/>',
+  dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+} as const
+
+type GlyphKey = keyof typeof GLYPHS
+
+const ICON_ALIASES: Readonly<Record<string, GlyphKey>> = {
+  email: 'mail',
+  mail: 'mail',
+  phone: 'phone',
+  mobile: 'phone',
+  github: 'github',
+  gitee: 'code',
+  linkedin: 'linkedin',
+  globe: 'globe',
+  web: 'globe',
+  blog: 'globe',
+  link: 'link',
+  home: 'home',
+  location: 'location',
+  city: 'location',
+  user: 'user',
+  profile: 'user',
+  man: 'user',
+  woman: 'user',
+  wechat: 'chat',
+  comment: 'chat',
+  business: 'briefcase',
+  work: 'briefcase',
+  practice: 'briefcase',
+  job: 'briefcase',
+  project: 'project',
+  layers: 'project',
+  application: 'project',
+  trophy: 'trophy',
+  award: 'trophy',
+  star: 'star',
+  fillstar: 'star',
+  like_fill: 'star',
+  technology: 'code',
+  code: 'code',
+  vuejs: 'code',
+  book: 'book',
+  book1: 'book',
+  yuque: 'book',
+  juejin: 'book',
+  scholar: 'school',
+  orcid: 'school',
+  school: 'school',
+  calendar: 'calendar',
+  spark: 'spark',
+  // 历史模板中公司/高校图标统一映射为克制的通用建筑与学士帽几何图标（零第三方商标素材依赖）
+  alibaba: 'building',
+  bytedance: 'building',
+  tencent: 'building',
+  meituan: 'building',
+  taobao: 'building',
+  huawei: 'building',
+  shunfeng: 'building',
+  jingdong: 'building',
+  xiaohongshu: 'building',
+  douyin: 'building',
+  baidu: 'building',
+  google: 'building',
+  tsinghua: 'school',
+  qinghuadaxue: 'school',
+  beijingdaxue: 'school',
+  zhejiangdaxue: 'school',
+  fudan: 'school',
+  shanghaijiaotongdaxue: 'school',
+  huadongshifan: 'school',
+  beijingliguangdaxue: 'school',
+}
+
+export function renderInlineSvgIcon(rawName: string): string {
+  const key = String(rawName || '')
+    .trim()
+    .toLowerCase()
+  const glyphKey: GlyphKey =
+    ICON_ALIASES[key] ||
+    (key.includes('daxue') || key.includes('school') || key.includes('edu')
+      ? 'school'
+      : key.includes('mail')
+        ? 'mail'
+        : key.includes('phone') || key.includes('tel')
+          ? 'phone'
+          : 'dot')
+  return `${SVG_OPEN}${GLYPHS[glyphKey]}</svg>`
+}

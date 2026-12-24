@@ -33,42 +33,35 @@ describe('cssCache zero-FOUC stylesheet bundler', () => {
     })
   }
 
-  it('fetches base + skin CSS in parallel, strips @import, rewrites iconfont URLs, and caches synchronously', async () => {
+  it('fetches base + skin CSS in parallel, strips @import, rewrites relative URLs, and caches synchronously', async () => {
     installOkResponses({
-      '/iconfont.colors.css': '.jufe .icon-vuejs { color: #42b883; }',
-      '/common.css': '@import "./iconfont.colors.css";\n.markdown-transform-html { padding: 30px; }',
-      '/fonts/iconfont.css':
-        "@font-face { font-family: 'iconfont'; src: url('iconfont.woff2?t=123') format('woff2'), url(\"iconfont.ttf?t=123\") format('truetype'); }\n.iconfont { font-family: 'iconfont'; }",
-      '/css/style_22.css': '@import url("../../common.css");\n.markdown-transform-html h2 { color: #2198C4; }',
+      '/common.css': '.markdown-transform-html { padding: 30px; }',
+      '/css/style_22.css':
+        "@import url('../../common.css');\n.markdown-transform-html h2 { color: #2198C4; background: url('bg.svg'); }",
       '/css/style_29.css': '@import url("../../common.css");\n.markdown-transform-html h2 { color: #7F178D; }',
     })
 
     expect(getCachedSkinBundle('/css/style_22.css')).toBeNull()
 
     const bundle22 = await loadSkinBundle('/css/style_22.css')
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(bundle22).not.toContain('@import')
-    expect(bundle22).toContain("url('/fonts/iconfont.woff2?t=123')")
-    expect(bundle22).toContain('url("/fonts/iconfont.ttf?t=123")')
+    expect(bundle22).toContain("url('/css/bg.svg')")
 
-    // Exact cascade order: iconfont.colors -> common -> iconfont -> skin
-    const iColors = bundle22.indexOf('.icon-vuejs')
+    // Exact cascade order: common -> skin
     const iCommon = bundle22.indexOf('padding: 30px')
-    const iIconfont = bundle22.indexOf("font-family: 'iconfont'")
     const iSkin = bundle22.indexOf('#2198C4')
-    expect(iColors).toBeGreaterThanOrEqual(0)
-    expect(iCommon).toBeGreaterThan(iColors)
-    expect(iIconfont).toBeGreaterThan(iCommon)
-    expect(iSkin).toBeGreaterThan(iIconfont)
+    expect(iCommon).toBeGreaterThanOrEqual(0)
+    expect(iSkin).toBeGreaterThan(iCommon)
 
     // Synchronous cache hit on the same skin
     expect(getCachedSkinBundle('/css/style_22.css')).toBe(bundle22)
     await loadSkinBundle('/css/style_22.css')
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
 
     // Switching to another skin reuses cached base CSS (only 1 new request!)
     const bundle29 = await loadSkinBundle('/css/style_29.css')
-    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(bundle29).toContain('#7F178D')
     expect(bundle29).toContain('padding: 30px')
   })
@@ -84,7 +77,7 @@ describe('cssCache zero-FOUC stylesheet bundler', () => {
     })
 
     await preloadBaseCss()
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
 
     await expect(loadSkinBundle('/css/style_flaky.css')).rejects.toThrow()
     expect(getCachedSkinBundle('/css/style_flaky.css')).toBeNull()

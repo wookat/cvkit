@@ -17,7 +17,7 @@ describe('useResumeExport print HTML & avatar normalization', () => {
     expect(html).toContain('href="https://codecv.zalize.com/common.css"')
     expect(html).toContain('href="https://codecv.zalize.com/css/style_22.css"')
     expect(html).toContain('href="https://codecv.zalize.com/fonts/resume-fonts.css"')
-    expect(html).toContain('href="https://codecv.zalize.com/fonts/iconfont.css"')
+    expect(html).not.toContain('iconfont.css')
     expect(html).toContain('print-color-adjust:exact')
     expect(html).toContain('由 cvkit 制作 · codecv.zalize.com')
     expect(html).not.toContain(':host{')
