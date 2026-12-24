@@ -8,7 +8,15 @@ import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../d
 import { CATALOG_MAP, coverHref, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
-import { cleanCardTags, matchTaxonomy, matchTemplateMeta, TAXONOMY_GROUPS, type TaxonomyFilter } from './taxonomy'
+import {
+  cleanCardTags,
+  matchTaxonomy,
+  matchTemplateMeta,
+  SCENARIO_PRESETS,
+  TAXONOMY_GROUPS,
+  type ScenarioPreset,
+  type TaxonomyFilter,
+} from './taxonomy'
 
 const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 
@@ -68,7 +76,7 @@ export default function TemplateGallery({
 }) {
   const repo = useRepo()
   const { toast } = useFeedback()
-  const { t: tr } = useI18n()
+  const { locale, t: tr } = useI18n()
 
   const [favs, setFavs] = useState<string[]>([])
   const [onlyFav, setOnlyFav] = useState(false)
@@ -76,6 +84,7 @@ export default function TemplateGallery({
   const [langFilter, setLangFilter] = useState<'all' | 'zh' | 'en' | 'bilingual'>('all')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<TaxonomyFilter>({})
+  const [activeScenario, setActiveScenario] = useState<string>('')
   const [pvTargetId, setPvTargetId] = useState<string | null>(null)
   const [pv, setPv] = useState<{ id: string; seed: TemplateSeed } | null>(null)
   const [pvSwitching, setPvSwitching] = useState(false)
@@ -216,6 +225,20 @@ export default function TemplateGallery({
     setLangFilter('all')
     setQ('')
     setFilter({})
+    setActiveScenario('')
+  }
+
+  const applyScenario = (preset: ScenarioPreset) => {
+    if (activeScenario === preset.id) {
+      resetFilters()
+      return
+    }
+    setOnlyFav(false)
+    setQ('')
+    setTier(preset.tier ?? 'all')
+    setLangFilter(preset.lang ?? 'all')
+    setFilter({ ...preset.filter })
+    setActiveScenario(preset.id)
   }
 
   return (
@@ -298,10 +321,36 @@ export default function TemplateGallery({
         </div>
       </div>
 
-      {/* 无边框扁平多轴胶囊筛选（语言 + 阶段 + 岗位 + 风格） */}
-      <div className="space-y-2 pb-1">
+      {/* 一键「适合我的场景」全行业快速定位 + 无边框扁平多轴筛选 */}
+      <div className="space-y-2.5 pb-1">
+        <div className="flex items-center gap-2 min-w-0 pb-2 border-b border-[var(--border-default)]/70">
+          <span className="text-[11px] font-semibold text-[var(--ink-primary)] w-16 shrink-0">
+            {locale === 'en' ? 'Quick Pick' : '适合我的'}
+          </span>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0">
+            {SCENARIO_PRESETS.map(preset => {
+              const selected = activeScenario === preset.id
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => applyScenario(preset)}
+                  className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                    selected
+                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {locale === 'en' ? preset.labelEn : preset.labelZh}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">{tr('tpl.langLabel')}</span>
+          <span className="text-[11px] font-medium text-[var(--ink-muted)] w-16 shrink-0">{tr('tpl.langLabel')}</span>
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
             {LANG_OPTIONS.map(opt => {
               const selected = langFilter === opt.value
@@ -309,7 +358,10 @@ export default function TemplateGallery({
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setLangFilter(opt.value)}
+                  onClick={() => {
+                    setActiveScenario('')
+                    setLangFilter(opt.value)
+                  }}
                   className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                     selected
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -326,13 +378,16 @@ export default function TemplateGallery({
           const activeVal = filter[group.key] || ''
           return (
             <div key={group.key} className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">
-                {group.label}
+              <span className="text-[11px] font-medium text-[var(--ink-muted)] w-16 shrink-0">
+                {locale === 'en' ? group.labelEn : group.label}
               </span>
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
                 <button
                   type="button"
-                  onClick={() => setFilter(prev => ({ ...prev, [group.key]: undefined }))}
+                  onClick={() => {
+                    setActiveScenario('')
+                    setFilter(prev => ({ ...prev, [group.key]: undefined }))
+                  }}
                   className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                     !activeVal
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -347,19 +402,20 @@ export default function TemplateGallery({
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setActiveScenario('')
                         setFilter(prev => ({
                           ...prev,
                           [group.key]: selected ? undefined : opt.value,
                         }))
-                      }
+                      }}
                       className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                         selected
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                           : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      {opt.label}
+                      {locale === 'en' && opt.labelEn ? opt.labelEn : opt.label}
                     </button>
                   )
                 })}
