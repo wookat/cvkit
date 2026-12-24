@@ -5,8 +5,14 @@ import { useTheme } from '../../core/theme'
 import { Button, DropdownMenu, Icon, IconButton, Popover } from '../../design-system'
 import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
-import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
-import type { ElementStyleKey, InspectedElementInfo, PaperOptions, TemplateSeed } from './renderContract'
+import type { AvatarMeasuredBox, InlineImageRef, PageMetrics } from './PreviewPane'
+import type {
+  ElementStyleKey,
+  InlineImageConfig,
+  InspectedElementInfo,
+  PaperOptions,
+  TemplateSeed,
+} from './renderContract'
 import { isProMode, type StudioEditMode } from './studioMode'
 
 export type { StudioEditMode }
@@ -49,6 +55,11 @@ export default function EditorToolbar({
   onUploadPhoto,
   onClearPhoto,
   onInsertImage,
+  onUpdateImageConfig,
+  onReplaceInlineImage,
+  onRemoveInlineImage,
+  editingWatermarkKey,
+  onToggleWatermarkEdit,
   rid,
   onOpenHistory,
   onCopyLiveLink,
@@ -105,6 +116,11 @@ export default function EditorToolbar({
   onUploadPhoto: (f: File) => void
   onClearPhoto: () => void
   onInsertImage: (f: File) => void
+  onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
+  onReplaceInlineImage?: (img: InlineImageRef, file: File) => void
+  onRemoveInlineImage?: (img: InlineImageRef) => void
+  editingWatermarkKey?: string | null
+  onToggleWatermarkEdit?: (key: string) => void
   rid?: string
   onOpenHistory: () => void
   onCopyLiveLink?: () => void
@@ -388,6 +404,11 @@ export default function EditorToolbar({
                 onUploadPhoto={onUploadPhoto}
                 onClearPhoto={onClearPhoto}
                 onInsertImage={onInsertImage}
+                onUpdateImageConfig={onUpdateImageConfig}
+                onReplaceInlineImage={onReplaceInlineImage}
+                onRemoveInlineImage={onRemoveInlineImage}
+                editingWatermarkKey={editingWatermarkKey}
+                onToggleWatermarkEdit={onToggleWatermarkEdit}
                 onExportMd={() => {
                   close()
                   onExportMd()
@@ -455,6 +476,18 @@ export default function EditorToolbar({
       >
         <span className="hidden xl:inline">{t('editor.aiAssistant')}</span>
       </Button>
+
+      <a
+        href="/docs/cvmd-syntax"
+        target="_blank"
+        rel="noopener noreferrer"
+        title={locale === 'en' ? 'Open CVMD & Agent User Guide' : '查看 CVMD 语法与使用指南（新标签页）'}
+        aria-label={locale === 'en' ? 'User Guide' : '使用指南'}
+        className="hidden sm:inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[11.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] transition-colors shrink-0"
+      >
+        <Icon name="book-open" size={13} />
+        <span className="hidden xl:inline">{locale === 'en' ? 'Guide' : '指南'}</span>
+      </a>
 
       <button
         type="button"

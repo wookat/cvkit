@@ -23,7 +23,7 @@ import {
 } from '@milkdown/kit/preset/commonmark'
 import { gfm } from '@milkdown/kit/preset/gfm'
 import type { Node as PMNode } from '@milkdown/kit/prose/model'
-import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
+import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view'
 import '@milkdown/kit/prose/view/style/prosemirror.css'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
@@ -33,9 +33,26 @@ import {
   formatRatioSummary,
   type ColumnAlign,
 } from '../../../../shared/columnRatios'
-import { isMultColumn, isMultColumnEnd, isMultColumnStart } from '../../../../shared/mth/utils/index'
+import { ICON_NAME_SET, renderInlineSvgIcon } from '../../../../shared/mth/icons'
+import {
+  isAnyContainerOpen,
+  isCvmdClose,
+  isCvmdColSep,
+  isCvmdColsOpen,
+  isCvmdHeaderOpen,
+  isCvmdMainOpen,
+  isHeadLayoutEnd,
+  isHeadLayoutStart,
+  isMainLayoutEnd,
+  isMainLayoutStart,
+  isMultColumn,
+  isMultColumnEnd,
+  isMultColumnStart,
+  parseSingleLineCols,
+} from '../../../../shared/mth/utils/index'
 import { splitBlocks } from '../../core/serial/blocks'
 import { normalizeMd } from '../../core/serial/normalize'
+import { unescapeCvmdSyntax } from '../../core/serial/surgical'
 import { Button, DropdownMenu, Icon } from '../../design-system'
 import {
   parseSimpleFlexBlock,
@@ -43,7 +60,17 @@ import {
   type ParsedFlexColumnBlock,
 } from './canvasLayoutEdit'
 import { ColumnDistributionPanel } from './ColumnDistributionPopover'
+import { canonicalImageKey, isAvatarImageRef, normalizeCanonicalImageSrc } from './imageMarkdown'
 import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
+import type { InlineImageRef } from './PreviewPane'
+import {
+  DEFAULT_INLINE_IMAGE_WIDTH,
+  DEFAULT_WATERMARK_OPACITY,
+  resolveImageBorderColor,
+  type ImageAlign,
+  type ImagePlacement,
+  type InlineImageConfig,
+} from './renderContract'
 import { filterSlashCommands, type SlashCommandItem } from './slashCommands'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -55,15 +82,78 @@ export interface ContentEditorHandle {
   scrollToHeading: (moduleIdx: number, title?: string) => void
 }
 
-/** 将顶层无嵌套、非头像/非 H2 的 ::: start ... ::: end 多栏块打包为可视化 cvcols 卡片；其余包络指令保留为 cvdir 胶囊 */
+/** 将 CVMD 1.0 单行 ||、顶层无嵌套 ::: cols ... ||| ... ::: 与历史 ::: start ... ::: end 打包为统一可视化 cvcols 卡片；其余区段边界保留为极简 cvdir 框线 */
 export function wrapDirectives(md: string): string {
   const lines = String(md || '').split('\n')
   const out: string[] = []
   let i = 0
+  let inCodeFence = false
 
   while (i < lines.length) {
-    const trimmed = lines[i].trim()
+    const rawLine = lines[i]
+    const trimmed = rawLine.trim()
 
+    if (/^```/.test(trimmed)) {
+      inCodeFence = !inCodeFence
+      out.push(rawLine)
+      i++
+      continue
+    }
+    if (inCodeFence) {
+      out.push(rawLine)
+      i++
+      continue
+    }
+
+    // 1. CVMD 1.0 单行多栏 A || B 或 {68L 32R} A || B -> 统一可视化分栏卡片
+    const single = parseSingleLineCols(rawLine)
+    if (
+      single &&
+      single.cols.length >= 2 &&
+      single.cols.length <= 4 &&
+      !rawLine.includes('```') &&
+      !rawLine.includes('![')
+    ) {
+      out.push(`\n\`\`\`${CV_COLS}\n${trimmed}\n\`\`\`\n`)
+      i++
+      continue
+    }
+
+    // 2. CVMD 1.0 块级 ::: cols ... ||| ... ::: -> 顶层无嵌套/无头像/无 H2 时提升为 cvcols 卡片
+    if (isCvmdColsOpen(trimmed)) {
+      let depth = 1
+      let j = i + 1
+      let hasNested = false
+      let colCount = 1
+      while (j < lines.length && depth > 0) {
+        const tj = lines[j].trim()
+        if (isAnyContainerOpen(tj)) {
+          depth++
+          hasNested = true
+        } else if (isCvmdClose(tj)) {
+          depth--
+          if (depth === 0) break
+        } else if (depth === 1 && isCvmdColSep(tj)) {
+          colCount++
+        }
+        j++
+      }
+
+      if (depth === 0 && !hasNested && colCount >= 2 && colCount <= 4) {
+        const blockLines = lines.slice(i, j + 1)
+        const inner = blockLines.slice(1, -1)
+        const hasDisallowed = inner.some(
+          l => l.includes('```') || l.includes('![') || /^\s*##\s+/.test(l),
+        )
+        if (!hasDisallowed) {
+          out.push(`\n\`\`\`${CV_COLS}\n${blockLines.join('\n')}\n\`\`\`\n`)
+          i = j + 1
+          continue
+        }
+      }
+    }
+
+    // 3. 历史 ::: start ... ::: end -> 同等提升为 cvcols 卡片
     if (isMultColumnStart(trimmed)) {
       let depth = 1
       let j = i + 1
@@ -99,10 +189,11 @@ export function wrapDirectives(md: string): string {
       }
     }
 
-    if (/^\s*:::/.test(lines[i])) {
+    // 4. 其余容器边界（::: header / ::: main / ::: cols / ::: / ||| / 历史指令）以极简结构框线保护
+    if (/^\s*:::/.test(rawLine) || isCvmdColSep(trimmed)) {
       out.push(`\n\`\`\`${CV_DIR}\n${trimmed}\n\`\`\`\n`)
     } else {
-      out.push(lines[i])
+      out.push(rawLine)
     }
     i++
   }
@@ -111,43 +202,28 @@ export function wrapDirectives(md: string): string {
 }
 
 export const unwrapDirectives = (ser: string) =>
-  ser
-    .replace(/^```(?:cvdir|cvcols)\n([\s\S]*?)\n```$/gm, (_m, body: string) => body.trim())
-    // 剥离 GFM 自动包裹的邮箱与裸链接尖括号（如 <a@b.com> -> a@b.com），防止 shared/mth 转义显示尖括号
-    .replace(/<([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})>/g, '$1')
-    .replace(/<(https?:\/\/[^\s>]+)>/g, '$1')
-    // 清理 ProseMirror/Milkdown 对空列表项与空行自动注入的 <br /> 和 &nbsp;，防止画布出现字面 <br />
-    .replace(/^(\s*[-*+]\s+)<br\s*\/?>\s*$/gim, '$1')
-    .replace(/<br\s*\/?>/gi, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-
-function alignCn(raw?: string): string {
-  const a = (raw || '').toLowerCase()
-  if (a === 'left') return '左对齐'
-  if (a === 'center') return '居中'
-  if (a === 'right') return '右对齐'
-  return ''
-}
+  unescapeCvmdSyntax(
+    ser
+      .replace(/^```(?:cvdir|cvcols)\n([\s\S]*?)\n```$/gm, (_m, body: string) => body.trim())
+      // 剥离 GFM 自动包裹的邮箱与裸链接尖括号（如 <a@b.com> -> a@b.com），防止 shared/mth 转义显示尖括号
+      .replace(/<([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})>/g, '$1')
+      .replace(/<(https?:\/\/[^\s>]+)>/g, '$1')
+      // 清理 ProseMirror/Milkdown 对空列表项与空行自动注入的 <br /> 和 &nbsp;，防止画布出现字面 <br />
+      .replace(/^(\s*[-*+]\s+)<br\s*\/?>\s*$/gim, '$1')
+      .replace(/<br\s*\/?>/gi, '')
+      .replace(/&nbsp;/g, ' '),
+  ).replace(/\n{3,}/g, '\n\n')
 
 function formatDirectiveLabel(raw: string): string {
   const t = raw.trim()
-  if (/^:::+\s*headStart$/i.test(t)) return '页眉区域 · 开始'
-  if (/^:::+\s*headEnd$/i.test(t)) return '页眉区域 · 结束'
-  if (/^:::+\s*mainStart$/i.test(t)) return '正文主区 · 开始'
-  if (/^:::+\s*mainEnd$/i.test(t)) return '正文主区 · 结束'
-  if (/^:::+\s*start\b/i.test(t)) {
-    const m = /^:::+\s*start(?:\s+(\d+))?(?:\s+(left|center|right))?$/i.exec(t)
-    const parts = [m?.[1] ? `${m[1]}%` : '', alignCn(m?.[2])].filter(Boolean)
-    return parts.length ? `多栏排版 · 第 1 列（${parts.join(' · ')}）` : '多栏排版 · 开始'
-  }
-  if (/^:::+\s*end$/i.test(t)) return '多栏排版 · 结束'
-  const col = /^:::+\s*(?:(\d+)(?:\s+(left|center|right))?|(left|center|right))$/i.exec(t)
-  if (col) {
-    const parts = [col[1] ? `${col[1]}%` : '', alignCn(col[2] || col[3])].filter(Boolean)
-    if (parts.length) return `分栏列（${parts.join(' · ')}）`
-  }
-  return '分栏列分隔'
+  if (isCvmdHeaderOpen(t) || isHeadLayoutStart(t)) return '页眉区'
+  if (isHeadLayoutEnd(t)) return '页眉结束'
+  if (isCvmdMainOpen(t) || isMainLayoutStart(t)) return '正文区'
+  if (isMainLayoutEnd(t)) return '正文结束'
+  if (isCvmdColsOpen(t) || isMultColumnStart(t)) return '多栏区'
+  if (isCvmdColSep(t) || isMultColumn(t)) return '分栏分隔'
+  if (isCvmdClose(t) || isMultColumnEnd(t)) return '区段结束'
+  return '版面区段'
 }
 
 export function writebackStandardMd(source: string, serialized: string): string {
@@ -195,17 +271,78 @@ interface SlashMenuState {
 }
 
 const cvStudioPluginKey = new PluginKey('cvkit-studio-md-visual')
-const ICON_TOKEN_RE = /icon:(\w+)(?=\s|$|[^A-Za-z0-9_])/g
+// 同时支持 CVMD 1.0 白名单 :name: 与历史 icon:name
+const ICON_SYNTAX_RE = /(?:(?<![A-Za-z0-9_]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_])|\bicon:([a-zA-Z0-9_]+)\b)/g
 
 function autoSizeTextarea(ta: HTMLTextAreaElement) {
   ta.style.height = 'auto'
   ta.style.height = `${Math.max(26, ta.scrollHeight)}px`
 }
 
+function clampNum(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
+function computeDocImageOccurrence(doc: PMNode, targetPos: number, rawSrc: string): number {
+  const targetCanon = normalizeCanonicalImageSrc(rawSrc)
+  let count = 0
+  doc.descendants((node, pos) => {
+    if (pos >= targetPos) return false
+    if (node.type.name === 'image') {
+      const alt = String(node.attrs?.alt || '')
+      const src = String(node.attrs?.src || '')
+      if (!isAvatarImageRef(alt, src) && normalizeCanonicalImageSrc(src) === targetCanon) {
+        count++
+      }
+    }
+    return true
+  })
+  return count
+}
+
+function moveEnclosingTopBlock(view: EditorView, nodePos: number, delta: -1 | 1): boolean {
+  const { doc } = view.state
+  const $pos = doc.resolve(nodePos)
+  if ($pos.depth < 1) return false
+  const childIdx = $pos.index(0)
+  const swapIdx = childIdx + delta
+  if (swapIdx < 0 || swapIdx >= doc.childCount) return false
+
+  let curStart = 0
+  let curNode: PMNode | null = null
+  let swapStart = 0
+  let swapNode: PMNode | null = null
+  let offset = 0
+  for (let idx = 0; idx < doc.childCount; idx++) {
+    const ch = doc.child(idx)
+    if (idx === childIdx) {
+      curStart = offset
+      curNode = ch
+    }
+    if (idx === swapIdx) {
+      swapStart = offset
+      swapNode = ch
+    }
+    offset += ch.nodeSize
+  }
+  if (!curNode || !swapNode) return false
+
+  const from = Math.min(curStart, swapStart)
+  const to = Math.max(curStart + curNode.nodeSize, swapStart + swapNode.nodeSize)
+  const replacement = delta < 0 ? [curNode, swapNode] : [swapNode, curNode]
+  view.dispatch(view.state.tr.replaceWith(from, to, replacement))
+  return true
+}
+
 function createVisualColumnsAndSlashPlugin(callbacks: {
   onOpenColPopover: (req: ColPopoverRequest) => void
   onSlashChange: (state: SlashMenuState | null) => void
   onSlashKeyDown: (key: string) => boolean
+  getImageConfig: (key: string) => InlineImageConfig | undefined
+  onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
+  onRequestReplaceImage?: (ref: InlineImageRef) => void
+  onRemoveImage?: (ref: InlineImageRef) => void
+  imageSyncers: Set<() => void>
 }) {
   return new Plugin({
     key: cvStudioPluginKey,
@@ -230,6 +367,8 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
       },
       decorations(state) {
         const decos: Decoration[] = []
+        const selFrom = state.selection.from
+        const selTo = state.selection.to
         state.doc.descendants((node, pos, parent) => {
           if (
             node.isText &&
@@ -237,22 +376,249 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
             parent?.type.name !== 'code_block' &&
             !node.marks.some(mk => mk.type.name === 'inlineCode' || mk.type.name === 'code')
           ) {
-            ICON_TOKEN_RE.lastIndex = 0
-            let m = ICON_TOKEN_RE.exec(node.text)
+            ICON_SYNTAX_RE.lastIndex = 0
+            let m = ICON_SYNTAX_RE.exec(node.text)
             while (m) {
-              decos.push(
-                Decoration.inline(pos + m.index, pos + m.index + m[0].length, {
-                  class: 'cv-icon-token',
-                  title: `简历矢量图标标记（${m[1]}），在画布预览与导出 PDF/PNG 中自动渲染为图标`,
-                }),
-              )
-              m = ICON_TOKEN_RE.exec(node.text)
+              const iconName = (m[1] || m[2] || '').toLowerCase()
+              if (ICON_NAME_SET.has(iconName)) {
+                const matchFrom = pos + m.index
+                const matchTo = matchFrom + m[0].length
+                const cursorInside = selFrom <= matchTo && selTo >= matchFrom
+                if (cursorInside) {
+                  // Obsidian Live Preview：光标进入时还原源码标记，确保退格/输入零卡顿
+                  decos.push(
+                    Decoration.inline(matchFrom, matchTo, {
+                      class: 'cv-icon-token',
+                      title: `CVMD 矢量图标 :${iconName}:`,
+                    }),
+                  )
+                } else {
+                  // 光标离开时渲染为 13px 内联 SVG 矢量图标（与画布完全一致）
+                  decos.push(
+                    Decoration.widget(
+                      matchFrom,
+                      view => {
+                        const span = document.createElement('span')
+                        span.className = 'cv-md-icon-glyph'
+                        span.title = `:${iconName}:（点击编辑图标标记）`
+                        span.innerHTML = renderInlineSvgIcon(iconName)
+                        span.addEventListener('mousedown', e => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          const posNow = view.posAtDOM(span, 0)
+                          const target = Math.min(view.state.doc.content.size, posNow + 1)
+                          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)))
+                          view.focus()
+                        })
+                        return span
+                      },
+                      { side: -1, key: `ic-${iconName}-${matchFrom}` },
+                    ),
+                  )
+                  decos.push(
+                    Decoration.inline(matchFrom, matchTo, {
+                      class: 'cv-icon-collapsed',
+                    }),
+                  )
+                }
+              }
+              m = ICON_SYNTAX_RE.exec(node.text)
             }
           }
         })
         return DecorationSet.create(state.doc, decos)
       },
       nodeViews: {
+        image(initialNode, view, getPos) {
+          let curNode = initialNode
+          const outer = document.createElement('span')
+          outer.className = 'cv-md-img-wrap'
+          outer.contentEditable = 'false'
+
+          const syncDom = () => {
+            const alt = String(curNode.attrs?.alt || '')
+            const src = String(curNode.attrs?.src || '')
+            outer.replaceChildren()
+
+            if (isAvatarImageRef(alt, src)) {
+              outer.className = 'cv-md-img-wrap cv-md-img-avatar'
+              const card = document.createElement('span')
+              card.className = 'cv-md-avatar-chip'
+              const img = document.createElement('img')
+              img.src = src
+              img.alt = alt || '头像'
+              img.className = 'cv-md-avatar-thumb'
+              const label = document.createElement('span')
+              label.className = 'cv-md-avatar-label'
+              label.textContent = '简历头像（位置与边框可在右侧画布/属性栏调节）'
+              card.appendChild(img)
+              card.appendChild(label)
+              outer.appendChild(card)
+              return
+            }
+
+            const posNow = typeof getPos === 'function' ? getPos() : undefined
+            const occ = typeof posNow === 'number' ? computeDocImageOccurrence(view.state.doc, posNow, src) : 0
+            const imgKey = canonicalImageKey(src, occ)
+            const cfg = callbacks.getImageConfig(imgKey) ?? {}
+            const placement: ImagePlacement = cfg.placement ?? 'inline'
+            const align: ImageAlign = cfg.align ?? 'center'
+            const widthPx = clampNum(Math.round(cfg.width ?? DEFAULT_INLINE_IMAGE_WIDTH), 40, 720)
+            const opacity = cfg.opacity ?? (placement === 'watermark' ? DEFAULT_WATERMARK_OPACITY : 1)
+
+            outer.className = `cv-md-img-wrap cv-md-img-align-${align}`
+
+            const figure = document.createElement('span')
+            figure.className = 'cv-md-img-figure'
+
+            // 顶部紧凑控制条（零阴影）
+            const bar = document.createElement('span')
+            bar.className = 'cv-md-img-bar'
+
+            const badge = document.createElement('span')
+            badge.className = 'cv-md-img-badge'
+            badge.textContent =
+              placement === 'watermark'
+                ? `底层水印 · ${Math.round(opacity * 100)}%`
+                : placement === 'floating'
+                  ? `自由浮动 · ${widthPx}px`
+                  : `正文流 · ${widthPx}px`
+            bar.appendChild(badge)
+
+            const mkBtn = (label: string, title: string, active: boolean, danger: boolean, onClick: () => void) => {
+              const b = document.createElement('button')
+              b.type = 'button'
+              b.textContent = label
+              b.title = title
+              b.className = `cv-md-img-btn${active ? ' is-active' : ''}${danger ? ' is-danger' : ''}`
+              b.addEventListener('mousedown', e => e.preventDefault())
+              b.addEventListener('click', e => {
+                e.preventDefault()
+                e.stopPropagation()
+                onClick()
+              })
+              return b
+            }
+
+            if (callbacks.onUpdateImageConfig) {
+              const updateCfg = callbacks.onUpdateImageConfig
+              bar.appendChild(
+                mkBtn('−', '缩小宽度 20px', false, false, () =>
+                  updateCfg(imgKey, { width: clampNum(widthPx - 20, 40, 720) }),
+                ),
+              )
+              bar.appendChild(
+                mkBtn('+', '增大宽度 20px', false, false, () =>
+                  updateCfg(imgKey, { width: clampNum(widthPx + 20, 40, 720) }),
+                ),
+              )
+
+              if (placement === 'inline') {
+                for (const [al, lbl] of [
+                  ['left', '左'],
+                  ['center', '中'],
+                  ['right', '右'],
+                ] as const) {
+                  bar.appendChild(
+                    mkBtn(lbl, `切换为${lbl}对齐`, align === al, false, () => updateCfg(imgKey, { align: al })),
+                  )
+                }
+              }
+
+              for (const [pl, lbl] of [
+                ['inline', '正文'],
+                ['floating', '浮动'],
+                ['watermark', '水印'],
+              ] as const) {
+                bar.appendChild(
+                  mkBtn(lbl, `切换为${lbl}层级`, placement === pl, false, () => {
+                    const patch: Partial<InlineImageConfig> = { placement: pl, width: widthPx }
+                    if (pl === 'watermark') {
+                      patch.left = cfg.left ?? 220
+                      patch.top = cfg.top ?? 320
+                      patch.opacity = opacity > 0.4 ? DEFAULT_WATERMARK_OPACITY : opacity
+                    } else if (pl === 'floating') {
+                      patch.left = cfg.left ?? 520
+                      patch.top = cfg.top ?? 120
+                      if (placement === 'watermark') patch.opacity = 1
+                    } else if (placement === 'watermark') {
+                      patch.opacity = 1
+                    }
+                    updateCfg(imgKey, patch)
+                  }),
+                )
+              }
+            }
+
+            bar.appendChild(
+              mkBtn('↑', '上移此图片段落', false, false, () => {
+                const p = typeof getPos === 'function' ? getPos() : undefined
+                if (typeof p === 'number') moveEnclosingTopBlock(view, p, -1)
+              }),
+            )
+            bar.appendChild(
+              mkBtn('↓', '下移此图片段落', false, false, () => {
+                const p = typeof getPos === 'function' ? getPos() : undefined
+                if (typeof p === 'number') moveEnclosingTopBlock(view, p, 1)
+              }),
+            )
+
+            const refObj: InlineImageRef = { alt, src, occurrence: occ }
+            if (callbacks.onRequestReplaceImage) {
+              const reqRep = callbacks.onRequestReplaceImage
+              bar.appendChild(mkBtn('替换', '替换为本地新图片', false, false, () => reqRep(refObj)))
+            }
+            bar.appendChild(
+              mkBtn('删除', '删除此图片', false, true, () => {
+                if (callbacks.onRemoveImage) {
+                  callbacks.onRemoveImage(refObj)
+                } else {
+                  const p = typeof getPos === 'function' ? getPos() : undefined
+                  if (typeof p === 'number') {
+                    view.dispatch(view.state.tr.delete(p, p + curNode.nodeSize))
+                  }
+                }
+              }),
+            )
+
+            const img = document.createElement('img')
+            img.src = src
+            img.alt = alt || '插图'
+            img.className = 'cv-md-img-real'
+            img.style.width = `${Math.min(widthPx, 640)}px`
+            img.style.maxWidth = '100%'
+            img.style.height = 'auto'
+            img.style.opacity = String(opacity)
+            if (typeof cfg.radius === 'number' && cfg.radius > 0) {
+              img.style.borderRadius = `${Math.round(cfg.radius)}px`
+            }
+            if (typeof cfg.borderWidth === 'number' && cfg.borderWidth > 0) {
+              img.style.border = `${Math.round(cfg.borderWidth)}px solid ${resolveImageBorderColor(cfg.borderColor)}`
+            }
+
+            figure.appendChild(bar)
+            figure.appendChild(img)
+            outer.appendChild(figure)
+          }
+
+          syncDom()
+          callbacks.imageSyncers.add(syncDom)
+
+          return {
+            dom: outer,
+            stopEvent: () => true,
+            ignoreMutation: () => true,
+            update(nextNode: PMNode) {
+              if (nextNode.type !== curNode.type) return false
+              curNode = nextNode
+              syncDom()
+              return true
+            },
+            destroy() {
+              callbacks.imageSyncers.delete(syncDom)
+            },
+          }
+        },
         code_block(initialNode, view, getPos) {
           const lang = String(initialNode.attrs?.language || '')
 
@@ -402,6 +768,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                     widths: defaultColumnWidths(nextCount),
                     aligns: defaultColumnAligns(nextCount),
                     contents: [...latest.contents, '新列内容'],
+                    singleLine: latest.singleLine,
                   },
                   true,
                   nextCount - 1,
@@ -444,6 +811,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                       widths: defaultColumnWidths(nextCount),
                       aligns: defaultColumnAligns(nextCount),
                       contents: nextContents,
+                      singleLine: latest.singleLine,
                     },
                     true,
                     idx,
@@ -469,6 +837,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                       widths: defaultColumnWidths(nextCount),
                       aligns: defaultColumnAligns(nextCount),
                       contents: nextContents,
+                      singleLine: latest.singleLine,
                     },
                     true,
                     idx + 1,
@@ -495,6 +864,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                       widths: defaultColumnWidths(nextCount),
                       aligns: defaultColumnAligns(nextCount),
                       contents: nextContents,
+                      singleLine: latest.singleLine,
                     },
                     true,
                     Math.max(0, idx - 1),
@@ -529,6 +899,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                       widths: defaultColumnWidths(nextCount),
                       aligns: defaultColumnAligns(nextCount),
                       contents: nextContents,
+                      singleLine: latest.singleLine,
                     },
                     true,
                     Math.max(0, idx - 1),
@@ -641,11 +1012,30 @@ const ContentEditor = forwardRef<
     onMd: (md: string) => void
     onInsertImage?: (file: File) => void
     onInsertSnippet?: (snippet: InsertSnippet) => void
+    imageConfigs?: Record<string, InlineImageConfig>
+    onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
+    onReplaceInlineImage?: (img: InlineImageRef, file: File) => void
+    onRemoveInlineImage?: (img: InlineImageRef) => void
     fullWidth?: boolean
   }
->(function ContentEditor({ md, onMd, onInsertImage, onInsertSnippet, fullWidth = false }, ref) {
+>(function ContentEditor(
+  {
+    md,
+    onMd,
+    onInsertImage,
+    onInsertSnippet,
+    imageConfigs,
+    onUpdateImageConfig,
+    onReplaceInlineImage,
+    onRemoveInlineImage,
+    fullWidth = false,
+  },
+  ref,
+) {
   const host = useRef<HTMLDivElement>(null)
   const imgInputRef = useRef<HTMLInputElement>(null)
+  const imgReplaceInputRef = useRef<HTMLInputElement>(null)
+  const pendingReplaceRef = useRef<InlineImageRef | null>(null)
   const selfEmittedRef = useRef<Set<string>>(new Set())
   const sourceRef = useRef('')
   const editorRef = useRef<Editor | null>(null)
@@ -653,6 +1043,21 @@ const ContentEditor = forwardRef<
   const buildGenRef = useRef(0)
   const onMdRef = useRef(onMd)
   onMdRef.current = onMd
+  const imageConfigsRef = useRef(imageConfigs)
+  imageConfigsRef.current = imageConfigs
+  const onUpdateImageConfigRef = useRef(onUpdateImageConfig)
+  onUpdateImageConfigRef.current = onUpdateImageConfig
+  const onReplaceInlineImageRef = useRef(onReplaceInlineImage)
+  onReplaceInlineImageRef.current = onReplaceInlineImage
+  const onRemoveInlineImageRef = useRef(onRemoveInlineImage)
+  onRemoveInlineImageRef.current = onRemoveInlineImage
+  const imageSyncersRef = useRef<Set<() => void>>(new Set())
+  const imageConfigsKey = JSON.stringify(imageConfigs ?? null)
+
+  // 仅同步图片 NodeView 样式，绝不重建 Milkdown 实例
+  useEffect(() => {
+    for (const fn of imageSyncersRef.current) fn()
+  }, [imageConfigsKey])
 
   const [colPopover, setColPopover] = useState<ColPopoverRequest | null>(null)
   const [slashState, setSlashState] = useState<SlashMenuState | null>(null)
@@ -698,9 +1103,13 @@ const ContentEditor = forwardRef<
       return
     }
 
-    // 1. Standalone multi-column block -> insert native cvcols node directly at cursor!
+    // 1. Standalone multi-column block (single-line || or ::: cols or legacy ::: start) -> insert native cvcols card directly at cursor!
     const trimmedMd = item.markdown.trim()
-    if (isMultColumnStart(trimmedMd.split('\n')[0] || '') && !trimmedMd.includes('\n## ')) {
+    const firstLine = trimmedMd.split('\n')[0] || ''
+    const isStandaloneCols =
+      Boolean(parseSingleLineCols(trimmedMd)) ||
+      ((isCvmdColsOpen(firstLine) || isMultColumnStart(firstLine)) && !trimmedMd.includes('\n## '))
+    if (isStandaloneCols) {
       const codeType = view.state.schema.nodes.code_block
       if (codeType) {
         const $from = view.state.doc.resolve(st.from)
@@ -810,6 +1219,7 @@ const ContentEditor = forwardRef<
     if (!host.current) return
     host.current.replaceChildren()
 
+    imageSyncersRef.current.clear()
     const studioPlugin = createVisualColumnsAndSlashPlugin({
       onOpenColPopover: req => setColPopover(req),
       onSlashChange: next => setSlashState(next),
@@ -836,6 +1246,15 @@ const ContentEditor = forwardRef<
         }
         return false
       },
+      getImageConfig: key => imageConfigsRef.current?.[key],
+      onUpdateImageConfig: (key, patch) => onUpdateImageConfigRef.current?.(key, patch),
+      onRequestReplaceImage: imgRef => {
+        if (!onReplaceInlineImageRef.current) return
+        pendingReplaceRef.current = imgRef
+        imgReplaceInputRef.current?.click()
+      },
+      onRemoveImage: imgRef => onRemoveInlineImageRef.current?.(imgRef),
+      imageSyncers: imageSyncersRef.current,
     })
 
     const viewCapturePlugin = new Plugin({
@@ -897,6 +1316,21 @@ const ContentEditor = forwardRef<
           onChange={e => {
             const f = e.target.files?.[0]
             if (f) onInsertImage(f)
+            e.target.value = ''
+          }}
+        />
+      )}
+      {onReplaceInlineImage && (
+        <input
+          ref={imgReplaceInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={e => {
+            const f = e.target.files?.[0]
+            const target = pendingReplaceRef.current
+            pendingReplaceRef.current = null
+            if (f && target) onReplaceInlineImage(target, f)
             e.target.value = ''
           }}
         />
@@ -1052,8 +1486,8 @@ const ContentEditor = forwardRef<
         <div
           ref={host}
           className={`content-editor ${
-            fullWidth ? 'max-w-[780px] mx-auto px-6 sm:px-10 py-6' : 'p-4'
-          } text-[13.5px] leading-[1.75] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2.5 [&_h1]:text-[20px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[14px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:font-mono [&_code]:text-[12px] [&_.cv-icon-token]:px-1.5 [&_.cv-icon-token]:py-[1px] [&_.cv-icon-token]:rounded-[4px] [&_.cv-icon-token]:bg-[var(--accent-soft)] [&_.cv-icon-token]:text-[var(--accent-fg)] [&_.cv-icon-token]:font-mono [&_.cv-icon-token]:text-[11px] [&_.cv-icon-token]:font-medium [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_img]:max-w-[96px] [&_img]:max-h-[96px] [&_img]:object-cover [&_img]:rounded-[var(--radius-md)] [&_img]:border [&_img]:border-[var(--border-default)] [&_.cv-dir-pill]:my-2 [&_.cv-dir-pill]:flex [&_.cv-dir-pill]:items-center [&_.cv-dir-pill]:gap-2 [&_.cv-dir-pill]:select-none [&_.cv-dir-pill]:before:content-[''] [&_.cv-dir-pill]:before:flex-1 [&_.cv-dir-pill]:before:h-px [&_.cv-dir-pill]:before:bg-[var(--border-default)] [&_.cv-dir-pill]:after:content-[attr(data-cv-dir-label)] [&_.cv-dir-pill]:after:px-2 [&_.cv-dir-pill]:after:py-0.5 [&_.cv-dir-pill]:after:rounded-full [&_.cv-dir-pill]:after:bg-[var(--comp-soft)] [&_.cv-dir-pill]:after:text-[var(--comp-fg)] [&_.cv-dir-pill]:after:text-[10.5px] [&_.cv-dir-pill]:after:font-medium [&_.cv-md-jump-highlight]:bg-[var(--accent-soft)] [&_.cv-md-jump-highlight]:outline [&_.cv-md-jump-highlight]:outline-2 [&_.cv-md-jump-highlight]:outline-[var(--brand-ring)] [&_.cv-md-jump-highlight]:rounded-[4px] [&_.cv-col-card]:my-2 [&_.cv-col-card]:p-2 [&_.cv-col-card]:rounded-[8px] [&_.cv-col-card]:border [&_.cv-col-card]:border-[var(--border-default)] [&_.cv-col-card]:bg-[var(--surface-subtle)]/40 [&_.cv-col-bar]:flex [&_.cv-col-bar]:items-center [&_.cv-col-bar]:justify-between [&_.cv-col-bar]:gap-2 [&_.cv-col-bar]:mb-1.5 [&_.cv-col-badge]:font-mono [&_.cv-col-badge]:text-[10.5px] [&_.cv-col-badge]:text-[var(--ink-muted)] [&_.cv-col-actions]:flex [&_.cv-col-actions]:items-center [&_.cv-col-actions]:gap-1 [&_.cv-col-btn]:h-5 [&_.cv-col-btn]:px-1.5 [&_.cv-col-btn]:rounded-[4px] [&_.cv-col-btn]:border [&_.cv-col-btn]:border-[var(--border-default)] [&_.cv-col-btn]:bg-[var(--surface-card)] [&_.cv-col-btn]:text-[10.5px] [&_.cv-col-btn]:font-medium [&_.cv-col-btn]:text-[var(--ink-secondary)] [&_.cv-col-btn]:cursor-pointer [&_.cv-col-btn:hover]:border-[var(--brand-ring)] [&_.cv-col-btn:hover]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:border-[var(--brand-ring)]/50 [&_.cv-col-grid]:grid [&_.cv-col-grid]:gap-1.5 [&_.cv-col-cell]:relative [&_.cv-col-cell]:rounded-[6px] [&_.cv-col-cell]:border [&_.cv-col-cell]:border-[var(--border-default)] [&_.cv-col-cell]:bg-[var(--surface-card)] [&_.cv-col-cell]:px-2 [&_.cv-col-cell]:py-1 [&_.cv-col-cell:focus-within]:border-[var(--brand-ring)] [&_.cv-col-input]:w-full [&_.cv-col-input]:bg-transparent [&_.cv-col-input]:text-[12.5px] [&_.cv-col-input]:leading-[1.55] [&_.cv-col-input]:text-[var(--ink-primary)] [&_.cv-col-input]:outline-none [&_.cv-col-input]:resize-none [&_.cv-col-input]:overflow-hidden [&_.cv-col-edge]:opacity-0 [&_.cv-col-cell:hover_.cv-col-edge]:opacity-100 [&_.cv-col-edge]:absolute [&_.cv-col-edge]:top-1/2 [&_.cv-col-edge]:-translate-y-1/2 [&_.cv-col-edge]:w-4 [&_.cv-col-edge]:h-4 [&_.cv-col-edge]:rounded-full [&_.cv-col-edge]:bg-[var(--action-primary-bg)] [&_.cv-col-edge]:text-[var(--action-primary-fg)] [&_.cv-col-edge]:text-[11px] [&_.cv-col-edge]:leading-none [&_.cv-col-edge]:flex [&_.cv-col-edge]:items-center [&_.cv-col-edge]:justify-center [&_.cv-col-edge]:cursor-pointer [&_.cv-col-edge]:z-10 [&_.cv-col-edge-left]:-left-2 [&_.cv-col-edge-right]:-right-2 [&_.cv-col-del]:opacity-0 [&_.cv-col-cell:hover_.cv-col-del]:opacity-100 [&_.cv-col-del]:absolute [&_.cv-col-del]:-top-2 [&_.cv-col-del]:right-1 [&_.cv-col-del]:w-4 [&_.cv-col-del]:h-4 [&_.cv-col-del]:rounded-full [&_.cv-col-del]:bg-[var(--surface-card)] [&_.cv-col-del]:border [&_.cv-col-del]:border-[var(--border-default)] [&_.cv-col-del]:text-[var(--ink-muted)] [&_.cv-col-del:hover]:text-[var(--status-danger-fg)] [&_.cv-col-del]:text-[11px] [&_.cv-col-del]:leading-none [&_.cv-col-del]:flex [&_.cv-col-del]:items-center [&_.cv-col-del]:justify-center [&_.cv-col-del]:cursor-pointer`}
+            fullWidth ? 'max-w-[760px] mx-auto px-6 sm:px-10 py-6' : 'max-w-[760px] mx-auto px-4 sm:px-5 py-4'
+          } text-[13.5px] leading-[1.7] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2.5 [&_h1]:text-[21px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[14px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:font-mono [&_code]:text-[12px] [&_.cv-icon-token]:px-1 [&_.cv-icon-token]:py-[1px] [&_.cv-icon-token]:rounded-[4px] [&_.cv-icon-token]:bg-[var(--accent-soft)] [&_.cv-icon-token]:text-[var(--accent-fg)] [&_.cv-icon-token]:font-mono [&_.cv-icon-token]:text-[11px] [&_.cv-icon-collapsed]:text-[0px] [&_.cv-icon-collapsed]:tracking-tighter [&_.cv-icon-collapsed]:text-transparent [&_.cv-md-icon-glyph]:inline-flex [&_.cv-md-icon-glyph]:items-center [&_.cv-md-icon-glyph]:align-[-2px] [&_.cv-md-icon-glyph]:mr-1 [&_.cv-md-icon-glyph]:text-[var(--accent-fg)] [&_.cv-md-icon-glyph]:cursor-pointer [&_.cv-md-icon-glyph_svg]:w-[13px] [&_.cv-md-icon-glyph_svg]:h-[13px] [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_.cv-dir-pill]:my-2 [&_.cv-dir-pill]:flex [&_.cv-dir-pill]:items-center [&_.cv-dir-pill]:gap-2 [&_.cv-dir-pill]:select-none [&_.cv-dir-pill]:before:content-[''] [&_.cv-dir-pill]:before:flex-1 [&_.cv-dir-pill]:before:h-px [&_.cv-dir-pill]:before:bg-[var(--border-default)] [&_.cv-dir-pill]:after:content-[attr(data-cv-dir-label)] [&_.cv-dir-pill]:after:px-1.5 [&_.cv-dir-pill]:after:py-[1px] [&_.cv-dir-pill]:after:rounded-[4px] [&_.cv-dir-pill]:after:border [&_.cv-dir-pill]:after:border-[var(--border-default)] [&_.cv-dir-pill]:after:bg-[var(--surface-subtle)] [&_.cv-dir-pill]:after:text-[var(--ink-muted)] [&_.cv-dir-pill]:after:text-[10px] [&_.cv-dir-pill]:after:font-medium [&_.cv-md-img-wrap]:flex [&_.cv-md-img-wrap]:w-full [&_.cv-md-img-wrap]:my-2 [&_.cv-md-img-wrap]:select-none [&_.cv-md-img-align-left]:justify-start [&_.cv-md-img-align-center]:justify-center [&_.cv-md-img-align-right]:justify-end [&_.cv-md-img-figure]:inline-flex [&_.cv-md-img-figure]:flex-col [&_.cv-md-img-figure]:gap-1.5 [&_.cv-md-img-figure]:max-w-full [&_.cv-md-img-figure]:p-1.5 [&_.cv-md-img-figure]:rounded-[6px] [&_.cv-md-img-figure]:border [&_.cv-md-img-figure]:border-[var(--border-default)] [&_.cv-md-img-figure]:bg-[var(--surface-subtle)]/35 [&_.cv-md-img-bar]:flex [&_.cv-md-img-bar]:flex-wrap [&_.cv-md-img-bar]:items-center [&_.cv-md-img-bar]:gap-1 [&_.cv-md-img-badge]:px-1.5 [&_.cv-md-img-badge]:py-[1px] [&_.cv-md-img-badge]:rounded-[4px] [&_.cv-md-img-badge]:bg-[var(--surface-card)] [&_.cv-md-img-badge]:border [&_.cv-md-img-badge]:border-[var(--border-default)] [&_.cv-md-img-badge]:font-mono [&_.cv-md-img-badge]:text-[10px] [&_.cv-md-img-badge]:text-[var(--ink-muted)] [&_.cv-md-img-btn]:h-5 [&_.cv-md-img-btn]:px-1.5 [&_.cv-md-img-btn]:rounded-[4px] [&_.cv-md-img-btn]:border [&_.cv-md-img-btn]:border-[var(--border-default)] [&_.cv-md-img-btn]:bg-[var(--surface-card)] [&_.cv-md-img-btn]:text-[10.5px] [&_.cv-md-img-btn]:text-[var(--ink-secondary)] [&_.cv-md-img-btn]:cursor-pointer [&_.cv-md-img-btn:hover]:border-[var(--brand-ring)] [&_.cv-md-img-btn:hover]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-active]:bg-[var(--accent-soft)] [&_.cv-md-img-btn.is-active]:border-[var(--brand-ring)] [&_.cv-md-img-btn.is-active]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-danger]:text-[var(--status-danger-fg)] [&_.cv-md-img-real]:block [&_.cv-md-img-real]:rounded-[4px] [&_.cv-md-avatar-chip]:inline-flex [&_.cv-md-avatar-chip]:items-center [&_.cv-md-avatar-chip]:gap-2 [&_.cv-md-avatar-chip]:p-1.5 [&_.cv-md-avatar-chip]:rounded-[6px] [&_.cv-md-avatar-chip]:border [&_.cv-md-avatar-chip]:border-[var(--border-default)] [&_.cv-md-avatar-chip]:bg-[var(--surface-subtle)]/40 [&_.cv-md-avatar-thumb]:w-12 [&_.cv-md-avatar-thumb]:h-14 [&_.cv-md-avatar-thumb]:object-cover [&_.cv-md-avatar-thumb]:rounded-[4px] [&_.cv-md-avatar-thumb]:border [&_.cv-md-avatar-thumb]:border-[var(--border-default)] [&_.cv-md-avatar-label]:text-[11px] [&_.cv-md-avatar-label]:text-[var(--ink-muted)] [&_.cv-md-jump-highlight]:bg-[var(--accent-soft)] [&_.cv-md-jump-highlight]:outline [&_.cv-md-jump-highlight]:outline-2 [&_.cv-md-jump-highlight]:outline-[var(--brand-ring)] [&_.cv-md-jump-highlight]:rounded-[4px] [&_.cv-col-card]:my-2 [&_.cv-col-card]:p-2 [&_.cv-col-card]:rounded-[8px] [&_.cv-col-card]:border [&_.cv-col-card]:border-[var(--border-default)] [&_.cv-col-card]:bg-[var(--surface-subtle)]/40 [&_.cv-col-bar]:flex [&_.cv-col-bar]:items-center [&_.cv-col-bar]:justify-between [&_.cv-col-bar]:gap-2 [&_.cv-col-bar]:mb-1.5 [&_.cv-col-badge]:font-mono [&_.cv-col-badge]:text-[10.5px] [&_.cv-col-badge]:text-[var(--ink-muted)] [&_.cv-col-actions]:flex [&_.cv-col-actions]:items-center [&_.cv-col-actions]:gap-1 [&_.cv-col-btn]:h-5 [&_.cv-col-btn]:px-1.5 [&_.cv-col-btn]:rounded-[4px] [&_.cv-col-btn]:border [&_.cv-col-btn]:border-[var(--border-default)] [&_.cv-col-btn]:bg-[var(--surface-card)] [&_.cv-col-btn]:text-[10.5px] [&_.cv-col-btn]:font-medium [&_.cv-col-btn]:text-[var(--ink-secondary)] [&_.cv-col-btn]:cursor-pointer [&_.cv-col-btn:hover]:border-[var(--brand-ring)] [&_.cv-col-btn:hover]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:border-[var(--brand-ring)]/50 [&_.cv-col-grid]:grid [&_.cv-col-grid]:gap-1.5 [&_.cv-col-cell]:relative [&_.cv-col-cell]:rounded-[6px] [&_.cv-col-cell]:border [&_.cv-col-cell]:border-[var(--border-default)] [&_.cv-col-cell]:bg-[var(--surface-card)] [&_.cv-col-cell]:px-2 [&_.cv-col-cell]:py-1 [&_.cv-col-cell:focus-within]:border-[var(--brand-ring)] [&_.cv-col-input]:w-full [&_.cv-col-input]:bg-transparent [&_.cv-col-input]:text-[12.5px] [&_.cv-col-input]:leading-[1.55] [&_.cv-col-input]:text-[var(--ink-primary)] [&_.cv-col-input]:outline-none [&_.cv-col-input]:resize-none [&_.cv-col-input]:overflow-hidden [&_.cv-col-edge]:opacity-0 [&_.cv-col-cell:hover_.cv-col-edge]:opacity-100 [&_.cv-col-edge]:absolute [&_.cv-col-edge]:top-1/2 [&_.cv-col-edge]:-translate-y-1/2 [&_.cv-col-edge]:w-4 [&_.cv-col-edge]:h-4 [&_.cv-col-edge]:rounded-full [&_.cv-col-edge]:bg-[var(--action-primary-bg)] [&_.cv-col-edge]:text-[var(--action-primary-fg)] [&_.cv-col-edge]:text-[11px] [&_.cv-col-edge]:leading-none [&_.cv-col-edge]:flex [&_.cv-col-edge]:items-center [&_.cv-col-edge]:justify-center [&_.cv-col-edge]:cursor-pointer [&_.cv-col-edge]:z-10 [&_.cv-col-edge-left]:-left-2 [&_.cv-col-edge-right]:-right-2 [&_.cv-col-del]:opacity-0 [&_.cv-col-cell:hover_.cv-col-del]:opacity-100 [&_.cv-col-del]:absolute [&_.cv-col-del]:-top-2 [&_.cv-col-del]:right-1 [&_.cv-col-del]:w-4 [&_.cv-col-del]:h-4 [&_.cv-col-del]:rounded-full [&_.cv-col-del]:bg-[var(--surface-card)] [&_.cv-col-del]:border [&_.cv-col-del]:border-[var(--border-default)] [&_.cv-col-del]:text-[var(--ink-muted)] [&_.cv-col-del:hover]:text-[var(--status-danger-fg)] [&_.cv-col-del]:text-[11px] [&_.cv-col-del]:leading-none [&_.cv-col-del]:flex [&_.cv-col-del]:items-center [&_.cv-col-del]:justify-center [&_.cv-col-del]:cursor-pointer`}
         />
       </div>
 

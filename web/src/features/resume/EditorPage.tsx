@@ -7,7 +7,7 @@ import type { ResumeVersion } from '../../../../shared/types'
 import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
-import { api } from '../../core/api/client'
+import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { dedupeResumeTitle, isLocalId, localStore } from '../../core/localStore'
@@ -23,10 +23,14 @@ import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import { computeNextFitStep, createDraftWithQuotaFallback, shouldAutoCompose } from './editorSelection'
 import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
 import {
+  canonicalImageKey,
+  enumerateInlineImages,
   hasInlineAvatarMarkdown,
   insertMarkdownImage,
+  migrateImageConfigKey,
   removeMarkdownImageAt,
   replaceMarkdownImageAt,
+  shiftImageConfigsOnDelete,
 } from './imageMarkdown'
 import { insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
@@ -40,10 +44,16 @@ import PreviewPane, {
   type PageMetrics,
   type PreviewHandle,
 } from './PreviewPane'
-import { PAPER_DIMENSIONS, resolvePaperSize, type AvatarConfig, type PaperOptions } from './renderContract'
+import {
+  PAPER_DIMENSIONS,
+  resolvePaperSize,
+  type AvatarConfig,
+  type InlineImageConfig,
+  type PaperOptions,
+} from './renderContract'
 import StructuredFormEditor from './StructuredFormEditor'
 import { readSavedStudioMode, saveStudioMode } from './studioMode'
-import { compressAvatarFile, compressInlineImageFile, useResumeExport } from './useResumeExport'
+import { uploadImageFile, useResumeExport } from './useResumeExport'
 import type { ContentEditorHandle } from './ContentEditor'
 import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
@@ -112,6 +122,7 @@ export default function EditorPage({
   const [mobilePane, setMobilePane] = useState<'form' | 'preview' | 'canvas-edit' | 'md' | 'source' | 'master'>('form')
   const [undoDepth, setUndoDepth] = useState(0)
   const [redoDepth, setRedoDepth] = useState(0)
+  const [editingWatermarkKey, setEditingWatermarkKey] = useState<string | null>(null)
   const undoStackRef = useRef<string[]>([])
   const redoStackRef = useRef<string[]>([])
   const lastUndoAtRef = useRef(0)
@@ -774,9 +785,9 @@ export default function EditorPage({
 
   const uploadPhoto = async (f: File) => {
     try {
-      const url = await compressAvatarFile(f)
-      setPhoto(url)
-      extrasRef.current.photo = url
+      const { src, hosted } = await uploadImageFile(f, 'avatar')
+      setPhoto(src)
+      extrasRef.current.photo = src
       // 若之前隐藏了头像，上传新照片时自动恢复显示
       let nextOpts = opts
       if (opts.avatar?.hidden) {
@@ -789,9 +800,11 @@ export default function EditorPage({
       if (rid && hydratedRef.current) {
         await repo.saveExtras(rid, extrasRef.current)
       }
-      toast('头像照片已更新', 'success')
+      toast(hosted ? '头像已上传并更新' : '离线模式：头像已本地压缩保存', hosted ? 'success' : 'info')
     } catch (e: unknown) {
-      setSaveErr(e instanceof Error ? e.message : '照片保存失败')
+      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : '照片保存失败'
+      toast(msg, 'error')
+      setSaveErr(msg)
     }
   }
 
@@ -813,12 +826,35 @@ export default function EditorPage({
     }
   }
 
+  const handleUpdateImageConfig = (key: string, patch: Partial<InlineImageConfig>) => {
+    const prev = opts.images?.[key] ?? {}
+    const merged: InlineImageConfig = { ...prev, ...patch }
+    if (merged.placement === 'inline') {
+      delete merged.left
+      delete merged.top
+    }
+    const nextImages = { ...(opts.images ?? {}), [key]: merged }
+    handleOptsChange({ ...opts, images: nextImages })
+    if (patch.placement && patch.placement !== 'watermark' && editingWatermarkKey === key) {
+      setEditingWatermarkKey(null)
+    }
+  }
+
   const insertInlineImage = async (f: File) => {
     try {
-      const dataUrl = await compressInlineImageFile(f)
+      const { src, hosted } = await uploadImageFile(f, 'inline')
       const baseAlt = f.name.replace(/\.[^.]+$/, '').slice(0, 24) || '插图'
       const cursor = editMode === 'source' ? cmRef.current?.view?.state.selection.main.head : undefined
-      const { md: nextMd, nextCursor } = insertMarkdownImage(md, dataUrl, baseAlt, cursor)
+      const { md: nextMd, nextCursor } = insertMarkdownImage(md, src, baseAlt, cursor)
+      const matching = enumerateInlineImages(nextMd).filter(item => item.src === src)
+      const insertedKey = matching[matching.length - 1]?.key ?? canonicalImageKey(src, 0)
+      handleOptsChange({
+        ...opts,
+        images: {
+          ...(opts.images ?? {}),
+          [insertedKey]: { width: 160, align: 'center', placement: 'inline' },
+        },
+      })
       dirtyRef.current = true
       manualEditRef.current = true
       setMd(nextMd)
@@ -831,33 +867,56 @@ export default function EditorPage({
           view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
         })
       }
-      toast('图片已插入正文，点击画布图片可随时替换或删除', 'success')
+      toast(
+        hosted
+          ? '图片已生成短链并插入正文，可在画布或填表卡片中调节大小、对齐与水印层级'
+          : '离线模式：图片已本地压缩插入正文',
+        hosted ? 'success' : 'info',
+      )
     } catch (e: unknown) {
-      toast(`图片插入失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e)
+      toast(`图片插入失败：${msg}`, 'error')
     }
   }
 
   const replaceInlineImage = async (target: InlineImageRef, f: File) => {
     try {
-      const dataUrl = await compressInlineImageFile(f)
-      const nextMd = replaceMarkdownImageAt(md, target.src, target.alt, target.occurrence, dataUrl)
+      const { src: newSrc } = await uploadImageFile(f, 'inline')
+      const oldKey = canonicalImageKey(target.src, target.occurrence)
+      const nextMd = replaceMarkdownImageAt(md, target.src, target.alt, target.occurrence, newSrc)
       if (nextMd === md) {
         toast('未在正文中定位到该图片标记', 'error')
         return
       }
+      const nextList = enumerateInlineImages(nextMd)
+      const oldList = enumerateInlineImages(md)
+      const oldIdx = oldList.findIndex(item => item.key === oldKey)
+      const newKey = (oldIdx >= 0 ? nextList[oldIdx]?.key : undefined) ?? canonicalImageKey(newSrc, 0)
+      const migratedImages = migrateImageConfigKey(opts.images, oldKey, newKey)
+      if (migratedImages !== opts.images) {
+        handleOptsChange({ ...opts, images: migratedImages })
+      }
+      if (editingWatermarkKey === oldKey) setEditingWatermarkKey(newKey)
       dirtyRef.current = true
       manualEditRef.current = true
       setMd(nextMd)
       setFormExternalRev(v => v + 1)
       toast('正文图片已替换', 'success')
     } catch (e: unknown) {
-      toast(`替换图片失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      const msg = e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e)
+      toast(`替换图片失败：${msg}`, 'error')
     }
   }
 
   const removeInlineImage = (target: InlineImageRef) => {
+    const oldKey = canonicalImageKey(target.src, target.occurrence)
     const nextMd = removeMarkdownImageAt(md, target.src, target.alt, target.occurrence)
     if (nextMd === md) return
+    const shifted = shiftImageConfigsOnDelete(opts.images, target.src, target.occurrence)
+    if (shifted !== opts.images) {
+      handleOptsChange({ ...opts, images: shifted })
+    }
+    if (editingWatermarkKey === oldKey) setEditingWatermarkKey(null)
     dirtyRef.current = true
     manualEditRef.current = true
     setMd(nextMd)
@@ -869,9 +928,18 @@ export default function EditorPage({
     preloadSkinBundle(skinHref(templateMeta(nextTpl)?.slug ?? nextTpl))
     setTplId(nextTpl)
     setTplDrawerOpen(false)
-    // 切换皮肤时重置旧模板坐标偏移，保留用户上传的头像照片
+    // 切换皮肤时重置旧模板坐标偏移，保留用户头像形状、边框与阴影质感
     if (opts.avatar) {
-      handleOptsChange({ ...opts, avatar: undefined })
+      const preserved: AvatarConfig = {}
+      if (opts.avatar.hidden) preserved.hidden = opts.avatar.hidden
+      if (opts.avatar.shape) preserved.shape = opts.avatar.shape
+      if (opts.avatar.borderWidth !== undefined) preserved.borderWidth = opts.avatar.borderWidth
+      if (opts.avatar.borderColor) preserved.borderColor = opts.avatar.borderColor
+      if (opts.avatar.shadow) preserved.shadow = opts.avatar.shadow
+      handleOptsChange({
+        ...opts,
+        avatar: Object.keys(preserved).length > 0 ? preserved : undefined,
+      })
     }
     if (rid) {
       repo
@@ -1048,6 +1116,10 @@ export default function EditorPage({
         fullWidth={isDesktop ? !splitPreview : true}
         onInsertImage={f => void insertInlineImage(f)}
         onInsertSnippet={handleInsertSnippet}
+        imageConfigs={opts.images}
+        onUpdateImageConfig={handleUpdateImageConfig}
+        onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
+        onRemoveInlineImage={removeInlineImage}
         onMd={v => {
           dirtyRef.current = true
           manualEditRef.current = true
@@ -1062,10 +1134,17 @@ export default function EditorPage({
       md={md}
       externalRev={formExternalRev}
       onMdChange={nextMd => handleCanvasMdChange(nextMd)}
+      opts={opts}
       photo={photo}
       hasDefaultAvatar={hasDefaultAvatar}
       onUploadPhoto={f => void uploadPhoto(f)}
       onClearPhoto={() => void clearPhoto()}
+      onInsertImage={f => void insertInlineImage(f)}
+      onUpdateImageConfig={handleUpdateImageConfig}
+      onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
+      onRemoveInlineImage={removeInlineImage}
+      editingWatermarkKey={editingWatermarkKey}
+      onToggleWatermarkEdit={key => setEditingWatermarkKey(cur => (cur === key ? null : key))}
       onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
       onSwitchToCanvas={() => {
         if (isDesktop) handleEditModeChange('canvas')
@@ -1195,6 +1274,9 @@ export default function EditorPage({
             inlineReplacePickerRef.current?.click()
           }}
           onRemoveInlineImage={removeInlineImage}
+          onInlineImageConfigChange={handleUpdateImageConfig}
+          editingWatermarkKey={editingWatermarkKey}
+          onExitWatermarkEdit={() => setEditingWatermarkKey(null)}
           onSelectModule={handleSelectCanvasModule}
           onMoveModule={handleMoveCanvasModule}
           onDeleteModule={handleDeleteCanvasModule}
@@ -1230,6 +1312,11 @@ export default function EditorPage({
       onUploadPhoto={f => void uploadPhoto(f)}
       onClearPhoto={() => void clearPhoto()}
       onInsertImage={f => void insertInlineImage(f)}
+      onUpdateImageConfig={handleUpdateImageConfig}
+      onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
+      onRemoveInlineImage={removeInlineImage}
+      editingWatermarkKey={editingWatermarkKey}
+      onToggleWatermarkEdit={key => setEditingWatermarkKey(cur => (cur === key ? null : key))}
       onExportMd={exportMarkdown}
       onExportPng={() => void exportCloud('png')}
       onExportDocx={exportDocx}
@@ -1311,6 +1398,11 @@ export default function EditorPage({
         onUploadPhoto={f => void uploadPhoto(f)}
         onClearPhoto={() => void clearPhoto()}
         onInsertImage={f => void insertInlineImage(f)}
+        onUpdateImageConfig={handleUpdateImageConfig}
+        onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
+        onRemoveInlineImage={removeInlineImage}
+        editingWatermarkKey={editingWatermarkKey}
+        onToggleWatermarkEdit={key => setEditingWatermarkKey(cur => (cur === key ? null : key))}
         rid={rid}
         onCopyLiveLink={rid && !isLocalId(rid) ? () => void handleCopyLiveLink() : undefined}
         onOpenHistory={async () => {

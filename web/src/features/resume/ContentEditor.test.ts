@@ -4,59 +4,82 @@ import { describe, expect, it } from 'vitest'
 import { unwrapDirectives, wrapDirectives, writebackStandardMd } from './ContentEditor'
 import { filterSlashCommands } from './slashCommands'
 
-describe('ContentEditor visual multi-column directives & slash commands', () => {
-  it('promotes simple 2-4 column blocks to cvcols cards and round-trips losslessly', () => {
-    const md = `# Alex Chen
+describe('ContentEditor CVMD 1.0 visual multi-column directives & slash commands', () => {
+  it('promotes CVMD 1.0 single-line || rows and ::: cols blocks to cvcols cards and round-trips losslessly', () => {
+    const md = `::: header
+# Alex Chen
+:mail: alex@example.com · :github: [github.com/alex](https://github.com/alex)
+:::
 
 ## Experience
-::: start 50 left
-**Stripe — Staff Engineer**
-::: 25 center
-San Francisco
-::: 25 right
-Jan 2022 – Present
-::: end
-- Led high-throughput ledger pipelines.`
+{50L 25C 25R} **Stripe — Staff Engineer** || San Francisco || Jan 2022 – Present
+- Led high-throughput ledger pipelines.
+
+::: cols 68L 32R
+**Figma** — Senior Engineer
+|||
+Jul 2019 – Dec 2021
+:::
+- Built ==canvas==(#e7f3f8) and [design tokens]{#d44c47}.`
 
     const wrapped = wrapDirectives(md)
-    expect(wrapped).toContain('```cvcols')
-    expect(wrapped).toContain('::: start 50 left')
+    expect(wrapped).toContain('```cvcols\n{50L 25C 25R} **Stripe — Staff Engineer** || San Francisco || Jan 2022 – Present\n```')
+    expect(wrapped).toContain('```cvcols\n::: cols 68L 32R')
+    expect(wrapped).toContain('```cvdir\n::: header\n```')
 
     const restored = unwrapDirectives(wrapped)
     expect(restored).not.toContain('```cvcols')
-    expect(restored).toContain('::: start 50 left')
-    expect(restored).toContain('::: 25 right')
-    expect(restored).toContain('::: end')
+    expect(restored).not.toContain('```cvdir')
+    expect(restored).toContain('{50L 25C 25R} **Stripe — Staff Engineer** || San Francisco || Jan 2022 – Present')
+    expect(restored).toContain('::: cols 68L 32R')
 
     const written = writebackStandardMd(md, wrapped)
-    expect(written).toContain('::: start 50 left')
-    expect(written).toContain('**Stripe — Staff Engineer**')
-    expect(written).toContain('Led high-throughput ledger pipelines.')
+    expect(written).toContain('{50L 25C 25R} **Stripe — Staff Engineer** || San Francisco || Jan 2022 – Present')
+    expect(written).toContain('::: header')
+    expect(written).toContain('::: cols 68L 32R')
+    expect(written).toContain('==canvas==(#e7f3f8)')
+    expect(written).toContain('[design tokens]{#d44c47}')
   })
 
-  it('keeps nested blocks, headStart/mainStart, avatar blocks, and H2 sidebar blocks as cvdir pills', () => {
-    const nested = `::: start
-::: headStart
+  it('unescapes Remark-escaped CVMD syntax without touching inline code or code fences', () => {
+    const escaped = [
+      '负责 \\[核心系统]{#d44c47} 与 \\==高性能==(#e7f3f8) 优化',
+      '行内代码示例 `\\[保留]{#fff}` 不可修改',
+      '```md',
+      '\\[代码块保留]{#000}',
+      '```',
+    ].join('\n')
+    const out = unwrapDirectives(escaped)
+    expect(out).toContain('负责 [核心系统]{#d44c47} 与 ==高性能==(#e7f3f8) 优化')
+    expect(out).toContain('`\\[保留]{#fff}`')
+    expect(out).toContain('\\[代码块保留]{#000}')
+  })
+
+  it('keeps nested blocks, ::: header/main, avatar blocks, and H2 sidebar blocks as cvdir frames', () => {
+    const nested = `::: cols
+::: header
 # Name
-::: headEnd
 :::
+|||
 ## Work
-::: end`
+:::`
     const wrapped = wrapDirectives(nested)
     expect(wrapped).not.toContain('```cvcols')
-    expect(wrapped).toContain('```cvdir')
+    expect(wrapped).toContain('```cvdir\n::: cols\n```')
+    expect(wrapped).toContain('```cvdir\n|||\n```')
 
-    const withImg = `::: start 76 left
+    const withImg = `::: cols 76L 24R
 # 林知远
-::: 24 right
+|||
 ![个人头像](/images/avatar-placeholder.svg)
-::: end`
+:::`
     const wrappedImg = wrapDirectives(withImg)
     expect(wrappedImg).not.toContain('```cvcols')
-    expect(wrappedImg).toContain('```cvdir')
+    expect(wrappedImg).toContain('```cvdir\n::: cols 76L 24R\n```')
+    expect(wrappedImg).toContain('```cvdir\n|||\n```')
   })
 
-  it('preserves all 160 template seeds cleanly through wrapDirectives -> unwrapDirectives -> writebackStandardMd', () => {
+  it('preserves all 160 CVMD 1.0 template seeds cleanly through wrapDirectives -> unwrapDirectives -> writebackStandardMd', () => {
     const seedDir = resolve(process.cwd(), 'public/seeds/tpl')
     const files = readdirSync(seedDir).filter(f => f.endsWith('.json'))
     expect(files.length).toBeGreaterThanOrEqual(160)
@@ -69,10 +92,10 @@ Jan 2022 – Present
       const roundTripped = writebackStandardMd(src, wrapped)
       expect(roundTripped, `template ${file} should never leak cvcols/cvdir fences`).not.toContain('```cvcols')
       expect(roundTripped, `template ${file} should never leak cvdir fences`).not.toContain('```cvdir')
-      // Every ::: start count must be balanced and preserved
-      const origStarts = (src.match(/^:::\s*start\b/gim) ?? []).length
-      const outStarts = (roundTripped.match(/^:::\s*start\b/gim) ?? []).length
-      expect(outStarts, `template ${file} start count`).toBe(origStarts)
+      // Every ::: open/close count must be balanced and preserved
+      const origDirs = (src.match(/^:::/gm) ?? []).length
+      const outDirs = (roundTripped.match(/^:::/gm) ?? []).length
+      expect(outDirs, `template ${file} directive count`).toBe(origDirs)
     }
   })
 

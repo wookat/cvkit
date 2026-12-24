@@ -29,7 +29,7 @@ import {
   addFlexColumnAfter,
   addTableColumnAfter,
   addTableRowAfter,
-  getAdjacentFlexColLine,
+  getAdjacentFlexColTarget,
   inspectFlexContext,
   inspectTableContext,
   removeFlexColumn,
@@ -45,12 +45,15 @@ import {
 } from './canvasLayoutEdit'
 import { ColumnDistributionPanel } from './ColumnDistributionPopover'
 import { getCachedSkinBundle, loadSkinBundle } from './cssCache'
+import { canonicalImageKey, normalizeCanonicalImageSrc } from './imageMarkdown'
 import { INSERT_SNIPPETS, insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
 import { serializePaperOpts } from './paperOpts'
 import {
   applyAvatarToPaper,
+  applyInlineImagesToPaper,
   applyPaperStyle,
   buildPaperExtraCss,
+  DEFAULT_WATERMARK_OPACITY,
   ELEMENT_STYLE_SPECS,
   PAPER_DIMENSIONS,
   PAPER_RESET,
@@ -58,6 +61,9 @@ import {
   type AvatarConfig,
   type AvatarShape,
   type ElementStyleKey,
+  type ImageAlign,
+  type ImagePlacement,
+  type InlineImageConfig,
   type InspectedElementInfo,
   type PaperOptions,
   type TemplateSeed,
@@ -122,10 +128,15 @@ export interface InlineImageRef {
 
 interface CanvasImageBox {
   key: string
+  canonicalKey: string
   isAvatar: boolean
   alt: string
   src: string
   occurrence: number
+  placement: ImagePlacement
+  align: ImageAlign
+  opacity: number
+  naturalRatio: number
   left: number
   top: number
   width: number
@@ -153,6 +164,7 @@ interface ActiveModuleCtx {
 interface ActiveTextEdit {
   line: number
   col?: number
+  flexCol?: number
   isHr?: boolean
   canMoveUp: boolean
   canMoveDown: boolean
@@ -164,6 +176,11 @@ interface ActiveTextEdit {
 type CanvasSelectMode = 'keep' | 'all' | 'start' | 'end'
 
 interface ActiveDrag {
+  target: 'avatar' | 'inline'
+  boxKey: string
+  canonicalKey: string
+  placement: ImagePlacement
+  naturalRatio: number
   mode: 'move' | 'resize'
   pointerId: number
   startClientX: number
@@ -235,6 +252,9 @@ const PreviewPane = forwardRef<
     onRequestReplaceAvatar?: () => void
     onRequestReplaceInlineImage?: (img: InlineImageRef) => void
     onRemoveInlineImage?: (img: InlineImageRef) => void
+    onInlineImageConfigChange?: (key: string, patch: Partial<InlineImageConfig>) => void
+    editingWatermarkKey?: string | null
+    onExitWatermarkEdit?: () => void
     onSelectModule?: (info: { moduleIdx: number; mdLine: number | null; title: string }) => void
     onMoveModule?: (moduleIdx: number, delta: -1 | 1) => void
     onDeleteModule?: (moduleIdx: number, title: string) => void
@@ -260,6 +280,9 @@ const PreviewPane = forwardRef<
     onRequestReplaceAvatar,
     onRequestReplaceInlineImage,
     onRemoveInlineImage,
+    onInlineImageConfigChange,
+    editingWatermarkKey = null,
+    onExitWatermarkEdit,
     onSelectModule,
     onMoveModule,
     onDeleteModule,
@@ -277,6 +300,8 @@ const PreviewPane = forwardRef<
   const onCanvasMdChangeRef = useRef(onCanvasMdChange)
   const onAvatarChangeRef = useRef(onAvatarChange)
   const onAvatarBoxChangeRef = useRef(onAvatarBoxChange)
+  const onInlineImageConfigChangeRef = useRef(onInlineImageConfigChange)
+  const onExitWatermarkEditRef = useRef(onExitWatermarkEdit)
   const onSelectModuleRef = useRef(onSelectModule)
   const onMoveModuleRef = useRef(onMoveModule)
   const onDeleteModuleRef = useRef(onDeleteModule)
@@ -291,6 +316,8 @@ const PreviewPane = forwardRef<
   onCanvasMdChangeRef.current = onCanvasMdChange
   onAvatarChangeRef.current = onAvatarChange
   onAvatarBoxChangeRef.current = onAvatarBoxChange
+  onInlineImageConfigChangeRef.current = onInlineImageConfigChange
+  onExitWatermarkEditRef.current = onExitWatermarkEdit
   onSelectModuleRef.current = onSelectModule
   onMoveModuleRef.current = onMoveModule
   onDeleteModuleRef.current = onDeleteModule
@@ -300,7 +327,7 @@ const PreviewPane = forwardRef<
   photoRef.current = photo || ''
   latestMdRef.current = md
 
-  const interactive = Boolean(onAvatarChange || onRequestReplaceAvatar)
+  const interactive = Boolean(onAvatarChange || onRequestReplaceAvatar || onInlineImageConfigChange)
   const canEditCanvas = Boolean(onCanvasMdChange)
   const moduleInteractive = Boolean(onSelectModule || onMoveModule || onDeleteModule)
   // 画布直改模式关闭模块级悬浮虚线框，杜绝与行级虚线框重叠打架；填表预览模式保留模块悬停快捷条
@@ -314,6 +341,7 @@ const PreviewPane = forwardRef<
 
   const deferredMd = useDeferredValue(md)
   const avatarOptsKey = JSON.stringify(opts.avatar ?? null)
+  const imagesOptsKey = JSON.stringify(opts.images ?? null)
   const persistedOptsKey = serializePaperOpts(opts)
   const [err, setErr] = useState('')
   const [cssReady, setCssReady] = useState(() => Boolean(getCachedSkinBundle(skinCss)))
@@ -324,7 +352,9 @@ const PreviewPane = forwardRef<
   dragRef.current = drag
 
   // 画布内联文字直改状态
-  const activeEditRef = useRef<{ line: number; col?: number; isHr?: boolean; el: HTMLElement } | null>(null)
+  const activeEditRef = useRef<{ line: number; col?: number; flexCol?: number; isHr?: boolean; el: HTMLElement } | null>(
+    null,
+  )
   const lastSelfMdRef = useRef<string | null>(null)
   const composingRef = useRef(false)
   const switchingToEditableRef = useRef(false)
@@ -333,6 +363,7 @@ const PreviewPane = forwardRef<
   const pendingFocusRef = useRef<{
     line: number
     col?: number
+    flexCol?: number
     selectMode: CanvasSelectMode
     keepColDistOpen?: boolean
   } | null>(null)
@@ -463,7 +494,7 @@ const PreviewPane = forwardRef<
       return
     }
     const curMd = latestMdRef.current
-    const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(curMd, cur.line) : null
+    const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(curMd, cur.line, cur.flexCol) : null
     const tableCtx = !cur.isHr && cur.col !== undefined ? inspectTableContext(curMd, cur.line, cur.col) : null
     const moduleCtx = !cur.isHr && cur.col === undefined ? getActiveModuleCtx(cur.el) : null
     const canMoveUp = moduleCtx
@@ -475,6 +506,7 @@ const PreviewPane = forwardRef<
     setActiveTextEdit({
       line: cur.line,
       col: cur.col,
+      flexCol: cur.flexCol,
       isHr: cur.isHr,
       canMoveUp,
       canMoveDown,
@@ -512,15 +544,24 @@ const PreviewPane = forwardRef<
       const alt = img.getAttribute('alt') || ''
       const src = img.getAttribute('src') || ''
       const shape = optsRef.current.avatar?.shape ?? detectRenderedShape(img, width)
+      const naturalRatio =
+        img.naturalWidth > 0 && img.naturalHeight > 0
+          ? img.naturalHeight / img.naturalWidth
+          : height / Math.max(width, 1)
 
       if (isAvatar) {
         avatarBox = { left, top, width, height, shape }
         boxes.push({
           key: '__avatar__',
+          canonicalKey: '__avatar__',
           isAvatar: true,
           alt,
           src,
           occurrence: 0,
+          placement: 'floating',
+          align: 'center',
+          opacity: 1,
+          naturalRatio,
           left,
           top,
           width,
@@ -528,15 +569,30 @@ const PreviewPane = forwardRef<
           shape,
         })
       } else {
-        const pairKey = `${alt}\u0000${src}`
-        const occ = occCounts.get(pairKey) ?? 0
-        occCounts.set(pairKey, occ + 1)
+        const canonSrc = normalizeCanonicalImageSrc(src)
+        const occAttr = img.getAttribute('data-cv-img-occ')
+        const occ =
+          occAttr !== null && Number.isInteger(Number(occAttr)) ? Number(occAttr) : (occCounts.get(canonSrc) ?? 0)
+        occCounts.set(canonSrc, Math.max(occCounts.get(canonSrc) ?? 0, occ + 1))
+        const canonicalKey = img.getAttribute('data-cv-img-key') || canonicalImageKey(src, occ)
+        const cfg = optsRef.current.images?.[canonicalKey]
+        const rawLayer = img.getAttribute('data-cv-layer')
+        const placement: ImagePlacement =
+          cfg?.placement ??
+          (rawLayer === 'watermark' || rawLayer === 'floating' || rawLayer === 'inline' ? rawLayer : 'inline')
+        const align: ImageAlign = cfg?.align ?? 'center'
+        const opacity = cfg?.opacity ?? (placement === 'watermark' ? DEFAULT_WATERMARK_OPACITY : 1)
         boxes.push({
-          key: `img:${occ}:${alt}:${src.slice(0, 48)}`,
+          key: `img:${canonicalKey}`,
+          canonicalKey,
           isAvatar: false,
           alt,
           src,
           occurrence: occ,
+          placement,
+          align,
+          opacity,
+          naturalRatio,
           left,
           top,
           width,
@@ -593,7 +649,7 @@ const PreviewPane = forwardRef<
     const cur = activeEditRef.current
     if (!cur || cur.isHr) return latestMdRef.current
     const innerMd = serializeEditableDomToMd(cur.el)
-    const nextMd = applyCanvasLineEdit(latestMdRef.current, cur.line, innerMd, cur.col)
+    const nextMd = applyCanvasLineEdit(latestMdRef.current, cur.line, innerMd, cur.col, cur.flexCol)
     if (nextMd !== latestMdRef.current) {
       lastSelfMdRef.current = nextMd
       latestMdRef.current = nextMd
@@ -629,6 +685,7 @@ const PreviewPane = forwardRef<
           ).innerHTML
           applyPaperStyle(paperRef.current, seedRef.current, optsRef.current)
           applyAvatarToPaper(paperRef.current, seedRef.current, optsRef.current, photoRef.current)
+          applyInlineImagesToPaper(paperRef.current, seedRef.current, optsRef.current)
           requestAnimationFrame(measureAndEmit)
         }
       }
@@ -645,6 +702,9 @@ const PreviewPane = forwardRef<
       if (!Number.isInteger(line) || line < 0) return
       const rawCol = el.getAttribute('data-md-col')
       const col = rawCol !== null ? Number(rawCol) : undefined
+      const rawFlexCol = el.getAttribute('data-md-flex-col')
+      const flexCol =
+        rawFlexCol !== null && Number.isInteger(Number(rawFlexCol)) ? Number(rawFlexCol) : undefined
       const isHr = el.tagName.toUpperCase() === 'HR'
 
       if (activeEditRef.current && activeEditRef.current.el === el) {
@@ -662,7 +722,7 @@ const PreviewPane = forwardRef<
       if (!colDistOpenRef.current) setColDistOpen(false)
       setHoveredModule(null)
       el.setAttribute('data-cv-editing', '1')
-      activeEditRef.current = { line, col, isHr, el }
+      activeEditRef.current = { line, col, flexCol, isHr, el }
 
       if (isHr) {
         el.setAttribute('tabindex', '-1')
@@ -695,6 +755,7 @@ const PreviewPane = forwardRef<
       nextFocus?: {
         line: number
         col?: number
+        flexCol?: number
         selectMode: CanvasSelectMode
         keepColDistOpen?: boolean
       } | null,
@@ -749,7 +810,7 @@ const PreviewPane = forwardRef<
     if (!cur || !root) return
     const split = extractSplitAtSelection(root, cur.el)
     if (split) {
-      const res = splitCanvasLineAtCaret(latestMdRef.current, cur.line, split.beforeMd, split.afterMd)
+      const res = splitCanvasLineAtCaret(latestMdRef.current, cur.line, split.beforeMd, split.afterMd, cur.flexCol)
       if (res.md !== latestMdRef.current) {
         applyStructuralMdUpdate(res.md, { line: res.nextLineIdx, selectMode: res.selectAll ? 'all' : 'start' })
         return
@@ -817,15 +878,26 @@ const PreviewPane = forwardRef<
         return
       }
       const curMd = latestMdRef.current
-      const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(curMd, cur.line) : null
+      const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(curMd, cur.line, cur.flexCol) : null
       if (flexCtx) {
+        if (flexCtx.kind === 'single-line') {
+          const res = removeFlexColumn(curMd, cur.line, cur.flexCol)
+          if (res.md === curMd) return
+          applyStructuralMdUpdate(
+            res.md,
+            res.focusLineIdx !== null
+              ? { line: res.focusLineIdx, flexCol: res.focusFlexColIdx, selectMode: 'end' }
+              : null,
+          )
+          return
+        }
         const colSpec = flexCtx.columns[flexCtx.activeColIdx]
         const nonEmptyInCol = curMd
           .split('\n')
           .slice(colSpec.startLine, colSpec.endLine + 1)
           .filter(l => l.trim()).length
         if (nonEmptyInCol <= 1) {
-          const res = removeFlexColumn(curMd, cur.line)
+          const res = removeFlexColumn(curMd, cur.line, cur.flexCol)
           if (res.md === curMd) return
           applyStructuralMdUpdate(
             res.md,
@@ -846,9 +918,14 @@ const PreviewPane = forwardRef<
       const cur = activeEditRef.current
       if (!cur) return
       const committed = commitActiveEdit()
-      const nextMd = setFlexBlockDistribution(committed, cur.line, widths, aligns)
+      const nextMd = setFlexBlockDistribution(committed, cur.line, widths, aligns, cur.flexCol)
       if (nextMd === committed) return
-      applyStructuralMdUpdate(nextMd, { line: cur.line, selectMode: 'keep', keepColDistOpen: true })
+      applyStructuralMdUpdate(nextMd, {
+        line: cur.line,
+        flexCol: cur.flexCol,
+        selectMode: 'keep',
+        keepColDistOpen: true,
+      })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
   )
@@ -858,9 +935,9 @@ const PreviewPane = forwardRef<
       const cur = activeEditRef.current
       if (!cur) return
       const committed = commitActiveEdit()
-      const nextMd = setFlexColumnStyle(committed, cur.line, { align })
+      const nextMd = setFlexColumnStyle(committed, cur.line, { align }, cur.flexCol)
       if (nextMd === committed) return
-      applyStructuralMdUpdate(nextMd, { line: cur.line, selectMode: 'end' })
+      applyStructuralMdUpdate(nextMd, { line: cur.line, flexCol: cur.flexCol, selectMode: 'end' })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
   )
@@ -870,9 +947,13 @@ const PreviewPane = forwardRef<
       const cur = activeEditRef.current
       if (!cur) return
       const committed = commitActiveEdit()
-      const res = swapFlexColumn(committed, cur.line, delta)
+      const res = swapFlexColumn(committed, cur.line, delta, cur.flexCol)
       if (res.md === committed) return
-      applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectMode: 'end' })
+      applyStructuralMdUpdate(res.md, {
+        line: res.focusLineIdx,
+        flexCol: res.focusFlexColIdx,
+        selectMode: 'end',
+      })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
   )
@@ -882,9 +963,13 @@ const PreviewPane = forwardRef<
       const cur = activeEditRef.current
       if (!cur || cur.isHr || cur.col !== undefined) return false
       const committed = commitActiveEdit()
-      const nextLine = getAdjacentFlexColLine(committed, cur.line, delta)
-      if (nextLine === null) return false
-      const targetEl = paperRef.current?.querySelector(`[data-md-line="${nextLine}"]`) as HTMLElement | null
+      const target = getAdjacentFlexColTarget(committed, cur.line, delta, cur.flexCol)
+      if (!target) return false
+      const sel =
+        target.flexColIdx !== undefined
+          ? `[data-md-line="${target.lineIdx}"][data-md-flex-col="${target.flexColIdx}"]`
+          : `[data-md-line="${target.lineIdx}"]`
+      const targetEl = paperRef.current?.querySelector(sel) as HTMLElement | null
       if (!targetEl || targetEl.querySelector('img[data-cv-avatar="1"]')) return false
       switchingToEditableRef.current = true
       activateTextEdit(targetEl, 'end')
@@ -898,20 +983,26 @@ const PreviewPane = forwardRef<
     const cur = activeEditRef.current
     if (!cur) return
     const committed = commitActiveEdit()
-    const res = addFlexColumnAfter(committed, cur.line, '职位 / 新列')
+    const res = addFlexColumnAfter(committed, cur.line, '职位 / 新列', cur.flexCol)
     if (res.md === committed) return
-    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectMode: 'all' })
+    applyStructuralMdUpdate(res.md, {
+      line: res.focusLineIdx,
+      flexCol: res.focusFlexColIdx,
+      selectMode: 'all',
+    })
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
   const handleRemoveFlexCol = useCallback(() => {
     const cur = activeEditRef.current
     if (!cur) return
     const committed = commitActiveEdit()
-    const res = removeFlexColumn(committed, cur.line)
+    const res = removeFlexColumn(committed, cur.line, cur.flexCol)
     if (res.md === committed) return
     applyStructuralMdUpdate(
       res.md,
-      res.focusLineIdx !== null ? { line: res.focusLineIdx, selectMode: 'end' } : null,
+      res.focusLineIdx !== null
+        ? { line: res.focusLineIdx, flexCol: res.focusFlexColIdx, selectMode: 'end' }
+        : null,
     )
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
@@ -1389,6 +1480,7 @@ const PreviewPane = forwardRef<
       ).innerHTML
       applyPaperStyle(paper, seed, optsRef.current)
       applyAvatarToPaper(paper, seed, optsRef.current, photo || '')
+      applyInlineImagesToPaper(paper, seed, optsRef.current)
       setErr('')
 
       for (const img of Array.from(paper.querySelectorAll('img'))) {
@@ -1416,9 +1508,11 @@ const PreviewPane = forwardRef<
         pendingFocusRef.current = null
         focusRafId = requestAnimationFrame(() => {
           const sel =
-            pending.col !== undefined
-              ? `[data-md-line="${pending.line}"][data-md-col="${pending.col}"]`
-              : `[data-md-line="${pending.line}"]`
+            pending.flexCol !== undefined
+              ? `[data-md-line="${pending.line}"][data-md-flex-col="${pending.flexCol}"]`
+              : pending.col !== undefined
+                ? `[data-md-line="${pending.line}"][data-md-col="${pending.col}"]`
+                : `[data-md-line="${pending.line}"]`
           const targetEl = paper.querySelector(sel) as HTMLElement | null
           if (targetEl) {
             targetEl.scrollIntoView({ block: 'nearest' })
@@ -1444,6 +1538,7 @@ const PreviewPane = forwardRef<
     photo,
     skinCss,
     avatarOptsKey,
+    imagesOptsKey,
     opts.atsBlind,
     canEditCanvas,
     needsSourceMap,
@@ -1556,7 +1651,7 @@ const PreviewPane = forwardRef<
     return pRect && pRect.width > 0 ? pRect.width / w : zoomRef.current || 1
   }
 
-  const startAvatarPointer = (
+  const startImagePointer = (
     e: ReactPointerEvent<HTMLElement>,
     box: CanvasImageBox,
     mode: 'move' | 'resize',
@@ -1569,6 +1664,11 @@ const PreviewPane = forwardRef<
     setSelectedKey(box.key)
     const scaleX = getPaperScaleX()
     const nextDrag: ActiveDrag = {
+      target: box.isAvatar ? 'avatar' : 'inline',
+      boxKey: box.key,
+      canonicalKey: box.canonicalKey,
+      placement: box.placement,
+      naturalRatio: box.naturalRatio,
       mode,
       pointerId: e.pointerId,
       startClientX: e.clientX,
@@ -1590,40 +1690,80 @@ const PreviewPane = forwardRef<
     e.currentTarget.setPointerCapture(e.pointerId)
   }
 
-  const handleAvatarPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+  const findLiveImageEl = (cur: ActiveDrag): HTMLImageElement | null => {
+    const paper = paperRef.current
+    if (!paper) return null
+    if (cur.target === 'avatar') {
+      return paper.querySelector('img[data-cv-avatar="1"]') as HTMLImageElement | null
+    }
+    for (const img of Array.from(paper.querySelectorAll('img'))) {
+      if (img.getAttribute('data-cv-img-key') === cur.canonicalKey) {
+        return img as HTMLImageElement
+      }
+    }
+    return null
+  }
+
+  const handleImagePointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const cur = dragRef.current
     if (!cur || cur.pointerId !== e.pointerId) return
     const dx = (e.clientX - cur.startClientX) / cur.scaleX
     const dy = (e.clientY - cur.startClientY) / cur.scaleX
-    if (!cur.moved && Math.hypot(dx, dy) < 3) return
+    const threshold = cur.target === 'inline' && cur.mode === 'move' ? 6 : 3
+    if (!cur.moved && Math.hypot(dx, dy) < threshold) return
 
     let next: ActiveDrag
-    if (cur.mode === 'move') {
+    if (cur.target === 'avatar') {
+      if (cur.mode === 'move') {
+        const dim = paperDimRef.current
+        const maxX = Math.max(0, Math.min(750, dim.widthPx - cur.originWidth))
+        const maxY = Math.max(
+          0,
+          Math.min(1080, Math.max(dim.heightPx, metrics.contentHeightPx) - cur.originHeight),
+        )
+        const left = Math.round(clamp(cur.originLeft + dx, 0, maxX))
+        const top = Math.round(clamp(cur.originTop + dy, 0, maxY))
+        next = { ...cur, left, top, moved: true }
+        const avatarEl = findLiveImageEl(cur)
+        if (avatarEl && avatarEl.style.position === 'absolute') {
+          avatarEl.style.left = `${left}px`
+          avatarEl.style.top = `${top}px`
+        }
+      } else {
+        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy
+        const width = Math.round(clamp(cur.originWidth + delta, 48, 220))
+        const height = cur.shape === 'circle' ? width : Math.round(width * 1.25)
+        next = { ...cur, width, height, moved: true }
+        const avatarEl = findLiveImageEl(cur)
+        if (avatarEl) {
+          avatarEl.style.width = `${width}px`
+          avatarEl.style.height = `${height}px`
+        }
+      }
+    } else if (cur.mode === 'move') {
       const dim = paperDimRef.current
-      const maxX = Math.max(0, Math.min(750, dim.widthPx - cur.originWidth))
+      const maxX = Math.max(0, Math.min(780, dim.widthPx - Math.min(cur.originWidth, dim.widthPx)))
       const maxY = Math.max(
         0,
-        Math.min(1080, Math.max(dim.heightPx, metrics.contentHeightPx) - cur.originHeight),
+        Math.min(3300, Math.max(dim.heightPx, metrics.contentHeightPx) - Math.min(cur.originHeight, dim.heightPx)),
       )
       const left = Math.round(clamp(cur.originLeft + dx, 0, maxX))
       const top = Math.round(clamp(cur.originTop + dy, 0, maxY))
       next = { ...cur, left, top, moved: true }
-
-      const avatarEl = paperRef.current?.querySelector('img[data-cv-avatar="1"]') as HTMLImageElement | null
-      if (avatarEl && avatarEl.style.position === 'absolute') {
-        avatarEl.style.left = `${left}px`
-        avatarEl.style.top = `${top}px`
+      const imgEl = findLiveImageEl(cur)
+      if (imgEl && imgEl.style.position === 'absolute') {
+        imgEl.style.left = `${left}px`
+        imgEl.style.top = `${top}px`
       }
     } else {
       const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy
-      const width = Math.round(clamp(cur.originWidth + delta, 48, 220))
-      const height = cur.shape === 'circle' ? width : Math.round(width * 1.25)
+      const width = Math.round(clamp(cur.originWidth + delta, 40, 720))
+      const height = Math.max(16, Math.round(width * cur.naturalRatio))
       next = { ...cur, width, height, moved: true }
-
-      const avatarEl = paperRef.current?.querySelector('img[data-cv-avatar="1"]') as HTMLImageElement | null
-      if (avatarEl) {
-        avatarEl.style.width = `${width}px`
-        avatarEl.style.height = `${height}px`
+      const imgEl = findLiveImageEl(cur)
+      if (imgEl) {
+        imgEl.style.width = `${width}px`
+        imgEl.style.height = 'auto'
       }
     }
 
@@ -1631,7 +1771,7 @@ const PreviewPane = forwardRef<
     setDrag(next)
   }
 
-  const finishAvatarPointer = (e: ReactPointerEvent<HTMLElement>) => {
+  const finishImagePointer = (e: ReactPointerEvent<HTMLElement>) => {
     const cur = dragRef.current
     if (!cur || cur.pointerId !== e.pointerId) return
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -1641,21 +1781,40 @@ const PreviewPane = forwardRef<
     setDrag(null)
 
     if (!cur.moved) return
-    const prevAvatar = optsRef.current.avatar ?? {}
+    if (cur.target === 'avatar') {
+      const prevAvatar = optsRef.current.avatar ?? {}
+      if (cur.mode === 'move') {
+        onAvatarChangeRef.current?.({
+          ...prevAvatar,
+          floating: true,
+          left: clamp(cur.left, 0, 750),
+          top: clamp(cur.top, 0, 1080),
+          width: clamp(prevAvatar.width ?? cur.originWidth, 48, 220),
+          shape: prevAvatar.shape ?? cur.shape,
+        })
+      } else {
+        onAvatarChangeRef.current?.({
+          ...prevAvatar,
+          width: clamp(cur.width, 48, 220),
+          shape: prevAvatar.shape ?? cur.shape,
+        })
+      }
+      return
+    }
+
+    const prevImg = optsRef.current.images?.[cur.canonicalKey] ?? {}
     if (cur.mode === 'move') {
-      onAvatarChangeRef.current?.({
-        ...prevAvatar,
-        floating: true,
-        left: clamp(cur.left, 0, 750),
-        top: clamp(cur.top, 0, 1080),
-        width: clamp(prevAvatar.width ?? cur.originWidth, 48, 220),
-        shape: prevAvatar.shape ?? cur.shape,
+      onInlineImageConfigChangeRef.current?.(cur.canonicalKey, {
+        ...prevImg,
+        placement: cur.placement === 'watermark' ? 'watermark' : 'floating',
+        left: clamp(cur.left, 0, 780),
+        top: clamp(cur.top, 0, 3300),
+        width: clamp(prevImg.width ?? cur.originWidth, 40, 720),
       })
     } else {
-      onAvatarChangeRef.current?.({
-        ...prevAvatar,
-        width: clamp(cur.width, 48, 220),
-        shape: prevAvatar.shape ?? cur.shape,
+      onInlineImageConfigChangeRef.current?.(cur.canonicalKey, {
+        ...prevImg,
+        width: clamp(cur.width, 40, 720),
       })
     }
   }
@@ -1668,7 +1827,11 @@ const PreviewPane = forwardRef<
   const scaledWidth = Math.round(paperDim.widthPx * effectiveZoom)
   const overTarget = Boolean(targetPages && !metrics.fits)
   const avatarCustomized = Boolean(
-    opts.avatar?.floating || opts.avatar?.width !== undefined || opts.avatar?.shape !== undefined,
+    opts.avatar?.floating ||
+      opts.avatar?.width !== undefined ||
+      opts.avatar?.shape !== undefined ||
+      (opts.avatar?.borderWidth !== undefined && opts.avatar.borderWidth > 0) ||
+      Boolean(opts.avatar?.shadow && opts.avatar.shadow !== 'none'),
   )
 
   const openLinkPopover = () => {
@@ -2504,8 +2667,15 @@ const PreviewPane = forwardRef<
           {interactive && cssReady && imageBoxes.length > 0 && (
             <div className="absolute inset-0 pointer-events-none z-20">
               {imageBoxes.map(box => {
-                const isSelected = selectedKey === box.key
-                const isDraggingThis = box.isAvatar && Boolean(drag)
+                const isWatermarkEditing =
+                  !box.isAvatar && box.placement === 'watermark' && editingWatermarkKey === box.canonicalKey
+                // 非定位态的底层水印不渲染可点击叠层，确保绝不拦截正文点击与选字
+                if (!box.isAvatar && box.placement === 'watermark' && !isWatermarkEditing) {
+                  return null
+                }
+
+                const isSelected = selectedKey === box.key || isWatermarkEditing
+                const isDraggingThis = Boolean(drag && drag.boxKey === box.key)
                 const rawLeft = isDraggingThis && drag ? drag.left : box.left
                 const rawTop = isDraggingThis && drag ? drag.top : box.top
                 const rawWidth = isDraggingThis && drag ? drag.width : box.width
@@ -2541,10 +2711,10 @@ const PreviewPane = forwardRef<
                               ? 'cursor-grab border-2 border-[#0072E5]'
                               : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
                         }`}
-                        onPointerDown={e => startAvatarPointer(e, box, 'move')}
-                        onPointerMove={handleAvatarPointerMove}
-                        onPointerUp={finishAvatarPointer}
-                        onPointerCancel={finishAvatarPointer}
+                        onPointerDown={e => startImagePointer(e, box, 'move')}
+                        onPointerMove={handleImagePointerMove}
+                        onPointerUp={finishImagePointer}
+                        onPointerCancel={finishImagePointer}
                         onClick={e => {
                           e.stopPropagation()
                           setSelectedKey(box.key)
@@ -2574,10 +2744,10 @@ const PreviewPane = forwardRef<
                             aria-label="拖拽缩放头像尺寸"
                             title="拖拽缩放尺寸"
                             className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-[1.5px] border-[#0072E5] cursor-nwse-resize pointer-events-auto touch-none"
-                            onPointerDown={e => startAvatarPointer(e, box, 'resize')}
-                            onPointerMove={handleAvatarPointerMove}
-                            onPointerUp={finishAvatarPointer}
-                            onPointerCancel={finishAvatarPointer}
+                            onPointerDown={e => startImagePointer(e, box, 'resize')}
+                            onPointerMove={handleImagePointerMove}
+                            onPointerUp={finishImagePointer}
+                            onPointerCancel={finishImagePointer}
                           />
                         </>
                       )}
@@ -2643,6 +2813,28 @@ const PreviewPane = forwardRef<
                   )
                 }
 
+                const stepImgOpacity = (delta: number) => {
+                  const nextOp = clamp(Math.round((box.opacity + delta) * 100) / 100, 0.05, 1)
+                  onInlineImageConfigChange?.(box.canonicalKey, { opacity: nextOp })
+                }
+
+                const switchLayer = (nextPlacement: ImagePlacement) => {
+                  const patch: Partial<InlineImageConfig> = { placement: nextPlacement, width: box.width }
+                  if (nextPlacement === 'floating') {
+                    patch.left = clamp(box.left, 0, 780)
+                    patch.top = clamp(box.top, 0, 3300)
+                    if (box.placement === 'watermark') patch.opacity = 1
+                  } else if (nextPlacement === 'watermark') {
+                    patch.left = clamp(box.left, 0, 780)
+                    patch.top = clamp(box.top, 0, 3300)
+                    patch.opacity = box.opacity > 0.4 ? DEFAULT_WATERMARK_OPACITY : box.opacity
+                    setSelectedKey(null)
+                  } else if (box.placement === 'watermark') {
+                    patch.opacity = 1
+                  }
+                  onInlineImageConfigChange?.(box.canonicalKey, patch)
+                }
+
                 return (
                   <div
                     key={box.key}
@@ -2651,17 +2843,20 @@ const PreviewPane = forwardRef<
                   >
                     <button
                       type="button"
-                      aria-label={`正文图片 ${box.alt || '插图'}（点击替换或删除）`}
-                      className={`absolute inset-0 w-full h-full bg-transparent p-0 pointer-events-auto cursor-pointer ${
-                        isSelected
-                          ? 'border-2 border-[#0072E5]'
-                          : 'border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
+                      aria-label={`正文图片 ${box.alt || '插图'}（点击选中，拖拽自由浮动，拉角缩放）`}
+                      className={`absolute inset-0 w-full h-full bg-transparent p-0 pointer-events-auto touch-none ${
+                        isDraggingThis
+                          ? 'cursor-grabbing border-2 border-[#0072E5] bg-[#0072E5]/10'
+                          : isWatermarkEditing
+                            ? 'cursor-grab border-2 border-dashed border-[#0072E5] bg-[#0072E5]/5'
+                            : isSelected
+                              ? 'cursor-grab border-2 border-[#0072E5]'
+                              : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
                       }`}
-                      onPointerDown={e => {
-                        e.stopPropagation()
-                        if (activeEditRef.current) finishTextEdit(true)
-                        setSelectedKey(box.key)
-                      }}
+                      onPointerDown={e => startImagePointer(e, box, 'move')}
+                      onPointerMove={handleImagePointerMove}
+                      onPointerUp={finishImagePointer}
+                      onPointerCancel={finishImagePointer}
                       onClick={e => {
                         e.stopPropagation()
                         setSelectedKey(box.key)
@@ -2676,25 +2871,143 @@ const PreviewPane = forwardRef<
                       }}
                     />
 
-                    {!isSelected && (
+                    {!isSelected && !isDraggingThis && (
                       <div
                         className={`hidden group-hover/img:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
                       >
                         <Icon name="image" size={11} />
-                        <span>点击替换或删除</span>
+                        <span>点击调节 · 拖拽浮动 · {box.width}×{box.height}px</span>
                       </div>
                     )}
 
-                    {isSelected && (
+                    {isSelected && !isDraggingThis && onInlineImageConfigChange && (
+                      <>
+                        <span className="absolute -top-1 -left-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
+                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
+                        <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
+                        <button
+                          type="button"
+                          aria-label="拖拽缩放图片宽度"
+                          title="拖拽等比缩放图片尺寸"
+                          className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-[1.5px] border-[#0072E5] cursor-nwse-resize pointer-events-auto touch-none"
+                          onPointerDown={e => startImagePointer(e, box, 'resize')}
+                          onPointerMove={handleImagePointerMove}
+                          onPointerUp={finishImagePointer}
+                          onPointerCancel={finishImagePointer}
+                        />
+                      </>
+                    )}
+
+                    {isDraggingThis && drag && (
+                      <div
+                        className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
+                      >
+                        {drag.mode === 'move'
+                          ? `X ${drag.left} · Y ${drag.top}`
+                          : `W ${drag.width}px × H ${drag.height}px`}
+                      </div>
+                    )}
+
+                    {isSelected && !isDraggingThis && (
                       <div
                         className={`absolute ${alignCls} flex items-center gap-0.5 p-1 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--ink-primary)] whitespace-nowrap pointer-events-auto z-30 ${
                           toolbarBelow ? 'top-full mt-2' : 'bottom-full mb-2'
                         }`}
                         onPointerDown={e => e.stopPropagation()}
                       >
+                        {onInlineImageConfigChange && box.placement === 'inline' && (
+                          <>
+                            {(['left', 'center', 'right'] as const).map(al => (
+                              <button
+                                key={al}
+                                type="button"
+                                aria-label={al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'}
+                                aria-pressed={box.align === al}
+                                title={al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'}
+                                className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                                  box.align === al
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                                }`}
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  onInlineImageConfigChange(box.canonicalKey, { align: al })
+                                }}
+                              >
+                                <Icon
+                                  name={al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'}
+                                  size={12}
+                                />
+                              </button>
+                            ))}
+                            <span className="h-3.5 w-px bg-[var(--border-default)] mx-0.5" aria-hidden="true" />
+                          </>
+                        )}
+
+                        {onInlineImageConfigChange && (
+                          <>
+                            {(
+                              [
+                                { v: 'inline', label: '正文' },
+                                { v: 'floating', label: '浮动' },
+                                { v: 'watermark', label: '水印' },
+                              ] as const
+                            ).map(layer => (
+                              <button
+                                key={layer.v}
+                                type="button"
+                                aria-pressed={box.placement === layer.v}
+                                className={`h-6 px-1.5 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                                  box.placement === layer.v
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                                }`}
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  switchLayer(layer.v)
+                                }}
+                              >
+                                {layer.label}
+                              </button>
+                            ))}
+
+                            {(box.placement === 'floating' || box.placement === 'watermark') && (
+                              <>
+                                <span className="h-3.5 w-px bg-[var(--border-default)] mx-0.5" aria-hidden="true" />
+                                <button
+                                  type="button"
+                                  aria-label="降低透明度"
+                                  className="h-6 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                                  onClick={e => {
+                                    e.stopPropagation()
+                                    stepImgOpacity(-0.05)
+                                  }}
+                                >
+                                  <Icon name="minus" size={11} />
+                                </button>
+                                <span className="font-studio-mono text-[10.5px] text-[var(--ink-secondary)] px-0.5">
+                                  {Math.round(box.opacity * 100)}%
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="提高透明度"
+                                  className="h-6 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                                  onClick={e => {
+                                    e.stopPropagation()
+                                    stepImgOpacity(0.05)
+                                  }}
+                                >
+                                  <Icon name="plus" size={11} />
+                                </button>
+                              </>
+                            )}
+                            <span className="h-3.5 w-px bg-[var(--border-default)] mx-0.5" aria-hidden="true" />
+                          </>
+                        )}
+
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] text-[11px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                           onClick={e => {
                             e.stopPropagation()
                             onRequestReplaceInlineImage?.({
@@ -2704,12 +3017,12 @@ const PreviewPane = forwardRef<
                             })
                           }}
                         >
-                          <Icon name="upload" size={12} />
-                          <span>替换图片</span>
+                          <Icon name="upload" size={11.5} />
+                          <span>替换</span>
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                           onClick={e => {
                             e.stopPropagation()
                             setSelectedKey(null)
@@ -2720,9 +3033,23 @@ const PreviewPane = forwardRef<
                             })
                           }}
                         >
-                          <Icon name="trash" size={12} />
+                          <Icon name="trash" size={11.5} />
                           <span>删除</span>
                         </button>
+                        {isWatermarkEditing && onExitWatermarkEdit && (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] cursor-pointer ml-0.5"
+                            onClick={e => {
+                              e.stopPropagation()
+                              setSelectedKey(null)
+                              onExitWatermarkEdit()
+                            }}
+                          >
+                            <Icon name="check" size={11.5} />
+                            <span>完成定位</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

@@ -1,5 +1,5 @@
 // 小白默认「结构化填表卡片」编辑器：零语法符号暴露、多段经历增/删/排/复制、1–4 列排版一键切换、13 种全行业模块库与单段网页 AI 润色
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import {
   defaultColumnAligns,
   defaultColumnWidths,
@@ -21,9 +21,19 @@ import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
-import { Badge, Button, Icon, IconButton } from '../../design-system'
+import { Badge, Button, Icon, IconButton, Slider } from '../../design-system'
 import ColumnDistributionPopover from './ColumnDistributionPopover'
+import { enumerateInlineImages } from './imageMarkdown'
 import InlineRichInput from './InlineRichInput'
+import type { InlineImageRef } from './PreviewPane'
+import {
+  DEFAULT_INLINE_IMAGE_WIDTH,
+  DEFAULT_WATERMARK_OPACITY,
+  type ImageAlign,
+  type ImagePlacement,
+  type InlineImageConfig,
+  type PaperOptions,
+} from './renderContract'
 import {
   CONTACT_ICON_OPTIONS,
   createEntryForSection,
@@ -47,10 +57,17 @@ export default function StructuredFormEditor({
   md,
   externalRev,
   onMdChange,
+  opts,
   photo,
   hasDefaultAvatar,
   onUploadPhoto,
   onClearPhoto,
+  onInsertImage,
+  onUpdateImageConfig,
+  onReplaceInlineImage,
+  onRemoveInlineImage,
+  editingWatermarkKey = null,
+  onToggleWatermarkEdit,
   onRequireLogin,
   onSwitchToCanvas,
   focusSectionRequest,
@@ -59,10 +76,17 @@ export default function StructuredFormEditor({
   /** 仅当外部（切模式、撤销、AI 整篇、母库重拼、版本恢复、实时观摩）改写 md 时递增，避免填表按键重解析跳焦 */
   externalRev: number
   onMdChange: (nextMd: string) => void
+  opts?: PaperOptions
   photo?: string
   hasDefaultAvatar?: boolean
   onUploadPhoto?: (file: File) => void
   onClearPhoto?: () => void
+  onInsertImage?: (file: File) => void
+  onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
+  onReplaceInlineImage?: (img: InlineImageRef, file: File) => void
+  onRemoveInlineImage?: (img: InlineImageRef) => void
+  editingWatermarkKey?: string | null
+  onToggleWatermarkEdit?: (key: string) => void
   onRequireLogin?: (reason: string) => void
   onSwitchToCanvas?: () => void
   focusSectionRequest?: { idx: number; title?: string; seq: number } | null
@@ -76,7 +100,13 @@ export default function StructuredFormEditor({
   docRef.current = doc
   const lastEmittedMdRef = useRef(md)
   const avatarInputRef = useRef<HTMLInputElement>(null)
+  const inlineImgInputRef = useRef<HTMLInputElement>(null)
+  const inlineReplaceInputRef = useRef<HTMLInputElement>(null)
+  const pendingReplaceRef = useRef<InlineImageRef | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const inlineImages = useMemo(() => enumerateInlineImages(md), [md])
+  const [imgRatios, setImgRatios] = useState<Record<string, number>>({})
+  const [collapsedImages, setCollapsedImages] = useState(false)
 
   const [collapsedHeader, setCollapsedHeader] = useState(false)
   const [collapsedEntries, setCollapsedEntries] = useState<Record<string, boolean>>({})
@@ -1276,6 +1306,30 @@ export default function StructuredFormEditor({
           e.target.value = ''
         }}
       />
+      <input
+        ref={inlineImgInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f && onInsertImage) onInsertImage(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={inlineReplaceInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          const target = pendingReplaceRef.current
+          pendingReplaceRef.current = null
+          if (f && target && onReplaceInlineImage) onReplaceInlineImage(target, f)
+          e.target.value = ''
+        }}
+      />
 
       {/* Sticky top quick section-jump bar */}
       <div className="shrink-0 px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -1286,6 +1340,15 @@ export default function StructuredFormEditor({
         >
           {t('form.basicInfo')}
         </button>
+        {inlineImages.length > 0 && (
+          <button
+            type="button"
+            onClick={() => scrollToSection('__images__')}
+            className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+          >
+            {locale === 'en' ? `Images (${inlineImages.length})` : `插图 (${inlineImages.length})`}
+          </button>
+        )}
         {doc.sections.map(sec => (
           <button
             key={sec.id}
@@ -1449,6 +1512,274 @@ export default function StructuredFormEditor({
             </div>
           )}
         </section>
+
+        {/* 1a. Inline Images & Watermarks Card (real-pixel dimensions + layer/align/size controls in Form mode) */}
+        {(inlineImages.length > 0 || onInsertImage) && (
+          <section
+            data-form-sec="__images__"
+            className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden scroll-mt-14"
+          >
+            <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setCollapsedImages(v => !v)}
+                className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--ink-primary)] cursor-pointer"
+              >
+                <Icon
+                  name={collapsedImages ? 'chevron-right' : 'chevron-down'}
+                  size={14}
+                  className="text-[var(--ink-muted)]"
+                />
+                <span>{locale === 'en' ? 'Inline Images & Watermarks' : '正文插图与水印'}</span>
+                {inlineImages.length > 0 && (
+                  <Badge tone="neutral">{inlineImages.length}</Badge>
+                )}
+              </button>
+              {onInsertImage && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="image"
+                  onClick={() => inlineImgInputRef.current?.click()}
+                >
+                  {locale === 'en' ? 'Insert Image' : '插入图片'}
+                </Button>
+              )}
+            </div>
+
+            {!collapsedImages && (
+              <div className="p-3 space-y-2.5">
+                {inlineImages.length === 0 ? (
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-muted)]">
+                    <span>
+                      {locale === 'en'
+                        ? 'Add project screenshots, university badges, or low-opacity background watermarks.'
+                        : '支持插入作品截图、校徽或透明底水印，并在此直接调节实际像素宽高、对齐与层级。'}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {inlineImages.map(item => {
+                      const cfg = opts?.images?.[item.key] ?? {}
+                      const placement: ImagePlacement = cfg.placement ?? 'inline'
+                      const align: ImageAlign = cfg.align ?? 'center'
+                      const width = Math.min(720, Math.max(40, Math.round(cfg.width ?? DEFAULT_INLINE_IMAGE_WIDTH)))
+                      const ratio = imgRatios[item.src] ?? 0.75
+                      const estHeight = Math.max(16, Math.round(width * ratio))
+                      const opacity = cfg.opacity ?? (placement === 'watermark' ? DEFAULT_WATERMARK_OPACITY : 1)
+                      const isEditingWm = editingWatermarkKey === item.key
+
+                      const switchPlacement = (nextP: ImagePlacement) => {
+                        if (!onUpdateImageConfig) return
+                        const patch: Partial<InlineImageConfig> = { placement: nextP, width }
+                        if (nextP === 'watermark') {
+                          patch.left = cfg.left ?? 220
+                          patch.top = cfg.top ?? 320
+                          patch.opacity = opacity > 0.4 ? DEFAULT_WATERMARK_OPACITY : opacity
+                        } else if (nextP === 'floating') {
+                          patch.left = cfg.left ?? 520
+                          patch.top = cfg.top ?? 120
+                          if (placement === 'watermark') patch.opacity = 1
+                        } else if (placement === 'watermark') {
+                          patch.opacity = 1
+                        }
+                        onUpdateImageConfig(item.key, patch)
+                      }
+
+                      return (
+                        <div
+                          key={item.key}
+                          className={`p-2.5 rounded-[var(--radius-lg)] border space-y-2 ${
+                            isEditingWm
+                              ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/30'
+                              : 'border-[var(--border-default)] bg-[var(--surface-subtle)]/40'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <div className="w-14 h-14 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                              <img
+                                src={item.src}
+                                alt={item.alt || '插图'}
+                                className="w-full h-full object-contain"
+                                onLoad={ev => {
+                                  const el = ev.currentTarget
+                                  if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+                                    const nextR = el.naturalHeight / el.naturalWidth
+                                    setImgRatios(prev =>
+                                      prev[item.src] === nextR ? prev : { ...prev, [item.src]: nextR },
+                                    )
+                                  }
+                                }}
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-[var(--ink-primary)] truncate">
+                                    {item.alt || `插图 #${item.occurrence + 1}`}
+                                  </div>
+                                  <div className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">
+                                    {width} × {estHeight} px
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {onReplaceInlineImage && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      icon="upload"
+                                      onClick={() => {
+                                        pendingReplaceRef.current = {
+                                          alt: item.alt,
+                                          src: item.src,
+                                          occurrence: item.occurrence,
+                                        }
+                                        inlineReplaceInputRef.current?.click()
+                                      }}
+                                    >
+                                      {locale === 'en' ? 'Replace' : '替换'}
+                                    </Button>
+                                  )}
+                                  {onRemoveInlineImage && (
+                                    <IconButton
+                                      icon="trash"
+                                      label={locale === 'en' ? 'Delete image' : '删除图片'}
+                                      size="sm"
+                                      onClick={() =>
+                                        onRemoveInlineImage({
+                                          alt: item.alt,
+                                          src: item.src,
+                                          occurrence: item.occurrence,
+                                        })
+                                      }
+                                    />
+                                  )}
+                                </div>
+                              </div>
+
+                              {onUpdateImageConfig && (
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                                      {(
+                                        [
+                                          { v: 'inline', label: locale === 'en' ? 'Inline' : '正文流' },
+                                          { v: 'floating', label: locale === 'en' ? 'Float' : '自由浮动' },
+                                          { v: 'watermark', label: locale === 'en' ? 'Watermark' : '底层水印' },
+                                        ] as const
+                                      ).map(opt => (
+                                        <button
+                                          key={opt.v}
+                                          type="button"
+                                          aria-pressed={placement === opt.v}
+                                          onClick={() => switchPlacement(opt.v)}
+                                          className={`h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
+                                            placement === opt.v
+                                              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                                              : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                                          }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      ))}
+                                    </div>
+
+                                    {placement === 'inline' && (
+                                      <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                                        {(['left', 'center', 'right'] as const).map(al => (
+                                          <button
+                                            key={al}
+                                            type="button"
+                                            aria-label={al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'}
+                                            aria-pressed={align === al}
+                                            onClick={() => onUpdateImageConfig(item.key, { align: al })}
+                                            className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                                              align === al
+                                                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                                                : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                                            }`}
+                                          >
+                                            <Icon
+                                              name={
+                                                al === 'left'
+                                                  ? 'align-left'
+                                                  : al === 'center'
+                                                    ? 'align-center'
+                                                    : 'align-right'
+                                              }
+                                              size={11.5}
+                                            />
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {placement === 'watermark' && onToggleWatermarkEdit && (
+                                      <Button
+                                        variant={isEditingWm ? 'primary' : 'secondary'}
+                                        size="sm"
+                                        icon={isEditingWm ? 'check' : 'move'}
+                                        onClick={() => onToggleWatermarkEdit(item.key)}
+                                      >
+                                        {isEditingWm ? '完成定位' : '画布拖动'}
+                                      </Button>
+                                    )}
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div className="space-y-1">
+                                      <div className="flex items-center justify-between text-[10.5px]">
+                                        <span className="text-[var(--ink-muted)]">显示宽度</span>
+                                        <span className="font-studio-mono text-[var(--ink-secondary)]">{width}px</span>
+                                      </div>
+                                      <Slider
+                                        label="图片宽度"
+                                        min={40}
+                                        max={720}
+                                        step={4}
+                                        value={width}
+                                        onChange={v => onUpdateImageConfig(item.key, { width: v })}
+                                      />
+                                    </div>
+                                    {(placement === 'floating' || placement === 'watermark') && (
+                                      <div className="space-y-1">
+                                        <div className="flex items-center justify-between text-[10.5px]">
+                                          <span className="text-[var(--ink-muted)]">不透明度</span>
+                                          <span className="font-studio-mono text-[var(--ink-secondary)]">
+                                            {Math.round(opacity * 100)}%
+                                          </span>
+                                        </div>
+                                        <Slider
+                                          label="图片不透明度"
+                                          min={5}
+                                          max={100}
+                                          step={1}
+                                          value={Math.round(opacity * 100)}
+                                          onChange={pct =>
+                                            onUpdateImageConfig(item.key, {
+                                              opacity: Number((pct / 100).toFixed(2)),
+                                            })
+                                          }
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                    <p className="text-[10.5px] text-[var(--ink-muted)]">
+                      图片以公开短链存储，请勿上传证件原件；底层水印默认不拦截文字点击，点击「画布拖动」即可自由定位。
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* 1b. Sidebar sections for split-page templates (e.g. 9business) */}
         {doc.header.sidebarSections?.map((s, idx) =>

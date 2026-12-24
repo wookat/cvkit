@@ -1,14 +1,17 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { useI18n } from '../../core/i18n'
 import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
 import AtsCheckPanel from './AtsCheckPanel'
-import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
+import { enumerateInlineImages } from './imageMarkdown'
+import type { AvatarMeasuredBox, InlineImageRef, PageMetrics } from './PreviewPane'
 import {
   AVATAR_RADII,
   CURATED_RESUME_FONTS,
   DEFAULT_FLOATING_AVATAR,
+  DEFAULT_INLINE_IMAGE_WIDTH,
+  DEFAULT_WATERMARK_OPACITY,
   normalizeAvatarShape,
   normalizeAvatarUrl,
   PAPER_DIMENSIONS,
@@ -16,6 +19,10 @@ import {
   type AvatarConfig,
   type AvatarShape,
   type ElementStyleKey,
+  type ImageAlign,
+  type ImagePlacement,
+  type ImageShadow,
+  type InlineImageConfig,
   type InspectedElementInfo,
   type PaperOptions,
   type PaperSize,
@@ -50,6 +57,27 @@ const AVATAR_SHAPE_OPTIONS: ReadonlyArray<{ value: AvatarShape; label: string }>
   { value: 'square', label: '方形' },
 ]
 
+const AVATAR_BORDER_WIDTHS = [0, 1, 2, 3, 4] as const
+
+const AVATAR_BORDER_COLORS = [
+  { value: 'accent', label: '主题色', swatch: 'var(--accent-fg)' },
+  { value: '#ffffff', label: '纯白', swatch: '#ffffff' },
+  { value: '#e5e7eb', label: '浅灰', swatch: '#e5e7eb' },
+  { value: '#18181b', label: '墨黑', swatch: '#18181b' },
+] as const
+
+const IMAGE_SHADOW_OPTIONS: ReadonlyArray<{ value: ImageShadow; label: string }> = [
+  { value: 'none', label: '无' },
+  { value: 'soft', label: '柔和' },
+  { value: 'strong', label: '立体' },
+]
+
+const IMAGE_LAYER_OPTIONS: ReadonlyArray<{ value: ImagePlacement; label: string }> = [
+  { value: 'inline', label: '正文流' },
+  { value: 'floating', label: '自由浮动' },
+  { value: 'watermark', label: '底层水印' },
+]
+
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v))
 }
@@ -76,6 +104,11 @@ export interface InspectorPanelProps {
   onUploadPhoto: (f: File) => void
   onClearPhoto: () => void
   onInsertImage: (f: File) => void
+  onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
+  onReplaceInlineImage?: (img: InlineImageRef, file: File) => void
+  onRemoveInlineImage?: (img: InlineImageRef) => void
+  editingWatermarkKey?: string | null
+  onToggleWatermarkEdit?: (key: string) => void
   onExportMd: () => void
   onExportPng: () => void
   onExportDocx?: () => void
@@ -107,6 +140,11 @@ export default function InspectorPanel({
   onUploadPhoto,
   onClearPhoto,
   onInsertImage,
+  onUpdateImageConfig,
+  onReplaceInlineImage,
+  onRemoveInlineImage,
+  editingWatermarkKey = null,
+  onToggleWatermarkEdit,
   onExportMd,
   onExportPng,
   onExportDocx,
@@ -123,6 +161,10 @@ export default function InspectorPanel({
   const [inspectedElements, setInspectedElements] = useState<Partial<Record<ElementStyleKey, InspectedElementInfo>>>({})
   const avatarFileRef = useRef<HTMLInputElement>(null)
   const inlineImgRef = useRef<HTMLInputElement>(null)
+  const inlineReplaceRef = useRef<HTMLInputElement>(null)
+  const pendingReplaceTargetRef = useRef<InlineImageRef | null>(null)
+  const inlineImages = useMemo(() => enumerateInlineImages(md), [md])
+  const [imagesOpen, setImagesOpen] = useState(true)
   const curFontSize = opts.fontSize ?? 14
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
   const elemOverrideCount = Object.keys(opts.elementStyles ?? {}).length
@@ -182,8 +224,15 @@ export default function InspectorPanel({
     0,
     1080,
   )
+  const curBorderWidth = clamp(Math.round(opts.avatar?.borderWidth ?? 0), 0, 6)
+  const curBorderColor = opts.avatar?.borderColor || 'accent'
+  const curAvatarShadow: ImageShadow = opts.avatar?.shadow ?? 'none'
   const avatarCustomized = Boolean(
-    opts.avatar?.floating || opts.avatar?.width !== undefined || opts.avatar?.shape !== undefined,
+    opts.avatar?.floating ||
+      opts.avatar?.width !== undefined ||
+      opts.avatar?.shape !== undefined ||
+      curBorderWidth > 0 ||
+      curAvatarShadow !== 'none',
   )
 
   const patchAvatar = (patch: Partial<AvatarConfig>) => {
@@ -254,6 +303,19 @@ export default function InspectorPanel({
           e.target.value = ''
         }}
       />
+      <input
+        ref={inlineReplaceRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          const target = pendingReplaceTargetRef.current
+          pendingReplaceTargetRef.current = null
+          if (f && target) onReplaceInlineImage?.(target, f)
+          e.target.value = ''
+        }}
+      />
 
       <div className="h-9 px-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
@@ -287,7 +349,13 @@ export default function InspectorPanel({
             type="button"
             onClick={() => {
               const doReset = () => {
-                onOptsChange({ zoom: opts.zoom, showPages: opts.showPages, color: '', avatar: undefined })
+                onOptsChange({
+                  zoom: opts.zoom,
+                  showPages: opts.showPages,
+                  color: '',
+                  avatar: undefined,
+                  images: opts.images,
+                })
                 onTargetPagesChange(null)
                 onAutoFitZoomChange(true)
               }
@@ -636,7 +704,7 @@ export default function InspectorPanel({
         />
       </div>
 
-      {/* 4. 头像与图片（全 114 套模板可用：上传、替换、形状、尺寸、坐标移动、隐藏与正文插图） */}
+      {/* 4. 头像与图片（全 160 套模板可用：上传、替换、形状、边框/阴影、尺寸、坐标移动与正文插图/水印） */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold">{t('inspector.avatarSection')}</span>
@@ -776,6 +844,107 @@ export default function InspectorPanel({
               </label>
             </div>
 
+            <div className="space-y-1.5 pt-0.5">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="text-[var(--ink-muted)]">边框粗细</span>
+                <span className="font-studio-mono text-[var(--ink-secondary)]">
+                  {curBorderWidth === 0 ? '无' : `${curBorderWidth}px`}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {AVATAR_BORDER_WIDTHS.map(bw => {
+                  const active = curBorderWidth === bw
+                  return (
+                    <button
+                      key={bw}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        patchAvatar({
+                          borderWidth: bw,
+                          borderColor: bw > 0 ? curBorderColor : undefined,
+                        })
+                      }
+                      className={`h-6 rounded-[var(--radius-sm)] font-studio-mono text-[10.5px] cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                          : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                      }`}
+                    >
+                      {bw === 0 ? '无' : `${bw}px`}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {curBorderWidth > 0 && (
+                <div className="flex items-center justify-between gap-1 pt-0.5">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {AVATAR_BORDER_COLORS.map(c => {
+                      const active = curBorderColor.toLowerCase() === c.value.toLowerCase()
+                      return (
+                        <button
+                          key={c.value}
+                          type="button"
+                          title={c.label}
+                          aria-label={`边框颜色：${c.label}`}
+                          aria-pressed={active}
+                          onClick={() => patchAvatar({ borderColor: c.value })}
+                          className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] text-[10.5px] cursor-pointer border ${
+                            active
+                              ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                              : 'border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-[var(--border-strong)] shrink-0"
+                            style={{ backgroundColor: c.swatch }}
+                          />
+                          {c.value === 'accent' && <span>主题</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <label
+                    title="自定义边框颜色"
+                    className="inline-flex items-center justify-center h-6 w-6 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
+                  >
+                    <input
+                      type="color"
+                      aria-label="自定义头像边框颜色"
+                      className="w-3.5 h-3.5 border-0 p-0 bg-transparent cursor-pointer"
+                      value={curBorderColor.startsWith('#') ? curBorderColor : colorInputVal}
+                      onChange={e => patchAvatar({ borderColor: e.target.value })}
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-[10.5px] pt-0.5">
+                <span className="text-[var(--ink-muted)]">头像阴影</span>
+                <div className="grid grid-cols-3 gap-1 w-32">
+                  {IMAGE_SHADOW_OPTIONS.map(sOpt => {
+                    const active = curAvatarShadow === sOpt.value
+                    return (
+                      <button
+                        key={sOpt.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => patchAvatar({ shadow: sOpt.value })}
+                        className={`h-6 rounded-[var(--radius-sm)] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                            : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                        }`}
+                      >
+                        {sOpt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
             {photo && hasDefaultAvatar && (
               <button
                 type="button"
@@ -801,6 +970,247 @@ export default function InspectorPanel({
         >
           {t('inspector.insertImage')}
         </Button>
+
+        <p className="text-[10px] leading-relaxed text-[var(--ink-muted)]">
+          图片采用公开短链托管，请勿上传证件原件
+        </p>
+
+        {inlineImages.length > 0 && onUpdateImageConfig && (
+          <div className="pt-2 border-t border-[var(--border-default)] space-y-2">
+            <button
+              type="button"
+              aria-expanded={imagesOpen}
+              onClick={() => setImagesOpen(v => !v)}
+              className="w-full flex items-center justify-between text-left cursor-pointer"
+            >
+              <span className="text-[11px] font-semibold text-[var(--ink-primary)]">
+                正文插图与水印 ({inlineImages.length})
+              </span>
+              <Icon name={imagesOpen ? 'chevron-down' : 'chevron-right'} size={13} className="text-[var(--ink-muted)]" />
+            </button>
+
+            {imagesOpen && (
+              <div className="space-y-2">
+                {inlineImages.map(item => {
+                  const cfg = opts.images?.[item.key] ?? {}
+                  const placement: ImagePlacement = cfg.placement ?? 'inline'
+                  const align: ImageAlign = cfg.align ?? 'center'
+                  const width = clamp(Math.round(cfg.width ?? DEFAULT_INLINE_IMAGE_WIDTH), 40, 720)
+                  const opacity = cfg.opacity ?? (placement === 'watermark' ? DEFAULT_WATERMARK_OPACITY : 1)
+                  const left = clamp(Math.round(cfg.left ?? (placement === 'watermark' ? 220 : 520)), 0, 780)
+                  const top = clamp(Math.round(cfg.top ?? (placement === 'watermark' ? 320 : 120)), 0, 3300)
+                  const isEditingWm = editingWatermarkKey === item.key
+
+                  const switchPlacement = (nextP: ImagePlacement) => {
+                    const patch: Partial<InlineImageConfig> = { placement: nextP, width }
+                    if (nextP === 'watermark') {
+                      patch.left = cfg.left ?? 220
+                      patch.top = cfg.top ?? 320
+                      patch.opacity = opacity > 0.4 ? DEFAULT_WATERMARK_OPACITY : opacity
+                    } else if (nextP === 'floating') {
+                      patch.left = cfg.left ?? 520
+                      patch.top = cfg.top ?? 120
+                      if (placement === 'watermark') patch.opacity = 1
+                    } else if (placement === 'watermark') {
+                      patch.opacity = 1
+                    }
+                    onUpdateImageConfig(item.key, patch)
+                  }
+
+                  return (
+                    <div
+                      key={item.key}
+                      className={`p-2 rounded-[var(--radius-md)] border space-y-2 ${
+                        isEditingWm
+                          ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/35'
+                          : 'border-[var(--border-default)] bg-[var(--surface-subtle)]/50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-[4px] border border-[var(--border-default)] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                          <img src={item.src} alt={item.alt || '插图'} className="w-full h-full object-contain" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-medium text-[var(--ink-primary)] truncate">
+                            {item.alt || `插图 #${item.occurrence + 1}`}
+                          </div>
+                          <div className="font-studio-mono text-[10px] text-[var(--ink-muted)]">
+                            {width}px · {placement === 'watermark' ? '水印' : placement === 'floating' ? '浮动' : '正文'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {onReplaceInlineImage && (
+                            <button
+                              type="button"
+                              title="替换图片"
+                              aria-label="替换图片"
+                              onClick={() => {
+                                pendingReplaceTargetRef.current = {
+                                  alt: item.alt,
+                                  src: item.src,
+                                  occurrence: item.occurrence,
+                                }
+                                inlineReplaceRef.current?.click()
+                              }}
+                              className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                            >
+                              <Icon name="upload" size={12} />
+                            </button>
+                          )}
+                          {onRemoveInlineImage && (
+                            <button
+                              type="button"
+                              title="删除图片"
+                              aria-label="删除图片"
+                              onClick={() =>
+                                onRemoveInlineImage({
+                                  alt: item.alt,
+                                  src: item.src,
+                                  occurrence: item.occurrence,
+                                })
+                              }
+                              className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                            >
+                              <Icon name="trash" size={12} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1">
+                        {IMAGE_LAYER_OPTIONS.map(opt => {
+                          const active = placement === opt.value
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => switchPlacement(opt.value)}
+                              className={`h-6 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                                  : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-[var(--ink-muted)]">宽度</span>
+                          <span className="font-studio-mono text-[var(--ink-secondary)]">{width}px</span>
+                        </div>
+                        <Slider
+                          label="图片宽度"
+                          min={40}
+                          max={720}
+                          step={4}
+                          value={width}
+                          onChange={v => onUpdateImageConfig(item.key, { width: v })}
+                        />
+                      </div>
+
+                      {placement === 'inline' ? (
+                        <div className="grid grid-cols-3 gap-1">
+                          {(['left', 'center', 'right'] as const).map(al => (
+                            <button
+                              key={al}
+                              type="button"
+                              aria-pressed={align === al}
+                              onClick={() => onUpdateImageConfig(item.key, { align: al })}
+                              className={`h-6 rounded-[4px] inline-flex items-center justify-center gap-1 text-[10.5px] cursor-pointer ${
+                                align === al
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                              }`}
+                            >
+                              <Icon
+                                name={al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'}
+                                size={11}
+                              />
+                              <span>{al === 'left' ? '左' : al === 'center' ? '中' : '右'}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <label className="flex items-center gap-1 h-6 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                              <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">X</span>
+                              <input
+                                type="number"
+                                aria-label="图片横坐标 X"
+                                min={0}
+                                max={780}
+                                step={4}
+                                value={left}
+                                onChange={e =>
+                                  onUpdateImageConfig(item.key, {
+                                    left: clamp(Math.round(Number(e.target.value) || 0), 0, 780),
+                                  })
+                                }
+                                className="w-full min-w-0 bg-transparent font-studio-mono text-[10.5px] text-[var(--ink-primary)] focus:outline-none"
+                              />
+                            </label>
+                            <label className="flex items-center gap-1 h-6 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                              <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">Y</span>
+                              <input
+                                type="number"
+                                aria-label="图片纵坐标 Y"
+                                min={0}
+                                max={3300}
+                                step={4}
+                                value={top}
+                                onChange={e =>
+                                  onUpdateImageConfig(item.key, {
+                                    top: clamp(Math.round(Number(e.target.value) || 0), 0, 3300),
+                                  })
+                                }
+                                className="w-full min-w-0 bg-transparent font-studio-mono text-[10.5px] text-[var(--ink-primary)] focus:outline-none"
+                              />
+                            </label>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="text-[var(--ink-muted)]">不透明度</span>
+                              <span className="font-studio-mono text-[var(--ink-secondary)]">
+                                {Math.round(opacity * 100)}%
+                              </span>
+                            </div>
+                            <Slider
+                              label="图片不透明度"
+                              min={5}
+                              max={100}
+                              step={1}
+                              value={Math.round(opacity * 100)}
+                              onChange={pct => onUpdateImageConfig(item.key, { opacity: Number((pct / 100).toFixed(2)) })}
+                            />
+                          </div>
+
+                          {placement === 'watermark' && onToggleWatermarkEdit && (
+                            <Button
+                              variant={isEditingWm ? 'primary' : 'secondary'}
+                              size="sm"
+                              icon={isEditingWm ? 'check' : 'move'}
+                              className="w-full"
+                              onClick={() => onToggleWatermarkEdit(item.key)}
+                            >
+                              {isEditingWm ? '完成画布定位' : '画布拖动定位'}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 5. 目标页数与智能控页 + 健康度 */}
