@@ -134,6 +134,7 @@ export const AiRequestSchema = z.object({
   action: AiActionEnum,
   text: z.string().max(20_000).default(''),
   jd: z.string().max(3_000).optional(),
+  model: z.string().trim().max(64).optional(),
 })
 
 // ---- Workspace (Favorites, Progress, Community) ----

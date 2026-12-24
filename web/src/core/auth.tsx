@@ -1,27 +1,12 @@
 // Z Account React 认证上下文：启动静默检测 Cookie SSO（不阻塞首屏、不强跳）
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { MeProfile } from '../../../shared/types'
 import type { RedeemCodeResponse } from '../../../shared/zalize-auth'
 import { api } from './api/client'
 import { shouldDowngradeToGuest, type AuthStatus } from './authState'
 import { zalizeAuth } from './zalize'
 
-export interface MeInfo {
-  userId: string
-  email: string
-  name: string
-  tier: 'free' | 'pro' | 'max'
-  isPro: boolean
-  plan: string | null
-  expiresAt: string | null
-  isLifetime: boolean
-  resumeCount: number
-  cvQuota: number
-  aiCredits: number
-  checkedToday: boolean
-  streak: number
-  canReadAdmin: boolean
-  canWriteAdmin: boolean
-}
+export type MeInfo = MeProfile
 
 export interface AuthContextValue {
   status: 'loading' | 'guest' | 'authenticated'

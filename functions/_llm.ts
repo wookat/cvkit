@@ -19,12 +19,64 @@ export interface LlmMessage {
   content: string
 }
 
+export interface PublicAiModelOption {
+  id: string
+  label: string
+}
+
+export interface PublicAiInfo {
+  configured: boolean
+  provider: string
+  defaultModel: string
+  models: PublicAiModelOption[]
+}
+
+const DEEPSEEK_MODELS: readonly PublicAiModelOption[] = [
+  { id: 'deepseek-flash', label: 'DeepSeek 极速版' },
+  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+]
+
 export function resolveLlmConfig(env: LlmEnv): LlmConfig | null {
   const apiKey = (env.LLM_API_KEY || env.GP_LLM_API_KEY || '').trim()
   if (!apiKey) return null
   const baseUrl = (env.LLM_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/+$/, '')
   const model = (env.LLM_MODEL || 'gpt-4o-mini').trim()
   return { baseUrl, model, apiKey }
+}
+
+export function getPublicLlmInfo(env: LlmEnv): PublicAiInfo {
+  const cfg = resolveLlmConfig(env)
+  if (!cfg) {
+    return { configured: false, provider: '', defaultModel: '', models: [] }
+  }
+  const isDeepSeek = /deepseek\.com/i.test(cfg.baseUrl) || /^deepseek-/i.test(cfg.model)
+  if (isDeepSeek) {
+    const known = DEEPSEEK_MODELS.some(m => m.id === cfg.model)
+    const models: PublicAiModelOption[] = known
+      ? [...DEEPSEEK_MODELS]
+      : [{ id: cfg.model, label: cfg.model }, ...DEEPSEEK_MODELS]
+    return {
+      configured: true,
+      provider: 'DeepSeek',
+      defaultModel: cfg.model,
+      models,
+    }
+  }
+  return {
+    configured: true,
+    provider: 'AI',
+    defaultModel: cfg.model,
+    models: [{ id: cfg.model, label: cfg.model }],
+  }
+}
+
+export function resolveRequestedModel(env: LlmEnv, requested?: string): string | null {
+  const cfg = resolveLlmConfig(env)
+  if (!cfg) return null
+  const clean = (requested || '').trim()
+  if (!clean) return cfg.model
+  const info = getPublicLlmInfo(env)
+  return info.models.some(m => m.id === clean) ? clean : cfg.model
 }
 
 function logAiFail(env: LlmEnv, detail: string, userId?: string, waitUntil?: (p: Promise<unknown>) => void) {
@@ -42,6 +94,7 @@ export async function callLlm(
   env: LlmEnv,
   opts: {
     messages: LlmMessage[]
+    model?: string
     temperature?: number
     timeoutMs?: number
     tag?: string
@@ -49,7 +102,7 @@ export async function callLlm(
     waitUntil?: (p: Promise<unknown>) => void
     fetchFn?: typeof fetch
   },
-): Promise<{ ok: true; text: string } | { ok: false; status: number; code: string; error: string }> {
+): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number; code: string; error: string }> {
   const cfg = resolveLlmConfig(env)
   if (!cfg) {
     return {
@@ -59,6 +112,7 @@ export async function callLlm(
       error: 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY',
     }
   }
+  const activeModel = resolveRequestedModel(env, opts.model) ?? cfg.model
   const fetchFn = opts.fetchFn ?? fetch
   try {
     const r = await fetchFn(`${cfg.baseUrl}/chat/completions`, {
@@ -69,7 +123,7 @@ export async function callLlm(
       },
       signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
       body: JSON.stringify({
-        model: cfg.model,
+        model: activeModel,
         temperature: opts.temperature ?? 0.3,
         messages: opts.messages,
       }),
@@ -80,7 +134,7 @@ export async function callLlm(
     }
     const data = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> }
     const text = data?.choices?.[0]?.message?.content || ''
-    return { ok: true, text }
+    return { ok: true, text, model: activeModel }
   } catch (e: unknown) {
     const err = e instanceof Error ? e : null
     const msg = err?.message || String(e)

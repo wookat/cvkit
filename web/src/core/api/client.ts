@@ -206,8 +206,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ masterId, jd, targetPages: targetPages ?? null }),
     }),
-  ai: (action: string, text: string, jd?: string) =>
-    req<{ text: string }>('/ai', { method: 'POST', body: JSON.stringify({ action, text, jd }) }),
+  ai: (action: string, text: string, jd?: string, model?: string) =>
+    req<{ text: string; model?: string }>('/ai', {
+      method: 'POST',
+      body: JSON.stringify({ action, text, jd, ...(model ? { model } : {}) }),
+    }),
 
   // 简历 CRUD
   resumes: () => req<ResumeSummary[]>('/resumes'),

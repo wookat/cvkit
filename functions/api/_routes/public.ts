@@ -9,6 +9,7 @@ import { MasterImportSchema, MeasureBodySchema } from '../../../shared/schemas'
 import type { GalleryResumeSummary, MianjingEntry, PostComment, PostSummary } from '../../../shared/types'
 import { resolvePrincipal } from '../../_auth'
 import { TPL_SET } from '../../_catalog'
+import { getPublicLlmInfo } from '../../_llm'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../../_paper'
 import * as s from '../../schema'
 import exportRoute, { measureResume, renderResume } from '../_export'
@@ -52,7 +53,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       await c.env.DB.prepare('SELECT 1').first()
       ok = true
     } catch {}
-    return c.json({ ok, service: 'cvkit', ts: Date.now() }, ok ? 200 : 503)
+    return c.json({ ok, service: 'cvkit', ai: getPublicLlmInfo(c.env), ts: Date.now() }, ok ? 200 : 503)
   })
 
   // GET /thumb/:tpl — Edge Cache + 静态 /covers/*.webp 优先，兜底 KV + 渲染

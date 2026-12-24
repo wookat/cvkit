@@ -25,10 +25,16 @@ export default function AiPanel({
   const { isAuthed, me, login, refreshMe } = useAuth()
   const [jd, setJd] = useState('')
   const [cmd, setCmd] = useState('')
+  const [selectedModel, setSelectedModel] = useState('')
   const [busy, setBusy] = useState('')
   const [out, setOut] = useState('')
   const [err, setErr] = useState('')
   const [lastAction, setLastAction] = useState('')
+  const [lastModel, setLastModel] = useState('')
+
+  const aiInfo = me?.ai
+  const models = aiInfo?.models ?? []
+  const activeModel = selectedModel || aiInfo?.defaultModel || models[0]?.id || ''
 
   const run = async (action: string) => {
     setBusy(action)
@@ -43,9 +49,10 @@ export default function AiPanel({
               ? out.slice(0, 2000)
               : jd
             : jd
-      const res = await api.ai(action, md, arg)
+      const res = await api.ai(action, md, arg, activeModel || undefined)
       setOut(res.text)
       setLastAction(action)
+      setLastModel(res.model || activeModel)
       void refreshMe()
     } catch (e: unknown) {
       if (e instanceof ApiError && e.code === 'llm_not_configured') {
@@ -62,11 +69,37 @@ export default function AiPanel({
   return (
     <section aria-label="AI 助手" className="space-y-3">
       {isAuthed && me && (
-        <div className="flex items-center justify-between px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-xs">
-          <span className="text-[var(--ink-secondary)]">当前 AI 额度</span>
-          <Badge tone={me.isPro ? 'accent' : 'neutral'}>
-            {me.isPro ? 'Pro 无限次' : `剩余 ${me.aiCredits} 次`}
-          </Badge>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-xs">
+            <span className="text-[var(--ink-secondary)]">
+              {aiInfo?.configured ? `${aiInfo.provider} 引擎` : '当前 AI 额度'}
+            </span>
+            <Badge tone={me.isPro ? 'accent' : 'neutral'}>
+              {me.isPro ? 'Pro 无限次' : `剩余 ${me.aiCredits} 次`}
+            </Badge>
+          </div>
+          {models.length > 1 && (
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] border border-[var(--border-default)]">
+              {models.map(m => {
+                const active = activeModel === m.id
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedModel(m.id)}
+                    className={`h-7 px-2 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors truncate ${
+                      active
+                        ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border border-[var(--brand-ring)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -127,6 +160,11 @@ export default function AiPanel({
 
           {out && (
             <div className="space-y-2.5">
+              {lastModel && (
+                <div className="text-[10.5px] text-[var(--ink-muted)] font-studio-mono">
+                  模型：{models.find(m => m.id === lastModel)?.label ?? lastModel}
+                </div>
+              )}
               <pre className="whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed max-h-64 overflow-auto font-studio-mono text-[var(--ink-primary)]">
                 {out}
               </pre>

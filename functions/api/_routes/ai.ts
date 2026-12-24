@@ -336,7 +336,7 @@ JD：${jd.slice(0, 2000)}
   })
 
   app.post('/ai', async c => {
-    const { action, text, jd } = AiRequestSchema.parse(await c.req.json())
+    const { action, text, jd, model } = AiRequestSchema.parse(await c.req.json())
     const safeText = text.slice(0, 20_000)
     const safeJd = (jd ?? '').slice(0, 3_000)
     const prompts: Record<typeof action, string> = {
@@ -374,6 +374,7 @@ ${safeText}`,
     if (!g.ok) return g.res
     const llm = await callLlm(c.env, {
       messages: [{ role: 'user', content: prompt }],
+      model,
       temperature: 0.3,
       tag: `ai:${action}`,
       userId: c.get('userId'),
@@ -413,6 +414,6 @@ ${safeText}`,
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return problem(c, 502, 'llm_upstream_error', 'AI 未返回可用润色结果，本次额度已自动退还，请重试')
     }
-    return c.json({ text: outText })
+    return c.json({ text: outText, model: llm.model })
   })
 }

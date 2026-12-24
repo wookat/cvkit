@@ -9,6 +9,7 @@ import {
   generateMcpToken,
   resolveEffectiveEntitlements,
 } from '../../_auth'
+import { getPublicLlmInfo } from '../../_llm'
 import { QUOTA_BY_TIER, isPaidTier } from '../../_quota'
 import { calcStreak, forbidden, notFound, now, uid, type ApiEnv } from '../_ctx'
 import { problem } from '../_errors'
@@ -39,6 +40,7 @@ export function registerAccountRoutes(app: Hono<ApiEnv>) {
       streak: ck.streak,
       canReadAdmin: canReadAdmin(p),
       canWriteAdmin: canWriteAdmin(p),
+      ai: getPublicLlmInfo(c.env),
     })
   })
 

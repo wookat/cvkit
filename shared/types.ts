@@ -200,6 +200,18 @@ export interface McpTokenMeta {
   createdAt: number
 }
 
+export interface AiModelOption {
+  id: string
+  label: string
+}
+
+export interface PublicAiInfo {
+  configured: boolean
+  provider: string
+  defaultModel: string
+  models: AiModelOption[]
+}
+
 export interface MeProfile {
   userId: string
   email: string
@@ -216,6 +228,7 @@ export interface MeProfile {
   streak: number
   canReadAdmin: boolean
   canWriteAdmin: boolean
+  ai?: PublicAiInfo
 }
 
 export interface AdminStats {
