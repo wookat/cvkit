@@ -19,7 +19,7 @@ import {
   Skeleton,
   Tabs,
 } from '../../design-system'
-import { coverHref, templateMeta } from './composer'
+import { coverImgSrc, templateMeta } from './composer'
 
 async function copyTextSafe(text: string): Promise<boolean> {
   try {
@@ -538,10 +538,10 @@ export default function ResumeList({
                   >
                     <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
                       <img
-                        src={coverHref(r.templateId, tpl?.slug)}
+                        src={coverImgSrc(r.templateId, tpl?.slug)}
                         alt={tplDisplay}
                         loading="lazy"
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-full object-contain object-top"
                       />
                     </div>
                   </button>

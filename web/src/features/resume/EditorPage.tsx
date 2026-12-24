@@ -17,7 +17,7 @@ import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Drawer, DropdownMenu, Icon, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
-import { CATALOG_MAP, composeMd, coverHref, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
+import { CATALOG_MAP, composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
 import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
@@ -1480,10 +1480,10 @@ export default function EditorPage({
                   <div className="p-2.5 pb-1.5">
                     <div className="aspect-[210/297] bg-white border border-[var(--border-default)] overflow-hidden">
                       <img
-                        src={coverHref(id, t.slug)}
+                        src={coverImgSrc(id, t.slug)}
                         alt={t.name}
                         loading="lazy"
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-full object-contain object-top"
                       />
                     </div>
                   </div>

@@ -30,6 +30,12 @@ export const SORTED_CATALOG_ENTRIES: ReadonlyArray<readonly [string, CatalogEntr
 
 export { coverHref, SECTION_TITLE, skinHref, type SelItem }
 
+export const COVER_ASSET_VERSION = '2'
+
+export function coverImgSrc(templateId: string, slug?: string): string {
+  return `${coverHref(templateId, slug)}?v=${COVER_ASSET_VERSION}`
+}
+
 export function composeMd(opts: {
   title: string
   headLine?: string

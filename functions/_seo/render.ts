@@ -105,7 +105,7 @@ h1{font-size:26px;line-height:1.3;margin:8px 0 10px;letter-spacing:-.02em}h2{fon
 .card ul{padding-left:20px;margin:6px 0}.card li{margin:4px 0}.card p{margin:8px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px}
 .tpl{background:#fff;border:1px solid #E5E6EB;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}.tpl:hover{border-color:${BRAND.primaryHex}}
-.tpl .thumb{display:block;background:#EDF4FB;padding:12px 12px 0;aspect-ratio:3/4;overflow:hidden}.tpl img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;border:1px solid #E5E6EB;border-bottom:0;background:#fff}
+.tpl .thumb{display:block;background:#EDF4FB;padding:12px 12px 0;aspect-ratio:3/4;overflow:hidden}.tpl img{width:100%;height:100%;object-fit:contain;object-position:top;display:block;border:1px solid #E5E6EB;border-bottom:0;background:#fff}
 .tpl-b{padding:12px 14px 14px}.tpl h3 a{color:${BRAND.inkHex};text-decoration:none}.badge{display:inline-block;margin-left:6px;font-size:11px;background:${BRAND.accentSoftHex};color:${BRAND.primaryHoverHex};border-radius:4px;padding:1px 6px;vertical-align:middle;font-weight:500}
 .tags span{display:inline-block;font-size:11.5px;background:#F4F4F6;color:#52525B;border-radius:4px;padding:1px 7px;margin:4px 5px 0 0}.row{margin-top:12px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .faq{border-top:1px solid #E5E6EB;padding:10px 0}.faq summary{font-weight:600;cursor:pointer}.faq p{margin:6px 0 0;color:#52525B}

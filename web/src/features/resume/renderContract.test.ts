@@ -152,4 +152,41 @@ describe('all 160 templates use the cvkit rendering contract', () => {
     expect(pStandard.style.getPropertyValue('--paper-width')).toBe('794px')
     expect(pStandard.querySelector('img[data-cv-avatar="1"]')).not.toBeNull()
   })
+
+  it('keeps uniform 4-side canvas border, uncropped cover thumbnails, and generous page margins on all 46 flagship skins', () => {
+    // 1. PreviewPane must wrap the zoomed .re-render inside an outer w-fit border-[1.5px] frame so right/bottom borders are never covered by inner paper
+    const previewSrc = readFileSync(resolve(process.cwd(), 'web/src/features/resume/PreviewPane.tsx'), 'utf8')
+    expect(previewSrc).toContain('mx-auto relative w-fit border-[1.5px]')
+    expect(previewSrc).not.toContain('re-render relative border-[1.5px]')
+
+    // 2. All resume cover thumbnail grids must use object-contain (never object-cover) so US Letter covers never crop horizontal margins
+    for (const rel of [
+      'web/src/features/templates/TemplateGallery.tsx',
+      'web/src/features/landing/Landing.tsx',
+      'web/src/features/resume/EditorPage.tsx',
+      'web/src/features/resume/ResumeList.tsx',
+    ]) {
+      const src = readFileSync(resolve(process.cwd(), rel), 'utf8')
+      expect(src, `${rel} must use object-contain for cover thumbnails`).not.toContain('object-cover object-top')
+      expect(src, `${rel} should render cover thumbnails with object-contain object-top`).toContain('object-contain object-top')
+    }
+
+    // 3. All 46 flagship CSS skins must preserve generous horizontal (>= 46px) and vertical (>= 40px) page margins
+    for (const id of Object.keys(catalog)) {
+      if (!id.startsWith('fg_')) continue
+      const css = readFileSync(resolve(publicDir, `css/style_${id}.css`), 'utf8')
+      const block = css.match(/\.markdown-transform-html\s*\{([^}]+)\}/)?.[1] ?? ''
+      const padMatch = block.match(/padding:\s*([^;]+);/)
+      expect(padMatch, `missing padding on ${id}`).toBeTruthy()
+      const nums = (padMatch?.[1] ?? '').match(/\d+/g)?.map(Number) ?? []
+      if (css.includes('Executive Top Banner')) {
+        expect(nums[2] ?? 0, `tight bottom padding on ${id}`).toBeGreaterThanOrEqual(40)
+        const sidePad = css.match(/padding-left:\s*(\d+)px/)?.[1]
+        expect(Number(sidePad), `tight side padding on ${id}`).toBeGreaterThanOrEqual(46)
+      } else {
+        expect(nums[0] ?? 0, `tight top padding on ${id}`).toBeGreaterThanOrEqual(40)
+        expect(nums[1] ?? nums[0] ?? 0, `tight horizontal padding on ${id}`).toBeGreaterThanOrEqual(46)
+      }
+    }
+  })
 })

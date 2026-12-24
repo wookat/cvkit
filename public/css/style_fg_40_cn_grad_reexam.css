@@ -2,7 +2,7 @@
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 36px 46px;
+  padding: 44px 50px;
   color: #18181B;
   font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
   font-size: 13.5px;

@@ -36,7 +36,7 @@ ${SSR_NAV_CSS}
 .wrap{max-width:920px;margin:0 auto;padding:24px 16px 48px}
 .card{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:24px;display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
 .frame{width:320px;max-width:100%;aspect-ratio:210/297;overflow:hidden;border:1px solid #E5E7EB;border-radius:6px;background:#EFF4FB;padding:12px}
-.frame img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;border:1px solid #E5E7EB;background:#fff}
+.frame img{width:100%;height:100%;object-fit:contain;object-position:top;display:block;border:1px solid #E5E7EB;background:#fff}
 h1{font-size:22px;margin:0 0 12px;letter-spacing:-.02em}
 .tag{display:inline-block;background:${BRAND.accentSoftHex};border-radius:4px;padding:2px 8px;font-size:12px;margin:0 6px 6px 0;color:${BRAND.primaryHoverHex};font-weight:500}
 .cta{display:inline-flex;align-items:center;background:${BRAND.primaryHex};color:#fff;padding:9px 18px;border-radius:6px;text-decoration:none;margin-top:16px;font-size:13.5px;font-weight:600}.cta:hover{background:${BRAND.primaryHoverHex}}

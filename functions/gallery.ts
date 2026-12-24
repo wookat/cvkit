@@ -38,7 +38,7 @@ h1{font-size:22px;margin:0;letter-spacing:-.02em}.desc{color:#52525B;font-size:1
 .card{text-decoration:none;color:#18181B;display:block}
 .stage{border:1.5px solid transparent;border-radius:10px;padding:14px 14px 10px;transition:border-color .15s}
 .card:hover .stage{border-color:${BRAND.primaryHex}}
-.stage img{width:100%;aspect-ratio:210/297;object-fit:cover;object-position:top;background:#fff;border:1px solid #E5E7EB;display:block}
+.stage img{width:100%;aspect-ratio:210/297;object-fit:contain;object-position:top;background:#fff;border:1px solid #E5E7EB;display:block}
 .meta{margin-top:8px}.meta b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:#6B7280}
 .tpl-tag{background:#F3F4F6;color:#4B5563;border-radius:4px;padding:1px 6px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

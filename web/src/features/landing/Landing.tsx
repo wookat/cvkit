@@ -5,7 +5,7 @@ import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
 import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
-import { CATALOG_MAP, coverHref, SORTED_CATALOG_ENTRIES } from '../resume/composer'
+import { CATALOG_MAP, coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
 import { cleanCardTags } from '../templates/taxonomy'
 
 const CROSS_INDUSTRY_FEATURED = [
@@ -548,11 +548,11 @@ export default function Landing({
                   >
                     <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
                       <img
-                        src={coverHref(id, tpl.slug)}
+                        src={coverImgSrc(id, tpl.slug)}
                         alt={tpl.name}
                         loading="lazy"
                         decoding="async"
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-full object-contain object-top"
                       />
                     </div>
                   </div>

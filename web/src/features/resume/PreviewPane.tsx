@@ -306,7 +306,7 @@ const PreviewPane = forwardRef<
     const calc = () => {
       const avail = el.clientWidth - 40
       if (avail <= 0) return
-      const next = Math.min(1, Math.max(0.32, Number((avail / paperDimRef.current.widthPx).toFixed(3))))
+      const next = Math.min(1, Math.max(0.32, Number((avail / (paperDimRef.current.widthPx + 3)).toFixed(3))))
       setFitZoom(next)
     }
     calc()
@@ -1216,7 +1216,7 @@ const PreviewPane = forwardRef<
         {/* Figma 风格 A4 画板头（画板名 + 所改即所得提示 + 真实 210×297mm 与实时缩放比） */}
         <div
           className="mx-auto mb-1.5 flex items-center justify-between gap-3 px-0.5"
-          style={{ width: scaledWidth, maxWidth: '100%' }}
+          style={{ width: scaledWidth + 3, maxWidth: '100%' }}
         >
           <div
             className={`flex items-center gap-1.5 text-[11px] font-medium truncate ${
@@ -1247,12 +1247,14 @@ const PreviewPane = forwardRef<
           </span>
         </div>
 
-        {/* 零阴影锐利 1.5px 边框画板 + 1:1 屏幕像素等比直操叠层 */}
-        <div className="mx-auto relative" style={{ width: scaledWidth }}>
+        {/* 零阴影锐利 1.5px 四边统一边框画板 + 1:1 屏幕像素等比直操叠层（外框 1:1 绘边，绝不被内层纸张溢出遮盖右/下边） */}
+        <div
+          className={`mx-auto relative w-fit border-[1.5px] bg-white ${
+            overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
+          }`}
+        >
           <div
-            className={`re-render relative border-[1.5px] bg-white ${
-              overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
-            }`}
+            className="re-render relative bg-white overflow-hidden"
             style={{ width: paperDim.widthPx, minHeight: paperDim.heightPx, zoom: effectiveZoom }}
           >
             <div
@@ -1331,7 +1333,7 @@ const PreviewPane = forwardRef<
                 className="absolute z-30 pointer-events-auto"
                 style={{
                   left: clamp(
-                    Math.round(activeTextEdit.left * effectiveZoom + 1.5 * effectiveZoom),
+                    Math.round(activeTextEdit.left * effectiveZoom),
                     4,
                     Math.max(4, scaledWidth - bubbleEstW - 4),
                   ),
@@ -1718,9 +1720,8 @@ const PreviewPane = forwardRef<
                 const rawWidth = isDraggingThis && drag ? drag.width : box.width
                 const rawHeight = isDraggingThis && drag ? drag.height : box.height
 
-                const borderOffset = 1.5 * effectiveZoom
-                const left = Math.round(rawLeft * effectiveZoom + borderOffset)
-                const top = Math.round(rawTop * effectiveZoom + borderOffset)
+                const left = Math.round(rawLeft * effectiveZoom)
+                const top = Math.round(rawTop * effectiveZoom)
                 const width = Math.max(18, Math.round(rawWidth * effectiveZoom))
                 const height = Math.max(18, Math.round(rawHeight * effectiveZoom))
                 const toolbarBesideRight = top < 44 && left + width + 185 < scaledWidth

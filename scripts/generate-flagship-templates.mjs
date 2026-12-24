@@ -20,7 +20,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 34px 44px;
+  padding: 44px 50px;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13.5px;
@@ -67,7 +67,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 30px 40px;
+  padding: 42px 48px;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13px;
@@ -115,7 +115,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 32px 42px;
+  padding: 42px 48px;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13.5px;
@@ -153,7 +153,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 0 0 32px 0;
+  padding: 0 0 42px 0;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13.5px;
@@ -162,8 +162,8 @@ const ARCHETYPES = {
 .markdown-transform-html .head-layout {
   background: var(--markdown-primary-bg-color, ${accent});
   color: #ffffff;
-  padding: 26px 42px 22px;
-  margin-bottom: 12px;
+  padding: 32px 48px 26px;
+  margin-bottom: 14px;
 }
 .markdown-transform-html .head-layout h1 {
   font-family: ${headingFont};
@@ -175,7 +175,7 @@ const ARCHETYPES = {
 }
 .markdown-transform-html .head-layout p,
 .markdown-transform-html .head-layout a { color: rgba(255, 255, 255, 0.9); font-size: 12.5px; text-decoration: none; }
-.markdown-transform-html > :not(.head-layout) { padding-left: 42px; padding-right: 42px; }
+.markdown-transform-html > :not(.head-layout) { padding-left: 48px; padding-right: 48px; }
 .markdown-transform-html h2 {
   font-family: ${headingFont};
   font-size: 14px;
@@ -196,7 +196,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 34px 44px;
+  padding: 42px 50px;
   border-top: 6px solid var(--markdown-primary-bg-color, ${accent});
   color: ${ink};
   font-family: ${bodyFont};
@@ -237,7 +237,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 28px 40px;
+  padding: 40px 48px;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13.5px;
@@ -277,7 +277,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 36px 46px;
+  padding: 44px 50px;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13.5px;
@@ -322,7 +322,7 @@ const ARCHETYPES = {
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 30px 42px;
+  padding: 42px 48px;
   color: ${ink};
   font-family: ${bodyFont};
   font-size: 13px;
@@ -471,6 +471,47 @@ Sep 2018 – Sep 2019
 ## Core Competencies
 - **Strategy:** Product-Led Growth, Pricing & Packaging, Enterprise Readiness, International GTM
 - **Analytics:** \`Amplitude\`, \`SQL\`, \`dbt\`, \`Experimentation\`, \`Figma\`, \`AI Evals\`
+`
+
+const EN_CONSULTING_MD = `::: headStart
+# Marcus Vance
+**Strategy & Operations Leader · Corporate Transformation**
+icon:email marcus.vance@example.com · icon:phone +1 (312) 555-0194 · icon:location Chicago, IL · icon:linkedin [linkedin.com/in/marcusvance](https://linkedin.com/in/marcusvance)
+::: headEnd
+
+## Consulting Experience
+::: start 68 left
+**Bain & Company** — Case Team Leader, Private Equity & Industrials
+::: 32 right
+Aug 2022 – Present
+::: end
+- Led 6 commercial due diligences and post-merger integrations for **\$1.2B–\$4.5B** software and industrial buyouts across North America.
+- Directed pricing and SKU rationalization for a global logistics portfolio company, expanding annual EBITDA by **\$42M (+310 bps)**.
+- Managed teams of 4–6 consultants and presented weekly steering-committee recommendations to PE deal partners and C-suite executives.
+
+::: start 68 left
+**Boston Consulting Group (BCG)** — Senior Associate Consultant
+::: 32 right
+Jul 2019 – Jul 2022
+::: end
+- Designed omnichannel supply-chain footprint across 18 distribution centers for a Fortune 200 retailer, cutting fulfillment cost by **14%**.
+- Built dynamic market-sizing and cohort retention models in Excel/SQL guiding a **\$180M** market-entry launch in EMEA.
+
+## Education
+::: start 68 left
+**University of Chicago Booth School of Business** — MBA (High Honors)
+::: 32 right
+Sep 2020 – Jun 2022
+::: end
+::: start 68 left
+**Northwestern University** — B.A. in Economics & Mathematical Methods (GPA 3.91/4.0)
+::: 32 right
+Sep 2015 – Jun 2019
+::: end
+
+## Core Capabilities
+- **Strategy:** Commercial Due Diligence, Post-Merger Integration, Pricing Strategy, Operating Model Redesign
+- **Analytics:** \`Excel Financial Modeling\`, \`SQL\`, \`Tableau\`, \`Alteryx\`, \`Python\`
 `
 
 const EN_ACADEMIC_MD = `::: headStart
@@ -1168,7 +1209,7 @@ const FLAGSHIP_SPECS = [
   { id: 'fg_01_ivy_classic', name: 'Ivy League Classic (ATS)', arch: 'ivy-serif', accent: '#18181B', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", headingFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '极简', 'ATS', '社招', '金融'], md: EN_FINANCE_MD },
   { id: 'fg_02_silicon_mono', name: 'Silicon Mono (SWE · ATS)', arch: 'silicon-mono', accent: '#0072E5', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '极简', 'ATS', '前端', '后端', '程序员'], md: EN_SWE_MD },
   { id: 'fg_03_wallstreet_quant', name: 'Wall Street Finance & Quant', arch: 'ivy-serif', accent: '#1E3A5F', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", headingFont: "Georgia, 'Times New Roman', serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '金融', '量化交易', 'ATS', '社招'], md: EN_QUANT_MD },
-  { id: 'fg_04_mbb_consulting', name: 'MBB Strategy Consulting', arch: 'swiss-grid', accent: '#0F4C81', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '商务', '商业分析', 'ATS', '社招'], md: EN_PM_MD },
+  { id: 'fg_04_mbb_consulting', name: 'MBB Strategy Consulting', arch: 'swiss-grid', accent: '#0F4C81', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '商务', '商业分析', 'ATS', '社招'], md: EN_CONSULTING_MD },
   { id: 'fg_05_faang_product', name: 'Silicon Valley Product', arch: 'atelier-rail', accent: '#0072E5', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '产品经理', '增长', 'ATS', '社招'], md: EN_PM_MD },
   { id: 'fg_06_london_minimal', name: 'London & EU Minimal', arch: 'swiss-grid', accent: '#334155', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'a4', tags: ['英文', '外企', '极简', 'ATS', '社招', '通用'], md: EN_PM_MD },
   { id: 'fg_07_nordic_crisp', name: 'Nordic Crisp Sans', arch: 'atelier-rail', accent: '#0F766E', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'a4', tags: ['英文', '外企', '极简', '设计', 'ATS', '社招'], md: EN_SWE_MD },

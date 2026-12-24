@@ -2,7 +2,7 @@
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 30px 40px;
+  padding: 42px 48px;
   color: #18181B;
   font-family: 'Inter', -apple-system, 'Noto Sans SC', sans-serif;
   font-size: 13px;

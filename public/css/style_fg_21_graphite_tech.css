@@ -2,7 +2,7 @@
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 0 0 32px 0;
+  padding: 0 0 42px 0;
   color: #18181B;
   font-family: 'Inter', 'Noto Sans SC', sans-serif;
   font-size: 13.5px;
@@ -11,8 +11,8 @@
 .markdown-transform-html .head-layout {
   background: var(--markdown-primary-bg-color, #18181B);
   color: #ffffff;
-  padding: 26px 42px 22px;
-  margin-bottom: 12px;
+  padding: 32px 48px 26px;
+  margin-bottom: 14px;
 }
 .markdown-transform-html .head-layout h1 {
   font-family: 'Inter', 'Noto Sans SC', sans-serif;
@@ -24,7 +24,7 @@
 }
 .markdown-transform-html .head-layout p,
 .markdown-transform-html .head-layout a { color: rgba(255, 255, 255, 0.9); font-size: 12.5px; text-decoration: none; }
-.markdown-transform-html > :not(.head-layout) { padding-left: 42px; padding-right: 42px; }
+.markdown-transform-html > :not(.head-layout) { padding-left: 48px; padding-right: 48px; }
 .markdown-transform-html h2 {
   font-family: 'Inter', 'Noto Sans SC', sans-serif;
   font-size: 14px;

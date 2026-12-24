@@ -5,7 +5,7 @@ import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
 import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../design-system'
-import { CATALOG_MAP, coverHref, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
+import { CATALOG_MAP, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
 import {
@@ -187,7 +187,7 @@ export default function TemplateGallery({
     const el = bodyRef.current
     const fitPreview = () => {
       const avail = (el?.clientWidth ?? 820) - 48
-      const baseW = pv?.id && CATALOG_MAP[pv.id]?.defaultPaper === 'letter' ? 816 : 794
+      const baseW = (pv?.id && CATALOG_MAP[pv.id]?.defaultPaper === 'letter' ? 816 : 794) + 3
       setZoom(Math.min(1, Math.max(0.4, avail / baseW)))
     }
     fitPreview()
@@ -467,11 +467,11 @@ export default function TemplateGallery({
                   >
                     <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
                       <img
-                        src={coverHref(id, t.slug)}
+                        src={coverImgSrc(id, t.slug)}
                         alt={t.name}
                         loading={idx < 8 ? 'eager' : 'lazy'}
                         decoding="async"
-                        className="w-full h-full object-cover object-top"
+                        className="w-full h-full object-contain object-top"
                       />
                     </div>
                   </button>
