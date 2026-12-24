@@ -1,15 +1,18 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
 import { useRef } from 'react'
-import { Button, Icon, Select, Slider, SwatchPicker } from '../../design-system'
-import { A4_HEIGHT_PX, type AvatarMeasuredBox, type PageMetrics } from './PreviewPane'
+import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
+import { type AvatarMeasuredBox, type PageMetrics } from './PreviewPane'
 import {
   AVATAR_RADII,
   DEFAULT_FLOATING_AVATAR,
   normalizeAvatarShape,
   normalizeAvatarUrl,
+  PAPER_DIMENSIONS,
+  resolvePaperSize,
   type AvatarConfig,
   type AvatarShape,
   type PaperOptions,
+  type PaperSize,
   type TemplateSeed,
 } from './renderContract'
 
@@ -103,7 +106,8 @@ export default function InspectorPanel({
   const curFontSize = opts.fontSize ?? 14
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
 
-  const targetH = (targetPages ?? Math.max(1, pageMetrics?.pageCount ?? 1)) * A4_HEIGHT_PX
+  const curPaperSize = resolvePaperSize(opts, seed)
+  const targetH = (targetPages ?? Math.max(1, pageMetrics?.pageCount ?? 1)) * PAPER_DIMENSIONS[curPaperSize].heightPx
   const fillPct = pageMetrics
     ? Math.min(130, Math.round((pageMetrics.contentHeightPx / targetH) * 100))
     : null
@@ -214,10 +218,10 @@ export default function InspectorPanel({
         </div>
       )}
 
-      {/* 1. 版式模板快切 */}
-      <div className="p-3 border-b border-[var(--border-default)] space-y-2">
+      {/* 1. 版式模板快切 + 国际纸张规格 (A4 / US Letter) & ATS 合规开关 */}
+      <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold">版式模板</span>
+          <span className="text-[11px] font-semibold">版式与纸张规格</span>
           <button
             type="button"
             onClick={onOpenTemplateDrawer}
@@ -237,6 +241,39 @@ export default function InspectorPanel({
           </span>
           <Icon name="chevron-right" size={13} className="text-[var(--ink-muted)]" />
         </button>
+
+        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+          {(['a4', 'letter'] as const).map((sz: PaperSize) => {
+            const active = curPaperSize === sz
+            return (
+              <button
+                key={sz}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onOptsChange({ ...opts, paperSize: sz })}
+                className={`h-6 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {sz === 'a4' ? 'A4 (国际)' : 'US Letter'}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-[var(--ink-primary)]">欧美 ATS 无照片模式</div>
+            <div className="text-[10px] text-[var(--ink-muted)]">无损隐藏头像，适配英美加澳合规</div>
+          </div>
+          <Switch
+            checked={Boolean(opts.atsBlind)}
+            onCheckedChange={checked => onOptsChange({ ...opts, atsBlind: checked || undefined })}
+            label="欧美 ATS 无照片合规模式"
+          />
+        </div>
       </div>
 
       {/* 2. 字号步进 + 行距 + 字体 */}

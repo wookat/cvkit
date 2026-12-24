@@ -6,7 +6,7 @@ import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { skinHref, type CatalogEntry } from './composer'
 import type { PreviewHandle } from './PreviewPane'
-import { FONT_STYLESHEETS, type PaperOptions } from './renderContract'
+import { FONT_STYLESHEETS, PAPER_DIMENSIONS, resolvePaperSize, type PaperOptions, type PaperSize } from './renderContract'
 
 export function buildPrintHtml(params: {
   origin: string
@@ -14,7 +14,9 @@ export function buildPrintHtml(params: {
   skinPath: string
   bodyHtml: string
   showBrand: boolean
+  paperSize?: PaperSize
 }): string {
+  const dim = PAPER_DIMENSIONS[params.paperSize === 'letter' ? 'letter' : 'a4']
   const baseOrigin = params.origin.replace(/\/+$/, '')
   const safeOrigin = escapeAttr(baseOrigin)
   const safeTitle = escapeAttr(params.title || `${BRAND.name} 简历`)
@@ -27,7 +29,7 @@ export function buildPrintHtml(params: {
 <link rel="stylesheet" href="${safeOrigin}/common.css">
 <link rel="stylesheet" href="${safeOrigin}${safeSkin}">
 ${fontLinks}
-<style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
+<style>@page{size:${dim.cssPage} portrait;margin:0}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--paper-width:${dim.widthPx}px;--paper-height:${dim.heightPx}px;--A4_width:${dim.widthPx}px;--A4_height:${dim.heightPx}px;--icon_height:1.05em;--super-link:#005ec4;width:${dim.widthPx}px;min-height:${dim.heightPx}px;margin:0 auto;box-shadow:none}</style>
 </head><body>${params.bodyHtml}
 ${params.showBrand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">${escapeAttr(brandWatermarkText(baseOrigin))}</div>` : ''}
 </body></html>`
@@ -248,10 +250,11 @@ export function useResumeExport(params: {
     }
     const html = buildPrintHtml({
       origin: window.location.origin,
-      title: params.title.trim() || params.meta?.name || 'cvkit 简历',
+      title: params.title.trim() || params.meta?.name || `${BRAND.name} 简历`,
       skinPath: skinHref(params.meta?.slug ?? params.tplId),
       bodyHtml: body,
       showBrand,
+      paperSize: resolvePaperSize(params.opts, { defaultPaper: params.meta?.defaultPaper }),
     })
     w.document.open()
     w.document.write(html)

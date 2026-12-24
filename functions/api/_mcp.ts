@@ -771,17 +771,19 @@ export default function mcpRoute() {
 
     server.tool(
       'resume_style_set',
-      '调整简历主题配色、字号（11-18px）、行距（1.1-2.2）或字体（自动持久化到云端排版配置）',
+      '调整简历主题配色、字号（11-18px）、行距（1.1-2.2）、字体、纸张规格（a4/letter）或欧美 ATS 无照片合规模式（自动持久化到云端）',
       {
         resumeId: z.string(),
         color: z.string().optional().describe('十六进制主色，如 #0072E5'),
         fontSize: z.number().min(11).max(18).optional(),
         lineHeight: z.number().min(1.1).max(2.2).optional(),
         fontFamily: z.string().max(80).optional(),
+        paperSize: z.enum(['a4', 'letter']).optional(),
+        atsBlind: z.boolean().optional(),
         reset: z.boolean().optional().default(false),
         summary: z.string().max(180).optional(),
       },
-      async ({ resumeId, color, fontSize, lineHeight, fontFamily, reset, summary }) => {
+      async ({ resumeId, color, fontSize, lineHeight, fontFamily, paperSize, atsBlind, reset, summary }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
         const cur = await loadResumeExtras(c.env.DB, resumeId)
         const base: PaperOptions = reset ? { avatar: cur.opts.avatar } : { ...cur.opts }
@@ -789,6 +791,8 @@ export default function mcpRoute() {
         if (fontSize !== undefined) base.fontSize = fontSize
         if (lineHeight !== undefined) base.lineHeight = lineHeight
         if (fontFamily !== undefined) base.fontFamily = fontFamily
+        if (paperSize !== undefined) base.paperSize = paperSize
+        if (atsBlind !== undefined) base.atsBlind = atsBlind || undefined
         const safeOpts = sanitizePaperOptions(base)
         await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(safeOpts))
         await db

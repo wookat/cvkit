@@ -122,4 +122,18 @@ describe('all 150 templates use the cvkit rendering contract', () => {
       }),
     ).toEqual({})
   })
+
+  it('applies US Letter dimensions and hides avatars non-destructively in atsBlind mode', () => {
+    const seed = readSeed('fg_25_cn_campus_pro')
+    const pLetter = createResumePaper(seed.content || '', seed, { paperSize: 'letter', atsBlind: true }, '')
+    expect(pLetter.getAttribute('data-paper')).toBe('letter')
+    expect(pLetter.style.getPropertyValue('--paper-width')).toBe('816px')
+    expect(pLetter.style.getPropertyValue('--paper-height')).toBe('1056px')
+    expect(pLetter.querySelector('img[alt="个人头像"]')).toBeNull()
+
+    const pStandard = createResumePaper(seed.content || '', seed, { paperSize: 'a4', atsBlind: false }, '')
+    expect(pStandard.getAttribute('data-paper')).toBe('a4')
+    expect(pStandard.style.getPropertyValue('--paper-width')).toBe('794px')
+    expect(pStandard.querySelector('img[data-cv-avatar="1"]')).not.toBeNull()
+  })
 })

@@ -54,6 +54,12 @@ export function sanitizeClientPaperOpts(raw: unknown): PaperOptions {
   }
   const avatar = sanitizeAvatarConfig(o.avatar)
   if (avatar) out.avatar = avatar
+  if (o.paperSize === 'a4' || o.paperSize === 'letter') {
+    out.paperSize = o.paperSize
+  }
+  if (o.atsBlind === true) {
+    out.atsBlind = true
+  }
   return out
 }
 

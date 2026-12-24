@@ -46,4 +46,17 @@ describe('web/src/features/resume/paperOpts', () => {
       fontFamily: "'Noto Serif SC', serif",
     })
   })
+
+  it('persists paperSize (a4/letter) and atsBlind while rejecting invalid paper sizes', () => {
+    const raw = serializePaperOpts({
+      paperSize: 'letter',
+      atsBlind: true,
+    })
+    expect(JSON.parse(raw)).toEqual({ paperSize: 'letter', atsBlind: true })
+
+    expect(parseStoredPaperOpts(JSON.stringify({ paperSize: 'b5', atsBlind: 'yes' }))).toEqual({})
+    expect(parseStoredPaperOpts(JSON.stringify({ paperSize: 'a4', atsBlind: false }))).toEqual({
+      paperSize: 'a4',
+    })
+  })
 })

@@ -8,12 +8,15 @@ export interface Env {
   ASSETS?: Fetcher
 }
 
-const A4_WIDTH_PX = 794
-const A4_HEIGHT_PX = 1123
+const PAPER_SPEC = {
+  a4: { width: 794, height: 1123, format: 'A4' as const },
+  letter: { width: 816, height: 1056, format: 'Letter' as const },
+}
 
 interface RenderBody {
   html: string
   type?: 'pdf' | 'png'
+  paperSize?: 'a4' | 'letter'
   targetPages?: number | null
   width?: number
   fullPage?: boolean
@@ -42,7 +45,7 @@ function inferAllowedOrigin(body: RenderBody): string | null {
   }
 }
 
-async function measureDom(page: any, targetPages?: number | null) {
+async function measureDom(page: any, pageHeightPx: number, targetPages?: number | null) {
   const metrics = await page.evaluate(() => {
     const paper = (document.querySelector('.markdown-transform-html') || document.body) as HTMLElement
     const rect = paper.getBoundingClientRect()
@@ -57,16 +60,16 @@ async function measureDom(page: any, targetPages?: number | null) {
     return { contentHeightPx: scrollH, sectionHeights }
   })
 
-  const pageCount = Math.max(1, Math.ceil((metrics.contentHeightPx - 4) / A4_HEIGHT_PX))
+  const pageCount = Math.max(1, Math.ceil((metrics.contentHeightPx - 4) / pageHeightPx))
   const target = typeof targetPages === 'number' && targetPages >= 1 ? Math.round(targetPages) : null
-  const overflowPx = target ? metrics.contentHeightPx - target * A4_HEIGHT_PX : 0
+  const overflowPx = target ? metrics.contentHeightPx - target * pageHeightPx : 0
 
   return {
     pageCount,
     contentHeightPx: metrics.contentHeightPx,
     targetPages: target,
     overflowPx,
-    fits: target ? metrics.contentHeightPx <= target * A4_HEIGHT_PX + 4 : true,
+    fits: target ? metrics.contentHeightPx <= target * pageHeightPx + 4 : true,
     sectionHeights: metrics.sectionHeights,
   }
 }
@@ -94,7 +97,8 @@ export default {
       return jsonResp({ error: 'missing html' }, 400)
     }
 
-    const width = Math.min(1600, Math.max(320, Number(body.width) || A4_WIDTH_PX))
+    const paper = body.paperSize === 'letter' ? PAPER_SPEC.letter : PAPER_SPEC.a4
+    const width = Math.min(1600, Math.max(320, Number(body.width) || paper.width))
     const allowedOrigin = inferAllowedOrigin(body)
     const requestId = req.headers.get('x-request-id') || undefined
     const t0 = Date.now()
@@ -138,7 +142,7 @@ export default {
         }
       })
 
-      await page.setViewport({ width, height: A4_HEIGHT_PX, deviceScaleFactor: 2 })
+      await page.setViewport({ width, height: paper.height, deviceScaleFactor: 2 })
       // 使用确定性 load + 原生 document.fonts.ready（禁用页面 JS 时严禁在 page.evaluate 内依赖 setTimeout / requestAnimationFrame）
       await page.setContent(body.html, { waitUntil: 'load', timeout: 15000 })
       await Promise.race([
@@ -146,7 +150,7 @@ export default {
         new Promise<void>((res) => setTimeout(res, 8000)),
       ])
 
-      const metrics = await measureDom(page, body.targetPages)
+      const metrics = await measureDom(page, paper.height, body.targetPages)
 
       if (url.pathname === '/measure') {
         logJson('info', 'measure_ok', { requestId, durationMs: Date.now() - t0, pageCount: metrics.pageCount, overflowPx: metrics.overflowPx })
@@ -158,16 +162,16 @@ export default {
       let contentType: string
 
       if (type === 'png') {
-        const clipHeight = body.fullPage === false ? A4_HEIGHT_PX : Math.max(A4_HEIGHT_PX, metrics.contentHeightPx)
+        const clipHeight = body.fullPage === false ? paper.height : Math.max(paper.height, metrics.contentHeightPx)
         const shot = await page.screenshot({
           type: 'png',
-          clip: { x: 0, y: 0, width, height: Math.min(clipHeight, A4_HEIGHT_PX * 6) },
+          clip: { x: 0, y: 0, width, height: Math.min(clipHeight, paper.height * 6) },
         })
         outBytes = shot instanceof Uint8Array ? shot : new Uint8Array(shot as ArrayBuffer)
         contentType = 'image/png'
       } else {
         const pdf = await page.pdf({
-          format: 'A4',
+          format: paper.format,
           printBackground: true,
           margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
           preferCSSPageSize: true,

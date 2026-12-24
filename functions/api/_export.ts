@@ -2,7 +2,7 @@
 import { brandWatermarkText } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
 import { ExportBodySchema } from '../../shared/schemas'
-import type { PaperOptions } from '../../web/src/features/resume/renderContract'
+import { PAPER_DIMENSIONS, resolvePaperSize, type PaperOptions, type PaperSize } from '../../web/src/features/resume/renderContract'
 import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { isPaidTier } from '../_quota'
@@ -29,8 +29,10 @@ function buildRenderHtml(
   style: string,
   brand: boolean,
   type: 'pdf' | 'png' = 'pdf',
+  paperSize: PaperSize = 'a4',
 ): string {
   const safeSkin = /^\/css\/style_[A-Za-z0-9_-]+\.css$/.test(style) ? style : ''
+  const dim = PAPER_DIMENSIONS[paperSize]
   const watermarkStyle =
     type === 'png'
       ? "position:absolute;bottom:8px;right:18px;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none"
@@ -40,7 +42,7 @@ function buildRenderHtml(
 <link rel="stylesheet" href="/fonts/resume-fonts.css">
 <link rel="stylesheet" href="/common.css">
 ${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
-<style>@page{size:A4;margin:10mm 0 0 0}@page :first{margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
+<style>@page{size:${dim.cssPage};margin:10mm 0 0 0}@page :first{margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--paper-width:${dim.widthPx}px;--paper-height:${dim.heightPx}px;--A4_width:${dim.widthPx}px;--A4_height:${dim.heightPx}px;--icon_height:1.05em;--super-link:#005ec4;width:${dim.widthPx}px;min-height:${dim.heightPx}px;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
 </head><body>
 ${paperHtml}
 ${brand ? `<div style="${watermarkStyle}">${brandWatermarkText(origin)}</div>` : ''}
@@ -54,6 +56,7 @@ export async function renderWithMetrics(
   type: 'pdf' | 'png',
   brand = false,
   targetPages?: number | null,
+  paperSize: PaperSize = 'a4',
 ): Promise<RenderOutput | null> {
   const requestId = c.get('requestId') || c.req.header('x-request-id') || `req_${crypto.randomUUID()}`
   if (!c.env.RENDERER) {
@@ -62,14 +65,22 @@ export async function renderWithMetrics(
   }
   try {
     const origin = new URL(c.req.url).origin
-    const html = buildRenderHtml(origin, paperHtml, style, brand, type)
+    const html = buildRenderHtml(origin, paperHtml, style, brand, type, paperSize)
     const r = await c.env.RENDERER.fetch('https://cvkit-render/render', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'x-request-id': requestId,
       },
-      body: JSON.stringify({ html, type, targetPages: targetPages ?? null, fullPage: true, allowedOrigin: origin }),
+      body: JSON.stringify({
+        html,
+        type,
+        paperSize,
+        width: PAPER_DIMENSIONS[paperSize].widthPx,
+        targetPages: targetPages ?? null,
+        fullPage: true,
+        allowedOrigin: origin,
+      }),
     })
     if (!r.ok) {
       logJson('error', 'renderer_upstream_error', {
@@ -110,13 +121,15 @@ export async function renderResume(
   },
 ): Promise<RenderOutput | null> {
   const seed = await templateSeed(c.env, c.req.url, input.templateId)
+  const safeOpts = sanitizePaperOptions(input.opts)
+  const paperSize = resolvePaperSize(safeOpts, seed)
   const paperHtml = renderPaper(
     input.md || '',
     seed,
-    sanitizePaperOptions(input.opts),
+    safeOpts,
     sanitizePhotoDataUrl(input.photo),
   )
-  return renderWithMetrics(c, paperHtml, skinHref(input.templateId), input.type, input.brand, input.targetPages)
+  return renderWithMetrics(c, paperHtml, skinHref(input.templateId), input.type, input.brand, input.targetPages, paperSize)
 }
 
 export async function measureResume(
@@ -137,20 +150,28 @@ export async function measureResume(
   try {
     const origin = new URL(c.req.url).origin
     const seed = await templateSeed(c.env, c.req.url, input.templateId)
+    const safeOpts = sanitizePaperOptions(input.opts)
+    const paperSize = resolvePaperSize(safeOpts, seed)
     const paperHtml = renderPaper(
       input.md || '',
       seed,
-      sanitizePaperOptions(input.opts),
+      safeOpts,
       sanitizePhotoDataUrl(input.photo),
     )
-    const html = buildRenderHtml(origin, paperHtml, skinHref(input.templateId), false)
+    const html = buildRenderHtml(origin, paperHtml, skinHref(input.templateId), false, 'pdf', paperSize)
     const r = await c.env.RENDERER.fetch('https://cvkit-render/measure', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'x-request-id': requestId,
       },
-      body: JSON.stringify({ html, targetPages: input.targetPages ?? null, allowedOrigin: origin }),
+      body: JSON.stringify({
+        html,
+        paperSize,
+        width: PAPER_DIMENSIONS[paperSize].widthPx,
+        targetPages: input.targetPages ?? null,
+        allowedOrigin: origin,
+      }),
     })
     if (!r.ok) {
       logJson('error', 'measure_upstream_error', {

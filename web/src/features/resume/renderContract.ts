@@ -2,6 +2,38 @@ import { convertResumeDOM } from '../../../../shared/mth/render'
 import { isAvatarImageRef } from './imageMarkdown'
 
 export type AvatarShape = 'circle' | 'square' | 'round-square'
+export type PaperSize = 'a4' | 'letter'
+
+export const PAPER_DIMENSIONS: Readonly<
+  Record<
+    PaperSize,
+    {
+      widthPx: number
+      heightPx: number
+      cssPage: string
+      pdfFormat: 'A4' | 'Letter'
+      label: string
+      dimLabel: string
+    }
+  >
+> = {
+  a4: {
+    widthPx: 794,
+    heightPx: 1123,
+    cssPage: 'A4',
+    pdfFormat: 'A4',
+    label: 'A4',
+    dimLabel: '210 × 297 mm',
+  },
+  letter: {
+    widthPx: 816,
+    heightPx: 1056,
+    cssPage: 'Letter',
+    pdfFormat: 'Letter',
+    label: 'US Letter',
+    dimLabel: '8.5 × 11 in',
+  },
+}
 
 export interface AvatarConfig {
   hidden?: boolean
@@ -20,6 +52,8 @@ export type PaperOptions = {
   showPages?: boolean
   fontFamily?: string
   avatar?: AvatarConfig
+  paperSize?: PaperSize
+  atsBlind?: boolean
 }
 
 export type TemplateSeed = {
@@ -29,6 +63,7 @@ export type TemplateSeed = {
   primaryBgColor?: string
   font?: string
   lineHeight?: number
+  defaultPaper?: PaperSize
   avatar?: {
     top: number | string
     left: number | string
@@ -36,6 +71,12 @@ export type TemplateSeed = {
     url?: string
     width?: number | string
   } | null
+}
+
+export function resolvePaperSize(opts?: PaperOptions, seed?: TemplateSeed): PaperSize {
+  if (opts?.paperSize === 'letter' || opts?.paperSize === 'a4') return opts.paperSize
+  if (seed?.defaultPaper === 'letter') return 'letter'
+  return 'a4'
 }
 
 export const AVATAR_RADII: Readonly<Record<string, string>> = {
@@ -102,7 +143,7 @@ export function applyAvatarToPaper(
   const cleanPhoto = normalizeAvatarUrl(photo)
   const seedUrl = normalizeAvatarUrl(seed.avatar?.url)
 
-  if (cfg?.hidden) {
+  if (cfg?.hidden || opts.atsBlind) {
     if (inlineAvatar) {
       const parent = inlineAvatar.parentElement
       inlineAvatar.remove()
@@ -208,7 +249,13 @@ export const PAPER_RESET = `
 `
 
 export function paperStyle(seed: TemplateSeed, opts: PaperOptions = {}): Record<string, string> {
+  const size = resolvePaperSize(opts, seed)
+  const dim = PAPER_DIMENSIONS[size]
   return {
+    '--paper-width': `${dim.widthPx}px`,
+    '--paper-height': `${dim.heightPx}px`,
+    '--A4_width': `${dim.widthPx}px`,
+    '--A4_height': `${dim.heightPx}px`,
     '--markdown-primary-color': seed.primaryColor || '#000',
     '--markdown-primary-bg-color': opts.color || seed.primaryBgColor || '#333',
     'font-family': opts.fontFamily || `"${seed.font || 'Noto Serif SC'}", 'Noto Sans SC', serif`,
@@ -219,6 +266,7 @@ export function paperStyle(seed: TemplateSeed, opts: PaperOptions = {}): Record<
 
 export function applyPaperStyle(paper: HTMLElement, seed: TemplateSeed, opts: PaperOptions = {}) {
   paper.removeAttribute('style')
+  paper.setAttribute('data-paper', resolvePaperSize(opts, seed))
   for (const [name, value] of Object.entries(paperStyle(seed, opts))) paper.style.setProperty(name, value)
 }
 

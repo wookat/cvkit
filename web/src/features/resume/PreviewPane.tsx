@@ -40,7 +40,9 @@ import { INSERT_SNIPPETS, insertSnippetIntoMd, type InsertSnippet } from './inse
 import {
   applyAvatarToPaper,
   applyPaperStyle,
+  PAPER_DIMENSIONS,
   PAPER_RESET,
+  resolvePaperSize,
   type AvatarConfig,
   type AvatarShape,
   type PaperOptions,
@@ -278,8 +280,13 @@ const PreviewPane = forwardRef<
   const [linkDraft, setLinkDraft] = useState('https://')
   linkPopoverOpenRef.current = linkPopoverOpen
 
+  const paperSize = resolvePaperSize(opts, seed)
+  const paperDim = PAPER_DIMENSIONS[paperSize]
+  const paperDimRef = useRef(paperDim)
+  paperDimRef.current = paperDim
+
   const [metrics, setMetrics] = useState<PageMetrics>({
-    contentHeightPx: A4_HEIGHT_PX,
+    contentHeightPx: paperDim.heightPx,
     pageCount: 1,
     targetPages,
     overflowPx: 0,
@@ -291,7 +298,7 @@ const PreviewPane = forwardRef<
     onZoomChangeRef.current?.(effectiveZoom)
   }, [effectiveZoom])
 
-  // 容器宽度变化时自动贴合 A4 宽度（移动端 390px 零裁切、桌面分栏完整可见）
+  // 容器宽度变化时自动贴合 A4 / US Letter 宽度（移动端 390px 零裁切、桌面分栏完整可见）
   useEffect(() => {
     if (!autoFit) return
     const el = containerRef.current
@@ -299,14 +306,14 @@ const PreviewPane = forwardRef<
     const calc = () => {
       const avail = el.clientWidth - 40
       if (avail <= 0) return
-      const next = Math.min(1, Math.max(0.32, Number((avail / A4_WIDTH_PX).toFixed(3))))
+      const next = Math.min(1, Math.max(0.32, Number((avail / paperDimRef.current.widthPx).toFixed(3))))
       setFitZoom(next)
     }
     calc()
     const ro = new ResizeObserver(calc)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [autoFit])
+  }, [autoFit, paperSize])
 
   // Ctrl/Cmd + 鼠标滚轮 & 触控板双指捏合实时连续缩放 A4 画布（30%–200%）
   useEffect(() => {
@@ -330,7 +337,7 @@ const PreviewPane = forwardRef<
     if (!paper) return null
     const pRect = paper.getBoundingClientRect()
     const eRect = el.getBoundingClientRect()
-    const scaleX = pRect.width > 0 ? pRect.width / A4_WIDTH_PX : zoomRef.current || 1
+    const scaleX = pRect.width > 0 ? pRect.width / paperDimRef.current.widthPx : zoomRef.current || 1
     if (scaleX <= 0) return null
     return {
       left: Math.round((eRect.left - pRect.left) / scaleX),
@@ -368,7 +375,7 @@ const PreviewPane = forwardRef<
       return
     }
     const pRect = paper.getBoundingClientRect()
-    const scaleX = pRect.width > 0 ? pRect.width / A4_WIDTH_PX : zoomRef.current || 1
+    const scaleX = pRect.width > 0 ? pRect.width / paperDimRef.current.widthPx : zoomRef.current || 1
     if (scaleX <= 0) return
 
     const imgs = Array.from(paper.querySelectorAll('img'))
@@ -433,9 +440,10 @@ const PreviewPane = forwardRef<
     const rawH = el
       ? Math.ceil(Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height / zoom))
       : 0
-    const h = rawH > 0 ? rawH : A4_HEIGHT_PX
-    const pageCount = Math.max(1, Math.ceil((h - 4) / A4_HEIGHT_PX))
-    const overflowPx = tp ? h - tp * A4_HEIGHT_PX : 0
+    const pageH = paperDimRef.current.heightPx
+    const h = rawH > 0 ? rawH : pageH
+    const pageCount = Math.max(1, Math.ceil((h - 4) / pageH))
+    const overflowPx = tp ? h - tp * pageH : 0
     const sectionHeights: SectionHeight[] = el
       ? Array.from(el.querySelectorAll('.resume-module')).map(mod => {
           const hm = mod as HTMLElement
@@ -451,7 +459,7 @@ const PreviewPane = forwardRef<
       pageCount,
       targetPages: tp,
       overflowPx,
-      fits: tp ? h <= tp * A4_HEIGHT_PX + 4 : true,
+      fits: tp ? h <= tp * pageH + 4 : true,
       sectionHeights,
     }
   }, [])
@@ -1154,7 +1162,7 @@ const PreviewPane = forwardRef<
     onUserZoomChange?.(next)
   }
 
-  const scaledWidth = Math.round(A4_WIDTH_PX * effectiveZoom)
+  const scaledWidth = Math.round(paperDim.widthPx * effectiveZoom)
   const overTarget = Boolean(targetPages && !metrics.fits)
   const avatarCustomized = Boolean(
     opts.avatar?.floating || opts.avatar?.width !== undefined || opts.avatar?.shape !== undefined,
@@ -1215,7 +1223,7 @@ const PreviewPane = forwardRef<
           >
             <Icon name="maximize" size={11.5} />
             <span className="truncate">
-              A4 画板 · {templateName || '简历预览'}
+              {paperDim.label} 画板 · {templateName || '简历预览'}
               {targetPages
                 ? metrics.fits
                   ? ` · ${metrics.pageCount}/${targetPages} 页`
@@ -1231,19 +1239,19 @@ const PreviewPane = forwardRef<
                 <span> · </span>
               </>
             ) : (
-              '210 × 297 mm · '
+              `${paperDim.dimLabel} · `
             )}
             {Math.round(effectiveZoom * 100)}%
           </span>
         </div>
 
-        {/* 零阴影锐利 1.5px 边框 A4 画板 + 1:1 屏幕像素等比直操叠层 */}
+        {/* 零阴影锐利 1.5px 边框画板 + 1:1 屏幕像素等比直操叠层 */}
         <div className="mx-auto relative" style={{ width: scaledWidth }}>
           <div
             className={`re-render relative border-[1.5px] bg-white ${
               overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
             }`}
-            style={{ width: A4_WIDTH_PX, minHeight: A4_HEIGHT_PX, zoom: effectiveZoom }}
+            style={{ width: paperDim.widthPx, minHeight: paperDim.heightPx, zoom: effectiveZoom }}
           >
             <div
               ref={host}
