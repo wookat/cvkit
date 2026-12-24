@@ -1,0 +1,422 @@
+// 本地零消耗 ATS 纯文本提取器、合规检查引擎与中英双语 JD 关键词匹配雷达
+import type { PaperSize } from './renderContract'
+
+export type AtsCheckStatus = 'pass' | 'warn' | 'fail'
+
+export interface AtsCheckItem {
+  id: string
+  status: AtsCheckStatus
+  labelZh: string
+  labelEn: string
+  detailZh: string
+  detailEn: string
+}
+
+export interface JdKeywordMatch {
+  percent: number
+  matched: string[]
+  missing: string[]
+}
+
+export interface AtsReport {
+  score: number
+  plainText: string
+  checks: AtsCheckItem[]
+  jdMatch?: JdKeywordMatch
+  metricsCount: number
+  wordCount: number
+}
+
+export interface AtsAnalyzeOptions {
+  jd?: string
+  pageCount?: number
+  targetPages?: number | null
+  paperSize?: PaperSize
+  hasPhoto?: boolean
+  atsBlind?: boolean
+}
+
+const EN_STOP_WORDS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'but', 'for', 'nor', 'with', 'without', 'from', 'into', 'onto', 'over', 'under',
+  'in', 'on', 'at', 'to', 'of', 'by', 'as', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'will', 'would',
+  'should', 'can', 'could', 'may', 'might', 'must', 'have', 'has', 'had', 'do', 'does', 'did', 'this', 'that',
+  'these', 'those', 'we', 'you', 'your', 'our', 'they', 'their', 'who', 'what', 'which', 'where', 'when', 'how',
+  'looking', 'seeking', 'hiring', 'join', 'team', 'role', 'position', 'job', 'work', 'working', 'experience',
+  'experienced', 'years', 'year', 'plus', 'strong', 'solid', 'deep', 'good', 'great', 'excellent', 'ability',
+  'skills', 'skill', 'familiar', 'proficient', 'knowledge', 'understanding', 'build', 'building', 'develop',
+  'developing', 'design', 'designing', 'maintain', 'maintaining', 'collaborate', 'across', 'multiple', 'high',
+  'scale', 'large', 'fast', 'new', 'using', 'based', 'including', 'such', 'well', 'best', 'practices', 'about',
+  'requirements', 'responsibilities', 'qualifications', 'preferred', 'bonus', 'senior', 'junior', 'staff', 'lead',
+  'principal', 'engineer', 'engineering', 'developer', 'manager', 'product', 'frontend', 'backend', 'fullstack',
+  'software', 'systems', 'company', 'startup', 'global', 'remote', 'hybrid', 'onsite', 'full', 'time', 'degree',
+  'bachelor', 'master', 'phd', 'computer', 'science', 'related', 'field', 'equivalent',
+])
+
+const KNOWN_EN_PHRASES = [
+  'Cloudflare Workers',
+  'Machine Learning',
+  'Deep Learning',
+  'System Design',
+  'Distributed Systems',
+  'Design System',
+  'Micro Frontends',
+  'Next.js',
+  'Node.js',
+  'Vue.js',
+  'React Native',
+  'REST API',
+  'CI/CD',
+  'Tailwind CSS',
+  'GitHub Actions',
+  'WebAssembly',
+]
+
+const KNOWN_ZH_TERMS = [
+  '性能优化',
+  '微前端',
+  '分布式',
+  '高并发',
+  '微服务',
+  '架构设计',
+  '单元测试',
+  '工程化',
+  '数据分析',
+  '数据仓库',
+  '机器学习',
+  '深度学习',
+  '大模型',
+  '多模态',
+  '云原生',
+  '容器化',
+  '自动化测试',
+  '低代码',
+  '设计系统',
+  '组件库',
+  '状态管理',
+  '跨端开发',
+  '服务端渲染',
+  '边缘计算',
+  '数据库优化',
+  '安全合规',
+  '增长运营',
+  '商业化',
+  '产品规划',
+  '用户研究',
+  '供应链',
+  '财务分析',
+]
+
+const ZH_STOP_RE = /^(?:熟悉|精通|了解|掌握|负责|参与|具备|拥有|良好|优秀|以上|优先|相关|工作|经验|能力|技术|岗位|要求|职责|本科|硕士|博士|学历|团队|沟通|协作|推动|项目|开发|设计|研发|使用|以及|并且|或者|进行|实现|能够|至少|年以)$/
+
+export function extractAtsPlainText(md: string): string {
+  const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
+  const out: string[] = []
+  let inCols = false
+  let colCells: string[] = []
+
+  const cleanInline = (s: string): string =>
+    s
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\bicon:[a-z0-9_-]+\b/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/^\s*#{1,6}\s+/, '')
+      .replace(/^\s*>\s?/, '')
+      .replace(/[*_`~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    if (/^:::\s*start\b/i.test(trimmed)) {
+      inCols = true
+      colCells = []
+      continue
+    }
+    if (/^:::\s*end\b/i.test(trimmed)) {
+      if (colCells.length) out.push(colCells.join('   '))
+      inCols = false
+      colCells = []
+      continue
+    }
+    if (/^:::\s*(?:headStart|headEnd|\d+|left|center|right|$)/i.test(trimmed)) {
+      continue
+    }
+    if (/^[-*_]{3,}$/.test(trimmed)) continue
+    if (/^\|[\s:-]+(?:\|[\s:-]+)+\|?$/.test(trimmed)) continue
+
+    // GFM table row
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.includes('|')) {
+      const cells = trimmed
+        .slice(1, -1)
+        .split('|')
+        .map(c => cleanInline(c))
+        .filter(Boolean)
+      if (cells.length) out.push(cells.join('   '))
+      continue
+    }
+
+    const cleaned = cleanInline(trimmed)
+    if (!cleaned) {
+      if (!inCols && out.length && out[out.length - 1] !== '') out.push('')
+      continue
+    }
+
+    if (inCols) {
+      colCells.push(cleaned)
+    } else {
+      out.push(cleaned)
+    }
+  }
+
+  if (inCols && colCells.length) out.push(colCells.join('   '))
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+function countMetrics(text: string): number {
+  const matches = text.match(
+    /(?:\d+(?:\.\d+)?%|\$[\d,.]+\s*[KMBkmb]?|¥[\d,.]+\s*[万亿]?|\b\d+(?:\.\d+)?\s*(?:x|X|k|K|M|B|TPS|QPS|ms|GB|TB)\b|\d+(?:\.\d+)?\s*(?:倍|万|亿|余|人|次))/g,
+  )
+  return matches ? matches.length : 0
+}
+
+function countWordsAndCjk(text: string): number {
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
+  const latinWords = (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/[A-Za-z0-9][A-Za-z0-9._+-]*/g) ?? []).length
+  return cjk + latinWords
+}
+
+function extractJdKeywords(jd: string): string[] {
+  const raw = String(jd || '').trim()
+  if (!raw) return []
+
+  const seen = new Map<string, string>()
+  const add = (kw: string) => {
+    const clean = kw.trim().replace(/^[,.;:()[\]]+|[,.;:()[\]]+$/g, '')
+    if (!clean || clean.length < 2) return
+    const key = clean.toLowerCase()
+    if (!seen.has(key)) seen.set(key, clean)
+  }
+
+  // 1. Known high-signal EN phrases
+  const lowerRaw = raw.toLowerCase()
+  for (const phrase of KNOWN_EN_PHRASES) {
+    if (lowerRaw.includes(phrase.toLowerCase())) add(phrase)
+  }
+
+  // 2. Known high-signal ZH tech/domain terms
+  for (const term of KNOWN_ZH_TERMS) {
+    if (raw.includes(term)) add(term)
+  }
+
+  // 3. English/tech single tokens
+  const enTokens = raw.match(/[A-Za-z][A-Za-z0-9.+#/-]{1,24}/g) ?? []
+  for (const tok of enTokens) {
+    const lower = tok.toLowerCase().replace(/\.$/, '')
+    if (lower.length < 2 || EN_STOP_WORDS.has(lower)) continue
+    if (/^\d+$/.test(lower)) continue
+    // Skip fragments already covered by a multi-word phrase
+    const coveredByPhrase = Array.from(seen.keys()).some(k => k.includes(' ') && k.split(/\s+/).includes(lower))
+    if (coveredByPhrase) continue
+    add(tok.replace(/\.$/, ''))
+  }
+
+  // 4. Additional Chinese 2-4 char chunks separated by particles/punctuation
+  const zhChunks = raw.split(/[^\u4e00-\u9fff]+|[的与和及等或在为对把将被从由以用熟悉精通了解掌握负责参与具备]/g)
+  for (const ch of zhChunks) {
+    const t = ch.trim()
+    if (t.length >= 2 && t.length <= 5 && !ZH_STOP_RE.test(t)) {
+      const covered = Array.from(seen.values()).some(v => v.includes(t) || t.includes(v))
+      if (!covered) add(t)
+    }
+  }
+
+  return Array.from(seen.values()).slice(0, 24)
+}
+
+function textContainsKeyword(plainLower: string, keyword: string): boolean {
+  const k = keyword.toLowerCase()
+  if (/[\u4e00-\u9fff]/.test(k) || k.includes(' ') || /[.#+/]/.test(k)) {
+    return plainLower.includes(k)
+  }
+  const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(plainLower)
+}
+
+export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsReport {
+  const plainText = extractAtsPlainText(md)
+  const plainLower = plainText.toLowerCase()
+  const metricsCount = countMetrics(plainText)
+  const wordCount = countWordsAndCjk(plainText)
+
+  const checks: AtsCheckItem[] = []
+
+  // 1. Contact info check
+  const hasEmail = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(plainText)
+  const hasPhone = /(?:\+?\d[\d\s\-()]{7,}\d)/.test(plainText)
+  checks.push(
+    hasEmail
+      ? {
+          id: 'contact-info',
+          status: 'pass',
+          labelZh: '联系方式完整可机读',
+          labelEn: 'Contact info machine-readable',
+          detailZh: hasPhone ? '已识别邮箱与电话，ATS 可直接建档。' : '已识别联系邮箱，建议补充电话方便 HR 直联。',
+          detailEn: hasPhone
+            ? 'Email and phone parsed cleanly for ATS indexing.'
+            : 'Email parsed cleanly; adding a phone number is recommended.',
+        }
+      : {
+          id: 'contact-info',
+          status: 'warn',
+          labelZh: '缺少标准电子邮箱',
+          labelEn: 'Missing standard email address',
+          detailZh: '未检测到有效邮箱地址，可能导致 ATS 自动归档失败。',
+          detailEn: 'No valid email detected — ATS parsers rely on email as candidate ID.',
+        },
+  )
+
+  // 2. Section structure check
+  const headingCount = (md.match(/^##\s+\S/gm) ?? []).length
+  checks.push(
+    headingCount >= 2
+      ? {
+          id: 'sections',
+          status: 'pass',
+          labelZh: `标准章节结构清晰 (${headingCount} 个二级标题)`,
+          labelEn: `Clear section hierarchy (${headingCount} H2 sections)`,
+          detailZh: '二级标题层级规范，利于简历解析器准确分段。',
+          detailEn: 'Standard H2 headings help parsers segment experience and skills accurately.',
+        }
+      : {
+          id: 'sections',
+          status: headingCount === 1 ? 'warn' : 'fail',
+          labelZh: '缺少标准二级章节标题',
+          labelEn: 'Missing standard section headings',
+          detailZh: '建议使用 ## 工作经历 / ## Experience、## 教育背景、## 专业技能划分章节。',
+          detailEn: 'Use ## Experience, ## Education, and ## Skills for clean ATS segmentation.',
+        },
+  )
+
+  // 3. Quantified metrics check
+  checks.push(
+    metricsCount >= 3
+      ? {
+          id: 'quantified-metrics',
+          status: 'pass',
+          labelZh: `包含 ${metricsCount} 处量化数据成果`,
+          labelEn: `${metricsCount} quantified impact metrics found`,
+          detailZh: '数据化成果显著提升简历通过率与面试邀约率。',
+          detailEn: 'Strong numerical proof boosts recruiter screening conversion.',
+        }
+      : {
+          id: 'quantified-metrics',
+          status: metricsCount >= 1 ? 'warn' : 'fail',
+          labelZh: metricsCount >= 1 ? `量化数据偏少 (${metricsCount} 处)` : '缺少量化业绩指标',
+          labelEn: metricsCount >= 1 ? `Few metrics (${metricsCount} found)` : 'No quantified impact metrics',
+          detailZh: '建议补充百分比、延迟/成本降幅、用户规模或吞吐等数字结果（目标 ≥ 3 处）。',
+          detailEn: 'Add percentages, revenue/cost impact, latency drops, or scale metrics (aim for 3+).',
+        },
+  )
+
+  // 4. Length & density check
+  checks.push(
+    wordCount >= 100 && wordCount <= 1800
+      ? {
+          id: 'length-density',
+          status: 'pass',
+          labelZh: `内容篇幅适中 (${wordCount} 词/字)`,
+          labelEn: `Balanced length (${wordCount} words/chars)`,
+          detailZh: '信息密度处于最佳阅读区间。',
+          detailEn: 'Content length falls in the optimal 6-second recruiter scan zone.',
+        }
+      : {
+          id: 'length-density',
+          status: 'warn',
+          labelZh: wordCount < 100 ? `内容偏短 (${wordCount} 词/字)` : `内容偏长 (${wordCount} 词/字)`,
+          labelEn: wordCount < 100 ? `Resume too sparse (${wordCount})` : `Resume very dense (${wordCount})`,
+          detailZh: wordCount < 100 ? '建议补充核心项目经历与具体技术栈细节。' : '建议精简冗余描述，聚焦近 3–5 年高价值经历。',
+          detailEn:
+            wordCount < 100
+              ? 'Expand bullet points with concrete technical ownership and outcomes.'
+              : 'Trim lower-impact details to keep bullets concise and scannable.',
+        },
+  )
+
+  // 5. US/EU photo compliance check
+  if (opts.paperSize === 'letter' && opts.hasPhoto && !opts.atsBlind) {
+    checks.push({
+      id: 'photo-compliance',
+      status: 'warn',
+      labelZh: 'US Letter 简历检测到头像照片',
+      labelEn: 'Photo detected on US Letter resume',
+      detailZh: '投递美/英/加/澳岗位建议开启「欧美 ATS 无照片模式」以符合反歧视合规。',
+      detailEn: 'Enable ATS Blind (No-Photo) mode to meet US/UK/CA/AU anti-bias hiring norms.',
+    })
+  } else {
+    checks.push({
+      id: 'photo-compliance',
+      status: 'pass',
+      labelZh: opts.atsBlind ? '已开启欧美 ATS 无照片合规模式' : '视觉元素与当前规格兼容',
+      labelEn: opts.atsBlind ? 'ATS Blind (No-Photo) mode active' : 'Visual elements comply with paper standard',
+      detailZh: opts.atsBlind ? '导出与预览均已无损隐藏头像。' : '未检测到干扰机读的冗余图形。',
+      detailEn: opts.atsBlind ? 'Avatar cleanly hidden from both preview and export.' : 'No photo compliance issues detected.',
+    })
+  }
+
+  // 6. Page fit check
+  if (opts.targetPages && opts.pageCount && opts.pageCount > opts.targetPages) {
+    checks.push({
+      id: 'page-fit',
+      status: 'fail',
+      labelZh: `超出目标页数 (${opts.pageCount}/${opts.targetPages} 页)`,
+      labelEn: `Exceeds target length (${opts.pageCount}/${opts.targetPages} pages)`,
+      detailZh: '可使用排版属性里的「智能压页」或精简次要条目收拢到目标页数。',
+      detailEn: 'Use Auto-fit in Layout or trim low-impact lines to hit your target page count.',
+    })
+  } else {
+    checks.push({
+      id: 'page-fit',
+      status: 'pass',
+      labelZh: `页数控制达标 (${opts.pageCount ?? 1} 页)`,
+      labelEn: `Page fit verified (${opts.pageCount ?? 1} page)`,
+      detailZh: '无多余尾页溢出，PDF 矢量文字完整可选中。',
+      detailEn: 'Clean page break with zero trailing overflow.',
+    })
+  }
+
+  // Score calculation
+  let score = 100
+  for (const c of checks) {
+    if (c.status === 'fail') score -= 18
+    else if (c.status === 'warn') score -= 8
+  }
+  score = Math.max(0, Math.min(100, score))
+
+  // Optional JD keyword match radar
+  let jdMatch: JdKeywordMatch | undefined
+  if (opts.jd && opts.jd.trim().length >= 8) {
+    const keywords = extractJdKeywords(opts.jd)
+    const matched: string[] = []
+    const missing: string[] = []
+    for (const kw of keywords) {
+      if (textContainsKeyword(plainLower, kw)) matched.push(kw)
+      else missing.push(kw)
+    }
+    const total = matched.length + missing.length
+    jdMatch = {
+      percent: total ? Math.round((matched.length / total) * 100) : 0,
+      matched,
+      missing,
+    }
+  }
+
+  return {
+    score,
+    plainText,
+    checks,
+    jdMatch,
+    metricsCount,
+    wordCount,
+  }
+}

@@ -1098,6 +1098,7 @@ export default function EditorPage({
       onInsertImage={f => void insertInlineImage(f)}
       onExportMd={exportMarkdown}
       onExportPng={() => void exportCloud('png')}
+      md={md}
       exporting={exporting}
     />
   )
@@ -1189,6 +1190,7 @@ export default function EditorPage({
         syncingOne={syncingOne}
         onSyncOne={() => void handleSyncThisResume()}
         exporting={exporting}
+        md={md}
         onPrintPdf={printPdf}
         onExportCloud={kind => void exportCloud(kind)}
         onExportMd={exportMarkdown}

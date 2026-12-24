@@ -59,9 +59,11 @@ export default function EditorToolbar({
   syncingOne,
   onSyncOne,
   exporting,
+  md = '',
   onPrintPdf,
   onExportCloud,
   onExportMd,
+  onExportDocx,
   onBack,
 }: {
   title: string
@@ -112,9 +114,11 @@ export default function EditorToolbar({
   syncingOne: boolean
   onSyncOne: () => void
   exporting: '' | 'pdf' | 'png'
+  md?: string
   onPrintPdf: () => void
   onExportCloud: (kind: 'pdf' | 'png') => void
   onExportMd: () => void
+  onExportDocx?: () => void
   onBack: () => void
 }) {
   const { dark, toggleDark } = useTheme()
@@ -321,6 +325,15 @@ export default function EditorToolbar({
                   close()
                   onExportCloud('png')
                 }}
+                onExportDocx={
+                  onExportDocx
+                    ? () => {
+                        close()
+                        onExportDocx()
+                      }
+                    : undefined
+                }
+                md={md}
                 exporting={exporting}
               />
             </div>

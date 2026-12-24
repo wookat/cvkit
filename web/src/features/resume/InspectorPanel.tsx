@@ -1,7 +1,8 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useI18n } from '../../core/i18n'
 import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
+import AtsCheckPanel from './AtsCheckPanel'
 import { type AvatarMeasuredBox, type PageMetrics } from './PreviewPane'
 import {
   AVATAR_RADII,
@@ -71,6 +72,8 @@ export interface InspectorPanelProps {
   onInsertImage: (f: File) => void
   onExportMd: () => void
   onExportPng: () => void
+  onExportDocx?: () => void
+  md?: string
   exporting: '' | 'pdf' | 'png'
   compact?: boolean
 }
@@ -99,10 +102,13 @@ export default function InspectorPanel({
   onInsertImage,
   onExportMd,
   onExportPng,
+  onExportDocx,
+  md = '',
   exporting,
   compact = false,
 }: InspectorPanelProps) {
   const { t } = useI18n()
+  const [panelTab, setPanelTab] = useState<'style' | 'ats'>('style')
   const avatarFileRef = useRef<HTMLInputElement>(null)
   const inlineImgRef = useRef<HTMLInputElement>(null)
   const curFontSize = opts.fontSize ?? 14
@@ -203,9 +209,34 @@ export default function InspectorPanel({
         }}
       />
 
-      {!compact && (
-        <div className="h-9 px-3 border-b border-[var(--border-default)] flex items-center justify-between shrink-0">
-          <span className="text-xs font-semibold">{t('inspector.tabStyle')}</span>
+      <div className="h-9 px-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+          <button
+            type="button"
+            aria-pressed={panelTab === 'style'}
+            onClick={() => setPanelTab('style')}
+            className={`h-6 px-2 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+              panelTab === 'style'
+                ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {t('inspector.tabStyle')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={panelTab === 'ats'}
+            onClick={() => setPanelTab('ats')}
+            className={`h-6 px-2 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+              panelTab === 'ats'
+                ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {t('inspector.tabAts')}
+          </button>
+        </div>
+        {!compact && panelTab === 'style' && (
           <button
             type="button"
             onClick={() => {
@@ -213,12 +244,25 @@ export default function InspectorPanel({
               onTargetPagesChange(null)
               onAutoFitZoomChange(true)
             }}
-            className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+            className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
           >
             {t('inspector.reset')}
           </button>
-        </div>
-      )}
+        )}
+      </div>
+
+      {panelTab === 'ats' ? (
+        <AtsCheckPanel
+          md={md}
+          pageCount={pageMetrics?.pageCount}
+          targetPages={targetPages}
+          paperSize={curPaperSize}
+          hasPhoto={avatarVisible}
+          atsBlind={Boolean(opts.atsBlind)}
+          onEnableAtsBlind={() => onOptsChange({ ...opts, atsBlind: true })}
+        />
+      ) : (
+        <>
 
       {/* 1. 版式模板快切 + 国际纸张规格 (A4 / US Letter) & ATS 合规开关 */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
@@ -637,6 +681,11 @@ export default function InspectorPanel({
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 pt-1">
+          {onExportDocx && (
+            <Button variant="secondary" size="sm" icon="file-text" className="col-span-2" onClick={onExportDocx}>
+              {t('inspector.downloadDocx')}
+            </Button>
+          )}
           <Button variant="secondary" size="sm" icon="file-text" onClick={onExportMd}>
             {t('inspector.downloadMd')}
           </Button>
@@ -651,6 +700,8 @@ export default function InspectorPanel({
           </Button>
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }
