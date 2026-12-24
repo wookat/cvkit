@@ -62,12 +62,15 @@ export default function StructuredFormEditor({
   const { locale, t } = useI18n()
 
   const [doc, setDoc] = useState<ResumeDocumentModel>(() => parseMarkdownToBlocks(md))
+  const docRef = useRef(doc)
+  docRef.current = doc
   const lastEmittedMdRef = useRef(md)
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const [collapsedHeader, setCollapsedHeader] = useState(false)
   const [collapsedEntries, setCollapsedEntries] = useState<Record<string, boolean>>({})
+  const [openSummaries, setOpenSummaries] = useState<Record<string, boolean>>({})
   const [badgeDrafts, setBadgeDrafts] = useState<Record<string, string>>({})
   const [showAddModule, setShowAddModule] = useState(false)
   const [customSecTitle, setCustomSecTitle] = useState('')
@@ -77,24 +80,32 @@ export default function StructuredFormEditor({
   // Re-hydrate only when md changes externally (not from our own form edits)
   useEffect(() => {
     if (md === lastEmittedMdRef.current) return
-    setDoc(parseMarkdownToBlocks(md))
+    const parsed = parseMarkdownToBlocks(md)
+    docRef.current = parsed
+    setDoc(parsed)
     lastEmittedMdRef.current = md
   }, [md, externalRev])
 
   const commitDoc = (updater: (prev: ResumeDocumentModel) => ResumeDocumentModel) => {
-    setDoc(prev => {
-      const next = updater(prev)
-      const nextMd = serializeBlocksToMarkdown(next)
-      lastEmittedMdRef.current = nextMd
-      onMdChange(nextMd)
-      return next
-    })
+    const next = updater(docRef.current)
+    docRef.current = next
+    const nextMd = serializeBlocksToMarkdown(next)
+    lastEmittedMdRef.current = nextMd
+    setDoc(next)
+    onMdChange(nextMd)
   }
 
   const updateHeader = (patch: Partial<ResumeDocumentModel['header']>) => {
     commitDoc(prev => ({
       ...prev,
       header: { ...prev.header, ...patch, dirty: true },
+    }))
+  }
+
+  const updateContacts = (updater: (prev: ContactItem[]) => ContactItem[]) => {
+    commitDoc(prev => ({
+      ...prev,
+      header: { ...prev.header, contacts: updater(prev.header.contacts), dirty: true },
     }))
   }
 
@@ -450,16 +461,39 @@ export default function StructuredFormEditor({
               </div>
             </div>
 
-            {/* Optional summary / subtitle line */}
-            {entry.summary && (
-              <input
-                type="text"
-                aria-label={locale === 'en' ? 'Brief overview' : '补充说明'}
-                placeholder={locale === 'en' ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
-                value={entry.summary}
-                onChange={ev => patchEntry(cur => ({ ...cur, summary: ev.target.value }))}
-                className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-secondary)] outline-none"
-              />
+            {/* Optional summary / subtitle line (controlled by openSummaries so clearing never unmounts mid-edit) */}
+            {(Boolean(entry.summary) || Boolean(openSummaries[entry.id])) && (
+              <div className="flex items-start gap-1.5">
+                {entry.summary.includes('\n') ? (
+                  <textarea
+                    rows={2}
+                    aria-label={locale === 'en' ? 'Brief overview' : '补充说明'}
+                    placeholder={locale === 'en' ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
+                    value={entry.summary}
+                    onChange={ev => patchEntry(cur => ({ ...cur, summary: ev.target.value }))}
+                    className="flex-1 px-2.5 py-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-secondary)] outline-none resize-y"
+                  />
+                ) : (
+                  <InlineRichInput
+                    className="flex-1"
+                    value={entry.summary}
+                    ariaLabel={locale === 'en' ? 'Brief overview' : '补充说明'}
+                    placeholder={locale === 'en' ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
+                    onChange={nextVal => patchEntry(cur => ({ ...cur, summary: nextVal }))}
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-label={locale === 'en' ? 'Hide note' : '收起简介行'}
+                  onClick={() => {
+                    patchEntry(cur => ({ ...cur, summary: '' }))
+                    setOpenSummaries(prev => ({ ...prev, [entry.id]: false }))
+                  }}
+                  className="mt-1 h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                >
+                  <Icon name="x" size={12} />
+                </button>
+              </div>
             )}
 
             {/* Syntax-free rich bullet inputs */}
@@ -526,11 +560,11 @@ export default function StructuredFormEditor({
                 >
                   {t('form.addBullet')}
                 </Button>
-                {!entry.summary && (
+                {!entry.summary && !openSummaries[entry.id] && (
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => patchEntry(cur => ({ ...cur, summary: ' ' }))}
+                    onClick={() => setOpenSummaries(prev => ({ ...prev, [entry.id]: true }))}
                   >
                     {locale === 'en' ? '+ Note' : '+ 简介行'}
                   </Button>
@@ -569,15 +603,18 @@ export default function StructuredFormEditor({
                       variant="primary"
                       size="sm"
                       onClick={() => {
-                        patchEntry(cur => ({
-                          ...cur,
-                          ...(activePreview.summary ? { summary: activePreview.summary } : {}),
-                          bullets: activePreview.bullets.length
-                            ? activePreview.bullets
-                            : activePreview.summary
-                              ? [activePreview.summary]
-                              : cur.bullets,
-                        }))
+                        patchEntry(cur =>
+                          activePreview.bullets.length > 0
+                            ? {
+                                ...cur,
+                                ...(activePreview.summary ? { summary: activePreview.summary } : {}),
+                                bullets: activePreview.bullets,
+                              }
+                            : {
+                                ...cur,
+                                bullets: activePreview.summary ? [activePreview.summary] : cur.bullets,
+                              },
+                        )
                         setPolishPreview(null)
                         toast(t('form.aiApplied'), 'success')
                       }}
@@ -848,50 +885,133 @@ export default function StructuredFormEditor({
 
           {sec.kind === 'table' && sec.table && (() => {
             const tbl = sec.table
+            const preItems = sec.preambleItems ?? []
             return (
-            <div className="space-y-2">
-              {typeof sec.preambleMd === 'string' && sec.preambleMd.trim().length > 0 && (
-                <textarea
-                  aria-label={locale === 'en' ? 'Section intro' : '表格上方说明'}
-                  rows={2}
-                  value={sec.preambleMd}
-                  onChange={ev => updateSection(sec.id, s => ({ ...s, preambleMd: ev.target.value }), inSidebar)}
-                  className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none resize-y"
-                />
+            <div className="space-y-2.5">
+              {preItems.length > 0 && (
+                <div className="space-y-1.5">
+                  {preItems.map((it, pIdx) => (
+                    <div key={it.id} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        aria-label={locale === 'en' ? 'Field label' : '信息项名称'}
+                        placeholder={locale === 'en' ? 'Label' : '项名称'}
+                        value={it.label}
+                        onChange={ev =>
+                          updateSection(
+                            sec.id,
+                            s => ({
+                              ...s,
+                              preambleItems: (s.preambleItems ?? []).map((x, i) =>
+                                i === pIdx ? { ...x, label: ev.target.value } : x,
+                              ),
+                            }),
+                            inSidebar,
+                          )
+                        }
+                        className="w-24 sm:w-28 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-medium text-[var(--ink-primary)] outline-none shrink-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label={locale === 'en' ? 'Field value' : '信息项内容'}
+                        placeholder={locale === 'en' ? 'Value' : '填写内容'}
+                        value={it.text}
+                        onChange={ev =>
+                          updateSection(
+                            sec.id,
+                            s => ({
+                              ...s,
+                              preambleItems: (s.preambleItems ?? []).map((x, i) =>
+                                i === pIdx ? { ...x, text: ev.target.value } : x,
+                              ),
+                            }),
+                            inSidebar,
+                          )
+                        }
+                        className="flex-1 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label={locale === 'en' ? 'Delete info item' : '删除此信息项'}
+                        onClick={() =>
+                          updateSection(
+                            sec.id,
+                            s => ({
+                              ...s,
+                              preambleItems: (s.preambleItems ?? []).filter((_, i) => i !== pIdx),
+                            }),
+                            inSidebar,
+                          )
+                        }
+                        className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                      >
+                        <Icon name="x" size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
               <div className="overflow-x-auto border border-[var(--border-default)] rounded-[var(--radius-md)]">
                 <table className="w-full text-xs border-collapse">
                   <thead>
                     <tr className="bg-[var(--surface-subtle)]">
                       {tbl.headers.map((h, cIdx) => (
-                        <th key={cIdx} className="p-1 border-b border-r last:border-r-0 border-[var(--border-default)]">
-                          <input
-                            type="text"
-                            aria-label={`表头第 ${cIdx + 1} 列`}
-                            value={h}
-                            onChange={ev =>
-                              updateSection(
-                                sec.id,
-                                s => {
-                                  if (!s.table) return s
-                                  const nextH = [...s.table.headers]
-                                  nextH[cIdx] = ev.target.value
-                                  return { ...s, table: { ...s.table, headers: nextH } }
-                                },
-                                inSidebar,
-                              )
-                            }
-                            className="w-full min-w-[64px] px-1.5 py-1 bg-transparent font-semibold text-center text-[var(--ink-primary)] outline-none focus:bg-[var(--surface-card)] rounded"
-                          />
+                        <th key={cIdx} className="p-1 border-b border-r border-[var(--border-default)]">
+                          <div className="flex items-center gap-0.5">
+                            <input
+                              type="text"
+                              aria-label={`表头第 ${cIdx + 1} 列`}
+                              value={h}
+                              onChange={ev =>
+                                updateSection(
+                                  sec.id,
+                                  s => {
+                                    if (!s.table) return s
+                                    const nextH = [...s.table.headers]
+                                    nextH[cIdx] = ev.target.value
+                                    return { ...s, table: { ...s.table, headers: nextH } }
+                                  },
+                                  inSidebar,
+                                )
+                              }
+                              className="w-full min-w-[54px] px-1 py-1 bg-transparent font-semibold text-center text-[var(--ink-primary)] outline-none focus:bg-[var(--surface-card)] rounded"
+                            />
+                            {tbl.headers.length > 1 && (
+                              <button
+                                type="button"
+                                aria-label={locale === 'en' ? `Delete column ${cIdx + 1}` : `删除第 ${cIdx + 1} 列`}
+                                onClick={() =>
+                                  updateSection(
+                                    sec.id,
+                                    s => {
+                                      if (!s.table || s.table.headers.length <= 1) return s
+                                      return {
+                                        ...s,
+                                        table: {
+                                          headers: s.table.headers.filter((_, idx) => idx !== cIdx),
+                                          rows: s.table.rows.map(r => r.filter((_, idx) => idx !== cIdx)),
+                                        },
+                                      }
+                                    },
+                                    inSidebar,
+                                  )
+                                }
+                                className="h-5 w-4 rounded flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer shrink-0"
+                              >
+                                <Icon name="x" size={10} />
+                              </button>
+                            )}
+                          </div>
                         </th>
                       ))}
+                      <th className="w-7 p-1 border-b border-[var(--border-default)]" aria-label={locale === 'en' ? 'Row actions' : '行操作'} />
                     </tr>
                   </thead>
                   <tbody>
                     {tbl.rows.map((row, rIdx) => (
                       <tr key={rIdx} className="border-b last:border-b-0 border-[var(--border-default)]">
                         {tbl.headers.map((_, cIdx) => (
-                          <td key={cIdx} className="p-1 border-r last:border-r-0 border-[var(--border-default)]">
+                          <td key={cIdx} className="p-1 border-r border-[var(--border-default)]">
                             <input
                               type="text"
                               aria-label={`第 ${rIdx + 1} 行第 ${cIdx + 1} 列`}
@@ -912,10 +1032,36 @@ export default function StructuredFormEditor({
                                   inSidebar,
                                 )
                               }
-                              className="w-full min-w-[64px] px-1.5 py-1 bg-transparent text-center text-[var(--ink-primary)] outline-none focus:bg-[var(--surface-subtle)] rounded"
+                              className="w-full min-w-[54px] px-1 py-1 bg-transparent text-center text-[var(--ink-primary)] outline-none focus:bg-[var(--surface-subtle)] rounded"
                             />
                           </td>
                         ))}
+                        <td className="p-1 text-center">
+                          <button
+                            type="button"
+                            disabled={tbl.rows.length <= 1}
+                            aria-label={locale === 'en' ? `Delete row ${rIdx + 1}` : `删除第 ${rIdx + 1} 行`}
+                            onClick={() =>
+                              updateSection(
+                                sec.id,
+                                s => {
+                                  if (!s.table || s.table.rows.length <= 1) return s
+                                  return {
+                                    ...s,
+                                    table: {
+                                      ...s.table,
+                                      rows: s.table.rows.filter((_, idx) => idx !== rIdx),
+                                    },
+                                  }
+                                },
+                                inSidebar,
+                              )
+                            }
+                            className="h-5 w-5 rounded inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <Icon name="x" size={11} />
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -998,7 +1144,9 @@ export default function StructuredFormEditor({
                             const nextItems = (activePreview.bullets.length ? activePreview.bullets : [activePreview.summary])
                               .filter(Boolean)
                               .map(line => {
-                                const m = line.match(/^\*\*([^*]{1,28}?)\*\*\s*[:：]\s*(.*)$/)
+                                const m =
+                                  line.match(/^\*\*([^*]{1,28}?)\*\*\s*[:：]\s*(.*)$/) ??
+                                  line.match(/^\*\*([^*]{1,28}?)[:：]\*\*\s*(.*)$/)
                                 return m
                                   ? { id: formUid('kv'), label: m[1].trim(), text: m[2].trim() }
                                   : { id: formUid('kv'), label: '', text: line }
@@ -1148,9 +1296,7 @@ export default function StructuredFormEditor({
                   <button
                     type="button"
                     onClick={() =>
-                      updateHeader({
-                        contacts: [...doc.header.contacts, { id: formUid('ct'), icon: 'phone', text: '' }],
-                      })
+                      updateContacts(prev => [...prev, { id: formUid('ct'), icon: 'phone', text: '' }])
                     }
                     className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
                   >
@@ -1159,17 +1305,18 @@ export default function StructuredFormEditor({
                 </div>
 
                 <div className="space-y-1.5">
-                  {doc.header.contacts.map((ct: ContactItem, cIdx: number) => (
+                  {doc.header.contacts.map((ct: ContactItem, cIdx: number) => {
+                    const hasCustomIcon =
+                      Boolean(ct.icon) && !CONTACT_ICON_OPTIONS.some(opt => opt.value === ct.icon)
+                    return (
                     <div key={ct.id} className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
                       <select
                         aria-label={locale === 'en' ? 'Contact icon' : '图标'}
                         value={ct.icon ?? ''}
                         onChange={ev =>
-                          updateHeader({
-                            contacts: doc.header.contacts.map((x, i) =>
-                              i === cIdx ? { ...x, icon: ev.target.value || undefined } : x,
-                            ),
-                          })
+                          updateContacts(prev =>
+                            prev.map((x, i) => (i === cIdx ? { ...x, icon: ev.target.value || undefined } : x)),
+                          )
                         }
                         className="h-7 w-20 px-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px] text-[var(--ink-secondary)] outline-none shrink-0"
                       >
@@ -1178,6 +1325,9 @@ export default function StructuredFormEditor({
                             {locale === 'en' ? opt.labelEn : opt.labelZh}
                           </option>
                         ))}
+                        {hasCustomIcon && ct.icon && (
+                          <option value={ct.icon}>{ct.icon}</option>
+                        )}
                       </select>
                       <input
                         type="text"
@@ -1185,11 +1335,9 @@ export default function StructuredFormEditor({
                         placeholder={locale === 'en' ? 'Phone, email, city...' : '电话、邮箱、城市或主页名…'}
                         value={ct.text}
                         onChange={ev =>
-                          updateHeader({
-                            contacts: doc.header.contacts.map((x, i) =>
-                              i === cIdx ? { ...x, text: ev.target.value } : x,
-                            ),
-                          })
+                          updateContacts(prev =>
+                            prev.map((x, i) => (i === cIdx ? { ...x, text: ev.target.value } : x)),
+                          )
                         }
                         className="flex-1 min-w-[120px] h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
                       />
@@ -1199,28 +1347,23 @@ export default function StructuredFormEditor({
                         placeholder={locale === 'en' ? 'Link (opt)' : '链接（选填）'}
                         value={ct.href ?? ''}
                         onChange={ev =>
-                          updateHeader({
-                            contacts: doc.header.contacts.map((x, i) =>
-                              i === cIdx ? { ...x, href: ev.target.value.trim() || undefined } : x,
-                            ),
-                          })
+                          updateContacts(prev =>
+                            prev.map((x, i) => (i === cIdx ? { ...x, href: ev.target.value.trim() || undefined } : x)),
+                          )
                         }
                         className="w-28 sm:w-32 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[11px] text-[var(--ink-secondary)] placeholder:text-[var(--ink-muted)] outline-none"
                       />
                       <button
                         type="button"
                         aria-label={locale === 'en' ? 'Delete contact' : '删除此条信息'}
-                        onClick={() =>
-                          updateHeader({
-                            contacts: doc.header.contacts.filter((_, i) => i !== cIdx),
-                          })
-                        }
+                        onClick={() => updateContacts(prev => prev.filter((_, i) => i !== cIdx))}
                         className="h-7 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                       >
                         <Icon name="x" size={12} />
                       </button>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             </div>

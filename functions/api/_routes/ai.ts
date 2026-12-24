@@ -387,28 +387,32 @@ ${safeText}`,
       action === 'polish_block'
         ? llm.text
             .replace(/\r\n?/g, '\n')
-            .replace(/^```[a-z]*\s*$/gim, '')
+            .replace(/^\s*```[^\n]*$/gm, '')
             .split('\n')
-            .reduce<{ inFlex: boolean; lines: string[] }>(
+            .reduce<{ flexDepth: number; lines: string[] }>(
               (acc, line) => {
                 const t = line.trim()
                 if (/^:::\s*start\b/i.test(t)) {
-                  acc.inFlex = true
+                  acc.flexDepth += 1
                   return acc
                 }
                 if (/^:::\s*end\b/i.test(t)) {
-                  acc.inFlex = false
+                  acc.flexDepth = Math.max(0, acc.flexDepth - 1)
                   return acc
                 }
-                if (acc.inFlex || /^:::/.test(t) || /^#{1,4}\s+/.test(t)) return acc
+                if (acc.flexDepth > 0 || /^:::/.test(t) || /^#{1,6}\s+/.test(t)) return acc
                 acc.lines.push(line)
                 return acc
               },
-              { inFlex: false, lines: [] },
+              { flexDepth: 0, lines: [] },
             )
             .lines.join('\n')
             .trim()
         : llm.text
+    if (action === 'polish_block' && !outText) {
+      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      return problem(c, 502, 'llm_upstream_error', 'AI 未返回可用润色结果，本次额度已自动退还，请重试')
+    }
     return c.json({ text: outText })
   })
 }

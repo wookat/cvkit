@@ -46,11 +46,14 @@ export function inlineMdToHtml(md: string): string {
   return out
 }
 
+const HTML_TAG_RE =
+  /<\/?(?:script|style|iframe|object|embed|svg|math|form|input|button|div|span|p|br|hr|b|i|u|s|em|strong|a|img|table|thead|tbody|tr|td|th|ul|ol|li|h[1-6]|pre|code|blockquote|section|article|header|footer|nav|main|meta|link|font|mark|sup|sub)(?:\s[^>]*)?\/?>/gi
+
 export function sanitizePastedPlainText(raw: string): string {
   return String(raw || '')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]+>/g, '')
+    .replace(HTML_TAG_RE, '')
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

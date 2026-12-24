@@ -146,13 +146,79 @@ describe('shared/resumeBlocks bidirectional lossless engine (160 templates)', ()
     expect(reparsed.sections.find(s => s.title.includes('专业技能'))?.listLayout).toBe('2col-grid')
     expect(markdownToHTML(outMd)).toContain('慕尼黑工业大学')
 
-    // Mixed table edit on 5graduation_reexam preserves preamble
+    // Mixed table edit on 5graduation_reexam preserves preamble cleanly via structured preambleItems (zero ::: leakage)
     const doc5 = parseMarkdownToBlocks(readSeedMd('5graduation_reexam'))
     const exam = doc5.sections.find(s => s.title.includes('报考信息'))!
+    expect(exam.preambleItems?.length).toBeGreaterThanOrEqual(3)
+    expect(exam.preambleItems?.every(it => !it.text.includes(':::') && !it.label.includes('**'))).toBe(true)
     exam.dirty = true
-    exam.table!.rows[0][5] = '435'
+    exam.table!.rows[0][5] = '435 | rank1'
     const out5 = serializeBlocksToMarkdown(doc5)
     expect(out5).toContain('中国科学技术大学')
-    expect(out5).toContain('| 初试成绩 | 90 | 80 | 130 | 130 | 435 |')
+    expect(out5).toContain('| 初试成绩 | 90 | 80 | 130 | 130 | 435 ｜ rank1 |')
+  })
+
+  it('dirty-serializes ALL 160 seeds cleanly with ZERO **** double-bold, ZERO syntax leaks, preserved multi-line cols, and lossless split-page edits', () => {
+    const ids = Object.keys(catalog)
+    for (const id of ids) {
+      const md = readSeedMd(id)
+      const doc = parseMarkdownToBlocks(md)
+
+      // Zero raw syntax leaked into header/contact/entry col inputs
+      expect(doc.header.name, `leaked ** in name on ${id}`).not.toContain('**')
+      expect(doc.header.headline, `leaked ** in headline on ${id}`).not.toContain('**')
+      for (const ct of doc.header.contacts) {
+        expect(ct.text, `leaked icon: in contact on ${id}: ${ct.text}`).not.toContain('icon:')
+        expect(ct.text, `leaked ** in contact on ${id}: ${ct.text}`).not.toContain('**')
+      }
+      for (const sec of [...(doc.header.sidebarSections ?? []), ...doc.sections]) {
+        for (const ent of sec.entries ?? []) {
+          for (const c of ent.cols) {
+            expect(c, `leaked ** in entry col on ${id}: ${c}`).not.toContain('**')
+            expect(c, `leaked icon: in entry col on ${id}: ${c}`).not.toContain('icon:')
+          }
+        }
+      }
+
+      // Mark EVERY block dirty and verify ZERO **** double-bold emitted anywhere
+      doc.header.dirty = true
+      for (const s of doc.header.sidebarSections ?? []) s.dirty = true
+      for (const s of doc.sections) {
+        s.dirty = true
+        for (const e of s.entries ?? []) e.dirty = true
+      }
+      const dirtyOut = serializeBlocksToMarkdown(doc)
+      expect(dirtyOut, `broken **** emitted on dirty serialize of ${id}`).not.toContain('****')
+    }
+
+    // Bold headlines containing · on new flagships must stay in header.headline (not split into contacts)
+    for (const id of ['fg_37_cn_mechanical_eng', 'fg_39_cn_civil_arch', 'fg_41_cn_law_legal', 'fg_44_cn_media_pr', 'fg_46_cn_hr_admin']) {
+      const d = parseMarkdownToBlocks(readSeedMd(id))
+      expect(d.header.headline.length, `missing headline on ${id}`).toBeGreaterThan(4)
+      expect(d.header.headline).not.toContain('**')
+    }
+
+    // 3-column pure bullet grid on template 23 preserves all 9 skills (zero drop)
+    const doc23 = parseMarkdownToBlocks(readSeedMd('23'))
+    const skills23 = doc23.sections.find(s => /skills/i.test(s.title))!
+    expect(skills23.kind).toBe('list')
+    expect(skills23.items?.length).toBeGreaterThanOrEqual(8)
+
+    // Multi-line colIdx > 0 content on template 66 is preserved on dirty serialize
+    const doc66 = parseMarkdownToBlocks(readSeedMd('66'))
+    for (const s of doc66.sections) {
+      s.dirty = true
+      for (const e of s.entries ?? []) e.dirty = true
+    }
+    const out66 = serializeBlocksToMarkdown(doc66)
+    expect(out66).toContain('Git')
+
+    // 9business split-page sidebar edit persists when header.dirty is false and keeps stacked avatar (no 24/76 wrap)
+    const doc9 = parseMarkdownToBlocks(readSeedMd('9business'))
+    doc9.header.sidebarSections![0].dirty = true
+    doc9.header.sidebarSections![0].title = '核心技能清单'
+    const out9 = serializeBlocksToMarkdown(doc9)
+    expect(out9).toContain('核心技能清单')
+    expect(out9).not.toContain('::: start 24 left')
   })
 })

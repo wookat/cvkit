@@ -185,13 +185,14 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
     }
   }, [isAuthed, refreshMe, loadTokens])
 
+  const hasMe = Boolean(me)
   useEffect(() => {
     if (typeof location !== 'undefined' && location.hash === '#agent') {
       requestAnimationFrame(() => {
         document.getElementById('agent')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
     }
-  }, [isAuthed])
+  }, [isAuthed, hasMe])
 
   if (!isAuthed || !me) {
     return (

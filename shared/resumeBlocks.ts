@@ -63,6 +63,8 @@ export interface ResumeSectionBlock {
   iconToken?: string
   kind: SectionKind
   preambleMd?: string
+  preambleItems?: KeyValueItem[]
+  preambleFlex?: boolean
   entries?: ExperienceEntry[]
   listLayout?: 'list' | '2col-grid'
   items?: KeyValueItem[]
@@ -93,12 +95,14 @@ function cleanSpaces(s: string): string {
   return s.replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-function stripOuterBold(s: string): string {
-  let out = s.trim()
-  while (out.startsWith('**') && out.endsWith('**') && out.length > 4 && !out.slice(2, -2).includes('**')) {
-    out = out.slice(2, -2).trim()
-  }
-  return out
+function stripBoldMarkers(s: string): string {
+  return s.replace(/\*\*/g, '').trim()
+}
+
+function stripIconPrefix(s: string): { iconToken?: string; rest: string } {
+  const m = s.trim().match(/^icon:([a-zA-Z0-9_-]+)\s+(.*)$/)
+  if (m) return { iconToken: m[1], rest: m[2].trim() }
+  return { rest: s.trim() }
 }
 
 export function extractTitleBadgesAndIcon(rawCol: string): {
@@ -107,38 +111,31 @@ export function extractTitleBadgesAndIcon(rawCol: string): {
   badges: string[]
 } {
   let s = rawCol.replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').trim()
-  let iconToken: string | undefined
+  const iconRes = stripIconPrefix(s)
+  const iconToken = iconRes.iconToken
+  s = iconRes.rest
 
-  const iconMatch = s.match(/^icon:([a-zA-Z0-9_-]+)\s+/)
-  if (iconMatch) {
-    iconToken = iconMatch[1]
-    s = s.slice(iconMatch[0].length).trim()
-  }
-
-  // Extract trailing/inline backtick pill badges (e.g. `985` `211` `双一流`)
+  // Extract inline or trailing backtick pill badges anywhere in col[0] (e.g. `985` `211` `双一流`)
   const badges: string[] = []
-  const badgeTailRe = /(?:\s+`([^`]+)`)+$/
-  if (badgeTailRe.test(s)) {
-    const m = s.match(badgeTailRe)
-    if (m) {
-      for (const bm of m[0].matchAll(/`([^`]+)`/g)) {
-        if (bm[1].trim()) badges.push(bm[1].trim())
-      }
-      s = s.slice(0, s.length - m[0].length).trim()
-    }
-  }
+  s = s.replace(/`([^`]{1,28})`/g, (_, inner: string) => {
+    const t = inner.trim()
+    if (t) badges.push(t)
+    return ' '
+  })
 
-  s = stripOuterBold(s)
+  // Strip any remaining inline icon: tokens & bold markers so form inputs stay 100% syntax-free
+  s = s.replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')
+  s = stripBoldMarkers(s)
   return { ...(iconToken ? { iconToken } : {}), text: cleanSpaces(s), badges }
 }
 
 export function formatTitleCol(col: { iconToken?: string; text: string; badges: string[] }): string {
-  const cleanText = stripOuterBold(col.text || '')
+  const cleanText = cleanSpaces(stripBoldMarkers(col.text || ''))
   const parts: string[] = []
   if (col.iconToken) parts.push(`icon:${col.iconToken}`)
   if (cleanText) parts.push(`**${cleanText}**`)
   for (const b of col.badges ?? []) {
-    const t = b.trim()
+    const t = b.trim().replace(/`/g, '')
     if (t) parts.push(`\`${t}\``)
   }
   return parts.join(' ')
@@ -148,7 +145,7 @@ export function splitContactItems(rawLine: string): ContactItem[] {
   const line = rawLine.replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').trim()
   if (!line) return []
 
-  // Split by ·, |, ｜, or " / " while keeping URLs inside (...://...) intact
+  // Split by ·, |, ｜, " / ", or whitespace before a new icon:* token while keeping URLs inside (...://...) intact
   const segments: string[] = []
   let buf = ''
   let parenDepth = 0
@@ -168,6 +165,11 @@ export function splitContactItems(rawLine: string): ContactItem[] {
       }
       if (ch === '/' && line[i - 1] === ' ' && line[i + 1] === ' ') {
         if (buf.trim()) segments.push(buf.trim())
+        buf = ''
+        continue
+      }
+      if (/\s/.test(ch) && buf.trim().length > 0 && /^\s+icon:[a-zA-Z0-9_-]+\s+/.test(line.slice(i))) {
+        segments.push(buf.trim())
         buf = ''
         continue
       }
@@ -201,7 +203,7 @@ export function splitContactItems(rawLine: string): ContactItem[] {
         href = inlineLink[3].trim()
       }
     }
-    rest = stripOuterBold(rest)
+    rest = cleanSpaces(stripBoldMarkers(rest.replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')))
     if (!rest && !href) continue
     items.push({
       id: nextId('ct'),
@@ -326,12 +328,19 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
       const blockLines = bodyLines.slice(i, endIdx + 1)
       const nonEmptyCols = cols.map(c => c.map(x => x.trim()).filter(Boolean))
       const extraSubLines: string[] = []
+      const extraBullets: string[] = []
 
-      const flatCols = nonEmptyCols.map((cLines, colIdx) => {
+      const flatCols = nonEmptyCols.map(cLines => {
         if (!cLines.length) return ''
-        if (colIdx === 0 && cLines.length > 1) {
-          // Preserve secondary line(s) in col 0 (e.g. major/role under school/company) as summary
-          for (let k = 1; k < cLines.length; k++) extraSubLines.push(cLines[k])
+        // Preserve secondary line(s) in ANY column (e.g. major/role under col 0, tech stack or links in col 1+)
+        for (let k = 1; k < cLines.length; k++) {
+          const line = cLines[k]
+          if (isBulletLine(line)) {
+            const b = line.replace(/^(?:[-*+]|\d+[.)])\s+/, '').trim()
+            if (b) extraBullets.push(b)
+          } else {
+            extraSubLines.push(line)
+          }
         }
         return cLines[0].replace(/^[-*+]\s+/, '').replace(/^#{1,4}\s+/, '').trim()
       })
@@ -343,7 +352,10 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
           : [flatCols[0], flatCols[1], flatCols.slice(2, -1).join(' · '), flatCols[flatCols.length - 1]]
 
       const col0 = extractTitleBadgesAndIcon(clampedCols[0] || '')
-      const otherCols = clampedCols.slice(1).map(c => cleanSpaces(stripOuterBold(c)))
+      const otherCols = clampedCols.slice(1).map(c => {
+        const cleaned = c.replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')
+        return cleanSpaces(stripBoldMarkers(cleaned))
+      })
       const allCols = [col0.text, ...otherCols]
       const layout: HeaderColLayout =
         allCols.length >= 4 ? '4col' : allCols.length === 3 ? '3col' : allCols.length === 2 ? '2col' : '1col'
@@ -357,7 +369,7 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
         ...(col0.iconToken ? { iconToken: col0.iconToken } : {}),
         badges: col0.badges,
         summary: extraSubLines.join('\n'),
-        bullets: [],
+        bullets: extraBullets,
       }
       curRawLines = [...blockLines]
       i = endIdx + 1
@@ -460,6 +472,18 @@ function parseSectionBody(
   }
   if (tableStart >= 0) {
     const preambleMd = bodyLines.slice(0, tableStart).join('\n').trim()
+    const preambleFlex = /^:::\s*start\b/im.test(preambleMd)
+    const preambleItems: KeyValueItem[] = []
+    if (preambleMd) {
+      for (const rawLine of preambleMd.split('\n')) {
+        const t = rawLine.trim()
+        if (!t || /^:::/.test(t)) continue
+        const item = parseBulletItem(t)
+        item.label = cleanSpaces(stripBoldMarkers(item.label))
+        item.text = cleanSpaces(stripBoldMarkers(item.text))
+        if (item.label || item.text) preambleItems.push(item)
+      }
+    }
     const headers = parseGfmRow(bodyLines[tableStart])
     const rows: string[][] = []
     let r = tableStart + 2
@@ -475,6 +499,7 @@ function parseSectionBody(
       ...(iconToken ? { iconToken } : {}),
       kind: 'table',
       ...(preambleMd ? { preambleMd } : {}),
+      ...(preambleItems.length ? { preambleItems, preambleFlex } : {}),
       table: { headers, rows },
     }
   }
@@ -493,18 +518,18 @@ function parseSectionBody(
     }
   }
 
-  // 2. Detect single 2-column pure bullet grid (listLayout: '2col-grid')
+  // 2. Detect single multi-column pure bullet grid (2-col or 3-col, e.g. 23/25 Professional Skills)
   const firstNonEmptyIdx = bodyLines.findIndex(l => l.trim().length > 0)
   if (firstNonEmptyIdx >= 0 && /^:::\s*start\b/i.test(bodyLines[firstNonEmptyIdx].trim())) {
     const { endIdx, cols } = parseTopLevelFlexBlock(bodyLines, firstNonEmptyIdx)
     const restNonEmpty = bodyLines.slice(endIdx + 1).filter(l => l.trim().length > 0)
     if (
       restNonEmpty.length === 0 &&
-      cols.length === 2 &&
-      isPureBulletList(cols[0]) &&
-      isPureBulletList(cols[1])
+      cols.length >= 2 &&
+      cols.every(c => isPureBulletList(c))
     ) {
-      const items = [...cols[0], ...cols[1]]
+      const items = cols
+        .flat()
         .filter(l => isBulletLine(l))
         .map(l => parseBulletItem(l))
       return {
@@ -657,19 +682,22 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
       // Split inline "林知远   Web前端开发工程师" if separated by 2+ spaces
       const split2 = rawTitle.match(/^(\S.{0,24}?)\s{2,}(.+)$/)
       if (split2) {
-        name = stripOuterBold(split2[1].trim())
-        if (!headline) headline = stripOuterBold(split2[2].trim())
+        name = cleanSpaces(stripBoldMarkers(split2[1].trim()))
+        if (!headline) headline = cleanSpaces(stripBoldMarkers(split2[2].trim()))
       } else {
-        name = stripOuterBold(rawTitle)
+        name = cleanSpaces(stripBoldMarkers(rawTitle))
       }
       continue
     }
 
     seenTextCol = true
     // First non-contact bold/role line right after name -> headline
-    const looksContact = /icon:|@|https?:\/\/|github\.com|linkedin\.com|\d{3,}[-.\s]?\d{3,}|[|｜·]/.test(t)
+    // Keep fully wrapped **Headline · Role** lines as headline when they contain no explicit contact tokens
+    const hasExplicitContact = /icon:|@|https?:\/\/|github\.com|linkedin\.com|\d{3,}[-.\s]?\d{3,}/.test(t)
+    const isWrappedBoldHeadline = /^\*\*[^*]+\*\*$/.test(t) && !hasExplicitContact
+    const looksContact = hasExplicitContact || (!isWrappedBoldHeadline && /[|｜·]/.test(t))
     if (!headline && !looksContact && t.length <= 90) {
-      headline = cleanSpaces(stripOuterBold(t))
+      headline = cleanSpaces(stripBoldMarkers(t))
       continue
     }
 
@@ -969,10 +997,13 @@ export function parseMarkdownToBlocks(md: string): ResumeDocumentModel {
 // ---- Serializers ----
 
 function serializeHeaderBlock(h: HeaderBlock): string {
-  if (!h.dirty) return h.rawMd
+  const anySidebarDirty = Boolean(h.sidebarSections?.some(s => s.dirty))
+  if (!h.dirty && !anySidebarDirty) return h.rawMd
   const hashes = '#'.repeat(h.nameHeadingLevel || 1)
-  const textLines: string[] = [`${hashes} ${h.name.trim() || '我的简历'}`]
-  if (h.headline.trim()) textLines.push(`**${stripOuterBold(h.headline)}**`)
+  const cleanName = cleanSpaces(stripBoldMarkers(h.name || '')) || '我的简历'
+  const textLines: string[] = [`${hashes} ${cleanName}`]
+  const cleanHeadline = cleanSpaces(stripBoldMarkers(h.headline || ''))
+  if (cleanHeadline) textLines.push(`**${cleanHeadline}**`)
   const contactLine = serializeContactItems(h.contacts)
   if (contactLine) textLines.push(contactLine)
 
@@ -981,10 +1012,18 @@ function serializeHeaderBlock(h: HeaderBlock): string {
   if (meta?.badgeMd && meta?.avatarMd) {
     body = ['::: start', meta.badgeMd, ':::', ...textLines, ':::', meta.avatarMd, '::: end'].join('\n')
   } else if (meta?.avatarMd) {
-    body =
-      meta.avatarSide === 'left'
-        ? ['::: start 24 left', meta.avatarMd, '::: 76 left', ...textLines, '::: end'].join('\n')
-        : ['::: start 76 left', ...textLines, '::: 24 right', meta.avatarMd, '::: end'].join('\n')
+    // Only wrap avatar in side-by-side ::: start 24/76 if the original header used outer flex columns
+    if (meta.outerColArgs && meta.outerColArgs.length >= 2) {
+      body =
+        meta.avatarSide === 'left'
+          ? ['::: start 24 left', meta.avatarMd, '::: 76 left', ...textLines, '::: end'].join('\n')
+          : ['::: start 76 left', ...textLines, '::: 24 right', meta.avatarMd, '::: end'].join('\n')
+    } else {
+      body =
+        meta.avatarSide === 'right'
+          ? [...textLines, meta.avatarMd].join('\n')
+          : [meta.avatarMd, ...textLines].join('\n')
+    }
   } else {
     body = textLines.join('\n')
   }
@@ -1075,12 +1114,32 @@ function serializeSectionBody(sec: ResumeSectionBlock): string {
   if (sec.kind === 'table' && sec.table) {
     const { headers, rows } = sec.table
     const colCount = Math.max(headers.length, ...rows.map(r => r.length), 1)
-    const padRow = (r: string[]) => Array.from({ length: colCount }, (_, idx) => (r[idx] ?? '').trim())
+    const padRow = (r: string[]) =>
+      Array.from({ length: colCount }, (_, idx) => (r[idx] ?? '').trim().replace(/\|/g, '｜'))
     const hLine = `| ${padRow(headers).join(' | ')} |`
     const sLine = `| ${Array.from({ length: colCount }, () => ':---:').join(' | ')} |`
     const bodyRows = rows.map(r => `| ${padRow(r).join(' | ')} |`).join('\n')
     const tableMd = [hLine, sLine, bodyRows].filter(Boolean).join('\n')
-    return sec.preambleMd?.trim() ? `${sec.preambleMd.trim()}\n${tableMd}` : tableMd
+    let preambleOut = ''
+    if (sec.preambleItems && sec.preambleItems.length > 0) {
+      const formatted = sec.preambleItems
+        .map(it => {
+          const lbl = cleanSpaces(stripBoldMarkers(it.label || ''))
+          const txt = cleanSpaces(stripBoldMarkers(it.text || ''))
+          if (lbl && txt) return `**${lbl}**：${txt}`
+          if (lbl) return `**${lbl}**`
+          return txt
+        })
+        .filter(Boolean)
+      if (formatted.length > 0) {
+        preambleOut = sec.preambleFlex
+          ? `::: start\n${formatted.join('\n:::\n')}\n::: end`
+          : formatted.join('\n')
+      }
+    } else if (sec.preambleMd?.trim()) {
+      preambleOut = sec.preambleMd.trim()
+    }
+    return preambleOut ? `${preambleOut}\n${tableMd}` : tableMd
   }
   if (sec.kind === 'text') {
     return (sec.paragraphs ?? []).map(p => p.trim()).filter(Boolean).join('\n\n')

@@ -30,12 +30,16 @@ describe('Template gallery 6-industry taxonomy and quick scenario presets', () =
       'medical-general',
     ])
 
-    const entries = Object.values(catalog as Record<string, { tags?: string[] }>)
+    const entries = Object.entries(catalog as Record<string, { tags?: string[] }>)
     expect(entries).toHaveLength(160)
     for (const opt of roleGroup.options) {
-      const count = entries.filter(t => matchTaxonomy(t.tags ?? [], { role: opt.value })).length
+      const count = entries.filter(([, t]) => matchTaxonomy(t.tags ?? [], { role: opt.value })).length
       expect(count, `industry ${opt.value} should have >= 5 matching templates`).toBeGreaterThanOrEqual(5)
     }
+    const unmatched = entries
+      .filter(([, t]) => !roleGroup.options.some(opt => matchTaxonomy(t.tags ?? [], { role: opt.value })))
+      .map(([id]) => id)
+    expect(unmatched, `orphaned templates with zero matching industry tracks`).toEqual([])
   })
 
   it('matches templates across all 3 axes and provides 7 quick scenario presets', () => {

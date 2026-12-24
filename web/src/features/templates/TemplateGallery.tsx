@@ -264,7 +264,10 @@ export default function TemplateGallery({
           <Tabs
             ariaLabel="模板层级"
             value={tier}
-            onChange={setTier}
+            onChange={v => {
+              setActiveScenario('')
+              setTier(v)
+            }}
             options={[
               { value: 'all', label: tr('tpl.tierAll', { count: ALL_ENTRIES.length }) },
               { value: 'flagship', label: tr('tpl.tierFlagship', { count: FLAGSHIP_COUNT }) },
@@ -272,7 +275,10 @@ export default function TemplateGallery({
           />
           <button
             type="button"
-            onClick={() => setOnlyFav(v => !v)}
+            onClick={() => {
+              setActiveScenario('')
+              setOnlyFav(v => !v)
+            }}
             className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
               onlyFav
                 ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -298,7 +304,10 @@ export default function TemplateGallery({
               aria-label="搜索模板名称、标签或编号"
               placeholder={tr('tpl.searchPlaceholder')}
               value={q}
-              onChange={e => setQ(e.target.value)}
+              onChange={e => {
+                setActiveScenario('')
+                setQ(e.target.value)
+              }}
               className="w-full h-8 pl-8 pr-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs transition-colors"
             />
             {q && (

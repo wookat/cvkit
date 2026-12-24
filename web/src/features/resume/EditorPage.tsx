@@ -565,7 +565,7 @@ export default function EditorPage({
       // 画布快捷键：Ctrl/Cmd + = / - / 0 实时缩放；非源码/MD 输入焦点时支持 Ctrl/Cmd + Z 撤销重做
       const target = e.target as HTMLElement | null
       const inEditorInput = Boolean(
-        target?.closest('.cm-editor, .ProseMirror, input, textarea, select'),
+        target?.closest('.cm-editor, .ProseMirror, [contenteditable="true"], input, textarea, select'),
       )
       if (key === '=' || key === '+') {
         if (!inEditorInput) {

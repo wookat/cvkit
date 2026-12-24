@@ -64,15 +64,17 @@ describe('web/src/features/resume/sectionPresets', () => {
     expect(getFieldPlaceholders('Education', 'en').c0).toContain('University')
   })
 
-  it('sanitizes polish_block LLM replies by stripping rogue headings/directives and extracting clean bullets (Review Focus #3)', () => {
-    const rogueReply = `\`\`\`markdown
-## 工作经历
+  it('sanitizes polish_block LLM replies by stripping indented/hyphenated fences, headings, and nested directives (Review Focus #3)', () => {
+    const rogueReply = `  \`\`\`md-resume
+##### 工作经历
 ::: start 68 left
+::: start 50 left
 **字节跳动**
+::: end
 ::: end
 - 主导高并发接口重构，响应耗时缩短 **48%**
 - 搭建全链路监控看板，线上故障恢复时间缩短 **60%**
-\`\`\``
+  \`\`\``
     const parsed = parsePolishBlockReply(rogueReply)
     expect(parsed.bullets).toEqual([
       '主导高并发接口重构，响应耗时缩短 **48%**',

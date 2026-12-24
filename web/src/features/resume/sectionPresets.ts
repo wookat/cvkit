@@ -341,25 +341,25 @@ export function createSectionFromPreset(
 export function parsePolishBlockReply(raw: string): { bullets: string[]; summary: string } {
   const cleaned = String(raw || '')
     .replace(/\r\n?/g, '\n')
-    .replace(/^```[a-z]*\s*$/gim, '')
+    .replace(/^\s*```[^\n]*$/gm, '')
   const lines = cleaned.split('\n')
 
   const bullets: string[] = []
   const summaryLines: string[] = []
-  let inFlex = false
+  let flexDepth = 0
 
   for (const line of lines) {
     const t = line.trim()
     if (!t) continue
     if (/^:::\s*start\b/i.test(t)) {
-      inFlex = true
+      flexDepth += 1
       continue
     }
     if (/^:::\s*end\b/i.test(t)) {
-      inFlex = false
+      flexDepth = Math.max(0, flexDepth - 1)
       continue
     }
-    if (inFlex || /^:::/.test(t) || /^#{1,4}\s+/.test(t)) continue
+    if (flexDepth > 0 || /^:::/.test(t) || /^#{1,6}\s+/.test(t)) continue
 
     const bm = t.match(/^(?:[-*+•]|\d+[.)])\s+(.*)$/)
     if (bm && bm[1].trim()) {
