@@ -1,6 +1,7 @@
 // 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 零闪烁样式预热缓存 + 点阵画布 Base UI 预览弹窗
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
+import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
 import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../design-system'
@@ -58,7 +59,13 @@ function PreviewSkeleton() {
   )
 }
 
-export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
+export default function TemplateGallery({
+  onPick,
+  onOpenResume,
+}: {
+  onPick: (id: string) => void
+  onOpenResume?: (resumeId: string) => void
+}) {
   const repo = useRepo()
   const { toast } = useFeedback()
   const { t: tr } = useI18n()
@@ -229,6 +236,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          {onOpenResume && <QuickImportButton variant="secondary" size="sm" onImported={onOpenResume} />}
           <Tabs
             ariaLabel="模板层级"
             value={tier}

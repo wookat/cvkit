@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ProgressRecord, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import QuickImportButton from '../../components/QuickImportButton'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
@@ -294,6 +295,8 @@ export default function ResumeList({
               { value: 'grid', label: t('resumes.viewGrid'), icon: 'layout-grid' },
             ]}
           />
+
+          <QuickImportButton variant="secondary" size="md" onImported={onEdit} />
 
           <Button variant="primary" size="md" icon="plus" onClick={() => navigate({ page: 'templates' })}>
             {t('resumes.newBtn')}

@@ -251,6 +251,16 @@ export const api = {
     return req<ResumeLivePayload>(path, { signal: params?.signal, cache: 'no-store' })
   },
 
+  // 免登录 5 秒旧简历解析导入
+  importDraft: (b: { filename: string; data: string }) =>
+    req<{
+      title: string
+      md: string
+      detectedLang: 'zh' | 'en'
+      suggestedTemplateId: string
+      suggestedPaperSize: 'a4' | 'letter'
+    }>('/import-draft', { method: 'POST', body: JSON.stringify(b) }),
+
   // 服务端安全导出（免登录按 IP 限流可用，已登录自动 401 刷新重试）与测量
   measure: (b: { md: string; templateId: string; opts?: PaperOptions; photo?: string; targetPages?: number | null }) =>
     req<{ pageCount: number; contentHeightPx: number; overflowPx: number; fits: boolean }>('/measure', {

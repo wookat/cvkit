@@ -176,6 +176,7 @@ export default function App() {
             onGoResumes={() => navigate({ page: 'resumes' })}
             onGoAccount={() => navigate({ page: 'account' })}
             onPickTemplate={tplId => navigate({ page: 'editor', templateId: tplId })}
+            onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
             onLogin={() => login()}
           />
         </Suspense>
@@ -538,7 +539,10 @@ export default function App() {
         <ErrorBoundary>
           <Suspense fallback={PAGE_FALLBACK}>
             {route.page === 'templates' ? (
-              <TemplateGallery onPick={id => navigate({ page: 'editor', templateId: id })} />
+              <TemplateGallery
+                onPick={id => navigate({ page: 'editor', templateId: id })}
+                onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
+              />
             ) : route.page === 'resumes' ? (
               <ResumeList
                 key={syncTick}

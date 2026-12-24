@@ -895,5 +895,33 @@ describe('overhauled /api/* and /api/mcp', () => {
     const badJsonProb = (await badJson.json()) as { code: string }
     expect(badJsonProb.code).toBe('validation_error')
     expect(tables.ops_events.filter(e => e.kind === 'api_500')).toHaveLength(0)
+
+    // 7. Public zero-login POST /api/import-draft structures raw text & rejects corrupt/empty files with 422
+    const sampleTxt = 'Alex Rivera\nalex@example.com | github.com/alex\n\nEXPERIENCE\nStripe — Staff Engineer   Jan 2022 - Present\n• Built distributed payment pipeline\n'
+    const draftRes = await app.fetch(new Request('https://codecv.zalize.com/api/import-draft', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.55' },
+      body: JSON.stringify({ filename: 'Alex_Rivera.txt', data: btoa(unescape(encodeURIComponent(sampleTxt))) }),
+    }), env)
+    expect(draftRes.status).toBe(200)
+    const draftJson = (await draftRes.json()) as {
+      title: string
+      md: string
+      detectedLang: string
+      suggestedTemplateId: string
+      suggestedPaperSize: string
+    }
+    expect(draftJson.detectedLang).toBe('en')
+    expect(draftJson.suggestedTemplateId).toBe('fg_02_silicon_mono')
+    expect(draftJson.suggestedPaperSize).toBe('letter')
+    expect(draftJson.md).toContain('# Alex Rivera')
+    expect(draftJson.md).toContain('## Experience')
+
+    const corruptPdf = await app.fetch(new Request('https://codecv.zalize.com/api/import-draft', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.55' },
+      body: JSON.stringify({ filename: 'broken.pdf', data: btoa('not-a-valid-pdf') }),
+    }), env)
+    expect(corruptPdf.status).toBe(422)
   })
 })

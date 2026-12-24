@@ -1,8 +1,11 @@
 // 公开只读路由（健康检查、静态 WebP 优先缩略图 + Edge Cache、公开分享、广场、社区公开读，统一 camelCase）
 import { Hono } from 'hono'
 import { eq } from 'drizzle-orm'
+import { extractText as extractPdfText } from 'unpdf'
+import mammoth from 'mammoth'
 import { coverHref } from '../../../shared/compose'
-import { MeasureBodySchema } from '../../../shared/schemas'
+import { structureRawResumeText } from '../../../shared/resumeParse'
+import { MasterImportSchema, MeasureBodySchema } from '../../../shared/schemas'
 import type { GalleryResumeSummary, MianjingEntry, PostComment, PostSummary } from '../../../shared/types'
 import { resolvePrincipal } from '../../_auth'
 import { TPL_SET } from '../../_catalog'
@@ -12,7 +15,7 @@ import exportRoute, { measureResume, renderResume } from '../_export'
 import { getResumeLiveState, verifyLiveWatchToken } from '../_live'
 import mcpRoute from '../_mcp'
 import { dbOf, notFound, rateLimit, rl429, safeWaitUntil, type ApiEnv } from '../_ctx'
-import { problem, zodFieldErrors } from '../_errors'
+import { logJson, problem, zodFieldErrors } from '../_errors'
 
 interface GlobalWithCaches {
   caches?: { default?: Cache }
@@ -185,6 +188,55 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       return notFound(c, '简历不存在')
     }
     return c.json(state.payload)
+  })
+
+  // POST /import-draft — 免登录 5 秒旧简历解析导入（IP 限流 + 6MB 限制 + 确定性结构化，零 AI 额度消耗）
+  app.post('/import-draft', async c => {
+    if (!(await rateLimit(c, 'import_draft', 15, 300))) return rl429(c)
+    const parsed = MasterImportSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) {
+      return problem(c, 400, 'validation_error', '导入文件参数无效', { errors: zodFieldErrors(parsed.error) })
+    }
+    const { filename, data } = parsed.data
+    let bytes: Uint8Array
+    try {
+      const bin = atob(data)
+      if (bin.length > 6 * 1024 * 1024) {
+        return problem(c, 413, 'validation_error', '文件体积不能超过 6MB')
+      }
+      bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    } catch {
+      return problem(c, 400, 'validation_error', '文件内容解码失败（非法 base64）')
+    }
+
+    const extName = filename.toLowerCase().split('.').pop() || ''
+    let text = ''
+    if (extName === 'pdf') {
+      try {
+        const pdfRes = await extractPdfText(bytes, { mergePages: true })
+        text = Array.isArray(pdfRes.text) ? pdfRes.text.join('\n') : String(pdfRes.text || '')
+      } catch (e: unknown) {
+        logJson('warn', 'public_pdf_parse_failed', { requestId: c.get('requestId'), err: String(e).slice(0, 140) })
+        return problem(c, 422, 'validation_error', 'PDF 文件解析失败，请确认文件未加密或改用 .docx / .md 导入')
+      }
+    } else if (extName === 'docx') {
+      try {
+        const docxRes = await mammoth.extractRawText({ arrayBuffer: bytes.slice().buffer })
+        text = docxRes.value || ''
+      } catch (e: unknown) {
+        logJson('warn', 'public_docx_parse_failed', { requestId: c.get('requestId'), err: String(e).slice(0, 140) })
+        return problem(c, 422, 'validation_error', 'DOCX 文件解析失败，请检查文件是否损坏')
+      }
+    } else {
+      text = new TextDecoder().decode(bytes)
+    }
+
+    if (!text.trim() || text.trim().length < 15) {
+      return problem(c, 422, 'validation_error', '未提取到有效简历文本，请检查文件是否为扫描图片 PDF')
+    }
+
+    return c.json(structureRawResumeText(text, filename))
   })
 
   app.post('/export', exportRoute())

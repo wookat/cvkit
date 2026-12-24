@@ -1,6 +1,7 @@
 // 产品官网落地页（/）：Figma Creative Studio UI3 扁平零阴影设计 · 三态交互式点阵画布展示窗 · AI Agent MCP v3 & /live 实时观摩交互演练 · 8 套色块舞台精选皮肤
 import { useState } from 'react'
 import { BRAND, brandHostOf, resolveBrandOrigin } from '../../../../shared/brand'
+import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
 import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, Tabs } from '../../design-system'
@@ -143,6 +144,7 @@ export default function Landing({
   onGoResumes,
   onGoAccount,
   onPickTemplate,
+  onOpenResume,
   onLogin,
 }: {
   isAuthed?: boolean
@@ -152,6 +154,7 @@ export default function Landing({
   onGoResumes: () => void
   onGoAccount: () => void
   onPickTemplate: (templateId: string) => void
+  onOpenResume?: (resumeId: string) => void
   onLogin: () => void
 }) {
   const { dark, toggleDark } = useTheme()
@@ -288,22 +291,18 @@ export default function Landing({
             <Button variant="primary" size="lg" iconRight="arrow-right" onClick={onEnter}>
               {isAuthed || hasDrafts ? t('landing.hero.ctaNew') : t('landing.hero.ctaStart')}
             </Button>
+            {onOpenResume && (
+              <QuickImportButton variant="secondary" size="lg" onImported={onOpenResume} />
+            )}
             {isAuthed || hasDrafts ? (
               <Button variant="secondary" size="lg" icon="file-text" onClick={onGoResumes}>
                 {t('landing.hero.ctaResumes')}
               </Button>
             ) : (
-              <Button variant="secondary" size="lg" icon="wand" onClick={onGoAccount}>
+              <Button variant="ghost" size="lg" icon="wand" onClick={onGoAccount}>
                 {t('landing.hero.ctaAgent')}
               </Button>
             )}
-            <a
-              href="#agent"
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[var(--radius-lg)] text-[13.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-            >
-              <span>{t('landing.hero.ctaLearnMcp')}</span>
-              <Icon name="chevron-down" size={14} />
-            </a>
           </div>
         </section>
 
