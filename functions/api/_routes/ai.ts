@@ -341,6 +341,12 @@ JD：${jd.slice(0, 2000)}
     const safeJd = (jd ?? '').slice(0, 3_000)
     const prompts: Record<typeof action, string> = {
       perf: `润色下面这段简历内容，使其更专业、有结果导向（保留 markdown 格式，只返回润色后文本）：\n${safeText}`,
+      polish_block: `你是资深全行业简历润色顾问。请优化下面单段经历/模块的要点表达，使其更精炼、专业且突出量化成果。
+严格遵守以下格式要求：
+1. 只返回润色后的要点列表（每条以 "- " 开头，可用 **加粗** 突出核心指标）或简短正文，不要输出任何解释或代码块标记；
+2. 严禁输出 ## / ### 章节标题，严禁输出 ::: 布局指令，严禁更改或重复公司名称、学校、岗位或时间。${safeJd ? `\n当前模块上下文：${safeJd}` : ''}
+待润色内容：
+${safeText}`,
       gen: `根据下面信息写一段简历 markdown（小节 ##、要点 -、加粗 **）：\n${safeText}${safeJd ? `\n目标岗位：${safeJd}` : ''}`,
       proof: `校对下面简历文本的错别字与语病，返回修正后的文本（保留 markdown 格式）：\n${safeText}`,
       score: `你是简历评估专家。给下面这份简历打分并输出：
@@ -377,6 +383,32 @@ ${safeText}`,
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return llmFailureResponse(c, llm)
     }
-    return c.json({ text: llm.text })
+    const outText =
+      action === 'polish_block'
+        ? llm.text
+            .replace(/\r\n?/g, '\n')
+            .replace(/^```[a-z]*\s*$/gim, '')
+            .split('\n')
+            .reduce<{ inFlex: boolean; lines: string[] }>(
+              (acc, line) => {
+                const t = line.trim()
+                if (/^:::\s*start\b/i.test(t)) {
+                  acc.inFlex = true
+                  return acc
+                }
+                if (/^:::\s*end\b/i.test(t)) {
+                  acc.inFlex = false
+                  return acc
+                }
+                if (acc.inFlex || /^:::/.test(t) || /^#{1,4}\s+/.test(t)) return acc
+                acc.lines.push(line)
+                return acc
+              },
+              { inFlex: false, lines: [] },
+            )
+            .lines.join('\n')
+            .trim()
+        : llm.text
+    return c.json({ text: outText })
   })
 }

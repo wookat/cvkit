@@ -24,6 +24,7 @@ export const PROGRESS_STAGES = [
 
 export const AI_ACTIONS = [
   'perf',
+  'polish_block',
   'gen',
   'proof',
   'score',

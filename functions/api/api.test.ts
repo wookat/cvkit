@@ -930,5 +930,50 @@ describe('overhauled /api/* and /api/mcp', () => {
       body: JSON.stringify({ filename: 'archive.zip', data: btoa('PK\x03\x04binary-payload-data-long-enough') }),
     }), env)
     expect(unsupportedExt.status).toBe(400)
+
+    // 8. Dedicated card-level polish_block action injects section context and strips rogue ## / ::: directives
+    env.LLM_API_KEY = 'configured-key'
+    let capturedPolishPrompt = ''
+    const origFetch = globalThis.fetch
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      if (init?.body) capturedPolishPrompt = String(init.body)
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content:
+                  '```markdown\n## 实习经历\n::: start 68 left\n**某公司**\n::: end\n- 主导核心接口重构，P99 响应耗时降低 **42%**\n- 建立自动化压测门禁，线上故障率下降 **65%**\n```',
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }) as typeof fetch
+    try {
+      const polishRes = await app.fetch(
+        new Request('https://codecv.zalize.com/api/ai', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+          body: JSON.stringify({
+            action: 'polish_block',
+            text: '- 负责接口开发\n- 参与测试',
+            jd: '实习经历｜字节跳动 后端开发实习生',
+          }),
+        }),
+        env,
+      )
+      expect(polishRes.status).toBe(200)
+      expect(capturedPolishPrompt).toContain('实习经历｜字节跳动 后端开发实习生')
+      const polishJson = (await polishRes.json()) as { text: string }
+      expect(polishJson.text).toContain('主导核心接口重构')
+      expect(polishJson.text).toContain('建立自动化压测门禁')
+      expect(polishJson.text).not.toContain('## ')
+      expect(polishJson.text).not.toContain(':::')
+      expect(polishJson.text).not.toContain('```')
+    } finally {
+      globalThis.fetch = origFetch
+    }
   })
 })
