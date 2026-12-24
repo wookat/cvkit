@@ -216,6 +216,25 @@ const ZH = {
   'import.success': '已将「{title}」导入工作台并自动匹配模板',
   'import.failed': '导入失败：{reason}',
 
+  // Structured Form Editor (Universal Resume Studio)
+  'form.basicInfo': '基本信息',
+  'form.nameLabel': '姓名',
+  'form.headlineLabel': '求职意向 / 头衔',
+  'form.contactsLabel': '联系方式与链接',
+  'form.addContact': '添加一项',
+  'form.addEntry': '添加一段',
+  'form.addBullet': '添加一条要点',
+  'form.addItem': '添加一条',
+  'form.aiPolish': 'AI 润色这段',
+  'form.aiPreviewTitle': 'AI 润色建议（保留原排版，一键替换正文）',
+  'form.aiAccept': '采用建议',
+  'form.aiDiscard': '放弃',
+  'form.aiApplied': '已应用 AI 润色建议',
+  'form.addModuleShort': '加模块',
+  'form.addModuleTitle': '添加新简历模块',
+  'form.addModuleHint': '覆盖计算机、传统工科、考研复试、金融法务、文科传媒与医护等 13 种常用模块',
+  'form.addModuleBtn': '选择模块',
+
   // ATS Check Panel (Task 10)
   'ats.scoreTitle': 'ATS 合规与可读性评分',
   'ats.checksTitle': '结构与合规检查',
@@ -442,6 +461,25 @@ const EN: Record<I18nKey, string> = {
   'import.parsing': 'Parsing resume…',
   'import.success': 'Imported "{title}" into Studio with matched template',
   'import.failed': 'Import failed: {reason}',
+
+  // Structured Form Editor (Universal Resume Studio)
+  'form.basicInfo': 'Basic Info',
+  'form.nameLabel': 'Full Name',
+  'form.headlineLabel': 'Target Role / Headline',
+  'form.contactsLabel': 'Contact & Links',
+  'form.addContact': 'Add Contact',
+  'form.addEntry': 'Add Entry',
+  'form.addBullet': 'Add Bullet',
+  'form.addItem': 'Add Item',
+  'form.aiPolish': 'AI Polish',
+  'form.aiPreviewTitle': 'AI Polish Suggestion (preserves layout & columns)',
+  'form.aiAccept': 'Apply',
+  'form.aiDiscard': 'Discard',
+  'form.aiApplied': 'AI polish applied',
+  'form.addModuleShort': 'Module',
+  'form.addModuleTitle': 'Add Resume Section',
+  'form.addModuleHint': '13 all-industry presets across tech, engineering, academia, finance, law, media & healthcare',
+  'form.addModuleBtn': 'Choose Section',
 
   // ATS Check Panel (Task 10)
   'ats.scoreTitle': 'ATS Readability & Compliance',

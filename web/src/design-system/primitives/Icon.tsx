@@ -4,8 +4,10 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Bold,
   BookOpen,
   Briefcase,
@@ -88,6 +90,8 @@ export type IconName =
   | 'chevron-up'
   | 'chevron-left'
   | 'chevron-right'
+  | 'arrow-up'
+  | 'arrow-down'
   | 'arrow-left'
   | 'arrow-right'
   | 'external-link'
@@ -158,6 +162,8 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   'chevron-up': ChevronUp,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
+  'arrow-up': ArrowUp,
+  'arrow-down': ArrowDown,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
   'external-link': ExternalLink,

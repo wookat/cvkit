@@ -1,0 +1,1322 @@
+// 小白默认「结构化填表卡片」编辑器：零语法符号暴露、多段经历增/删/排/复制、1–4 列排版一键切换、13 种全行业模块库与单段网页 AI 润色
+import { useEffect, useRef, useState } from 'react'
+import {
+  parseMarkdownToBlocks,
+  serializeBlocksToMarkdown,
+  type ContactItem,
+  type ExperienceEntry,
+  type HeaderColLayout,
+  type KeyValueItem,
+  type ResumeDocumentModel,
+  type ResumeSectionBlock,
+} from '../../../../shared/resumeBlocks'
+import { useFeedback } from '../../components/Feedback'
+import { api, ApiError } from '../../core/api/client'
+import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
+import { Badge, Button, Icon, IconButton } from '../../design-system'
+import InlineRichInput from './InlineRichInput'
+import {
+  CONTACT_ICON_OPTIONS,
+  createEntryForSection,
+  createSectionFromPreset,
+  getFieldPlaceholders,
+  parsePolishBlockReply,
+  SECTION_PRESETS,
+} from './sectionPresets'
+
+interface PolishPreviewState {
+  targetKey: string
+  rawText: string
+  bullets: string[]
+  summary: string
+}
+
+let formUidSeq = 0
+const formUid = (p: string) => `${p}_f${++formUidSeq}`
+
+export default function StructuredFormEditor({
+  md,
+  externalRev,
+  onMdChange,
+  photo,
+  hasDefaultAvatar,
+  onUploadPhoto,
+  onClearPhoto,
+  onRequireLogin,
+  onSwitchToCanvas,
+}: {
+  md: string
+  /** 仅当外部（切模式、撤销、AI 整篇、母库重拼、版本恢复、实时观摩）改写 md 时递增，避免填表按键重解析跳焦 */
+  externalRev: number
+  onMdChange: (nextMd: string) => void
+  photo?: string
+  hasDefaultAvatar?: boolean
+  onUploadPhoto?: (file: File) => void
+  onClearPhoto?: () => void
+  onRequireLogin?: (reason: string) => void
+  onSwitchToCanvas?: () => void
+}) {
+  const { isAuthed, refreshMe } = useAuth()
+  const { toast } = useFeedback()
+  const { locale, t } = useI18n()
+
+  const [doc, setDoc] = useState<ResumeDocumentModel>(() => parseMarkdownToBlocks(md))
+  const lastEmittedMdRef = useRef(md)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+  const [collapsedHeader, setCollapsedHeader] = useState(false)
+  const [collapsedEntries, setCollapsedEntries] = useState<Record<string, boolean>>({})
+  const [badgeDrafts, setBadgeDrafts] = useState<Record<string, string>>({})
+  const [showAddModule, setShowAddModule] = useState(false)
+  const [customSecTitle, setCustomSecTitle] = useState('')
+  const [polishingKey, setPolishingKey] = useState('')
+  const [polishPreview, setPolishPreview] = useState<PolishPreviewState | null>(null)
+
+  // Re-hydrate only when md changes externally (not from our own form edits)
+  useEffect(() => {
+    if (md === lastEmittedMdRef.current) return
+    setDoc(parseMarkdownToBlocks(md))
+    lastEmittedMdRef.current = md
+  }, [md, externalRev])
+
+  const commitDoc = (updater: (prev: ResumeDocumentModel) => ResumeDocumentModel) => {
+    setDoc(prev => {
+      const next = updater(prev)
+      const nextMd = serializeBlocksToMarkdown(next)
+      lastEmittedMdRef.current = nextMd
+      onMdChange(nextMd)
+      return next
+    })
+  }
+
+  const updateHeader = (patch: Partial<ResumeDocumentModel['header']>) => {
+    commitDoc(prev => ({
+      ...prev,
+      header: { ...prev.header, ...patch, dirty: true },
+    }))
+  }
+
+  const updateSection = (secId: string, updater: (s: ResumeSectionBlock) => ResumeSectionBlock, inSidebar = false) => {
+    commitDoc(prev => {
+      if (inSidebar && prev.header.sidebarSections) {
+        return {
+          ...prev,
+          header: {
+            ...prev.header,
+            dirty: true,
+            sidebarSections: prev.header.sidebarSections.map(s => (s.id === secId ? { ...updater(s), dirty: true } : s)),
+          },
+        }
+      }
+      return {
+        ...prev,
+        sections: prev.sections.map(s => (s.id === secId ? { ...updater(s), dirty: true } : s)),
+      }
+    })
+  }
+
+  const moveSection = (idx: number, delta: -1 | 1) => {
+    commitDoc(prev => {
+      const target = idx + delta
+      if (target < 0 || target >= prev.sections.length) return prev
+      const arr = [...prev.sections]
+      const [item] = arr.splice(idx, 1)
+      arr.splice(target, 0, item)
+      return { ...prev, sections: arr, _structureDirty: true }
+    })
+  }
+
+  const removeSection = (secId: string) => {
+    commitDoc(prev => ({
+      ...prev,
+      sections: prev.sections.filter(s => s.id !== secId),
+      _structureDirty: true,
+    }))
+  }
+
+  const addSectionFromPreset = (presetId: string) => {
+    const newSec = createSectionFromPreset(presetId, presetId === 'custom' ? customSecTitle : undefined, locale)
+    commitDoc(prev => ({
+      ...prev,
+      sections: [...prev.sections, newSec],
+      _structureDirty: true,
+    }))
+    setShowAddModule(false)
+    setCustomSecTitle('')
+    requestAnimationFrame(() => {
+      const el = scrollContainerRef.current?.querySelector(`[data-form-sec="${newSec.id}"]`)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  const scrollToSection = (targetId: string) => {
+    const el = scrollContainerRef.current?.querySelector(`[data-form-sec="${targetId}"]`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const runCardAiPolish = async (targetKey: string, textToPolish: string, context: string) => {
+    if (!isAuthed) {
+      onRequireLogin?.(
+        locale === 'en'
+          ? 'Sign in to use one-click AI polish (10 free credits included).'
+          : '登录后即可使用单段 AI 智能润色（新用户赠送 10 次免费额度，每日签到再领 +3 次）。',
+      )
+      return
+    }
+    if (!textToPolish.trim()) {
+      toast(locale === 'en' ? 'Please enter some content first' : '请先填写一点内容再让 AI 润色', 'info')
+      return
+    }
+    setPolishingKey(targetKey)
+    setPolishPreview(null)
+    try {
+      const res = await api.ai('polish_block', textToPolish, context)
+      const parsed = parsePolishBlockReply(res.text)
+      if (!parsed.bullets.length && !parsed.summary) {
+        toast(locale === 'en' ? 'AI returned empty result, please retry' : 'AI 未返回有效建议，请重试', 'error')
+        return
+      }
+      setPolishPreview({
+        targetKey,
+        rawText: res.text,
+        bullets: parsed.bullets,
+        summary: parsed.summary,
+      })
+      void refreshMe()
+    } catch (e: unknown) {
+      if (e instanceof ApiError && e.code === 'llm_not_configured') {
+        toast(locale === 'en' ? 'AI service is not configured yet' : '站点暂未配置 AI 密钥', 'error')
+      } else {
+        toast(`${locale === 'en' ? 'Polish failed: ' : '润色失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
+      }
+    } finally {
+      setPolishingKey('')
+    }
+  }
+
+  const renderExperienceCard = (
+    sec: ResumeSectionBlock,
+    entry: ExperienceEntry,
+    eIdx: number,
+    totalEntries: number,
+    inSidebar: boolean,
+  ) => {
+    const isCollapsed = Boolean(collapsedEntries[entry.id])
+    const placeholders = getFieldPlaceholders(sec.title, locale)
+    const phList = [placeholders.c0, placeholders.c1, placeholders.c2, placeholders.c3]
+    const colCount = entry.layout === '1col' ? 1 : entry.layout === '2col' ? 2 : entry.layout === '3col' ? 3 : 4
+    const layoutChoices: ReadonlyArray<{ value: HeaderColLayout; label: string }> = [
+      { value: '1col', label: locale === 'en' ? '1 Col' : '1列' },
+      { value: '2col', label: locale === 'en' ? '2 Col' : '2列' },
+      { value: '3col', label: locale === 'en' ? '3 Col' : '3列' },
+      ...(entry.layout === '4col' ? [{ value: '4col' as const, label: locale === 'en' ? '4 Col' : '4列' }] : []),
+    ]
+
+    const patchEntry = (fn: (cur: ExperienceEntry) => ExperienceEntry) => {
+      updateSection(
+        sec.id,
+        s => ({
+          ...s,
+          entries: (s.entries ?? []).map(x => (x.id === entry.id ? { ...fn(x), dirty: true } : x)),
+        }),
+        inSidebar,
+      )
+    }
+
+    const moveEntry = (delta: -1 | 1) => {
+      updateSection(
+        sec.id,
+        s => {
+          const list = [...(s.entries ?? [])]
+          const nextIdx = eIdx + delta
+          if (nextIdx < 0 || nextIdx >= list.length) return s
+          const [moved] = list.splice(eIdx, 1)
+          list.splice(nextIdx, 0, moved)
+          return { ...s, entries: list }
+        },
+        inSidebar,
+      )
+    }
+
+    const duplicateEntry = () => {
+      updateSection(
+        sec.id,
+        s => {
+          const list = [...(s.entries ?? [])]
+          const clone: ExperienceEntry = {
+            ...entry,
+            id: formUid('ent'),
+            rawMd: '',
+            dirty: true,
+            cols: [...entry.cols],
+            badges: [...entry.badges],
+            bullets: [...entry.bullets],
+          }
+          list.splice(eIdx + 1, 0, clone)
+          return { ...s, entries: list }
+        },
+        inSidebar,
+      )
+    }
+
+    const removeEntry = () => {
+      updateSection(
+        sec.id,
+        s => ({ ...s, entries: (s.entries ?? []).filter(x => x.id !== entry.id) }),
+        inSidebar,
+      )
+    }
+
+    const switchEntryLayout = (nextLayout: HeaderColLayout) => {
+      const nextCount = nextLayout === '1col' ? 1 : nextLayout === '2col' ? 2 : nextLayout === '3col' ? 3 : 4
+      patchEntry(cur => {
+        const prevCols = [...cur.cols]
+        let nextCols: string[]
+        if (nextCount === 2 && prevCols.length === 3) {
+          // 3col (company, role, date) -> 2col (company · role, date) cleanly preserving dates on right!
+          const left = [prevCols[0], prevCols[1]].filter(Boolean).join(' · ')
+          nextCols = [left, prevCols[2] ?? '']
+        } else if (nextCount === 3 && prevCols.length === 2) {
+          // 2col (company, date) -> 3col (company, '', date) cleanly keeping date on right!
+          nextCols = [prevCols[0] ?? '', '', prevCols[1] ?? '']
+        } else {
+          nextCols = Array.from({ length: nextCount }, (_, idx) => prevCols[idx] ?? '')
+        }
+        return { ...cur, layout: nextLayout, cols: nextCols }
+      })
+    }
+
+    const entryKey = `entry:${entry.id}`
+    const activePreview = polishPreview?.targetKey === entryKey ? polishPreview : null
+    const badgeInputVal = badgeDrafts[entry.id] ?? ''
+    const summaryLine = entry.cols.filter(Boolean).join(' · ') || (locale === 'en' ? 'Untitled entry' : '未填写条目')
+
+    return (
+      <div
+        key={entry.id}
+        className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/45 overflow-hidden"
+      >
+        {/* Sub-card header */}
+        <div className="px-2.5 py-2 bg-[var(--surface-subtle)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setCollapsedEntries(prev => ({ ...prev, [entry.id]: !prev[entry.id] }))}
+            className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <Icon
+              name={isCollapsed ? 'chevron-right' : 'chevron-down'}
+              size={13}
+              className="text-[var(--ink-muted)] shrink-0"
+            />
+            <span className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-muted)] shrink-0">
+              #{eIdx + 1}
+            </span>
+            <span className="text-xs font-medium text-[var(--ink-primary)] truncate">{summaryLine}</span>
+          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {/* 1列 / 2列 / 3列 header layout switcher */}
+            <div className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
+              {layoutChoices.map(opt => {
+                const active = entry.layout === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => switchEntryLayout(opt.value)}
+                    className={`h-5 px-1.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <IconButton
+              icon="arrow-up"
+              label={locale === 'en' ? 'Move up' : '上移这段'}
+              size="sm"
+              disabled={eIdx === 0}
+              onClick={() => moveEntry(-1)}
+            />
+            <IconButton
+              icon="arrow-down"
+              label={locale === 'en' ? 'Move down' : '下移这段'}
+              size="sm"
+              disabled={eIdx === totalEntries - 1}
+              onClick={() => moveEntry(1)}
+            />
+            <IconButton
+              icon="copy"
+              label={locale === 'en' ? 'Duplicate entry' : '复制这段'}
+              size="sm"
+              onClick={duplicateEntry}
+            />
+            <IconButton
+              icon="trash"
+              label={locale === 'en' ? 'Delete entry' : '删除这段'}
+              size="sm"
+              onClick={removeEntry}
+            />
+          </div>
+        </div>
+
+        {!isCollapsed && (
+          <div className="p-2.5 space-y-2.5 bg-[var(--surface-card)]">
+            {/* 1~4 column header inputs */}
+            <div
+              className={`grid gap-1.5 ${
+                colCount === 1
+                  ? 'grid-cols-1'
+                  : colCount === 2
+                    ? 'grid-cols-1 sm:grid-cols-12'
+                    : colCount === 3
+                      ? 'grid-cols-1 sm:grid-cols-3'
+                      : 'grid-cols-1 sm:grid-cols-2'
+              }`}
+            >
+              {Array.from({ length: colCount }, (_, colIdx) => {
+                const spanCls = colCount === 2 ? (colIdx === 0 ? 'sm:col-span-8' : 'sm:col-span-4') : ''
+                return (
+                  <input
+                    key={colIdx}
+                    type="text"
+                    aria-label={phList[colIdx]}
+                    placeholder={phList[colIdx]}
+                    value={entry.cols[colIdx] ?? ''}
+                    onChange={ev => {
+                      const val = ev.target.value
+                      patchEntry(cur => {
+                        const nextCols = Array.from({ length: colCount }, (_, idx) => cur.cols[idx] ?? '')
+                        nextCols[colIdx] = val
+                        return { ...cur, cols: nextCols }
+                      })
+                    }}
+                    className={`h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none transition-colors ${
+                      colIdx === 0 ? 'font-semibold' : ''
+                    } ${spanCls}`}
+                  />
+                )
+              })}
+            </div>
+
+            {/* Optional pill badges (e.g. 985 / 211 / 双一流) */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {entry.badges.map((b, bIdx) => (
+                <span
+                  key={`${b}-${bIdx}`}
+                  className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium"
+                >
+                  <span>{b}</span>
+                  <button
+                    type="button"
+                    aria-label={`移除标签 ${b}`}
+                    onClick={() =>
+                      patchEntry(cur => ({
+                        ...cur,
+                        badges: cur.badges.filter((_, idx) => idx !== bIdx),
+                      }))
+                    }
+                    className="hover:opacity-70 cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              <div className="inline-flex items-center gap-1">
+                <input
+                  type="text"
+                  aria-label={locale === 'en' ? 'Add tag badge' : '添加小标签'}
+                  placeholder={locale === 'en' ? '+ Tag (e.g. Honors)' : '+ 标签（如 985 / 专利）'}
+                  value={badgeInputVal}
+                  onChange={ev => setBadgeDrafts(prev => ({ ...prev, [entry.id]: ev.target.value }))}
+                  onKeyDown={ev => {
+                    if (ev.key === 'Enter' && badgeInputVal.trim()) {
+                      ev.preventDefault()
+                      const tag = badgeInputVal.trim()
+                      patchEntry(cur => ({ ...cur, badges: [...cur.badges, tag] }))
+                      setBadgeDrafts(prev => ({ ...prev, [entry.id]: '' }))
+                    }
+                  }}
+                  className="h-5 w-32 px-1.5 rounded-[4px] border border-dashed border-[var(--border-strong)] bg-transparent focus:border-[var(--brand-ring)] text-[10.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Optional summary / subtitle line */}
+            {entry.summary && (
+              <input
+                type="text"
+                aria-label={locale === 'en' ? 'Brief overview' : '补充说明'}
+                placeholder={locale === 'en' ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
+                value={entry.summary}
+                onChange={ev => patchEntry(cur => ({ ...cur, summary: ev.target.value }))}
+                className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-secondary)] outline-none"
+              />
+            )}
+
+            {/* Syntax-free rich bullet inputs */}
+            <div className="space-y-1.5">
+              {entry.bullets.map((bullet, bIdx) => (
+                <div key={`${entry.id}-b-${bIdx}`} className="flex items-start gap-1.5">
+                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--ink-muted)] shrink-0" />
+                  <InlineRichInput
+                    className="flex-1"
+                    value={bullet}
+                    ariaLabel={`第 ${bIdx + 1} 条要点`}
+                    placeholder={
+                      locale === 'en'
+                        ? 'Action + measurable impact (press Enter to add next bullet)'
+                        : '填写具体职责与量化成果（按回车新增下一条，选中点 B 加粗）'
+                    }
+                    onChange={nextVal =>
+                      patchEntry(cur => {
+                        const nextBullets = [...cur.bullets]
+                        nextBullets[bIdx] = nextVal
+                        return { ...cur, bullets: nextBullets }
+                      })
+                    }
+                    onEnter={() =>
+                      patchEntry(cur => {
+                        const nextBullets = [...cur.bullets]
+                        nextBullets.splice(bIdx + 1, 0, '')
+                        return { ...cur, bullets: nextBullets }
+                      })
+                    }
+                    onBackspaceEmpty={() => {
+                      if (entry.bullets.length <= 1) return
+                      patchEntry(cur => ({
+                        ...cur,
+                        bullets: cur.bullets.filter((_, idx) => idx !== bIdx),
+                      }))
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={locale === 'en' ? 'Remove bullet' : '删除此条要点'}
+                    onClick={() =>
+                      patchEntry(cur => ({
+                        ...cur,
+                        bullets: cur.bullets.filter((_, idx) => idx !== bIdx),
+                      }))
+                    }
+                    className="mt-1 h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Footer actions: Add bullet + Card AI Polish */}
+            <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="plus"
+                  onClick={() => patchEntry(cur => ({ ...cur, bullets: [...cur.bullets, ''] }))}
+                >
+                  {t('form.addBullet')}
+                </Button>
+                {!entry.summary && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => patchEntry(cur => ({ ...cur, summary: ' ' }))}
+                  >
+                    {locale === 'en' ? '+ Note' : '+ 简介行'}
+                  </Button>
+                )}
+              </div>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="sparkles"
+                loading={polishingKey === entryKey}
+                disabled={Boolean(polishingKey)}
+                onClick={() => {
+                  const narrative = [
+                    entry.summary.trim(),
+                    ...entry.bullets.filter(b => b.trim()).map(b => `- ${b.trim()}`),
+                  ]
+                    .filter(Boolean)
+                    .join('\n')
+                  void runCardAiPolish(entryKey, narrative, `${sec.title}｜${entry.cols.filter(Boolean).join(' ')}`)
+                }}
+              >
+                {t('form.aiPolish')}
+              </Button>
+            </div>
+
+            {/* Inline AI Polish diff & accept panel (NEVER modifies cols/layout!) */}
+            {activePreview && (
+              <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/35 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--accent-fg)]">
+                    {t('form.aiPreviewTitle')}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        patchEntry(cur => ({
+                          ...cur,
+                          ...(activePreview.summary ? { summary: activePreview.summary } : {}),
+                          bullets: activePreview.bullets.length
+                            ? activePreview.bullets
+                            : activePreview.summary
+                              ? [activePreview.summary]
+                              : cur.bullets,
+                        }))
+                        setPolishPreview(null)
+                        toast(t('form.aiApplied'), 'success')
+                      }}
+                    >
+                      {t('form.aiAccept')}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setPolishPreview(null)}>
+                      {t('form.aiDiscard')}
+                    </Button>
+                  </div>
+                </div>
+                <ul className="space-y-1 text-[11.5px] text-[var(--ink-primary)] list-disc pl-4">
+                  {(activePreview.bullets.length ? activePreview.bullets : [activePreview.summary]).map((line, i) => (
+                    <li key={i}>{line.replace(/\*\*/g, '')}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const renderSectionCard = (sec: ResumeSectionBlock, secIdx: number, totalSections: number, inSidebar = false) => {
+    const secKey = `sec:${sec.id}`
+    const activePreview = polishPreview?.targetKey === secKey ? polishPreview : null
+
+    return (
+      <section
+        key={sec.id}
+        data-form-sec={sec.id}
+        className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden scroll-mt-14"
+      >
+        {/* Section header bar */}
+        <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {inSidebar && (
+              <Badge tone="neutral">{locale === 'en' ? 'Sidebar' : '侧栏'}</Badge>
+            )}
+            <input
+              type="text"
+              aria-label={locale === 'en' ? 'Section title' : '模块标题'}
+              value={sec.title}
+              onChange={ev => updateSection(sec.id, s => ({ ...s, title: ev.target.value }), inSidebar)}
+              className="h-7 min-w-0 flex-1 max-w-[220px] px-1.5 rounded-[var(--radius-sm)] border border-transparent hover:bg-[var(--surface-card)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[13px] font-bold text-[var(--ink-primary)] outline-none transition-colors"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {sec.kind === 'entries' && (
+              <Button
+                variant="accent"
+                size="sm"
+                icon="plus"
+                onClick={() => {
+                  const lastLayout = sec.entries?.[sec.entries.length - 1]?.layout ?? '3col'
+                  const nextEntry = createEntryForSection(sec.title, lastLayout, locale)
+                  updateSection(
+                    sec.id,
+                    s => ({ ...s, entries: [...(s.entries ?? []), nextEntry] }),
+                    inSidebar,
+                  )
+                }}
+              >
+                {t('form.addEntry')}
+              </Button>
+            )}
+
+            {sec.kind === 'list' && (
+              <div className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                {(
+                  [
+                    { v: 'list', label: locale === 'en' ? '1 Col' : '单列' },
+                    { v: '2col-grid', label: locale === 'en' ? '2 Col' : '两列' },
+                  ] as const
+                ).map(opt => {
+                  const active = (sec.listLayout ?? 'list') === opt.v
+                  return (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateSection(sec.id, s => ({ ...s, listLayout: opt.v }), inSidebar)}
+                      className={`h-5 px-1.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                          : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {!inSidebar && (
+              <>
+                <IconButton
+                  icon="arrow-up"
+                  label={locale === 'en' ? 'Move section up' : '上移模块'}
+                  size="sm"
+                  disabled={secIdx === 0}
+                  onClick={() => moveSection(secIdx, -1)}
+                />
+                <IconButton
+                  icon="arrow-down"
+                  label={locale === 'en' ? 'Move section down' : '下移模块'}
+                  size="sm"
+                  disabled={secIdx === totalSections - 1}
+                  onClick={() => moveSection(secIdx, 1)}
+                />
+                <IconButton
+                  icon="trash"
+                  label={locale === 'en' ? 'Delete section' : '删除模块'}
+                  size="sm"
+                  onClick={() => removeSection(sec.id)}
+                />
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Section body by kind */}
+        <div className="p-3 space-y-2.5">
+          {sec.kind === 'entries' && (
+            <>
+              {(sec.entries ?? []).map((entry, eIdx) =>
+                renderExperienceCard(sec, entry, eIdx, sec.entries?.length ?? 0, inSidebar),
+              )}
+              {(!sec.entries || sec.entries.length === 0) && (
+                <div className="py-4 text-center text-xs text-[var(--ink-muted)]">
+                  {locale === 'en' ? 'No entries yet — click "+ Add Entry" above.' : '暂无经历条目，点击右上角「+ 添加一段」即可新增。'}
+                </div>
+              )}
+            </>
+          )}
+
+          {sec.kind === 'list' && (
+            <div className="space-y-2">
+              {(sec.items ?? []).map((item: KeyValueItem, idx: number) => (
+                <div key={item.id} className="flex items-start gap-1.5">
+                  <input
+                    type="text"
+                    aria-label={locale === 'en' ? 'Category label (optional)' : '分类标签（可选）'}
+                    placeholder={locale === 'en' ? 'Label (opt)' : '分类（可选）'}
+                    value={item.label}
+                    onChange={ev =>
+                      updateSection(
+                        sec.id,
+                        s => ({
+                          ...s,
+                          items: (s.items ?? []).map((x, i) => (i === idx ? { ...x, label: ev.target.value } : x)),
+                        }),
+                        inSidebar,
+                      )
+                    }
+                    className="w-24 sm:w-28 h-[30px] px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-medium text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none shrink-0"
+                  />
+                  <InlineRichInput
+                    className="flex-1"
+                    value={item.text}
+                    ariaLabel={`第 ${idx + 1} 项内容`}
+                    placeholder={locale === 'en' ? 'Skill, certificate, or achievement...' : '填写技能、证书或荣誉详情…'}
+                    onChange={val =>
+                      updateSection(
+                        sec.id,
+                        s => ({
+                          ...s,
+                          items: (s.items ?? []).map((x, i) => (i === idx ? { ...x, text: val } : x)),
+                        }),
+                        inSidebar,
+                      )
+                    }
+                    onEnter={() =>
+                      updateSection(
+                        sec.id,
+                        s => {
+                          const arr = [...(s.items ?? [])]
+                          arr.splice(idx + 1, 0, { id: formUid('kv'), label: '', text: '' })
+                          return { ...s, items: arr }
+                        },
+                        inSidebar,
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={locale === 'en' ? 'Remove item' : '删除此条'}
+                    onClick={() =>
+                      updateSection(
+                        sec.id,
+                        s => ({ ...s, items: (s.items ?? []).filter((_, i) => i !== idx) }),
+                        inSidebar,
+                      )
+                    }
+                    className="mt-1 h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="plus"
+                  onClick={() =>
+                    updateSection(
+                      sec.id,
+                      s => ({ ...s, items: [...(s.items ?? []), { id: formUid('kv'), label: '', text: '' }] }),
+                      inSidebar,
+                    )
+                  }
+                >
+                  {t('form.addItem')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="sparkles"
+                  loading={polishingKey === secKey}
+                  disabled={Boolean(polishingKey)}
+                  onClick={() => {
+                    const txt = (sec.items ?? [])
+                      .map(it => (it.label ? `- **${it.label}**：${it.text}` : `- ${it.text}`))
+                      .join('\n')
+                    void runCardAiPolish(secKey, txt, sec.title)
+                  }}
+                >
+                  {t('form.aiPolish')}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {sec.kind === 'text' && (
+            <div className="space-y-2">
+              <textarea
+                aria-label={sec.title}
+                rows={3}
+                value={(sec.paragraphs ?? []).join('\n\n')}
+                onChange={ev =>
+                  updateSection(
+                    sec.id,
+                    s => ({ ...s, paragraphs: ev.target.value.split(/\n{2,}/) }),
+                    inSidebar,
+                  )
+                }
+                placeholder={locale === 'en' ? 'Write a concise summary...' : '写 2–3 句个人亮点总结…'}
+                className="w-full p-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
+              />
+              <div className="flex justify-end">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="sparkles"
+                  loading={polishingKey === secKey}
+                  disabled={Boolean(polishingKey)}
+                  onClick={() => void runCardAiPolish(secKey, (sec.paragraphs ?? []).join('\n'), sec.title)}
+                >
+                  {t('form.aiPolish')}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {sec.kind === 'table' && sec.table && (() => {
+            const tbl = sec.table
+            return (
+            <div className="space-y-2">
+              {typeof sec.preambleMd === 'string' && sec.preambleMd.trim().length > 0 && (
+                <textarea
+                  aria-label={locale === 'en' ? 'Section intro' : '表格上方说明'}
+                  rows={2}
+                  value={sec.preambleMd}
+                  onChange={ev => updateSection(sec.id, s => ({ ...s, preambleMd: ev.target.value }), inSidebar)}
+                  className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none resize-y"
+                />
+              )}
+              <div className="overflow-x-auto border border-[var(--border-default)] rounded-[var(--radius-md)]">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[var(--surface-subtle)]">
+                      {tbl.headers.map((h, cIdx) => (
+                        <th key={cIdx} className="p-1 border-b border-r last:border-r-0 border-[var(--border-default)]">
+                          <input
+                            type="text"
+                            aria-label={`表头第 ${cIdx + 1} 列`}
+                            value={h}
+                            onChange={ev =>
+                              updateSection(
+                                sec.id,
+                                s => {
+                                  if (!s.table) return s
+                                  const nextH = [...s.table.headers]
+                                  nextH[cIdx] = ev.target.value
+                                  return { ...s, table: { ...s.table, headers: nextH } }
+                                },
+                                inSidebar,
+                              )
+                            }
+                            className="w-full min-w-[64px] px-1.5 py-1 bg-transparent font-semibold text-center text-[var(--ink-primary)] outline-none focus:bg-[var(--surface-card)] rounded"
+                          />
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tbl.rows.map((row, rIdx) => (
+                      <tr key={rIdx} className="border-b last:border-b-0 border-[var(--border-default)]">
+                        {tbl.headers.map((_, cIdx) => (
+                          <td key={cIdx} className="p-1 border-r last:border-r-0 border-[var(--border-default)]">
+                            <input
+                              type="text"
+                              aria-label={`第 ${rIdx + 1} 行第 ${cIdx + 1} 列`}
+                              value={row[cIdx] ?? ''}
+                              onChange={ev =>
+                                updateSection(
+                                  sec.id,
+                                  s => {
+                                    if (!s.table) return s
+                                    const nextRows = s.table.rows.map((r, ri) => {
+                                      if (ri !== rIdx) return r
+                                      const cp = [...r]
+                                      cp[cIdx] = ev.target.value
+                                      return cp
+                                    })
+                                    return { ...s, table: { ...s.table, rows: nextRows } }
+                                  },
+                                  inSidebar,
+                                )
+                              }
+                              className="w-full min-w-[64px] px-1.5 py-1 bg-transparent text-center text-[var(--ink-primary)] outline-none focus:bg-[var(--surface-subtle)] rounded"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="plus"
+                  onClick={() =>
+                    updateSection(
+                      sec.id,
+                      s =>
+                        s.table
+                          ? {
+                              ...s,
+                              table: { ...s.table, rows: [...s.table.rows, s.table.headers.map(() => '')] },
+                            }
+                          : s,
+                      inSidebar,
+                    )
+                  }
+                >
+                  {locale === 'en' ? 'Add Row' : '添加一行'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="plus"
+                  onClick={() =>
+                    updateSection(
+                      sec.id,
+                      s =>
+                        s.table
+                          ? {
+                              ...s,
+                              table: {
+                                headers: [...s.table.headers, locale === 'en' ? 'Column' : '新列'],
+                                rows: s.table.rows.map(r => [...r, '']),
+                              },
+                            }
+                          : s,
+                      inSidebar,
+                    )
+                  }
+                >
+                  {locale === 'en' ? 'Add Column' : '添加一列'}
+                </Button>
+              </div>
+            </div>
+            )
+          })()}
+
+          {sec.kind === 'raw' && (
+            <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
+              <span>{locale === 'en' ? 'Custom layout block preserved intact.' : '自定义高级排版块（已原样保真）'}</span>
+              {onSwitchToCanvas && (
+                <Button variant="secondary" size="sm" onClick={onSwitchToCanvas}>
+                  {t('editor.mode.canvas')}
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Section-level AI preview for list / text */}
+          {activePreview && (
+            <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/35 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[var(--accent-fg)]">{t('form.aiPreviewTitle')}</span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      updateSection(
+                        sec.id,
+                        s => {
+                          if (s.kind === 'list') {
+                            const nextItems = (activePreview.bullets.length ? activePreview.bullets : [activePreview.summary])
+                              .filter(Boolean)
+                              .map(line => {
+                                const m = line.match(/^\*\*([^*]{1,28}?)\*\*\s*[:：]\s*(.*)$/)
+                                return m
+                                  ? { id: formUid('kv'), label: m[1].trim(), text: m[2].trim() }
+                                  : { id: formUid('kv'), label: '', text: line }
+                              })
+                            return { ...s, items: nextItems }
+                          }
+                          return {
+                            ...s,
+                            paragraphs: [activePreview.summary || activePreview.bullets.join(' ')],
+                          }
+                        },
+                        inSidebar,
+                      )
+                      setPolishPreview(null)
+                      toast(t('form.aiApplied'), 'success')
+                    }}
+                  >
+                    {t('form.aiAccept')}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setPolishPreview(null)}>
+                    {t('form.aiDiscard')}
+                  </Button>
+                </div>
+              </div>
+              <div className="text-[11.5px] text-[var(--ink-primary)] whitespace-pre-wrap leading-relaxed">
+                {activePreview.bullets.length
+                  ? activePreview.bullets.map(b => `• ${b.replace(/\*\*/g, '')}`).join('\n')
+                  : activePreview.summary}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <div className="h-full flex flex-col bg-[var(--surface-canvas)] overflow-hidden">
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f && onUploadPhoto) onUploadPhoto(f)
+          e.target.value = ''
+        }}
+      />
+
+      {/* Sticky top quick section-jump bar */}
+      <div className="shrink-0 px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button
+          type="button"
+          onClick={() => scrollToSection('__header__')}
+          className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+        >
+          {t('form.basicInfo')}
+        </button>
+        {doc.sections.map(sec => (
+          <button
+            key={sec.id}
+            type="button"
+            onClick={() => scrollToSection(sec.id)}
+            className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors max-w-[120px] truncate"
+          >
+            {sec.title}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            setShowAddModule(true)
+            requestAnimationFrame(() => scrollToSection('__add_module__'))
+          }}
+          className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] border border-dashed border-[var(--brand-ring)] text-[var(--accent-fg)] text-[11px] font-medium cursor-pointer hover:bg-[var(--accent-soft)] transition-colors"
+        >
+          + {t('form.addModuleShort')}
+        </button>
+      </div>
+
+      {/* Scrollable form cards */}
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3.5">
+        {/* 1. Basic Info / Header Card */}
+        <section
+          data-form-sec="__header__"
+          className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden scroll-mt-14"
+        >
+          <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setCollapsedHeader(v => !v)}
+              className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--ink-primary)] cursor-pointer"
+            >
+              <Icon name={collapsedHeader ? 'chevron-right' : 'chevron-down'} size={14} className="text-[var(--ink-muted)]" />
+              <span>{t('form.basicInfo')}</span>
+            </button>
+            {onUploadPhoto && (
+              <div className="flex items-center gap-1.5">
+                <Button variant="secondary" size="sm" icon="upload" onClick={() => avatarInputRef.current?.click()}>
+                  {photo || hasDefaultAvatar ? t('inspector.replacePhoto') : t('inspector.uploadPhoto')}
+                </Button>
+                {photo && onClearPhoto && (
+                  <Button variant="ghost" size="sm" onClick={onClearPhoto}>
+                    {t('inspector.remove')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {!collapsedHeader && (
+            <div className="p-3 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="sm:col-span-5 space-y-1">
+                  <label className="text-[10.5px] font-medium text-[var(--ink-muted)]" htmlFor="cv-form-name">
+                    {t('form.nameLabel')}
+                  </label>
+                  <input
+                    id="cv-form-name"
+                    type="text"
+                    value={doc.header.name}
+                    placeholder={locale === 'en' ? 'Your Name' : '请输入姓名'}
+                    onChange={ev => updateHeader({ name: ev.target.value })}
+                    className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-semibold text-[var(--ink-primary)] outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-7 space-y-1">
+                  <label className="text-[10.5px] font-medium text-[var(--ink-muted)]" htmlFor="cv-form-headline">
+                    {t('form.headlineLabel')}
+                  </label>
+                  <input
+                    id="cv-form-headline"
+                    type="text"
+                    value={doc.header.headline}
+                    placeholder={locale === 'en' ? 'Target Role / Headline (optional)' : '求职意向 / 一句话头衔（选填）'}
+                    onChange={ev => updateHeader({ headline: ev.target.value })}
+                    className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Structured contact items (zero icon:* or [text](url) exposure!) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-medium text-[var(--ink-muted)]">{t('form.contactsLabel')}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateHeader({
+                        contacts: [...doc.header.contacts, { id: formUid('ct'), icon: 'phone', text: '' }],
+                      })
+                    }
+                    className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
+                  >
+                    + {t('form.addContact')}
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  {doc.header.contacts.map((ct: ContactItem, cIdx: number) => (
+                    <div key={ct.id} className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                      <select
+                        aria-label={locale === 'en' ? 'Contact icon' : '图标'}
+                        value={ct.icon ?? ''}
+                        onChange={ev =>
+                          updateHeader({
+                            contacts: doc.header.contacts.map((x, i) =>
+                              i === cIdx ? { ...x, icon: ev.target.value || undefined } : x,
+                            ),
+                          })
+                        }
+                        className="h-7 w-20 px-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px] text-[var(--ink-secondary)] outline-none shrink-0"
+                      >
+                        {CONTACT_ICON_OPTIONS.map(opt => (
+                          <option key={opt.value} value={opt.value}>
+                            {locale === 'en' ? opt.labelEn : opt.labelZh}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        aria-label={locale === 'en' ? 'Contact text' : '联系信息内容'}
+                        placeholder={locale === 'en' ? 'Phone, email, city...' : '电话、邮箱、城市或主页名…'}
+                        value={ct.text}
+                        onChange={ev =>
+                          updateHeader({
+                            contacts: doc.header.contacts.map((x, i) =>
+                              i === cIdx ? { ...x, text: ev.target.value } : x,
+                            ),
+                          })
+                        }
+                        className="flex-1 min-w-[120px] h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
+                      />
+                      <input
+                        type="url"
+                        aria-label={locale === 'en' ? 'Link URL (optional)' : '跳转链接（选填）'}
+                        placeholder={locale === 'en' ? 'Link (opt)' : '链接（选填）'}
+                        value={ct.href ?? ''}
+                        onChange={ev =>
+                          updateHeader({
+                            contacts: doc.header.contacts.map((x, i) =>
+                              i === cIdx ? { ...x, href: ev.target.value.trim() || undefined } : x,
+                            ),
+                          })
+                        }
+                        className="w-28 sm:w-32 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[11px] text-[var(--ink-secondary)] placeholder:text-[var(--ink-muted)] outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label={locale === 'en' ? 'Delete contact' : '删除此条信息'}
+                        onClick={() =>
+                          updateHeader({
+                            contacts: doc.header.contacts.filter((_, i) => i !== cIdx),
+                          })
+                        }
+                        className="h-7 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                      >
+                        <Icon name="x" size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 1b. Sidebar sections for split-page templates (e.g. 9business) */}
+        {doc.header.sidebarSections?.map((s, idx) =>
+          renderSectionCard(s, idx, doc.header.sidebarSections?.length ?? 0, true),
+        )}
+
+        {/* 2. Main Resume Sections */}
+        {doc.sections.map((sec, idx) => renderSectionCard(sec, idx, doc.sections.length, false))}
+
+        {/* 3. All-Industry 13-Module Picker */}
+        <section
+          data-form-sec="__add_module__"
+          className="rounded-[var(--radius-xl)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-card)] p-3.5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-[var(--ink-primary)]">{t('form.addModuleTitle')}</div>
+              <div className="text-[11px] text-[var(--ink-muted)]">{t('form.addModuleHint')}</div>
+            </div>
+            <Button
+              variant={showAddModule ? 'ghost' : 'primary'}
+              size="sm"
+              icon={showAddModule ? 'x' : 'plus'}
+              onClick={() => setShowAddModule(v => !v)}
+            >
+              {showAddModule ? (locale === 'en' ? 'Close' : '收起') : t('form.addModuleBtn')}
+            </Button>
+          </div>
+
+          {showAddModule && (
+            <div className="space-y-3 pt-1">
+              {(['experience', 'supplemental'] as const).map(group => (
+                <div key={group} className="space-y-1.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                    {group === 'experience'
+                      ? locale === 'en'
+                        ? 'Multi-Entry Experience'
+                        : '多段经历模块（支持自由增删多段 & 1/2/3 列排版）'
+                      : locale === 'en'
+                        ? 'Skills, Certs & Supplemental'
+                        : '技能 / 证书 / 补充模块'}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    {SECTION_PRESETS.filter(p => p.group === group && p.id !== 'custom').map(preset => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => addSectionFromPreset(preset.id)}
+                        className="p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 hover:border-[var(--brand-ring)] hover:bg-[var(--accent-soft)]/50 text-left cursor-pointer transition-colors"
+                      >
+                        <div className="text-xs font-semibold text-[var(--ink-primary)]">
+                          + {locale === 'en' ? preset.labelEn : preset.labelZh}
+                        </div>
+                        <div className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5">
+                          {locale === 'en' ? preset.descEn : preset.descZh}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              {/* Custom section title */}
+              <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-default)]">
+                <input
+                  type="text"
+                  aria-label={locale === 'en' ? 'Custom section title' : '自定义模块名称'}
+                  placeholder={locale === 'en' ? 'Custom section title (e.g. Open Source, Teaching)...' : '输入自定义模块名称（如：专利清单、开源贡献、教学经历）…'}
+                  value={customSecTitle}
+                  onChange={ev => setCustomSecTitle(ev.target.value)}
+                  onKeyDown={ev => {
+                    if (ev.key === 'Enter' && customSecTitle.trim()) {
+                      ev.preventDefault()
+                      addSectionFromPreset('custom')
+                    }
+                  }}
+                  className="flex-1 h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="plus"
+                  onClick={() => addSectionFromPreset('custom')}
+                >
+                  {locale === 'en' ? 'Add Custom' : '添加自定义'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
