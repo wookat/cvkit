@@ -1,6 +1,7 @@
 // 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 零闪烁样式预热缓存 + 点阵画布 Base UI 预览弹窗
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
+import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
 import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverHref, skinHref, type CatalogEntry } from '../resume/composer'
@@ -13,12 +14,12 @@ const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 const ALL_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = Object.entries(CATALOG_MAP)
 const FLAGSHIP_COUNT = ALL_ENTRIES.filter(([, t]) => t.tier === 'flagship').length
 
-const LANG_OPTIONS = [
-  { value: 'all', label: '全部语言' },
-  { value: 'zh', label: '中文' },
-  { value: 'en', label: 'English' },
-  { value: 'bilingual', label: '中英双语' },
-] as const
+const LANG_OPTIONS: ReadonlyArray<{ value: 'all' | 'zh' | 'en' | 'bilingual'; labelKey: I18nKey }> = [
+  { value: 'all', labelKey: 'tpl.langAll' },
+  { value: 'zh', labelKey: 'tpl.langZh' },
+  { value: 'en', labelKey: 'tpl.langEn' },
+  { value: 'bilingual', labelKey: 'tpl.langBilingual' },
+]
 
 const STAGE_VARS = [
   'var(--stage-blue)',
@@ -60,6 +61,7 @@ function PreviewSkeleton() {
 export default function TemplateGallery({ onPick }: { onPick: (id: string) => void }) {
   const repo = useRepo()
   const { toast } = useFeedback()
+  const { t: tr } = useI18n()
 
   const [favs, setFavs] = useState<string[]>([])
   const [onlyFav, setOnlyFav] = useState(false)
@@ -215,14 +217,14 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)]">
-              模板社区
+              {tr('tpl.title')}
             </h1>
             <Badge tone="neutral" size="md" className="font-studio-mono">
-              {shown.length} / {ALL_ENTRIES.length} 套
+              {tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
             </Badge>
           </div>
           <p className="text-xs text-[var(--ink-secondary)]">
-            柔和色块舞台直览 · 点选预览或一键套用进入高密度工作台
+            {tr('tpl.subtitle')}
           </p>
         </div>
 
@@ -232,8 +234,8 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
             value={tier}
             onChange={setTier}
             options={[
-              { value: 'all', label: `全部 (${ALL_ENTRIES.length})` },
-              { value: 'flagship', label: `旗舰原创 (${FLAGSHIP_COUNT})` },
+              { value: 'all', label: tr('tpl.tierAll', { count: ALL_ENTRIES.length }) },
+              { value: 'flagship', label: tr('tpl.tierFlagship', { count: FLAGSHIP_COUNT }) },
             ]}
           />
           <button
@@ -250,7 +252,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               size={13.5}
               className={onlyFav ? '' : 'text-[var(--status-danger-fg)]'}
             />
-            <span>收藏 ({favs.length})</span>
+            <span>{tr('tpl.favorites', { count: favs.length })}</span>
           </button>
 
           <div className="relative flex-1 sm:flex-none sm:w-64">
@@ -262,7 +264,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
             <input
               type="text"
               aria-label="搜索模板名称、标签或编号"
-              placeholder="搜索岗位、风格或编号…"
+              placeholder={tr('tpl.searchPlaceholder')}
               value={q}
               onChange={e => setQ(e.target.value)}
               className="w-full h-8 pl-8 pr-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs transition-colors"
@@ -281,7 +283,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
 
           {hasFilter && (
             <Button variant="ghost" size="sm" onClick={resetFilters}>
-              清空筛选
+              {tr('tpl.clearFilter')}
             </Button>
           )}
         </div>
@@ -290,7 +292,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
       {/* 无边框扁平多轴胶囊筛选（语言 + 阶段 + 岗位 + 风格） */}
       <div className="space-y-2 pb-1">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">语言版本</span>
+          <span className="text-[11px] font-medium text-[var(--ink-muted)] w-14 shrink-0">{tr('tpl.langLabel')}</span>
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
             {LANG_OPTIONS.map(opt => {
               const selected = langFilter === opt.value
@@ -305,7 +307,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                       : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {opt.label}
+                  {tr(opt.labelKey)}
                 </button>
               )
             })}
@@ -328,7 +330,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                       : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  全部
+                  {tr('tpl.all')}
                 </button>
                 {group.options.map(opt => {
                   const selected = activeVal === opt.value
@@ -362,11 +364,11 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
       {!shown.length ? (
         <EmptyState
           icon="search"
-          title="当前筛选条件下没有匹配的模板"
-          description="试试放宽岗位方向、切换求职阶段，或清空关键词查看全部 114 套皮肤。"
+          title={tr('tpl.emptyTitle')}
+          description={tr('tpl.emptyDesc', { total: ALL_ENTRIES.length })}
           action={
             <Button variant="primary" size="sm" onClick={resetFilters}>
-              查看全部模板
+              {tr('tpl.emptyAction')}
             </Button>
           }
         />
@@ -426,7 +428,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                     <div className="flex items-center gap-1.5 min-w-0">
                       {t.tier === 'flagship' ? (
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
-                          旗舰
+                          {tr('tpl.badgeFlagship')}
                         </span>
                       ) : (
                         <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
@@ -452,7 +454,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                         onPick(id)
                       }}
                     >
-                      套用
+                      {tr('tpl.use')}
                     </Button>
                   </div>
                 </div>
@@ -479,7 +481,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                 icon={pvIsFav ? 'heart-filled' : 'heart'}
                 onClick={() => void toggleFav(activeId)}
               >
-                <span className="hidden sm:inline">{pvIsFav ? '已收藏' : '收藏'}</span>
+                <span className="hidden sm:inline">{pvIsFav ? tr('tpl.favorited') : tr('tpl.favorite')}</span>
               </Button>
               <Button
                 variant="primary"
@@ -491,7 +493,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
                   onPick(picked)
                 }}
               >
-                使用此模板
+                {tr('tpl.useThis')}
               </Button>
             </div>
           ) : null
@@ -504,7 +506,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
               className="hidden md:flex flex-col w-52 shrink-0 border-r border-[var(--border-default)] bg-[var(--surface-card)]"
             >
               <div className="px-3 py-2 border-b border-[var(--border-default)] text-[11px] font-medium text-[var(--ink-muted)] flex items-center justify-between">
-                <span>当前列表（{shown.length}）</span>
+                <span>{tr('tpl.currentList', { count: shown.length })}</span>
                 <span className="font-studio-mono">↑ / ↓</span>
               </div>
               <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
@@ -540,7 +542,7 @@ export default function TemplateGallery({ onPick }: { onPick: (id: string) => vo
             <div ref={bodyRef} className="relative flex-1 min-w-0 overflow-auto canvas-stage">
               {pvSwitching && pv && (
                 <div className="sticky top-2 z-20 mx-auto w-fit px-2.5 py-1 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-secondary)] pointer-events-none">
-                  正在切换样式…
+                  {tr('tpl.switchingCss')}
                 </div>
               )}
               {!pv ? (

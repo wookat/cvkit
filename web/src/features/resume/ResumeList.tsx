@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ProgressRecord, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { navigate } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
@@ -40,6 +41,7 @@ export default function ResumeList({
   const { isAuthed } = useAuth()
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
+  const { t } = useI18n()
 
   const [list, setList] = useState<ResumeSummary[]>([])
   const [progress, setProgress] = useState<ProgressRecord[]>([])
@@ -251,16 +253,16 @@ export default function ResumeList({
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)]">
-              我的简历
+              {t('resumes.title')}
             </h1>
             <Badge tone="neutral" size="md" className="font-studio-mono">
-              {filtered.length} 份
+              {t('resumes.count', { count: filtered.length })}
             </Badge>
-            {!isAuthed && <Badge tone="accent">本地草稿模式</Badge>}
+            {!isAuthed && <Badge tone="accent">{t('resumes.localBadge')}</Badge>}
           </div>
           {!isAuthed && (
             <p className="text-xs text-[var(--ink-secondary)]">
-              免登录状态下草稿保存在当前浏览器，登录 Zalize 账号即可一键多端云同步。
+              {t('resumes.localDesc')}
             </p>
           )}
         </div>
@@ -275,7 +277,7 @@ export default function ResumeList({
             <input
               type="text"
               aria-label="搜索简历标题或模板"
-              placeholder="搜索简历…"
+              placeholder={t('resumes.searchPlaceholder')}
               value={q}
               onChange={e => setQ(e.target.value)}
               className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors"
@@ -288,13 +290,13 @@ export default function ResumeList({
             value={viewMode}
             onChange={setViewMode}
             options={[
-              { value: 'list', label: '列表', icon: 'list' },
-              { value: 'grid', label: '缩略', icon: 'layout-grid' },
+              { value: 'list', label: t('resumes.viewList'), icon: 'list' },
+              { value: 'grid', label: t('resumes.viewGrid'), icon: 'layout-grid' },
             ]}
           />
 
           <Button variant="primary" size="md" icon="plus" onClick={() => navigate({ page: 'templates' })}>
-            新建简历
+            {t('resumes.newBtn')}
           </Button>
         </div>
       </div>
@@ -395,22 +397,22 @@ export default function ResumeList({
       ) : !list.length ? (
         <EmptyState
           icon="file-text"
-          title="还没有简历草稿"
-          description="从 114 套中文排版皮肤里挑一套顺眼的，打开即写，随时免费导出矢量 PDF。"
+          title={t('resumes.emptyTitle')}
+          description={t('resumes.emptyDesc')}
           action={
             <Button variant="primary" size="md" iconRight="arrow-right" onClick={() => navigate({ page: 'templates' })}>
-              去模板社区挑选皮肤
+              {t('resumes.emptyAction')}
             </Button>
           }
         />
       ) : !filtered.length ? (
         <EmptyState
           icon="search"
-          title="未找到匹配的简历"
-          description="试试清空关键词查看全部草稿。"
+          title={t('resumes.noMatchTitle')}
+          description={t('resumes.noMatchDesc')}
           action={
             <Button variant="secondary" size="sm" onClick={() => setQ('')}>
-              清空搜索
+              {t('resumes.clearSearch')}
             </Button>
           }
         />
@@ -418,10 +420,10 @@ export default function ResumeList({
         /* Figma File Browser 扁平列表视图（零投影、紧凑行、hover 快捷动作） */
         <div className="border border-[var(--border-default)] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--surface-card)]">
           <div className="hidden sm:grid grid-cols-12 px-4 py-2.5 bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--ink-muted)]">
-            <div className="col-span-5">简历名称</div>
-            <div className="col-span-3">排版模板</div>
-            <div className="col-span-2">状态与关联</div>
-            <div className="col-span-2 text-right">操作 / 更新</div>
+            <div className="col-span-5">{t('resumes.colName')}</div>
+            <div className="col-span-3">{t('resumes.colTemplate')}</div>
+            <div className="col-span-2">{t('resumes.colStatus')}</div>
+            <div className="col-span-2 text-right">{t('resumes.colAction')}</div>
           </div>
 
           {filtered.map(r => {
@@ -467,8 +469,14 @@ export default function ResumeList({
                 </div>
 
                 <div className="sm:col-span-2 flex items-center gap-1.5 flex-wrap pl-7 sm:pl-0">
-                  {local ? <Badge tone="neutral">本地</Badge> : shared ? <Badge tone="success">已公开</Badge> : <Badge tone="accent">云端</Badge>}
-                  {boundJobs > 0 && <Badge tone="component">{boundJobs} 投递</Badge>}
+                  {local ? (
+                    <Badge tone="neutral">{t('resumes.statusLocal')}</Badge>
+                  ) : shared ? (
+                    <Badge tone="success">{t('resumes.statusShared')}</Badge>
+                  ) : (
+                    <Badge tone="accent">{t('resumes.statusCloud')}</Badge>
+                  )}
+                  {boundJobs > 0 && <Badge tone="component">{boundJobs}</Badge>}
                 </div>
 
                 <div className="sm:col-span-2 flex items-center justify-end gap-1.5 pl-7 sm:pl-0">
@@ -476,7 +484,7 @@ export default function ResumeList({
                     {new Date(r.updatedAt || 0).toLocaleDateString()}
                   </span>
                   <Button variant="secondary" size="sm" onClick={() => onEdit(r.id)}>
-                    编辑
+                    {t('resumes.edit')}
                   </Button>
                   {isAuthed && local && (
                     <Button
@@ -485,7 +493,7 @@ export default function ResumeList({
                       loading={syncingId === r.id}
                       onClick={() => void syncOne(r)}
                     >
-                      上云
+                      {t('editor.syncToCloud')}
                     </Button>
                   )}
                   <DropdownMenu

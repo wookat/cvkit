@@ -1,5 +1,6 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
 import { useRef } from 'react'
+import { useI18n } from '../../core/i18n'
 import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
 import { type AvatarMeasuredBox, type PageMetrics } from './PreviewPane'
 import {
@@ -101,6 +102,7 @@ export default function InspectorPanel({
   exporting,
   compact = false,
 }: InspectorPanelProps) {
+  const { t } = useI18n()
   const avatarFileRef = useRef<HTMLInputElement>(null)
   const inlineImgRef = useRef<HTMLInputElement>(null)
   const curFontSize = opts.fontSize ?? 14
@@ -203,7 +205,7 @@ export default function InspectorPanel({
 
       {!compact && (
         <div className="h-9 px-3 border-b border-[var(--border-default)] flex items-center justify-between shrink-0">
-          <span className="text-xs font-semibold">排版属性</span>
+          <span className="text-xs font-semibold">{t('inspector.tabStyle')}</span>
           <button
             type="button"
             onClick={() => {
@@ -213,7 +215,7 @@ export default function InspectorPanel({
             }}
             className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
           >
-            重置
+            {t('inspector.reset')}
           </button>
         </div>
       )}
@@ -221,13 +223,13 @@ export default function InspectorPanel({
       {/* 1. 版式模板快切 + 国际纸张规格 (A4 / US Letter) & ATS 合规开关 */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold">版式与纸张规格</span>
+          <span className="text-[11px] font-semibold">{t('inspector.templateAndPaper')}</span>
           <button
             type="button"
             onClick={onOpenTemplateDrawer}
             className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
           >
-            更换皮肤 →
+            {t('inspector.changeSkin')}
           </button>
         </div>
         <button
@@ -257,7 +259,7 @@ export default function InspectorPanel({
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                {sz === 'a4' ? 'A4 (国际)' : 'US Letter'}
+                {sz === 'a4' ? t('inspector.paperA4') : t('inspector.paperLetter')}
               </button>
             )
           })}
@@ -265,24 +267,24 @@ export default function InspectorPanel({
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[var(--ink-primary)]">欧美 ATS 无照片模式</div>
-            <div className="text-[10px] text-[var(--ink-muted)]">无损隐藏头像，适配英美加澳合规</div>
+            <div className="text-[11px] font-medium text-[var(--ink-primary)]">{t('inspector.atsBlindTitle')}</div>
+            <div className="text-[10px] text-[var(--ink-muted)]">{t('inspector.atsBlindDesc')}</div>
           </div>
           <Switch
             checked={Boolean(opts.atsBlind)}
             onCheckedChange={checked => onOptsChange({ ...opts, atsBlind: checked || undefined })}
-            label="欧美 ATS 无照片合规模式"
+            label={t('inspector.atsBlindTitle')}
           />
         </div>
       </div>
 
       {/* 2. 字号步进 + 行距 + 字体 */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
-        <div className="text-[11px] font-semibold">字号与排版密度</div>
+        <div className="text-[11px] font-semibold">{t('inspector.typography')}</div>
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <span className="text-[10.5px] text-[var(--ink-muted)]">正文字号</span>
+            <span className="text-[10.5px] text-[var(--ink-muted)]">{t('inspector.fontSize')}</span>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
@@ -305,29 +307,29 @@ export default function InspectorPanel({
           </div>
 
           <Select
-            label="行距"
+            label={t('inspector.lineHeight')}
             controlSize="sm"
             value={opts.lineHeight ?? ''}
             onChange={e =>
               onOptsChange({ ...opts, lineHeight: e.target.value ? Number(e.target.value) : undefined })
             }
           >
-            <option value="">默认 {seed?.lineHeight ?? 25}px</option>
+            <option value="">{seed?.lineHeight ?? 25}px</option>
             {LINE_HEIGHTS.map(v => (
               <option key={v} value={v}>
-                {v} 倍
+                {v}×
               </option>
             ))}
           </Select>
         </div>
 
         <Select
-          label="正文字体"
+          label={t('inspector.fontFamily')}
           controlSize="sm"
           value={opts.fontFamily || ''}
           onChange={e => onOptsChange({ ...opts, fontFamily: e.target.value || undefined })}
         >
-          <option value="">模板默认</option>
+          <option value="">{t('inspector.defaultSkin')}</option>
           <option value="'Noto Sans SC', sans-serif">思源黑体（现代无衬线）</option>
           <option value="'Noto Serif SC', serif">思源宋体（人文衬线）</option>
           <option value="'LXGW WenKai', 'Kaiti SC', serif">楷体（手写温润）</option>
@@ -339,9 +341,9 @@ export default function InspectorPanel({
       {/* 3. 简历点缀色（带深/浅双主题可见圈边） */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold">简历点缀色</span>
+          <span className="text-[11px] font-semibold">{t('inspector.accentColor')}</span>
           <label className="inline-flex items-center gap-1 px-1.5 h-6 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[10.5px] text-[var(--ink-secondary)] cursor-pointer">
-            <span>自选</span>
+            <span>{t('inspector.customColor')}</span>
             <input
               type="color"
               aria-label="自定义主题色"
@@ -362,17 +364,17 @@ export default function InspectorPanel({
       {/* 4. 头像与图片（全 114 套模板可用：上传、替换、形状、尺寸、坐标移动、隐藏与正文插图） */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold">头像与图片</span>
+          <span className="text-[11px] font-semibold">{t('inspector.avatarSection')}</span>
           {avatarVisible && avatarCustomized ? (
             <button
               type="button"
               onClick={() => onOptsChange({ ...opts, avatar: undefined })}
               className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
             >
-              重置位置
+              {t('inspector.resetPos')}
             </button>
           ) : avatarHidden ? (
-            <span className="text-[10.5px] text-[var(--ink-muted)]">已隐藏</span>
+            <span className="text-[10.5px] text-[var(--ink-muted)]">{t('inspector.hidden')}</span>
           ) : null}
         </div>
 
@@ -397,7 +399,7 @@ export default function InspectorPanel({
               className="flex-1"
               onClick={() => avatarFileRef.current?.click()}
             >
-              {avatarVisible ? '替换照片' : '上传照片'}
+              {avatarVisible ? t('inspector.replacePhoto') : t('inspector.uploadPhoto')}
             </Button>
 
             {avatarVisible && (
@@ -414,7 +416,7 @@ export default function InspectorPanel({
                   }
                 }}
               >
-                {hasDefaultAvatar ? '隐藏' : '移除'}
+                {hasDefaultAvatar ? t('inspector.hide') : t('inspector.remove')}
               </Button>
             )}
 
@@ -425,7 +427,7 @@ export default function InspectorPanel({
                 icon="eye"
                 onClick={() => patchAvatar({ hidden: false })}
               >
-                显示
+                {t('inspector.show')}
               </Button>
             )}
           </div>
@@ -522,14 +524,14 @@ export default function InspectorPanel({
           className="w-full"
           onClick={() => inlineImgRef.current?.click()}
         >
-          插入正文图片
+          {t('inspector.insertImage')}
         </Button>
       </div>
 
-      {/* 5. 目标页数与智能控页 + A4 健康度 */}
+      {/* 5. 目标页数与智能控页 + 健康度 */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold">目标页数与控页</span>
+          <span className="text-[11px] font-semibold">{t('inspector.targetPages')}</span>
           <span
             className={`font-studio-mono text-[11px] font-medium ${
               fillPct === null
@@ -539,7 +541,7 @@ export default function InspectorPanel({
                   : 'text-[var(--status-success-fg)]'
             }`}
           >
-            {fillPct === null ? '—' : `${fillPct}%${needsFit ? ' 超页' : ''}`}
+            {fillPct === null ? '—' : `${fillPct}%${needsFit ? ` ${t('inspector.overflow')}` : ''}`}
           </span>
         </div>
 
@@ -567,7 +569,7 @@ export default function InspectorPanel({
                     : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                {n === null ? '自适应' : `${n} 页`}
+                {n === null ? t('inspector.auto') : `${n}${t('editor.pagesUnit')}`}
               </button>
             )
           })}
@@ -582,7 +584,7 @@ export default function InspectorPanel({
             className="w-full"
             onClick={onAutoFit}
           >
-            智能压至 {targetPages} 页
+            {t('inspector.autoFitBtn', { pages: targetPages ?? 1 })}
           </Button>
         )}
       </div>
@@ -591,7 +593,7 @@ export default function InspectorPanel({
       <div className="p-3 space-y-2.5">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold">画布缩放</span>
+            <span className="text-[11px] font-semibold">{t('inspector.canvasZoom')}</span>
             <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">
               {Math.round(liveZoom * 100)}%
             </span>
@@ -636,7 +638,7 @@ export default function InspectorPanel({
 
         <div className="grid grid-cols-2 gap-1.5 pt-1">
           <Button variant="secondary" size="sm" icon="file-text" onClick={onExportMd}>
-            下载 .md
+            {t('inspector.downloadMd')}
           </Button>
           <Button
             variant="secondary"
@@ -645,7 +647,7 @@ export default function InspectorPanel({
             disabled={Boolean(exporting)}
             onClick={onExportPng}
           >
-            导出 PNG
+            {t('inspector.exportPngShort')}
           </Button>
         </div>
       </div>

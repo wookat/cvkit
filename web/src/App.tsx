@@ -4,6 +4,7 @@ import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
 import LoginPromptModal from './components/LoginPromptModal'
 import { useAuth } from './core/auth'
+import { useI18n, type I18nKey } from './core/i18n'
 import { localStore } from './core/localStore'
 import { navigate, useAppRoute, type PageKey } from './core/router'
 import { syncAllLocalToCloud } from './core/sync'
@@ -46,25 +47,25 @@ const PAGE_FALLBACK = (
   </div>
 )
 
-const CORE_TABS: ReadonlyArray<{ key: PageKey; label: string; mobileLabel: string; icon: IconName }> = [
-  { key: 'templates', label: '模板社区', mobileLabel: '模板', icon: 'layout-grid' },
-  { key: 'resumes', label: '我的简历', mobileLabel: '简历', icon: 'file-text' },
-  { key: 'master', label: '大简历母库', mobileLabel: '母库', icon: 'layers' },
-  { key: 'progress', label: '投递进度', mobileLabel: '投递', icon: 'briefcase' },
+const CORE_TABS: ReadonlyArray<{ key: PageKey; labelKey: I18nKey; mobileKey: I18nKey; icon: IconName }> = [
+  { key: 'templates', labelKey: 'nav.templates', mobileKey: 'nav.templatesShort', icon: 'layout-grid' },
+  { key: 'resumes', labelKey: 'nav.resumes', mobileKey: 'nav.resumesShort', icon: 'file-text' },
+  { key: 'master', labelKey: 'nav.master', mobileKey: 'nav.masterShort', icon: 'layers' },
+  { key: 'progress', labelKey: 'nav.progress', mobileKey: 'nav.progressShort', icon: 'briefcase' },
 ]
 
-const PAGE_TITLE: Readonly<Record<PageKey, string>> = {
-  landing: 'cvkit',
-  templates: '模板社区',
-  editor: '工作台',
-  live: '实时观摩',
-  resumes: '我的简历',
-  master: '大简历母库',
-  progress: '投递进度',
-  community: '社区讨论',
-  account: '账号与会员',
-  admin: '管理后台',
-  builder: 'AI 访谈建库',
+const PAGE_TITLE_KEY: Readonly<Record<PageKey, I18nKey | null>> = {
+  landing: null,
+  templates: 'nav.templates',
+  editor: 'nav.editor',
+  live: 'nav.live',
+  resumes: 'nav.resumes',
+  master: 'nav.master',
+  progress: 'nav.progress',
+  community: 'nav.community',
+  account: 'nav.account',
+  admin: 'nav.adminFull',
+  builder: 'nav.builder',
 }
 
 export default function App() {
@@ -72,6 +73,7 @@ export default function App() {
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark, toggleDark } = useTheme()
+  const { toggleLocale, t } = useI18n()
 
   const route = useAppRoute()
   const hasDrafts = localStore.hasSyncableData()
@@ -259,7 +261,7 @@ export default function App() {
         <div className="max-w-[1360px] mx-auto h-full px-3.5 sm:px-5 flex items-center gap-2">
           <button
             type="button"
-            title="返回 cvkit 官网首页"
+            title={t('nav.homeTitle')}
             onClick={() => navigate({ page: 'landing' })}
             className="inline-flex items-center gap-2 font-semibold text-[14px] tracking-tight text-[var(--ink-primary)] mr-1 sm:mr-2 cursor-pointer shrink-0"
           >
@@ -270,7 +272,7 @@ export default function App() {
           <span className="hidden lg:block h-4 w-px bg-[var(--border-default)] mr-1" />
 
           <span className="lg:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
-            {PAGE_TITLE[route.page]}
+            {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : 'cvkit'}
           </span>
 
           <nav aria-label="主导航" className="hidden lg:flex items-center gap-1">
@@ -289,7 +291,7 @@ export default function App() {
                   }`}
                 >
                   <Icon name={tab.icon} size={14} />
-                  <span>{tab.label}</span>
+                  <span>{t(tab.labelKey)}</span>
                 </button>
               )
             })}
@@ -308,20 +310,20 @@ export default function App() {
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
-                  <span>发现</span>
+                  <span>{t('nav.discover')}</span>
                   <Icon name="chevron-down" size={12.5} />
                 </button>
               )}
               items={[
                 {
                   id: 'community',
-                  label: '社区讨论与面经',
+                  label: t('nav.community'),
                   icon: 'book-open',
                   onSelect: () => navigate({ page: 'community' }),
                 },
                 {
                   id: 'gallery',
-                  label: '公开简历广场',
+                  label: t('nav.gallery'),
                   icon: 'external-link',
                   href: '/gallery',
                   external: true,
@@ -341,14 +343,14 @@ export default function App() {
                 }`}
               >
                 <Icon name="shield" size={14} />
-                <span>后台</span>
+                <span>{t('nav.admin')}</span>
               </button>
             )}
           </nav>
 
           <div className="flex-1" />
 
-          {/* 右侧紧凑工作室操作区：⌘K 搜索 + 继续编辑 + 深浅切换 + 账号 */}
+          {/* 右侧紧凑工作室操作区：⌘K 搜索 + 继续编辑 + 中/EN 切换 + 深浅切换 + 账号 */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -357,7 +359,7 @@ export default function App() {
               className="hidden md:inline-flex items-center gap-2 h-7 px-2.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <Icon name="search" size={13} />
-              <span>搜索或跳转</span>
+              <span>{t('nav.searchPlaceholder')}</span>
               <kbd className="font-studio-mono text-[10px] px-1 py-0.5 rounded-[3px] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-muted)]">
                 ⌘K
               </kbd>
@@ -377,13 +379,23 @@ export default function App() {
                   })
                 }
               >
-                继续编辑
+                {t('nav.continueEdit')}
               </Button>
             )}
 
+            <button
+              type="button"
+              onClick={toggleLocale}
+              aria-label={t('nav.langSwitch')}
+              title={t('nav.langSwitch')}
+              className="inline-flex items-center justify-center h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] font-studio-mono text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+            >
+              {t('nav.langBadge')}
+            </button>
+
             <IconButton
               icon={dark ? 'sun' : 'moon'}
-              label={dark ? '切换至浅色画布' : '切换至深色画布'}
+              label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
               size="sm"
               onClick={toggleDark}
             />
@@ -412,13 +424,13 @@ export default function App() {
                 items={[
                   {
                     id: 'account',
-                    label: '账号与会员',
+                    label: t('nav.account'),
                     icon: 'user',
                     onSelect: () => navigate({ page: 'account' }),
                   },
                   {
                     id: 'community-m',
-                    label: '社区与面经',
+                    label: t('nav.communityShort'),
                     icon: 'book-open',
                     onSelect: () => navigate({ page: 'community' }),
                   },
@@ -426,7 +438,7 @@ export default function App() {
                     ? [
                         {
                           id: 'admin-m',
-                          label: '管理后台',
+                          label: t('nav.adminFull'),
                           icon: 'shield' as const,
                           onSelect: () => navigate({ page: 'admin' }),
                         },
@@ -434,7 +446,7 @@ export default function App() {
                     : []),
                   {
                     id: 'logout',
-                    label: '退出登录',
+                    label: t('nav.logout'),
                     icon: 'log-out',
                     danger: true,
                     dividerBefore: true,
@@ -446,13 +458,13 @@ export default function App() {
               <div className="flex items-center gap-1.5">
                 <IconButton
                   icon="user"
-                  label="账号方案与本地备份"
+                  label={t('nav.account')}
                   size="sm"
                   onClick={() => navigate({ page: 'account' })}
                 />
                 <Button variant="primary" size="sm" onClick={() => login()}>
-                  <span className="hidden sm:inline">本地模式 · 登录</span>
-                  <span className="sm:hidden">登录</span>
+                  <span className="hidden sm:inline">{t('nav.loginLocal')}</span>
+                  <span className="sm:hidden">{t('nav.login')}</span>
                 </Button>
               </div>
             )}
@@ -469,7 +481,7 @@ export default function App() {
               action={
                 <div className="flex items-center gap-2">
                   <Button variant="primary" size="sm" loading={syncing} onClick={() => void runSyncAll()}>
-                    一键同步云端
+                    {t('nav.syncNow')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -485,12 +497,12 @@ export default function App() {
                       toast('已清空未同步的本地草稿')
                     }}
                   >
-                    丢弃
+                    {t('nav.discard')}
                   </Button>
                 </div>
               }
             >
-              检测到本地草稿：
+              {t('nav.localDraftDetected')}
               {[
                 localSum.resumes ? `${localSum.resumes} 份简历` : '',
                 localSum.items ? `${localSum.items} 条母库经历` : '',
@@ -590,7 +602,7 @@ export default function App() {
                 }`}
               >
                 <Icon name={tab.icon} size={18} />
-                <span>{tab.mobileLabel}</span>
+                <span>{t(tab.mobileKey)}</span>
               </button>
             )
           })}

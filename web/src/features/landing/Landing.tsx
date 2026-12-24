@@ -1,6 +1,7 @@
 // 产品官网落地页（/）：Figma Creative Studio UI3 扁平零阴影设计 · 三态交互式点阵画布展示窗 · AI Agent MCP v3 & /live 实时观摩交互演练 · 8 套色块舞台精选皮肤
 import { useState } from 'react'
 import { BRAND, brandHostOf, resolveBrandOrigin } from '../../../../shared/brand'
+import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
 import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverHref } from '../resume/composer'
@@ -30,26 +31,26 @@ const CAPABILITIES = [
   {
     icon: 'columns' as const,
     tone: 'bg-[var(--accent-soft)] text-[var(--accent-fg)]',
-    title: '三态统一编辑工作台',
-    desc: '原始源码、标准 Markdown、完整 A4 画布直改无缝互通；多栏三列对齐、表格加减列与头像拖拽实时同步。',
+    titleKey: 'landing.cap1.title' as const,
+    descKey: 'landing.cap1.desc' as const,
   },
   {
     icon: 'wand' as const,
     tone: 'bg-[var(--comp-soft)] text-[var(--comp-fg)]',
-    title: 'AI Agent 原生 MCP v3',
-    desc: '27 个 MCP 工具 + 统一 cvk_* API，直连 Antigravity、Codex、Claude Code 与 Cursor，帮你改简历、控页并导出。',
+    titleKey: 'landing.cap2.title' as const,
+    descKey: 'landing.cap2.desc' as const,
   },
   {
     icon: 'eye' as const,
     tone: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-    title: '免登录 /live 实时观摩',
-    desc: 'Agent 每次改动自动推送实时观摩链接与蓝光变动行脉冲，打开浏览器看着 AI 改简历，随时一键接管编辑。',
+    titleKey: 'landing.cap3.title' as const,
+    descKey: 'landing.cap3.desc' as const,
   },
   {
     icon: 'file-text' as const,
     tone: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-    title: '零闪烁皮肤与矢量控页',
-    desc: '114 套皮肤零闪烁预加载，母库组件按岗位 JD 拼装，真实 A4 坐标系测高并免费导出高清矢量 PDF / PNG。',
+    titleKey: 'landing.cap4.title' as const,
+    descKey: 'landing.cap4.desc' as const,
   },
 ] as const
 
@@ -154,6 +155,7 @@ export default function Landing({
   onLogin: () => void
 }) {
   const { dark, toggleDark } = useTheme()
+  const { toggleLocale, t } = useI18n()
   const [heroAccent, setHeroAccent] = useState('#0072E5')
   const [demoMode, setDemoMode] = useState<DemoMode>('canvas')
   const [mods, setMods] = useState({ exp1: true, exp2: true, proj: true })
@@ -183,19 +185,19 @@ export default function Landing({
                 onClick={onEnter}
                 className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
               >
-                模板社区
+                {t('nav.templates')}
               </button>
               <a
                 href="#studio"
                 className="inline-flex items-center h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
-                三态编辑
+                {t('landing.nav.studio')}
               </a>
               <a
                 href="#agent"
                 className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
-                <span>AI Agent & MCP</span>
+                <span>{t('landing.nav.agent')}</span>
                 <span className="font-studio-mono text-[10px] px-1 rounded bg-[var(--accent-soft)] text-[var(--accent-fg)]">
                   v3
                 </span>
@@ -204,27 +206,36 @@ export default function Landing({
                 href="/gallery"
                 className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
-                <span>简历广场</span>
+                <span>{t('landing.nav.gallery')}</span>
                 <Icon name="external-link" size={11.5} />
               </a>
             </nav>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleLocale}
+              aria-label={t('nav.langSwitch')}
+              title={t('nav.langSwitch')}
+              className="inline-flex items-center justify-center h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] font-studio-mono text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+            >
+              {t('nav.langBadge')}
+            </button>
             <IconButton
               icon={dark ? 'sun' : 'moon'}
-              label={dark ? '切换至浅色画布' : '切换至深色画布'}
+              label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
               size="sm"
               onClick={toggleDark}
             />
             {isAuthed ? (
               <Button variant="ghost" size="sm" icon="user" onClick={onGoAccount}>
-                <span className="hidden sm:inline max-w-[110px] truncate">{userName || '账号中心'}</span>
-                <span className="sm:hidden">账号</span>
+                <span className="hidden sm:inline max-w-[110px] truncate">{userName || t('landing.nav.account')}</span>
+                <span className="sm:hidden">{t('landing.nav.accountShort')}</span>
               </Button>
             ) : (
               <Button variant="ghost" size="sm" onClick={onLogin}>
-                登录
+                {t('nav.login')}
               </Button>
             )}
             <Button
@@ -233,7 +244,7 @@ export default function Landing({
               iconRight="arrow-right"
               onClick={isAuthed || hasDrafts ? onGoResumes : onEnter}
             >
-              {isAuthed || hasDrafts ? '我的工作台' : '免登录开始'}
+              {isAuthed || hasDrafts ? t('landing.nav.workspace') : t('landing.nav.startFree')}
             </Button>
           </div>
         </div>
@@ -249,12 +260,12 @@ export default function Landing({
               className="max-w-full flex-wrap justify-center whitespace-normal text-center leading-snug py-1"
             >
               <Icon name="diamond" size={11.5} />
-              <span>三态自由编辑 · {TOTAL_TEMPLATES} 套皮肤 · 27 工具 MCP v3 · /live 实时观摩</span>
+              <span>{t('landing.hero.badge', { total: TOTAL_TEMPLATES })}</span>
             </Badge>
           </div>
 
           <h1 className="text-[28px] sm:text-[48px] font-bold tracking-[-0.035em] leading-[1.2] text-[var(--ink-primary)]">
-            <span className="block">像在 Figma 里一样，与 AI 一起打磨</span>
+            <span className="block">{t('landing.hero.h1Line1')}</span>
             <span className="block mt-5">
               <span className="relative inline-flex items-center border-[1.5px] border-[var(--brand-ring)] px-3.5 pt-1 pb-1.5 leading-[1.1] text-[var(--accent-fg)]">
                 <span aria-hidden="true" className="absolute -top-[3.5px] -left-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
@@ -262,35 +273,35 @@ export default function Landing({
                 <span aria-hidden="true" className="absolute -bottom-[3.5px] -left-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
                 <span aria-hidden="true" className="absolute -bottom-[3.5px] -right-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
                 <span className="absolute -top-[21px] -left-[1.5px] font-studio-mono text-[10.5px] font-medium px-2 py-[2px] rounded-t-[4px] bg-[var(--action-primary-bg)] text-white leading-tight whitespace-nowrap">
-                  Frame · A4 像素级排版 · Agent-Native
+                  {t('landing.hero.frameTag')}
                 </span>
-                每一份精准简历
+                {t('landing.hero.h1Line2')}
               </span>
             </span>
           </h1>
 
           <p className="mt-6 text-[14.5px] sm:text-[15.5px] text-[var(--ink-secondary)] max-w-[650px] mx-auto leading-[1.7]">
-            既支持自己在画布上所见即所得直改、切原始源码或标准 Markdown 精调，也支持把 Antigravity、Codex、Claude Code、Cursor 直连 MCP 实时帮你写简历，并在浏览器免登录实时观摩每一步修改，一键控页导出矢量 PDF。
+            {t('landing.hero.subtitle')}
           </p>
 
           <div className="mt-7 flex items-center justify-center gap-2.5 flex-wrap">
             <Button variant="primary" size="lg" iconRight="arrow-right" onClick={onEnter}>
-              {isAuthed || hasDrafts ? '挑选模板新建' : '免登录免费开始'}
+              {isAuthed || hasDrafts ? t('landing.hero.ctaNew') : t('landing.hero.ctaStart')}
             </Button>
             {isAuthed || hasDrafts ? (
               <Button variant="secondary" size="lg" icon="file-text" onClick={onGoResumes}>
-                打开我的简历
+                {t('landing.hero.ctaResumes')}
               </Button>
             ) : (
               <Button variant="secondary" size="lg" icon="wand" onClick={onGoAccount}>
-                接入 AI Agent (MCP)
+                {t('landing.hero.ctaAgent')}
               </Button>
             )}
             <a
               href="#agent"
               className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[var(--radius-lg)] text-[13.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
             >
-              <span>了解 MCP & 实时观摩</span>
+              <span>{t('landing.hero.ctaLearnMcp')}</span>
               <Icon name="chevron-down" size={14} />
             </a>
           </div>
@@ -302,8 +313,8 @@ export default function Landing({
             {/* 展示窗内三态切换演示条 */}
             <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border-default)]/70">
               <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
-                <span className="font-semibold text-[var(--ink-primary)]">三态可编辑工作台演练</span>
-                <span className="hidden sm:inline text-[var(--ink-muted)]">· 点击切换视图与下方开关实时体验</span>
+                <span className="font-semibold text-[var(--ink-primary)]">{t('landing.studio.title')}</span>
+                <span className="hidden sm:inline text-[var(--ink-muted)]">{t('landing.studio.hint')}</span>
               </div>
               <Tabs
                 size="sm"
@@ -311,9 +322,9 @@ export default function Landing({
                 value={demoMode}
                 onChange={setDemoMode}
                 options={[
-                  { value: 'source', label: '原始源码' },
-                  { value: 'md', label: '标准 MD' },
-                  { value: 'canvas', label: '完整画布' },
+                  { value: 'source', label: t('editor.mode.source') },
+                  { value: 'md', label: t('editor.mode.md') },
+                  { value: 'canvas', label: t('editor.mode.canvas') },
                 ]}
               />
             </div>
@@ -448,7 +459,7 @@ export default function Landing({
                             <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
                               <li>基于 Base UI + Tailwind v4 构建高密度设计系统，画布稳定 60fps。</li>
                               <li>优化构建拆包与边缘缓存，首屏 LCP 缩短 62%，主包压降至 78 kB。</li>
-                              <li>设计矢量 PDF 导出管线与 114 套皮肤像素回归门禁，缺陷率降 74%。</li>
+                              <li>设计矢量 PDF 导出管线与 150 套皮肤像素回归门禁，缺陷率降 74%。</li>
                             </ul>
                           </div>
                         )}
@@ -509,26 +520,26 @@ export default function Landing({
 
               {/* 右：紧凑实时主题色与进入工作台 */}
               <div className="lg:col-span-3 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-3.5 space-y-3">
-                <div className="text-xs font-semibold">实时排版属性</div>
+                <div className="text-xs font-semibold">{t('landing.studio.props')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-                    <div className="text-[10px] text-[var(--ink-muted)]">正文字号</div>
+                    <div className="text-[10px] text-[var(--ink-muted)]">{t('landing.studio.fontSize')}</div>
                     <div className="font-studio-mono text-xs font-semibold mt-0.5">14 px</div>
                   </div>
                   <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-                    <div className="text-[10px] text-[var(--ink-muted)]">行距倍数</div>
+                    <div className="text-[10px] text-[var(--ink-muted)]">{t('landing.studio.lineHeight')}</div>
                     <div className="font-studio-mono text-xs font-semibold mt-0.5">1.55 ×</div>
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[var(--ink-muted)] mb-1.5">点选切换主题色（实时生效）</div>
+                  <div className="text-[11px] text-[var(--ink-muted)] mb-1.5">{t('landing.studio.accentHint')}</div>
                   <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
                 </div>
                 <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11.5px] font-medium">
-                  ✓ {fillPct}% 满页均衡 · 矢量文字可读
+                  {t('landing.studio.fitBadge', { fillPct })}
                 </div>
                 <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={onEnter}>
-                  进入完整工作台
+                  {t('landing.studio.enter')}
                 </Button>
               </div>
             </div>
@@ -542,18 +553,18 @@ export default function Landing({
               <div className="space-y-1.5 max-w-2xl">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge tone="accent">MCP v3 · 27 Tools</Badge>
-                  <Badge tone="success">实时观摩 /live</Badge>
+                  <Badge tone="success">{t('landing.agent.badgeLive')}</Badge>
                 </div>
                 <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-                  把你的 AI Agent 接进来，看着它实时为你打磨简历
+                  {t('landing.agent.title')}
                 </h2>
                 <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-                  签发一把个人 <code className="font-studio-mono px-1 rounded bg-[var(--surface-card)]">cvk_*</code> 密钥，即可同时解锁 Streamable HTTP MCP 与全部业务 REST API；安装官方 Skill 后，Agent 会自动完成选肤、局部 Patch、三栏对齐、PNG 视觉控页自查、PDF 导出，并第一时间发给你免登录实时观摩链接。
+                  {t('landing.agent.desc')}
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <Button variant="primary" size="sm" icon="key" onClick={onGoAccount}>
-                  生成密钥与一键配置
+                  {t('landing.agent.ctaKey')}
                 </Button>
                 <a
                   href="/skills/cvkit/SKILL.md"
@@ -562,7 +573,7 @@ export default function Landing({
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
                 >
                   <Icon name="book-open" size={13} />
-                  <span>查看 SKILL.md</span>
+                  <span>{t('landing.agent.ctaSkill')}</span>
                 </a>
               </div>
             </div>
@@ -572,7 +583,7 @@ export default function Landing({
               <div className="lg:col-span-6 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 flex flex-col justify-between gap-4">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-semibold text-[var(--ink-primary)]">主流 AI 客户端原生直连</span>
+                    <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('landing.agent.clientsTitle')}</span>
                     <Tabs
                       size="sm"
                       ariaLabel="查看客户端配置示例"
@@ -618,7 +629,7 @@ export default function Landing({
                   <div className="flex items-center gap-1.5">
                     <Badge tone="accent">LIVE</Badge>
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-success-fg)] animate-pulse" />
-                    <span className="font-medium text-[var(--ink-primary)]">实时监听 Agent 编辑中</span>
+                    <span className="font-medium text-[var(--ink-primary)]">{t('landing.agent.liveStatus')}</span>
                   </div>
                   <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">A4 · 1/1 页</span>
                 </div>
@@ -675,7 +686,7 @@ export default function Landing({
                   {/* 可点击的 Agent 操作轨迹列表 */}
                   <div className="sm:col-span-6 space-y-1.5">
                     <div className="text-[10.5px] font-semibold text-[var(--ink-muted)]">
-                      点击轨迹体验画布蓝光定位
+                      {t('landing.agent.stepsHint')}
                     </div>
                     {AGENT_STEPS.map(step => {
                       const active = step.id === activeAgentStep
@@ -711,12 +722,12 @@ export default function Landing({
         <section className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {CAPABILITIES.map(cap => (
-              <div key={cap.title} className="p-4 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)]">
+              <div key={cap.titleKey} className="p-4 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)]">
                 <div className={`w-8 h-8 rounded-[var(--radius-lg)] flex items-center justify-center mb-3 ${cap.tone}`}>
                   <Icon name={cap.icon} size={16} />
                 </div>
-                <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">{cap.title}</h2>
-                <p className="mt-1.5 text-xs text-[var(--ink-secondary)] leading-relaxed">{cap.desc}</p>
+                <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">{t(cap.titleKey)}</h2>
+                <p className="mt-1.5 text-xs text-[var(--ink-secondary)] leading-relaxed">{t(cap.descKey)}</p>
               </div>
             ))}
           </div>
@@ -727,21 +738,21 @@ export default function Landing({
           <div className="flex items-end justify-between gap-4 mb-5">
             <div>
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
-                精选排版模板
+                {t('landing.featured.title')}
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] mt-1">
-                柔和色块舞台直览，点击任意版式即刻进入 Figma 风格三态工作台
+                {t('landing.featured.subtitle')}
               </p>
             </div>
             <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter}>
-              全部 {TOTAL_TEMPLATES} 套
+              {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
             </Button>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-7">
             {FEATURED_IDS.map((id, idx) => {
-              const t = CATALOG_MAP[id]
-              const tags = cleanCardTags(t.tags ?? [], 2)
+              const tpl = CATALOG_MAP[id]
+              const tags = cleanCardTags(tpl.tags ?? [], 2)
               return (
                 <button
                   key={id}
@@ -755,8 +766,8 @@ export default function Landing({
                   >
                     <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
                       <img
-                        src={coverHref(id, t.slug)}
-                        alt={t.name}
+                        src={coverHref(id, tpl.slug)}
+                        alt={tpl.name}
                         loading="lazy"
                         decoding="async"
                         className="w-full h-full object-cover object-top"
@@ -765,13 +776,13 @@ export default function Landing({
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">{t.name}</div>
+                      <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</div>
                       <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
                         {tags.join(' · ') || '通用版式'}
                       </div>
                     </div>
                     <span className="shrink-0 text-[11.5px] font-medium px-2 py-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent-fg)] transition-colors">
-                      套用
+                      {t('landing.featured.use')}
                     </span>
                   </div>
                 </button>
@@ -785,7 +796,7 @@ export default function Landing({
         <div className="max-w-[1140px] mx-auto space-y-3">
           <nav aria-label="按职业找简历" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
             <a href="/jianli" className="hover:text-[var(--ink-primary)] hover:underline">
-              按职业找简历
+              {t('landing.footer.byRole')}
             </a>
             {SEO_LINKS.map(([slug, label]) => (
               <a key={slug} href={`/jianli/${slug}`} className="hover:text-[var(--ink-primary)] hover:underline">

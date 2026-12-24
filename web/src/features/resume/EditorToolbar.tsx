@@ -1,4 +1,5 @@
 // 编辑器 44px Figma UI3 紧凑工作室顶栏：返回 + 行内标题 + 居中三态编辑切换（原始源码/标准 MD/完整画布）+ 可选分屏预览 + 撤销重做 + 唯一主导出菜单
+import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { useTheme } from '../../core/theme'
 import { Button, DropdownMenu, Icon, IconButton, Popover, Tabs } from '../../design-system'
@@ -117,12 +118,14 @@ export default function EditorToolbar({
   onBack: () => void
 }) {
   const { dark, toggleDark } = useTheme()
+  const { toggleLocale, t } = useI18n()
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
+  const paperLabel = (opts.paperSize ?? seed?.defaultPaper) === 'letter' ? 'US Letter' : 'A4'
 
   return (
     <header className="h-11 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 sm:px-3.5 flex items-center gap-1.5 sm:gap-2">
       {/* 左区：返回 + 左侧栏切换 + 填充态行内标题 + 保存态 */}
-      <IconButton icon="arrow-left" label="返回上一页" size="sm" onClick={onBack} />
+      <IconButton icon="arrow-left" label={t('editor.back')} size="sm" onClick={onBack} />
       <IconButton
         icon="panel-left"
         label={libOpen ? '收起大纲与母库面板' : '展开大纲与母库面板'}
@@ -134,7 +137,7 @@ export default function EditorToolbar({
 
       <input
         aria-label="简历标题"
-        placeholder="未命名简历"
+        placeholder={t('editor.titlePlaceholder')}
         value={title}
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
@@ -148,7 +151,7 @@ export default function EditorToolbar({
           title="按 Ctrl/Cmd + S 立即保存"
         >
           <Icon name="check" size={11} />
-          {isLocalId(rid) ? '本地已存' : '云端已存'}
+          {isLocalId(rid) ? t('editor.savedLocal') : t('editor.savedCloud')}
         </span>
       )}
 
@@ -160,9 +163,9 @@ export default function EditorToolbar({
           value={editMode}
           onChange={onEditModeChange}
           options={[
-            { value: 'source', label: '原始源码' },
-            { value: 'md', label: '标准 MD' },
-            { value: 'canvas', label: '完整画布' },
+            { value: 'source', label: t('editor.mode.source') },
+            { value: 'md', label: t('editor.mode.md') },
+            { value: 'canvas', label: t('editor.mode.canvas') },
           ]}
         />
 
@@ -176,7 +179,7 @@ export default function EditorToolbar({
             title={splitPreview ? '关闭右侧实时画布分屏' : '开启右侧实时画布分屏'}
             onClick={onToggleSplitPreview}
           >
-            分屏预览
+            {t('editor.splitPreview')}
           </Button>
         )}
 
@@ -194,7 +197,7 @@ export default function EditorToolbar({
               title="一键在当前行下方插入实习/项目/教育/多栏对齐行/表格/分割线"
               onClick={toggle}
             >
-              插入
+              {t('editor.insert')}
             </Button>
           )}
           items={INSERT_SNIPPETS.map((s, idx) => ({
@@ -242,14 +245,14 @@ export default function EditorToolbar({
               aria-expanded={open}
               onClick={toggle}
             >
-              <span>排版</span>
+              <span>{t('editor.layout')}</span>
             </Button>
           )}
         >
           {close => (
             <div>
               <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--ink-primary)]">排版属性与工具</span>
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('editor.layoutTools')}</span>
                 <IconButton icon="x" label="关闭排版面板" size="sm" onClick={close} />
               </div>
               <div className="p-2.5 border-b border-[var(--border-default)] grid grid-cols-3 gap-1.5">
@@ -332,8 +335,8 @@ export default function EditorToolbar({
           style={{ backgroundColor: needsFit ? 'var(--status-danger-solid)' : 'var(--status-success-fg)' }}
         />
         <span>
-          A4 · {pageMetrics?.pageCount ?? 1}
-          {targetPages ? `/${targetPages}` : ''} 页 · {Math.round(liveZoom * 100)}%
+          {paperLabel} · {pageMetrics?.pageCount ?? 1}
+          {targetPages ? `/${targetPages}` : ''} {t('editor.pagesUnit')} · {Math.round(liveZoom * 100)}%
         </span>
       </div>
 
@@ -365,12 +368,22 @@ export default function EditorToolbar({
         className="hidden sm:inline-flex"
         onClick={onToggleAi}
       >
-        <span className="hidden xl:inline">AI 助手</span>
+        <span className="hidden xl:inline">{t('editor.aiAssistant')}</span>
       </Button>
+
+      <button
+        type="button"
+        onClick={toggleLocale}
+        aria-label={t('nav.langSwitch')}
+        title={t('nav.langSwitch')}
+        className="hidden sm:inline-flex items-center justify-center h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] font-studio-mono text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+      >
+        {t('nav.langBadge')}
+      </button>
 
       <IconButton
         icon={dark ? 'sun' : 'moon'}
-        label={dark ? '切换至浅色画布' : '切换至深色画布'}
+        label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
         size="sm"
         className="hidden sm:inline-flex"
         onClick={toggleDark}
@@ -378,7 +391,7 @@ export default function EditorToolbar({
 
       {!isAuthed && (
         <Button variant="ghost" size="sm" icon="cloud" className="hidden xl:inline-flex" onClick={onLogin}>
-          登录同步
+          {t('editor.loginSync')}
         </Button>
       )}
       {isAuthed && rid && isLocalId(rid) && (
@@ -390,7 +403,7 @@ export default function EditorToolbar({
           className="hidden xl:inline-flex"
           onClick={onSyncOne}
         >
-          上云
+          {t('editor.syncToCloud')}
         </Button>
       )}
 
@@ -417,34 +430,34 @@ export default function EditorToolbar({
             aria-haspopup="menu"
             onClick={toggle}
           >
-            {exporting ? '渲染中' : '导出 PDF'}
+            {exporting ? t('editor.rendering') : t('editor.exportPdf')}
           </Button>
         )}
         items={[
           {
             id: 'print-pdf',
-            label: '矢量打印 / 导出 PDF',
-            hint: '推荐',
+            label: t('editor.exportPrintPdf'),
+            hint: t('editor.exportRecommended'),
             icon: 'printer',
             onSelect: onPrintPdf,
           },
           {
             id: 'cloud-pdf',
-            label: '云端高清 PDF',
+            label: t('editor.exportCloudPdf'),
             icon: 'download',
             disabled: Boolean(exporting),
             onSelect: () => onExportCloud('pdf'),
           },
           {
             id: 'cloud-png',
-            label: '导出高清 PNG',
+            label: t('editor.exportPng'),
             icon: 'image',
             disabled: Boolean(exporting),
             onSelect: () => onExportCloud('png'),
           },
           {
             id: 'md',
-            label: '下载 Markdown (.md)',
+            label: t('editor.exportMd'),
             icon: 'file-text',
             dividerBefore: true,
             onSelect: onExportMd,
