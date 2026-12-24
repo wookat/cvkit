@@ -44,7 +44,7 @@ p{color:#4B5563;line-height:1.7;font-size:14px}a.back{color:#6B7280;font-size:13
 .rel a{color:#0072E5;text-decoration:none}.rel a:hover{text-decoration:underline}</style></head><body>
 ${ssrHeaderHtml('templates')}
 <main><div class="wrap">
-<a class="back" href="/templates">← 返回 150 套模板社区</a>
+<a class="back" href="/templates">← 返回 160 套模板中心</a>
 <div class="card">
 <div class="frame"><img src="${esc(cover)}" alt="${esc(name)}简历模板预览图" fetchpriority="high" width="794"></div>
 <div style="flex:1;min-width:240px">

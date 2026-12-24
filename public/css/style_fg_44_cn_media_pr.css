@@ -1,0 +1,39 @@
+/* Flagship Archetype: Metro Tinted Band (ATS 100% · A4 & US Letter) */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 28px 40px;
+  color: #18181B;
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 13.5px;
+  line-height: 1.54;
+}
+.markdown-transform-html .head-layout {
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #C93312) 7%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #C93312) 22%, #e4e4e7);
+  border-radius: 6px;
+  padding: 18px 22px;
+  margin-bottom: 14px;
+}
+.markdown-transform-html h1 {
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: #18181B;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout p { color: #52525B; font-size: 12.5px; }
+.markdown-transform-html h2 {
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--markdown-primary-bg-color, #C93312);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #C93312) 7%, transparent);
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-top: 14px;
+  margin-bottom: 7px;
+}
+.markdown-transform-html ul { padding-left: 18px; margin-top: 4px; }
+.markdown-transform-html li { margin-top: 3.5px; }
+.markdown-transform-html a { color: var(--markdown-primary-bg-color, #C93312); text-decoration: none; }

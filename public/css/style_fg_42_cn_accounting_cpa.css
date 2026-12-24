@@ -1,0 +1,37 @@
+/* Flagship Archetype: Atelier Left-Rail Studio (ATS 100% · A4 & US Letter) */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 32px 42px;
+  color: #18181B;
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 13.5px;
+  line-height: 1.54;
+}
+.markdown-transform-html h1 {
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #18181B;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout {
+  padding-left: 14px;
+  border-left: 4px solid var(--markdown-primary-bg-color, #0F4C81);
+  margin-bottom: 14px;
+}
+.markdown-transform-html .head-layout p { color: #52525B; font-size: 12.5px; }
+.markdown-transform-html h2 {
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #18181B;
+  padding-left: 10px;
+  border-left: 3px solid var(--markdown-primary-bg-color, #0F4C81);
+  margin-top: 15px;
+  margin-bottom: 7px;
+}
+.markdown-transform-html ul { padding-left: 18px; margin-top: 4px; }
+.markdown-transform-html li { margin-top: 3.5px; }
+.markdown-transform-html a { color: var(--markdown-primary-bg-color, #0F4C81); text-decoration: none; }

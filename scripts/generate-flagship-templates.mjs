@@ -673,12 +673,501 @@ Bilingual Solutions Architect (EN/ZH native fluency) with 6+ years designing cro
 - AWS Solutions Architect Professional · CKA · Fluent English & Mandarin
 `
 
-// ---- 36 Flagship Template Specifications ----
+const EN_QUANT_MD = `::: headStart
+# Daniel Park
+**Quantitative Researcher · Systematic Equities & Low-Latency Execution**
+icon:email daniel.park@example.com · icon:phone +1 (646) 555-0182 · icon:location New York, NY · icon:github [github.com/dpark-quant](https://github.com/dpark-quant)
+::: headEnd
+
+## Experience
+::: start 68 left
+**Citadel Securities** — Quantitative Researcher, Systematic Market Making
+::: 32 right
+Jul 2022 – Present
+::: end
+- Designed intraday alpha signals across US equity options using order-book microstructure features, increasing out-of-sample Sharpe by **+0.42** on **\$1.8B** daily notional.
+- Re-engineered C++20 backtesting simulator with SIMD vectorization, cutting 10-year tick replay runtime from **4.5 hours to 22 minutes**.
+
+::: start 68 left
+**Two Sigma** — Quantitative Research Intern
+::: 32 right
+Jun 2021 – Aug 2021
+::: end
+- Built Bayesian regime-switching volatility estimators over macro futures; reduced drawdown variance by **18%** across stress episodes.
+
+## Education
+::: start 68 left
+**Massachusetts Institute of Technology (MIT)** — M.Fin. & B.S. Applied Mathematics (GPA 4.9/5.0)
+::: 32 right
+Sep 2017 – Jun 2022
+::: end
+- Putnam Mathematical Competition Top 100 · TA for Stochastic Calculus & Statistical Learning
+
+## Skills
+- **Programming:** \`C++20\` \`Python\` \`kdb+/q\` \`NumPy\` \`PyTorch\` \`CUDA\` \`Linux\`
+`
+
+const CN_MECHANICAL_MD = `::: headStart
+::: start 76 left
+# 陈明轩
+**机械结构与智能制造工程师 · 3 年整机结构研发经验**
+icon:phone 138-6612-8801 · icon:email mingxuan.chen@example.cn · icon:location 苏州 / 上海
+::: 24 right
+![个人头像](/images/avatar-placeholder.svg)
+::: end
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**哈尔滨工业大学** \`985\` \`211\`
+::: 34 center
+机械设计制造及其自动化 · 硕士
+::: 28 right
+2020.09 – 2023.06
+::: end
+- 主修课程：机械设计、有限元分析（FEA）、机电一体化控制、精密加工与公差配合（GD&T）。
+
+::: start 38 left
+**华中科技大学** \`985\` \`211\`
+::: 34 center
+机械工程 · 本科
+::: 28 right
+2016.09 – 2020.06
+::: end
+- GPA 3.78/4.0（专业前 10%），获全国大学生机械创新设计大赛全国一等奖。
+
+## 工作经历
+::: start 38 left
+**汇川技术 · 工业自动化事业部**
+::: 34 center
+高级机械结构工程师
+::: 28 right
+2023.07 – 至今
+::: end
+- 主导新一代六轴协作机器人关节模组与轻量化铝镁合金壳体结构设计，整机减重 **14.5%**，重复定位精度达 **±0.02mm**。
+- 基于 ANSYS 完成关键减速器轴承座模态与静力学仿真优化，共振频率提升 **26%**，批量良率从 91% 提升至 **98.4%**。
+- 输出全套 2D 工程图、DFM 工艺评审与 BOM 清单，联动模具/CNC 供应商完成小批试产导入，单机结构件成本降低 **18%**。
+
+## 工程项目与专利
+::: start 68 left
+**高速视觉分拣并联机械臂整机研发** · 结构负责人
+::: 32 right
+2024.02 – 2024.11
+::: end
+- 负责碳纤维连杆与万向铰链耐磨防松结构攻关，实现 **160 次/分钟** 高频节拍连续运行 5000 小时无松动故障。
+- 申请并获授权实用新型专利 **2 项**（ZL202420184521.8、ZL202420491073.2）。
+
+## 专业技能与资质
+- **三维与仿真软件：** \`SolidWorks\` \`Creo / ProE\` \`AutoCAD\` \`ANSYS Workbench\` \`ABAQUS\` \`MATLAB\`
+- **工艺与标准：** 精通注塑/压铸/钣金/CNC 机加工工艺、GD&T 形位公差、FMEA 失效分析与 ISO 9001 质量体系
+`
+
+const CN_ELECTRICAL_MD = `::: headStart
+# 周启航
+**电气自动化与硬件研发工程师**
+icon:phone 137-8821-4509 · icon:email qihang.zhou@example.cn · icon:location 深圳 / 杭州
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**西安交通大学** \`985\` \`211\`
+::: 34 center
+电气工程及其自动化 · 硕士
+::: 28 right
+2021.09 – 2024.06
+::: end
+- 研究方向：电力电子变换器与电机伺服驱动控制，发表 EI 会议论文 2 篇。
+
+## 工作与工程经历
+::: start 38 left
+**阳光电源 · 储能逆变器研发中心**
+::: 34 center
+电力电子硬件工程师
+::: 28 right
+2024.07 – 至今
+::: end
+- 负责 215kW 工商业储能 PCS 主功率回路、IGBT 驱动板及 6 层控制板原理图与 PCB Layout，整机满载效率达 **98.6%**。
+- 主导 EMC 传导/辐射整改与双脉冲开关测试，通过优化缓冲吸收电路与地平面分割，一次通过 **CE / UL** 认证测试。
+
+::: start 38 left
+**国网电力科学研究院（实习）**
+::: 34 center
+自动化与 PLC 控制实习生
+::: 28 right
+2023.06 – 2023.11
+::: end
+- 独立编写西门子 S7-1500 PLC 联锁逻辑与 WinCC 监控画面，完成 3 座变电站配电柜现场调试交付。
+
+## 核心项目与专利
+::: start 68 left
+**SiC 碳化硅双向 DC/DC 高频变换器研制** · 硬件主责
+::: 32 right
+2022.10 – 2024.03
+::: end
+- 设计 100kHz LLC 谐振磁件与液冷散热方案，功率密度提升 **38%**，获国家发明专利实审 **1 项**。
+
+## 专业技能与证书
+- **EDA 与仿真：** \`Altium Designer\` \`Cadence Allegro\` \`LTspice\` \`Simulink\` \`PLECS\` \`西门子 TIA Portal\`
+- **测试仪器与证书：** 熟练使用示波器、功率分析仪、频谱仪与热成像仪；持有高压电工证、英语 CET-6
+`
+
+const CN_CIVIL_ARCH_MD = `::: headStart
+# 林嘉木
+**土木工程结构与 BIM 工程师 · 注册二级建造师**
+icon:phone 136-9901-3345 · icon:email jiamu.lin@example.cn · icon:location 上海 / 南京
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**同济大学** \`985\` \`211\`
+::: 34 center
+土木工程（建筑结构方向）· 硕士
+::: 28 right
+2020.09 – 2023.06
+::: end
+- GPA 3.82/4.0，主修高层建筑结构设计、混凝土与钢结构、抗震工程、岩土与基础工程。
+
+## 工程实践与工作经历
+::: start 38 left
+**中国建筑第八工程局 · 华东设计研究院**
+::: 34 center
+结构与 BIM 工程师
+::: 28 right
+2023.07 – 至今
+::: end
+- 参与 18 万㎡ 超高层商业综合体主体结构建模与抗震性能化分析，运用 PKPM/YJK 完成 4 个核心筒配筋优化，节约用钢量 **6.8%**。
+- 负责机电与土建全专业 Revit BIM 碰撞检查，提前消除管线综合冲突 **420+ 处**，减少现场返工损失约 **180 万元**。
+
+::: start 38 left
+**华东建筑设计研究院（实习）**
+::: 34 center
+结构设计实习生
+::: 28 right
+2022.07 – 2022.12
+::: end
+- 协助完成三甲医院门诊楼基础选型与施工图校审，熟练掌握国家建筑抗震、荷载与混凝土设计规范。
+
+## 专业技能与执业证书
+- **设计软件：** \`AutoCAD\` \`Revit (BIM)\` \`PKPM\` \`YJK 盈建科\` \`MIDAS Gen\` \`Navisworks\` \`广联达\`
+- **执业资格：** 注册二级建造师（建筑工程）、注册结构工程师基础考试合格、BIM 一级技能证书
+`
+
+const CN_GRAD_REEXAM_MD = `::: headStart
+::: start 76 left
+# 苏清源
+**报考方向：计算机与人工智能学术硕士（2026 级研究生复试）**
+icon:phone 158-0026-7712 · icon:email qingyuan.su@example.edu.cn · icon:location 武汉 · 初试总分 406（专业第 3）
+::: 24 right
+![个人头像](/images/avatar-placeholder.svg)
+::: end
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**武汉大学** \`985\` \`211\`
+::: 34 center
+信息与计算科学 · 本科
+::: 28 right
+2022.09 – 2026.06
+::: end
+- **学业成绩：** 加权平均分 **91.6 / 100**（GPA 3.92/4.0），专业排名 **2 / 96（前 2.1%）**；英语 CET-6 **612 分**。
+- **核心课程：** 数学分析（96）、高等代数（95）、概率论与数理统计（97）、机器学习（95）、数据结构与算法（98）。
+
+## 科研经历
+::: start 68 left
+**国家自然科学基金面上项目 · 多模态医学影像轻量化分割研究** · 本科科研助理
+::: 32 right
+2024.03 – 至今
+::: end
+- 针对小样本病理切片标注稀缺问题，提出基于跨尺度注意力蒸馏的半监督分割框架，在公开基准上 Dice 系数提升 **3.8%**，参数量压缩 **42%**。
+- 负责完整数据预处理、消融实验设计与英文论文撰写及返修工作。
+
+::: start 68 left
+**大学生创新创业训练计划（国家级）· 边缘端时序异常检测** · 项目负责人
+::: 32 right
+2023.05 – 2024.04
+::: end
+- 带领 4 人小组完成工业传感器实时异常检测模型部署，结题评审获评**国家级优秀项目**。
+
+## 论文与竞赛荣誉
+- **学术论文：** Q. Su et al., *"Cross-Scale Knowledge Distillation for Semi-Supervised Medical Segmentation"*, **MICCAI 2025（CCF-B，第一作者）**。
+- **竞赛获奖：** 全国大学生数学建模竞赛**国家一等奖**（2024）、美国大学生数学建模竞赛 **Meritorious Winner**（2024）。
+- **荣誉奖项：** 2023–2024、2024–2025 连续两年**国家奖学金**、校级三好学生标兵。
+
+## 科研技能
+- **编程与框架：** 熟练使用 \`Python\` \`PyTorch\` \`C++\` \`LaTeX\` \`Linux\`，熟悉 Git 实验管理与英文文献精读写作。
+`
+
+const CN_LAW_LEGAL_MD = `::: headStart
+# 沈知白
+**企业法务与商事争议解决律师 · 法律职业资格 A 证**
+icon:phone 139-2210-6638 · icon:email zhibai.shen@example.cn · icon:location 北京 / 上海
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**中国政法大学** \`211\` \`双一流\`
+::: 34 center
+民商法学 · 硕士
+::: 28 right
+2020.09 – 2023.06
+::: end
+- GPA 3.86/4.0，硕士论文获评校级优秀毕业论文，英语专业八级（TEM-8）/ 法律英语 LEC 优秀。
+
+::: start 38 left
+**西南政法大学**
+::: 34 center
+法学 · 本科
+::: 28 right
+2016.09 – 2020.06
+::: end
+
+## 执业与工作经历
+::: start 38 left
+**金杜律师事务所 · 争议解决与合规部**
+::: 34 center
+执业律师 / 资深律师助理
+::: 28 right
+2023.07 – 至今
+::: end
+- 主办及参与商事合同纠纷、股权回购与知识产权诉讼/仲裁案件 **18 起**（累计标的额超 **4.2 亿元**），其中 11 起获胜诉或有利调解结案。
+- 负责 3 家跨境科技企业数据出境合规、GDPR/《个人信息保护法》隐私政策及标准商用 SaaS 协议模板体系搭建，合同审阅平均周期缩短 **40%**。
+
+::: start 38 left
+**君合律师事务所（实习）**
+::: 34 center
+公司并购与资本市场实习生
+::: 28 right
+2022.06 – 2022.12
+::: end
+- 参与 2 起 B 轮投融资法律尽职调查，独立撰写核查清单、尽调报告分章及交易文件修订批注。
+
+## 执业资质与专业技能
+- **专业资格：** 国家统一法律职业资格证书（A 证）、律师执业证、证券从业资格、企业合规师
+- **检索与工具：** 精通 \`威科先行\` \`北大法宝\` \`Westlaw\` \`LexisNexis\` 中英文法律检索及中英双语合同起草审阅
+`
+
+const CN_ACCOUNTING_CPA_MD = `::: headStart
+# 许安然
+**高级财务审计与内控专员 · CPA 专业阶段全科通过**
+icon:phone 135-8809-1204 · icon:email anran.xu@example.cn · icon:location 上海
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**上海财经大学** \`211\` \`双一流\`
+::: 34 center
+会计硕士（MPAcc）
+::: 28 right
+2021.09 – 2023.06
+::: end
+- GPA 3.88/4.0，获全国 MPAcc 案例大赛华东区二等奖。
+
+## 工作与审计经历
+::: start 38 left
+**普华永道中天会计师事务所（PwC）**
+::: 34 center
+高级审计员（SA1）
+::: 28 right
+2023.07 – 至今
+::: end
+- 作为现场负责人（AIC）统筹 **4 家** A 股/港股上市制造与消费企业年报审计及内控测试，管理 5 人外勤小组按期零差错出具审计报告。
+- 独立负责收入确认、存货跌价与合并报表抵销底稿复核，通过 Python/Power Query 自动化对账脚本将凭证抽样核对工时压缩 **55%**。
+
+::: start 38 left
+**中金公司 · 财务与资金管理部（实习）**
+::: 34 center
+财务分析实习生
+::: 28 right
+2022.07 – 2022.11
+::: end
+- 搭建月度预算执行差异分析看板与现金流滚动预测模型，支持管理层季度经营复盘会议。
+
+## 资格证书与技能
+- **核心证书：** 注册会计师（CPA 专业阶段 6 科全过）、ACCA 11 科通过、初级会计职称、英语 CET-6（598）
+- **财务工具：** 精通 \`SAP\` \`用友 NC\` \`Excel VBA / Power Query\` \`SQL\` \`Wind\`，熟悉中国会计准则（CAS）与国际准则（IFRS）
+`
+
+const CN_TEACHER_EDU_MD = `::: headStart
+::: start 76 left
+# 陆青禾
+**高中语文教师应聘 · 高中语文教资 · 普通话一级乙等**
+icon:phone 138-5520-9031 · icon:email qinghe.lu@example.edu.cn · icon:location 南京 / 杭州
+::: 24 right
+![个人头像](/images/avatar-placeholder.svg)
+::: end
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**北京师范大学** \`985\` \`211\`
+::: 34 center
+学科教学（语文）· 硕士
+::: 28 right
+2023.09 – 2026.06
+::: end
+- GPA 3.90/4.0（专业前 5%），研究方向为新课标大单元教学设计与整本书阅读指导。
+
+::: start 38 left
+**南京师范大学** \`211\`
+::: 34 center
+汉语言文学（师范）· 本科
+::: 28 right
+2019.09 – 2023.06
+::: end
+- 连续三年获校级一等奖学金、校级优秀师范生。
+
+## 教学与实习经历
+::: start 38 left
+**北京市重点示范中学（教育实习）**
+::: 34 center
+高二语文实习教师 & 实习班主任
+::: 28 right
+2025.02 – 2025.06
+::: end
+- 独立承担 2 个班共 **92 名** 学生的古诗文与现代文阅读教学，累计授课 **64 课时**，所带班级期中语文平均分提升 **6.4 分**。
+- 协助班主任开展主题班会、学习小组帮扶与 28 人次家校深度沟通，公开汇报课获教研组**一等奖评价**。
+
+::: start 38 left
+**南京某外国语学校（暑期支教与教研）**
+::: 34 center
+写作课程助教
+::: 28 right
+2024.07 – 2024.08
+::: end
+- 编写《议论文思辨写作 12 讲》校本讲义与分层作业题库，学生课堂参与度获 96% 满意评分。
+
+## 教师资格与教学特长
+- **资格证书：** 高级中学语文教师资格证、普通话水平测试**一级乙等**、英语 CET-6、计算机二级 MS Office
+- **教学能力：** 精通希沃白板、微课录制、大单元教案设计与班级德育管理；硬笔/粉笔字获省级师范生技能大赛一等奖
+`
+
+const CN_MEDIA_PR_MD = `::: headStart
+# 顾星遥
+**新媒体内容运营与品牌公关 · 擅长爆款内容增长与整合营销**
+icon:phone 186-0092-3318 · icon:email xingyao.gu@example.cn · icon:location 上海 / 杭州
+::: headEnd
+
+## 工作与运营经历
+::: start 38 left
+**观夏 / 新消费品牌市场部**
+::: 34 center
+资深新媒体内容运营
+::: 28 right
+2023.05 – 至今
+::: end
+- 统筹品牌小红书、微信公众号与抖音官方矩阵日更及 KOC 达人种草投放，1 年内矩阵总粉丝从 8 万增长至 **42 万**。
+- 策划「城市季风」新品整合传播战役，联合 60+ 垂直博主共创内容，全网总曝光破 **2,800 万**，自然搜索指数环比提升 **310%**，直接带动新品首月 GMV 破 **640 万元**。
+
+::: start 38 left
+**奥美（Ogilvy）中国 · 品牌公关组**
+::: 34 center
+公关传播专员
+::: 28 right
+2021.07 – 2023.04
+::: end
+- 服务 2 家世界 500 强快消与科技客户，独立撰写新闻通稿、高管发言稿及危机公关 QA 手册 80+ 篇，核心媒体转发率达 **78%**。
+
+## 代表传播案例
+::: start 68 left
+**春季限定联名快闪事件营销** · 内容与达人负责人
+::: 32 right
+2024.03 – 2024.05
+::: end
+- 通过“打卡攻略 + 情绪文案 + 线下装置”闭环打造小红书自然爆文 **14 篇**（单篇最高点赞 3.8 万），线下活动核销转化率达 **24%**。
+
+## 教育背景与工具技能
+::: start 68 left
+**复旦大学** · 新闻传播学 · 本科（GPA 3.80/4.0）
+::: 32 right
+2017.09 – 2021.06
+::: end
+- **内容与数据工具：** \`剪映专业版\` \`Premiere\` \`Figma\` \`Photoshop\` \`秀米\` \`千瓜 / 蝉妈妈数据分析\` · 英语 IELTS 7.5
+`
+
+const CN_MEDICAL_NURSE_MD = `::: headStart
+::: start 76 left
+# 温书瑶
+**临床护理 / 临床医学规培 · 持有执业护师资格证**
+icon:phone 137-0058-4429 · icon:email shuyao.wen@example.cn · icon:location 成都 / 重庆
+::: 24 right
+![个人头像](/images/avatar-placeholder.svg)
+::: end
+::: headEnd
+
+## 教育背景
+::: start 38 left
+**四川大学华西医学中心** \`985\` \`211\`
+::: 34 center
+护理学 · 本科
+::: 28 right
+2021.09 – 2025.06
+::: end
+- GPA 3.85/4.0，主修内科护理学、外科护理学、急危重症护理、临床药理学、医学统计学。
+
+## 临床实习与科室轮转经历
+::: start 38 left
+**四川大学华西医院（三甲）**
+::: 34 center
+临床实习护士（轮转 8 大核心科室）
+::: 28 right
+2024.06 – 2025.04
+::: end
+- 圆满完成心内科、普外科、ICU 重症监护室、急诊科、手术室等 8 个科室轮转，累计配合完成危重患者抢救 **30+ 例**，独立完成静脉穿刺、动脉采血、心电监护、吸痰及术后护理零差错。
+- 参与科室「静脉导管感染预防」品管圈（QCC）改进项目，规范床旁交接核查表，协助将导管相关并发症发生率降低 **28%**。
+- 获评 2025 届**院级优秀实习生**，患者及家属护理满意度表扬信 6 封。
+
+## 科研实践与荣誉
+- **临床科研：** 参与《老年慢病患者出院随访依从性影响因素调查》课题（负责 240 份问卷采集与 SPSS 数据分析），核心期刊在投（第二作者）。
+- **荣誉奖项：** 校级一等奖学金、全国大学生护理技能竞赛西南赛区二等奖。
+
+## 执业资质与技能
+- **执业证书：** 护士执业资格考试通过、美国心脏协会 BLS（基础生命支持）急救认证、英语 CET-6
+- **信息与科研工具：** 熟练操作医院 HIS / 电子病历护理系统、\`SPSS\` 统计分析与中英文文献检索（PubMed / 知网）
+`
+
+const CN_HR_ADMIN_MD = `::: headStart
+# 唐景行
+**人力资源 HRBP 与招聘配置专员 · 擅长校园/社招交付与组织效能**
+icon:phone 188-2031-7760 · icon:email jingxing.tang@example.cn · icon:location 广州 / 深圳
+::: headEnd
+
+## 工作经历
+::: start 38 left
+**美的集团 · 数字化与研发人力资源部**
+::: 34 center
+招聘与 HRBP 专员
+::: 28 right
+2022.07 – 至今
+::: end
+- 独立负责研发与供应链 120 人团队端到端社招与校招交付，年均闭环核心岗位 **58 个**（含 12 个稀缺高阶专家岗），平均招聘周期从 48 天缩短至 **29 天**，Offer 接受率提升至 **86%**。
+- 搭建新人 30/60/90 天融入追踪机制与季度绩效校准工作坊，推动核心研发团队年度主动离职率由 13.5% 降至 **7.8%**。
+- 精通劳动法实务与员工关系处理，独立妥善处理绩效沟通与合同变更 **20+ 起**，全年保持零劳动仲裁纠纷。
+
+::: start 38 left
+**宝洁（P&G）中国 · 人力资源部（实习）**
+::: 34 center
+校招与雇主品牌实习生
+::: 28 right
+2021.09 – 2022.03
+::: end
+- 筹办 6 所重点高校秋季宣讲会与空中双选会，简历投递量同比增长 **35%**，筛选与面试协调好评率 98%。
+
+## 教育背景与专业资质
+::: start 68 left
+**中山大学** \`985\` \`211\` · 人力资源管理 · 本科（GPA 3.81/4.0）
+::: 32 right
+2018.09 – 2022.06
+::: end
+- **资格证书与工具：** 企业人力资源管理师（二级）、英语 CET-6（604）、熟练使用 \`Moka / 北森 ATS\` \`飞书人事\` \`Excel 数据透视表\` 与薪酬调研分析
+`
+
+// ---- 46 Flagship Template Specifications ----
 const FLAGSHIP_SPECS = [
   // 10 US / EU / SG English ATS Flagship
   { id: 'fg_01_ivy_classic', name: 'Ivy League Classic (ATS)', arch: 'ivy-serif', accent: '#18181B', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", headingFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '极简', 'ATS', '社招', '金融'], md: EN_FINANCE_MD },
   { id: 'fg_02_silicon_mono', name: 'Silicon Mono (SWE · ATS)', arch: 'silicon-mono', accent: '#0072E5', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '极简', 'ATS', '前端', '后端', '程序员'], md: EN_SWE_MD },
-  { id: 'fg_03_wallstreet_quant', name: 'Wall Street Finance & Quant', arch: 'ivy-serif', accent: '#1E3A5F', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", headingFont: "Georgia, 'Times New Roman', serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '金融', '量化交易', 'ATS', '社招'], md: EN_FINANCE_MD },
+  { id: 'fg_03_wallstreet_quant', name: 'Wall Street Finance & Quant', arch: 'ivy-serif', accent: '#1E3A5F', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", headingFont: "Georgia, 'Times New Roman', serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '金融', '量化交易', 'ATS', '社招'], md: EN_QUANT_MD },
   { id: 'fg_04_mbb_consulting', name: 'MBB Strategy Consulting', arch: 'swiss-grid', accent: '#0F4C81', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '商务', '商业分析', 'ATS', '社招'], md: EN_PM_MD },
   { id: 'fg_05_faang_product', name: 'Silicon Valley Product', arch: 'atelier-rail', accent: '#0072E5', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'letter', tags: ['英文', '外企', '产品经理', '增长', 'ATS', '社招'], md: EN_PM_MD },
   { id: 'fg_06_london_minimal', name: 'London & EU Minimal', arch: 'swiss-grid', accent: '#334155', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", headingFont: "'Inter', -apple-system, sans-serif", lang: 'en', paper: 'a4', tags: ['英文', '外企', '极简', 'ATS', '社招', '通用'], md: EN_PM_MD },
@@ -718,6 +1207,18 @@ const FLAGSHIP_SPECS = [
   { id: 'fg_34_cn_public_classic', name: '国企 / 银行 / 管培标准版', arch: 'ivy-serif', accent: '#1E293B', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "'Noto Serif SC', 'Noto Sans SC', serif", headingFont: "'Noto Serif SC', serif", lang: 'zh', paper: 'a4', tags: ['事业单位', '公务员', '银行管培生', '证件照', '校招', 'ATS'], md: CN_CAMPUS_PRO_MD },
   { id: 'fg_35_cn_bilingual_pro', name: '外企中英双语互通 Pro', arch: 'atelier-rail', accent: '#0072E5', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Inter', 'Noto Sans SC', sans-serif", headingFont: "'Inter', 'Noto Sans SC', sans-serif", lang: 'bilingual', paper: 'a4', tags: ['英文', '外企', '双语', '社招', '校招', 'ATS'], md: CN_BILINGUAL_MD },
   { id: 'fg_36_cn_executive_onepage', name: '高管 / 总监一页精华 Pro', arch: 'executive-banner', accent: '#18181B', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['社招', '商务', '经验丰富', '通用', 'ATS'], md: CN_BIZ_PRO_MD },
+
+  // 10 Original Non-CS All-Industry Flagships (Traditional Engineering / Academic / Legal / CPA / Edu / Media / Medical / HR)
+  { id: 'fg_37_cn_mechanical_eng', name: '机械与智能制造工程师', arch: 'blueprint-spec', accent: '#0F4C81', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['机械', '制造', '传统工科', '硬件', '证件照', '社招', '校招', 'ATS'], md: CN_MECHANICAL_MD },
+  { id: 'fg_38_cn_electrical_ic', name: '电气自动化与硬件研发', arch: 'silicon-mono', accent: '#1D4ED8', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['电气', '自动化', '硬件', '传统工科', '数字IC设计工程师', '社招', '校招', 'ATS'], md: CN_ELECTRICAL_MD },
+  { id: 'fg_39_cn_civil_arch', name: '土木工程与建筑规划', arch: 'swiss-grid', accent: '#334155', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['土木', '建筑', 'BIM', '传统工科', '社招', '校招', 'ATS'], md: CN_CIVIL_ARCH_MD },
+  { id: 'fg_40_cn_grad_reexam', name: '保研 / 考研复试学术简历', arch: 'academic-cv', accent: '#1E3A5F', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "'Noto Serif SC', 'Noto Sans SC', serif", headingFont: "'Noto Serif SC', serif", lang: 'zh', paper: 'a4', tags: ['研究生复试', '考研复试', '科研', '科研论文', '校招', '证件照', 'ATS'], md: CN_GRAD_REEXAM_MD },
+  { id: 'fg_41_cn_law_legal', name: '法律合规与律师执业', arch: 'ivy-serif', accent: '#18181B', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "'Noto Serif SC', Georgia, serif", headingFont: "'Noto Serif SC', Georgia, serif", lang: 'zh', paper: 'a4', tags: ['法务', '律师', '合规', '金融', '商务', '社招', 'ATS'], md: CN_LAW_LEGAL_MD },
+  { id: 'fg_42_cn_accounting_cpa', name: '财务审计与 CPA 专精', arch: 'atelier-rail', accent: '#0F4C81', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['财务', '审计', '会计学', '金融', '社招', '校招', 'ATS'], md: CN_ACCOUNTING_CPA_MD },
+  { id: 'fg_43_cn_teacher_edu', name: '中小学 / 高校教师应聘', arch: 'metro-tint', accent: '#0D7A40', ink: '#18181B', muted: '#52525B', font: 'Noto Serif SC', bodyFont: "'Noto Sans SC', sans-serif", headingFont: "'Noto Serif SC', serif", lang: 'zh', paper: 'a4', tags: ['教师', '教育学', '证件照', '校招', '社招', '事业单位', 'ATS'], md: CN_TEACHER_EDU_MD },
+  { id: 'fg_44_cn_media_pr', name: '新媒体运营与品牌公关', arch: 'metro-tint', accent: '#C93312', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['新媒体运营', '品牌公关', '市场营销', '文化传媒', '社招', '校招', 'ATS'], md: CN_MEDIA_PR_MD },
+  { id: 'fg_45_cn_medical_nurse', name: '临床医疗与护理药学', arch: 'atelier-rail', accent: '#0F766E', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['医疗', '护理', '医院药师', '证件照', '校招', '社招', 'ATS'], md: CN_MEDICAL_NURSE_MD },
+  { id: 'fg_46_cn_hr_admin', name: '人力资源 HR 与行政职能', arch: 'swiss-grid', accent: '#0072E5', ink: '#18181B', muted: '#52525B', font: 'Noto Sans SC', bodyFont: "'Noto Sans SC', 'Inter', sans-serif", headingFont: "'Noto Sans SC', 'Inter', sans-serif", lang: 'zh', paper: 'a4', tags: ['HR招聘', '人力资源管理', '行政', '社招', '校招', '通用', 'ATS'], md: CN_HR_ADMIN_MD },
 ]
 
 // 1. Write 36 CSS skins & 36 JSON seeds
@@ -796,9 +1297,12 @@ const avatarSvgUri = `data:image/svg+xml;base64,${readFileSync(resolve(ROOT, 'pu
 const workDir = join(tmpdir(), `cvkit-fg-covers-${Date.now()}`)
 mkdirSync(workDir, { recursive: true })
 
+const renderAll = process.argv.includes('--all')
+const forceSet = new Set(['fg_03_wallstreet_quant', 'fg_37_cn_mechanical_eng'])
 try {
   for (const sp of FLAGSHIP_SPECS) {
     const coverFile = join(COVER_DIR, `cv-${sp.id.replace(/_/g, '-')}.webp`)
+    if (!renderAll && !forceSet.has(sp.id) && existsSync(coverFile)) continue
     const skinCss = readFileSync(join(CSS_DIR, `style_${sp.id}.css`), 'utf8')
     const rawHtml = markdownToHTML(sp.md).replaceAll('/images/avatar-placeholder.svg', avatarSvgUri)
     const { document } = parseHTML(`<!doctype html><html><body><div>${rawHtml}</div></body></html>`)

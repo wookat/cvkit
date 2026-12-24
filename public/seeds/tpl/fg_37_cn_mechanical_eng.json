@@ -1,0 +1,24 @@
+{
+  "name": "机械与智能制造工程师",
+  "slug": "cv-fg_37_cn_mechanical_eng",
+  "tier": "flagship",
+  "lang": "zh",
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Noto Sans SC",
+  "lineHeight": 23,
+  "tags": [
+    "机械",
+    "制造",
+    "传统工科",
+    "硬件",
+    "证件照",
+    "社招",
+    "校招",
+    "ATS"
+  ],
+  "description": "机械与智能制造工程师 — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n::: start 76 left\n# 陈明轩\n**机械结构与智能制造工程师 · 3 年整机结构研发经验**\nicon:phone 138-6612-8801 · icon:email mingxuan.chen@example.cn · icon:location 苏州 / 上海\n::: 24 right\n![个人头像](/images/avatar-placeholder.svg)\n::: end\n::: headEnd\n\n## 教育背景\n::: start 38 left\n**哈尔滨工业大学** `985` `211`\n::: 34 center\n机械设计制造及其自动化 · 硕士\n::: 28 right\n2020.09 – 2023.06\n::: end\n- 主修课程：机械设计、有限元分析（FEA）、机电一体化控制、精密加工与公差配合（GD&T）。\n\n::: start 38 left\n**华中科技大学** `985` `211`\n::: 34 center\n机械工程 · 本科\n::: 28 right\n2016.09 – 2020.06\n::: end\n- GPA 3.78/4.0（专业前 10%），获全国大学生机械创新设计大赛全国一等奖。\n\n## 工作经历\n::: start 38 left\n**汇川技术 · 工业自动化事业部**\n::: 34 center\n高级机械结构工程师\n::: 28 right\n2023.07 – 至今\n::: end\n- 主导新一代六轴协作机器人关节模组与轻量化铝镁合金壳体结构设计，整机减重 **14.5%**，重复定位精度达 **±0.02mm**。\n- 基于 ANSYS 完成关键减速器轴承座模态与静力学仿真优化，共振频率提升 **26%**，批量良率从 91% 提升至 **98.4%**。\n- 输出全套 2D 工程图、DFM 工艺评审与 BOM 清单，联动模具/CNC 供应商完成小批试产导入，单机结构件成本降低 **18%**。\n\n## 工程项目与专利\n::: start 68 left\n**高速视觉分拣并联机械臂整机研发** · 结构负责人\n::: 32 right\n2024.02 – 2024.11\n::: end\n- 负责碳纤维连杆与万向铰链耐磨防松结构攻关，实现 **160 次/分钟** 高频节拍连续运行 5000 小时无松动故障。\n- 申请并获授权实用新型专利 **2 项**（ZL202420184521.8、ZL202420491073.2）。\n\n## 专业技能与资质\n- **三维与仿真软件：** `SolidWorks` `Creo / ProE` `AutoCAD` `ANSYS Workbench` `ABAQUS` `MATLAB`\n- **工艺与标准：** 精通注塑/压铸/钣金/CNC 机加工工艺、GD&T 形位公差、FMEA 失效分析与 ISO 9001 质量体系\n"
+}

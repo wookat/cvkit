@@ -1,0 +1,24 @@
+{
+  "name": "电气自动化与硬件研发",
+  "slug": "cv-fg_38_cn_electrical_ic",
+  "tier": "flagship",
+  "lang": "zh",
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans SC",
+  "lineHeight": 23,
+  "tags": [
+    "电气",
+    "自动化",
+    "硬件",
+    "传统工科",
+    "数字IC设计工程师",
+    "社招",
+    "校招",
+    "ATS"
+  ],
+  "description": "电气自动化与硬件研发 — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n# 周启航\n**电气自动化与硬件研发工程师**\nicon:phone 137-8821-4509 · icon:email qihang.zhou@example.cn · icon:location 深圳 / 杭州\n::: headEnd\n\n## 教育背景\n::: start 38 left\n**西安交通大学** `985` `211`\n::: 34 center\n电气工程及其自动化 · 硕士\n::: 28 right\n2021.09 – 2024.06\n::: end\n- 研究方向：电力电子变换器与电机伺服驱动控制，发表 EI 会议论文 2 篇。\n\n## 工作与工程经历\n::: start 38 left\n**阳光电源 · 储能逆变器研发中心**\n::: 34 center\n电力电子硬件工程师\n::: 28 right\n2024.07 – 至今\n::: end\n- 负责 215kW 工商业储能 PCS 主功率回路、IGBT 驱动板及 6 层控制板原理图与 PCB Layout，整机满载效率达 **98.6%**。\n- 主导 EMC 传导/辐射整改与双脉冲开关测试，通过优化缓冲吸收电路与地平面分割，一次通过 **CE / UL** 认证测试。\n\n::: start 38 left\n**国网电力科学研究院（实习）**\n::: 34 center\n自动化与 PLC 控制实习生\n::: 28 right\n2023.06 – 2023.11\n::: end\n- 独立编写西门子 S7-1500 PLC 联锁逻辑与 WinCC 监控画面，完成 3 座变电站配电柜现场调试交付。\n\n## 核心项目与专利\n::: start 68 left\n**SiC 碳化硅双向 DC/DC 高频变换器研制** · 硬件主责\n::: 32 right\n2022.10 – 2024.03\n::: end\n- 设计 100kHz LLC 谐振磁件与液冷散热方案，功率密度提升 **38%**，获国家发明专利实审 **1 项**。\n\n## 专业技能与证书\n- **EDA 与仿真：** `Altium Designer` `Cadence Allegro` `LTspice` `Simulink` `PLECS` `西门子 TIA Portal`\n- **测试仪器与证书：** 熟练使用示波器、功率分析仪、频谱仪与热成像仪；持有高压电工证、英语 CET-6\n"
+}

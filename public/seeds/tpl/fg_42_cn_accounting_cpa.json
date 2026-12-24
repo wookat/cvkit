@@ -1,0 +1,23 @@
+{
+  "name": "财务审计与 CPA 专精",
+  "slug": "cv-fg_42_cn_accounting_cpa",
+  "tier": "flagship",
+  "lang": "zh",
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Noto Sans SC",
+  "lineHeight": 23,
+  "tags": [
+    "财务",
+    "审计",
+    "会计学",
+    "金融",
+    "社招",
+    "校招",
+    "ATS"
+  ],
+  "description": "财务审计与 CPA 专精 — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n# 许安然\n**高级财务审计与内控专员 · CPA 专业阶段全科通过**\nicon:phone 135-8809-1204 · icon:email anran.xu@example.cn · icon:location 上海\n::: headEnd\n\n## 教育背景\n::: start 38 left\n**上海财经大学** `211` `双一流`\n::: 34 center\n会计硕士（MPAcc）\n::: 28 right\n2021.09 – 2023.06\n::: end\n- GPA 3.88/4.0，获全国 MPAcc 案例大赛华东区二等奖。\n\n## 工作与审计经历\n::: start 38 left\n**普华永道中天会计师事务所（PwC）**\n::: 34 center\n高级审计员（SA1）\n::: 28 right\n2023.07 – 至今\n::: end\n- 作为现场负责人（AIC）统筹 **4 家** A 股/港股上市制造与消费企业年报审计及内控测试，管理 5 人外勤小组按期零差错出具审计报告。\n- 独立负责收入确认、存货跌价与合并报表抵销底稿复核，通过 Python/Power Query 自动化对账脚本将凭证抽样核对工时压缩 **55%**。\n\n::: start 38 left\n**中金公司 · 财务与资金管理部（实习）**\n::: 34 center\n财务分析实习生\n::: 28 right\n2022.07 – 2022.11\n::: end\n- 搭建月度预算执行差异分析看板与现金流滚动预测模型，支持管理层季度经营复盘会议。\n\n## 资格证书与技能\n- **核心证书：** 注册会计师（CPA 专业阶段 6 科全过）、ACCA 11 科通过、初级会计职称、英语 CET-6（598）\n- **财务工具：** 精通 `SAP` `用友 NC` `Excel VBA / Power Query` `SQL` `Wind`，熟悉中国会计准则（CAS）与国际准则（IFRS）\n"
+}

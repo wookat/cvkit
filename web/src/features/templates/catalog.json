@@ -2402,6 +2402,218 @@
     "font": "Noto Sans SC",
     "lineHeight": 23
   },
+  "fg_37_cn_mechanical_eng": {
+    "name": "机械与智能制造工程师",
+    "slug": "cv-fg_37_cn_mechanical_eng",
+    "tags": [
+      "机械",
+      "制造",
+      "传统工科",
+      "硬件",
+      "证件照",
+      "社招",
+      "校招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0F4C81",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
+  "fg_38_cn_electrical_ic": {
+    "name": "电气自动化与硬件研发",
+    "slug": "cv-fg_38_cn_electrical_ic",
+    "tags": [
+      "电气",
+      "自动化",
+      "硬件",
+      "传统工科",
+      "数字IC设计工程师",
+      "社招",
+      "校招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#1D4ED8",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
+  "fg_39_cn_civil_arch": {
+    "name": "土木工程与建筑规划",
+    "slug": "cv-fg_39_cn_civil_arch",
+    "tags": [
+      "土木",
+      "建筑",
+      "BIM",
+      "传统工科",
+      "社招",
+      "校招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#334155",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
+  "fg_40_cn_grad_reexam": {
+    "name": "保研 / 考研复试学术简历",
+    "slug": "cv-fg_40_cn_grad_reexam",
+    "tags": [
+      "研究生复试",
+      "考研复试",
+      "科研",
+      "科研论文",
+      "校招",
+      "证件照",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#1E3A5F",
+    "font": "Noto Serif SC",
+    "lineHeight": 23
+  },
+  "fg_41_cn_law_legal": {
+    "name": "法律合规与律师执业",
+    "slug": "cv-fg_41_cn_law_legal",
+    "tags": [
+      "法务",
+      "律师",
+      "合规",
+      "金融",
+      "商务",
+      "社招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#18181B",
+    "font": "Noto Serif SC",
+    "lineHeight": 23
+  },
+  "fg_42_cn_accounting_cpa": {
+    "name": "财务审计与 CPA 专精",
+    "slug": "cv-fg_42_cn_accounting_cpa",
+    "tags": [
+      "财务",
+      "审计",
+      "会计学",
+      "金融",
+      "社招",
+      "校招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0F4C81",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
+  "fg_43_cn_teacher_edu": {
+    "name": "中小学 / 高校教师应聘",
+    "slug": "cv-fg_43_cn_teacher_edu",
+    "tags": [
+      "教师",
+      "教育学",
+      "证件照",
+      "校招",
+      "社招",
+      "事业单位",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0D7A40",
+    "font": "Noto Serif SC",
+    "lineHeight": 23
+  },
+  "fg_44_cn_media_pr": {
+    "name": "新媒体运营与品牌公关",
+    "slug": "cv-fg_44_cn_media_pr",
+    "tags": [
+      "新媒体运营",
+      "品牌公关",
+      "市场营销",
+      "文化传媒",
+      "社招",
+      "校招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#C93312",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
+  "fg_45_cn_medical_nurse": {
+    "name": "临床医疗与护理药学",
+    "slug": "cv-fg_45_cn_medical_nurse",
+    "tags": [
+      "医疗",
+      "护理",
+      "医院药师",
+      "证件照",
+      "校招",
+      "社招",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0F766E",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
+  "fg_46_cn_hr_admin": {
+    "name": "人力资源 HR 与行政职能",
+    "slug": "cv-fg_46_cn_hr_admin",
+    "tags": [
+      "HR招聘",
+      "人力资源管理",
+      "行政",
+      "社招",
+      "校招",
+      "通用",
+      "ATS"
+    ],
+    "tier": "flagship",
+    "lang": "zh",
+    "ats": true,
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0072E5",
+    "font": "Noto Sans SC",
+    "lineHeight": 23
+  },
   "10front_end": {
     "name": "Web前端工程师通用",
     "slug": "cv-10front_end",

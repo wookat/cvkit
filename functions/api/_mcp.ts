@@ -132,11 +132,11 @@ export default function mcpRoute() {
     // =========================================================================
     server.tool(
       'template_list',
-      '检索 cvkit 全部 150 套免费简历模板皮肤（含 36 套国际旗舰原创 + 114 套现代精修，支持按岗位/语言/风格关键词或标签筛选）',
+      '检索 cvkit 全部 160 套免费简历模板皮肤（含 46 套全行业旗舰原创 + 114 套现代精修，支持按岗位/行业/语言/风格关键词或标签筛选）',
       {
-        query: z.string().optional().describe('关键词搜索（如 前端 / Java / 英文 / 极简 / 校招 / 头像 / flagship）'),
-        tag: z.string().optional().describe('按标签精确过滤（如 通用 / 英文 / 校招 / 社招 / 程序员）'),
-        limit: z.number().int().min(1).max(150).optional().default(20),
+        query: z.string().optional().describe('关键词搜索（如 前端 / 机械 / 考研复试 / 法务 / 英文 / 极简 / 校招 / flagship）'),
+        tag: z.string().optional().describe('按标签精确过滤（如 通用 / 英文 / 校招 / 社招 / 传统工科 / 金融 / 医疗）'),
+        limit: z.number().int().min(1).max(160).optional().default(20),
       },
       async ({ query, tag, limit }) => {
         const q = (query || '').trim().toLowerCase()

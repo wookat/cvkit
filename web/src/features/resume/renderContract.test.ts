@@ -13,8 +13,24 @@ const publicDir = resolve(process.cwd(), 'public')
 const readSeed = (id: string): TemplateSeed =>
   JSON.parse(readFileSync(resolve(publicDir, `seeds/tpl/${id}.json`), 'utf8'))
 
-describe('all 150 templates use the cvkit rendering contract', () => {
-  it('keeps the full catalog', () => expect(Object.keys(catalog)).toHaveLength(150))
+describe('all 160 templates use the cvkit rendering contract', () => {
+  it('keeps the full catalog including 46 original global & industry flagships', () => {
+    expect(Object.keys(catalog)).toHaveLength(160)
+    for (const id of [
+      'fg_37_cn_mechanical_eng',
+      'fg_38_cn_electrical_ic',
+      'fg_39_cn_civil_arch',
+      'fg_40_cn_grad_reexam',
+      'fg_41_cn_law_legal',
+      'fg_42_cn_accounting_cpa',
+      'fg_43_cn_teacher_edu',
+      'fg_44_cn_media_pr',
+      'fg_45_cn_medical_nurse',
+      'fg_46_cn_hr_admin',
+    ]) {
+      expect(id in catalog, `missing flagship ${id}`).toBe(true)
+    }
+  })
   for (const id of Object.keys(catalog)) {
     it(id, () => {
       const seed = readSeed(id)
