@@ -171,7 +171,7 @@ function renderIconTag(name: string): string {
 /** 提取图标后的紧邻原子词组（超链接 / 强调 / 代码占位 / 单个非空白词），用 white-space:nowrap 绑定防孤行 */
 function consumeFollowingAtom(str: string, start: number): { space: string; atom: string; end: number } | null {
   let pos = start
-  while (pos < str.length && (str[pos] === ' ' || str[pos] === '\t')) pos++
+  while (pos < str.length && (str[pos] === ' ' || str[pos] === '\t' || str[pos] === '\u00a0')) pos++
   if (pos === start || pos >= str.length) return null
   const space = str.slice(start, pos)
   const rest = str.slice(pos)
@@ -180,12 +180,8 @@ function consumeFollowingAtom(str: string, start: number): { space: string; atom
   if (tagMatch) {
     return { space, atom: tagMatch[1], end: pos + tagMatch[1].length }
   }
-  const wordMatch = /^[^\s<]+/.exec(rest)
-  if (wordMatch) {
-    // 若紧邻词本身又是另一个图标（如 ":email: :phone:"），则不把后一个图标强行吞并进当前原子
-    if (/^:[a-zA-Z0-9_]+:$/.test(wordMatch[0]) || /^icon:\w+$/.test(wordMatch[0])) {
-      return null
-    }
+  const wordMatch = /^(?:(?!:[a-zA-Z0-9_]+:|icon:\w+|&nbsp;)[^\s<｜|])+/.exec(rest)
+  if (wordMatch && wordMatch[0]) {
     return { space, atom: wordMatch[0], end: pos + wordMatch[0].length }
   }
   return null

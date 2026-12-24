@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { composeResumeMd, SECTION_TITLE, skinHref } from './compose'
 
 describe('shared/compose', () => {
-  it('groups items by section, sorts by ord, and wraps plain markdown in ::: layout blocks', () => {
+  it('groups items by section, sorts by ord, and formats structured CVMD 1.0 multi-column blocks', () => {
     const md = composeResumeMd({
       title: '张三前端简历',
       headLine: '13800138000 | a@b.com',
@@ -13,20 +13,20 @@ describe('shared/compose', () => {
       ],
     })
     expect(md).toContain('## 张三前端简历')
-    expect(md).toContain('::: start\n13800138000 | a@b.com\n::: end')
+    expect(md).toContain('13800138000 | a@b.com')
     expect(md).toContain(`## ${SECTION_TITLE.education}`)
     expect(md).toContain(`## ${SECTION_TITLE.project}`)
     expect(md.indexOf('项目 A')).toBeLessThan(md.indexOf('项目 B'))
-    expect(md).toContain('::: start\n**清华大学**\n:::\n- 计算机系\n::: end')
+    expect(md).toContain('::: cols\n**清华大学**\n|||\n- 计算机系\n:::')
   })
 
-  it('preserves item contentMd verbatim when it already includes ::: directives', () => {
+  it('preserves and upgrades item contentMd when it already includes layout directives', () => {
     const raw = '::: start\n**自定义**\n:::\n2024\n::: end'
     const md = composeResumeMd({
       title: '测试',
       items: [{ section: 'internship', title: '某司', contentMd: raw }],
     })
-    expect(md).toContain(raw)
+    expect(md).toContain('**自定义** || 2024')
     expect(md).not.toContain('**某司**')
   })
 

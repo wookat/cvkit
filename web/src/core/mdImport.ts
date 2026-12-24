@@ -1,4 +1,5 @@
-// 免登录本地 Markdown / 纯文本简历结构化拆分（保留首个 ## 之前的个人信息序言，按 ## 小节归类并剥离 ::: 指令）
+// 免登录本地 Markdown / 纯文本简历结构化拆分（保留首个 ## 之前的个人信息序言，按 ## 小节归类并剥离 ::: / ||| 指令）
+import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
 import type { SectionKey } from '../../../shared/types'
 
 export interface ParsedMasterItem {
@@ -26,14 +27,14 @@ function classifySection(heading: string): SectionKey {
 
 function stripDirectives(lines: string[]): string {
   return lines
-    .filter(l => !/^\s*:::/.test(l))
+    .filter(l => !/^\s*(?::::|\|\|\|(?:\s|$))/.test(l))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
 export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
-  const text = String(raw || '').replace(/\r\n?/g, '\n').trim()
+  const text = migrateLegacyCodeCvMd(String(raw || '').replace(/\r\n?/g, '\n')).trim()
   if (!text) return []
 
   const lines = text.split('\n')

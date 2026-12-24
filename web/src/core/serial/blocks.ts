@@ -22,7 +22,7 @@ export function splitBlocks(md: string): MdBlock[] {
     }
   }
   for (const line of md.split('\n')) {
-    if (/^:::/.test(line)) {
+    if (/^\s*(?::::|\|\|\|(?:\s+(?:\d{1,2}[LCR]?|[LCR]|-))?\s*$)/i.test(line)) {
       flush()
       blocks.push({ kind: 'directive', source: line })
     } else {

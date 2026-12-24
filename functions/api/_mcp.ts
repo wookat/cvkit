@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
+import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import { SectionEnum } from '../../shared/schemas'
 import { insertMarkdownImage } from '../../web/src/features/resume/imageMarkdown'
 import { INSERT_SNIPPETS, insertSnippetIntoMd } from '../../web/src/features/resume/insertSnippets'
@@ -420,7 +421,8 @@ export default function mcpRoute() {
           loadResumeExtras(c.env.DB, resumeId),
           listResumeActivities(c.env.DB, resumeId, 10),
         ])
-        const md = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const rawMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const md = migrateLegacyCodeCvMd(rawMd)
         const links = await linksFor(resumeId, extras.shared)
         return jsonText({
           resumeId: r.id,
@@ -589,7 +591,8 @@ export default function mcpRoute() {
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
-        const md = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const rawMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        const md = migrateLegacyCodeCvMd(rawMd)
         return text(withLineNumbers ? formatNumberedLines(md) : md)
       },
     )
@@ -731,14 +734,14 @@ export default function mcpRoute() {
 
     server.tool(
       'resume_layout_edit',
-      '结构化编辑多栏（::: start ... ::: end）列对齐/列宽/增删列，或 GFM 表格列对齐/增删行列',
+      '结构化编辑多栏（单行 A || B、::: cols ... ||| ... ::: 或 ::: start）列对齐/列宽/增删列，或 GFM 表格列对齐/增删行列',
       {
         resumeId: z.string(),
         line: z
           .number()
           .int()
           .min(1)
-          .describe('目标列内正文行或表格行的 1-based 行号（多栏操作请传列内正文行，非 ::: 分隔行；可先用 resume_md_get(withLineNumbers=true) 查看）'),
+          .describe('目标多栏行（A || B）、块级多栏列内正文行或表格行的 1-based 行号（可先用 resume_md_get(withLineNumbers=true) 查看）'),
         action: z.enum([
           'set_col_style',
           'add_col',
@@ -749,7 +752,7 @@ export default function mcpRoute() {
           'add_table_row',
           'remove_table_row',
         ]),
-        col: z.number().int().min(0).optional().describe('表格列索引（0-based，仅表格操作使用）'),
+        col: z.number().int().min(0).optional().describe('列索引（0-based，单行 || 多栏与表格操作均可使用）'),
         align: z.enum(['left', 'center', 'right']).optional(),
         width: z.union([z.number().min(10).max(90), z.literal('auto')]).optional(),
         placeholder: z.string().max(120).optional(),

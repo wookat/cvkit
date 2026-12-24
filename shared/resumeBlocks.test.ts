@@ -78,7 +78,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (160 templates)', ()
       text: '腾讯',
       badges: parsed.badges,
     })
-    expect(formatted).toBe('icon:bytedance **腾讯** `985` `211`')
+    expect(formatted).toBe(':bytedance: **腾讯** `985` `211`')
     expect(formatted).not.toContain('****')
 
     // Even if text already wrapped in **, never double-wrap
@@ -100,8 +100,8 @@ describe('shared/resumeBlocks bidirectional lossless engine (160 templates)', ()
     expect(items.every(it => !it.text.includes('icon:') && !it.text.includes(']('))).toBe(true)
 
     const serialized = serializeContactItems(items)
-    expect(serialized).toContain('icon:phone 138-0000-0000')
-    expect(serialized).toContain('icon:github [github.com/linzy](https://github.com/linzy)')
+    expect(serialized).toContain(':phone: 138-0000-0000')
+    expect(serialized).toContain(':github: [github.com/linzy](https://github.com/linzy)')
   })
 
   it('supports adding/reordering entries, switching 1col/2col/3col/4col, toggling list 2col-grid, and editing mixed preamble+table cleanly', () => {
@@ -138,7 +138,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (160 templates)', ()
     expect(outMd).toContain('**哈尔滨工业大学 · 机械硕士** `985` `211`')
     expect(outMd).not.toContain('****')
     expect(outMd).toContain('**慕尼黑工业大学** `QS30`')
-    expect(outMd).toContain('::: start 50 left')
+    expect(outMd).toContain('::: cols 50L 50L')
 
     // Re-parse edited output & render through MTH cleanly
     const reparsed = parseMarkdownToBlocks(outMd)
@@ -220,5 +220,62 @@ describe('shared/resumeBlocks bidirectional lossless engine (160 templates)', ()
     const out9 = serializeBlocksToMarkdown(doc9)
     expect(out9).toContain('核心技能清单')
     expect(out9).not.toContain('::: start 24 left')
+  })
+
+  it('preserves standalone non-avatar inline/watermark images losslessly across header, table, list, entries, and text sections', () => {
+    const md = [
+      '::: header',
+      '# 林晚晴',
+      ':email: lin@example.com',
+      '![背景水印](/i/112233445566.webp)',
+      ':::',
+      '',
+      '## 个人简介',
+      '产品与工程复合背景。',
+      '![作品二维码](/i/aabbccddeeff.png)',
+      '',
+      '## 实习经历',
+      '{68L 32R} **字节跳动** || 2023.06 – 2024.06',
+      '- 负责核心编辑器架构升级',
+      '![架构图](/i/001122334455.webp)',
+      '',
+      '## 专业技能',
+      '- **语言：** TypeScript / Rust',
+      '![证书徽章](/i/ffeeddccbbaa.png)',
+      '',
+      '## 成绩单',
+      '| 科目 | 分数 |',
+      '| :---: | :---: |',
+      '| 数学 | 98 |',
+      '![成绩单附图](/i/1234567890ab.jpg)',
+    ].join('\n')
+
+    const doc = parseMarkdownToBlocks(md)
+    expect(doc.header.preservedImages).toEqual(['![背景水印](/i/112233445566.webp)'])
+    expect(doc.sections.map(s => s.preservedImages)).toEqual([
+      ['![作品二维码](/i/aabbccddeeff.png)'],
+      ['![架构图](/i/001122334455.webp)'],
+      ['![证书徽章](/i/ffeeddccbbaa.png)'],
+      ['![成绩单附图](/i/1234567890ab.jpg)'],
+    ])
+    // Ensure raw image markdown NEVER leaks into visible form fields
+    expect(doc.header.contacts.every(c => !c.text.includes('!['))).toBe(true)
+    expect(doc.sections[0].paragraphs?.every(p => !p.includes('!['))).toBe(true)
+    expect(doc.sections[1].entries?.[0].summary).not.toContain('![')
+    expect(doc.sections[2].items?.every(i => !i.text.includes('!['))).toBe(true)
+
+    // Edit every section & header -> all 5 images MUST survive serialization intact!
+    doc.header.dirty = true
+    doc.header.name = '林晚晴 · Senior'
+    for (const s of doc.sections) {
+      s.dirty = true
+      for (const e of s.entries ?? []) e.dirty = true
+    }
+    const out = serializeBlocksToMarkdown(doc)
+    expect(out).toContain('![背景水印](/i/112233445566.webp)')
+    expect(out).toContain('![作品二维码](/i/aabbccddeeff.png)')
+    expect(out).toContain('![架构图](/i/001122334455.webp)')
+    expect(out).toContain('![证书徽章](/i/ffeeddccbbaa.png)')
+    expect(out).toContain('![成绩单附图](/i/1234567890ab.jpg)')
   })
 })

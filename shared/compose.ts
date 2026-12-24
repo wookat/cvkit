@@ -1,4 +1,6 @@
-// 同构简历 Markdown 合成与皮肤路径工具（前后端 / MCP 共用）
+// 同构简历 Markdown 合成与皮肤路径工具（前后端 / MCP 共用，原生输出 CVMD 1.0）
+import { migrateLegacyCodeCvMd } from './cvmdMigrate'
+
 export const SECTION_TITLE: Record<string, string> = {
   education: '教育背景',
   internship: '实习经历',
@@ -33,13 +35,13 @@ export function composeResumeMd(opts: {
   }
   const SINGLE_COL_SECTIONS = new Set(['skill', 'award', 'selfeval', 'other'])
   const parts: string[] = [`## ${title}`]
-  if (headLine.trim()) parts.push('::: start', headLine.trim(), '::: end')
+  if (headLine.trim()) parts.push(migrateLegacyCodeCvMd(headLine.trim()))
   for (const [sec, arr] of sections) {
     const secHeading = SECTION_TITLE[sec] ?? sec
     parts.push(`\n## ${secHeading}`)
     for (const it of arr) {
-      const body = it.contentMd.trim()
-      if (body.includes(':::')) {
+      const body = migrateLegacyCodeCvMd(it.contentMd.trim())
+      if (body.includes(':::') || body.includes('||')) {
         parts.push(body)
       } else if (SINGLE_COL_SECTIONS.has(sec)) {
         // 技能/奖项/自评条目保持整行单栏排版，避免被挤压成窄右栏
@@ -49,7 +51,16 @@ export function composeResumeMd(opts: {
           parts.push(body)
         }
       } else {
-        parts.push('::: start', `**${it.title}**`, ':::', body, '::: end')
+        const isSinglePlainLine =
+          body.length > 0 &&
+          !body.includes('\n') &&
+          !/^(?:#{1,6}\s|-\s|\d+\.\s|>|\||```|:::)/.test(body) &&
+          !body.includes('![')
+        if (isSinglePlainLine) {
+          parts.push(`**${it.title}** || ${body}`)
+        } else {
+          parts.push('::: cols', `**${it.title}**`, '|||', body, ':::')
+        }
       }
     }
   }

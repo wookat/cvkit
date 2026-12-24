@@ -1,6 +1,7 @@
 // /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 114 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
 import { BRAND } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
+import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import {
   buildPaperExtraCss,
   FONT_STYLESHEETS,
@@ -44,7 +45,8 @@ export const onRequestGet: PagesFunction = async (context) => {
     const rawTpl = String(r.template_id || '').replace(/^cv-/, '')
     const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
     const seed = await templateSeed(env, context.request.url, safeTpl).catch((): { slug?: string } => ({}))
-    const paperHtml = renderPaper(r.content_md || '', seed, opts, photo)
+    const contentMd = migrateLegacyCodeCvMd(r.content_md || '')
+    const paperHtml = renderPaper(contentMd, seed, opts, photo)
     const paperExtraCss = buildPaperExtraCss(opts)
     const paperDim = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)]
     const candidateSkin = skinHref(seed.slug || safeTpl)

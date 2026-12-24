@@ -85,16 +85,16 @@ describe('Task 1: opt-in line sourceMap & bidirectional canvas DOM <-> Markdown 
     el.innerHTML =
       '<i class="iconfont icon-bytedance"></i><strong>字节跳动</strong> · <i>前端</i> · <code class="single-code">TypeScript</code> · <a href="https://github.com/wookat">GitHub</a> · <span class="font-bg" style="background:#ffdc63">核心</span> · <span style="color:#0072e5">亮点</span>'
     expect(serializeEditableDomToMd(el)).toBe(
-      'icon:bytedance **字节跳动** · *前端* · `TypeScript` · [GitHub](https://github.com/wookat) · !bg[核心](#ffdc63) · !c[亮点](#0072e5)',
+      ':bytedance: **字节跳动** · *前端* · `TypeScript` · [GitHub](https://github.com/wookat) · ==核心==(#ffdc63) · [亮点]{#0072e5}',
     )
 
     // Real markdownToHTML round-trip with inline SVG <i class="cv-ic iconfont icon-...">
     const rendered = document.createElement('div')
-    rendered.innerHTML = markdownToHTML('icon:github **项目架构** · icon:email hello@cvkit.dev')
+    rendered.innerHTML = markdownToHTML(':github: **项目架构** · :email: hello@cvkit.dev')
     const p = rendered.querySelector('p') as HTMLElement
     expect(p).toBeTruthy()
     expect(p.querySelector('i.iconfont.icon-github svg')).toBeTruthy()
-    expect(serializeEditableDomToMd(p)).toBe('icon:github **项目架构** · icon:email hello@cvkit.dev')
+    expect(serializeEditableDomToMd(p)).toBe(':github: **项目架构** · :email: hello@cvkit.dev')
   })
 
   it('applies single-line edits preserving heading/list/quote/table prefixes and protects ::: directives', () => {
@@ -271,8 +271,16 @@ describe('Task 1: opt-in line sourceMap & bidirectional canvas DOM <-> Markdown 
     const iconDiv = document.createElement('div')
     iconDiv.innerHTML = iconLinkHtml
     expect(serializeEditableDomToMd(iconDiv.querySelector('p')!)).toBe(
-      'icon:linkedin [linkedin.com/in/alex](https://linkedin.com/in/alex)',
+      ':linkedin: [linkedin.com/in/alex](https://linkedin.com/in/alex)',
     )
+
+    // CVMD 1.0 single-line || canvas cell edit & Enter below row without tearing || syntax
+    const singleRowMd = '{68L 32R} **字节跳动** || 2023.06 - 2024.09'
+    const editedCell = applyCanvasLineEdit(singleRowMd, 0, '**腾讯科技**', undefined, 0)
+    expect(editedCell).toBe('{68L 32R} **腾讯科技** || 2023.06 - 2024.09')
+    const splitSingle = splitCanvasLineAtCaret(singleRowMd, 0, '**字节跳动**', '新描述行', 0)
+    expect(splitSingle.md).toBe('{68L 32R} **字节跳动** || 2023.06 - 2024.09\n新描述行')
+    expect(splitSingle.nextLineIdx).toBe(1)
 
     // Nested list subtree moves atomically; heading offset-0 Enter does not corrupt heading; avatar flex block does not duplicate avatar
     const nestedMd = '- Parent A\n  - Child A1\n- Parent B'

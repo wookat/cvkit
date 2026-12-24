@@ -1,4 +1,5 @@
-// 免登录 5 秒旧简历零消耗确定性结构化引擎（支持中/英文 PDF/DOCX/TXT/MD -> 规范 cvkit Markdown + 自动推荐旗舰皮肤与纸张）
+// 免登录 5 秒旧简历零消耗确定性结构化引擎（支持中/英文 PDF/DOCX/TXT/MD -> 规范 CVMD 1.0 + 自动推荐旗舰皮肤与纸张）
+import { migrateLegacyCodeCvMd } from './cvmdMigrate'
 
 export interface StructuredResumeDraft {
   title: string
@@ -136,14 +137,15 @@ export function structureRawResumeText(rawInput: string, filename?: string): Str
   const suggestedTemplateId = detectedLang === 'en' ? 'fg_02_silicon_mono' : 'fg_26_cn_tech_senior'
   const suggestedPaperSize: 'a4' | 'letter' = detectedLang === 'en' ? 'letter' : 'a4'
 
-  // Pass-through already structured cvkit Markdown intact
-  const hasDirective = /^:::\s*(?:headStart|start)\b/m.test(trimmed)
+  // Pass-through already structured CVMD 1.0 or legacy cvkit Markdown (auto-migrated cleanly)
+  const hasDirective = /^:::\s*(?:header|main|cols|headStart|start)\b/m.test(trimmed)
   const hasMarkdownHeadings = /^##\s+\S/m.test(trimmed) && (/^#\s+\S/m.test(trimmed) || /^\s*[-*]\s+\S/m.test(trimmed))
   if (hasDirective || hasMarkdownHeadings) {
-    const h1 = trimmed.match(/^#\s+(.+)$/m)?.[1]?.replace(/[*_`]/g, '').trim()
+    const upgraded = migrateLegacyCodeCvMd(normalized)
+    const h1 = upgraded.match(/^#\s+(.+)$/m)?.[1]?.replace(/[*_`]/g, '').trim()
     return {
       title: (h1 || fallbackTitle).slice(0, 60),
-      md: normalized,
+      md: upgraded,
       detectedLang,
       suggestedTemplateId,
       suggestedPaperSize,
@@ -202,16 +204,12 @@ export function structureRawResumeText(rawInput: string, filename?: string): Str
       continue
     }
 
-    // Entry header with date range -> structured 2-column cvkit row
+    // Entry header with date range -> structured 2-column CVMD 1.0 row
     const dateMatch = line.match(DATE_RANGE_TAIL_RE)
     if (dateMatch && dateMatch[1].trim().length >= 2 && dateMatch[1].trim().length <= 120) {
       const left = dateMatch[1].trim().replace(/[|｜\-–—]+$/, '').trim()
       const right = dateMatch[2].trim()
-      out.push('::: start 70 left')
-      out.push(`**${left}**`)
-      out.push('::: 30 right')
-      out.push(right)
-      out.push('::: end')
+      out.push(`{70L 30R} **${left}** || ${right}`)
       continue
     }
 

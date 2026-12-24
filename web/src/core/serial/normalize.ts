@@ -21,8 +21,8 @@ function normalizeLineOnce(line: string): string {
   if (/^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/.test(line)) {
     line = '---'
   }
-  // `:::` 指令永远顶格（114 模板全量验证）；PM 序列化可能把它缩进进列表项——拉回顶格
-  line = line.replace(/^\s+(:::.*)$/, '$1')
+  // `:::` 与 `|||` 指令永远顶格；PM 序列化可能把它缩进进列表项——拉回顶格
+  line = line.replace(/^\s+(:::.*|\|\|\|(?:\s+(?:\d{1,2}[LCR]?|[LCR]|-))?)$/i, '$1')
   return line
 }
 

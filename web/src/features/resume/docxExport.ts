@@ -1,4 +1,15 @@
-// 零依赖纯 TypeScript 原生可编辑 OOXML (.docx) 导出引擎（支持 A4 / US Letter 纸张、中英字体回退、多栏无边框 Word 表格与 GFM 表格）
+// 零依赖纯 TypeScript 原生可编辑 OOXML (.docx) 导出引擎（支持 A4 / US Letter 纸张、CVMD 1.0 单行 || 与块级 ::: cols 无边框 Word 表格与 GFM 表格）
+import { ICON_NAME_SET } from '../../../../shared/mth/icons'
+import {
+  isCvmdClose,
+  isCvmdColSep,
+  isCvmdColsOpen,
+  isCvmdHeaderOpen,
+  isCvmdMainOpen,
+  parseCvmdColSepSpec,
+  parseCvmdColsSpecs,
+  parseSingleLineCols,
+} from '../../../../shared/mth/utils/index'
 import type { PaperSize } from './renderContract'
 
 export interface DocxExportOptions {
@@ -157,8 +168,14 @@ function stripNonTextTokens(s: string): string {
   return s
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
     .replace(/!(?:bg|c)\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/==((?:(?!==)[^\n])+?)==(?:\(#[0-9a-fA-F]{3,8}\))?/g, '$1')
+    .replace(/\[([^\[\]\n]+)\]\{#[0-9a-fA-F]{3,6}\}/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\bicon:[a-z0-9_-]+\b/gi, '')
+    .replace(/(^|[^A-Za-z0-9_/:-]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_/:-])/g, (m, lead: string, name: string) =>
+      ICON_NAME_SET.has(name.toLowerCase()) ? lead : m,
+    )
+    .replace(/\\\|\|/g, '||')
     .replace(/<\/?(?:span|div|strong|em|b|i|a|br)(?:\s[^>]*)?\/?>/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -301,13 +318,68 @@ function buildDocumentBodyXml(md: string, accentHex: string, usableWidthDxa: num
       continue
     }
 
-    // Ignore headStart / headEnd / mainStart / mainEnd wrappers
-    if (/^:::\s*(?:headStart|headEnd|mainStart|mainEnd)\b/i.test(trimmed)) {
+    // Ignore CVMD 1.0 ::: header / ::: main / ::: & legacy headStart / headEnd / mainStart / mainEnd wrappers
+    if (
+      isCvmdHeaderOpen(trimmed) ||
+      isCvmdMainOpen(trimmed) ||
+      isCvmdClose(trimmed) ||
+      /^:::\s*(?:headStart|headEnd|mainStart|mainEnd)\b/i.test(trimmed)
+    ) {
       i++
       continue
     }
 
-    // Multi-column block: ::: start ... ::: ... ::: end
+    // CVMD 1.0 block multi-column: ::: cols [specs] ... ||| ... :::
+    if (isCvmdColsOpen(trimmed)) {
+      const headerSpecs = parseCvmdColsSpecs(trimmed)
+      const rawCols: Array<{ widthPct: number | null; align: 'left' | 'center' | 'right'; lines: string[] }> = [
+        { widthPct: headerSpecs[0]?.width ?? null, align: headerSpecs[0]?.align ?? 'left', lines: [] },
+      ]
+      let depth = 1
+      i++
+      while (i < lines.length && depth > 0) {
+        const cur = lines[i].trim()
+        if (isCvmdHeaderOpen(cur) || isCvmdMainOpen(cur) || isCvmdColsOpen(cur)) {
+          depth++
+          i++
+          continue
+        }
+        if (isCvmdClose(cur)) {
+          depth--
+          i++
+          if (depth === 0) break
+          continue
+        }
+        if (depth === 1 && isCvmdColSep(cur)) {
+          const ov = parseCvmdColSepSpec(cur)
+          const idx = rawCols.length
+          rawCols.push({
+            widthPct: ov?.width ?? headerSpecs[idx]?.width ?? null,
+            align: ov?.align ?? headerSpecs[idx]?.align ?? (idx === 1 ? 'right' : 'left'),
+            lines: [],
+          })
+          i++
+          continue
+        }
+        if (cur) rawCols[rawCols.length - 1].lines.push(cur)
+        i++
+      }
+      const specifiedSum = rawCols.reduce((acc, c) => acc + (c.widthPct ?? 0), 0)
+      const unspecCount = rawCols.filter(c => c.widthPct === null).length
+      const eachAuto = unspecCount > 0 ? Math.max(10, Math.round((100 - specifiedSum) / unspecCount)) : 0
+      const resolvedCols: ColSpec[] = rawCols.map((c, idx) => ({
+        widthPct: c.widthPct ?? eachAuto,
+        align:
+          idx === rawCols.length - 1 && rawCols.length > 1 && c.align === 'left' && !headerSpecs.length
+            ? 'right'
+            : c.align,
+        lines: c.lines,
+      }))
+      blocks.push(buildBorderlessColTableXml(resolvedCols, usableWidthDxa))
+      continue
+    }
+
+    // Legacy multi-column block: ::: start ... ::: ... ::: end
     const startMatch = trimmed.match(/^:::\s*start(?:\s+(.*))?$/i)
     if (startMatch) {
       const firstArgs = parseColDirectiveArgs(startMatch[1] || '', 'left')
@@ -407,6 +479,25 @@ function buildDocumentBodyXml(md: string, accentHex: string, usableWidthDxa: num
       const prefixRun = `<w:r><w:rPr><w:color w:val="${accentHex}"/></w:rPr><w:t xml:space="preserve">${escapeXml(prefix)}</w:t></w:r>`
       const runs = buildInlineRunsXml(bulletMatch[2])
       blocks.push(pXml(`${prefixRun}${runs}`, '<w:spacing w:before="20" w:after="40"/><w:ind w:left="300" w:hanging="180"/>'))
+      i++
+      continue
+    }
+
+    // CVMD 1.0 single-line multi-column: A || B || C or {68L 32R} A || B
+    const singleCols = parseSingleLineCols(trimmed)
+    if (singleCols) {
+      const count = singleCols.cols.length
+      const specifiedSum = (singleCols.widths ?? []).reduce<number>((acc, w) => acc + (w ?? 0), 0)
+      const unspecCount = singleCols.cols.filter((_, idx) => !singleCols.widths?.[idx]).length
+      const eachAuto = unspecCount > 0 ? Math.max(10, Math.round((100 - specifiedSum) / unspecCount)) : 0
+      const resolvedCols: ColSpec[] = singleCols.cols.map((col, idx) => ({
+        widthPct: singleCols.widths?.[idx] ?? eachAuto,
+        align:
+          singleCols.aligns?.[idx] ??
+          (idx === count - 1 && count > 1 ? 'right' : idx === 0 ? 'left' : 'center'),
+        lines: [col],
+      }))
+      blocks.push(buildBorderlessColTableXml(resolvedCols, usableWidthDxa))
       i++
       continue
     }

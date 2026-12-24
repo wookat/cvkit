@@ -126,7 +126,7 @@ function formatBlockSpecs(specs: ColumnSpec[]): string {
   const hasAny = specs.some(s => s.width != null || s.align)
   if (!hasAny) return ''
   return specs
-    .map(s => formatColSpecToken(s) || 'L')
+    .map(s => formatColSpecToken(s) || '-')
     .join(' ')
     .trim()
 }

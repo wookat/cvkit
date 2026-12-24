@@ -2,6 +2,7 @@
 import { Hono } from 'hono'
 import { and, asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
 import { ResumeExtrasSchema, SelectionSaveListSchema } from '../../../shared/schemas'
 import type { ResumeVersion } from '../../../shared/types'
 import { resolveEffectiveEntitlements } from '../../_auth'
@@ -146,7 +147,8 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       }
     }
     const photo = sanitizePhotoDataUrl(extra.find(e => e.fieldKey === 'photo')?.valueMd)
-    return c.json({ ...r, shared, opts, photo, selections: sel, extras: extra })
+    const contentMd = migrateLegacyCodeCvMd(r.contentMd || '')
+    return c.json({ ...r, contentMd, shared, opts, photo, selections: sel, extras: extra })
   })
 
   app.patch('/resumes/:id', async c => {
@@ -204,9 +206,10 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .bind(c.req.param('vid'), c.req.param('id'))
       .first<{ content_md: string }>()
     if (!v) return notFound(c, '历史版本不存在')
+    const upgradedMd = migrateLegacyCodeCvMd(v.content_md || '')
     await dbOf(c)
       .update(s.resume)
-      .set({ contentMd: v.content_md, updatedAt: now() })
+      .set({ contentMd: upgradedMd, updatedAt: now() })
       .where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
     await recordResumeActivity(c.env.DB, {
       resumeId: c.req.param('id'),
@@ -214,7 +217,7 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       action: 'restore',
       summary: '恢复历史版本快照',
     })
-    return c.json({ ok: true, contentMd: v.content_md })
+    return c.json({ ok: true, contentMd: upgradedMd })
   })
 
   app.delete('/resumes/:id', async c => {

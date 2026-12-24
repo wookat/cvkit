@@ -15,10 +15,10 @@ describe('splitBlocks', () => {
     const b = splitBlocks(md)
     expect(b.filter(x => x.kind === 'directive').map(x => x.source)).toEqual(['::: start', ':::'])
   })
-  it('全部 114 模板 ::: 指令保序', () => {
+  it('全部 160 模板 ::: 与 ||| 指令保序', () => {
     for (const f of tpls) {
       const md = tplMd(f)
-      const src = md.split('\n').filter(l => /^:::/.test(l))
+      const src = md.split('\n').filter(l => /^\s*(?::::|\|\|\|(?:\s+(?:\d{1,2}[LCR]?|[LCR]|-))?\s*$)/i.test(l))
       const got = splitBlocks(md).filter(b => b.kind === 'directive').map(b => b.source)
       expect(got, f).toEqual(src)
     }
@@ -65,9 +65,16 @@ describe('normalizeChunk 编辑块路径', () => {
       if (c.includes('`Vue.js`')) expect(out).toContain('`Vue.js`')
     }
   })
-  it('`** 空格 **` 失效粗体被归一化救回', () => {
+  it('`** 空格 **` 失效粗体被归一化救回，且 CVMD [text]{#hex} 与 ==高亮== 往返不被 Remark 转义', () => {
     const out = normalizeChunk('** 2021.12 - 至今 **')
     expect(out).toBe('**2021.12 - 至今**')
+
+    const cvmdChunk = '## [教育]{#d44c47}[背景]{#448361}\n\n成果 ==提升 43%==(#e7f3f8) 与 `\\[raw]{#fff}`'
+    const norm = normalizeChunk(cvmdChunk)
+    expect(norm).toContain('[教育]{#d44c47}[背景]{#448361}')
+    expect(norm).toContain('==提升 43%==(#e7f3f8)')
+    expect(norm).not.toContain('\\[教育]')
+    expect(norm).not.toContain('\\==提升')
   })
 })
 

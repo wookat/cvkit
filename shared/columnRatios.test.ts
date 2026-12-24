@@ -80,14 +80,12 @@ Jan 2022 – Present
     expect(entry?.colWidths).toEqual([50, 25, 25])
     expect(entry?.colAligns).toEqual(['left', 'center', 'right'])
 
-    // Modify entry ratio & align -> serialize preserves exact directives
+    // Modify entry ratio & align -> serialize emits crisp CVMD 1.0 single-line ||
     entry!.colWidths = [60, 20, 20]
     entry!.colAligns = ['left', 'left', 'right']
     entry!.dirty = true
     const out = serializeBlocksToMarkdown(doc)
-    expect(out).toContain('::: start 60 left')
-    expect(out).toContain('::: 20 left')
-    expect(out).toContain('::: 20 right')
+    expect(out).toContain('{60L 20L 20R} **Stripe — Staff Engineer** || San Francisco || Jan 2022 – Present')
   })
 
   it('updates entire flex block widths & aligns via setFlexBlockDistribution and parseSimpleFlexBlock', () => {
@@ -106,12 +104,17 @@ Jan 2022 – Present
     expect(updated).toContain('::: 20 right')
 
     const parsed = parseSimpleFlexBlock(updated.split('\n').slice(1).join('\n'))
-    expect(parsed).toEqual({
+    expect(parsed).toMatchObject({
       widths: [50, 30, 20],
       aligns: ['left', 'left', 'right'],
       contents: ['**字节跳动**', '前端实习生', '2024.06 - 2024.09'],
     })
-    expect(serializeSimpleFlexBlock(parsed!)).toBe(updated.split('\n').slice(1).join('\n'))
+    const serializedCvmd = serializeSimpleFlexBlock(parsed!)
+    expect(parseSimpleFlexBlock(serializedCvmd)).toMatchObject({
+      widths: [50, 30, 20],
+      aligns: ['left', 'left', 'right'],
+      contents: ['**字节跳动**', '前端实习生', '2024.06 - 2024.09'],
+    })
   })
 
   it('moves and deletes sections losslessly via moveSectionInMarkdown and deleteSectionInMarkdown', () => {

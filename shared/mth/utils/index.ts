@@ -217,6 +217,7 @@ const ALIGN_MAP: Readonly<Record<string, ColumnAlign>> = {
 export function parseColSpecToken(raw: string): ColumnSpec | null {
   const t = raw.trim().toLowerCase()
   if (!t) return null
+  if (t === '-' || t === 'auto') return {}
   const m = /^(\d{1,2})?(l|c|r|left|center|right)?$/.exec(t)
   if (!m || (!m[1] && !m[2])) return null
   const spec: ColumnSpec = {}
@@ -245,7 +246,7 @@ export function formatColSpecToken(spec: ColumnSpec): string {
   return `${w}${a}`
 }
 
-const SINGLE_LINE_SPEC_PREFIX_RE = /^\{((?:\s*(?:\d{1,2}[LCR]?|[LCR])){2,4})\}\s+/i
+const SINGLE_LINE_SPEC_PREFIX_RE = /^\{((?:\s*(?:\d{1,2}[LCR]?|[LCR]|-)){2,4})\}\s+/i
 
 /** 解析 CVMD 1.0 单行多栏：A || B || C 或 {68L 32R} A || B（严格保护块前缀、行内代码、链接与 \|| 转义） */
 export function parseSingleLineCols(rawLine: string): ParsedSingleLineCols | null {
@@ -353,7 +354,7 @@ export function isCvmdMainOpen(s: string): boolean {
 }
 
 export function isCvmdColsOpen(s: string): boolean {
-  return /^:::+\s*cols(?:\s+(?:(?:\d{1,2}[LCR]?|[LCR])\s*)+)?$/i.test(s.trim())
+  return /^:::+\s*cols(?:\s+(?:(?:\d{1,2}[LCR]?|[LCR]|-)\s*)+)?$/i.test(s.trim())
 }
 
 export function parseCvmdColsSpecs(s: string): ColumnSpec[] {

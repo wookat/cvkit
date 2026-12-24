@@ -27,7 +27,7 @@ TypeScript, Go, Rust, PostgreSQL, Kubernetes`
     expect(out.md).toContain('## Education')
     expect(out.md).toContain('## Skills')
     expect(out.md).toContain('- Built distributed payment pipeline')
-    expect(out.md).toContain('::: start 70 left')
+    expect(out.md).toContain('{70L 30R} **Stripe — Senior Software Engineer** || Jan 2022 - Present')
   })
 
   it('structures a Chinese raw resume text with CN Campus/Tech Pro template suggestion and handles empty input', () => {
@@ -53,9 +53,11 @@ TypeScript / React / Node.js`
     expect(out.md).toContain('## 实习经历')
     expect(out.md).toContain('## 专业技能')
 
-    // Pass-through already-structured Markdown intact
-    const alreadyMd = '::: headStart\n# 林见微\n::: headEnd\n## 教育背景\n- 清华大学'
-    const pass = structureRawResumeText(alreadyMd, 'resume.md')
-    expect(pass.md).toBe(alreadyMd)
+    // Pass-through already-structured Markdown (automatically upgrading legacy directives to CVMD 1.0)
+    const alreadyLegacy = '::: headStart\n# 林见微\n::: headEnd\n## 教育背景\n- 清华大学'
+    const pass = structureRawResumeText(alreadyLegacy, 'resume.md')
+    expect(pass.md).toBe('::: header\n# 林见微\n:::\n## 教育背景\n- 清华大学')
+    const alreadyCvmd = '::: header\n# 林见微\n:::\n## 教育背景\n- 清华大学'
+    expect(structureRawResumeText(alreadyCvmd, 'resume.md').md).toBe(alreadyCvmd)
   })
 })

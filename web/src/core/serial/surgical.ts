@@ -22,9 +22,60 @@ const proc = unified()
     resourceLink: true,
   })
 
+/** 反转义 Remark/Milkdown 序列化时给 CVMD 1.0 [text]{#hex} 与 ==highlight== 自动注入的反斜杠（跳过代码块与行内代码） */
+export function unescapeCvmdSyntax(md: string): string {
+  if (!md || (!md.includes('\\[') && !md.includes('\\=='))) return md
+  const lines = md.split('\n')
+  let inFence = false
+  return lines
+    .map(line => {
+      if (line.trimStart().startsWith('```')) {
+        inFence = !inFence
+        return line
+      }
+      if (inFence) return line
+      if (!line.includes('\\[') && !line.includes('\\==')) return line
+      // 保护行内代码段 `...`
+      let out = ''
+      let i = 0
+      const n = line.length
+      let plain = ''
+      const flush = () => {
+        if (!plain) return
+        let seg = plain
+        seg = seg.replace(/\\\[([^\[\]\n]+)\]\{(#[0-9a-fA-F]{3,6})\}/g, '[$1]{$2}')
+        seg = seg.replace(
+          /\\==((?:(?!==)[^\n])+?)==(?:\((#[0-9a-fA-F]{3,8})\))?/g,
+          (_m, body: string, hex?: string) => (hex ? `==${body}==(${hex})` : `==${body}==`),
+        )
+        out += seg
+        plain = ''
+      }
+      while (i < n) {
+        if (line[i] === '`') {
+          let tickLen = 1
+          while (i + tickLen < n && line[i + tickLen] === '`') tickLen++
+          const fence = '`'.repeat(tickLen)
+          const closeIdx = line.indexOf(fence, i + tickLen)
+          if (closeIdx !== -1) {
+            flush()
+            out += line.slice(i, closeIdx + tickLen)
+            i = closeIdx + tickLen
+            continue
+          }
+        }
+        plain += line[i]
+        i++
+      }
+      flush()
+      return out
+    })
+    .join('\n')
+}
+
 export function normalizeChunk(chunk: string): string {
   const out = String(proc.processSync(normalizeMd(chunk)))
-  return out.replace(/\n+$/, '')
+  return unescapeCvmdSyntax(out.replace(/\n+$/, ''))
 }
 
 export function serializeBlocks(blocks: MdBlock[]): string {

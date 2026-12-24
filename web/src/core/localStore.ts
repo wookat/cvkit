@@ -1,4 +1,5 @@
 // 免登录本地优先存储（localStorage['cvkit:guest:v1']），所有本地资源统一带 local_* 前缀
+import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
 import { STORAGE_KEYS } from './storage'
 
 export interface StorageLike {
@@ -163,11 +164,16 @@ export function createLocalStore(backing?: StorageLike) {
     const rawVersions = Array.isArray(r.versions) ? r.versions : []
     return {
       ...r,
+      contentMd: migrateLegacyCodeCvMd(r.contentMd ?? ''),
       selections: Array.isArray(r.selections) ? r.selections.map(s => ({ ...s })) : [],
       extras: r.extras && typeof r.extras === 'object' ? { ...r.extras } : {},
       versions: rawVersions.map(v => {
         const leg = v as unknown as { created_at?: number; createdAt?: number }
-        return { id: v.id, contentMd: v.contentMd, createdAt: leg.createdAt ?? leg.created_at ?? Date.now() }
+        return {
+          id: v.id,
+          contentMd: migrateLegacyCodeCvMd(v.contentMd ?? ''),
+          createdAt: leg.createdAt ?? leg.created_at ?? Date.now(),
+        }
       }),
     }
   }

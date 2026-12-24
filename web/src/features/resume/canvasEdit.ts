@@ -1,7 +1,17 @@
-// 画布直改双向编解码器：将画布内 contentEditable DOM 精准反向序列化回 cvkit Markdown（保真 icon:/:::/!bg[]/加粗/代码/表格/前缀）
+// 画布直改双向编解码器：将画布内 contentEditable DOM 精准反向序列化回 CVMD 1.0 Markdown（保真 :icon:/:::/||/==高亮==/[字]{#hex}/加粗/代码/表格/前缀）
+import { formatCvmdSpecsHeader } from '../../../../shared/columnRatios'
+import {
+  isAnyContainerOpen,
+  isCvmdClose,
+  isCvmdColSep,
+  isCvmdColsOpen,
+  isCvmdHeaderOpen,
+  isCvmdMainOpen,
+  parseSingleLineCols,
+} from '../../../../shared/mth/utils/index'
 import { inspectFlexContext } from './canvasLayoutEdit'
 
-const DIRECTIVE_RE = /^\s*:::/
+const DIRECTIVE_RE = /^\s*(?::::|\|\|\|(?:\s|$))/
 const HEADING_PREFIX_RE = /^(\s*#{1,6}\s+)/
 const UL_PREFIX_RE = /^(\s*-\s+)/
 const OL_PREFIX_RE = /^(\s*(\d+)\.\s+)/
@@ -37,11 +47,11 @@ function serializeNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): string {
     // 绝不吞入嵌套子列表或尾部换行占位
     if (tag === 'UL' || tag === 'OL' || tag === 'BR') continue
 
-    // iconfont 图标保真：<i class="cv-ic iconfont icon-vuejs"><svg>...</svg></i> -> icon:vuejs
+    // 矢量图标保真：<i class="cv-ic iconfont icon-vuejs"><svg>...</svg></i> -> :vuejs:
     if ((tag === 'I' || tag === 'SPAN') && el.classList.contains('iconfont')) {
       const m = ICON_CLASS_RE.exec(el.className)
       if (m) {
-        out += `icon:${m[1]}`
+        out += `:${m[1]}:`
         const next = arr[i + 1]
         const nextStartsSpace =
           next?.nodeType === 3 && /^\s/.test((next.textContent || '').replace(/\u2060/g, ''))
@@ -76,9 +86,9 @@ function serializeNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): string {
         : ''
       const fgHex = !bgHex ? rgbToHex(el.style.color || '') : ''
       if (bgHex && inner) {
-        out += `!bg[${inner}](${bgHex})`
+        out += bgHex === '#fef08a' ? `==${inner}==` : `==${inner}==(${bgHex})`
       } else if (fgHex && inner) {
-        out += `!c[${inner}](${fgHex})`
+        out += `[${inner}]{${fgHex}}`
       } else {
         out += inner
       }
@@ -103,11 +113,25 @@ function replaceTableCell(line: string, colIdx: number, newVal: string): string 
   return parts.join('|')
 }
 
+function replaceSingleLineFlexCol(line: string, flexColIdx: number, newVal: string): string {
+  const parsed = parseSingleLineCols(line)
+  if (!parsed || flexColIdx < 0 || flexColIdx >= parsed.cols.length) return line
+  const nextCols = [...parsed.cols]
+  nextCols[flexColIdx] = newVal.replace(/\r?\n/g, ' ').replace(/(?<!\\)\|\|/g, '\\||').trim()
+  const joined = nextCols.join(' || ')
+  if (!parsed.hasExplicitSpecs) return joined
+  const specStr = formatCvmdSpecsHeader(
+    nextCols.map((_, idx) => ({ width: parsed.widths?.[idx], align: parsed.aligns?.[idx] })),
+  )
+  return specStr ? `{${specStr}} ${joined}` : joined
+}
+
 export function applyCanvasLineEdit(
   md: string,
   lineIdx: number,
   newInnerMd: string,
   colIdx?: number,
+  flexColIdx?: number,
 ): string {
   const lines = md.split('\n')
   if (lineIdx < 0 || lineIdx >= lines.length) return md
@@ -116,6 +140,11 @@ export function applyCanvasLineEdit(
 
   if (typeof colIdx === 'number' && orig.trim().startsWith('|')) {
     lines[lineIdx] = replaceTableCell(orig, colIdx, newInnerMd)
+    return lines.join('\n')
+  }
+
+  if (typeof flexColIdx === 'number' && parseSingleLineCols(orig)) {
+    lines[lineIdx] = replaceSingleLineFlexCol(orig, flexColIdx, newInnerMd)
     return lines.join('\n')
   }
 
@@ -178,12 +207,13 @@ export function insertCanvasLineAfter(
   return { md: lines.join('\n'), nextLineIdx }
 }
 
-/** 按光标真实位置拆分当前行（句中回车带走后半句；列表/引用行尾回车插入真正空项，按 Backspace 一键即删） */
+/** 按光标真实位置拆分当前行（句中回车带走后半句；单行 || 单元格内回车在多栏行下方插入新行，不撕裂 || 语法） */
 export function splitCanvasLineAtCaret(
   md: string,
   lineIdx: number,
   beforeMd: string,
   afterMd: string,
+  flexColIdx?: number,
 ): { md: string; nextLineIdx: number; selectAll: boolean } {
   const lines = md.split('\n')
   if (lineIdx < 0 || lineIdx >= lines.length) return { md, nextLineIdx: lineIdx, selectAll: false }
@@ -194,6 +224,12 @@ export function splitCanvasLineAtCaret(
 
   const before = beforeMd.replace(/\r?\n/g, ' ').replace(/\s+$/, '')
   const after = afterMd.replace(/\r?\n/g, ' ').replace(/^\s+/, '')
+
+  if (typeof flexColIdx === 'number' && parseSingleLineCols(orig)) {
+    lines[lineIdx] = replaceSingleLineFlexCol(orig, flexColIdx, before || ' ')
+    lines.splice(lineIdx + 1, 0, after || '新段落')
+    return { md: lines.join('\n'), nextLineIdx: lineIdx + 1, selectAll: !after }
+  }
 
   const heading = HEADING_PREFIX_RE.exec(orig)
   if (heading) {
@@ -287,6 +323,9 @@ function isEnvelopeBoundary(line: string): boolean {
   const t = line.trim()
   return (
     /^##\s+/.test(t) ||
+    isCvmdHeaderOpen(t) ||
+    isCvmdMainOpen(t) ||
+    isCvmdColSep(t) ||
     /^:::+\s*(?:headStart|headEnd|mainStart|mainEnd)\b/i.test(t)
   )
 }
@@ -315,7 +354,33 @@ function findUnitRangeAt(lines: string[], idx: number): { start: number; end: nu
   const fence = findCodeFenceRangeAt(lines, idx)
   if (fence) return fence
 
-  // Complete ::: start ... ::: end block
+  // Complete CVMD 1.0 ::: cols ... ::: block
+  if (isCvmdColsOpen(t)) {
+    let depth = 1
+    for (let j = idx + 1; j < lines.length; j++) {
+      const tj = lines[j].trim()
+      if (isAnyContainerOpen(tj)) depth++
+      else if (isCvmdClose(tj)) {
+        depth--
+        if (depth === 0) return { start: idx, end: j }
+      }
+    }
+    return null
+  }
+  if (isCvmdClose(t)) {
+    let depth = 1
+    for (let j = idx - 1; j >= 0; j--) {
+      const tj = lines[j].trim()
+      if (isCvmdClose(tj)) depth++
+      else if (isAnyContainerOpen(tj)) {
+        depth--
+        if (depth === 0) return isCvmdColsOpen(tj) ? { start: j, end: idx } : null
+      }
+    }
+    return null
+  }
+
+  // Complete legacy ::: start ... ::: end block
   if (/^:::+\s*start\b/i.test(t)) {
     let depth = 1
     for (let j = idx + 1; j < lines.length; j++) {
@@ -466,6 +531,7 @@ export function stripCanvasEditorAttrs(paperEl: HTMLElement): string {
   for (const el of Array.from(clone.querySelectorAll('*'))) {
     el.removeAttribute('data-md-line')
     el.removeAttribute('data-md-col')
+    el.removeAttribute('data-md-flex-col')
     el.removeAttribute('data-module-idx')
     el.removeAttribute('data-module-line')
     el.removeAttribute('data-module-title')

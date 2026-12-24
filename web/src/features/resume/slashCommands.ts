@@ -1,4 +1,4 @@
-// 标准 Markdown 模式 `/` 双语拼音与英文快捷斜杠命令库（对标现代文档体验，零记语法）
+// 标准 Markdown 模式 `/` 双语拼音与英文快捷斜杠命令库（CVMD 1.0，零记语法）
 
 export interface SlashCommandItem {
   id: string
@@ -19,7 +19,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     category: 'layout',
     keywords: ['sanlan', '3col', 'column', 'flex', '三栏', '多栏', '分栏', '经历行'],
     insertKind: 'block',
-    markdown: '::: start 46 left\n**公司 / 机构名称**\n::: 30 center\n职位 / 角色\n::: 24 right\n2024.06 - 至今\n::: end',
+    markdown: '{46L 30C 24R} **公司 / 机构名称** || 职位 / 角色 || 2024.06 - 至今',
   },
   {
     id: 'slash-2col',
@@ -28,7 +28,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     category: 'layout',
     keywords: ['lianglan', 'erlan', '2col', 'column', '两栏', '双栏', '多栏'],
     insertKind: 'block',
-    markdown: '::: start 68 left\n**组织 / 项目名称**\n::: 32 right\n2024.01 - 2024.09\n::: end',
+    markdown: '{68L 32R} **组织 / 项目名称** || 2024.01 - 2024.09',
   },
   {
     id: 'slash-h2',
@@ -47,7 +47,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     keywords: ['gongzuo', 'shixi', 'work', 'intern', 'experience', '工作', '实习', '经历'],
     insertKind: 'block',
     markdown:
-      '## 实习经历\n::: start 46 left\n**公司名称**\n::: 30 center\n职位名称\n::: 24 right\n2024.06 - 2024.09\n::: end\n- 负责核心模块研发与架构优化，关键性能指标提升 **35%**',
+      '## 实习经历\n{46L 30C 24R} **公司名称** || 职位名称 || 2024.06 - 2024.09\n- 负责核心模块研发与架构优化，关键性能指标提升 **35%**',
   },
   {
     id: 'slash-project',
@@ -57,7 +57,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     keywords: ['xiangmu', 'project', '项目'],
     insertKind: 'block',
     markdown:
-      '## 项目经历\n::: start 68 left\n**项目名称 · 核心角色**\n::: 32 right\n2024.03 - 2024.08\n::: end\n- 主导核心功能从 0 到 1 设计与落地，服务 **10W+** 用户',
+      '## 项目经历\n{68L 32R} **项目名称 · 核心角色** || 2024.03 - 2024.08\n- 主导核心功能从 0 到 1 设计与落地，服务 **10W+** 用户',
   },
   {
     id: 'slash-edu',
@@ -67,7 +67,7 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
     keywords: ['jiaoyu', 'xueli', 'xuexiao', 'education', 'school', '教育', '学历', '学校'],
     insertKind: 'block',
     markdown:
-      '## 教育背景\n::: start 46 left\n**某某大学** `985` `211`\n::: 30 center\n计算机科学与技术 · 本科\n::: 24 right\n2021.09 - 2025.06\n::: end',
+      '## 教育背景\n{46L 30C 24R} **某某大学** `985` `211` || 计算机科学与技术 · 本科 || 2021.09 - 2025.06',
   },
   {
     id: 'slash-skills',
@@ -107,30 +107,30 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
   },
   {
     id: 'slash-icon-phone',
-    label: '图标 · 电话 (icon:phone)',
-    desc: '在当前位置插入矢量电话图标标记',
+    label: '图标 · 电话 (:phone:)',
+    desc: '在当前位置插入矢量电话图标短码',
     category: 'inline',
     keywords: ['tubiao', 'dianhua', 'icon', 'phone', 'tel', '电话', '图标'],
     insertKind: 'inline',
-    markdown: 'icon:phone ',
+    markdown: ':phone: ',
   },
   {
     id: 'slash-icon-email',
-    label: '图标 · 邮箱 (icon:email)',
-    desc: '在当前位置插入矢量邮箱图标标记',
+    label: '图标 · 邮箱 (:email:)',
+    desc: '在当前位置插入矢量邮箱图标短码',
     category: 'inline',
     keywords: ['tubiao', 'youxiang', 'icon', 'email', 'mail', '邮箱', '图标'],
     insertKind: 'inline',
-    markdown: 'icon:email ',
+    markdown: ':email: ',
   },
   {
     id: 'slash-icon-github',
-    label: '图标 · GitHub (icon:github)',
-    desc: '在当前位置插入 GitHub 矢量图标标记',
+    label: '图标 · GitHub (:github:)',
+    desc: '在当前位置插入 GitHub 矢量图标短码',
     category: 'inline',
     keywords: ['tubiao', 'icon', 'github', 'git', '图标'],
     insertKind: 'inline',
-    markdown: 'icon:github ',
+    markdown: ':github: ',
   },
 ]
 

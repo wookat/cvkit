@@ -150,6 +150,21 @@ export function formatColumnDirective(
   return parts.join(' ')
 }
 
+export function formatCvmdSpecToken(spec: { width?: number; align?: ColumnAlign }): string {
+  const w =
+    typeof spec.width === 'number' && Number.isFinite(spec.width) && spec.width > 0
+      ? String(clampColumnWidth(spec.width))
+      : ''
+  const a = spec.align === 'left' ? 'L' : spec.align === 'center' ? 'C' : spec.align === 'right' ? 'R' : ''
+  return `${w}${a}`
+}
+
+export function formatCvmdSpecsHeader(specs: ReadonlyArray<{ width?: number; align?: ColumnAlign }>): string {
+  const hasAny = specs.some(s => s.width != null || s.align)
+  if (!hasAny) return ''
+  return specs.map(s => formatCvmdSpecToken(s) || '-').join(' ')
+}
+
 export function formatRatioSummary(widths: readonly number[]): string {
   return widths.map(w => `${Math.round(w)}`).join('/')
 }

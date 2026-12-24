@@ -182,10 +182,28 @@ describe('Multi-column flex & table canvas direct-editing operations', () => {
     // Original block lines 1..5 remain completely intact!
     expect(lines[1]).toBe('::: start')
     expect(lines[5]).toBe('::: end')
-    // Inserted block starts cleanly after line 5
-    expect(res.md).toContain('::: start 34 left')
+    // Inserted block starts cleanly after line 5 in CVMD 1.0 single-line || syntax
+    expect(res.md).toContain('{34L 33C 33R} **公司名称** || 岗位名称 || 2024.06 - 2024.09')
     expect(res.focusLineIdx).toBeGreaterThan(5)
     expect(lines[res.focusLineIdx]).not.toMatch(/^\s*:::/)
+
+    // Request insert while cursor sits inside ::: header ... ::: -> jumps safely AFTER :::
+    const cvmdHead = ['::: header', '# 林知远', ':::', '## 教育背景'].join('\n')
+    const afterCvmdHead = insertSnippetIntoMd(cvmdHead, internSnippet, 1)
+    expect(afterCvmdHead.md.split('\n').indexOf(':::')).toBeLessThan(afterCvmdHead.focusLineIdx)
+
+    // Single-line || flex context supports setFlexColumnStyle, addFlexColumnAfter, removeFlexColumn
+    const oneLine = '{68L 32R} **字节跳动** || 2023.06 - 2024.09'
+    const ctx1 = inspectFlexContext(oneLine, 0, 1)
+    expect(ctx1?.kind).toBe('single-line')
+    expect(ctx1?.columns).toHaveLength(2)
+    const added1 = addFlexColumnAfter(oneLine, 0, '前端实习生', 0)
+    expect(added1.md).toContain('|| 前端实习生 ||')
+    expect(added1.focusFlexColIdx).toBe(1)
+    const styled1 = setFlexColumnStyle(added1.md, 0, { align: 'right', width: 40 }, 1)
+    expect(inspectFlexContext(styled1, 0, 1)?.columns[1]).toMatchObject({ width: 40, align: 'right' })
+    const removed1 = removeFlexColumn(styled1, 0, 1)
+    expect(inspectFlexContext(removed1.md, 0, 0)?.columns).toHaveLength(2)
 
     // Request insert while cursor sits inside ::: headStart ... ::: headEnd -> jumps safely AFTER ::: headEnd
     const headMd = ['::: headStart', '# 林知远', '::: headEnd', '## 教育背景'].join('\n')

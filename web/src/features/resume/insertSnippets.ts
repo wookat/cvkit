@@ -1,4 +1,5 @@
-// 三态统一一键插入模块库：在原始源码 / 标准 MD / 完整画布任意位置安全插入规范简历经历、多栏对齐行、表格与分割线
+// 三态统一一键插入模块库（CVMD 1.0）：在原始源码 / 标准 MD / 完整画布任意位置安全插入规范简历经历、单行多栏对齐、表格与分割线
+import { isAnyContainerOpen, isCvmdClose, isCvmdHeaderOpen } from '../../../../shared/mth/utils/index'
 import { inspectFlexContext, inspectTableContext } from './canvasLayoutEdit'
 
 export type SnippetCategory = 'section' | 'layout'
@@ -8,7 +9,7 @@ export interface InsertSnippet {
   category: SnippetCategory
   label: string
   desc: string
-  /** 插入的规范 Markdown 片段 */
+  /** 插入的规范 CVMD 1.0 Markdown 片段 */
   markdown: string
   /** 片段内首个可编辑内容行的相对偏移（0-based） */
   firstEditableOffset: number
@@ -21,17 +22,11 @@ export const INSERT_SNIPPETS: ReadonlyArray<InsertSnippet> = [
     label: '实习 / 工作经历',
     desc: '公司（左）· 职位（中）· 时间（右）+ 成果要点',
     markdown: [
-      '::: start 34 left',
-      '**公司名称**',
-      '::: 33 center',
-      '岗位名称',
-      '::: 33 right',
-      '2024.06 - 2024.09',
-      '::: end',
+      '{34L 33C 33R} **公司名称** || 岗位名称 || 2024.06 - 2024.09',
       '- **核心职责**：负责核心业务模块的设计与研发，推动关键指标提升 XX%',
       '- **项目成果**：沉淀可复用工程方案，将接口响应耗时降低 XX%',
     ].join('\n'),
-    firstEditableOffset: 1,
+    firstEditableOffset: 0,
   },
   {
     id: 'project',
@@ -39,33 +34,19 @@ export const INSERT_SNIPPETS: ReadonlyArray<InsertSnippet> = [
     label: '项目经历',
     desc: '项目名（左）· 角色（中）· 时间（右）+ 技术栈',
     markdown: [
-      '::: start 34 left',
-      '**项目名称**',
-      '::: 33 center',
-      '核心开发者',
-      '::: 33 right',
-      '2024.03 - 至今',
-      '::: end',
+      '{34L 33C 33R} **项目名称** || 核心开发者 || 2024.03 - 至今',
       '- **技术栈**：`TypeScript` `React` `Node.js`',
       '- **项目亮点**：描述核心架构挑战、技术选型与量化收益',
     ].join('\n'),
-    firstEditableOffset: 1,
+    firstEditableOffset: 0,
   },
   {
     id: 'education',
     category: 'section',
     label: '教育背景',
     desc: '院校（左）· 专业学历（中）· 时间（右）',
-    markdown: [
-      '::: start 34 left',
-      '**院校名称** `985` `211`',
-      '::: 33 center',
-      '计算机科学与技术 · 本科',
-      '::: 33 right',
-      '2021.09 - 2025.06',
-      '::: end',
-    ].join('\n'),
-    firstEditableOffset: 1,
+    markdown: '{34L 33C 33R} **院校名称** `985` `211` || 计算机科学与技术 · 本科 || 2021.09 - 2025.06',
+    firstEditableOffset: 0,
   },
   {
     id: 'skills',
@@ -96,48 +77,24 @@ export const INSERT_SNIPPETS: ReadonlyArray<InsertSnippet> = [
     category: 'layout',
     label: '两栏对齐行（左 · 右）',
     desc: '左对齐主体 + 右对齐时间/地点',
-    markdown: [
-      '::: start 65 left',
-      '**左侧标题**',
-      '::: 35 right',
-      '2024.01 - 2024.12',
-      '::: end',
-    ].join('\n'),
-    firstEditableOffset: 1,
+    markdown: '{65L 35R} **左侧标题** || 2024.01 - 2024.12',
+    firstEditableOffset: 0,
   },
   {
     id: 'row-3col',
     category: 'layout',
     label: '三栏对齐行（左 · 中 · 右）',
     desc: '公司 · 职位 · 时间，多段垂直严格对齐',
-    markdown: [
-      '::: start 34 left',
-      '**公司 / 组织**',
-      '::: 33 center',
-      '职位 / 角色',
-      '::: 33 right',
-      '2024.01 - 2024.12',
-      '::: end',
-    ].join('\n'),
-    firstEditableOffset: 1,
+    markdown: '{34L 33C 33R} **公司 / 组织** || 职位 / 角色 || 2024.01 - 2024.12',
+    firstEditableOffset: 0,
   },
   {
     id: 'row-4col',
     category: 'layout',
     label: '四栏信息行（四等分）',
     desc: '适合个人信息、核心指标或四列信息对齐',
-    markdown: [
-      '::: start 25 left',
-      '条目一',
-      '::: 25 center',
-      '条目二',
-      '::: 25 center',
-      '条目三',
-      '::: 25 right',
-      '条目四',
-      '::: end',
-    ].join('\n'),
-    firstEditableOffset: 1,
+    markdown: '{25L 25C 25C 25R} 条目一 || 条目二 || 条目三 || 条目四',
+    firstEditableOffset: 0,
   },
   {
     id: 'table-3col',
@@ -164,7 +121,7 @@ export const INSERT_SNIPPETS: ReadonlyArray<InsertSnippet> = [
 
 /**
  * 在指定行之后安全插入模块：
- * - 若 afterLineIdx 位于 ::: start ... ::: end 或表格内部，自动跳转到块尾后插入，绝不破坏排版结构；
+ * - 若 afterLineIdx 位于页眉（::: header / ::: headStart）、多栏块或表格内部，自动跳转到块尾后插入；
  * - 若未指定 afterLineIdx，则追加到文末。
  */
 export function insertSnippetIntoMd(
@@ -178,14 +135,38 @@ export function insertSnippetIntoMd(
   let insertAfter = lines.length - 1
   if (typeof afterLineIdx === 'number' && afterLineIdx >= 0 && afterLineIdx < lines.length) {
     insertAfter = afterLineIdx
-    // 若目标行落在 ::: headStart ... ::: headEnd 页眉区域内，自动跳到页眉块尾之后，绝不破坏顶部名片布局
+    // 若目标行落在 ::: header ... ::: 或 ::: headStart ... ::: headEnd 页眉区域内，自动跳到页眉块尾之后
     let headStart = -1
+    let headKind: 'cvmd' | 'legacy' | null = null
+    let depth = 0
     for (let i = 0; i < lines.length; i++) {
       const t = lines[i].trim()
-      if (/^:::+\s*headStart$/i.test(t)) headStart = i
-      else if (/^:::+\s*headEnd$/i.test(t) && headStart !== -1) {
-        if (insertAfter >= headStart && insertAfter <= i) insertAfter = i
-        headStart = -1
+      if (headStart === -1) {
+        if (isCvmdHeaderOpen(t)) {
+          headStart = i
+          headKind = 'cvmd'
+          depth = 1
+        } else if (/^:::+\s*headStart$/i.test(t)) {
+          headStart = i
+          headKind = 'legacy'
+          depth = 1
+        }
+      } else if (headKind === 'cvmd') {
+        if (isAnyContainerOpen(t)) depth++
+        else if (isCvmdClose(t)) {
+          depth--
+          if (depth === 0) {
+            if (insertAfter >= headStart && insertAfter <= i) insertAfter = i
+            headStart = -1
+            headKind = null
+          }
+        }
+      } else if (headKind === 'legacy') {
+        if (/^:::+\s*headEnd$/i.test(t)) {
+          if (insertAfter >= headStart && insertAfter <= i) insertAfter = i
+          headStart = -1
+          headKind = null
+        }
       }
     }
     const flexCtx = inspectFlexContext(md, insertAfter)

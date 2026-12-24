@@ -1,4 +1,13 @@
 // 本地零消耗 ATS 纯文本提取器、合规检查引擎与中英双语 JD 关键词匹配雷达
+import { ICON_NAME_SET } from '../../../../shared/mth/icons'
+import {
+  isCvmdClose,
+  isCvmdColSep,
+  isCvmdColsOpen,
+  isCvmdHeaderOpen,
+  isCvmdMainOpen,
+  parseSingleLineCols,
+} from '../../../../shared/mth/utils/index'
 import type { PaperSize } from './renderContract'
 
 export type AtsCheckStatus = 'pass' | 'warn' | 'fail'
@@ -118,8 +127,14 @@ export function extractAtsPlainText(md: string): string {
     s
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
       .replace(/!(?:bg|c)\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/==((?:(?!==)[^\n])+?)==(?:\(#[0-9a-fA-F]{3,8}\))?/g, '$1')
+      .replace(/\[([^\[\]\n]+)\]\{#[0-9a-fA-F]{3,6}\}/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/\bicon:[a-z0-9_-]+\b/gi, '')
+      .replace(/(^|[^A-Za-z0-9_/:-]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_/:-])/g, (m, lead: string, name: string) =>
+        ICON_NAME_SET.has(name.toLowerCase()) ? lead : m,
+      )
+      .replace(/\\\|\|/g, '||')
       .replace(/<\/?(?:span|div|strong|em|b|i|a|br|p|h[1-6])(?:\s[^>]*)?\/?>/gi, ' ')
       .replace(/^\s*#{1,6}\s+/, '')
       .replace(/^\s*>\s?/, '')
@@ -130,22 +145,35 @@ export function extractAtsPlainText(md: string): string {
 
   for (const raw of lines) {
     const trimmed = raw.trim()
-    if (/^:::\s*start\b/i.test(trimmed)) {
+    if (/^:::\s*start\b/i.test(trimmed) || isCvmdColsOpen(trimmed)) {
       inCols = true
       colCells = []
       continue
     }
-    if (/^:::\s*end\b/i.test(trimmed)) {
+    if (/^:::\s*end\b/i.test(trimmed) || isCvmdClose(trimmed)) {
       if (colCells.length) out.push(colCells.join('   '))
       inCols = false
       colCells = []
       continue
     }
-    if (/^:::\s*(?:headStart|headEnd|mainStart|mainEnd|\d+|left|center|right|$)/i.test(trimmed)) {
+    if (
+      isCvmdHeaderOpen(trimmed) ||
+      isCvmdMainOpen(trimmed) ||
+      isCvmdColSep(trimmed) ||
+      /^:::\s*(?:headStart|headEnd|mainStart|mainEnd|\d+|left|center|right|$)/i.test(trimmed)
+    ) {
       continue
     }
     if (/^[-*_]{3,}$/.test(trimmed)) continue
     if (/^\|[\s:-]+(?:\|[\s:-]+)+\|?$/.test(trimmed)) continue
+
+    // CVMD 1.0 single-line || columns
+    const singleCols = parseSingleLineCols(trimmed)
+    if (singleCols) {
+      const cells = singleCols.cols.map(c => cleanInline(c)).filter(Boolean)
+      if (cells.length) out.push(cells.join('   '))
+      continue
+    }
 
     // GFM table row
     if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.includes('|')) {

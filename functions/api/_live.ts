@@ -1,4 +1,5 @@
 // Agent-Native 实时活动流、版本快照、稳定 24h 只读观摩令牌与轻量轮询状态（REST 与 MCP 单一事实源）
+import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import type { ResumeActivityItem, ResumeLivePayload } from '../../shared/types'
 import { sanitizePhotoDataUrl } from '../_paper'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
@@ -303,7 +304,7 @@ export async function getResumeLiveState(
         id: row.id,
         title: row.title ?? '',
         templateId: row.template_id,
-        contentMd: row.content_md ?? '',
+        contentMd: migrateLegacyCodeCvMd(row.content_md ?? ''),
         targetPages: row.target_pages ?? null,
         opts: extras.opts as Record<string, unknown>,
         photo: extras.photo,

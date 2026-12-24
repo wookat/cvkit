@@ -393,15 +393,15 @@ ${safeText}`,
             .reduce<{ flexDepth: number; lines: string[] }>(
               (acc, line) => {
                 const t = line.trim()
-                if (/^:::\s*start\b/i.test(t)) {
+                if (/^:::\s*(?:start|cols|header|main)\b/i.test(t)) {
                   acc.flexDepth += 1
                   return acc
                 }
-                if (/^:::\s*end\b/i.test(t)) {
+                if (/^:::\s*end\b/i.test(t) || /^:::+$/.test(t)) {
                   acc.flexDepth = Math.max(0, acc.flexDepth - 1)
                   return acc
                 }
-                if (acc.flexDepth > 0 || /^:::/.test(t) || /^#{1,6}\s+/.test(t)) return acc
+                if (acc.flexDepth > 0 || /^:::/.test(t) || /^\|\|\|(?:\s|$)/.test(t) || /^#{1,6}\s+/.test(t)) return acc
                 acc.lines.push(line)
                 return acc
               },

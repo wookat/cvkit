@@ -351,15 +351,15 @@ export function parsePolishBlockReply(raw: string): { bullets: string[]; summary
   for (const line of lines) {
     const t = line.trim()
     if (!t) continue
-    if (/^:::\s*start\b/i.test(t)) {
+    if (/^:::\s*(?:start|cols|header|main)\b/i.test(t)) {
       flexDepth += 1
       continue
     }
-    if (/^:::\s*end\b/i.test(t)) {
+    if (/^:::\s*end\b/i.test(t) || /^:::+$/.test(t)) {
       flexDepth = Math.max(0, flexDepth - 1)
       continue
     }
-    if (flexDepth > 0 || /^:::/.test(t) || /^#{1,6}\s+/.test(t)) continue
+    if (flexDepth > 0 || /^:::/.test(t) || /^\|\|\|(?:\s|$)/.test(t) || /^#{1,6}\s+/.test(t)) continue
 
     const bm = t.match(/^(?:[-*+•]|\d+[.)])\s+(.*)$/)
     if (bm && bm[1].trim()) {

@@ -1,20 +1,37 @@
-// 多栏排版（::: start ... ::: end）与 GFM 表格的结构化编辑引擎：支持列对齐、列宽比例、加减列与加减行
+// 多栏排版（CVMD 1.0 单行 || / 块级 ::: cols ... ||| ... ::: / 历史 ::: start ... ::: end）与 GFM 表格的结构化编辑引擎
 import {
   defaultColumnAligns,
   defaultColumnWidths,
   formatColumnDirective,
+  formatCvmdSpecsHeader,
   resolveColumnAligns,
   resolveColumnWidths,
   type ColumnAlign,
 } from '../../../../shared/columnRatios'
 import {
   columnSpec,
+  isAnyContainerOpen,
+  isCvmdClose,
+  isCvmdColSep,
+  isCvmdColsOpen,
+  isCvmdHeaderOpen,
+  isCvmdMainOpen,
+  isHeadLayoutEnd,
+  isHeadLayoutStart,
+  isMainLayoutEnd,
+  isMainLayoutStart,
   isMultColumn,
   isMultColumnEnd,
   isMultColumnStart,
+  parseCvmdColSepSpec,
+  parseCvmdColsSpecs,
+  parseSingleLineCols,
+  type ColumnSpec,
 } from '../../../../shared/mth/utils/index'
 
 export type { ColumnAlign } from '../../../../shared/columnRatios'
+
+export type FlexBlockKind = 'single-line' | 'cvmd-block' | 'legacy-block'
 
 export interface FlexColumn {
   colIdx: number
@@ -26,6 +43,7 @@ export interface FlexColumn {
 }
 
 export interface FlexColContext {
+  kind: FlexBlockKind
   blockStartLine: number
   blockEndLine: number
   activeColIdx: number
@@ -43,68 +61,187 @@ export interface TableContext {
   isHeader: boolean
 }
 
-function formatFlexDirective(
-  isFirst: boolean,
-  spec: { width?: number; align?: ColumnAlign },
+function escapeColCellDoublePipe(s: string): string {
+  return s.replace(/(?<!\\)\|\|/g, '\\||').trim()
+}
+
+function serializeSingleLineRow(
+  cols: string[],
+  specs?: Array<ColumnSpec | undefined>,
 ): string {
+  const safeCols = cols.map(c => escapeColCellDoublePipe(c.replace(/\r?\n/g, ' ')))
+  if (safeCols.length <= 1) return safeCols[0] ?? ''
+  const specStr = specs ? formatCvmdSpecsHeader(specs.map(s => s ?? {})) : ''
+  const joined = safeCols.join(' || ')
+  return specStr ? `{${specStr}} ${joined}` : joined
+}
+
+function formatFlexDirective(isFirst: boolean, spec: ColumnSpec): string {
   return formatColumnDirective(isFirst, spec)
 }
 
-export function inspectFlexContext(md: string, lineIdx: number): FlexColContext | null {
+/** 识别行所在的任意多栏上下文（优先 CVMD 1.0 单行 ||，其次统一栈匹配的最内层 ::: cols 或 ::: start 块） */
+export function inspectFlexContext(
+  md: string,
+  lineIdx: number,
+  flexColIdx?: number,
+): FlexColContext | null {
   const lines = md.split('\n')
   if (lineIdx < 0 || lineIdx >= lines.length) return null
 
-  // 找到包裹 lineIdx 的最内层 ::: start ... ::: end 块
-  const stack: number[] = []
-  let bestStart = -1
-  let bestEnd = -1
+  // 1. CVMD 1.0 单行多栏 A || B 或 {68L 32R} A || B
+  const single = parseSingleLineCols(lines[lineIdx])
+  if (single) {
+    const columns: FlexColumn[] = single.cols.map((_, idx) => ({
+      colIdx: idx,
+      headerLine: lineIdx,
+      startLine: lineIdx,
+      endLine: lineIdx,
+      width: single.widths?.[idx],
+      align: single.aligns?.[idx],
+    }))
+    const safeActive =
+      typeof flexColIdx === 'number'
+        ? Math.max(0, Math.min(columns.length - 1, flexColIdx))
+        : 0
+    return {
+      kind: 'single-line',
+      blockStartLine: lineIdx,
+      blockEndLine: lineIdx,
+      activeColIdx: safeActive,
+      columns,
+    }
+  }
+
+  // 2. 统一栈扫描最内层包裹 lineIdx 的 ::: cols ... ::: 或 ::: start ... ::: end 块
+  type Frame = { kind: 'cvmd-cols' | 'cvmd-other' | 'legacy-cols' | 'legacy-head' | 'legacy-main'; start: number }
+  const stack: Frame[] = []
+  let best: { kind: 'cvmd-block' | 'legacy-block'; start: number; end: number } | null = null
+  let inCode = false
 
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i].trim()
-    if (isMultColumnStart(t)) {
-      stack.push(i)
+    if (t.startsWith('```')) {
+      inCode = !inCode
+      continue
+    }
+    if (inCode) continue
+
+    if (isCvmdColsOpen(t)) {
+      stack.push({ kind: 'cvmd-cols', start: i })
+    } else if (isCvmdHeaderOpen(t) || isCvmdMainOpen(t)) {
+      stack.push({ kind: 'cvmd-other', start: i })
+    } else if (isMultColumnStart(t)) {
+      stack.push({ kind: 'legacy-cols', start: i })
+    } else if (isHeadLayoutStart(t)) {
+      stack.push({ kind: 'legacy-head', start: i })
+    } else if (isMainLayoutStart(t)) {
+      stack.push({ kind: 'legacy-main', start: i })
     } else if (isMultColumnEnd(t)) {
-      const start = stack.pop()
-      if (start !== undefined && start < lineIdx && i > lineIdx) {
-        if (bestStart === -1 || start > bestStart) {
-          bestStart = start
-          bestEnd = i
+      for (let k = stack.length - 1; k >= 0; k--) {
+        if (stack[k].kind === 'legacy-cols') {
+          const frame = stack.splice(k, 1)[0]
+          if (frame.start < lineIdx && i > lineIdx) {
+            if (!best || frame.start > best.start) {
+              best = { kind: 'legacy-block', start: frame.start, end: i }
+            }
+          }
+          break
+        }
+      }
+    } else if (isHeadLayoutEnd(t)) {
+      for (let k = stack.length - 1; k >= 0; k--) {
+        if (stack[k].kind === 'legacy-head') {
+          stack.splice(k, 1)
+          break
+        }
+      }
+    } else if (isMainLayoutEnd(t)) {
+      for (let k = stack.length - 1; k >= 0; k--) {
+        if (stack[k].kind === 'legacy-main') {
+          stack.splice(k, 1)
+          break
+        }
+      }
+    } else if (isCvmdClose(t)) {
+      const top = stack[stack.length - 1]
+      if (top && (top.kind === 'cvmd-cols' || top.kind === 'cvmd-other')) {
+        stack.pop()
+        if (top.kind === 'cvmd-cols' && top.start < lineIdx && i > lineIdx) {
+          if (!best || top.start > best.start) {
+            best = { kind: 'cvmd-block', start: top.start, end: i }
+          }
         }
       }
     }
   }
-  if (bestStart === -1 || bestEnd === -1) return null
 
-  // 按嵌套深度 0 拆分该块的全部列
+  if (!best) return null
+
+  // 3. 在最内层块内按深度 0 拆分所有列
   const columns: FlexColumn[] = []
   let depth = 0
-  let curHeader = bestStart
-  let curSpec = columnSpec(lines[bestStart])
+  let curHeader = best.start
+  const headerSpecs = best.kind === 'cvmd-block' ? parseCvmdColsSpecs(lines[best.start]) : []
+  let curSpec: ColumnSpec =
+    best.kind === 'cvmd-block' ? (headerSpecs[0] ?? {}) : columnSpec(lines[best.start])
+  let innerCode = false
 
-  for (let i = bestStart + 1; i < bestEnd; i++) {
+  for (let i = best.start + 1; i < best.end; i++) {
     const t = lines[i].trim()
-    if (isMultColumnStart(t)) {
+    if (t.startsWith('```')) {
+      innerCode = !innerCode
+      continue
+    }
+    if (innerCode) continue
+
+    if (isAnyContainerOpen(t)) {
       depth++
-    } else if (isMultColumnEnd(t)) {
+      continue
+    }
+    if (isMultColumnEnd(t) || isHeadLayoutEnd(t) || isMainLayoutEnd(t)) {
       depth = Math.max(0, depth - 1)
-    } else if (depth === 0 && isMultColumn(t)) {
-      columns.push({
-        colIdx: columns.length,
-        headerLine: curHeader,
-        startLine: curHeader + 1,
-        endLine: i - 1,
-        width: curSpec.width,
-        align: curSpec.align,
-      })
-      curHeader = i
-      curSpec = columnSpec(t)
+      continue
+    }
+    if (isCvmdClose(t)) {
+      if (depth > 0) {
+        depth--
+        continue
+      }
+    }
+
+    if (depth === 0) {
+      if (best.kind === 'cvmd-block' && isCvmdColSep(t)) {
+        columns.push({
+          colIdx: columns.length,
+          headerLine: curHeader,
+          startLine: curHeader + 1,
+          endLine: i - 1,
+          width: curSpec.width,
+          align: curSpec.align,
+        })
+        curHeader = i
+        curSpec = parseCvmdColSepSpec(t) ?? headerSpecs[columns.length] ?? {}
+      } else if (best.kind === 'legacy-block' && isMultColumn(t)) {
+        columns.push({
+          colIdx: columns.length,
+          headerLine: curHeader,
+          startLine: curHeader + 1,
+          endLine: i - 1,
+          width: curSpec.width,
+          align: curSpec.align,
+        })
+        curHeader = i
+        curSpec = columnSpec(t)
+      }
     }
   }
+
   columns.push({
     colIdx: columns.length,
     headerLine: curHeader,
     startLine: curHeader + 1,
-    endLine: bestEnd - 1,
+    endLine: best.end - 1,
     width: curSpec.width,
     align: curSpec.align,
   })
@@ -113,8 +250,9 @@ export function inspectFlexContext(md: string, lineIdx: number): FlexColContext 
   if (activeColIdx < 0) return null
 
   return {
-    blockStartLine: bestStart,
-    blockEndLine: bestEnd,
+    kind: best.kind,
+    blockStartLine: best.start,
+    blockEndLine: best.end,
     activeColIdx,
     columns,
   }
@@ -124,10 +262,43 @@ export function setFlexColumnStyle(
   md: string,
   lineIdx: number,
   patch: { align?: ColumnAlign; width?: number | 'auto' },
+  flexColIdx?: number,
 ): string {
-  const ctx = inspectFlexContext(md, lineIdx)
+  const ctx = inspectFlexContext(md, lineIdx, flexColIdx)
   if (!ctx) return md
   const lines = md.split('\n')
+
+  if (ctx.kind === 'single-line') {
+    const parsed = parseSingleLineCols(lines[lineIdx])
+    if (!parsed) return md
+    const nextSpecs: ColumnSpec[] = ctx.columns.map((c, idx) => {
+      if (idx !== ctx.activeColIdx) return { width: c.width, align: c.align }
+      return {
+        width: patch.width === 'auto' ? undefined : patch.width !== undefined ? patch.width : c.width,
+        align: patch.align !== undefined ? patch.align : c.align,
+      }
+    })
+    lines[lineIdx] = serializeSingleLineRow(parsed.cols, nextSpecs)
+    return lines.join('\n')
+  }
+
+  if (ctx.kind === 'cvmd-block') {
+    const nextSpecs: ColumnSpec[] = ctx.columns.map((c, idx) => {
+      if (idx !== ctx.activeColIdx) return { width: c.width, align: c.align }
+      return {
+        width: patch.width === 'auto' ? undefined : patch.width !== undefined ? patch.width : c.width,
+        align: patch.align !== undefined ? patch.align : c.align,
+      }
+    })
+    const specStr = formatCvmdSpecsHeader(nextSpecs)
+    lines[ctx.blockStartLine] = specStr ? `::: cols ${specStr}` : '::: cols'
+    // 清除列分隔行上可能残留的旧覆盖，避免与头部规格冲突
+    for (let i = 1; i < ctx.columns.length; i++) {
+      lines[ctx.columns[i].headerLine] = '|||'
+    }
+    return lines.join('\n')
+  }
+
   const col = ctx.columns[ctx.activeColIdx]
   const nextWidth = patch.width === 'auto' ? undefined : patch.width !== undefined ? patch.width : col.width
   const nextAlign = patch.align !== undefined ? patch.align : col.align
@@ -143,8 +314,9 @@ export function setFlexBlockDistribution(
   lineIdx: number,
   widths: readonly number[],
   aligns?: ReadonlyArray<ColumnAlign>,
+  flexColIdx?: number,
 ): string {
-  const ctx = inspectFlexContext(md, lineIdx)
+  const ctx = inspectFlexContext(md, lineIdx, flexColIdx)
   if (!ctx || ctx.columns.length < 2) return md
   const count = ctx.columns.length
   const resolvedW = resolveColumnWidths(widths, count)
@@ -152,6 +324,24 @@ export function setFlexBlockDistribution(
     ? resolveColumnAligns(aligns, count)
     : resolveColumnAligns(ctx.columns.map(c => c.align), count)
   const lines = md.split('\n')
+
+  if (ctx.kind === 'single-line') {
+    const parsed = parseSingleLineCols(lines[lineIdx])
+    if (!parsed) return md
+    const specs: ColumnSpec[] = resolvedW.map((width, idx) => ({ width, align: resolvedA[idx] }))
+    lines[lineIdx] = serializeSingleLineRow(parsed.cols, specs)
+    return lines.join('\n')
+  }
+
+  if (ctx.kind === 'cvmd-block') {
+    const specs: ColumnSpec[] = resolvedW.map((width, idx) => ({ width, align: resolvedA[idx] }))
+    lines[ctx.blockStartLine] = `::: cols ${formatCvmdSpecsHeader(specs)}`
+    for (let i = 1; i < count; i++) {
+      lines[ctx.columns[i].headerLine] = '|||'
+    }
+    return lines.join('\n')
+  }
+
   for (let i = 0; i < count; i++) {
     const col = ctx.columns[i]
     lines[col.headerLine] = formatFlexDirective(i === 0, {
@@ -166,15 +356,59 @@ export interface ParsedFlexColumnBlock {
   widths: number[]
   aligns: ColumnAlign[]
   contents: string[]
+  singleLine?: boolean
 }
 
-/** 解析单个顶层无嵌套 ::: start ... ::: end 多栏块（供标准 Markdown 可视化分栏卡片复用） */
+const BLOCK_PREFIX_RE = /^(?:#{1,6}\s|-\s|\d+\.\s|>|\||```|:::)/
+
+/** 解析单行 ||、CVMD 1.0 ::: cols ... ||| ... ::: 或历史 ::: start ... ::: end 多栏块（供标准 Markdown 可视化分栏卡片复用） */
 export function parseSimpleFlexBlock(rawBlock: string): ParsedFlexColumnBlock | null {
-  const lines = rawBlock.replace(/\r\n/g, '\n').trim().split('\n')
+  const normalized = rawBlock.replace(/\r\n/g, '\n').trim()
+  if (!normalized) return null
+
+  // 1. 单行 CVMD 1.0 ||
+  if (!normalized.includes('\n')) {
+    const single = parseSingleLineCols(normalized)
+    if (!single) return null
+    const count = single.cols.length
+    return {
+      widths: resolveColumnWidths(single.widths, count),
+      aligns: resolveColumnAligns(single.aligns, count),
+      contents: single.cols,
+      singleLine: true,
+    }
+  }
+
+  const lines = normalized.split('\n')
+  // 2. CVMD 1.0 ::: cols ... ||| ... :::
+  if (lines.length >= 2 && isCvmdColsOpen(lines[0]) && isCvmdClose(lines[lines.length - 1])) {
+    const headerSpecs = parseCvmdColsSpecs(lines[0])
+    const specs: ColumnSpec[] = [headerSpecs[0] ?? {}]
+    const cols: string[][] = [[]]
+    for (let i = 1; i < lines.length - 1; i++) {
+      const t = lines[i].trim()
+      if (isAnyContainerOpen(t) || isCvmdClose(t)) return null
+      if (isCvmdColSep(t)) {
+        specs.push(parseCvmdColSepSpec(t) ?? headerSpecs[cols.length] ?? {})
+        cols.push([])
+      } else {
+        cols[cols.length - 1].push(lines[i])
+      }
+    }
+    const count = cols.length
+    return {
+      widths: resolveColumnWidths(specs.map(s => s.width), count),
+      aligns: resolveColumnAligns(specs.map(s => s.align), count),
+      contents: cols.map(c => c.join('\n').trim()),
+      singleLine: false,
+    }
+  }
+
+  // 3. 历史 ::: start ... ::: end
   if (lines.length < 2 || !isMultColumnStart(lines[0]) || !isMultColumnEnd(lines[lines.length - 1])) {
     return null
   }
-  const specs: Array<{ width?: number; align?: ColumnAlign }> = [columnSpec(lines[0])]
+  const specs: ColumnSpec[] = [columnSpec(lines[0])]
   const cols: string[][] = [[]]
   for (let i = 1; i < lines.length - 1; i++) {
     const t = lines[i].trim()
@@ -191,6 +425,7 @@ export function parseSimpleFlexBlock(rawBlock: string): ParsedFlexColumnBlock | 
     widths: resolveColumnWidths(specs.map(s => s.width), count),
     aligns: resolveColumnAligns(specs.map(s => s.align), count),
     contents: cols.map(c => c.join('\n').trim()),
+    singleLine: false,
   }
 }
 
@@ -207,17 +442,38 @@ function sanitizeFlexCellText(raw: string): string {
     .trim()
 }
 
+function canSerializeAsSingleLine(contents: string[]): boolean {
+  if (contents.length < 2 || contents.length > 4) return false
+  return contents.every(c => {
+    const t = c.trim()
+    return (
+      t.length > 0 &&
+      !t.includes('\n') &&
+      !BLOCK_PREFIX_RE.test(t) &&
+      !t.includes('![')
+    )
+  })
+}
+
+/** 序列化可视化多栏卡片为 CVMD 1.0（单行纯文本优先输出 {68L 32R} A || B，多行/含列表或图片输出 ::: cols ... ||| ... :::） */
 export function serializeSimpleFlexBlock(block: ParsedFlexColumnBlock): string {
   const count = Math.max(1, block.contents.length)
   if (count === 1) return sanitizeFlexCellText(block.contents[0] ?? '')
   const widths = resolveColumnWidths(block.widths, count)
   const aligns = resolveColumnAligns(block.aligns, count)
-  const out: string[] = []
-  for (let i = 0; i < count; i++) {
-    out.push(formatFlexDirective(i === 0, { width: widths[i], align: aligns[i] }))
-    out.push(sanitizeFlexCellText(block.contents[i] ?? ''))
+  const cleanContents = block.contents.map(c => sanitizeFlexCellText(c ?? ''))
+  const specs: ColumnSpec[] = widths.map((width, idx) => ({ width, align: aligns[idx] }))
+
+  if (block.singleLine !== false && canSerializeAsSingleLine(cleanContents)) {
+    return serializeSingleLineRow(cleanContents, specs)
   }
-  out.push('::: end')
+
+  const out: string[] = [`::: cols ${formatCvmdSpecsHeader(specs)}`]
+  for (let i = 0; i < count; i++) {
+    if (i > 0) out.push('|||')
+    out.push(cleanContents[i])
+  }
+  out.push(':::')
   return out.join('\n')
 }
 
@@ -231,19 +487,46 @@ export function addFlexColumnAfter(
   md: string,
   lineIdx: number,
   placeholder = '新列内容',
-): { md: string; focusLineIdx: number } {
-  const ctx = inspectFlexContext(md, lineIdx)
+  flexColIdx?: number,
+): { md: string; focusLineIdx: number; focusFlexColIdx?: number } {
+  const ctx = inspectFlexContext(md, lineIdx, flexColIdx)
   if (!ctx) return { md, focusLineIdx: lineIdx }
   const lines = md.split('\n')
-  const curCol = ctx.columns[ctx.activeColIdx]
   const newCount = ctx.columns.length + 1
   const presets = defaultColumnPresets(newCount)
-
-  // 按新列数智能分配对齐与等宽比例（如 2 栏扩 3 栏自动呈现 左/中/右 对齐）
-  const insertAt = curCol.endLine + 1
   const newColIdx = ctx.activeColIdx + 1
 
-  // 先更新现有列头（保留用户已有自定义对齐，若无则使用推荐预设）
+  if (ctx.kind === 'single-line') {
+    if (ctx.columns.length >= 4) return { md, focusLineIdx: lineIdx, focusFlexColIdx: ctx.activeColIdx }
+    const parsed = parseSingleLineCols(lines[lineIdx])
+    if (!parsed) return { md, focusLineIdx: lineIdx }
+    const nextCols = [...parsed.cols]
+    nextCols.splice(newColIdx, 0, placeholder)
+    const nextSpecs: ColumnSpec[] = presets.map((preset, idx) => {
+      const oldCol = idx === newColIdx ? undefined : ctx.columns[idx > newColIdx ? idx - 1 : idx]
+      return { width: preset.width, align: oldCol?.align ?? preset.align }
+    })
+    lines[lineIdx] = serializeSingleLineRow(nextCols, nextSpecs)
+    return { md: lines.join('\n'), focusLineIdx: lineIdx, focusFlexColIdx: newColIdx }
+  }
+
+  if (ctx.kind === 'cvmd-block') {
+    const curCol = ctx.columns[ctx.activeColIdx]
+    const insertAt = curCol.endLine + 1
+    const nextSpecs: ColumnSpec[] = presets.map((preset, idx) => {
+      const oldCol = idx === newColIdx ? undefined : ctx.columns[idx > newColIdx ? idx - 1 : idx]
+      return { width: preset.width, align: oldCol?.align ?? preset.align }
+    })
+    lines[ctx.blockStartLine] = `::: cols ${formatCvmdSpecsHeader(nextSpecs)}`
+    for (let i = 1; i < ctx.columns.length; i++) {
+      lines[ctx.columns[i].headerLine] = '|||'
+    }
+    lines.splice(insertAt, 0, '|||', placeholder)
+    return { md: lines.join('\n'), focusLineIdx: insertAt + 1 }
+  }
+
+  const curCol = ctx.columns[ctx.activeColIdx]
+  const insertAt = curCol.endLine + 1
   for (let i = 0; i < ctx.columns.length; i++) {
     const col = ctx.columns[i]
     const targetIdx = i >= newColIdx ? i + 1 : i
@@ -253,32 +536,72 @@ export function addFlexColumnAfter(
       align: col.align ?? preset.align,
     })
   }
-
   const newPreset = presets[newColIdx]
-  const sepDirective = formatFlexDirective(false, newPreset)
-  lines.splice(insertAt, 0, sepDirective, placeholder)
+  lines.splice(insertAt, 0, formatFlexDirective(false, newPreset), placeholder)
   return { md: lines.join('\n'), focusLineIdx: insertAt + 1 }
 }
 
 export function removeFlexColumn(
   md: string,
   lineIdx: number,
-): { md: string; focusLineIdx: number | null } {
-  const ctx = inspectFlexContext(md, lineIdx)
+  flexColIdx?: number,
+): { md: string; focusLineIdx: number | null; focusFlexColIdx?: number } {
+  const ctx = inspectFlexContext(md, lineIdx, flexColIdx)
   if (!ctx) return { md, focusLineIdx: null }
   const lines = md.split('\n')
-  const col = ctx.columns[ctx.activeColIdx]
+
+  if (ctx.kind === 'single-line') {
+    const parsed = parseSingleLineCols(lines[lineIdx])
+    if (!parsed) return { md, focusLineIdx: null }
+    const nextCols = parsed.cols.filter((_, idx) => idx !== ctx.activeColIdx)
+    if (nextCols.length <= 1) {
+      lines[lineIdx] = nextCols[0] ?? ''
+      return { md: lines.join('\n'), focusLineIdx: lineIdx }
+    }
+    const remaining = ctx.columns.filter((_, idx) => idx !== ctx.activeColIdx)
+    const presets = defaultColumnPresets(remaining.length)
+    const nextSpecs: ColumnSpec[] = remaining.map((c, idx) => ({
+      width: c.width ? presets[idx].width : undefined,
+      align: c.align ?? (c.width ? presets[idx].align : undefined),
+    }))
+    lines[lineIdx] = serializeSingleLineRow(nextCols, nextSpecs)
+    return {
+      md: lines.join('\n'),
+      focusLineIdx: lineIdx,
+      focusFlexColIdx: Math.min(ctx.activeColIdx, nextCols.length - 1),
+    }
+  }
 
   if (ctx.columns.length <= 1) {
-    // 仅剩最后一列时直接移除整块
     lines.splice(ctx.blockStartLine, ctx.blockEndLine - ctx.blockStartLine + 1)
     return { md: lines.join('\n'), focusLineIdx: Math.max(0, ctx.blockStartLine - 1) }
   }
 
   const remaining = ctx.columns.filter((_, idx) => idx !== ctx.activeColIdx)
   const presets = defaultColumnPresets(remaining.length)
-
   const rebuilt: string[] = []
+
+  if (ctx.kind === 'cvmd-block') {
+    if (remaining.length === 1) {
+      rebuilt.push(...lines.slice(remaining[0].startLine, remaining[0].endLine + 1))
+    } else {
+      const nextSpecs: ColumnSpec[] = remaining.map((c, idx) => ({
+        width: c.width ? presets[idx].width : undefined,
+        align: c.align ?? (c.width ? presets[idx].align : undefined),
+      }))
+      const specStr = formatCvmdSpecsHeader(nextSpecs)
+      rebuilt.push(specStr ? `::: cols ${specStr}` : '::: cols')
+      remaining.forEach((c, idx) => {
+        if (idx > 0) rebuilt.push('|||')
+        rebuilt.push(...lines.slice(c.startLine, c.endLine + 1))
+      })
+      rebuilt.push(':::')
+    }
+    lines.splice(ctx.blockStartLine, ctx.blockEndLine - ctx.blockStartLine + 1, ...rebuilt)
+    const focusLineIdx = Math.min(ctx.blockStartLine + (remaining.length > 1 ? 1 : 0), lines.length - 1)
+    return { md: lines.join('\n'), focusLineIdx }
+  }
+
   for (let i = 0; i < remaining.length; i++) {
     const c = remaining[i]
     const body = lines.slice(c.startLine, c.endLine + 1)
@@ -299,28 +622,43 @@ export function removeFlexColumn(
 
   lines.splice(ctx.blockStartLine, ctx.blockEndLine - ctx.blockStartLine + 1, ...rebuilt)
   const focusLineIdx = Math.min(ctx.blockStartLine + (remaining.length > 1 ? 1 : 0), lines.length - 1)
-  void col
   return { md: lines.join('\n'), focusLineIdx }
 }
 
-/** 左右互换多栏中的两列（连同各自宽度与对齐一同交换），并返回新焦点行号 */
+/** 左右互换多栏中的两列（连同各自宽度与对齐一同交换），并返回新焦点位置 */
 export function swapFlexColumn(
   md: string,
   lineIdx: number,
   delta: -1 | 1,
-): { md: string; focusLineIdx: number } {
-  const ctx = inspectFlexContext(md, lineIdx)
+  flexColIdx?: number,
+): { md: string; focusLineIdx: number; focusFlexColIdx?: number } {
+  const ctx = inspectFlexContext(md, lineIdx, flexColIdx)
   if (!ctx || ctx.columns.length < 2) return { md, focusLineIdx: lineIdx }
   const targetIdx = ctx.activeColIdx + delta
   if (targetIdx < 0 || targetIdx >= ctx.columns.length) return { md, focusLineIdx: lineIdx }
 
   const lines = md.split('\n')
+
+  if (ctx.kind === 'single-line') {
+    const parsed = parseSingleLineCols(lines[lineIdx])
+    if (!parsed) return { md, focusLineIdx: lineIdx }
+    const nextCols = [...parsed.cols]
+    const nextSpecs: ColumnSpec[] = ctx.columns.map(c => ({ width: c.width, align: c.align }))
+    const tmpCol = nextCols[ctx.activeColIdx]
+    nextCols[ctx.activeColIdx] = nextCols[targetIdx]
+    nextCols[targetIdx] = tmpCol
+    const tmpSpec = nextSpecs[ctx.activeColIdx]
+    nextSpecs[ctx.activeColIdx] = nextSpecs[targetIdx]
+    nextSpecs[targetIdx] = tmpSpec
+    lines[lineIdx] = serializeSingleLineRow(nextCols, nextSpecs)
+    return { md: lines.join('\n'), focusLineIdx: lineIdx, focusFlexColIdx: targetIdx }
+  }
+
   const colItems = ctx.columns.map(c => ({
     width: c.width,
     align: c.align,
     body: lines.slice(c.startLine, c.endLine + 1),
   }))
-
   const tmp = colItems[ctx.activeColIdx]
   colItems[ctx.activeColIdx] = colItems[targetIdx]
   colItems[targetIdx] = tmp
@@ -328,36 +666,68 @@ export function swapFlexColumn(
   const activeOffset = Math.max(0, lineIdx - ctx.columns[ctx.activeColIdx].startLine)
   const rebuilt: string[] = []
   let focusLineIdx = ctx.blockStartLine + 1
-  for (let i = 0; i < colItems.length; i++) {
-    const item = colItems[i]
-    rebuilt.push(formatFlexDirective(i === 0, { width: item.width, align: item.align }))
-    const colStartInDoc = ctx.blockStartLine + rebuilt.length
-    if (i === targetIdx) {
-      const clampedOffset = Math.min(activeOffset, Math.max(0, item.body.length - 1))
-      focusLineIdx = colStartInDoc + clampedOffset
+
+  if (ctx.kind === 'cvmd-block') {
+    const specStr = formatCvmdSpecsHeader(colItems.map(c => ({ width: c.width, align: c.align })))
+    rebuilt.push(specStr ? `::: cols ${specStr}` : '::: cols')
+    for (let i = 0; i < colItems.length; i++) {
+      if (i > 0) rebuilt.push('|||')
+      const colStartInDoc = ctx.blockStartLine + rebuilt.length
+      if (i === targetIdx) {
+        const clampedOffset = Math.min(activeOffset, Math.max(0, colItems[i].body.length - 1))
+        focusLineIdx = colStartInDoc + clampedOffset
+      }
+      rebuilt.push(...colItems[i].body)
     }
-    rebuilt.push(...item.body)
+    rebuilt.push(':::')
+  } else {
+    for (let i = 0; i < colItems.length; i++) {
+      const item = colItems[i]
+      rebuilt.push(formatFlexDirective(i === 0, { width: item.width, align: item.align }))
+      const colStartInDoc = ctx.blockStartLine + rebuilt.length
+      if (i === targetIdx) {
+        const clampedOffset = Math.min(activeOffset, Math.max(0, item.body.length - 1))
+        focusLineIdx = colStartInDoc + clampedOffset
+      }
+      rebuilt.push(...item.body)
+    }
+    rebuilt.push('::: end')
   }
-  rebuilt.push('::: end')
 
   lines.splice(ctx.blockStartLine, ctx.blockEndLine - ctx.blockStartLine + 1, ...rebuilt)
   return { md: lines.join('\n'), focusLineIdx }
 }
 
-/** 获取多栏中相邻列的首行有效内容索引（供画布直改 Tab / Shift+Tab 丝滑切列，跳过空列与 ::: 指令） */
-export function getAdjacentFlexColLine(md: string, lineIdx: number, delta: -1 | 1): number | null {
-  const ctx = inspectFlexContext(md, lineIdx)
+/** 获取多栏中相邻列焦点目标（兼容单行 || 与块级 ::: cols / ::: start） */
+export function getAdjacentFlexColTarget(
+  md: string,
+  lineIdx: number,
+  delta: -1 | 1,
+  flexColIdx?: number,
+): { lineIdx: number; flexColIdx?: number } | null {
+  const ctx = inspectFlexContext(md, lineIdx, flexColIdx)
   if (!ctx || ctx.columns.length < 2) return null
+  if (ctx.kind === 'single-line') {
+    const nextCol = ctx.activeColIdx + delta
+    if (nextCol < 0 || nextCol >= ctx.columns.length) return null
+    return { lineIdx, flexColIdx: nextCol }
+  }
   const lines = md.split('\n')
   for (let idx = ctx.activeColIdx + delta; idx >= 0 && idx < ctx.columns.length; idx += delta) {
     const col = ctx.columns[idx]
     if (col.startLine > col.endLine) continue
     for (let i = col.startLine; i <= col.endLine; i++) {
       const t = lines[i]?.trim()
-      if (t && !/^:::/.test(t)) return i
+      if (t && !/^:::/.test(t) && !isCvmdColSep(t)) return { lineIdx: i }
     }
   }
   return null
+}
+
+/** 向后兼容包装器 */
+export function getAdjacentFlexColLine(md: string, lineIdx: number, delta: -1 | 1): number | null {
+  const target = getAdjacentFlexColTarget(md, lineIdx, delta)
+  return target ? target.lineIdx : null
 }
 
 // ---- GFM 表格结构化编辑 ----

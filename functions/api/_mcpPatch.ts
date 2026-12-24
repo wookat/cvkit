@@ -157,12 +157,12 @@ export function applyLayoutEdit(
   }
 
   if (params.action === 'set_col_style' || params.action === 'add_col' || params.action === 'remove_col') {
-    const ctx = inspectFlexContext(md, lineIdx)
+    const ctx = inspectFlexContext(md, lineIdx, params.col)
     if (!ctx) {
-      return { ok: false, error: `第 ${params.line} 行不在 ::: start ... ::: end 多栏块内` }
+      return { ok: false, error: `第 ${params.line} 行不在多栏行（A || B）或 ::: cols / ::: start 多栏块内` }
     }
     if (params.action === 'set_col_style') {
-      const nextMd = setFlexColumnStyle(md, lineIdx, { align: params.align, width: params.width })
+      const nextMd = setFlexColumnStyle(md, lineIdx, { align: params.align, width: params.width }, params.col)
       return {
         ok: true,
         md: nextMd,
@@ -171,20 +171,20 @@ export function applyLayoutEdit(
       }
     }
     if (params.action === 'add_col') {
-      const res = addFlexColumnAfter(md, lineIdx, params.placeholder || '新列内容')
+      const res = addFlexColumnAfter(md, lineIdx, params.placeholder || '新列内容', params.col)
       return {
         ok: true,
         md: res.md,
         changedLines: [res.focusLineIdx],
-        summary: '多栏块新增一列并重分配对齐比例',
+        summary: '多栏新增一列并重分配对齐比例',
       }
     }
-    const res = removeFlexColumn(md, lineIdx)
+    const res = removeFlexColumn(md, lineIdx, params.col)
     return {
       ok: true,
       md: res.md,
       changedLines: res.focusLineIdx !== null ? [res.focusLineIdx] : [],
-      summary: '移除多栏块当前列',
+      summary: '移除多栏当前列',
     }
   }
 

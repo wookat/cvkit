@@ -1,13 +1,34 @@
-// 双向无损「结构化简历区块 ⇄ 统一 Markdown」核心引擎（覆盖全部 160 套皮肤零降级、零语法暴露、局部脏标记保真）
+// 双向无损「结构化简历区块 ⇄ CVMD 1.0 Markdown」核心引擎（覆盖全部 160 套皮肤零降级、零语法暴露、正文图片全量保真、局部脏标记无损）
 import {
   defaultColumnAligns,
   defaultColumnWidths,
-  formatColumnDirective,
+  formatCvmdSpecsHeader,
   resolveColumnAligns,
   resolveColumnWidths,
   type ColumnAlign,
 } from './columnRatios'
-import { columnSpec } from './mth/utils/index'
+import { ICON_NAME_SET } from './mth/icons'
+import {
+  columnSpec,
+  isAnyContainerOpen,
+  isCvmdClose,
+  isCvmdColSep,
+  isCvmdColsOpen,
+  isCvmdHeaderOpen,
+  isCvmdMainOpen,
+  isHeadLayoutEnd,
+  isHeadLayoutStart,
+  isMainLayoutEnd,
+  isMainLayoutStart,
+  isMultColumn,
+  isMultColumnEnd,
+  isMultColumnStart,
+  isPreCode,
+  parseCvmdColSepSpec,
+  parseCvmdColsSpecs,
+  parseSingleLineCols,
+  type ColumnSpec,
+} from './mth/utils/index'
 
 export type { ColumnAlign } from './columnRatios'
 export type HeaderColLayout = '1col' | '2col' | '3col' | '4col'
@@ -36,6 +57,7 @@ export interface HeaderBlock {
   hasHeadWrapper: boolean
   nameHeadingLevel: 1 | 2 | 3
   structuralMeta?: HeaderStructuralMeta
+  preservedImages?: string[]
   name: string
   headline: string
   contacts: ContactItem[]
@@ -75,6 +97,7 @@ export interface ResumeSectionBlock {
   iconToken?: string
   startLine?: number
   kind: SectionKind
+  preservedImages?: string[]
   preambleMd?: string
   preambleItems?: KeyValueItem[]
   preambleFlex?: boolean
@@ -98,6 +121,8 @@ export interface ResumeDocumentModel {
   _structureDirty?: boolean
 }
 
+const STANDALONE_IMG_RE = /^!\[[^\]]*\]\([^)\n]+\)$/
+
 let idCounter = 0
 function nextId(prefix: string): string {
   idCounter += 1
@@ -113,9 +138,22 @@ function stripBoldMarkers(s: string): string {
 }
 
 function stripIconPrefix(s: string): { iconToken?: string; rest: string } {
-  const m = s.trim().match(/^icon:([a-zA-Z0-9_-]+)\s+(.*)$/)
-  if (m) return { iconToken: m[1], rest: m[2].trim() }
-  return { rest: s.trim() }
+  const t = s.trim()
+  const cvmd = /^:([a-zA-Z0-9_]+):\s+(.*)$/.exec(t)
+  if (cvmd && ICON_NAME_SET.has(cvmd[1].toLowerCase())) {
+    return { iconToken: cvmd[1].toLowerCase(), rest: cvmd[2].trim() }
+  }
+  const leg = /^icon:([a-zA-Z0-9_-]+)\s+(.*)$/.exec(t)
+  if (leg) return { iconToken: leg[1], rest: leg[2].trim() }
+  return { rest: t }
+}
+
+function stripInlineIcons(s: string): string {
+  return s
+    .replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')
+    .replace(/(^|[^A-Za-z0-9_/:-]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_/:-])\s*/g, (m, lead: string, name: string) =>
+      ICON_NAME_SET.has(name.toLowerCase()) ? `${lead} ` : m,
+    )
 }
 
 export function extractTitleBadgesAndIcon(rawCol: string): {
@@ -128,7 +166,6 @@ export function extractTitleBadgesAndIcon(rawCol: string): {
   const iconToken = iconRes.iconToken
   s = iconRes.rest
 
-  // Extract inline or trailing backtick pill badges anywhere in col[0] (e.g. `985` `211` `双一流`)
   const badges: string[] = []
   s = s.replace(/`([^`]{1,28})`/g, (_, inner: string) => {
     const t = inner.trim()
@@ -136,8 +173,7 @@ export function extractTitleBadgesAndIcon(rawCol: string): {
     return ' '
   })
 
-  // Strip any remaining inline icon: tokens & bold markers so form inputs stay 100% syntax-free
-  s = s.replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')
+  s = stripInlineIcons(s)
   s = stripBoldMarkers(s)
   return { ...(iconToken ? { iconToken } : {}), text: cleanSpaces(s), badges }
 }
@@ -145,7 +181,7 @@ export function extractTitleBadgesAndIcon(rawCol: string): {
 export function formatTitleCol(col: { iconToken?: string; text: string; badges: string[] }): string {
   const cleanText = cleanSpaces(stripBoldMarkers(col.text || ''))
   const parts: string[] = []
-  if (col.iconToken) parts.push(`icon:${col.iconToken}`)
+  if (col.iconToken) parts.push(`:${col.iconToken}:`)
   if (cleanText) parts.push(`**${cleanText}**`)
   for (const b of col.badges ?? []) {
     const t = b.trim().replace(/`/g, '')
@@ -158,7 +194,6 @@ export function splitContactItems(rawLine: string): ContactItem[] {
   const line = rawLine.replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').trim()
   if (!line) return []
 
-  // Split by ·, |, ｜, " / ", or whitespace before a new icon:* token while keeping URLs inside (...://...) intact
   const segments: string[] = []
   let buf = ''
   let parenDepth = 0
@@ -181,10 +216,15 @@ export function splitContactItems(rawLine: string): ContactItem[] {
         buf = ''
         continue
       }
-      if (/\s/.test(ch) && buf.trim().length > 0 && /^\s+icon:[a-zA-Z0-9_-]+\s+/.test(line.slice(i))) {
-        segments.push(buf.trim())
-        buf = ''
-        continue
+      if (/\s/.test(ch) && buf.trim().length > 0) {
+        const ahead = line.slice(i)
+        const nextCvmdIcon = /^\s+:([a-zA-Z0-9_]+):\s+/.exec(ahead)
+        const nextLegIcon = /^\s+icon:[a-zA-Z0-9_-]+\s+/.test(ahead)
+        if ((nextCvmdIcon && ICON_NAME_SET.has(nextCvmdIcon[1].toLowerCase())) || nextLegIcon) {
+          segments.push(buf.trim())
+          buf = ''
+          continue
+        }
       }
     }
     buf += ch
@@ -193,20 +233,15 @@ export function splitContactItems(rawLine: string): ContactItem[] {
 
   const items: ContactItem[] = []
   for (const seg of segments) {
-    let rest = seg.trim()
-    let icon: string | undefined
-    const im = rest.match(/^icon:([a-zA-Z0-9_-]+)\s+/)
-    if (im) {
-      icon = im[1]
-      rest = rest.slice(im[0].length).trim()
-    }
+    const iconRes = stripIconPrefix(seg)
+    let rest = iconRes.rest
+    const icon = iconRes.iconToken
     let href: string | undefined
     const linkMatch = rest.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
     if (linkMatch) {
       rest = linkMatch[1].trim()
       href = linkMatch[2].trim()
     } else {
-      // Inline link inside segment like "博客：[linzy.dev](https://...)"
       const inlineLink = rest.match(/^(.*?)\[([^\]]+)\]\(([^)]+)\)(.*)$/)
       if (inlineLink) {
         const prefix = inlineLink[1].trim()
@@ -216,7 +251,7 @@ export function splitContactItems(rawLine: string): ContactItem[] {
         href = inlineLink[3].trim()
       }
     }
-    rest = cleanSpaces(stripBoldMarkers(rest.replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')))
+    rest = cleanSpaces(stripBoldMarkers(stripInlineIcons(rest)))
     if (!rest && !href) continue
     items.push({
       id: nextId('ct'),
@@ -232,7 +267,7 @@ export function serializeContactItems(items: ContactItem[]): string {
   return items
     .filter(it => it.text.trim() || it.href?.trim())
     .map(it => {
-      const iconPart = it.icon ? `icon:${it.icon} ` : ''
+      const iconPart = it.icon ? `:${it.icon}: ` : ''
       const label = it.text.trim() || it.href?.trim() || ''
       const content = it.href?.trim() ? `[${label}](${it.href.trim()})` : label
       return `${iconPart}${content}`
@@ -240,37 +275,111 @@ export function serializeContactItems(items: ContactItem[]): string {
     .join(' · ')
 }
 
+/** 找到 CVMD 1.0 容器（::: header / ::: main / ::: cols）的栈匹配闭合行 ::: */
+function findMatchingCvmdClose(lines: string[], startIdx: number): number {
+  let depth = 1
+  let inCode = false
+  for (let i = startIdx + 1; i < lines.length; i++) {
+    const t = lines[i].trim()
+    if (isPreCode(t)) {
+      inCode = !inCode
+      continue
+    }
+    if (inCode) continue
+    if (isCvmdHeaderOpen(t) || isCvmdMainOpen(t) || isCvmdColsOpen(t)) {
+      depth++
+    } else if (isCvmdClose(t)) {
+      depth--
+      if (depth === 0) return i
+    }
+  }
+  return lines.length - 1
+}
+
 function parseTopLevelFlexBlock(
   lines: string[],
   startIdx: number,
-): { endIdx: number; colArgs: string[]; cols: string[][] } {
+): { endIdx: number; colSpecs: ColumnSpec[]; cols: string[][] } {
   const firstLine = lines[startIdx].trim()
-  const firstArgs = firstLine.replace(/^:::\s*start\b/i, '').trim()
-  const colArgs: string[] = [firstArgs]
+  const isCvmd = isCvmdColsOpen(firstLine)
+
+  if (isCvmd) {
+    const headerSpecs = parseCvmdColsSpecs(firstLine)
+    const colSpecs: ColumnSpec[] = [headerSpecs[0] ?? {}]
+    const cols: string[][] = [[]]
+    let depth = 1
+    let inCode = false
+    let i = startIdx + 1
+
+    while (i < lines.length && depth > 0) {
+      const t = lines[i].trim()
+      if (isPreCode(t)) {
+        inCode = !inCode
+        cols[cols.length - 1].push(lines[i])
+        i++
+        continue
+      }
+      if (inCode) {
+        cols[cols.length - 1].push(lines[i])
+        i++
+        continue
+      }
+      if (isCvmdHeaderOpen(t) || isCvmdMainOpen(t) || isCvmdColsOpen(t)) {
+        depth++
+        cols[cols.length - 1].push(lines[i])
+        i++
+        continue
+      }
+      if (isCvmdClose(t)) {
+        depth--
+        if (depth === 0) return { endIdx: i, colSpecs, cols }
+        cols[cols.length - 1].push(lines[i])
+        i++
+        continue
+      }
+      if (depth === 1 && isCvmdColSep(t)) {
+        const nextSpec = parseCvmdColSepSpec(t) ?? headerSpecs[cols.length] ?? {}
+        colSpecs.push(nextSpec)
+        cols.push([])
+        i++
+        continue
+      }
+      cols[cols.length - 1].push(lines[i])
+      i++
+    }
+    return { endIdx: lines.length - 1, colSpecs, cols }
+  }
+
+  // Legacy ::: start ... ::: ... ::: end
+  const colSpecs: ColumnSpec[] = [columnSpec(firstLine)]
   const cols: string[][] = [[]]
   let depth = 1
   let i = startIdx + 1
 
   while (i < lines.length && depth > 0) {
     const t = lines[i].trim()
-    if (/^:::\s*start\b/i.test(t)) {
+    if (isMultColumnStart(t)) {
       depth++
       cols[cols.length - 1].push(lines[i])
       i++
       continue
     }
-    if (/^:::\s*end\b/i.test(t)) {
+    if (isMultColumnEnd(t)) {
       depth--
-      if (depth === 0) {
-        return { endIdx: i, colArgs, cols }
-      }
+      if (depth === 0) return { endIdx: i, colSpecs, cols }
       cols[cols.length - 1].push(lines[i])
       i++
       continue
     }
-    if (depth === 1 && /^:::(?:\s+(.*))?$/.test(t) && !/^:::\s*(?:headStart|headEnd|mainStart|mainEnd)\b/i.test(t)) {
-      const arg = t.replace(/^:::/, '').trim()
-      colArgs.push(arg)
+    if (
+      depth === 1 &&
+      isMultColumn(t) &&
+      !isHeadLayoutStart(t) &&
+      !isHeadLayoutEnd(t) &&
+      !isMainLayoutStart(t) &&
+      !isMainLayoutEnd(t)
+    ) {
+      colSpecs.push(columnSpec(t))
       cols.push([])
       i++
       continue
@@ -278,7 +387,7 @@ function parseTopLevelFlexBlock(
     cols[cols.length - 1].push(lines[i])
     i++
   }
-  return { endIdx: lines.length - 1, colArgs, cols }
+  return { endIdx: lines.length - 1, colSpecs, cols }
 }
 
 function isGfmSeparator(line: string): boolean {
@@ -294,12 +403,10 @@ function parseGfmRow(line: string): string[] {
 
 function parseBulletItem(rawLine: string): KeyValueItem {
   const stripped = rawLine.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '').trim()
-  // Pattern: **Label：** text or **Label**: text
   const boldKv = stripped.match(/^\*\*([^*]{1,28}?)\*\*\s*[:：]\s*(.*)$/)
   if (boldKv) {
     return { id: nextId('kv'), label: boldKv[1].trim(), text: boldKv[2].trim() }
   }
-  // Pattern: **Label：**text (colon inside bold)
   const boldKvIn = stripped.match(/^\*\*([^*]{1,28}?)[:：]\*\*\s*(.*)$/)
   if (boldKvIn) {
     return { id: nextId('kv'), label: boldKvIn[1].trim(), text: boldKvIn[2].trim() }
@@ -314,6 +421,51 @@ function isBulletLine(line: string): boolean {
 function isPureBulletList(lines: string[]): boolean {
   const nonEmpty = lines.filter(l => l.trim().length > 0)
   return nonEmpty.length > 0 && nonEmpty.every(l => isBulletLine(l))
+}
+
+function buildEntryFromCols(
+  rawLines: string[],
+  flatCols: string[],
+  parsedSpecs: ColumnSpec[],
+  extraSubLines: string[],
+  extraBullets: string[],
+): ExperienceEntry {
+  const clampedCols =
+    flatCols.length <= 4
+      ? flatCols
+      : [flatCols[0], flatCols[1], flatCols.slice(2, -1).join(' · '), flatCols[flatCols.length - 1]]
+
+  const col0 = extractTitleBadgesAndIcon(clampedCols[0] || '')
+  const otherCols = clampedCols.slice(1).map(c => cleanSpaces(stripBoldMarkers(stripInlineIcons(c))))
+  const allCols = [col0.text, ...otherCols]
+  const layout: HeaderColLayout =
+    allCols.length >= 4 ? '4col' : allCols.length === 3 ? '3col' : allCols.length === 2 ? '2col' : '1col'
+
+  const specs = parsedSpecs.slice(0, allCols.length)
+  const hasCustomWidth = specs.some(s => s.width !== undefined)
+  const hasCustomAlign = specs.some(s => s.align !== undefined)
+  const colWidths =
+    allCols.length >= 2 && hasCustomWidth
+      ? resolveColumnWidths(specs.map(s => s.width), allCols.length)
+      : undefined
+  const colAligns =
+    allCols.length >= 2 && hasCustomAlign
+      ? resolveColumnAligns(specs.map(s => s.align), allCols.length)
+      : undefined
+
+  return {
+    id: nextId('ent'),
+    rawMd: rawLines.join('\n').trim(),
+    dirty: false,
+    layout,
+    cols: allCols,
+    ...(colWidths ? { colWidths } : {}),
+    ...(colAligns ? { colAligns } : {}),
+    ...(col0.iconToken ? { iconToken: col0.iconToken } : {}),
+    badges: col0.badges,
+    summary: extraSubLines.join('\n'),
+    bullets: extraBullets,
+  }
 }
 
 function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
@@ -334,10 +486,24 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
     const raw = bodyLines[i]
     const t = raw.trim()
 
-    // 1. Multi-column entry header (::: start ... ::: end)
-    if (/^:::\s*start\b/i.test(t)) {
+    // 1a. CVMD 1.0 single-line || entry header
+    const single = parseSingleLineCols(t)
+    if (single) {
       flush()
-      const { endIdx, colArgs, cols } = parseTopLevelFlexBlock(bodyLines, i)
+      const specs: ColumnSpec[] = single.cols.map((_, idx) => ({
+        ...(single.widths?.[idx] != null ? { width: single.widths[idx] } : {}),
+        ...(single.aligns?.[idx] ? { align: single.aligns[idx] } : {}),
+      }))
+      cur = buildEntryFromCols([raw], single.cols, specs, [], [])
+      curRawLines = [raw]
+      i++
+      continue
+    }
+
+    // 1b. Block multi-column entry header (::: cols ... ||| ... ::: or legacy ::: start ... ::: end)
+    if (isCvmdColsOpen(t) || isMultColumnStart(t)) {
+      flush()
+      const { endIdx, colSpecs, cols } = parseTopLevelFlexBlock(bodyLines, i)
       const blockLines = bodyLines.slice(i, endIdx + 1)
       const nonEmptyCols = cols.map(c => c.map(x => x.trim()).filter(Boolean))
       const extraSubLines: string[] = []
@@ -345,7 +511,6 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
 
       const flatCols = nonEmptyCols.map(cLines => {
         if (!cLines.length) return ''
-        // Preserve secondary line(s) in ANY column (e.g. major/role under col 0, tech stack or links in col 1+)
         for (let k = 1; k < cLines.length; k++) {
           const line = cLines[k]
           if (isBulletLine(line)) {
@@ -358,48 +523,7 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
         return cLines[0].replace(/^[-*+]\s+/, '').replace(/^#{1,4}\s+/, '').trim()
       })
 
-      // Collapse >4 columns safely into 4
-      const clampedCols =
-        flatCols.length <= 4
-          ? flatCols
-          : [flatCols[0], flatCols[1], flatCols.slice(2, -1).join(' · '), flatCols[flatCols.length - 1]]
-
-      const col0 = extractTitleBadgesAndIcon(clampedCols[0] || '')
-      const otherCols = clampedCols.slice(1).map(c => {
-        const cleaned = c.replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, ' ')
-        return cleanSpaces(stripBoldMarkers(cleaned))
-      })
-      const allCols = [col0.text, ...otherCols]
-      const layout: HeaderColLayout =
-        allCols.length >= 4 ? '4col' : allCols.length === 3 ? '3col' : allCols.length === 2 ? '2col' : '1col'
-
-      const parsedSpecs = colArgs.slice(0, allCols.length).map((arg, idx) =>
-        columnSpec(idx === 0 ? `::: start ${arg}`.trim() : `::: ${arg}`.trim()),
-      )
-      const hasCustomWidth = parsedSpecs.some(s => s.width !== undefined)
-      const hasCustomAlign = parsedSpecs.some(s => s.align !== undefined)
-      const colWidths =
-        allCols.length >= 2 && hasCustomWidth
-          ? resolveColumnWidths(parsedSpecs.map(s => s.width), allCols.length)
-          : undefined
-      const colAligns =
-        allCols.length >= 2 && hasCustomAlign
-          ? resolveColumnAligns(parsedSpecs.map(s => s.align), allCols.length)
-          : undefined
-
-      cur = {
-        id: nextId('ent'),
-        rawMd: '',
-        dirty: false,
-        layout,
-        cols: allCols,
-        ...(colWidths ? { colWidths } : {}),
-        ...(colAligns ? { colAligns } : {}),
-        ...(col0.iconToken ? { iconToken: col0.iconToken } : {}),
-        badges: col0.badges,
-        summary: extraSubLines.join('\n'),
-        bullets: extraBullets,
-      }
+      cur = buildEntryFromCols(blockLines, flatCols, colSpecs, extraSubLines, extraBullets)
       curRawLines = [...blockLines]
       i = endIdx + 1
       continue
@@ -425,7 +549,7 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
       continue
     }
 
-    // 3. Repeated "- **单位名称**：..." / "- **项目名称**：..." style entry starter (like template 35)
+    // 3. Repeated "- **单位名称**：..." / "- **项目名称**：..." style entry starter
     if (/^-\s+\*\*(?:单位名称|公司名称|项目名称|实习单位|学校名称|机构名称)\*\*\s*[:：]/.test(t)) {
       flush()
       const val = t.replace(/^-\s+\*\*[^*]+\*\*\s*[:：]\s*/, '').trim()
@@ -452,7 +576,6 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
       continue
     }
 
-    // Attach to current entry (or create an implicit entry if lines precede the first explicit header)
     if (!cur) {
       const headInfo = extractTitleBadgesAndIcon(t.replace(/^[-*+]\s+/, ''))
       cur = {
@@ -485,13 +608,40 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
   return entries
 }
 
+/** 剥离章节正文中独立的非头像图片行，确保所有 5 种 SectionKind 在填表编辑时绝不丢失或向文本框泄漏 ![...]() */
+function extractSectionPreservedImages(lines: string[]): {
+  cleanLines: string[]
+  preservedImages: string[]
+} {
+  const cleanLines: string[] = []
+  const preservedImages: string[] = []
+  let inCode = false
+  for (const raw of lines) {
+    const t = raw.trim()
+    if (isPreCode(t)) {
+      inCode = !inCode
+      cleanLines.push(raw)
+      continue
+    }
+    if (!inCode && STANDALONE_IMG_RE.test(t)) {
+      preservedImages.push(t)
+      continue
+    }
+    cleanLines.push(raw)
+  }
+  return { cleanLines, preservedImages }
+}
+
 function parseSectionBody(
   title: string,
   iconToken: string | undefined,
-  bodyLines: string[],
+  rawBodyLines: string[],
   rawSectionMd: string,
 ): ResumeSectionBlock {
-  // 1. Detect GFM table (with optional preamble above it, e.g. 5graduation_reexam / 37)
+  const { cleanLines: bodyLines, preservedImages } = extractSectionPreservedImages(rawBodyLines)
+  const imgProp = preservedImages.length ? { preservedImages } : {}
+
+  // 1. Detect GFM table (with optional preamble above it)
   let tableStart = -1
   for (let i = 0; i < bodyLines.length - 1; i++) {
     if (bodyLines[i].trim().includes('|') && isGfmSeparator(bodyLines[i + 1])) {
@@ -501,16 +651,22 @@ function parseSectionBody(
   }
   if (tableStart >= 0) {
     const preambleMd = bodyLines.slice(0, tableStart).join('\n').trim()
-    const preambleFlex = /^:::\s*start\b/im.test(preambleMd)
+    const preambleFlex =
+      /^:::\s*(?:start|cols)\b/im.test(preambleMd) ||
+      preambleMd.split('\n').some(l => Boolean(parseSingleLineCols(l)))
     const preambleItems: KeyValueItem[] = []
     if (preambleMd) {
       for (const rawLine of preambleMd.split('\n')) {
         const t = rawLine.trim()
-        if (!t || /^:::/.test(t)) continue
-        const item = parseBulletItem(t)
-        item.label = cleanSpaces(stripBoldMarkers(item.label))
-        item.text = cleanSpaces(stripBoldMarkers(item.text))
-        if (item.label || item.text) preambleItems.push(item)
+        if (!t || /^:::/.test(t) || isCvmdColSep(t)) continue
+        const single = parseSingleLineCols(t)
+        const parts = single ? single.cols : [t]
+        for (const p of parts) {
+          const item = parseBulletItem(p)
+          item.label = cleanSpaces(stripBoldMarkers(item.label))
+          item.text = cleanSpaces(stripBoldMarkers(item.text))
+          if (item.label || item.text) preambleItems.push(item)
+        }
       }
     }
     const headers = parseGfmRow(bodyLines[tableStart])
@@ -526,6 +682,7 @@ function parseSectionBody(
       dirty: false,
       title,
       ...(iconToken ? { iconToken } : {}),
+      ...imgProp,
       kind: 'table',
       ...(preambleMd ? { preambleMd } : {}),
       ...(preambleItems.length ? { preambleItems, preambleFlex } : {}),
@@ -533,7 +690,6 @@ function parseSectionBody(
     }
   }
 
-  // Trim blank lines around body
   const nonEmpty = bodyLines.filter(l => l.trim().length > 0)
   if (!nonEmpty.length) {
     return {
@@ -542,21 +698,21 @@ function parseSectionBody(
       dirty: false,
       title,
       ...(iconToken ? { iconToken } : {}),
+      ...imgProp,
       kind: 'text',
       paragraphs: [''],
     }
   }
 
-  // 2. Detect single multi-column pure bullet grid (2-col or 3-col, e.g. 23/25 Professional Skills)
+  // 2. Detect single multi-column pure bullet grid (2-col or 3-col)
   const firstNonEmptyIdx = bodyLines.findIndex(l => l.trim().length > 0)
-  if (firstNonEmptyIdx >= 0 && /^:::\s*start\b/i.test(bodyLines[firstNonEmptyIdx].trim())) {
+  if (
+    firstNonEmptyIdx >= 0 &&
+    (isCvmdColsOpen(bodyLines[firstNonEmptyIdx]) || isMultColumnStart(bodyLines[firstNonEmptyIdx]))
+  ) {
     const { endIdx, cols } = parseTopLevelFlexBlock(bodyLines, firstNonEmptyIdx)
     const restNonEmpty = bodyLines.slice(endIdx + 1).filter(l => l.trim().length > 0)
-    if (
-      restNonEmpty.length === 0 &&
-      cols.length >= 2 &&
-      cols.every(c => isPureBulletList(c))
-    ) {
+    if (restNonEmpty.length === 0 && cols.length >= 2 && cols.every(c => isPureBulletList(c))) {
       const items = cols
         .flat()
         .filter(l => isBulletLine(l))
@@ -567,6 +723,7 @@ function parseSectionBody(
         dirty: false,
         title,
         ...(iconToken ? { iconToken } : {}),
+        ...imgProp,
         kind: 'list',
         listLayout: '2col-grid',
         items,
@@ -574,13 +731,17 @@ function parseSectionBody(
     }
   }
 
-  // 3. Detect multi-entry section (contains ::: start, ### heading, or repeated entry headers)
-  const hasEntrySignal = bodyLines.some(
-    l =>
-      /^:::\s*start\b/i.test(l.trim()) ||
-      /^###\s+\S/.test(l.trim()) ||
-      /^-\s+\*\*(?:单位名称|公司名称|项目名称|实习单位|学校名称|机构名称)\*\*\s*[:：]/.test(l.trim()),
-  )
+  // 3. Detect multi-entry section (single-line ||, ::: cols, ::: start, ### heading, or repeated entry headers)
+  const hasEntrySignal = bodyLines.some(l => {
+    const t = l.trim()
+    return (
+      Boolean(parseSingleLineCols(t)) ||
+      isCvmdColsOpen(t) ||
+      isMultColumnStart(t) ||
+      /^###\s+\S/.test(t) ||
+      /^-\s+\*\*(?:单位名称|公司名称|项目名称|实习单位|学校名称|机构名称)\*\*\s*[:：]/.test(t)
+    )
+  })
   if (hasEntrySignal) {
     return {
       id: nextId('sec'),
@@ -588,6 +749,7 @@ function parseSectionBody(
       dirty: false,
       title,
       ...(iconToken ? { iconToken } : {}),
+      ...imgProp,
       kind: 'entries',
       entries: parseExperienceEntries(bodyLines),
     }
@@ -612,6 +774,7 @@ function parseSectionBody(
       dirty: false,
       title,
       ...(iconToken ? { iconToken } : {}),
+      ...imgProp,
       kind: 'list',
       listLayout: 'list',
       items,
@@ -630,6 +793,7 @@ function parseSectionBody(
     dirty: false,
     title,
     ...(iconToken ? { iconToken } : {}),
+    ...imgProp,
     kind: 'text',
     paragraphs: paragraphs.length ? paragraphs : [''],
   }
@@ -637,10 +801,8 @@ function parseSectionBody(
 
 function parseH2Heading(line: string): { title: string; iconToken?: string } {
   const rest = line.trim().replace(/^##\s+/, '').replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').trim()
-  const im = rest.match(/^icon:([a-zA-Z0-9_-]+)\s+/)
-  if (im) {
-    return { iconToken: im[1], title: rest.slice(im[0].length).trim() }
-  }
+  const iconRes = stripIconPrefix(rest)
+  if (iconRes.iconToken) return { iconToken: iconRes.iconToken, title: iconRes.rest }
   return { title: rest }
 }
 
@@ -653,17 +815,20 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
   let lastIdx = lines.length - 1
   while (lastIdx >= 0 && !lines[lastIdx].trim()) lastIdx--
 
-  if (
-    firstIdx >= 0 &&
-    lastIdx > firstIdx &&
-    /^:::\s*headStart\b/i.test(lines[firstIdx].trim()) &&
-    /^:::\s*headEnd\b/i.test(lines[lastIdx].trim())
-  ) {
-    hasHeadWrapper = true
-    innerLines = lines.slice(firstIdx + 1, lastIdx)
+  if (firstIdx >= 0 && lastIdx > firstIdx) {
+    const firstTrim = lines[firstIdx].trim()
+    const lastTrim = lines[lastIdx].trim()
+    if (
+      (isCvmdHeaderOpen(firstTrim) && isCvmdClose(lastTrim) && findMatchingCvmdClose(lines, firstIdx) === lastIdx) ||
+      (isHeadLayoutStart(firstTrim) && isHeadLayoutEnd(lastTrim))
+    ) {
+      hasHeadWrapper = true
+      innerLines = lines.slice(firstIdx + 1, lastIdx)
+    }
   }
 
   const structuralMeta: HeaderStructuralMeta = {}
+  const preservedImages: string[] = []
   let nameHeadingLevel: 1 | 2 | 3 = 1
   let name = ''
   let headline = ''
@@ -674,68 +839,85 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
   for (const raw of innerLines) {
     const t = raw.trim()
     if (!t) continue
-    if (/^:::\s*start\b/i.test(t)) {
+    if (isCvmdColsOpen(t) || isMultColumnStart(t)) {
       if (!structuralMeta.outerColArgs) {
-        structuralMeta.outerColArgs = [t.replace(/^:::\s*start\b/i, '').trim()]
+        const arg = isCvmdColsOpen(t)
+          ? t.replace(/^:::\s*cols\b/i, '').trim()
+          : t.replace(/^:::\s*start\b/i, '').trim()
+        structuralMeta.outerColArgs = [arg]
       } else {
         structuralMeta.nestedMetaCols = (structuralMeta.nestedMetaCols ?? 0) + 1
       }
       continue
     }
-    if (/^:::\s*end\b/i.test(t)) continue
-    if (/^:::(?:\s+(.*))?$/.test(t)) {
+    if (isMultColumnEnd(t) || isCvmdClose(t)) continue
+    if (isCvmdColSep(t) || isMultColumn(t)) {
       colIndex += 1
       if (structuralMeta.outerColArgs && !structuralMeta.nestedMetaCols) {
-        structuralMeta.outerColArgs.push(t.replace(/^:::/, '').trim())
+        structuralMeta.outerColArgs.push(t.replace(/^(?::::|\|\|\|)/, '').trim())
       }
       continue
     }
 
-    // Image lines (avatar or school badge)
-    if (/^!\[[^\]]*\]\([^)]+\)$/.test(t)) {
+    // Standalone image lines (avatar, school badge, or extra custom inline/watermark images preserved losslessly)
+    if (STANDALONE_IMG_RE.test(t)) {
       if (/学校|校徽|school|badge/i.test(t) && !structuralMeta.badgeMd) {
         structuralMeta.badgeMd = t
-      } else if (!structuralMeta.avatarMd) {
+      } else if (!structuralMeta.avatarMd && /头像|avatar|photo|portrait|证件照/i.test(t)) {
         structuralMeta.avatarMd = t
         structuralMeta.avatarSide = seenTextCol ? 'right' : colIndex === 0 ? 'left' : 'right'
-      }
-      continue
-    }
-
-    // Heading (#, ##, ###)
-    const hm = t.match(/^(#{1,3})\s+(.+)$/)
-    if (hm && !name) {
-      seenTextCol = true
-      nameHeadingLevel = hm[1].length as 1 | 2 | 3
-      const rawTitle = hm[2].replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').trim()
-      // Split inline "林知远   Web前端开发工程师" if separated by 2+ spaces
-      const split2 = rawTitle.match(/^(\S.{0,24}?)\s{2,}(.+)$/)
-      if (split2) {
-        name = cleanSpaces(stripBoldMarkers(split2[1].trim()))
-        if (!headline) headline = cleanSpaces(stripBoldMarkers(split2[2].trim()))
+      } else if (!structuralMeta.avatarMd && t.includes('/images/avatar-placeholder')) {
+        structuralMeta.avatarMd = t
+        structuralMeta.avatarSide = seenTextCol ? 'right' : colIndex === 0 ? 'left' : 'right'
       } else {
-        name = cleanSpaces(stripBoldMarkers(rawTitle))
+        preservedImages.push(t)
       }
       continue
     }
 
-    seenTextCol = true
-    // First non-contact bold/role line right after name -> headline
-    // Keep fully wrapped **Headline · Role** lines as headline when they contain no explicit contact tokens
-    const hasExplicitContact = /icon:|@|https?:\/\/|github\.com|linkedin\.com|\d{3,}[-.\s]?\d{3,}/.test(t)
-    const isWrappedBoldHeadline = /^\*\*[^*]+\*\*$/.test(t) && !hasExplicitContact
-    const looksContact = hasExplicitContact || (!isWrappedBoldHeadline && /[|｜·]/.test(t))
-    if (!headline && !looksContact && t.length <= 90) {
-      headline = cleanSpaces(stripBoldMarkers(t))
-      continue
-    }
+    // Single-line || inside header -> split cells into lines cleanly
+    const single = parseSingleLineCols(t)
+    const expanded = single ? single.cols : [t]
 
-    // Otherwise extract contact items
-    const parsedItems = splitContactItems(t)
-    contacts.push(...parsedItems)
+    for (const seg of expanded) {
+      const s = seg.trim()
+      if (!s) continue
+      if (STANDALONE_IMG_RE.test(s)) {
+        preservedImages.push(s)
+        continue
+      }
+      const hm = s.match(/^(#{1,3})\s+(.+)$/)
+      if (hm && !name) {
+        seenTextCol = true
+        nameHeadingLevel = hm[1].length as 1 | 2 | 3
+        const rawTitle = hm[2].replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ').trim()
+        const split2 = rawTitle.match(/^(\S.{0,24}?)\s{2,}(.+)$/)
+        if (split2) {
+          name = cleanSpaces(stripBoldMarkers(split2[1].trim()))
+          if (!headline) headline = cleanSpaces(stripBoldMarkers(split2[2].trim()))
+        } else {
+          name = cleanSpaces(stripBoldMarkers(rawTitle))
+        }
+        continue
+      }
+
+      seenTextCol = true
+      const hasExplicitContact =
+        /(?:^|[^A-Za-z0-9_/:-]):(?:email|mail|phone|mobile|github|linkedin|wechat|location|globe|web|blog|user|profile):|icon:|@|https?:\/\/|github\.com|linkedin\.com|\d{3,}[-.\s]?\d{3,}/i.test(
+          s,
+        )
+      const isWrappedBoldHeadline = /^\*\*[^*]+\*\*$/.test(s) && !hasExplicitContact
+      const looksContact = hasExplicitContact || (!isWrappedBoldHeadline && /[|｜·]/.test(s))
+      if (!headline && !looksContact && s.length <= 90) {
+        headline = cleanSpaces(stripBoldMarkers(s))
+        continue
+      }
+
+      const parsedItems = splitContactItems(s)
+      contacts.push(...parsedItems)
+    }
   }
 
-  // Fallback if header had no #/##/### heading
   if (!name) {
     if (headline) {
       name = headline
@@ -753,6 +935,7 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
     hasHeadWrapper,
     nameHeadingLevel,
     ...(Object.keys(structuralMeta).length ? { structuralMeta } : {}),
+    ...(preservedImages.length ? { preservedImages } : {}),
     name,
     headline,
     contacts,
@@ -760,19 +943,22 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
 }
 
 function parseSplitPageEnvelope(md: string, leadingWs: string, trailingWs: string, trimmed: string): ResumeDocumentModel {
-  // Pattern: ::: start \n ::: headStart ... ::: headEnd \n ::: \n ## sections... \n ::: end
   const lines = trimmed.split('\n')
-  const headStartIdx = lines.findIndex(l => /^:::\s*headStart\b/i.test(l.trim()))
-  const headEndIdx = lines.findIndex((l, idx) => idx > headStartIdx && /^:::\s*headEnd\b/i.test(l.trim()))
-  const sepIdx = lines.findIndex((l, idx) => idx > headEndIdx && /^:::\s*$/.test(l.trim()))
+  const isCvmd = isCvmdColsOpen(lines[0])
+  const headStartIdx = lines.findIndex(l => (isCvmd ? isCvmdHeaderOpen(l) : isHeadLayoutStart(l)))
+  const headEndIdx = isCvmd
+    ? findMatchingCvmdClose(lines, headStartIdx)
+    : lines.findIndex((l, idx) => idx > headStartIdx && isHeadLayoutEnd(l))
+  const sepIdx = lines.findIndex(
+    (l, idx) => idx > headEndIdx && (isCvmd ? isCvmdColSep(l) : /^:::\s*$/.test(l.trim())),
+  )
   const endIdx = lines.length - 1
 
   const headLines = lines.slice(headStartIdx, headEndIdx + 1)
-  // Parse left sidebar ### sub-sections cleanly
   const innerHead = headLines.slice(1, -1)
   const firstH3 = innerHead.findIndex(l => /^###\s+/.test(l.trim()))
   const topHeadLines = firstH3 >= 0 ? innerHead.slice(0, firstH3) : innerHead
-  const header = parseHeaderBlock(`::: headStart\n${topHeadLines.join('\n')}\n::: headEnd`)
+  const header = parseHeaderBlock(`::: header\n${topHeadLines.join('\n')}\n:::`)
   header.rawMd = headLines.join('\n')
 
   if (firstH3 >= 0) {
@@ -803,7 +989,6 @@ function parseSplitPageEnvelope(md: string, leadingWs: string, trailingWs: strin
     header.sidebarSections = sidebarSections
   }
 
-  // Right column standard ## sections
   const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
   const rightBody = lines.slice(sepIdx + 1, endIdx).join('\n')
   const { sections, sectionSeps } = splitStandardSections(rightBody, leadingLineOffset + sepIdx + 1)
@@ -827,21 +1012,38 @@ function findLastLineIndex(lines: string[], pred: (line: string) => boolean): nu
   return -1
 }
 
-function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: string, trimmed: string): ResumeDocumentModel {
-  // Pattern (18art): ::: headStart ... ::: headEnd \n ::: mainStart \n (::: start \n ## ... \n ::: ... \n ::: end)+ \n ::: mainEnd
+function parseSidebarRowsEnvelope(
+  md: string,
+  leadingWs: string,
+  trailingWs: string,
+  trimmed: string,
+  mainStartIdx: number,
+  mainEndIdx: number,
+): ResumeDocumentModel {
   const lines = trimmed.split('\n')
-  const mainStartIdx = lines.findIndex(l => /^:::\s*mainStart\b/i.test(l.trim()))
-  const mainEndIdx = findLastLineIndex(lines, l => /^:::\s*mainEnd\b/i.test(l.trim()))
   const headerRaw = lines.slice(0, mainStartIdx).join('\n').trimEnd()
   const header = parseHeaderBlock(headerRaw)
 
   const bodyLines = lines.slice(mainStartIdx + 1, mainEndIdx >= 0 ? mainEndIdx : lines.length)
   const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
-  // Group top-level ::: start ... ::: end rows into sections (new section whenever col0 starts with ## )
-  const rawSections: Array<{ title: string; iconToken?: string; startLine: number; contentLines: string[]; rawRows: string[] }> = []
+  const rawSections: Array<{
+    title: string
+    iconToken?: string
+    startLine: number
+    contentLines: string[]
+    rawRows: string[]
+  }> = []
+
   let i = 0
   while (i < bodyLines.length) {
-    if (!/^:::\s*start\b/i.test(bodyLines[i].trim())) {
+    const t = bodyLines[i].trim()
+    if (!isCvmdColsOpen(t) && !isMultColumnStart(t)) {
+      // 保真直接插入在 ::: main 下的独立图片行
+      if (STANDALONE_IMG_RE.test(t) && rawSections.length > 0) {
+        const target = rawSections[rawSections.length - 1]
+        target.contentLines.push(t)
+        target.rawRows.push(t)
+      }
       i++
       continue
     }
@@ -863,7 +1065,9 @@ function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: str
       const target = rawSections[rawSections.length - 1]
       target.rawRows.push(rowRaw)
       if (col0Text && col0Text !== '&nbsp;') {
-        target.contentLines.push(`- **${col0Text.replace(/^#+\s*/, '')}**：${col1Lines.map(x => x.trim()).filter(Boolean).join(' ')}`)
+        target.contentLines.push(
+          `- **${col0Text.replace(/^#+\s*/, '')}**：${col1Lines.map(x => x.trim()).filter(Boolean).join(' ')}`,
+        )
       } else {
         target.contentLines.push(...col1Lines)
       }
@@ -889,35 +1093,53 @@ function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: str
   }
 }
 
-function splitStandardSections(bodyText: string, lineOffset = 0): {
+function splitStandardSections(
+  bodyText: string,
+  lineOffset = 0,
+): {
   leadingText: string
   sections: ResumeSectionBlock[]
   sectionSeps: string[]
 } {
   const lines = bodyText.split('\n')
   const h2Indices: number[] = []
-  let flexDepth = 0
-  let inHead = false
+  let cvmdDepth = 0
+  let legacyFlexDepth = 0
+  let inLegacyHead = false
+  let inCode = false
 
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i].trim()
-    if (/^:::\s*headStart\b/i.test(t)) {
-      inHead = true
+    if (isPreCode(t)) {
+      inCode = !inCode
       continue
     }
-    if (/^:::\s*headEnd\b/i.test(t)) {
-      inHead = false
+    if (inCode) continue
+    if (isHeadLayoutStart(t)) {
+      inLegacyHead = true
       continue
     }
-    if (/^:::\s*start\b/i.test(t)) {
-      flexDepth++
+    if (isHeadLayoutEnd(t)) {
+      inLegacyHead = false
       continue
     }
-    if (/^:::\s*end\b/i.test(t)) {
-      flexDepth = Math.max(0, flexDepth - 1)
+    if (isMultColumnStart(t)) {
+      legacyFlexDepth++
       continue
     }
-    if (!inHead && flexDepth === 0 && /^##\s+\S/.test(t)) {
+    if (isMultColumnEnd(t)) {
+      legacyFlexDepth = Math.max(0, legacyFlexDepth - 1)
+      continue
+    }
+    if (isCvmdHeaderOpen(t) || isCvmdMainOpen(t) || isCvmdColsOpen(t)) {
+      cvmdDepth++
+      continue
+    }
+    if (isCvmdClose(t)) {
+      cvmdDepth = Math.max(0, cvmdDepth - 1)
+      continue
+    }
+    if (!inLegacyHead && legacyFlexDepth === 0 && cvmdDepth === 0 && /^##\s+\S/.test(t)) {
       h2Indices.push(i)
     }
   }
@@ -933,7 +1155,6 @@ function splitStandardSections(bodyText: string, lineOffset = 0): {
   for (let s = 0; s < h2Indices.length; s++) {
     const start = h2Indices[s]
     const nextStart = s + 1 < h2Indices.length ? h2Indices[s + 1] : lines.length
-    // Separate trailing blank lines between sections cleanly
     let end = nextStart
     while (end > start + 1 && lines[end - 1].trim() === '') end--
     const secLines = lines.slice(start, end)
@@ -980,26 +1201,34 @@ export function parseMarkdownToBlocks(md: string): ResumeDocumentModel {
     }
   }
 
-  // 1. Detect split-page envelope (9business)
-  if (/^:::\s*start\s*\n\s*:::\s*headStart\b/i.test(trimmed) && /:::\s*end\s*$/i.test(trimmed)) {
+  // 1. Detect split-page envelope (9business: ::: cols + ::: header ... ||| ... ::: OR legacy ::: start + ::: headStart)
+  if (
+    (/^:::\s*cols\b[^\n]*\n\s*:::\s*header\b/i.test(trimmed) && /:::\s*$/.test(trimmed)) ||
+    (/^:::\s*start\s*\n\s*:::\s*headStart\b/i.test(trimmed) && /:::\s*end\s*$/i.test(trimmed))
+  ) {
     return parseSplitPageEnvelope(source, leadingWs, trailingWs, trimmed)
   }
 
-  // 2. Detect mainStart envelope (either sidebar-rows like 18art or main-wrap like 16/17/3)
-  const mainStartRe = /^:::\s*mainStart\b/im
-  if (mainStartRe.test(trimmed)) {
-    const lines = trimmed.split('\n')
-    const msIdx = lines.findIndex(l => /^:::\s*mainStart\b/i.test(l.trim()))
-    const meIdx = findLastLineIndex(lines, l => /^:::\s*mainEnd\b/i.test(l.trim()))
-    const innerMain = lines.slice(msIdx + 1, meIdx >= 0 ? meIdx : lines.length).join('\n')
-    if (/^:::\s*start\b[^\n]*\n\s*##\s+/im.test(innerMain)) {
-      return parseSidebarRowsEnvelope(source, leadingWs, trailingWs, trimmed)
+  // 2. Detect ::: main or legacy ::: mainStart envelope
+  const lines = trimmed.split('\n')
+  const cvmdMainIdx = lines.findIndex(l => isCvmdMainOpen(l))
+  const legacyMainIdx = cvmdMainIdx >= 0 ? -1 : lines.findIndex(l => isMainLayoutStart(l))
+  const mainStartIdx = cvmdMainIdx >= 0 ? cvmdMainIdx : legacyMainIdx
+
+  if (mainStartIdx >= 0) {
+    const mainEndIdx =
+      cvmdMainIdx >= 0
+        ? findMatchingCvmdClose(lines, cvmdMainIdx)
+        : findLastLineIndex(lines, l => isMainLayoutEnd(l))
+    const innerMain = lines.slice(mainStartIdx + 1, mainEndIdx >= 0 ? mainEndIdx : lines.length).join('\n')
+    if (/^:::\s*(?:cols|start)\b[^\n]*\n\s*##\s+/im.test(innerMain)) {
+      return parseSidebarRowsEnvelope(source, leadingWs, trailingWs, trimmed, mainStartIdx, mainEndIdx)
     }
 
-    const headerRaw = lines.slice(0, msIdx).join('\n').trimEnd()
+    const headerRaw = lines.slice(0, mainStartIdx).join('\n').trimEnd()
     const header = parseHeaderBlock(headerRaw)
     const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
-    const { sections, sectionSeps } = splitStandardSections(innerMain, leadingLineOffset + msIdx + 1)
+    const { sections, sectionSeps } = splitStandardSections(innerMain, leadingLineOffset + mainStartIdx + 1)
     return {
       pageEnvelope: 'main-wrap',
       header,
@@ -1032,7 +1261,7 @@ export function parseMarkdownToBlocks(md: string): ResumeDocumentModel {
   }
 }
 
-// ---- Serializers ----
+// ---- CVMD 1.0 Serializers ----
 
 function serializeHeaderBlock(h: HeaderBlock): string {
   const anySidebarDirty = Boolean(h.sidebarSections?.some(s => s.dirty))
@@ -1048,14 +1277,13 @@ function serializeHeaderBlock(h: HeaderBlock): string {
   const meta = h.structuralMeta
   let body = ''
   if (meta?.badgeMd && meta?.avatarMd) {
-    body = ['::: start', meta.badgeMd, ':::', ...textLines, ':::', meta.avatarMd, '::: end'].join('\n')
+    body = ['::: cols', meta.badgeMd, '|||', ...textLines, '|||', meta.avatarMd, ':::'].join('\n')
   } else if (meta?.avatarMd) {
-    // Only wrap avatar in side-by-side ::: start 24/76 if the original header used outer flex columns
     if (meta.outerColArgs && meta.outerColArgs.length >= 2) {
       body =
         meta.avatarSide === 'left'
-          ? ['::: start 24 left', meta.avatarMd, '::: 76 left', ...textLines, '::: end'].join('\n')
-          : ['::: start 76 left', ...textLines, '::: 24 right', meta.avatarMd, '::: end'].join('\n')
+          ? ['::: cols 24L 76L', meta.avatarMd, '|||', ...textLines, ':::'].join('\n')
+          : ['::: cols 76L 24R', ...textLines, '|||', meta.avatarMd, ':::'].join('\n')
     } else {
       body =
         meta.avatarSide === 'right'
@@ -1066,14 +1294,16 @@ function serializeHeaderBlock(h: HeaderBlock): string {
     body = textLines.join('\n')
   }
 
+  if (h.preservedImages?.length) {
+    body = `${body}\n${h.preservedImages.join('\n')}`
+  }
+
   if (h.sidebarSections?.length) {
-    const sideStr = h.sidebarSections
-      .map(sec => serializeSectionBlock(sec, '###'))
-      .join('\n\n')
+    const sideStr = h.sidebarSections.map(sec => serializeSectionBlock(sec, '###')).join('\n\n')
     body = `${body}\n${sideStr}`
   }
 
-  return h.hasHeadWrapper ? `::: headStart\n${body}\n::: headEnd` : body
+  return h.hasHeadWrapper ? `::: header\n${body}\n:::` : body
 }
 
 function serializeExperienceEntry(e: ExperienceEntry): string {
@@ -1100,17 +1330,15 @@ function serializeExperienceEntry(e: ExperienceEntry): string {
       e.colAligns && e.colAligns.length === colCount
         ? resolveColumnAligns(e.colAligns, colCount)
         : defaultColumnAligns(colCount)
-    const vals =
+    const vals = (
       colCount === 2
         ? [c0 || '**标题**', c1 || c2 || '']
         : colCount === 3
           ? [c0 || '**名称**', c1 || '', c2 || '']
           : [c0 || '**名称**', c1 || '', c2 || '', c3 || '']
-    for (let idx = 0; idx < colCount; idx++) {
-      lines.push(formatColumnDirective(idx === 0, { width: widths[idx], align: aligns[idx] }))
-      lines.push(vals[idx])
-    }
-    lines.push('::: end')
+    ).map(v => v.replace(/\r?\n/g, ' ').replace(/(?<!\\)\|\|/g, '\\||').trim())
+    const specStr = formatCvmdSpecsHeader(widths.map((width, idx) => ({ width, align: aligns[idx] })))
+    lines.push(`{${specStr}} ${vals.join(' || ')}`)
   }
 
   if (e.summary.trim()) {
@@ -1132,21 +1360,22 @@ function serializeKeyValueItem(it: KeyValueItem): string {
 }
 
 function serializeSectionBody(sec: ResumeSectionBlock): string {
+  let body = ''
   if (sec.kind === 'entries') {
-    return (sec.entries ?? []).map(serializeExperienceEntry).filter(Boolean).join('\n\n')
-  }
-  if (sec.kind === 'list') {
+    body = (sec.entries ?? []).map(serializeExperienceEntry).filter(Boolean).join('\n\n')
+  } else if (sec.kind === 'list') {
     const items = (sec.items ?? []).filter(it => it.label.trim() || it.text.trim())
-    if (!items.length) return ''
-    if (sec.listLayout === '2col-grid' && items.length >= 2) {
-      const mid = Math.ceil(items.length / 2)
-      const left = items.slice(0, mid).map(serializeKeyValueItem).join('\n')
-      const right = items.slice(mid).map(serializeKeyValueItem).join('\n')
-      return `::: start 50 left\n${left}\n::: 50 left\n${right}\n::: end`
+    if (items.length) {
+      if (sec.listLayout === '2col-grid' && items.length >= 2) {
+        const mid = Math.ceil(items.length / 2)
+        const left = items.slice(0, mid).map(serializeKeyValueItem).join('\n')
+        const right = items.slice(mid).map(serializeKeyValueItem).join('\n')
+        body = `::: cols 50L 50L\n${left}\n|||\n${right}\n:::`
+      } else {
+        body = items.map(serializeKeyValueItem).join('\n')
+      }
     }
-    return items.map(serializeKeyValueItem).join('\n')
-  }
-  if (sec.kind === 'table' && sec.table) {
+  } else if (sec.kind === 'table' && sec.table) {
     const { headers, rows } = sec.table
     const colCount = Math.max(headers.length, ...rows.map(r => r.length), 1)
     const padRow = (r: string[]) =>
@@ -1167,25 +1396,31 @@ function serializeSectionBody(sec: ResumeSectionBlock): string {
         })
         .filter(Boolean)
       if (formatted.length > 0) {
-        preambleOut = sec.preambleFlex
-          ? `::: start\n${formatted.join('\n:::\n')}\n::: end`
+        preambleOut = sec.preambleFlex && formatted.length >= 2 && formatted.length <= 4
+          ? formatted.join(' || ')
           : formatted.join('\n')
       }
     } else if (sec.preambleMd?.trim()) {
       preambleOut = sec.preambleMd.trim()
     }
-    return preambleOut ? `${preambleOut}\n${tableMd}` : tableMd
+    body = preambleOut ? `${preambleOut}\n${tableMd}` : tableMd
+  } else if (sec.kind === 'text') {
+    body = (sec.paragraphs ?? []).map(p => p.trim()).filter(Boolean).join('\n\n')
+  } else {
+    body = sec.rawMd
   }
-  if (sec.kind === 'text') {
-    return (sec.paragraphs ?? []).map(p => p.trim()).filter(Boolean).join('\n\n')
+
+  if (sec.preservedImages?.length) {
+    const imgs = sec.preservedImages.join('\n')
+    body = body ? `${body}\n${imgs}` : imgs
   }
-  return sec.rawMd
+  return body
 }
 
 function serializeSectionBlock(sec: ResumeSectionBlock, headingPrefix: '##' | '###' = '##'): string {
   const anyEntryDirty = sec.kind === 'entries' && (sec.entries ?? []).some(e => e.dirty)
   if (!sec.dirty && !anyEntryDirty && sec.rawMd) return sec.rawMd
-  const iconPart = sec.iconToken ? `icon:${sec.iconToken} ` : ''
+  const iconPart = sec.iconToken ? `:${sec.iconToken}: ` : ''
   const heading = `${headingPrefix} ${iconPart}${sec.title.trim() || '新模块'}`
   const body = serializeSectionBody(sec)
   return body ? `${heading}\n${body}` : heading
@@ -1198,7 +1433,6 @@ export function serializeBlocksToMarkdown(doc: ResumeDocumentModel): string {
     s => s.dirty || (s.kind === 'entries' && Boolean(s.entries?.some(e => e.dirty))),
   )
 
-  // Fast-path byte-identical preservation when untouched
   if (!doc._structureDirty && !anyHeaderDirty && !anySectionDirty && doc._rawSource !== undefined) {
     return doc._rawSource
   }
@@ -1206,7 +1440,7 @@ export function serializeBlocksToMarkdown(doc: ResumeDocumentModel): string {
   if (doc.pageEnvelope === 'split-page') {
     const headStr = serializeHeaderBlock(doc.header)
     const secStr = doc.sections.map(s => serializeSectionBlock(s)).join('\n\n')
-    return `${doc._leadingWs}::: start\n${headStr}\n:::\n${secStr}\n::: end${doc._trailingWs}`
+    return `${doc._leadingWs}::: cols\n${headStr}\n|||\n${secStr}\n:::${doc._trailingWs}`
   }
 
   if (doc.pageEnvelope === 'sidebar-rows') {
@@ -1215,12 +1449,12 @@ export function serializeBlocksToMarkdown(doc: ResumeDocumentModel): string {
       .map(s => {
         const anyEntryDirty = s.kind === 'entries' && (s.entries ?? []).some(e => e.dirty)
         if (!s.dirty && !anyEntryDirty && s.rawMd) return s.rawMd
-        const iconPart = s.iconToken ? `icon:${s.iconToken} ` : ''
+        const iconPart = s.iconToken ? `:${s.iconToken}: ` : ''
         const body = serializeSectionBody(s)
-        return `::: start\n## ${iconPart}${s.title.trim() || '新模块'}\n:::\n${body}\n::: end`
+        return `::: cols\n## ${iconPart}${s.title.trim() || '新模块'}\n|||\n${body}\n:::`
       })
       .join('\n')
-    return `${doc._leadingWs}${headStr}\n::: mainStart\n${secStr}\n::: mainEnd${doc._trailingWs}`
+    return `${doc._leadingWs}${headStr}\n::: main\n${secStr}\n:::${doc._trailingWs}`
   }
 
   const headStr = serializeHeaderBlock(doc.header)
@@ -1232,7 +1466,7 @@ export function serializeBlocksToMarkdown(doc: ResumeDocumentModel): string {
   }
 
   if (doc.pageEnvelope === 'main-wrap') {
-    return `${doc._leadingWs}${headStr}\n::: mainStart\n${bodyJoined}\n::: mainEnd${doc._trailingWs}`
+    return `${doc._leadingWs}${headStr}\n::: main\n${bodyJoined}\n:::${doc._trailingWs}`
   }
 
   if (!headStr) return `${doc._leadingWs}${bodyJoined}${doc._trailingWs}`
