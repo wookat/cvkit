@@ -1,5 +1,5 @@
-// 编辑器选取拼装保护、安全回显与多步页数迭代逼近纯函数
-import type { SelectionRef, SelItem } from '../../../../shared/types'
+// 编辑器选取拼装保护、安全回显、配额本地降级与多步页数迭代逼近纯函数
+import type { ResumeSummary, SelectionRef, SelItem } from '../../../../shared/types'
 
 export const MIN_FONT_SIZE = 10.5
 export const MIN_LINE_HEIGHT = 1.2
@@ -58,4 +58,28 @@ export function computeNextFitStep(cur: {
   const nextLh = Math.max(MIN_LINE_HEIGHT, Math.round((cur.lineHeight - lhDelta) * 20) / 20)
   const exhausted = nextFont <= MIN_FONT_SIZE && nextLh <= MIN_LINE_HEIGHT
   return { fontSize: nextFont, lineHeight: nextLh, exhausted }
+}
+
+export function isCloudQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { code?: unknown; status?: unknown; message?: unknown }
+  if (e.code === 'quota_exceeded') return true
+  const msg = typeof e.message === 'string' ? e.message : ''
+  return (e.status === 403 || e.status === 400) && /已达上限|quota/i.test(msg)
+}
+
+/** 云端简历配额已满时自动无缝降级为本地草稿，避免红条报错阻断用户体验 */
+export async function createDraftWithQuotaFallback(params: {
+  createCloudOrPrimary: () => Promise<ResumeSummary>
+  createLocalFallback: () => ResumeSummary
+}): Promise<{ resume: ResumeSummary; fellBackToLocal: boolean }> {
+  try {
+    const resume = await params.createCloudOrPrimary()
+    return { resume, fellBackToLocal: false }
+  } catch (err: unknown) {
+    if (isCloudQuotaError(err)) {
+      return { resume: params.createLocalFallback(), fellBackToLocal: true }
+    }
+    throw err
+  }
 }

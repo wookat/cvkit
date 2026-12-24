@@ -1,11 +1,13 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
 import { useEffect, useRef, useState } from 'react'
+import { useFeedback } from '../../components/Feedback'
 import { useI18n } from '../../core/i18n'
 import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
 import AtsCheckPanel from './AtsCheckPanel'
-import { type AvatarMeasuredBox, type PageMetrics } from './PreviewPane'
+import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
 import {
   AVATAR_RADII,
+  CURATED_RESUME_FONTS,
   DEFAULT_FLOATING_AVATAR,
   normalizeAvatarShape,
   normalizeAvatarUrl,
@@ -13,10 +15,14 @@ import {
   resolvePaperSize,
   type AvatarConfig,
   type AvatarShape,
+  type ElementStyleKey,
+  type InspectedElementInfo,
   type PaperOptions,
   type PaperSize,
   type TemplateSeed,
 } from './renderContract'
+import CustomCssModal from './CustomCssModal'
+import ElementStyleMatrixModal from './ElementStyleMatrixModal'
 
 const LINE_HEIGHTS = [1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.7, 1.8, 2.0]
 
@@ -73,6 +79,7 @@ export interface InspectorPanelProps {
   onExportMd: () => void
   onExportPng: () => void
   onExportDocx?: () => void
+  onInspectElements?: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
   md?: string
   exporting: '' | 'pdf' | 'png'
   compact?: boolean
@@ -103,23 +110,37 @@ export default function InspectorPanel({
   onExportMd,
   onExportPng,
   onExportDocx,
+  onInspectElements,
   md = '',
   exporting,
   compact = false,
 }: InspectorPanelProps) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const { confirm } = useFeedback()
   const [panelTab, setPanelTab] = useState<'style' | 'ats'>('style')
+  const [matrixOpen, setMatrixOpen] = useState(false)
+  const [cssModalOpen, setCssModalOpen] = useState(false)
+  const [inspectedElements, setInspectedElements] = useState<Partial<Record<ElementStyleKey, InspectedElementInfo>>>({})
   const avatarFileRef = useRef<HTMLInputElement>(null)
   const inlineImgRef = useRef<HTMLInputElement>(null)
   const curFontSize = opts.fontSize ?? 14
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
+  const elemOverrideCount = Object.keys(opts.elementStyles ?? {}).length
+  const hasCustomCss = Boolean(opts.customCss?.trim())
+
+  const openElementMatrix = () => {
+    setInspectedElements(onInspectElements?.() ?? {})
+    setMatrixOpen(true)
+  }
 
   const curPaperSize = resolvePaperSize(opts, seed)
-  const [intlOpen, setIntlOpen] = useState(() => curPaperSize === 'letter' || Boolean(opts.atsBlind))
+  const [intlOpen, setIntlOpen] = useState(
+    () => curPaperSize === 'letter' || Boolean(opts.atsBlind) || Boolean(opts.customCss),
+  )
 
   useEffect(() => {
-    if (curPaperSize === 'letter' || opts.atsBlind) setIntlOpen(true)
-  }, [curPaperSize, opts.atsBlind])
+    if (curPaperSize === 'letter' || opts.atsBlind || opts.customCss) setIntlOpen(true)
+  }, [curPaperSize, opts.atsBlind, opts.customCss])
   const targetH = (targetPages ?? Math.max(1, pageMetrics?.pageCount ?? 1)) * PAPER_DIMENSIONS[curPaperSize].heightPx
   const fillPct = pageMetrics
     ? Math.min(130, Math.round((pageMetrics.contentHeightPx / targetH) * 100))
@@ -189,6 +210,13 @@ export default function InspectorPanel({
     onOptsChange({ ...opts, fontSize: next })
   }
 
+  const stepMargin = (axis: 'marginY' | 'marginX', delta: number) => {
+    const base = axis === 'marginY' ? (opts.marginY ?? 36) : (opts.marginX ?? 44)
+    const min = axis === 'marginY' ? 12 : 16
+    const next = clamp(Math.round(base + delta), min, 72)
+    onOptsChange({ ...opts, [axis]: next })
+  }
+
   return (
     <div className="h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] overflow-y-auto text-xs">
       <input
@@ -245,9 +273,26 @@ export default function InspectorPanel({
           <button
             type="button"
             onClick={() => {
-              onOptsChange({ zoom: opts.zoom, showPages: opts.showPages, color: '', avatar: undefined })
-              onTargetPagesChange(null)
-              onAutoFitZoomChange(true)
+              const doReset = () => {
+                onOptsChange({ zoom: opts.zoom, showPages: opts.showPages, color: '', avatar: undefined })
+                onTargetPagesChange(null)
+                onAutoFitZoomChange(true)
+              }
+              if (elemOverrideCount > 0 || hasCustomCss) {
+                void confirm(
+                  locale === 'en'
+                    ? 'This will clear your custom element spacing, font sizes, margins, and custom CSS.'
+                    : '将清空自定义页边距、逐元素间距/字号微调及自定义 CSS，恢复为模板默认样式。',
+                  {
+                    title: locale === 'en' ? 'Reset All Styling?' : '确定重置全部排版样式？',
+                    danger: true,
+                  },
+                ).then(ok => {
+                  if (ok) doReset()
+                })
+              } else {
+                doReset()
+              }
             }}
             className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
           >
@@ -346,12 +391,92 @@ export default function InspectorPanel({
           onChange={e => onOptsChange({ ...opts, fontFamily: e.target.value || undefined })}
         >
           <option value="">{t('inspector.defaultSkin')}</option>
-          <option value="'Noto Sans SC', sans-serif">思源黑体（现代无衬线）</option>
-          <option value="'Noto Serif SC', serif">思源宋体（人文衬线）</option>
-          <option value="'LXGW WenKai', 'Kaiti SC', serif">楷体（手写温润）</option>
-          <option value="Arial, 'Helvetica Neue', sans-serif">英文无衬线</option>
-          <option value="Georgia, 'Times New Roman', serif">英文衬线</option>
+          {CURATED_RESUME_FONTS.map(f => (
+            <option key={f.value} value={f.value}>
+              {locale === 'en' ? f.en : f.zh}
+            </option>
+          ))}
         </Select>
+
+        {/* 页边距步进（上下 / 左右）+ 正文两端对齐 */}
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
+          <div className="space-y-1">
+            <span className="text-[10.5px] text-[var(--ink-muted)]">
+              {locale === 'en' ? 'Top/Bottom Margin' : '上下页边距'}
+            </span>
+            <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
+              <button
+                type="button"
+                aria-label={locale === 'en' ? 'Decrease vertical page margin' : '减小上下页边距'}
+                onClick={() => stepMargin('marginY', -4)}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="minus" size={11.5} />
+              </button>
+              <span className="font-studio-mono text-[11px] font-medium">
+                {opts.marginY !== undefined ? `${opts.marginY}px` : locale === 'en' ? 'Auto' : '默认'}
+              </span>
+              <button
+                type="button"
+                aria-label={locale === 'en' ? 'Increase vertical page margin' : '增大上下页边距'}
+                onClick={() => stepMargin('marginY', 4)}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="plus" size={11.5} />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[10.5px] text-[var(--ink-muted)]">
+              {locale === 'en' ? 'Left/Right Margin' : '左右页边距'}
+            </span>
+            <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
+              <button
+                type="button"
+                aria-label={locale === 'en' ? 'Decrease horizontal page margin' : '减小左右页边距'}
+                onClick={() => stepMargin('marginX', -4)}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="minus" size={11.5} />
+              </button>
+              <span className="font-studio-mono text-[11px] font-medium">
+                {opts.marginX !== undefined ? `${opts.marginX}px` : locale === 'en' ? 'Auto' : '默认'}
+              </span>
+              <button
+                type="button"
+                aria-label={locale === 'en' ? 'Increase horizontal page margin' : '增大左右页边距'}
+                onClick={() => stepMargin('marginX', 4)}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="plus" size={11.5} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span className="text-[11px] text-[var(--ink-secondary)]">
+            {locale === 'en' ? 'Justify body text' : '正文段落两端对齐'}
+          </span>
+          <Switch
+            checked={Boolean(opts.justify)}
+            onCheckedChange={checked => onOptsChange({ ...opts, justify: checked || undefined })}
+            label={locale === 'en' ? 'Justify body text' : '正文段落两端对齐'}
+          />
+        </div>
+
+        <Button
+          variant={elemOverrideCount > 0 ? 'accent' : 'secondary'}
+          size="sm"
+          icon="sliders"
+          className="w-full"
+          onClick={openElementMatrix}
+        >
+          {locale === 'en'
+            ? `Element Spacing & Sizes${elemOverrideCount > 0 ? ` (${elemOverrideCount})` : ''}`
+            : `微调元素间距与字号${elemOverrideCount > 0 ? ` (${elemOverrideCount})` : ''}`}
+        </Button>
       </div>
 
       {/* 3. 简历点缀色（带深/浅双主题可见圈边） */}
@@ -657,6 +782,24 @@ export default function InspectorPanel({
                 label={t('inspector.atsBlindTitle')}
               />
             </div>
+
+            <div className="pt-1 border-t border-[var(--border-default)]">
+              <Button
+                variant={hasCustomCss ? 'accent' : 'secondary'}
+                size="sm"
+                icon="code"
+                className="w-full"
+                onClick={() => setCssModalOpen(true)}
+              >
+                {locale === 'en'
+                  ? hasCustomCss
+                    ? 'Custom CSS (Active)'
+                    : 'Custom Scoped CSS'
+                  : hasCustomCss
+                    ? '自定义样式 CSS（已生效）'
+                    : '自定义样式 CSS'}
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -730,6 +873,21 @@ export default function InspectorPanel({
       </div>
         </>
       )}
+
+      <ElementStyleMatrixModal
+        open={matrixOpen}
+        onClose={() => setMatrixOpen(false)}
+        value={opts.elementStyles}
+        inspected={inspectedElements}
+        onChange={nextStyles => onOptsChange({ ...opts, elementStyles: nextStyles })}
+      />
+
+      <CustomCssModal
+        open={cssModalOpen}
+        onClose={() => setCssModalOpen(false)}
+        value={opts.customCss}
+        onSave={nextCss => onOptsChange({ ...opts, customCss: nextCss })}
+      />
     </div>
   )
 }

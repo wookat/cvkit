@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { computeNextFitStep, hydrateSelections, shouldAutoCompose } from './editorSelection'
+import {
+  computeNextFitStep,
+  createDraftWithQuotaFallback,
+  hydrateSelections,
+  isCloudQuotaError,
+  shouldAutoCompose,
+} from './editorSelection'
 
 describe('editorSelection & iterative page fitting', () => {
   it('waits for variants before hydrating saved selections so contentMd is never wiped to empty', () => {
@@ -54,5 +60,40 @@ describe('editorSelection & iterative page fitting', () => {
     expect(step.fontSize).toBe(13.5)
     expect(step.lineHeight).toBe(1.45)
     expect(step.exhausted).toBe(false)
+  })
+
+  it('gracefully falls back to local draft when cloud quota is exceeded and rethrows unrelated errors', async () => {
+    expect(isCloudQuotaError({ code: 'quota_exceeded', status: 403, message: '云端简历份数已达上限（3）' })).toBe(true)
+    expect(isCloudQuotaError({ status: 500, message: 'Internal error' })).toBe(false)
+
+    const fakeLocal = {
+      id: 'local_r_fallback',
+      masterId: null,
+      templateId: 'fg_02_silicon_mono',
+      title: 'Silicon Mono',
+      targetPages: null,
+      updatedAt: 1,
+      storage: 'local' as const,
+    }
+    const res = await createDraftWithQuotaFallback({
+      createCloudOrPrimary: async () => {
+        throw Object.assign(new Error('云端简历份数已达上限（3），升级会员可建更多'), {
+          code: 'quota_exceeded',
+          status: 403,
+        })
+      },
+      createLocalFallback: () => fakeLocal,
+    })
+    expect(res.fellBackToLocal).toBe(true)
+    expect(res.resume.id).toBe('local_r_fallback')
+
+    await expect(
+      createDraftWithQuotaFallback({
+        createCloudOrPrimary: async () => {
+          throw Object.assign(new Error('Network offline'), { status: 503 })
+        },
+        createLocalFallback: () => fakeLocal,
+      }),
+    ).rejects.toThrow('Network offline')
   })
 })

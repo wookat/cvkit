@@ -4,12 +4,13 @@ import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import type { ResumeVersion } from '../../../../shared/types'
+import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
-import { dedupeResumeTitle, isLocalId } from '../../core/localStore'
+import { dedupeResumeTitle, isLocalId, localStore } from '../../core/localStore'
 import { buildRouteUrl } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
 import { useTheme } from '../../core/theme'
@@ -17,9 +18,9 @@ import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Drawer, DropdownMenu, Icon, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
-import { CATALOG_MAP, composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
+import { composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
-import { computeNextFitStep, shouldAutoCompose } from './editorSelection'
+import { computeNextFitStep, createDraftWithQuotaFallback, shouldAutoCompose } from './editorSelection'
 import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
 import {
   hasInlineAvatarMarkdown,
@@ -43,6 +44,7 @@ import { PAPER_DIMENSIONS, resolvePaperSize, type AvatarConfig, type PaperOption
 import StructuredFormEditor from './StructuredFormEditor'
 import { readSavedStudioMode, saveStudioMode } from './studioMode'
 import { compressAvatarFile, compressInlineImageFile, useResumeExport } from './useResumeExport'
+import type { ContentEditorHandle } from './ContentEditor'
 import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
 
@@ -92,7 +94,7 @@ export default function EditorPage({
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark } = useTheme()
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const isDesktop = useIsDesktop()
 
   const [tplId, setTplId] = useState(initTpl || '22')
@@ -135,6 +137,8 @@ export default function EditorPage({
   const { seed, error: seedError } = useTemplateSeed(tplId)
   const preview = useRef<PreviewHandle>(null)
   const cmRef = useRef<ReactCodeMirrorRef>(null)
+  const contentEditorRef = useRef<ContentEditorHandle>(null)
+  const [formFocusSection, setFormFocusSection] = useState<{ idx: number; title?: string; seq: number } | null>(null)
   const avatarPickerRef = useRef<HTMLInputElement>(null)
   const inlineReplacePickerRef = useRef<HTMLInputElement>(null)
   const pendingInlineReplaceRef = useRef<InlineImageRef | null>(null)
@@ -237,35 +241,61 @@ export default function EditorPage({
       }
     } else if (!createdRef.current) {
       createdRef.current = true
+      let cancelled = false
       const baseTitle = meta?.name ?? tplId
       setTitle(baseTitle)
       repo
         .resumes()
-        .catch(() => [] as Array<{ title: string }>)
+        .catch(() => localStore.resumes())
         .then(existing => {
           const initTitle = dedupeResumeTitle(
             baseTitle,
             existing.map(x => x.title),
           )
-          setTitle(initTitle)
-          return repo.createResume({
-            ...(initMasterId ? { masterId: initMasterId } : {}),
-            templateId: tplId,
-            title: initTitle,
+          if (!cancelled) setTitle(initTitle)
+          return createDraftWithQuotaFallback({
+            createCloudOrPrimary: () =>
+              repo.createResume({
+                ...(initMasterId ? { masterId: initMasterId } : {}),
+                templateId: tplId,
+                title: initTitle,
+                ...(mdLatestRef.current ? { contentMd: mdLatestRef.current } : {}),
+              }),
+            createLocalFallback: () =>
+              localStore.createResume({
+                ...(initMasterId ? { masterId: initMasterId } : {}),
+                templateId: tplId,
+                title: initTitle,
+                contentMd: mdLatestRef.current,
+              }),
           })
         })
-        .then(r => {
+        .then(({ resume: r, fellBackToLocal }) => {
+          if (cancelled) return
           setRid(r.id)
           hydratedIdRef.current = r.id
           hydratedRef.current = true
           onDraftCreated?.(r.id)
+          if (fellBackToLocal) {
+            toast(
+              locale === 'en'
+                ? 'Cloud quota reached — opened as a local draft so you can keep editing & exporting.'
+                : '云端简历已满上限，已自动以本地草稿打开（可正常编辑、预览与导出）',
+              'info',
+            )
+          }
           try {
             history.replaceState({}, '', buildRouteUrl({ page: 'editor', resumeId: r.id, exampleId }))
           } catch {
             // ignore
           }
         })
-        .catch((e: unknown) => setSaveErr(`创建草稿失败：${e instanceof Error ? e.message : String(e)}`))
+        .catch((e: unknown) => {
+          if (!cancelled) setSaveErr(`创建草稿失败：${e instanceof Error ? e.message : String(e)}`)
+        })
+      return () => {
+        cancelled = true
+      }
     }
   }, [initRid, status])
 
@@ -326,13 +356,13 @@ export default function EditorPage({
     return () => clearTimeout(saveTimer.current)
   }, [md, rid, repo])
 
-  const avatarOptsKey = JSON.stringify(opts.avatar ?? null)
+  const persistedOptsKey = useMemo(() => serializePaperOpts(opts), [opts])
 
   useEffect(() => {
     if (!rid || !hydratedRef.current || !optsDirtyRef.current) return
     clearTimeout(optsTimer.current)
     optsTimer.current = setTimeout(() => {
-      extrasRef.current.paper_opts = serializePaperOpts(opts)
+      extrasRef.current.paper_opts = persistedOptsKey
       repo
         .saveExtras(rid, extrasRef.current)
         .then(() => setSaveErr(''))
@@ -340,7 +370,7 @@ export default function EditorPage({
       optsDirtyRef.current = false
     }, 500)
     return () => clearTimeout(optsTimer.current)
-  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, opts.paperSize, opts.atsBlind, avatarOptsKey, rid, repo])
+  }, [persistedOptsKey, rid, repo])
 
   const flushSaveNow = useCallback(
     async (silent = false) => {
@@ -629,20 +659,64 @@ export default function EditorPage({
   }
 
   const handleOptsChange = (next: PaperOptions) => {
-    if (
-      hydratedRef.current &&
-      (next.color !== opts.color ||
-        next.fontSize !== opts.fontSize ||
-        next.lineHeight !== opts.lineHeight ||
-        next.fontFamily !== opts.fontFamily ||
-        next.paperSize !== opts.paperSize ||
-        next.atsBlind !== opts.atsBlind ||
-        JSON.stringify(next.avatar ?? null) !== JSON.stringify(opts.avatar ?? null))
-    ) {
+    if (hydratedRef.current && serializePaperOpts(next) !== serializePaperOpts(opts)) {
       optsDirtyRef.current = true
     }
     setOpts(next)
   }
+
+  const handleSelectCanvasModule = useCallback(
+    (info: { moduleIdx: number; mdLine: number | null; title: string }) => {
+      if (isDesktop) {
+        if (editMode === 'form') {
+          setFormFocusSection(prev => ({ idx: info.moduleIdx, title: info.title, seq: (prev?.seq ?? 0) + 1 }))
+        } else if (editMode === 'md') {
+          contentEditorRef.current?.scrollToHeading(info.moduleIdx, info.title)
+        } else if (editMode === 'canvas' && info.mdLine !== null) {
+          preview.current?.focusLine(info.mdLine)
+        } else if (editMode === 'source' && info.mdLine !== null) {
+          requestAnimationFrame(() => {
+            const view = cmRef.current?.view
+            if (!view) return
+            const clamped = Math.min(Math.max(1, info.mdLine! + 1), view.state.doc.lines)
+            const line = view.state.doc.line(clamped)
+            view.dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true })
+            view.focus()
+          })
+        }
+      } else {
+        setMobilePane('form')
+        setFormFocusSection(prev => ({ idx: info.moduleIdx, title: info.title, seq: (prev?.seq ?? 0) + 1 }))
+      }
+    },
+    [editMode, isDesktop],
+  )
+
+  const handleMoveCanvasModule = useCallback(
+    (moduleIdx: number, delta: -1 | 1) => {
+      const nextMd = moveSectionInMarkdown(mdLatestRef.current, moduleIdx, delta)
+      if (nextMd === mdLatestRef.current) return
+      handleCanvasMdChange(nextMd, true)
+      setFormExternalRev(v => v + 1)
+    },
+    [handleCanvasMdChange],
+  )
+
+  const handleDeleteCanvasModule = useCallback(
+    (moduleIdx: number, secTitle: string) => {
+      const nextMd = deleteSectionInMarkdown(mdLatestRef.current, moduleIdx)
+      if (nextMd === mdLatestRef.current) return
+      handleCanvasMdChange(nextMd, true)
+      setFormExternalRev(v => v + 1)
+      toast(
+        locale === 'en'
+          ? `Deleted "${secTitle}" (press Ctrl+Z to undo)`
+          : `已删除模块「${secTitle}」，可按 Ctrl+Z 撤销`,
+        'info',
+      )
+    },
+    [handleCanvasMdChange, locale, toast],
+  )
 
   const handleAvatarChange = (nextAvatar: AvatarConfig | undefined) => {
     handleOptsChange({ ...opts, avatar: nextAvatar })
@@ -965,6 +1039,7 @@ export default function EditorPage({
       }
     >
       <ContentEditor
+        ref={contentEditorRef}
         md={md}
         fullWidth={isDesktop ? !splitPreview : true}
         onInsertImage={f => void insertInlineImage(f)}
@@ -992,6 +1067,7 @@ export default function EditorPage({
         if (isDesktop) handleEditModeChange('canvas')
         else setMobilePane('canvas-edit')
       }}
+      focusSectionRequest={formFocusSection}
     />
   )
 
@@ -1115,6 +1191,9 @@ export default function EditorPage({
             inlineReplacePickerRef.current?.click()
           }}
           onRemoveInlineImage={removeInlineImage}
+          onSelectModule={handleSelectCanvasModule}
+          onMoveModule={handleMoveCanvasModule}
+          onDeleteModule={handleDeleteCanvasModule}
         />
       </div>
     </div>
@@ -1150,6 +1229,7 @@ export default function EditorPage({
       onExportMd={exportMarkdown}
       onExportPng={() => void exportCloud('png')}
       onExportDocx={exportDocx}
+      onInspectElements={() => preview.current?.inspectElements() ?? {}}
       md={md}
       exporting={exporting}
     />
@@ -1247,6 +1327,7 @@ export default function EditorPage({
         onExportCloud={kind => void exportCloud(kind)}
         onExportMd={exportMarkdown}
         onExportDocx={exportDocx}
+        onInspectElements={() => preview.current?.inspectElements() ?? {}}
         onBack={() => void handleBack()}
       />
 

@@ -4,8 +4,16 @@ import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { convertResumeDOM, fontMark } from '../../../../shared/mth/render'
 import { markdownToHTML } from '../../../../shared/mth'
-import { createResumePaper, paperStyle, type TemplateSeed } from './renderContract'
+import {
+  buildPaperExtraCss,
+  createResumePaper,
+  paperStyle,
+  sanitizeCustomCss,
+  scopeCustomCss,
+  type TemplateSeed,
+} from './renderContract'
 import { sanitizeClientPaperOpts } from './paperOpts'
+import { buildPrintHtml } from './useResumeExport'
 import { skinHref } from './composer'
 import catalog from '../templates/catalog.json'
 
@@ -188,5 +196,93 @@ describe('all 160 templates use the cvkit rendering contract', () => {
         expect(nums[1] ?? nums[0] ?? 0, `tight horizontal padding on ${id}`).toBeGreaterThanOrEqual(46)
       }
     }
+  })
+
+  it('supports 3-tier precision styling: margins, justify, elementStyles matrix, and security-scoped customCss across preview & print', () => {
+    const seed = readSeed('fg_02_silicon_mono')
+    const safe = sanitizeClientPaperOpts({
+      marginY: 28,
+      marginX: 36,
+      justify: true,
+      elementStyles: {
+        h2: { mt: 16, mb: 8, fs: 15.5 },
+        li: { mt: 4 },
+        evil: { mt: 99 },
+      },
+      customCss:
+        '/* bypass */ @import url("https://evil.example/x.css"); h2 { letter-spacing: 0.08em; background: u/**/rl(https://evil.example/p); } body { color: #111; } </style><script>alert(1)</script>',
+    })
+
+    expect(safe.marginY).toBe(28)
+    expect(safe.marginX).toBe(36)
+    expect(safe.justify).toBe(true)
+    expect(safe.elementStyles).toEqual({
+      h2: { mt: 16, mb: 8, fs: 15.5 },
+      li: { mt: 4 },
+    })
+    expect(safe.customCss).toBeTruthy()
+    expect(safe.customCss).not.toContain('@import')
+    expect(safe.customCss).not.toContain('</style')
+    expect(safe.customCss).not.toContain('<script')
+
+    const st = paperStyle(seed, safe)
+    expect(st['padding-top']).toBe('28px')
+    expect(st['padding-bottom']).toBe('28px')
+    expect(st['padding-left']).toBe('36px')
+    expect(st['padding-right']).toBe('36px')
+
+    const extraCss = buildPaperExtraCss(safe)
+    expect(extraCss).toContain('.markdown-transform-html.jufe p,.markdown-transform-html.jufe li{text-align:justify')
+    expect(extraCss).toContain('.markdown-transform-html.jufe h2{margin-top:16px;margin-bottom:8px;font-size:15.5px}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe li{margin-top:4px}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe h2{letter-spacing:0.08em}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe{color:#111}')
+    expect(extraCss).not.toContain('url(')
+    expect(extraCss).not.toContain('evil.example')
+    expect(extraCss).not.toContain('!important')
+
+    expect(sanitizeCustomCss('  /* comment only */  ')).toBeUndefined()
+    expect(scopeCustomCss('@media print { h2 { color: black; } }')).toContain(
+      '@media print{.markdown-transform-html.jufe h2{color:black}}',
+    )
+
+    // Adversarial CSS hardening: unicode escape, image-set/src, unclosed /*, nested comments, unclosed quote, position:fixed, selector prefix bug
+    const hostile = scopeCustomCss(`
+      h1 { position: fixed; inset: 0; background-image: \\75 rl(https://evil.example/a); }
+      h2 { background: image-set("https://evil.example/b" 1x); content: "unclosed; color: #111 /* }
+      .markdown-transform-html-custom { color: green; }
+      p { color: #222; }
+    `)
+    expect(hostile).not.toContain('fixed')
+    expect(hostile).not.toContain('evil.example')
+    expect(hostile).not.toContain('image-set')
+    expect(hostile).not.toContain('/*')
+    expect(hostile).not.toContain('*/')
+    expect(hostile).not.toContain('unclosed')
+    expect(hostile).toContain('.markdown-transform-html.jufe .markdown-transform-html-custom{color:green}')
+    expect(hostile).toContain('.markdown-transform-html.jufe p{color:#222}')
+
+    const printHtml = buildPrintHtml({
+      origin: 'https://codecv.zalize.com',
+      title: 'Test',
+      skinPath: '/css/style_fg_02_silicon_mono.css',
+      bodyHtml: '<div class="markdown-transform-html jufe"></div>',
+      showBrand: false,
+      extraCss,
+    })
+    expect(printHtml).toContain('.markdown-transform-html.jufe h2{margin-top:16px;margin-bottom:8px;font-size:15.5px}')
+  })
+
+  it('stamps data-module-idx, data-module-title, and data-module-line (never conflicting data-md-line) on .resume-module', () => {
+    const dom = convertResumeDOM('# Alex\n\n## Summary\nHello\n\n## Skills\n- TS', document, { sourceMap: true })
+    const mods = Array.from(dom.querySelectorAll('.resume-module'))
+    expect(mods).toHaveLength(2)
+    expect(mods[0].getAttribute('data-module-idx')).toBe('0')
+    expect(mods[0].getAttribute('data-module-title')).toBe('Summary')
+    expect(mods[0].getAttribute('data-module-line')).toBe('2')
+    expect(mods[0].getAttribute('data-md-line')).toBeNull()
+    expect(mods[1].getAttribute('data-module-idx')).toBe('1')
+    expect(mods[1].getAttribute('data-module-title')).toBe('Skills')
+    expect(mods[1].getAttribute('data-module-line')).toBe('5')
   })
 })

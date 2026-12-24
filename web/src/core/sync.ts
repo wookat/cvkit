@@ -234,9 +234,9 @@ export async function syncSingleResumeToCloud(
   for (const it of snap.items) if (it.syncedCloudId) idMap[it.id] = it.syncedCloudId
   for (const v of snap.variants) if (v.syncedCloudId) idMap[v.id] = v.syncedCloudId
 
-  let cloudMasterId: string | null = null
+  let cloudMasterId: string | null = r.masterId && !isLocalId(r.masterId) ? r.masterId : null
   const referencedItems = snap.items.filter(i => r.selections.some(s => s.itemId === i.id))
-  if (r.masterId && (referencedItems.length || snap.items.some(i => i.masterId === r.masterId))) {
+  if (r.masterId && isLocalId(r.masterId) && (referencedItems.length || snap.items.some(i => i.masterId === r.masterId))) {
     const m = snap.masters.find(x => x.id === r.masterId)
     if (m) {
       const res = await ensureMasterSynced(m, snap, cloudApi, store, idMap)
@@ -254,8 +254,8 @@ export async function syncSingleResumeToCloud(
   })
   const mappedSels = r.selections
     .map((s, idx) => ({
-      itemId: idMap[s.itemId],
-      variantId: s.variantId ? (idMap[s.variantId] ?? null) : null,
+      itemId: isLocalId(s.itemId) ? idMap[s.itemId] : s.itemId,
+      variantId: s.variantId ? (isLocalId(s.variantId) ? (idMap[s.variantId] ?? null) : s.variantId) : null,
       ord: s.ord ?? idx,
     }))
     .filter(s => Boolean(s.itemId))

@@ -6,7 +6,7 @@ import { Button, DropdownMenu, Icon, IconButton, Popover } from '../../design-sy
 import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
 import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
-import type { PaperOptions, TemplateSeed } from './renderContract'
+import type { ElementStyleKey, InspectedElementInfo, PaperOptions, TemplateSeed } from './renderContract'
 import { isProMode, type StudioEditMode } from './studioMode'
 
 export type { StudioEditMode }
@@ -65,6 +65,7 @@ export default function EditorToolbar({
   onExportCloud,
   onExportMd,
   onExportDocx,
+  onInspectElements,
   onBack,
 }: {
   title: string
@@ -120,6 +121,7 @@ export default function EditorToolbar({
   onExportCloud: (kind: 'pdf' | 'png') => void
   onExportMd: () => void
   onExportDocx?: () => void
+  onInspectElements?: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
   onBack: () => void
 }) {
   const { dark, toggleDark } = useTheme()
@@ -402,6 +404,7 @@ export default function EditorToolbar({
                       }
                     : undefined
                 }
+                onInspectElements={onInspectElements}
                 md={md}
                 exporting={exporting}
               />

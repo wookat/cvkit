@@ -1,5 +1,15 @@
 // 双向无损「结构化简历区块 ⇄ 统一 Markdown」核心引擎（覆盖全部 160 套皮肤零降级、零语法暴露、局部脏标记保真）
+import {
+  defaultColumnAligns,
+  defaultColumnWidths,
+  formatColumnDirective,
+  resolveColumnAligns,
+  resolveColumnWidths,
+  type ColumnAlign,
+} from './columnRatios'
+import { columnSpec } from './mth/utils/index'
 
+export type { ColumnAlign } from './columnRatios'
 export type HeaderColLayout = '1col' | '2col' | '3col' | '4col'
 export type ListDisplayLayout = 'list' | '2col-grid' | 'paragraph'
 export type PageEnvelope = 'standard' | 'main-wrap' | 'sidebar-rows' | 'split-page'
@@ -38,6 +48,8 @@ export interface ExperienceEntry {
   dirty: boolean
   layout: HeaderColLayout
   cols: string[]
+  colWidths?: number[]
+  colAligns?: ColumnAlign[]
   iconToken?: string
   badges: string[]
   summary: string
@@ -61,6 +73,7 @@ export interface ResumeSectionBlock {
   dirty: boolean
   title: string
   iconToken?: string
+  startLine?: number
   kind: SectionKind
   preambleMd?: string
   preambleItems?: KeyValueItem[]
@@ -324,7 +337,7 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
     // 1. Multi-column entry header (::: start ... ::: end)
     if (/^:::\s*start\b/i.test(t)) {
       flush()
-      const { endIdx, cols } = parseTopLevelFlexBlock(bodyLines, i)
+      const { endIdx, colArgs, cols } = parseTopLevelFlexBlock(bodyLines, i)
       const blockLines = bodyLines.slice(i, endIdx + 1)
       const nonEmptyCols = cols.map(c => c.map(x => x.trim()).filter(Boolean))
       const extraSubLines: string[] = []
@@ -360,12 +373,28 @@ function parseExperienceEntries(bodyLines: string[]): ExperienceEntry[] {
       const layout: HeaderColLayout =
         allCols.length >= 4 ? '4col' : allCols.length === 3 ? '3col' : allCols.length === 2 ? '2col' : '1col'
 
+      const parsedSpecs = colArgs.slice(0, allCols.length).map((arg, idx) =>
+        columnSpec(idx === 0 ? `::: start ${arg}`.trim() : `::: ${arg}`.trim()),
+      )
+      const hasCustomWidth = parsedSpecs.some(s => s.width !== undefined)
+      const hasCustomAlign = parsedSpecs.some(s => s.align !== undefined)
+      const colWidths =
+        allCols.length >= 2 && hasCustomWidth
+          ? resolveColumnWidths(parsedSpecs.map(s => s.width), allCols.length)
+          : undefined
+      const colAligns =
+        allCols.length >= 2 && hasCustomAlign
+          ? resolveColumnAligns(parsedSpecs.map(s => s.align), allCols.length)
+          : undefined
+
       cur = {
         id: nextId('ent'),
         rawMd: '',
         dirty: false,
         layout,
         cols: allCols,
+        ...(colWidths ? { colWidths } : {}),
+        ...(colAligns ? { colAligns } : {}),
         ...(col0.iconToken ? { iconToken: col0.iconToken } : {}),
         badges: col0.badges,
         summary: extraSubLines.join('\n'),
@@ -775,8 +804,9 @@ function parseSplitPageEnvelope(md: string, leadingWs: string, trailingWs: strin
   }
 
   // Right column standard ## sections
+  const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
   const rightBody = lines.slice(sepIdx + 1, endIdx).join('\n')
-  const { sections, sectionSeps } = splitStandardSections(rightBody)
+  const { sections, sectionSeps } = splitStandardSections(rightBody, leadingLineOffset + sepIdx + 1)
 
   return {
     pageEnvelope: 'split-page',
@@ -806,8 +836,9 @@ function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: str
   const header = parseHeaderBlock(headerRaw)
 
   const bodyLines = lines.slice(mainStartIdx + 1, mainEndIdx >= 0 ? mainEndIdx : lines.length)
+  const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
   // Group top-level ::: start ... ::: end rows into sections (new section whenever col0 starts with ## )
-  const rawSections: Array<{ title: string; iconToken?: string; contentLines: string[]; rawRows: string[] }> = []
+  const rawSections: Array<{ title: string; iconToken?: string; startLine: number; contentLines: string[]; rawRows: string[] }> = []
   let i = 0
   while (i < bodyLines.length) {
     if (!/^:::\s*start\b/i.test(bodyLines[i].trim())) {
@@ -824,6 +855,7 @@ function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: str
       rawSections.push({
         title: h.title,
         iconToken: h.iconToken,
+        startLine: leadingLineOffset + mainStartIdx + 1 + i,
         contentLines: [...col1Lines],
         rawRows: [rowRaw],
       })
@@ -839,9 +871,11 @@ function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: str
     i = endIdx + 1
   }
 
-  const sections = rawSections.map(rs =>
-    parseSectionBody(rs.title, rs.iconToken, rs.contentLines, rs.rawRows.join('\n')),
-  )
+  const sections = rawSections.map(rs => {
+    const sec = parseSectionBody(rs.title, rs.iconToken, rs.contentLines, rs.rawRows.join('\n'))
+    sec.startLine = rs.startLine
+    return sec
+  })
 
   return {
     pageEnvelope: 'sidebar-rows',
@@ -855,7 +889,7 @@ function parseSidebarRowsEnvelope(md: string, leadingWs: string, trailingWs: str
   }
 }
 
-function splitStandardSections(bodyText: string): {
+function splitStandardSections(bodyText: string, lineOffset = 0): {
   leadingText: string
   sections: ResumeSectionBlock[]
   sectionSeps: string[]
@@ -905,7 +939,9 @@ function splitStandardSections(bodyText: string): {
     const secLines = lines.slice(start, end)
     const rawSec = secLines.join('\n')
     const h = parseH2Heading(secLines[0])
-    sections.push(parseSectionBody(h.title, h.iconToken, secLines.slice(1), rawSec))
+    const sec = parseSectionBody(h.title, h.iconToken, secLines.slice(1), rawSec)
+    sec.startLine = lineOffset + start
+    sections.push(sec)
     if (s + 1 < h2Indices.length) {
       const blankCount = nextStart - end
       sectionSeps.push('\n'.repeat(Math.max(1, blankCount + 1)))
@@ -962,7 +998,8 @@ export function parseMarkdownToBlocks(md: string): ResumeDocumentModel {
 
     const headerRaw = lines.slice(0, msIdx).join('\n').trimEnd()
     const header = parseHeaderBlock(headerRaw)
-    const { sections, sectionSeps } = splitStandardSections(innerMain)
+    const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
+    const { sections, sectionSeps } = splitStandardSections(innerMain, leadingLineOffset + msIdx + 1)
     return {
       pageEnvelope: 'main-wrap',
       header,
@@ -976,7 +1013,8 @@ export function parseMarkdownToBlocks(md: string): ResumeDocumentModel {
   }
 
   // 3. Standard envelope (155 templates)
-  const { leadingText, sections, sectionSeps } = splitStandardSections(trimmed)
+  const leadingLineOffset = leadingWs ? leadingWs.split('\n').length - 1 : 0
+  const { leadingText, sections, sectionSeps } = splitStandardSections(trimmed, leadingLineOffset)
   const trimmedHeader = leadingText.trimEnd()
   const sepLen = Math.max(1, leadingText.length - trimmedHeader.length)
   const headerBodySep = leadingText.slice(trimmedHeader.length) || '\n\n'
@@ -1052,30 +1090,27 @@ function serializeExperienceEntry(e: ExperienceEntry): string {
 
   if (e.layout === '1col') {
     if (c0) lines.push(c0)
-  } else if (e.layout === '2col') {
-    lines.push('::: start 68 left', c0 || '**标题**', '::: 32 right', c1 || c2 || '', '::: end')
-  } else if (e.layout === '3col') {
-    lines.push(
-      '::: start 38 left',
-      c0 || '**名称**',
-      '::: 34 center',
-      c1 || '',
-      '::: 28 right',
-      c2 || '',
-      '::: end',
-    )
   } else {
-    lines.push(
-      '::: start 32 left',
-      c0 || '**名称**',
-      '::: 24 center',
-      c1 || '',
-      '::: 22 center',
-      c2 || '',
-      '::: 22 right',
-      c3 || '',
-      '::: end',
-    )
+    const colCount = e.layout === '2col' ? 2 : e.layout === '3col' ? 3 : 4
+    const widths =
+      e.colWidths && e.colWidths.length === colCount
+        ? resolveColumnWidths(e.colWidths, colCount)
+        : defaultColumnWidths(colCount)
+    const aligns =
+      e.colAligns && e.colAligns.length === colCount
+        ? resolveColumnAligns(e.colAligns, colCount)
+        : defaultColumnAligns(colCount)
+    const vals =
+      colCount === 2
+        ? [c0 || '**标题**', c1 || c2 || '']
+        : colCount === 3
+          ? [c0 || '**名称**', c1 || '', c2 || '']
+          : [c0 || '**名称**', c1 || '', c2 || '', c3 || '']
+    for (let idx = 0; idx < colCount; idx++) {
+      lines.push(formatColumnDirective(idx === 0, { width: widths[idx], align: aligns[idx] }))
+      lines.push(vals[idx])
+    }
+    lines.push('::: end')
   }
 
   if (e.summary.trim()) {
@@ -1203,4 +1238,25 @@ export function serializeBlocksToMarkdown(doc: ResumeDocumentModel): string {
   if (!headStr) return `${doc._leadingWs}${bodyJoined}${doc._trailingWs}`
   if (!bodyJoined) return `${doc._leadingWs}${headStr}${doc._trailingWs}`
   return `${doc._leadingWs}${headStr}${doc._headerBodySep || '\n\n'}${bodyJoined}${doc._trailingWs}`
+}
+
+/** 供画布右侧悬浮工具栏无损上/下移模块（兼容全部 160 套皮肤与 4 种页面包络） */
+export function moveSectionInMarkdown(md: string, secIdx: number, delta: -1 | 1): string {
+  const doc = parseMarkdownToBlocks(md)
+  const target = secIdx + delta
+  if (secIdx < 0 || secIdx >= doc.sections.length || target < 0 || target >= doc.sections.length) {
+    return md
+  }
+  const sections = [...doc.sections]
+  const [moved] = sections.splice(secIdx, 1)
+  sections.splice(target, 0, moved)
+  return serializeBlocksToMarkdown({ ...doc, sections, _structureDirty: true })
+}
+
+/** 供画布右侧悬浮工具栏无损删除模块 */
+export function deleteSectionInMarkdown(md: string, secIdx: number): string {
+  const doc = parseMarkdownToBlocks(md)
+  if (secIdx < 0 || secIdx >= doc.sections.length) return md
+  const sections = doc.sections.filter((_, i) => i !== secIdx)
+  return serializeBlocksToMarkdown({ ...doc, sections, _structureDirty: true })
 }

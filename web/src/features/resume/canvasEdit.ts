@@ -198,8 +198,12 @@ export function stripCanvasEditorAttrs(paperEl: HTMLElement): string {
   for (const el of Array.from(clone.querySelectorAll('*'))) {
     el.removeAttribute('data-md-line')
     el.removeAttribute('data-md-col')
+    el.removeAttribute('data-module-idx')
+    el.removeAttribute('data-module-line')
+    el.removeAttribute('data-module-title')
     el.removeAttribute('contenteditable')
     el.removeAttribute('data-cv-editing')
+    el.removeAttribute('data-cv-live-pulse')
     el.removeAttribute('spellcheck')
   }
   return clone.outerHTML

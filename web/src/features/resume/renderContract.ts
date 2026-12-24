@@ -44,6 +44,68 @@ export interface AvatarConfig {
   shape?: AvatarShape
 }
 
+export const ELEMENT_STYLE_KEYS = [
+  'h1',
+  'h2',
+  'module',
+  'flex',
+  'flexItem',
+  'p',
+  'li',
+  'ul',
+  'strong',
+  'a',
+] as const
+
+export type ElementStyleKey = (typeof ELEMENT_STYLE_KEYS)[number]
+
+export interface ElementStyleOverride {
+  mt?: number
+  mb?: number
+  fs?: number
+}
+
+export interface ElementStyleSpec {
+  key: ElementStyleKey
+  selector: string
+  zh: string
+  en: string
+  tagHint: string
+}
+
+export const ELEMENT_STYLE_SPECS: readonly ElementStyleSpec[] = [
+  { key: 'h1', selector: 'h1', zh: '姓名主标题', en: 'Name Heading', tagHint: 'H1' },
+  { key: 'h2', selector: 'h2', zh: '模块标题', en: 'Section Title', tagHint: 'H2' },
+  { key: 'module', selector: '.resume-module', zh: '简历大模块', en: 'Section Block', tagHint: '.resume-module' },
+  { key: 'flex', selector: '.flex-layout', zh: '多栏排版行', en: 'Multi-Col Row', tagHint: '.flex-layout' },
+  { key: 'flexItem', selector: '.flex-layout-item', zh: '多栏单列项', en: 'Column Cell', tagHint: '.flex-layout-item' },
+  { key: 'p', selector: 'p', zh: '正文段落', en: 'Paragraph', tagHint: 'P' },
+  { key: 'li', selector: 'li', zh: '列表条目', en: 'List Item', tagHint: 'LI' },
+  { key: 'ul', selector: 'ul', zh: '无序列表组', en: 'Bullet List', tagHint: 'UL' },
+  { key: 'strong', selector: 'strong', zh: '加粗强调词', en: 'Bold Text', tagHint: 'STRONG' },
+  { key: 'a', selector: 'a', zh: '超链接文字', en: 'Hyperlink', tagHint: 'A' },
+]
+
+export interface InspectedElementInfo {
+  present: boolean
+  mt: number
+  mb: number
+  fs: number
+}
+
+export const CURATED_RESUME_FONTS: ReadonlyArray<{ value: string; zh: string; en: string }> = [
+  { value: "'Noto Sans SC', sans-serif", zh: '思源黑体（现代无衬线）', en: 'Noto Sans SC (Modern Sans)' },
+  { value: "'Noto Serif SC', serif", zh: '思源宋体（人文衬线）', en: 'Noto Serif SC (Editorial Serif)' },
+  { value: "'PingFang SC', 'Noto Sans SC', sans-serif", zh: '苹方黑体（清爽商务）', en: 'PingFang SC (Clean Sans)' },
+  { value: "'Microsoft YaHei', 'Noto Sans SC', sans-serif", zh: '微软雅黑（通用办公）', en: 'Microsoft YaHei (Office)' },
+  { value: "'KaiTi', 'STKaiti', 'Noto Serif SC', serif", zh: '楷体（学术温润）', en: 'KaiTi (Classic Script)' },
+  { value: "'FangSong', 'STFangsong', 'Noto Serif SC', serif", zh: '仿宋（公文体制）', en: 'FangSong (Formal Print)' },
+  { value: "'Nunito', 'Noto Sans SC', sans-serif", zh: 'Nunito 圆体（设计轻量）', en: 'Nunito (Rounded Sans)' },
+  { value: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", zh: 'Inter（硅谷科技英文）', en: 'Inter (Tech Sans)' },
+  { value: "Arial, 'Helvetica Neue', 'Noto Sans SC', sans-serif", zh: 'Helvetica / Arial（外企通用）', en: 'Helvetica / Arial (ATS Sans)' },
+  { value: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", zh: 'Georgia / Times（金融咨询衬线）', en: 'Georgia / Times (Finance Serif)' },
+]
+
 export type PaperOptions = {
   zoom?: number
   fontSize?: number
@@ -54,6 +116,200 @@ export type PaperOptions = {
   avatar?: AvatarConfig
   paperSize?: PaperSize
   atsBlind?: boolean
+  marginY?: number
+  marginX?: number
+  justify?: boolean
+  elementStyles?: Partial<Record<ElementStyleKey, ElementStyleOverride>>
+  customCss?: string
+}
+
+export const MAX_CUSTOM_CSS_CHARS = 3000
+
+const FORBIDDEN_CSS_VALUE_RE =
+  /(?:(?:url|image-set|-webkit-image-set|image|cross-fade|src|expression)\s*\(|(?:javascript|vbscript|https?|data|file|ftp)\s*:|\/\/|-moz-binding|behavior\s*:|@import|@charset|@namespace|@font-face|\/\*|\*\/|\\|<|>)/i
+const SAFE_CSS_PROP_RE = /^(?:--[a-z0-9_-]+|[a-z-]+)$/i
+
+function hasBalancedQuotesAndParens(s: string): boolean {
+  let quote: '"' | "'" | null = null
+  let parenDepth = 0
+  let bracketDepth = 0
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]
+    if (quote) {
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === '(') {
+      parenDepth++
+    } else if (ch === ')') {
+      parenDepth--
+      if (parenDepth < 0) return false
+    } else if (ch === '[') {
+      bracketDepth++
+    } else if (ch === ']') {
+      bracketDepth--
+      if (bracketDepth < 0) return false
+    }
+  }
+  return quote === null && parenDepth === 0 && bracketDepth === 0
+}
+
+/** 清洗自定义 CSS：循环剥离注释与残留 /* *\/、反斜杠转义、HTML 标签、@import/url()/image-set()/脚本表达式，防止 XSS 与 SSRF */
+export function sanitizeCustomCss(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  let s = raw.replace(/<\/?style[^>]*>/gi, '')
+  let prev = ''
+  while (s !== prev) {
+    prev = s
+    s = s.replace(/\/\*[\s\S]*?\*\//g, '')
+  }
+  const stripped = s
+    .replace(/\/\*|\*\//g, '')
+    .replace(/\\/g, '')
+    .replace(/[<>]/g, '')
+    .trim()
+  if (!stripped) return undefined
+  // Strip top-level @import / @charset / @namespace / @font-face statements safely
+  const noAtImports = stripped
+    .replace(/@(?:import|charset|namespace)\b[^;]*;?/gi, '')
+    .replace(/@font-face\s*\{[^}]*\}/gi, '')
+    .trim()
+  if (!noAtImports) return undefined
+  return noAtImports.slice(0, MAX_CUSTOM_CSS_CHARS)
+}
+
+function sanitizeDeclarations(body: string): string {
+  const safeParts: string[] = []
+  for (const rawDecl of body.split(';')) {
+    const decl = rawDecl.trim()
+    if (!decl) continue
+    const colon = decl.indexOf(':')
+    if (colon <= 0) continue
+    const prop = decl.slice(0, colon).trim()
+    const val = decl.slice(colon + 1).trim()
+    if (!prop || !val) continue
+    if (!SAFE_CSS_PROP_RE.test(prop)) continue
+    if (/^position$/i.test(prop) && /\bfixed\b/i.test(val)) continue
+    if (FORBIDDEN_CSS_VALUE_RE.test(val) || /[{}]/.test(val)) continue
+    if (!hasBalancedQuotesAndParens(val)) continue
+    safeParts.push(`${prop}:${val}`)
+  }
+  return safeParts.join(';')
+}
+
+function scopeSelectorList(rawSel: string): string {
+  const parts = rawSel
+    .split(',')
+    .map(s => s.trim())
+    .filter(
+      s =>
+        s.length > 0 &&
+        !/[{}<>@;\\]/.test(s) &&
+        !s.includes('/*') &&
+        !s.includes('*/') &&
+        hasBalancedQuotesAndParens(s),
+    )
+  const scoped: string[] = []
+  for (const sel of parts) {
+    if (/^(?:html|body|:root|:host)$/i.test(sel)) {
+      scoped.push('.markdown-transform-html.jufe')
+    } else if (/^\.markdown-transform-html(?:\.jufe)?(?=$|[\s.:#[>+~])/.test(sel)) {
+      scoped.push(sel.replace(/^\.markdown-transform-html(?:\.jufe)?/, '.markdown-transform-html.jufe'))
+    } else {
+      scoped.push(`.markdown-transform-html.jufe ${sel}`)
+    }
+  }
+  return scoped.join(',')
+}
+
+/** 将清洗后的自定义 CSS 严格限定到 .markdown-transform-html.jufe 作用域内，绝不污染外层工作台 */
+export function scopeCustomCss(rawCss: string): string {
+  const clean = sanitizeCustomCss(rawCss)
+  if (!clean) return ''
+  const out: string[] = []
+  let i = 0
+  const len = clean.length
+
+  while (i < len) {
+    while (i < len && /\s/.test(clean[i])) i++
+    if (i >= len) break
+
+    if (clean[i] === '@') {
+      // Only allow safe @media print { ... } blocks
+      const openIdx = clean.indexOf('{', i)
+      if (openIdx < 0) break
+      const header = clean.slice(i, openIdx).trim()
+      let depth = 1
+      let j = openIdx + 1
+      while (j < len && depth > 0) {
+        if (clean[j] === '{') depth++
+        else if (clean[j] === '}') depth--
+        j++
+      }
+      const inner = clean.slice(openIdx + 1, j - 1)
+      if (/^@media\s+print$/i.test(header)) {
+        const innerScoped = scopeCustomCss(inner)
+        if (innerScoped) out.push(`@media print{${innerScoped}}`)
+      }
+      i = j
+      continue
+    }
+
+    const openIdx = clean.indexOf('{', i)
+    if (openIdx < 0) break
+    const closeIdx = clean.indexOf('}', openIdx + 1)
+    if (closeIdx < 0) break
+
+    const rawSel = clean.slice(i, openIdx).trim()
+    const rawBody = clean.slice(openIdx + 1, closeIdx)
+    const scopedSel = scopeSelectorList(rawSel)
+    const safeDecls = sanitizeDeclarations(rawBody)
+    if (scopedSel && safeDecls) {
+      out.push(`${scopedSel}{${safeDecls}}`)
+    }
+    i = closeIdx + 1
+  }
+
+  return out.join('\n')
+}
+
+/** 生成附加排版 CSS（两端对齐 + 逐元素间距/字号微调 + 作用域自定义 CSS），预览 / 打印 / 云端 PDF / 公开页四端同构 */
+export function buildPaperExtraCss(opts?: PaperOptions): string {
+  if (!opts) return ''
+  const rules: string[] = []
+
+  if (opts.justify === true) {
+    rules.push('.markdown-transform-html.jufe p,.markdown-transform-html.jufe li{text-align:justify;text-justify:inter-ideograph}')
+  }
+
+  if (opts.elementStyles) {
+    for (const spec of ELEMENT_STYLE_SPECS) {
+      const ov = opts.elementStyles[spec.key]
+      if (!ov) continue
+      const decls: string[] = []
+      if (typeof ov.mt === 'number' && Number.isFinite(ov.mt) && ov.mt >= -12 && ov.mt <= 64) {
+        decls.push(`margin-top:${Math.round(ov.mt)}px`)
+      }
+      if (typeof ov.mb === 'number' && Number.isFinite(ov.mb) && ov.mb >= -12 && ov.mb <= 64) {
+        decls.push(`margin-bottom:${Math.round(ov.mb)}px`)
+      }
+      if (typeof ov.fs === 'number' && Number.isFinite(ov.fs) && ov.fs >= 9 && ov.fs <= 36) {
+        decls.push(`font-size:${Number(ov.fs.toFixed(1))}px`)
+      }
+      if (decls.length > 0) {
+        rules.push(`.markdown-transform-html.jufe ${spec.selector}{${decls.join(';')}}`)
+      }
+    }
+  }
+
+  if (opts.customCss) {
+    const scoped = scopeCustomCss(opts.customCss)
+    if (scoped) rules.push(scoped)
+  }
+
+  return rules.join('\n')
 }
 
 export type TemplateSeed = {
@@ -262,6 +518,12 @@ export function paperStyle(seed: TemplateSeed, opts: PaperOptions = {}): Record<
     'font-family': opts.fontFamily || `"${seed.font || 'Noto Serif SC'}", 'Noto Sans SC', serif`,
     ...(opts.fontSize ? { 'font-size': `${opts.fontSize}px` } : {}),
     'line-height': opts.lineHeight ? String(opts.lineHeight) : `${seed.lineHeight || 25}px`,
+    ...(typeof opts.marginY === 'number' && Number.isFinite(opts.marginY)
+      ? { 'padding-top': `${Math.round(opts.marginY)}px`, 'padding-bottom': `${Math.round(opts.marginY)}px` }
+      : {}),
+    ...(typeof opts.marginX === 'number' && Number.isFinite(opts.marginX)
+      ? { 'padding-left': `${Math.round(opts.marginX)}px`, 'padding-right': `${Math.round(opts.marginX)}px` }
+      : {}),
   }
 }
 

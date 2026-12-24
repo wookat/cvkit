@@ -9,6 +9,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { formatRatioSummary, resolveColumnAligns, resolveColumnWidths } from '../../../../shared/columnRatios'
 import { convertResumeDOM } from '../../../../shared/mth/render'
 import { Icon, Skeleton } from '../../design-system'
 import {
@@ -29,22 +30,29 @@ import {
   removeFlexColumn,
   removeTableColumn,
   removeTableRow,
+  setFlexBlockDistribution,
   setFlexColumnStyle,
   setTableColumnAlign,
   type ColumnAlign,
   type FlexColContext,
   type TableContext,
 } from './canvasLayoutEdit'
+import { ColumnDistributionPanel } from './ColumnDistributionPopover'
 import { getCachedSkinBundle, loadSkinBundle } from './cssCache'
 import { INSERT_SNIPPETS, insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
+import { serializePaperOpts } from './paperOpts'
 import {
   applyAvatarToPaper,
   applyPaperStyle,
+  buildPaperExtraCss,
+  ELEMENT_STYLE_SPECS,
   PAPER_DIMENSIONS,
   PAPER_RESET,
   resolvePaperSize,
   type AvatarConfig,
   type AvatarShape,
+  type ElementStyleKey,
+  type InspectedElementInfo,
   type PaperOptions,
   type TemplateSeed,
 } from './renderContract'
@@ -115,6 +123,17 @@ interface CanvasImageBox {
   shape: AvatarShape
 }
 
+interface HoveredModuleBox {
+  idx: number
+  total: number
+  mdLine: number | null
+  title: string
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
 interface ActiveTextEdit {
   line: number
   col?: number
@@ -150,6 +169,7 @@ export type PreviewHandle = {
   measure: () => PageMetrics
   activeLine: () => number | null
   focusLine: (line: number, col?: number) => void
+  inspectElements: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -198,6 +218,9 @@ const PreviewPane = forwardRef<
     onRequestReplaceAvatar?: () => void
     onRequestReplaceInlineImage?: (img: InlineImageRef) => void
     onRemoveInlineImage?: (img: InlineImageRef) => void
+    onSelectModule?: (info: { moduleIdx: number; mdLine: number | null; title: string }) => void
+    onMoveModule?: (moduleIdx: number, delta: -1 | 1) => void
+    onDeleteModule?: (moduleIdx: number, title: string) => void
   }
 >(function PreviewPane(
   {
@@ -220,12 +243,16 @@ const PreviewPane = forwardRef<
     onRequestReplaceAvatar,
     onRequestReplaceInlineImage,
     onRemoveInlineImage,
+    onSelectModule,
+    onMoveModule,
+    onDeleteModule,
   },
   apiRef,
 ) {
   const containerRef = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLDivElement | null>(null)
+  const extraStyleRef = useRef<HTMLStyleElement | null>(null)
   const shadowRootRef = useRef<ShadowRoot | null>(null)
   const onMetricsRef = useRef(onMetrics)
   const onZoomChangeRef = useRef(onZoomChange)
@@ -233,6 +260,9 @@ const PreviewPane = forwardRef<
   const onCanvasMdChangeRef = useRef(onCanvasMdChange)
   const onAvatarChangeRef = useRef(onAvatarChange)
   const onAvatarBoxChangeRef = useRef(onAvatarBoxChange)
+  const onSelectModuleRef = useRef(onSelectModule)
+  const onMoveModuleRef = useRef(onMoveModule)
+  const onDeleteModuleRef = useRef(onDeleteModule)
   const targetPagesRef = useRef(targetPages)
   const optsRef = useRef(opts)
   const latestMdRef = useRef(md)
@@ -242,13 +272,17 @@ const PreviewPane = forwardRef<
   onCanvasMdChangeRef.current = onCanvasMdChange
   onAvatarChangeRef.current = onAvatarChange
   onAvatarBoxChangeRef.current = onAvatarBoxChange
+  onSelectModuleRef.current = onSelectModule
+  onMoveModuleRef.current = onMoveModule
+  onDeleteModuleRef.current = onDeleteModule
   targetPagesRef.current = targetPages
   optsRef.current = opts
   latestMdRef.current = md
 
   const interactive = Boolean(onAvatarChange || onRequestReplaceAvatar)
   const canEditCanvas = Boolean(onCanvasMdChange)
-  const needsSourceMap = canEditCanvas || highlightLines !== undefined
+  const moduleInteractive = Boolean(onSelectModule || onMoveModule || onDeleteModule)
+  const needsSourceMap = canEditCanvas || highlightLines !== undefined || moduleInteractive
 
   const [fitZoom, setFitZoom] = useState(0.75)
   const effectiveZoom = autoFit ? fitZoom : clamp(opts.zoom ?? 1, MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM)
@@ -257,6 +291,7 @@ const PreviewPane = forwardRef<
 
   const deferredMd = useDeferredValue(md)
   const avatarOptsKey = JSON.stringify(opts.avatar ?? null)
+  const persistedOptsKey = serializePaperOpts(opts)
   const [err, setErr] = useState('')
   const [cssReady, setCssReady] = useState(() => Boolean(getCachedSkinBundle(skinCss)))
   const [imageBoxes, setImageBoxes] = useState<CanvasImageBox[]>([])
@@ -269,7 +304,9 @@ const PreviewPane = forwardRef<
   const activeEditRef = useRef<{ line: number; col?: number; isHr?: boolean; el: HTMLElement } | null>(null)
   const canvasSelfMdsRef = useRef<Set<string>>(new Set())
   const composingRef = useRef(false)
-  const pendingFocusRef = useRef<{ line: number; col?: number; selectAll: boolean } | null>(null)
+  const pendingFocusRef = useRef<{ line: number; col?: number; selectAll: boolean; keepColDistOpen?: boolean } | null>(
+    null,
+  )
   const savedRangeRef = useRef<Range | null>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const toolbarPointerActiveRef = useRef(false)
@@ -277,8 +314,12 @@ const PreviewPane = forwardRef<
   const [activeTextEdit, setActiveTextEdit] = useState<ActiveTextEdit | null>(null)
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false)
   const [insertMenuOpen, setInsertMenuOpen] = useState(false)
+  const [colDistOpen, setColDistOpen] = useState(false)
+  const [hoveredModule, setHoveredModule] = useState<HoveredModuleBox | null>(null)
   const [linkDraft, setLinkDraft] = useState('https://')
+  const colDistOpenRef = useRef(false)
   linkPopoverOpenRef.current = linkPopoverOpen
+  colDistOpenRef.current = colDistOpen
 
   const paperSize = resolvePaperSize(opts, seed)
   const paperDim = PAPER_DIMENSIONS[paperSize]
@@ -499,6 +540,7 @@ const PreviewPane = forwardRef<
       setActiveTextEdit(null)
       setLinkPopoverOpen(false)
       setInsertMenuOpen(false)
+      setColDistOpen(false)
       savedRangeRef.current = null
       if (rerenderAfter) {
         canvasSelfMdsRef.current.clear()
@@ -539,6 +581,8 @@ const PreviewPane = forwardRef<
       setSelectedKey(null)
       setLinkPopoverOpen(false)
       setInsertMenuOpen(false)
+      setColDistOpen(false)
+      setHoveredModule(null)
       el.setAttribute('data-cv-editing', '1')
       activeEditRef.current = { line, col, isHr, el }
 
@@ -564,7 +608,10 @@ const PreviewPane = forwardRef<
   )
 
   const applyStructuralMdUpdate = useCallback(
-    (nextMd: string, nextFocus?: { line: number; col?: number; selectAll: boolean } | null) => {
+    (
+      nextMd: string,
+      nextFocus?: { line: number; col?: number; selectAll: boolean; keepColDistOpen?: boolean } | null,
+    ) => {
       const cur = activeEditRef.current
       activeEditRef.current = null
       toolbarPointerActiveRef.current = false
@@ -576,6 +623,7 @@ const PreviewPane = forwardRef<
       setActiveTextEdit(null)
       setLinkPopoverOpen(false)
       setInsertMenuOpen(false)
+      if (!nextFocus?.keepColDistOpen) setColDistOpen(false)
       canvasSelfMdsRef.current.clear()
       pendingFocusRef.current = nextFocus ?? null
       latestMdRef.current = nextMd
@@ -601,23 +649,23 @@ const PreviewPane = forwardRef<
     applyStructuralMdUpdate(nextMd, focusLineIdx !== null ? { line: focusLineIdx, selectAll: false } : null)
   }, [applyStructuralMdUpdate])
 
+  const handleFlexDistribution = useCallback(
+    (widths: number[], aligns: ColumnAlign[]) => {
+      const cur = activeEditRef.current
+      if (!cur) return
+      const committed = commitActiveEdit()
+      const nextMd = setFlexBlockDistribution(committed, cur.line, widths, aligns)
+      applyStructuralMdUpdate(nextMd, { line: cur.line, selectAll: false, keepColDistOpen: true })
+    },
+    [applyStructuralMdUpdate, commitActiveEdit],
+  )
+
   const handleFlexAlign = useCallback(
     (align: ColumnAlign) => {
       const cur = activeEditRef.current
       if (!cur) return
       const committed = commitActiveEdit()
       const nextMd = setFlexColumnStyle(committed, cur.line, { align })
-      applyStructuralMdUpdate(nextMd, { line: cur.line, selectAll: false })
-    },
-    [applyStructuralMdUpdate, commitActiveEdit],
-  )
-
-  const handleFlexWidth = useCallback(
-    (width: number | 'auto') => {
-      const cur = activeEditRef.current
-      if (!cur) return
-      const committed = commitActiveEdit()
-      const nextMd = setFlexColumnStyle(committed, cur.line, { width })
       applyStructuralMdUpdate(nextMd, { line: cur.line, selectAll: false })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
@@ -737,6 +785,31 @@ const PreviewPane = forwardRef<
           }
         })
       },
+      inspectElements: () => {
+        const paper = paperRef.current
+        const out: Partial<Record<ElementStyleKey, InspectedElementInfo>> = {}
+        if (!paper) return out
+        for (const spec of ELEMENT_STYLE_SPECS) {
+          const el = paper.querySelector(spec.selector) as HTMLElement | null
+          if (!el) {
+            out[spec.key] = { present: false, mt: 0, mb: 0, fs: 14 }
+            continue
+          }
+          let mt = 0
+          let mb = 0
+          let fs = 14
+          try {
+            const cs = window.getComputedStyle(el)
+            mt = Math.round(Number.parseFloat(cs.marginTop) || 0)
+            mb = Math.round(Number.parseFloat(cs.marginBottom) || 0)
+            fs = Number((Number.parseFloat(cs.fontSize) || 14).toFixed(1))
+          } catch {
+            // fallback in non-browser tests
+          }
+          out[spec.key] = { present: true, mt, mb, fs }
+        }
+        return out
+      },
     }),
     [activateTextEdit, compute],
   )
@@ -756,6 +829,12 @@ const PreviewPane = forwardRef<
     const bundleStyle = document.createElement('style')
     bundleStyle.setAttribute('data-cv-bundle', '1')
     root.appendChild(bundleStyle)
+
+    const extraStyle = document.createElement('style')
+    extraStyle.setAttribute('data-cv-paper-extra', '1')
+    extraStyle.textContent = buildPaperExtraCss(optsRef.current)
+    root.appendChild(extraStyle)
+    extraStyleRef.current = extraStyle
 
     if (canEditCanvas) {
       const editHintStyle = document.createElement('style')
@@ -886,10 +965,59 @@ const PreviewPane = forwardRef<
 
     const onPaperFocusOut = (e: FocusEvent) => {
       if (!activeEditRef.current) return
-      if (linkPopoverOpenRef.current || toolbarPointerActiveRef.current) return
+      if (linkPopoverOpenRef.current || colDistOpenRef.current || toolbarPointerActiveRef.current) return
       const related = e.relatedTarget as Node | null
       if (related && (paper.contains(related) || toolbarRef.current?.contains(related))) return
       finishTextEdit(true)
+    }
+
+    const onPaperMouseMove = (e: MouseEvent) => {
+      if (!moduleInteractive || dragRef.current || activeEditRef.current) return
+      const rawTarget = e.target as HTMLElement | null
+      const modEl = rawTarget?.closest('.resume-module') as HTMLElement | null
+      if (!modEl) {
+        setHoveredModule(prev => (prev ? null : prev))
+        return
+      }
+      const rawIdx = modEl.getAttribute('data-module-idx')
+      const idx = rawIdx !== null ? Number(rawIdx) : -1
+      if (!Number.isInteger(idx) || idx < 0) return
+      const rect = measureRectInA4(modEl)
+      if (!rect) return
+      const total = paper.querySelectorAll('.resume-module').length
+      const rawLine = modEl.getAttribute('data-module-line')
+      const mdLine = rawLine !== null && Number.isInteger(Number(rawLine)) ? Number(rawLine) : null
+      const title =
+        modEl.getAttribute('data-module-title') ||
+        (modEl.querySelector('h2')?.textContent || `模块 ${idx + 1}`).trim().slice(0, 48)
+      setHoveredModule(prev =>
+        prev &&
+        prev.idx === idx &&
+        prev.total === total &&
+        prev.left === rect.left &&
+        prev.top === rect.top &&
+        prev.width === rect.width &&
+        prev.height === rect.height
+          ? prev
+          : { idx, total, mdLine, title, ...rect },
+      )
+    }
+
+    const onModuleSyncClick = (e: MouseEvent) => {
+      if (canEditCanvas || !onSelectModuleRef.current) return
+      const rawTarget = e.target as HTMLElement | null
+      if (!rawTarget || rawTarget.closest('a') || rawTarget.closest('img[data-cv-avatar="1"]')) return
+      const modEl = rawTarget.closest('.resume-module') as HTMLElement | null
+      if (!modEl) return
+      const rawIdx = modEl.getAttribute('data-module-idx')
+      const idx = rawIdx !== null ? Number(rawIdx) : -1
+      if (!Number.isInteger(idx) || idx < 0) return
+      const rawLine = modEl.getAttribute('data-module-line')
+      const mdLine = rawLine !== null && Number.isInteger(Number(rawLine)) ? Number(rawLine) : null
+      const title =
+        modEl.getAttribute('data-module-title') ||
+        (modEl.querySelector('h2')?.textContent || `模块 ${idx + 1}`).trim().slice(0, 48)
+      onSelectModuleRef.current({ moduleIdx: idx, mdLine, title })
     }
 
     if (canEditCanvas) {
@@ -899,6 +1027,10 @@ const PreviewPane = forwardRef<
       paper.addEventListener('compositionend', onCompositionEnd)
       paper.addEventListener('keydown', onPaperKeyDown)
       paper.addEventListener('focusout', onPaperFocusOut)
+    }
+    if (moduleInteractive) {
+      paper.addEventListener('mousemove', onPaperMouseMove)
+      if (!canEditCanvas) paper.addEventListener('click', onModuleSyncClick)
     }
 
     let rafId = 0
@@ -920,14 +1052,21 @@ const PreviewPane = forwardRef<
         paper.removeEventListener('keydown', onPaperKeyDown)
         paper.removeEventListener('focusout', onPaperFocusOut)
       }
+      if (moduleInteractive) {
+        paper.removeEventListener('mousemove', onPaperMouseMove)
+        if (!canEditCanvas) paper.removeEventListener('click', onModuleSyncClick)
+      }
       activeEditRef.current = null
       paperRef.current = null
+      extraStyleRef.current = null
       shadowRootRef.current = null
     }
   }, [
     skinCss,
     canEditCanvas,
+    moduleInteractive,
     measureAndEmit,
+    measureRectInA4,
     activateTextEdit,
     commitActiveEdit,
     finishTextEdit,
@@ -983,6 +1122,7 @@ const PreviewPane = forwardRef<
           if (targetEl) {
             targetEl.scrollIntoView({ block: 'nearest' })
             activateTextEdit(targetEl, pending.selectAll ? 'all' : 'end')
+            if (pending.keepColDistOpen) setColDistOpen(true)
           }
         })
       }
@@ -995,15 +1135,29 @@ const PreviewPane = forwardRef<
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [deferredMd, seed, photo, skinCss, avatarOptsKey, opts.atsBlind, canEditCanvas, measureAndEmit, activateTextEdit])
+  }, [
+    deferredMd,
+    seed,
+    photo,
+    skinCss,
+    avatarOptsKey,
+    opts.atsBlind,
+    canEditCanvas,
+    needsSourceMap,
+    measureAndEmit,
+    activateTextEdit,
+  ])
 
   useEffect(() => {
     const paper = paperRef.current
     if (!paper) return
     applyPaperStyle(paper, seed, opts)
+    if (extraStyleRef.current) {
+      extraStyleRef.current.textContent = buildPaperExtraCss(opts)
+    }
     const id = requestAnimationFrame(measureAndEmit)
     return () => cancelAnimationFrame(id)
-  }, [opts.color, opts.fontSize, opts.lineHeight, opts.fontFamily, paperSize, seed, skinCss, measureAndEmit])
+  }, [persistedOptsKey, paperSize, seed, skinCss, measureAndEmit])
 
   useEffect(() => {
     const id = requestAnimationFrame(measureAndEmit)
@@ -1065,6 +1219,7 @@ const PreviewPane = forwardRef<
     e.preventDefault()
     e.stopPropagation()
     if (activeEditRef.current) finishTextEdit(false)
+    setHoveredModule(null)
     setSelectedKey(box.key)
     const scaleX = getPaperScaleX()
     const nextDrag: ActiveDrag = {
@@ -1180,6 +1335,17 @@ const PreviewPane = forwardRef<
     setLinkPopoverOpen(true)
   }
 
+  const closeColDistAndRestoreFocus = () => {
+    setColDistOpen(false)
+    requestAnimationFrame(() => activeEditRef.current?.el.focus())
+  }
+
+  const closeLinkPopoverAndRestoreFocus = () => {
+    savedRangeRef.current = null
+    setLinkPopoverOpen(false)
+    requestAnimationFrame(() => activeEditRef.current?.el.focus())
+  }
+
   const commitLinkPopover = () => {
     const cur = activeEditRef.current
     const root = shadowRootRef.current
@@ -1252,6 +1418,7 @@ const PreviewPane = forwardRef<
           className={`mx-auto relative w-fit border-[1.5px] bg-white ${
             overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
           }`}
+          onMouseLeave={() => setHoveredModule(null)}
         >
           <div
             className="re-render relative bg-white overflow-hidden"
@@ -1512,25 +1679,25 @@ const PreviewPane = forwardRef<
                         )
                       })}
                       <span className="h-3.5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                      {(['auto', 25, 33, 50] as const).map(w => {
-                        const active = w === 'auto' ? curCol?.width === undefined : curCol?.width === w
-                        return (
-                          <button
-                            key={String(w)}
-                            type="button"
-                            title={w === 'auto' ? '自适应列宽' : `本列宽 ${w}%`}
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => handleFlexWidth(w)}
-                            className={`h-5 px-1.5 rounded-[4px] font-studio-mono text-[10px] cursor-pointer ${
-                              active
-                                ? 'bg-blue-100 text-[#0072E5] font-semibold'
-                                : 'text-zinc-600 hover:bg-zinc-200/70'
-                            }`}
-                          >
-                            {w === 'auto' ? '自动' : `${w}%`}
-                          </button>
-                        )
-                      })}
+                      {fc.columns.length >= 2 && (
+                        <button
+                          type="button"
+                          title="自由调整各列宽度比例与逐列对齐"
+                          aria-expanded={colDistOpen}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => setColDistOpen(v => !v)}
+                          className={`inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] font-studio-mono text-[10px] cursor-pointer ${
+                            colDistOpen
+                              ? 'bg-blue-100 text-[#0072E5] font-semibold'
+                              : 'text-zinc-700 hover:bg-zinc-200/70'
+                          }`}
+                        >
+                          <span>
+                            列宽 {formatRatioSummary(resolveColumnWidths(fc.columns.map(c => c.width), fc.columns.length))}
+                          </span>
+                          <Icon name="chevron-down" size={10} />
+                        </button>
+                      )}
                       <span className="h-3.5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
                       <button
                         type="button"
@@ -1670,6 +1837,25 @@ const PreviewPane = forwardRef<
                 </div>
               )}
 
+              {colDistOpen && activeTextEdit.flexCtx && activeTextEdit.flexCtx.columns.length >= 2 && (
+                <div className="mt-1 rounded-[6px] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+                  <ColumnDistributionPanel
+                    colCount={activeTextEdit.flexCtx.columns.length}
+                    widths={resolveColumnWidths(
+                      activeTextEdit.flexCtx.columns.map(c => c.width),
+                      activeTextEdit.flexCtx.columns.length,
+                    )}
+                    aligns={resolveColumnAligns(
+                      activeTextEdit.flexCtx.columns.map(c => c.align),
+                      activeTextEdit.flexCtx.columns.length,
+                    )}
+                    activeColIdx={activeTextEdit.flexCtx.activeColIdx}
+                    onChange={handleFlexDistribution}
+                    onClose={closeColDistAndRestoreFocus}
+                  />
+                </div>
+              )}
+
               {linkPopoverOpen && (
                 <div className="mt-1 flex items-center gap-1 p-1 rounded-[6px] bg-white border border-zinc-300">
                   <input
@@ -1683,7 +1869,7 @@ const PreviewPane = forwardRef<
                         e.preventDefault()
                         commitLinkPopover()
                       } else if (e.key === 'Escape') {
-                        setLinkPopoverOpen(false)
+                        closeLinkPopoverAndRestoreFocus()
                       }
                     }}
                     className="h-6 w-44 px-2 rounded-[4px] bg-zinc-100 text-[11px] text-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#0072E5]"
@@ -1698,7 +1884,7 @@ const PreviewPane = forwardRef<
                   <button
                     type="button"
                     aria-label="取消链接"
-                    onClick={() => setLinkPopoverOpen(false)}
+                    onClick={closeLinkPopoverAndRestoreFocus}
                     className="h-6 w-6 rounded-[4px] flex items-center justify-center text-zinc-500 hover:bg-zinc-100 cursor-pointer"
                   >
                     <Icon name="x" size={11.5} />
@@ -1706,6 +1892,90 @@ const PreviewPane = forwardRef<
                 </div>
               )}
             </div>
+            )
+          })()}
+
+          {/* 右侧画布模块悬停虚线框 + 快捷「定位编辑 / 上移 / 下移 / 删除」浮条（与画布文字直改零冲突） */}
+          {moduleInteractive && cssReady && hoveredModule && !drag && !activeTextEdit && (() => {
+            const left = Math.max(2, Math.round(hoveredModule.left * effectiveZoom) - 4)
+            const top = Math.max(2, Math.round(hoveredModule.top * effectiveZoom) - 2)
+            const width = Math.min(scaledWidth - left - 2, Math.round(hoveredModule.width * effectiveZoom) + 8)
+            const height = Math.max(22, Math.round(hoveredModule.height * effectiveZoom) + 4)
+            return (
+              <div
+                className="absolute z-15 pointer-events-none border-[1.5px] border-dashed border-[#0072E5]/70 rounded-[4px]"
+                style={{ left, top, width, height }}
+              >
+                <div
+                  className="absolute top-0.5 right-0.5 flex items-center gap-0.5 px-1 h-6 rounded-[4px] bg-[#0072E5] text-white text-[10.5px] font-medium pointer-events-auto whitespace-nowrap"
+                  onMouseDown={e => e.stopPropagation()}
+                >
+                  {onSelectModule && (
+                    <button
+                      type="button"
+                      title={`点击定位左侧编辑区「${hoveredModule.title}」`}
+                      onClick={e => {
+                        e.stopPropagation()
+                        onSelectModule({
+                          moduleIdx: hoveredModule.idx,
+                          mdLine: hoveredModule.mdLine,
+                          title: hoveredModule.title,
+                        })
+                      }}
+                      className="px-1 max-w-[120px] truncate hover:underline cursor-pointer"
+                    >
+                      {hoveredModule.title}
+                    </button>
+                  )}
+                  {onMoveModule && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="上移模块"
+                        title="上移模块"
+                        disabled={hoveredModule.idx === 0}
+                        onClick={e => {
+                          e.stopPropagation()
+                          setHoveredModule(null)
+                          onMoveModule(hoveredModule.idx, -1)
+                        }}
+                        className="h-5 w-5 rounded-[3px] flex items-center justify-center hover:bg-white/20 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <Icon name="arrow-up" size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="下移模块"
+                        title="下移模块"
+                        disabled={hoveredModule.idx >= hoveredModule.total - 1}
+                        onClick={e => {
+                          e.stopPropagation()
+                          setHoveredModule(null)
+                          onMoveModule(hoveredModule.idx, 1)
+                        }}
+                        className="h-5 w-5 rounded-[3px] flex items-center justify-center hover:bg-white/20 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <Icon name="arrow-down" size={11} />
+                      </button>
+                    </>
+                  )}
+                  {onDeleteModule && (
+                    <button
+                      type="button"
+                      aria-label="删除模块"
+                      title="删除模块（可 Ctrl+Z 撤销）"
+                      onClick={e => {
+                        e.stopPropagation()
+                        setHoveredModule(null)
+                        onDeleteModule(hoveredModule.idx, hoveredModule.title)
+                      }}
+                      className="h-5 w-5 rounded-[3px] flex items-center justify-center hover:bg-red-600 cursor-pointer"
+                    >
+                      <Icon name="trash" size={11} />
+                    </button>
+                  )}
+                </div>
+              </div>
             )
           })()}
 

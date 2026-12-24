@@ -1,12 +1,20 @@
 // 多栏排版（::: start ... ::: end）与 GFM 表格的结构化编辑引擎：支持列对齐、列宽比例、加减列与加减行
 import {
+  defaultColumnAligns,
+  defaultColumnWidths,
+  formatColumnDirective,
+  resolveColumnAligns,
+  resolveColumnWidths,
+  type ColumnAlign,
+} from '../../../../shared/columnRatios'
+import {
   columnSpec,
   isMultColumn,
   isMultColumnEnd,
   isMultColumnStart,
 } from '../../../../shared/mth/utils/index'
 
-export type ColumnAlign = 'left' | 'center' | 'right'
+export type { ColumnAlign } from '../../../../shared/columnRatios'
 
 export interface FlexColumn {
   colIdx: number
@@ -39,12 +47,7 @@ function formatFlexDirective(
   isFirst: boolean,
   spec: { width?: number; align?: ColumnAlign },
 ): string {
-  const parts: string[] = isFirst ? [':::', 'start'] : [':::']
-  if (typeof spec.width === 'number' && Number.isFinite(spec.width) && spec.width >= 10 && spec.width <= 90) {
-    parts.push(String(Math.round(spec.width)))
-  }
-  if (spec.align) parts.push(spec.align)
-  return parts.join(' ')
+  return formatColumnDirective(isFirst, spec)
 }
 
 export function inspectFlexContext(md: string, lineIdx: number): FlexColContext | null {
@@ -135,25 +138,93 @@ export function setFlexColumnStyle(
   return lines.join('\n')
 }
 
+export function setFlexBlockDistribution(
+  md: string,
+  lineIdx: number,
+  widths: readonly number[],
+  aligns?: ReadonlyArray<ColumnAlign>,
+): string {
+  const ctx = inspectFlexContext(md, lineIdx)
+  if (!ctx || ctx.columns.length < 2) return md
+  const count = ctx.columns.length
+  const resolvedW = resolveColumnWidths(widths, count)
+  const resolvedA = aligns
+    ? resolveColumnAligns(aligns, count)
+    : resolveColumnAligns(ctx.columns.map(c => c.align), count)
+  const lines = md.split('\n')
+  for (let i = 0; i < count; i++) {
+    const col = ctx.columns[i]
+    lines[col.headerLine] = formatFlexDirective(i === 0, {
+      width: resolvedW[i],
+      align: resolvedA[i],
+    })
+  }
+  return lines.join('\n')
+}
+
+export interface ParsedFlexColumnBlock {
+  widths: number[]
+  aligns: ColumnAlign[]
+  contents: string[]
+}
+
+/** 解析单个顶层无嵌套 ::: start ... ::: end 多栏块（供标准 Markdown 可视化分栏卡片复用） */
+export function parseSimpleFlexBlock(rawBlock: string): ParsedFlexColumnBlock | null {
+  const lines = rawBlock.replace(/\r\n/g, '\n').trim().split('\n')
+  if (lines.length < 2 || !isMultColumnStart(lines[0]) || !isMultColumnEnd(lines[lines.length - 1])) {
+    return null
+  }
+  const specs: Array<{ width?: number; align?: ColumnAlign }> = [columnSpec(lines[0])]
+  const cols: string[][] = [[]]
+  for (let i = 1; i < lines.length - 1; i++) {
+    const t = lines[i].trim()
+    if (isMultColumnStart(t) || isMultColumnEnd(t)) return null
+    if (isMultColumn(t)) {
+      specs.push(columnSpec(t))
+      cols.push([])
+    } else {
+      cols[cols.length - 1].push(lines[i])
+    }
+  }
+  const count = cols.length
+  return {
+    widths: resolveColumnWidths(specs.map(s => s.width), count),
+    aligns: resolveColumnAligns(specs.map(s => s.align), count),
+    contents: cols.map(c => c.join('\n').trim()),
+  }
+}
+
+function sanitizeFlexCellText(raw: string): string {
+  return raw
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map(l => {
+      const t = l.trim()
+      if (/^:::/.test(t) || /^```/.test(t)) return l.replace(/^(\s*)(:::|```)/, '$1\\$2')
+      return l
+    })
+    .join('\n')
+    .trim()
+}
+
+export function serializeSimpleFlexBlock(block: ParsedFlexColumnBlock): string {
+  const count = Math.max(1, block.contents.length)
+  if (count === 1) return sanitizeFlexCellText(block.contents[0] ?? '')
+  const widths = resolveColumnWidths(block.widths, count)
+  const aligns = resolveColumnAligns(block.aligns, count)
+  const out: string[] = []
+  for (let i = 0; i < count; i++) {
+    out.push(formatFlexDirective(i === 0, { width: widths[i], align: aligns[i] }))
+    out.push(sanitizeFlexCellText(block.contents[i] ?? ''))
+  }
+  out.push('::: end')
+  return out.join('\n')
+}
+
 function defaultColumnPresets(count: number): Array<{ width: number; align: ColumnAlign }> {
-  if (count === 2) {
-    return [
-      { width: 65, align: 'left' },
-      { width: 35, align: 'right' },
-    ]
-  }
-  if (count === 3) {
-    return [
-      { width: 34, align: 'left' },
-      { width: 33, align: 'center' },
-      { width: 33, align: 'right' },
-    ]
-  }
-  const base = Math.floor(100 / count)
-  return Array.from({ length: count }, (_, idx) => ({
-    width: idx === 0 ? 100 - base * (count - 1) : base,
-    align: idx === 0 ? 'left' : idx === count - 1 ? 'right' : 'center',
-  }))
+  const ws = defaultColumnWidths(count)
+  const als = defaultColumnAligns(count)
+  return ws.map((width, idx) => ({ width, align: als[idx] }))
 }
 
 export function addFlexColumnAfter(

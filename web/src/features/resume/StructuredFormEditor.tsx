@@ -1,5 +1,12 @@
 // 小白默认「结构化填表卡片」编辑器：零语法符号暴露、多段经历增/删/排/复制、1–4 列排版一键切换、13 种全行业模块库与单段网页 AI 润色
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import {
+  defaultColumnAligns,
+  defaultColumnWidths,
+  formatRatioSummary,
+  resolveColumnAligns,
+  resolveColumnWidths,
+} from '../../../../shared/columnRatios'
 import {
   parseMarkdownToBlocks,
   serializeBlocksToMarkdown,
@@ -15,6 +22,7 @@ import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { Badge, Button, Icon, IconButton } from '../../design-system'
+import ColumnDistributionPopover from './ColumnDistributionPopover'
 import InlineRichInput from './InlineRichInput'
 import {
   CONTACT_ICON_OPTIONS,
@@ -45,6 +53,7 @@ export default function StructuredFormEditor({
   onClearPhoto,
   onRequireLogin,
   onSwitchToCanvas,
+  focusSectionRequest,
 }: {
   md: string
   /** 仅当外部（切模式、撤销、AI 整篇、母库重拼、版本恢复、实时观摩）改写 md 时递增，避免填表按键重解析跳焦 */
@@ -56,6 +65,7 @@ export default function StructuredFormEditor({
   onClearPhoto?: () => void
   onRequireLogin?: (reason: string) => void
   onSwitchToCanvas?: () => void
+  focusSectionRequest?: { idx: number; title?: string; seq: number } | null
 }) {
   const { isAuthed, refreshMe } = useAuth()
   const { toast } = useFeedback()
@@ -76,6 +86,7 @@ export default function StructuredFormEditor({
   const [customSecTitle, setCustomSecTitle] = useState('')
   const [polishingKey, setPolishingKey] = useState('')
   const [polishPreview, setPolishPreview] = useState<PolishPreviewState | null>(null)
+  const [highlightedSecId, setHighlightedSecId] = useState<string | null>(null)
 
   // Re-hydrate only when md changes externally (not from our own form edits)
   useEffect(() => {
@@ -85,6 +96,26 @@ export default function StructuredFormEditor({
     setDoc(parsed)
     lastEmittedMdRef.current = md
   }, [md, externalRev])
+
+  // 右侧画布点击模块 → 左侧填表平滑定位并短暂蓝框高亮
+  useEffect(() => {
+    if (!focusSectionRequest) return
+    const target =
+      docRef.current.sections[focusSectionRequest.idx] ??
+      (focusSectionRequest.title
+        ? docRef.current.sections.find(s => s.title.trim() === focusSectionRequest.title?.trim())
+        : undefined)
+    if (!target) return
+    setHighlightedSecId(target.id)
+    requestAnimationFrame(() => {
+      const el = scrollContainerRef.current?.querySelector(`[data-form-sec="${target.id}"]`)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    const timer = setTimeout(() => {
+      setHighlightedSecId(cur => (cur === target.id ? null : cur))
+    }, 1500)
+    return () => clearTimeout(timer)
+  }, [focusSectionRequest])
 
   const commitDoc = (updater: (prev: ResumeDocumentModel) => ResumeDocumentModel) => {
     const next = updater(docRef.current)
@@ -262,6 +293,8 @@ export default function StructuredFormEditor({
             rawMd: '',
             dirty: true,
             cols: [...entry.cols],
+            ...(entry.colWidths ? { colWidths: [...entry.colWidths] } : {}),
+            ...(entry.colAligns ? { colAligns: [...entry.colAligns] } : {}),
             badges: [...entry.badges],
             bullets: [...entry.bullets],
           }
@@ -295,9 +328,18 @@ export default function StructuredFormEditor({
         } else {
           nextCols = Array.from({ length: nextCount }, (_, idx) => prevCols[idx] ?? '')
         }
-        return { ...cur, layout: nextLayout, cols: nextCols }
+        return {
+          ...cur,
+          layout: nextLayout,
+          cols: nextCols,
+          colWidths: nextCount >= 2 ? defaultColumnWidths(nextCount) : undefined,
+          colAligns: nextCount >= 2 ? defaultColumnAligns(nextCount) : undefined,
+        }
       })
     }
+
+    const resolvedWidths = colCount >= 2 ? resolveColumnWidths(entry.colWidths, colCount) : [100]
+    const resolvedAligns = colCount >= 2 ? resolveColumnAligns(entry.colAligns, colCount) : ['left' as const]
 
     const entryKey = `entry:${entry.id}`
     const activePreview = polishPreview?.targetKey === entryKey ? polishPreview : null
@@ -350,6 +392,38 @@ export default function StructuredFormEditor({
               })}
             </div>
 
+            {colCount >= 2 && (
+              <ColumnDistributionPopover
+                align="right"
+                colCount={colCount}
+                widths={resolvedWidths}
+                aligns={resolvedAligns}
+                onChange={(nextW, nextA) =>
+                  patchEntry(cur => ({
+                    ...cur,
+                    colWidths: nextW,
+                    colAligns: nextA,
+                  }))
+                }
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    title={locale === 'en' ? 'Adjust column width ratio & alignment' : '调整各列宽度比例与对齐'}
+                    onClick={toggle}
+                    className={`h-6 px-1.5 rounded-[var(--radius-md)] border inline-flex items-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      open
+                        ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <span className="font-studio-mono text-[10px]">{formatRatioSummary(resolvedWidths)}</span>
+                    <Icon name="chevron-down" size={10.5} />
+                  </button>
+                )}
+              />
+            )}
+
             <IconButton
               icon="arrow-up"
               label={locale === 'en' ? 'Move up' : '上移这段'}
@@ -381,20 +455,21 @@ export default function StructuredFormEditor({
 
         {!isCollapsed && (
           <div className="p-2.5 space-y-2.5 bg-[var(--surface-card)]">
-            {/* 1~4 column header inputs */}
+            {/* 1~4 column header inputs (mirroring proportional column ratios & alignments; 1col stays full width) */}
             <div
-              className={`grid gap-1.5 ${
-                colCount === 1
-                  ? 'grid-cols-1'
-                  : colCount === 2
-                    ? 'grid-cols-1 sm:grid-cols-12'
-                    : colCount === 3
-                      ? 'grid-cols-1 sm:grid-cols-3'
-                      : 'grid-cols-1 sm:grid-cols-2'
-              }`}
+              className={`grid gap-1.5 grid-cols-1 ${colCount >= 2 ? 'sm:grid-cols-[var(--cv-cols)]' : ''}`}
+              style={
+                colCount >= 2
+                  ? ({
+                      '--cv-cols': resolvedWidths.map(w => `minmax(0, ${w}fr)`).join(' '),
+                    } as CSSProperties)
+                  : undefined
+              }
             >
               {Array.from({ length: colCount }, (_, colIdx) => {
-                const spanCls = colCount === 2 ? (colIdx === 0 ? 'sm:col-span-8' : 'sm:col-span-4') : ''
+                const colAlign = resolvedAligns[colIdx] ?? 'left'
+                const alignCls =
+                  colAlign === 'right' ? 'sm:text-right' : colAlign === 'center' ? 'sm:text-center' : 'text-left'
                 return (
                   <input
                     key={colIdx}
@@ -410,9 +485,9 @@ export default function StructuredFormEditor({
                         return { ...cur, cols: nextCols }
                       })
                     }}
-                    className={`h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none transition-colors ${
+                    className={`w-full h-8 min-w-0 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none transition-colors ${
                       colIdx === 0 ? 'font-semibold' : ''
-                    } ${spanCls}`}
+                    } ${alignCls}`}
                   />
                 )
               })}
@@ -647,7 +722,12 @@ export default function StructuredFormEditor({
       <section
         key={sec.id}
         data-form-sec={sec.id}
-        className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden scroll-mt-14"
+        data-form-sec-idx={secIdx}
+        className={`rounded-[var(--radius-xl)] border bg-[var(--surface-card)] overflow-hidden scroll-mt-14 transition-colors ${
+          highlightedSecId === sec.id
+            ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/15'
+            : 'border-[var(--border-default)]'
+        }`}
       >
         {/* Section header bar */}
         <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2 flex-wrap">
@@ -773,7 +853,7 @@ export default function StructuredFormEditor({
                         inSidebar,
                       )
                     }
-                    className="w-24 sm:w-28 h-[30px] px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-medium text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none shrink-0"
+                    className="w-28 sm:w-44 h-[30px] px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-medium text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none shrink-0"
                   />
                   <InlineRichInput
                     className="flex-1"
@@ -909,7 +989,7 @@ export default function StructuredFormEditor({
                             inSidebar,
                           )
                         }
-                        className="w-24 sm:w-28 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-medium text-[var(--ink-primary)] outline-none shrink-0"
+                        className="w-28 sm:w-40 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-medium text-[var(--ink-primary)] outline-none shrink-0"
                       />
                       <input
                         type="text"

@@ -1,5 +1,13 @@
 // 简历排版样式（paper_opts）安全序列化与反序列化，打通本地 / 云端 / MCP / 公开分享页
-import type { AvatarConfig, AvatarShape, PaperOptions } from './renderContract'
+import {
+  ELEMENT_STYLE_KEYS,
+  sanitizeCustomCss,
+  type AvatarConfig,
+  type AvatarShape,
+  type ElementStyleKey,
+  type ElementStyleOverride,
+  type PaperOptions,
+} from './renderContract'
 
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 const SAFE_FONT_FAMILY_RE = /^['"A-Za-z0-9\s,\-_]+$/
@@ -60,6 +68,38 @@ export function sanitizeClientPaperOpts(raw: unknown): PaperOptions {
   if (o.atsBlind === true) {
     out.atsBlind = true
   }
+  if (typeof o.marginY === 'number' && Number.isFinite(o.marginY) && o.marginY >= 12 && o.marginY <= 72) {
+    out.marginY = Math.round(o.marginY)
+  }
+  if (typeof o.marginX === 'number' && Number.isFinite(o.marginX) && o.marginX >= 16 && o.marginX <= 72) {
+    out.marginX = Math.round(o.marginX)
+  }
+  if (o.justify === true) {
+    out.justify = true
+  }
+  if (o.elementStyles && typeof o.elementStyles === 'object') {
+    const rawMap = o.elementStyles as Record<string, unknown>
+    const cleanMap: Partial<Record<ElementStyleKey, ElementStyleOverride>> = {}
+    for (const key of ELEMENT_STYLE_KEYS) {
+      const entry = rawMap[key]
+      if (!entry || typeof entry !== 'object') continue
+      const rec = entry as Record<string, unknown>
+      const ov: ElementStyleOverride = {}
+      if (typeof rec.mt === 'number' && Number.isFinite(rec.mt) && rec.mt >= -12 && rec.mt <= 64) {
+        ov.mt = Math.round(rec.mt)
+      }
+      if (typeof rec.mb === 'number' && Number.isFinite(rec.mb) && rec.mb >= -12 && rec.mb <= 64) {
+        ov.mb = Math.round(rec.mb)
+      }
+      if (typeof rec.fs === 'number' && Number.isFinite(rec.fs) && rec.fs >= 9 && rec.fs <= 36) {
+        ov.fs = Number(rec.fs.toFixed(1))
+      }
+      if (Object.keys(ov).length > 0) cleanMap[key] = ov
+    }
+    if (Object.keys(cleanMap).length > 0) out.elementStyles = cleanMap
+  }
+  const safeCss = sanitizeCustomCss(o.customCss)
+  if (safeCss) out.customCss = safeCss
   return out
 }
 

@@ -1,7 +1,13 @@
 // /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 114 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
 import { BRAND } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
-import { FONT_STYLESHEETS, PAPER_DIMENSIONS, PAPER_RESET, resolvePaperSize } from '../../web/src/features/resume/renderContract'
+import {
+  buildPaperExtraCss,
+  FONT_STYLESHEETS,
+  PAPER_DIMENSIONS,
+  PAPER_RESET,
+  resolvePaperSize,
+} from '../../web/src/features/resume/renderContract'
 import { TPL_SET } from '../_catalog'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { PUBLIC_RESUME_CSP, esc, SSR_BRAND_MARK_HTML } from '../_seo/render'
@@ -39,6 +45,7 @@ export const onRequestGet: PagesFunction = async (context) => {
     const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
     const seed = await templateSeed(env, context.request.url, safeTpl).catch((): { slug?: string } => ({}))
     const paperHtml = renderPaper(r.content_md || '', seed, opts, photo)
+    const paperExtraCss = buildPaperExtraCss(opts)
     const paperDim = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)]
     const candidateSkin = skinHref(seed.slug || safeTpl)
     const skin = SAFE_SKIN_RE.test(candidateSkin) ? candidateSkin : '/css/style_22.css'
@@ -51,7 +58,7 @@ export const onRequestGet: PagesFunction = async (context) => {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | cvkit 简历分享</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${esc(origin + '/r/' + encodeURIComponent(id))}">
+<link rel="canonical" href="${esc(`${origin}/r/${encodeURIComponent(id)}`)}">
 <meta property="og:title" content="${esc(title)} | cvkit">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="/common.css">
@@ -67,11 +74,11 @@ body{margin:0;background:#F3F4F6;background-image:radial-gradient(#D1D5DB 1px,tr
 .bar .nav-lnk{color:#52525B;text-decoration:none;font-size:12.5px;padding:4px 8px;border-radius:6px}.bar .nav-lnk:hover{background:#F4F4F6;color:${BRAND.inkHex}}
 .bar .cta{margin-left:auto;background:${BRAND.primaryHex};color:#fff;padding:6px 13px;border-radius:6px;text-decoration:none;font-weight:600;font-size:12.5px}.bar .cta:hover{background:${BRAND.primaryHoverHex}}
 .stage{padding:24px 12px 48px;overflow:auto}
-.paper-shell{width:${paperDim.widthPx}px;margin:0 auto;background:#fff;border:1px solid #D1D5DB;position:relative}
+.paper-shell{width:${paperDim.widthPx}px;margin:0 auto;background:#fff;border:1px solid #D1D5DB;position:relative;contain:layout style}
 @media(max-width:840px){.paper-shell{zoom:.46}}
 @page{size:${paperDim.cssPage} portrait;margin:0}
-@media print{body{background:#fff;background-image:none}.bar{display:none}.stage{padding:0}.paper-shell{border:0;zoom:1}}
-</style></head><body>
+@media print{body{background:#fff;background-image:none}.bar{display:none}.stage{padding:0}.paper-shell{border:0;zoom:1;contain:none}}
+</style>${paperExtraCss ? `\n<style>${paperExtraCss}</style>` : ''}</head><body>
 <header class="bar">
   <a class="brand" href="/">${SSR_BRAND_MARK_HTML}<span>cvkit</span></a>
   <a class="nav-lnk" href="/gallery">简历广场</a>

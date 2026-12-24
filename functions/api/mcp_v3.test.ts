@@ -315,7 +315,9 @@ describe('_mcpPatch pure helpers', () => {
     const addCol = applyLayoutEdit(flexMd, { line: 2, action: 'add_col', placeholder: '前端实习生' })
     expect(addCol.ok).toBe(true)
     if (addCol.ok) {
-      expect(addCol.md).toContain('::: 33 center')
+      expect(addCol.md).toContain('::: start 46 left')
+      expect(addCol.md).toContain('::: 30 center')
+      expect(addCol.md).toContain('::: 24 right')
       expect(addCol.md).toContain('前端实习生')
     }
 

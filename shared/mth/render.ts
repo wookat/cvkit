@@ -23,6 +23,7 @@ export function convertResumeDOM(
   const source = main || fragment
   const result = owner.createElement('div')
   let module: HTMLDivElement | null = null
+  let moduleIdx = 0
   for (const child of Array.from(source.childNodes)) {
     if (child.nodeType !== 1) continue
     const node = child as HTMLElement
@@ -30,6 +31,11 @@ export function convertResumeDOM(
       if (module) result.appendChild(module)
       module = owner.createElement('div')
       module.className = 'resume-module'
+      module.setAttribute('data-module-idx', String(moduleIdx++))
+      const h2Line = node.getAttribute('data-md-line')
+      if (h2Line !== null) module.setAttribute('data-module-line', h2Line)
+      const h2Title = (node.textContent || '').trim().slice(0, 48)
+      if (h2Title) module.setAttribute('data-module-title', h2Title)
       module.appendChild(node)
     } else {
       (module || result).appendChild(node)
