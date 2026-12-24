@@ -1,4 +1,4 @@
-// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 26 工具能力速览
+// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 28 工具能力速览
 import { useState } from 'react'
 import { resolveBrandOrigin } from '../../../../shared/brand'
 import type { McpTokenMeta } from '../../../../shared/types'
@@ -19,9 +19,9 @@ async function copySafe(text: string): Promise<boolean> {
 }
 
 const CAPABILITY_PILLS = [
-  { icon: 'layout-grid' as const, title: '114 套皮肤 · 10 种模块', desc: 'template_list / snippet_list / resume_create' },
-  { icon: 'columns' as const, title: '外科手术 Patch & 多栏对齐', desc: 'resume_patch / resume_insert_block / resume_layout_edit' },
-  { icon: 'image' as const, title: '头像定位 · 正文插图 · 控页', desc: 'resume_avatar_set / resume_style_set / resume_inspect' },
+  { icon: 'layout-grid' as const, title: '160 套皮肤 · 10 种模块', desc: 'template_list / snippet_list / resume_create' },
+  { icon: 'columns' as const, title: 'CVMD 1.0 Patch & 多栏对齐', desc: 'resume_patch / resume_insert_block / resume_layout_edit' },
+  { icon: 'image' as const, title: '头像质感 · 插图与水印 · 控页', desc: 'resume_avatar_set / resume_image_style / resume_inspect' },
   { icon: 'eye' as const, title: '免登录实时观摩 · PDF 导出', desc: '/live/:id 蓝光实时同步 · resume_export (PDF/PNG/MD)' },
 ] as const
 
@@ -68,7 +68,7 @@ export default function AgentIntegrationHub({
       ),
     },
     codex: {
-      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 27 个简历工具）',
+      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 28 个简历工具）',
       code: `[mcp_servers.cvkit]
 url = "${mcpUrl}"
 http_headers = { Authorization = "Bearer ${tokenVal}" }`,
@@ -154,8 +154,15 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
           <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
             AI Agent 接入中心（MCP v3 + Skill + Open API）
           </h2>
-          <Badge tone="accent">27 个 MCP 工具</Badge>
+          <Badge tone="accent">28 个 MCP 工具</Badge>
           <Badge tone="success">实时观摩 /live</Badge>
+          <a
+            href="/docs/mcp-setup"
+            className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-fg)] hover:underline"
+          >
+            <Icon name="book-open" size={13} />
+            <span>完整文档与 7 套提示词 →</span>
+          </a>
         </div>
         <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
           通过{' '}
@@ -357,7 +364,7 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
               第 3 步 · 安装 cvkit Agent Skill（强烈推荐）
             </h3>
             <p className="text-[11px] text-[var(--ink-muted)]">
-              安装后 Agent 会自动掌握 27 个工具编排、多栏/表格语法、1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
+              安装后 Agent 会自动掌握 28 个工具编排、CVMD 1.0 多栏/图标语法、插图水印与 1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
             </p>
           </div>
           <Tabs

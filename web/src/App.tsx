@@ -35,6 +35,7 @@ const AdminPage = lazy(() => import('./features/admin/AdminPage'))
 const CommunityPage = lazy(() => import('./features/community/CommunityPage'))
 const ProgressPage = lazy(() => import('./features/progress/ProgressPage'))
 const BuilderChat = lazy(() => import('./features/builder/BuilderChat'))
+const DocsPage = lazy(() => import('./features/docs/DocsPage'))
 
 const PAGE_FALLBACK = (
   <div className="max-w-5xl mx-auto p-6 space-y-4">
@@ -65,6 +66,7 @@ const PAGE_TITLE_KEY: Readonly<Record<PageKey, I18nKey | null>> = {
   account: 'nav.account',
   admin: 'nav.adminFull',
   builder: 'nav.builder',
+  docs: 'nav.docs',
 }
 
 export default function App() {
@@ -176,6 +178,7 @@ export default function App() {
             onGoResumes={() => navigate({ page: 'resumes' })}
             onGoAccount={() => navigate({ page: 'account' })}
             onGoAccountAgent={() => navigate({ page: 'account' }, { hash: 'agent' })}
+            onGoDocs={() => navigate({ page: 'docs' })}
             onPickTemplate={tplId => navigate({ page: 'editor', templateId: tplId })}
             onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
             onLogin={() => login()}
@@ -330,6 +333,12 @@ export default function App() {
                   onSelect: () => navigate({ page: 'community' }),
                 },
                 {
+                  id: 'docs',
+                  label: t('nav.docs'),
+                  icon: 'book-open',
+                  onSelect: () => navigate({ page: 'docs' }),
+                },
+                {
                   id: 'gallery',
                   label: t('nav.gallery'),
                   icon: 'external-link',
@@ -338,6 +347,20 @@ export default function App() {
                 },
               ]}
             />
+
+            <button
+              type="button"
+              aria-current={route.page === 'docs' ? 'page' : undefined}
+              onClick={() => navigate({ page: 'docs' })}
+              className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                route.page === 'docs'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+              }`}
+            >
+              <Icon name="book-open" size={14} />
+              <span>{t('nav.docs')}</span>
+            </button>
 
             {me?.canReadAdmin && (
               <button
@@ -580,6 +603,13 @@ export default function App() {
                 key={syncTick}
                 onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
               />
+            ) : route.page === 'docs' ? (
+              <DocsPage
+                slug={route.docSlug}
+                onSelectSlug={nextSlug => navigate({ page: 'docs', docSlug: nextSlug })}
+                onGoTemplates={() => navigate({ page: 'templates' })}
+                onGoAgentHub={() => navigate({ page: 'account' }, { hash: 'agent' })}
+              />
             ) : (
               <BuilderChat
                 masterId={masterId}
@@ -625,6 +655,17 @@ export default function App() {
             >
               <Icon name="book-open" size={15} className="text-[var(--accent-fg)]" />
               <span>{t('nav.community')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMoreOpen(false)
+                navigate({ page: 'docs' })
+              }}
+              className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Icon name="book-open" size={15} className="text-[var(--accent-fg)]" />
+              <span>{t('nav.docs')}</span>
             </button>
             <a
               href="/gallery"
@@ -680,7 +721,11 @@ export default function App() {
             aria-expanded={mobileMoreOpen}
             onClick={() => setMobileMoreOpen(v => !v)}
             className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium cursor-pointer transition-colors ${
-              mobileMoreOpen || route.page === 'master' || route.page === 'community' || route.page === 'account'
+              mobileMoreOpen ||
+              route.page === 'master' ||
+              route.page === 'community' ||
+              route.page === 'account' ||
+              route.page === 'docs'
                 ? 'text-[var(--accent-fg)] font-semibold'
                 : 'text-[var(--ink-secondary)]'
             }`}

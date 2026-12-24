@@ -1,80 +1,99 @@
-# cvkit 简历 Markdown 与多栏排版语法手册
+# CVMD 1.0 简历 Markdown 语法与媒体排版手册
 
-在调用 `resume_create`、`resume_md_set`、`resume_patch` 或 `resume_insert_block` 时，严格遵循以下语法即可确保「原始源码 / 标准 MD / 完整画布 / 云端 PDF 导出」四端 100% 像素级一致。
+在调用 `resume_create`、`resume_md_set`、`resume_patch`、`resume_insert_block` 或 `resume_image_style` 时，严格遵循 **CVMD 1.0**（95% 标准 CommonMark + GFM，加 5 项最小简历排版扩展），即可确保「填表编辑 / 画布直改 / 标准 MD / 原始源码 / 云端 PDF·PNG 导出」全端 100% 像素级一致。
 
-## 1. 多栏水平对齐排版（`:::` 语法）
-用于同一行内并排显示「公司（左）· 职位（中）· 时间（右）」或 2/3/4 栏布局，**同一简历的多段经历使用相同列宽与对齐即可保证上下垂直严格对齐**：
+> 向下兼容说明：解析器仍完整兼容旧版 `::: headStart` / `::: start ... ::: end` / `icon:name` / `!bg[...]` 语法，但新写作与局部改写请统一输出 **CVMD 1.0**。
+
+---
+
+## 1. 单行多栏对齐（`||` 与 `{宽+对齐}`）
+用于同一行内并排显示「公司（左）· 职位（中）· 时间（右）」或 2/3/4 栏布局。**同一简历的多段经历使用相同列宽与对齐即可垂直严格对齐**：
 
 ```markdown
-::: start 34 left
-**字节跳动 · 飞书**
-::: 33 center
-Web 前端开发实习生
-::: 33 right
-2024.06 - 2024.09
-::: end
+// 默认两栏（自动左对齐 + 右对齐）
+**浙江大学** · 计算机科学与技术（本科） || 2022.09 - 2026.06
+
+// 显式指定百分比宽度与 L/C/R 对齐（推荐使用统一比例）
+{46L 30C 24R} **字节跳动 · 飞书** || Web 前端开发实习生 || 2025.06 - 2025.09
+{68L 32R} **星辰科技 · 核心平台部** || 2023.07 - 至今
+
+// 四栏信息行（`-` 表示该列自动宽度）
+{25L 25C 25C 25R} 姓名：林见微 || 学历：硕士 || 意向：全栈 || 城市：上海
 ```
 
-- 语法格式：`::: start [宽度百分比10-90] [left|center|right]`，后续列 `::: [宽度] [对齐]`，结束 `::: end`。
-- 两栏常用：`::: start 65 left` + `::: 35 right`。
-- 三栏常用：`::: start 34 left` + `::: 33 center` + `::: 33 right`。
-- 四栏常用：`::: start 25 left` + `::: 25 center` + `::: 25 center` + `::: 25 right`。
-- 也可直接调用 `resume_layout_edit` 调整已有列的 `align`/`width` 或动态增删列，无需手算百分比。
+- 字面双竖线：放在反引号 `` `a || b` `` 中自动免疫，普通文本中写 `\||` 即可原样输出 `||`。
+- 也可直接调用 `resume_layout_edit` 动态修改已有单行/块级多栏的列对齐、列宽或增删列。
 
-## 2. 顶部个人名片区域（`::: headStart` / `!bg[...]`）
-不同皮肤的页眉分为两种常见容器，整文改写前请先用 `resume_md_get` 查看模板示例并保留其页眉边界：
+---
 
-**形式 A · `::: headStart` ... `::: headEnd`（如默认皮肤 `22` 等多数中文皮肤）**
+## 2. 块级容器（`::: header` / `::: main` / `::: cols`）
+全部容器统一使用单栈闭合 `:::`，多栏块内使用 `|||` 分隔各列（适合列内含多行段落、列表或头像图片的复杂布局）：
+
 ```markdown
-::: headStart
-::: start 16 left
-![个人头像](/images/avatar-placeholder.svg)
-::: 52 left
-## 林见微  资深前端工程师
-求职意向：前端架构师
-::: 32 right
-icon:phone 138-0000-0000
-icon:email lin@example.com
-::: end
-::: headEnd
-```
-
-**形式 B · `!bg[...]` 顶部色块横幅**
-```markdown
-!bg[
-::: start 75 left
+::: header
+::: cols 76L 24R
 # 林见微
-icon:phone 138-0000-0000 · icon:email lin@example.com · icon:github github.com/lin
-::: 25 right
+:phone: 138-0000-0000 · :email: lin@example.com · :github: [github.com/lin](https://github.com/lin)
+|||
 ![个人头像](/images/avatar-placeholder.svg)
-::: end
-]
+:::
+:::
+
+::: main
+## 实习经历
+{46L 30C 24R} **字节跳动 · 飞书** || 前端开发实习生 || 2024.06 - 2024.09
+- 优化核心文档首屏 LCP 指标由 2.8s 降至 1.1s（==-61%==）。
+:::
 ```
 
-## 3. 主题分割线（`---`）
-- 单独成行写 `---`（或 `***`、`___`），前后留空行即可渲染为与当前模板主题色一致的精细横线。
-- 避免把 `---` 紧贴在正文上一行（否则标准 Markdown 会将其解释为 Setext 标题）。
+- 整文改写前请先 `resume_md_get` 查看当前模板的页眉容器结构并保留其边界。
 
-## 4. GFM 标准表格与列对齐
-支持在单元格内混排 `**加粗**`、`` `代码标签` `` 与 `[链接](https://...)`：
+---
+
+## 3. 主题分割线（`---`）与 GFM 标准表格
+- 单独成行写 `---`（前后留空行）渲染为与当前模板主题色一致的精细横线。
+- GFM 表格支持列对齐（`:---` / `:---:` / `---:`）与单元格内混排 `**加粗**`、`` `代码` ``、`[链接](https://...)`：
 
 ```markdown
 | 维度 | 核心能力 | 熟练度 |
 | :--- | :---: | ---: |
 | 前端工程 | **React 19** / `TypeScript` / Vite | 精通 |
-| 云原生与后端 | Node.js / Cloudflare Workers / SQL | 熟练 |
+| 云原生后端 | Node.js / Cloudflare Workers / SQL | 熟练 |
 ```
 
-## 5. 内置矢量图标（`icon:<name>`）
-常用图标关键字：`icon:phone`、`icon:email`、`icon:wechat`、`icon:github`、`icon:link`、`icon:school`、`icon:work`、`icon:city`、`icon:user`、`icon:calendar`。
+---
 
-## 6. 头像与正文图片
-- **简历头像**：优先用 `resume_avatar_set` 上传 `photoDataUrl`（PNG/JPEG/WebP Base64，<= 512KB），支持 `width`（40–260px）、`shape`（`circle` / `round-square` / `square`）与 `hidden: true`。
-  - **原地嵌入模式（`floating: false`，推荐）**：自动替换正文中的 `![个人头像](/images/avatar-placeholder.svg)` 占位槽位，不会遮挡文字；使用 `resume_md_set` 重写时请保留该标记。
-  - **自由浮动定位模式（`floating: true` + `left`/`top`）**：若模板正文不含头像槽位，可传 `left`/`top`（A4 794×1123px 坐标系）自由摆放，并在 `resume_inspect` 中核对不与文字重叠。
-- **正文插图**：优先用 `resume_image_insert` 插入安全 `https://` 图片链接或 <= 90KB 的压缩 data URL。
+## 4. 荧光高亮与彩色重点文字
+- 暖黄默认高亮：`==核心指标提升 61%==`
+- 自定义背景高亮：`==高并发架构==(#e7f3f8)`
+- 自定义文字颜色：`[国家奖学金]{#0072e5}`
+- 代码块与行内代码内自动免疫，不会误解析。
 
-## 7. A4 控页排版最佳实践
-- 1 页 A4 有效高度为 `1123px`（宽度 `794px`）。
+---
+
+## 5. 内置矢量图标（`:name:` 白名单）
+内置 21 种原创内联 SVG 矢量图形、64 个严格白名单别名（不误伤 `12:30` 或 `http://`，PDF 矢量永不缺字）：
+- 联系与社交：`:email:`（`:mail:`）、`:phone:`（`:mobile:`）、`:location:`（`:city:`）、`:github:`、`:linkedin:`、`:globe:`（`:web:` / `:blog:`）、`:link:`、`:wechat:`、`:home:`、`:user:`
+- 经历与职业：`:school:`、`:work:`（`:business:` / `:practice:`）、`:project:`、`:calendar:`、`:code:`（`:technology:`）、`:book:`、`:google:`（`:bytedance:` / `:tencent:` / `:alibaba:`）
+- 亮点与装饰：`:trophy:`（`:award:`）、`:star:`、`:spark:`
+
+---
+
+## 6. 头像边框阴影、R2 短链图床与正文插图/水印
+- **R2 同源短链 `/i/<hex12>.<ext>`**：调用 `resume_avatar_set` 或 `resume_image_insert` 时，若传入 PNG/JPEG/WebP Base64 data URL，服务端会自动转存 Cloudflare R2 图床并改写为整洁短链 `/i/<hex12>.<ext>`；也可先调 `POST /api/media` 获取短链后再引用。
+  - **隐私提醒**：`/i/<key>` 为内容寻址公开短链，请勿上传身份证件原件。
+- **简历头像（`resume_avatar_set`）**：
+  - 支持 `photoDataUrl`（`/i/...` 或 `data:image/...`）、`width`（48–220px）、`shape`（`circle` / `round-square` / `square`）、`hidden`、`floating` + `left`/`top`（A4 794×1123px 坐标系）。
+  - 支持质感边框与阴影：`borderWidth`（0–6px）、`borderColor`（`"accent"` 跟随主题色或 `#hex`）、`shadow`（`none` / `soft` / `strong`）。
+- **正文插图与底层水印（`resume_image_insert` + `resume_image_style`）**：
+  - `placement: "inline"`（正文流，支持 `align: "left" | "center" | "right"` 与 `width: 40..720`）
+  - `placement: "floating"`（自由浮动，覆盖于正文上方，支持 `left: 0..780`、`top: 0..3300`、`opacity: 0.05..1`）
+  - `placement: "watermark"`（底层水印，置于全部文字底层 `z-index: 0`，推荐 `opacity: 0.08..0.2`，导出 PDF/PNG 与画布预览 100% 一致；带不透明深色页眉横幅的模板建议将水印 `top` 摆在正文白色区域）。
+  - 支持 `radius`（0–32px）、`borderWidth`（0–4px）、`borderColor`、`shadow`（`none` / `soft` / `strong`）以及 `remove: true` 删除图片并自动位移重编号配置。
+
+---
+
+## 7. A4 / US Letter 控页最佳实践
+- 1 页 A4 有效尺寸 `794 × 1123px`（US Letter 为 `816 × 1056px`）。
 - 推荐默认字号 `13px–14px`，行距 `1.4–1.55`；每段经历保持 2–4 条量化成果（动词 + 方案 + 量化指标）。
-- 超页排查优先级：先看 `resume_inspect` 的 `overflowPx` -> 小于 90px 调 `resume_style_set` -> 大于 90px 用 `resume_patch` 精简冗长句子 -> 复查直到 `fits === true`。
+- 超页排查闭环：先调 `resume_inspect` 看 `overflowPx` → 小于 90px 用 `resume_style_set` 微调字号/行距/页边距 → 大于 90px 用 `resume_patch` 精简冗长表述 → 复查直到 `fits === true`。

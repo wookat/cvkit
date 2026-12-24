@@ -13,6 +13,7 @@ export type PageKey =
   | 'account'
   | 'admin'
   | 'builder'
+  | 'docs'
 
 export interface AppRoute {
   page: PageKey
@@ -20,6 +21,7 @@ export interface AppRoute {
   resumeId?: string
   exampleId: string
   watchToken?: string
+  docSlug?: string
 }
 
 const ROUTE_EVENT = 'cvkit:route'
@@ -41,6 +43,20 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   const tpl = qs.get('tpl') || ''
   const ex = qs.get('ex') || ''
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
+
+  // 官方内置帮助文档路由：/docs 与 /docs/:slug
+  if (cleanPath === '/docs') {
+    return { page: 'docs', templateId: '', exampleId: '', docSlug: 'quick-start' }
+  }
+  const docsMatch = cleanPath.match(/^\/docs\/([^/]+)$/)
+  if (docsMatch) {
+    return {
+      page: 'docs',
+      templateId: '',
+      exampleId: '',
+      docSlug: decodeURIComponent(docsMatch[1]),
+    }
+  }
 
   // 免登录实时观摩 Agent 编辑路由：/live/:id?t=<watchToken>
   const liveMatch = cleanPath.match(/^\/live\/([^/]+)$/)
@@ -83,6 +99,11 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 
 export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): string {
   if (route.page === 'landing') return '/'
+  if (route.page === 'docs') {
+    return route.docSlug && route.docSlug !== 'quick-start'
+      ? `/docs/${encodeURIComponent(route.docSlug)}`
+      : '/docs'
+  }
   if (route.page === 'live' && route.resumeId) {
     const base = `/live/${encodeURIComponent(route.resumeId)}`
     return route.watchToken ? `${base}?t=${encodeURIComponent(route.watchToken)}` : base

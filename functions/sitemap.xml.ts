@@ -14,6 +14,13 @@ export const onRequestGet: PagesFunction = async context => {
   ).all<{ id: string }>()
   const urls = [
     '',
+    '/docs',
+    '/docs/quick-start',
+    '/docs/cvmd-syntax',
+    '/docs/layout-media',
+    '/docs/mcp-setup',
+    '/docs/agent-records',
+    '/docs/agent-control',
     '/gallery',
     '/jianli',
     ...OCCUPATIONS.flatMap(o => [`/jianli/${o.slug}`, `/jianli/${o.slug}/zenmexie`, `/jianli/${o.slug}/fanwen`]),

@@ -78,6 +78,7 @@ export default function Landing({
   onGoResumes,
   onGoAccount,
   onGoAccountAgent,
+  onGoDocs,
   onPickTemplate,
   onOpenResume,
   onLogin,
@@ -89,6 +90,7 @@ export default function Landing({
   onGoResumes: () => void
   onGoAccount: () => void
   onGoAccountAgent?: () => void
+  onGoDocs?: () => void
   onPickTemplate: (templateId: string) => void
   onOpenResume?: (resumeId: string) => void
   onLogin: () => void
@@ -126,6 +128,13 @@ export default function Landing({
                 className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
               >
                 {t('nav.resumes')}
+              </button>
+              <button
+                type="button"
+                onClick={onGoDocs}
+                className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+              >
+                {t('nav.docs')}
               </button>
               <a
                 href="/gallery"
@@ -595,6 +604,9 @@ export default function Landing({
       <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-6 px-4 text-xs text-[var(--ink-muted)]">
         <div className="max-w-[1120px] mx-auto space-y-3">
           <nav aria-label="按职业找简历" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+            <a href="/docs" className="hover:text-[var(--ink-primary)] hover:underline">
+              {t('nav.docs')}
+            </a>
             <a href="/jianli" className="hover:text-[var(--ink-primary)] hover:underline">
               {t('landing.footer.byRole')}
             </a>

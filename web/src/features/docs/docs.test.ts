@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { ICON_ALIAS_COUNT, ICON_GALLERY_ITEMS, ICON_GLYPH_COUNT } from '../../../../shared/mth/icons'
+import { buildRouteUrl, parseRoute } from '../../core/router'
+import { DOC_SLUGS, getDocChapter, getDocsChapters } from './docsContent'
+
+describe('Built-in /docs Help Center & Dual Skill Sync', () => {
+  it('defines all 6 official chapters with valid sections and dynamic origin', () => {
+    expect(DOC_SLUGS).toEqual([
+      'quick-start',
+      'cvmd-syntax',
+      'layout-media',
+      'mcp-setup',
+      'agent-records',
+      'agent-control',
+    ])
+
+    const chapters = getDocsChapters('https://example.cvkit.test')
+    expect(chapters).toHaveLength(6)
+    for (const ch of chapters) {
+      expect(ch.title.length).toBeGreaterThan(2)
+      expect(ch.summary.length).toBeGreaterThan(10)
+      expect(ch.sections.length).toBeGreaterThanOrEqual(2)
+    }
+
+    const mcpCh = getDocChapter('mcp-setup', 'https://example.cvkit.test')
+    const mcpSerialized = JSON.stringify(mcpCh)
+    expect(mcpSerialized).toContain('https://example.cvkit.test/api/mcp')
+    expect(mcpSerialized).toContain('resume_image_style')
+    expect(mcpSerialized).toContain('28')
+
+    const ctrlCh = getDocChapter('agent-control', 'https://example.cvkit.test')
+    const totalPrompts = ctrlCh.sections.reduce((acc, s) => acc + (s.prompts?.length ?? 0), 0)
+    expect(totalPrompts).toBeGreaterThanOrEqual(7)
+
+    const syntaxCh = getDocChapter('cvmd-syntax', 'https://example.cvkit.test')
+    expect(syntaxCh.sections.some(s => s.showIconWall)).toBe(true)
+    expect(ICON_GLYPH_COUNT).toBe(21)
+    expect(ICON_ALIAS_COUNT).toBe(64)
+    expect(ICON_GALLERY_ITEMS.length).toBeGreaterThanOrEqual(18)
+
+    // Unknown slug safely falls back to quick-start
+    expect(getDocChapter('non-existent-slug', 'https://example.cvkit.test').slug).toBe('quick-start')
+  })
+
+  it('routes /docs and /docs/:slug cleanly in SPA router', () => {
+    expect(parseRoute('/docs', '')).toMatchObject({ page: 'docs', docSlug: 'quick-start' })
+    expect(parseRoute('/docs/cvmd-syntax', '')).toMatchObject({ page: 'docs', docSlug: 'cvmd-syntax' })
+    expect(parseRoute('/docs/agent-control', '')).toMatchObject({ page: 'docs', docSlug: 'agent-control' })
+    expect(buildRouteUrl({ page: 'docs' })).toBe('/docs')
+    expect(buildRouteUrl({ page: 'docs', docSlug: 'mcp-setup' })).toBe('/docs/mcp-setup')
+  })
+
+  it('keeps .agents/skills/cvkit and public/skills/cvkit byte-identical and updated to CVMD 1.0 + 28 tools + 160 templates', () => {
+    const root = process.cwd()
+    const agentSkill = readFileSync(resolve(root, '.agents/skills/cvkit/SKILL.md'), 'utf8')
+    const publicSkill = readFileSync(resolve(root, 'public/skills/cvkit/SKILL.md'), 'utf8')
+    const agentSyntax = readFileSync(resolve(root, '.agents/skills/cvkit/references/syntax.md'), 'utf8')
+    const publicSyntax = readFileSync(resolve(root, 'public/skills/cvkit/references/syntax.md'), 'utf8')
+
+    expect(agentSkill).toBe(publicSkill)
+    expect(agentSyntax).toBe(publicSyntax)
+
+    expect(agentSkill).toContain('160')
+    expect(agentSkill).toContain('28')
+    expect(agentSkill).toContain('resume_image_style')
+    expect(agentSkill).toContain('CVMD 1.0')
+    expect(agentSkill).not.toContain('114')
+
+    expect(agentSyntax).toContain('CVMD 1.0')
+    expect(agentSyntax).toContain('||')
+    expect(agentSyntax).toContain('::: cols')
+    expect(agentSyntax).toContain(':email:')
+    expect(agentSyntax).toContain('/i/')
+  })
+
+  it('does not hardcode production hostname in docsContent.ts', () => {
+    const src = readFileSync(resolve(process.cwd(), 'web/src/features/docs/docsContent.ts'), 'utf8')
+    expect(src).not.toContain('codecv.zalize.com')
+  })
+})

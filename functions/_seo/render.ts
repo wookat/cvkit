@@ -78,6 +78,7 @@ export function ssrHeaderHtml(active?: SsrNavKey): string {
     { href: '/progress', label: '投递进度' },
     { key: 'jianli', href: '/jianli', label: '职业简历' },
     { key: 'gallery', href: '/gallery', label: '简历广场' },
+    { href: '/docs', label: '使用指南' },
     { key: 'community', href: '/community', label: '社区' },
   ]
   const links = navItems
@@ -90,7 +91,7 @@ const footer = (origin: string) => `<footer class="foot"><div class="wrap">
 <div class="cols"><div><h3>按职业找简历</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}">${esc(o.name)}简历模板</a>`).join('')}</div>
 <div><h3>简历怎么写</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}/zenmexie">${esc(o.name)}简历怎么写</a>`).join('')}</div>
 <div><h3>简历范文</h3>${OCCUPATIONS.map(o => `<a href="/jianli/${o.slug}/fanwen">${esc(o.name)}简历范文</a>`).join('')}</div>
-<div><h3>${esc(BRAND.name)}</h3><a href="/templates">免费在线简历编辑器</a><a href="/jianli">职业简历导航</a><a href="/gallery">简历广场</a><a href="/community">社区与面经</a></div></div>
+<div><h3>${esc(BRAND.name)}</h3><a href="/templates">免费在线简历编辑器</a><a href="/docs">使用指南与语法手册</a><a href="/jianli">职业简历导航</a><a href="/gallery">简历广场</a><a href="/community">社区与面经</a></div></div>
 <p class="copy">${esc(BRAND.name)} · ${esc(brandHostOf(origin))} · 免登录在线简历编辑，支持 A4 &amp; US Letter，PDF / PNG / Word / Markdown 导出</p></div></footer>`
 
 const CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#FAFAFB;color:${BRAND.inkHex};font:14.5px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
