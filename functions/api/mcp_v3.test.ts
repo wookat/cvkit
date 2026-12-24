@@ -683,5 +683,27 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     const mdAfter = await callTool('resume_md_get', { resumeId: rid })
     expect(mdAfter.isError).toBe(false)
     expect(mdAfter.payload.result.content[0].text).not.toContain(ins.data.imageSrc)
+
+    // 6. Adversarial checks: spoofed PNG magic bytes rejected on resume_avatar_set; invalid imageSrc & missing remove rejected on resume_image_style
+    const spoofedAvatar = await callTool('resume_avatar_set', {
+      resumeId: rid,
+      photoDataUrl: 'data:image/png;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzY3JpcHQ+YWxlcnQoMSk8L3NjcmlwdD48L3N2Zz4=',
+    })
+    expect(spoofedAvatar.isError).toBe(true)
+
+    const badStyle = await callTool('resume_image_style', {
+      resumeId: rid,
+      imageSrc: 'javascript:alert(1)',
+      width: 200,
+    })
+    expect(badStyle.isError).toBe(true)
+
+    const missingRemove = await callTool('resume_image_style', {
+      resumeId: rid,
+      imageSrc: ins.data.imageSrc,
+      occurrence: 0,
+      remove: true,
+    })
+    expect(missingRemove.isError).toBe(true)
   })
 })

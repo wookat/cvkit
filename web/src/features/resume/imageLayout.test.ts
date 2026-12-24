@@ -4,8 +4,12 @@ import {
   canonicalImageKey,
   enumerateInlineImages,
   expandMediaUrlsForExport,
+  insertMarkdownImage,
   migrateImageConfigKey,
+  removeMarkdownImageAt,
+  replaceImageConfigAt,
   shiftImageConfigsOnDelete,
+  shiftImageConfigsOnInsert,
 } from './imageMarkdown'
 import {
   buildPaperExtraCss,
@@ -239,5 +243,57 @@ describe('Task 4: Avatar border/shadow & 4-way isomorphic inline-image / waterma
     expect(exported).toContain('![插图](https://codecv.zalize.com/i/a8f20c94e1b7.webp)')
     expect(exported).toContain('`![示例](/i/111111111111.png)`')
     expect(exported).toContain('![代码内](/i/222222222222.jpg)')
+  })
+
+  it('inserts images inside ::: envelope templates, skips code blocks when enumerating, rejects out-of-bounds delete, and shifts duplicate configs cleanly', () => {
+    // Important #4: envelope template ending with :::
+    const envMd = '::: main\n## 经历\n- 核心交付\n:::'
+    const ins = insertMarkdownImage(envMd, '/i/a8f20c94e1b7.webp', '架构图')
+    expect(ins.md).toBe('::: main\n## 经历\n- 核心交付\n![架构图](/i/a8f20c94e1b7.webp)\n:::')
+
+    // Minor #10: images in inline code / fenced code are skipped
+    const withCode = [
+      '示例 `![fake](/i/aaaaaaaaaaaa.webp)`',
+      '```md',
+      '![fenced](/i/aaaaaaaaaaaa.webp)',
+      '```',
+      '![real](/i/aaaaaaaaaaaa.webp)',
+    ].join('\n')
+    const listed = enumerateInlineImages(withCode)
+    expect(listed).toHaveLength(1)
+    expect(listed[0].alt).toBe('real')
+    expect(listed[0].occurrence).toBe(0)
+
+    // Important #5: out-of-bounds occurrence does NOT delete occurrence 0
+    expect(removeMarkdownImageAt(withCode, '/i/aaaaaaaaaaaa.webp', '', 2)).toBe(withCode)
+
+    // Important #5: shiftImageConfigsOnInsert & replaceImageConfigAt
+    const inserted = shiftImageConfigsOnInsert(
+      { '/i/aaaaaaaaaaaa.webp#0': { width: 300 } },
+      '/i/aaaaaaaaaaaa.webp',
+      0,
+      { width: 160 },
+    )
+    expect(inserted).toEqual({
+      '/i/aaaaaaaaaaaa.webp#0': { width: 160 },
+      '/i/aaaaaaaaaaaa.webp#1': { width: 300 },
+    })
+
+    const replaced = replaceImageConfigAt(
+      {
+        '/i/aaaaaaaaaaaa.webp#0': { width: 120 },
+        '/i/aaaaaaaaaaaa.webp#1': { width: 220 },
+        '/i/bbbbbbbbbbbb.png#0': { width: 340 },
+      },
+      '/i/aaaaaaaaaaaa.webp',
+      0,
+      '/i/bbbbbbbbbbbb.png',
+      0,
+    )
+    expect(replaced).toEqual({
+      '/i/aaaaaaaaaaaa.webp#0': { width: 220 },
+      '/i/bbbbbbbbbbbb.png#0': { width: 120 },
+      '/i/bbbbbbbbbbbb.png#1': { width: 340 },
+    })
   })
 })

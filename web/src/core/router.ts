@@ -37,6 +37,14 @@ const STATIC_PATHS: Readonly<Record<string, PageKey>> = {
   '/builder': 'builder',
 }
 
+function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
 export function parseRoute(pathname: string, search: string): AppRoute {
   const qs = new URLSearchParams(search)
   const r = qs.get('r') || undefined
@@ -54,7 +62,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
       page: 'docs',
       templateId: '',
       exampleId: '',
-      docSlug: decodeURIComponent(docsMatch[1]),
+      docSlug: safeDecodeSegment(docsMatch[1]),
     }
   }
 
@@ -63,7 +71,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   if (liveMatch) {
     return {
       page: 'live',
-      resumeId: decodeURIComponent(liveMatch[1]),
+      resumeId: safeDecodeSegment(liveMatch[1]),
       templateId: '',
       exampleId: '',
       watchToken: qs.get('t') || undefined,

@@ -27,10 +27,11 @@ import {
   enumerateInlineImages,
   hasInlineAvatarMarkdown,
   insertMarkdownImage,
-  migrateImageConfigKey,
   removeMarkdownImageAt,
+  replaceImageConfigAt,
   replaceMarkdownImageAt,
   shiftImageConfigsOnDelete,
+  shiftImageConfigsOnInsert,
 } from './imageMarkdown'
 import { insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
@@ -138,6 +139,8 @@ export default function EditorPage({
   const [tplSearch, setTplSearch] = useState('')
 
   const [opts, setOpts] = useState<PaperOptions>({ zoom: 1, color: '' })
+  const optsLatestRef = useRef(opts)
+  optsLatestRef.current = opts
   const [autoFitZoom, setAutoFitZoom] = useState(true)
   const [liveZoom, setLiveZoom] = useState(0.75)
   const [targetPages, setTargetPages] = useState<number | null>(null)
@@ -788,12 +791,13 @@ export default function EditorPage({
       const { src, hosted } = await uploadImageFile(f, 'avatar')
       setPhoto(src)
       extrasRef.current.photo = src
-      // 若之前隐藏了头像，上传新照片时自动恢复显示
-      let nextOpts = opts
-      if (opts.avatar?.hidden) {
-        const cleaned = { ...opts.avatar }
+      // 若之前隐藏了头像，上传新照片时自动恢复显示（读取异步完成后的最新 opts）
+      const curOpts = optsLatestRef.current
+      let nextOpts = curOpts
+      if (curOpts.avatar?.hidden) {
+        const cleaned = { ...curOpts.avatar }
         delete cleaned.hidden
-        nextOpts = { ...opts, avatar: Object.keys(cleaned).length ? cleaned : undefined }
+        nextOpts = { ...curOpts, avatar: Object.keys(cleaned).length ? cleaned : undefined }
         setOpts(nextOpts)
         extrasRef.current.paper_opts = serializePaperOpts(nextOpts)
       }
@@ -844,19 +848,24 @@ export default function EditorPage({
     try {
       const { src, hosted } = await uploadImageFile(f, 'inline')
       const baseAlt = f.name.replace(/\.[^.]+$/, '').slice(0, 24) || '插图'
+      const curMd = mdLatestRef.current
+      const curOpts = optsLatestRef.current
       const cursor = editMode === 'source' ? cmRef.current?.view?.state.selection.main.head : undefined
-      const { md: nextMd, nextCursor } = insertMarkdownImage(md, src, baseAlt, cursor)
-      const matching = enumerateInlineImages(nextMd).filter(item => item.src === src)
-      const insertedKey = matching[matching.length - 1]?.key ?? canonicalImageKey(src, 0)
-      handleOptsChange({
-        ...opts,
-        images: {
-          ...(opts.images ?? {}),
-          [insertedKey]: { width: 160, align: 'center', placement: 'inline' },
-        },
+      const { md: nextMd, nextCursor, tokenStart } = insertMarkdownImage(curMd, src, baseAlt, cursor)
+      const enumerated = enumerateInlineImages(nextMd)
+      const inserted =
+        enumerated.find(item => item.start === tokenStart) ??
+        enumerated.filter(item => item.src === src).slice(-1)[0]
+      const insertedOcc = inserted?.occurrence ?? 0
+      const nextImages = shiftImageConfigsOnInsert(curOpts.images, src, insertedOcc, {
+        width: 160,
+        align: 'center',
+        placement: 'inline',
       })
+      handleOptsChange({ ...curOpts, images: nextImages })
       dirtyRef.current = true
       manualEditRef.current = true
+      mdLatestRef.current = nextMd
       setMd(nextMd)
       setFormExternalRev(v => v + 1)
       if (editMode === 'source') {
@@ -882,23 +891,28 @@ export default function EditorPage({
   const replaceInlineImage = async (target: InlineImageRef, f: File) => {
     try {
       const { src: newSrc } = await uploadImageFile(f, 'inline')
+      const curMd = mdLatestRef.current
+      const curOpts = optsLatestRef.current
       const oldKey = canonicalImageKey(target.src, target.occurrence)
-      const nextMd = replaceMarkdownImageAt(md, target.src, target.alt, target.occurrence, newSrc)
-      if (nextMd === md) {
+      const nextMd = replaceMarkdownImageAt(curMd, target.src, target.alt, target.occurrence, newSrc)
+      if (nextMd === curMd) {
         toast('未在正文中定位到该图片标记', 'error')
         return
       }
       const nextList = enumerateInlineImages(nextMd)
-      const oldList = enumerateInlineImages(md)
+      const oldList = enumerateInlineImages(curMd)
       const oldIdx = oldList.findIndex(item => item.key === oldKey)
-      const newKey = (oldIdx >= 0 ? nextList[oldIdx]?.key : undefined) ?? canonicalImageKey(newSrc, 0)
-      const migratedImages = migrateImageConfigKey(opts.images, oldKey, newKey)
-      if (migratedImages !== opts.images) {
-        handleOptsChange({ ...opts, images: migratedImages })
+      const replacedItem = oldIdx >= 0 ? nextList[oldIdx] : undefined
+      const newOcc = replacedItem?.occurrence ?? 0
+      const newKey = replacedItem?.key ?? canonicalImageKey(newSrc, newOcc)
+      const migratedImages = replaceImageConfigAt(curOpts.images, target.src, target.occurrence, newSrc, newOcc)
+      if (migratedImages !== curOpts.images) {
+        handleOptsChange({ ...curOpts, images: migratedImages })
       }
       if (editingWatermarkKey === oldKey) setEditingWatermarkKey(newKey)
       dirtyRef.current = true
       manualEditRef.current = true
+      mdLatestRef.current = nextMd
       setMd(nextMd)
       setFormExternalRev(v => v + 1)
       toast('正文图片已替换', 'success')

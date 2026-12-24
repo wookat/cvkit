@@ -197,6 +197,22 @@ describe('R2 Media Hosting (/api/media, /i/:key) & cvkit-render R2 direct read',
     expect(okRes.headers.get('content-security-policy')).toContain("default-src 'none'")
     expect(okRes.headers.get('cross-origin-resource-policy')).toBe('cross-origin')
 
+    // Conditional If-None-Match returns 304 Not Modified
+    const etag = okRes.headers.get('etag')
+    expect(etag).toBeTruthy()
+    const notModRes = await getMediaRoute({
+      request: new Request(`https://codecv.zalize.com/i/${stored.key}`, {
+        headers: { 'if-none-match': etag! },
+      }),
+      env: { MEDIA: r2 } as any,
+      params: { key: stored.key },
+      waitUntil: () => {},
+      passThroughOnException: () => {},
+      next: async () => new Response(''),
+      data: {},
+    })
+    expect(notModRes.status).toBe(304)
+
     const badKeyRes = await getMediaRoute({
       request: new Request('https://codecv.zalize.com/i/../../etc/passwd.png'),
       env: { MEDIA: r2 } as any,

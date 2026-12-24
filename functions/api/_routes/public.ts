@@ -4,13 +4,14 @@ import { eq } from 'drizzle-orm'
 import { extractText as extractPdfText } from 'unpdf'
 import mammoth from 'mammoth'
 import { coverHref } from '../../../shared/compose'
+import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
 import { structureRawResumeText } from '../../../shared/resumeParse'
 import { MasterImportSchema, MeasureBodySchema } from '../../../shared/schemas'
 import type { GalleryResumeSummary, MianjingEntry, PostComment, PostSummary } from '../../../shared/types'
 import { resolvePrincipal } from '../../_auth'
 import { TPL_SET } from '../../_catalog'
 import { getPublicLlmInfo } from '../../_llm'
-import { decodeRasterDataUrl, MAX_MEDIA_BYTES, storeMediaBuffer } from '../../_media'
+import { decodeRasterDataUrlDetailed, MAX_MEDIA_BYTES, storeMediaBuffer } from '../../_media'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../../_paper'
 import * as s from '../../schema'
 import exportRoute, { measureResume, renderResume } from '../_export'
@@ -107,7 +108,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     if (!r) return notFound(c, '简历不存在')
     const ex = await dbOf(c).select().from(s.resumeExtra).where(eq(s.resumeExtra.resumeId, r.id))
     if (!ex.find(e => e.fieldKey === 'share_on' && e.valueMd === '1')) return notFound(c, '该简历未公开分享')
-    return c.json({ title: r.title, templateId: r.templateId, contentMd: r.contentMd })
+    return c.json({ title: r.title, templateId: r.templateId, contentMd: migrateLegacyCodeCvMd(r.contentMd || '') })
   })
 
   app.get('/gallery', async c => {
@@ -262,7 +263,12 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       return problem(c, 503, 'media_unavailable', '图床服务暂不可用，请稍后再试')
     }
 
+    const contentLen = Number(c.req.header('content-length') || '0')
     const ct = (c.req.header('content-type') || '').toLowerCase()
+    if (Number.isFinite(contentLen) && contentLen > (ct.includes('application/json') ? 3 * 1024 * 1024 : 2.5 * 1024 * 1024)) {
+      return problem(c, 413, 'payload_too_large', '单张图片体积不能超过 2MB')
+    }
+
     let bytes: Uint8Array | null = null
 
     if (ct.includes('multipart/form-data')) {
@@ -280,10 +286,14 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       if (!body || typeof body.dataUrl !== 'string') {
         return problem(c, 400, 'validation_error', '缺少有效的 dataUrl 图片数据')
       }
-      bytes = decodeRasterDataUrl(body.dataUrl)
-      if (!bytes) {
+      const decoded = decodeRasterDataUrlDetailed(body.dataUrl)
+      if (!decoded.ok) {
+        if (decoded.reason === 'too_large') {
+          return problem(c, 413, 'payload_too_large', '单张图片体积不能超过 2MB')
+        }
         return problem(c, 415, 'unsupported_media_type', '仅支持上传 WebP、JPEG、PNG 或 GIF 格式的位图图片（≤2MB）')
       }
+      bytes = decoded.bytes
     } else {
       return problem(c, 400, 'validation_error', '请使用 multipart/form-data 或 JSON { dataUrl } 上传图片')
     }

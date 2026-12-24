@@ -183,7 +183,7 @@ function decodeHtmlEntitiesForSchemeCheck(s: string): string {
 
 export function sanitizeLinkHref(raw: string): string {
   const trimmed = String(raw ?? '').trim()
-  if (!trimmed) return '#'
+  if (!trimmed || /\s/.test(trimmed)) return '#'
   const compact = decodeHtmlEntitiesForSchemeCheck(trimmed).replace(/[\u0000-\u0020]+/g, '')
   if (HAS_SCHEME_RE.test(compact) && !SAFE_LINK_SCHEME_RE.test(compact)) {
     return '#'
@@ -299,10 +299,14 @@ export function parseSingleLineCols(rawLine: string): ParsedSingleLineCols | nul
       continue
     }
 
-    // 跳过链接/图片 URL 括号区 [..](...) / ![..](...)
+    // 跳过链接/图片 URL 括号区 [..](...) / ![..](...)（仅匹配紧邻的 ] 接 (，绝不跨列吞掉 [文字]{#hex} || [链接](url)）
     if (body[i] === '[' && (i === 0 || body[i - 1] !== '\\')) {
-      const closeBracket = body.indexOf('](', i + 1)
-      if (closeBracket !== -1) {
+      const closeBracket = body.indexOf(']', i + 1)
+      if (
+        closeBracket !== -1 &&
+        body[closeBracket + 1] === '(' &&
+        !body.slice(i + 1, closeBracket).includes('[')
+      ) {
         const closeParen = body.indexOf(')', closeBracket + 2)
         if (closeParen !== -1) {
           cur += body.slice(i, closeParen + 1)
@@ -319,8 +323,15 @@ export function parseSingleLineCols(rawLine: string): ParsedSingleLineCols | nul
       continue
     }
 
-    // 命中未转义 ||（且非 |||）
-    if (body[i] === '|' && body[i + 1] === '|' && body[i + 2] !== '|') {
+    // 连续 3 个及以上竖线（如 |||）整体视为字面量，不切分也不遗留尾巴
+    if (body[i] === '|' && body[i + 1] === '|') {
+      let runLen = 2
+      while (i + runLen < n && body[i + runLen] === '|') runLen++
+      if (runLen >= 3) {
+        cur += body.slice(i, i + runLen)
+        i += runLen
+        continue
+      }
       cols.push(cur.trim())
       cur = ''
       i += 2

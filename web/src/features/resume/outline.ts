@@ -1,4 +1,5 @@
 // 实时 Markdown 文档大纲解析器（解析 # / ## / ### 标题与 1-based 行号，自动忽略围栏代码块）
+import { ICON_NAME_SET } from '../../../../shared/mth/icons'
 
 export interface OutlineNode {
   id: string
@@ -29,7 +30,9 @@ export function parseMarkdownOutline(md: string): OutlineNode[] {
       .replace(/==((?:(?!==)[^\n])+?)==(?:\(#[0-9a-fA-F]{3,8}\))?/g, '$1')
       .replace(/\[([^\[\]\n]+)\]\{#[0-9a-fA-F]{3,6}\}/g, '$1')
       .replace(/\bicon:[a-zA-Z0-9_-]+\s*/g, '')
-      .replace(/:([a-zA-Z0-9_]+):\s*/g, '')
+      .replace(/:([a-zA-Z0-9_]+):\s*/g, (m, name: string) =>
+        ICON_NAME_SET.has(name.toLowerCase()) ? '' : m,
+      )
       .replace(/\*\*|__|`/g, '')
       .replace(/&nbsp;/gi, ' ')
       .replace(/&amp;/gi, '&')

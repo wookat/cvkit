@@ -437,7 +437,7 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
               ['发现与模板（2）', '`template_list`、`snippet_list`', '检索 160 套全行业中英文皮肤模板与 10 种内置 CVMD 1.0 结构化模块'],
               ['大简历母库（5）', '`master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update`', '维护跨岗位经历母库，支持单次事务批量导入与一件事多版本写法管理'],
               ['简历生命周期（7）', '`resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete`', '创建单份或按 JD 从母库拼装简历、改名/换肤/目标页数与生命周期管理'],
-              ['正文与多栏（4）', '`resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`（共 5）', '带 1-based 行号读取、局部文本/行级外科手术 Patch、安全插块及单行 `||` / `::: cols` / GFM 表格列对齐增删'],
+              ['正文与多栏（5）', '`resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`', '带 1-based 行号读取、局部文本/行级外科手术 Patch、安全插块及单行 `||` / `::: cols` / GFM 表格列对齐增删'],
               ['样式、头像与插图/水印（4）', '`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style`', '调配色/字号/行距/页边距/元素矩阵/CSS/纸张/ATS；头像 R2 转存与边框阴影；正文插图插入与第 28 工具 `resume_image_style` 调控尺寸、对齐、自由浮动坐标与底层水印'],
               ['分享、回滚与交付（5）', '`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export`', '开关公开页 `/r/:id`、30 版历史快照秒级回滚、无水印高清 PNG 视觉自查（含 `pageCount`/`overflowPx`/`fits`）、导出 PDF / PNG / 绝对链接 MD'],
             ],

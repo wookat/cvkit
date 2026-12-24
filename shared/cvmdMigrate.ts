@@ -89,8 +89,8 @@ function escapeLiteralDoublePipeOutsideCode(s: string): string {
       }
     }
     if (s[i] === '[' && (i === 0 || s[i - 1] !== '\\')) {
-      const cb = s.indexOf('](', i + 1)
-      if (cb !== -1) {
+      const cb = s.indexOf(']', i + 1)
+      if (cb !== -1 && s[cb + 1] === '(' && !s.slice(i + 1, cb).includes('[')) {
         const cp = s.indexOf(')', cb + 2)
         if (cp !== -1) {
           out += s.slice(i, cp + 1)

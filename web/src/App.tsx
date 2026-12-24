@@ -333,12 +333,6 @@ export default function App() {
                   onSelect: () => navigate({ page: 'community' }),
                 },
                 {
-                  id: 'docs',
-                  label: t('nav.docs'),
-                  icon: 'book-open',
-                  onSelect: () => navigate({ page: 'docs' }),
-                },
-                {
                   id: 'gallery',
                   label: t('nav.gallery'),
                   icon: 'external-link',

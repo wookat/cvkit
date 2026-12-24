@@ -1,4 +1,4 @@
-// /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 114 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
+// /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 160 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
 import { BRAND } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction = async (context) => {
 
     const origin = new URL(context.request.url).origin
     const title = r.title || '公开简历'
-    const desc = (r.content_md || '').replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
+    const desc = contentMd.replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
 
     const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

@@ -72,21 +72,31 @@ export function validateImageBytes(bytes: Uint8Array): ValidatedImageMeta | null
 
 const RASTER_DATA_URL_RE = /^data:image\/(?:webp|jpeg|jpg|png|gif);base64,([A-Za-z0-9+/=\s]+)$/i
 
-export function decodeRasterDataUrl(dataUrl: string): Uint8Array | null {
+export type DecodeDataUrlResult =
+  | { ok: true; bytes: Uint8Array }
+  | { ok: false; reason: 'too_large' | 'invalid' }
+
+export function decodeRasterDataUrlDetailed(dataUrl: string): DecodeDataUrlResult {
   const m = RASTER_DATA_URL_RE.exec(String(dataUrl || '').trim())
-  if (!m) return null
+  if (!m) return { ok: false, reason: 'invalid' }
   const b64 = m[1].replace(/\s+/g, '')
-  // 粗略估算解码后字节数，提前拦截超限请求
-  if (b64.length > Math.ceil((MAX_MEDIA_BYTES * 4) / 3) + 64) return null
+  if (b64.length > Math.ceil((MAX_MEDIA_BYTES * 4) / 3) + 64) {
+    return { ok: false, reason: 'too_large' }
+  }
   try {
     const bin = atob(b64)
-    if (bin.length > MAX_MEDIA_BYTES) return null
+    if (bin.length > MAX_MEDIA_BYTES) return { ok: false, reason: 'too_large' }
     const bytes = new Uint8Array(bin.length)
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-    return bytes
+    return { ok: true, bytes }
   } catch {
-    return null
+    return { ok: false, reason: 'invalid' }
   }
+}
+
+export function decodeRasterDataUrl(dataUrl: string): Uint8Array | null {
+  const res = decodeRasterDataUrlDetailed(dataUrl)
+  return res.ok ? res.bytes : null
 }
 
 export async function computeMediaKey(bytes: Uint8Array, ext: MediaExt): Promise<string> {

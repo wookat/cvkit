@@ -13,12 +13,13 @@ import {
   insertMarkdownImage,
   removeMarkdownImageAt,
   shiftImageConfigsOnDelete,
+  shiftImageConfigsOnInsert,
 } from '../../web/src/features/resume/imageMarkdown'
 import { INSERT_SNIPPETS, insertSnippetIntoMd } from '../../web/src/features/resume/insertSnippets'
 import type { AvatarConfig, InlineImageConfig, PaperOptions } from '../../web/src/features/resume/renderContract'
 import catalogJson from '../../web/src/features/templates/catalog.json'
 import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
-import { decodeRasterDataUrl, storeMediaBuffer } from '../_media'
+import { decodeRasterDataUrl, storeMediaBuffer, validateImageBytes } from '../_media'
 import { sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { enforceResumeQuota, isPaidTier } from '../_quota'
 import * as s from '../schema'
@@ -934,18 +935,27 @@ export default function mcpRoute() {
           if (!safePhoto) {
             return toolErr('validation_error', '头像必须是合法的 /i/<key> 短链或 PNG/JPEG/WebP Base64 data URL（<=512KB）')
           }
-          if (safePhoto.startsWith('data:image/') && c.env.MEDIA) {
+          if (safePhoto.startsWith('data:image/')) {
             const rawBytes = decodeRasterDataUrl(safePhoto)
-            if (rawBytes) {
+            if (!rawBytes || !validateImageBytes(rawBytes)) {
+              return toolErr('validation_error', '头像内容不是合法的 PNG/JPEG/WebP/GIF 位图，或体积超过上限')
+            }
+            if (c.env.MEDIA) {
               const stored = await storeMediaBuffer(c.env.MEDIA, rawBytes, { scope: 'user', userId })
-              if (stored.ok) safePhoto = stored.path
+              if (!stored.ok) return toolErr('validation_error', stored.detail)
+              safePhoto = stored.path
             }
           }
           savedPhotoPath = safePhoto
           await upsertResumeExtra(c.env.DB, resumeId, 'photo', safePhoto)
         }
 
-        const nextAvatar: AvatarConfig = resetPosition ? {} : { ...(cur.opts.avatar ?? {}) }
+        const nextAvatar: AvatarConfig = { ...(cur.opts.avatar ?? {}) }
+        if (resetPosition) {
+          delete nextAvatar.floating
+          delete nextAvatar.left
+          delete nextAvatar.top
+        }
         if (hidden !== undefined) nextAvatar.hidden = hidden
         if (floating !== undefined) nextAvatar.floating = floating
         if (left !== undefined) {
@@ -1049,14 +1059,15 @@ export default function mcpRoute() {
           const clamped = Math.min(Math.max(1, afterLine), lines.length)
           cursorOffset = lines.slice(0, clamped).join('\n').length
         }
-        const { md: nextMd } = insertMarkdownImage(prevMd, finalSrc, alt, cursorOffset)
+        const { md: nextMd, tokenStart } = insertMarkdownImage(prevMd, finalSrc, alt, cursorOffset)
         if (prevMd && prevMd !== nextMd) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
         const changedLines = computeChangedLines(prevMd, nextMd)
 
-        // 计算新插入图片的稳定 canonicalKey 并写入初始排版配置
+        // 精确定位本次插入图片的真实出现序号，并向后位移后续重复图片配置
         const enumerated = enumerateInlineImages(nextMd)
-        const matching = enumerated.filter(item => item.src === finalSrc)
-        const insertedItem = matching[matching.length - 1]
+        const insertedItem =
+          enumerated.find(item => item.start === tokenStart) ??
+          enumerated.filter(item => item.src === finalSrc).slice(-1)[0]
         const cur = await loadResumeExtras(c.env.DB, resumeId)
         const initCfg: InlineImageConfig = {
           width,
@@ -1070,10 +1081,12 @@ export default function mcpRoute() {
           ...(borderColor !== undefined ? { borderColor } : {}),
           ...(shadow !== undefined ? { shadow } : {}),
         }
+        const insertedOcc = insertedItem ? insertedItem.occurrence : 0
         const imgKey = insertedItem ? insertedItem.key : canonicalImageKey(finalSrc, 0)
+        const nextImages = shiftImageConfigsOnInsert(cur.opts.images, finalSrc, insertedOcc, initCfg)
         const nextOpts = sanitizePaperOptions({
           ...cur.opts,
-          images: { ...(cur.opts.images ?? {}), [imgKey]: initCfg },
+          images: nextImages,
         })
         await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(nextOpts))
 
@@ -1143,14 +1156,21 @@ export default function mcpRoute() {
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
+        const safeSrc = sanitizeInlineImageSrc(imageSrc)
+        if (!safeSrc || (safeSrc.startsWith('https://') && safeSrc.length > 240)) {
+          return toolErr('validation_error', 'imageSrc 必须是合法的 /i/<key>、/images/... 短链或不超过 240 字符的 https:// 链接')
+        }
         const cur = await loadResumeExtras(c.env.DB, resumeId)
-        const key = canonicalImageKey(imageSrc, occurrence)
+        const key = canonicalImageKey(safeSrc, occurrence)
 
         if (remove) {
           const prevMd = r.contentMd || ''
-          const nextMd = removeMarkdownImageAt(prevMd, imageSrc, '', occurrence)
+          const nextMd = removeMarkdownImageAt(prevMd, safeSrc, '', occurrence)
+          if (nextMd === prevMd) {
+            return toolErr('not_found', `未在正文中找到第 ${occurrence + 1} 张图片（${safeSrc}）`)
+          }
           if (prevMd && prevMd !== nextMd) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
-          const shiftedImages = shiftImageConfigsOnDelete(cur.opts.images, imageSrc, occurrence)
+          const shiftedImages = shiftImageConfigsOnDelete(cur.opts.images, safeSrc, occurrence)
           const nextOpts = sanitizePaperOptions({ ...cur.opts, images: shiftedImages })
           await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(nextOpts))
           await db
@@ -1262,13 +1282,14 @@ export default function mcpRoute() {
           .bind(versionId, resumeId)
           .first<{ content_md: string }>()
         if (!v) return toolErr('not_found', '历史版本不存在')
-        if (r.contentMd && r.contentMd !== v.content_md) {
+        const restoredMd = migrateLegacyCodeCvMd(v.content_md)
+        if (r.contentMd && r.contentMd !== restoredMd) {
           await snapshotResumeVersion(c.env.DB, resumeId, r.contentMd)
         }
-        const changedLines = computeChangedLines(r.contentMd || '', v.content_md)
+        const changedLines = computeChangedLines(r.contentMd || '', restoredMd)
         await db
           .update(s.resume)
-          .set({ contentMd: v.content_md, updatedAt: now() })
+          .set({ contentMd: restoredMd, updatedAt: now() })
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         await recordResumeActivity(c.env.DB, {
           resumeId,

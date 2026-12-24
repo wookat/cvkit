@@ -19,7 +19,7 @@ description: Create, edit, layout, visually inspect, live-watch, and export prof
    - **创建或定位到目标简历后，立刻把 `liveWatchUrl` 发给用户**——用户无需登录即可在浏览器打开该链接，实时看到你的每一次修改、蓝光定位改动行与右侧操作轨迹，随时可点「进入编辑器接管」亲自微调。
 2. **局部修改优先用 `resume_patch` / `resume_insert_block` / `resume_layout_edit`**：
    - 先调用 `resume_md_get({ resumeId, withLineNumbers: true })` 获取带 `L1:` 行号的原文。
-   - **禁止为了改一两句话而整文重写**（既浪费 Token 又容易丢失模板的 `::: header` / `::: cols` / `!bg[...]` 结构）；仅在整份简历从零重写时使用 `resume_md_set`。
+   - **禁止为了改一两句话而整文重写**（既浪费 Token 又容易丢失模板的 `::: header` / `::: cols` / `==高亮==` 结构）；仅在整份简历从零重写时使用 `resume_md_set`。
    - 每次修改请写清简洁中文 `summary`（如 `"量化字节跳动实习业绩指标"`），该摘要会实时显示在用户的实时观摩时间线上。
 3. **每次大改或控页后必须跑视觉自查闭环（`resume_inspect`）**：
    - 调用 `resume_inspect({ resumeId })` 获取无水印高清 PNG 与真实 A4 / US Letter 指标（`pageCount`、`contentHeightPx`、`overflowPx`、`fits`）。

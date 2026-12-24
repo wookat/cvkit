@@ -143,11 +143,11 @@ export const ICON_GALLERY_ITEMS: readonly IconGalleryItem[] = [
   { name: 'spark', label: 'AI/特色', category: 'highlight', aliases: [] },
 ]
 
-export function renderInlineSvgIcon(rawName: string): string {
+export function resolveIconGlyphKey(rawName: string): GlyphKey {
   const key = String(rawName || '')
     .trim()
     .toLowerCase()
-  const glyphKey: GlyphKey =
+  return (
     ICON_ALIASES[key] ||
     (key.includes('daxue') || key.includes('school') || key.includes('edu')
       ? 'school'
@@ -156,5 +156,9 @@ export function renderInlineSvgIcon(rawName: string): string {
         : key.includes('phone') || key.includes('tel')
           ? 'phone'
           : 'dot')
-  return `${SVG_OPEN}${GLYPHS[glyphKey]}</svg>`
+  )
+}
+
+export function renderInlineSvgIcon(rawName: string): string {
+  return `${SVG_OPEN}${GLYPHS[resolveIconGlyphKey(rawName)]}</svg>`
 }

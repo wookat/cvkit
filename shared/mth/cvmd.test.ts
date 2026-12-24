@@ -185,4 +185,34 @@ describe('CVMD 1.0 parser (shared/mth) & legacy migrator', () => {
     // Strictly idempotent
     expect(migrateLegacyCodeCvMd(migrated)).toBe(migrated)
   })
+
+  it('blocks HTML attribute injection via nested image/link, shields == inside URLs/alts, and handles [color]{#hex} || [link](url) + ||| runs', () => {
+    // Critical #1: XSS attribute breakout attempt via image alt + link href
+    const xssPayload =
+      '![[a](/i/a8f20c94e1b7.webp)](https://x src=x onerror=alert(1) style=position:fixed;inset:0;z-index:99999 y=z)'
+    const xssHtml = markdownToHTML(xssPayload)
+    const { document } = parseHTML(`<!doctype html><html><body>${xssHtml}</body></html>`)
+    const imgs = Array.from(document.querySelectorAll('img'))
+    for (const img of imgs) {
+      expect(img.getAttribute('onerror')).toBeNull()
+      expect(img.getAttribute('style')).toBeNull()
+    }
+    expect(xssHtml).not.toContain('onerror="alert')
+
+    // Critical #1: == inside URL or alt must NOT break out of double-quoted HTML attributes
+    const eqLink = markdownToHTML('[Demo](https://example.com/?a=1==&b=2==)')
+    expect(eqLink).toContain('href="https://example.com/?a=1==&amp;b=2=="')
+    expect(eqLink).not.toContain('<span class="font-bg"')
+
+    const eqAlt = markdownToHTML('![==图例==](/i/a8f20c94e1b7.webp)')
+    expect(eqAlt).toContain('alt="==图例=="')
+    expect(eqAlt).not.toContain('<span class="font-bg"')
+
+    // Important #3: [color]{#hex} before || [link](url) must split into 2 columns cleanly
+    const colorAndLink = parseSingleLineCols('[高级工程师]{#d44c47} 后端 || [GitHub](https://github.com/u)')
+    expect(colorAndLink?.cols).toEqual(['[高级工程师]{#d44c47} 后端', '[GitHub](https://github.com/u)'])
+
+    // Important #3: A ||| B must NOT split into ["A |", "B"]
+    expect(parseSingleLineCols('A ||| B')).toBeNull()
+  })
 })

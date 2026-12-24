@@ -20,10 +20,19 @@ export function parseNormalText(text: string, inner = false, line?: number): str
     result = result.split('\\||').join(ESC_PIPE_TOKEN)
   }
 
-  // Step 2: Non-greedy images (never produces nested <p><p>)
+  // Step 2: Non-greedy images (never produces nested <p><p>), immediately shielded so alt/src can never be re-parsed as links/highlights
+  const tagTokens: string[] = []
+  const shieldHtmlTag = (tag: string) => {
+    const idx = tagTokens.length
+    tagTokens.push(tag)
+    return `\uE004TAG_${idx}\uE005`
+  }
   result = parseImage(result)
+  if (result.includes('<img ')) {
+    result = result.replace(/<img\b[^>]*>/g, shieldHtmlTag)
+  }
 
-  // Step 3: Legacy !bg[...](#hex) / !c[...](#hex) before links, then non-greedy [text](url)
+  // Step 3: Legacy !bg[...](#hex) / !c[...](#hex) before links, then non-greedy [text](url); shield <a> tags before Step 4 so href URLs with == or [..]{#hex} cannot break attributes
   if (result.includes('!bg[') || result.includes('!c[')) {
     result = result.replace(LEGACY_MARK_RE, (_m, kind: string, label: string, hex: string) =>
       kind === 'bg'
@@ -32,6 +41,9 @@ export function parseNormalText(text: string, inner = false, line?: number): str
     )
   }
   result = parseSuperLink(result)
+  if (result.includes('<a ') || result.includes('<span ')) {
+    result = result.replace(/<\/?(?:a|span)\b[^>]*>/g, shieldHtmlTag)
+  }
 
   // Step 4: CVMD 1.0 ==highlight==(#hex) and [text]{#hex}
   if (result.includes('==')) {
@@ -48,17 +60,15 @@ export function parseNormalText(text: string, inner = false, line?: number): str
     )
   }
 
-  // Step 5: Standard emphasis (**bold**, *italic*, ~~del~~) with HTML tags shielded so URLs with * or ~ stay intact
-  const tagTokens: string[] = []
-  result = result.replace(/<[^>]+>/g, tag => {
-    const idx = tagTokens.length
-    tagTokens.push(tag)
-    return `\uE004TAG_${idx}\uE005`
-  })
+  // Step 5: Standard emphasis (**bold**, *italic*, ~~del~~) with remaining HTML tags shielded so attributes with * or ~ stay intact
+  result = result.replace(/<[^>]+>/g, shieldHtmlTag)
   result = processStrongText(result)
   result = processObliqueText(result)
   result = processDeleteText(result)
-  result = result.replace(/\uE004TAG_(\d+)\uE005/g, (_m, idx: string) => tagTokens[Number(idx)] ?? '')
+  // 还原可能嵌套的 TAG 占位符（例如 [![alt](img)](url) 内嵌 img 于 a 标签内）
+  for (let pass = 0; pass < 3 && result.includes('\uE004TAG_'); pass++) {
+    result = result.replace(/\uE004TAG_(\d+)\uE005/g, (_m, idx: string) => tagTokens[Number(idx)] ?? '')
+  }
 
   // Step 6: Whitelisted non-word-bounded :icon: (and legacy icon:name), skipping HTML tags
   result = parseIconsOutsideTags(result)

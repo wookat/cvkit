@@ -271,8 +271,8 @@ interface SlashMenuState {
 }
 
 const cvStudioPluginKey = new PluginKey('cvkit-studio-md-visual')
-// 同时支持 CVMD 1.0 白名单 :name: 与历史 icon:name
-const ICON_SYNTAX_RE = /(?:(?<![A-Za-z0-9_]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_])|\bicon:([a-zA-Z0-9_]+)\b)/g
+// 同时支持 CVMD 1.0 白名单 :name: 与历史 icon:name（与 shared/mth/parseText.ts 路径与词边界完全一致）
+const ICON_SYNTAX_RE = /(?:(?<![A-Za-z0-9_/:-]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_/:-])|(?<![A-Za-z0-9_/:-])icon:([a-zA-Z0-9_]+)\b)/g
 
 function autoSizeTextarea(ta: HTMLTextAreaElement) {
   ta.style.height = 'auto'
@@ -1107,7 +1107,7 @@ const ContentEditor = forwardRef<
     const trimmedMd = item.markdown.trim()
     const firstLine = trimmedMd.split('\n')[0] || ''
     const isStandaloneCols =
-      Boolean(parseSingleLineCols(trimmedMd)) ||
+      (!trimmedMd.includes('\n') && Boolean(parseSingleLineCols(trimmedMd))) ||
       ((isCvmdColsOpen(firstLine) || isMultColumnStart(firstLine)) && !trimmedMd.includes('\n## '))
     if (isStandaloneCols) {
       const codeType = view.state.schema.nodes.code_block

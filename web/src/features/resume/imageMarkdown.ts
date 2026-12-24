@@ -61,19 +61,58 @@ export function canonicalImageKey(src: string, occurrence = 0): string {
   return `${canon}#${safeOcc}`
 }
 
+/** 查找 Markdown 正文中的全部图片标记（自动跳过围栏代码块与行内代码，确保与 DOM 出现序号严格一致） */
 export function findMarkdownImages(md: string): MarkdownImageMatch[] {
   const list: MarkdownImageMatch[] = []
   let idx = 0
-  for (const m of md.matchAll(MD_IMAGE_RE)) {
-    const start = m.index ?? 0
-    list.push({
-      index: idx++,
-      alt: m[1] ?? '',
-      src: m[2] ?? '',
-      start,
-      end: start + m[0].length,
-      raw: m[0],
-    })
+  let offset = 0
+  let inFence = false
+  const lines = md.split('\n')
+
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li]
+    const trimmed = line.trimStart()
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      inFence = !inFence
+      offset += line.length + 1
+      continue
+    }
+    if (!inFence && line.includes('![')) {
+      // 仅扫描行内代码之外的片段
+      let pos = 0
+      const n = line.length
+      while (pos < n) {
+        if (line[pos] === '`') {
+          let tickLen = 1
+          while (pos + tickLen < n && line[pos + tickLen] === '`') tickLen++
+          const fence = '`'.repeat(tickLen)
+          const closeIdx = line.indexOf(fence, pos + tickLen)
+          if (closeIdx !== -1) {
+            pos = closeIdx + tickLen
+            continue
+          }
+          pos += tickLen
+          continue
+        }
+        const nextTick = line.indexOf('`', pos)
+        const segEnd = nextTick === -1 ? n : nextTick
+        const seg = line.slice(pos, segEnd)
+        for (const m of seg.matchAll(MD_IMAGE_RE)) {
+          const relStart = m.index ?? 0
+          const start = offset + pos + relStart
+          list.push({
+            index: idx++,
+            alt: m[1] ?? '',
+            src: m[2] ?? '',
+            start,
+            end: start + m[0].length,
+            raw: m[0],
+          })
+        }
+        pos = segEnd
+      }
+    }
+    offset += line.length + 1
   }
   return list
 }
@@ -125,6 +164,57 @@ export function shiftImageConfigsOnDelete<T>(
     }
   }
   return Object.keys(next).length > 0 ? next : undefined
+}
+
+/** 在同源重复图片中间位置插入新图片时，将 k >= insertedOcc 的既有样式配置后移至 k + 1 */
+export function shiftImageConfigsOnInsert<T>(
+  images: Record<string, T> | undefined,
+  src: string,
+  insertedOcc: number,
+  initialConfig?: T,
+): Record<string, T> | undefined {
+  const canon = normalizeCanonicalImageSrc(src)
+  const prefix = `${canon}#`
+  const next: Record<string, T> = {}
+  if (images) {
+    for (const [k, v] of Object.entries(images)) {
+      if (!k.startsWith(prefix)) {
+        next[k] = v
+        continue
+      }
+      const idx = Number(k.slice(prefix.length))
+      if (!Number.isInteger(idx) || idx < 0) {
+        next[k] = v
+        continue
+      }
+      if (idx >= insertedOcc) {
+        next[`${prefix}${idx + 1}`] = v
+      } else {
+        next[k] = v
+      }
+    }
+  }
+  if (initialConfig !== undefined) {
+    next[`${prefix}${insertedOcc}`] = initialConfig
+  }
+  return Object.keys(next).length > 0 ? next : undefined
+}
+
+/** 原子替换指定图片配置：先保留原样式并把旧源 k > oldOcc 前移，再把新源 k >= newOcc 后移并写入保留样式 */
+export function replaceImageConfigAt<T>(
+  images: Record<string, T> | undefined,
+  oldSrc: string,
+  oldOcc: number,
+  newSrc: string,
+  newOcc: number,
+): Record<string, T> | undefined {
+  if (!images) return undefined
+  const oldKey = canonicalImageKey(oldSrc, oldOcc)
+  const newKey = canonicalImageKey(newSrc, newOcc)
+  if (oldKey === newKey) return images
+  const preserved = images[oldKey]
+  const afterRemove = shiftImageConfigsOnDelete(images, oldSrc, oldOcc)
+  return shiftImageConfigsOnInsert(afterRemove, newSrc, newOcc, preserved)
 }
 
 /** 替换图片源时把原样式配置原子迁移至新 Key */
@@ -194,17 +284,16 @@ export function hasInlineAvatarMarkdown(md: string): boolean {
 function locateImageMatch(
   md: string,
   targetSrc: string,
-  targetAlt: string,
+  _targetAlt: string,
   occurrence: number,
 ): MarkdownImageMatch | null {
+  if (!Number.isInteger(occurrence) || occurrence < 0) return null
   const all = findMarkdownImages(md).filter(item => !isAvatarImageRef(item.alt, item.src))
   const targetCanon = normalizeCanonicalImageSrc(targetSrc)
   const bySrc = all.filter(
     item => item.src === targetSrc || normalizeCanonicalImageSrc(item.src) === targetCanon,
   )
-  if (bySrc[occurrence]) return bySrc[occurrence]
-  const exact = bySrc.filter(item => item.alt === targetAlt)
-  return exact[occurrence] ?? exact[0] ?? bySrc[0] ?? null
+  return bySrc[occurrence] ?? null
 }
 
 export function replaceMarkdownImageAt(
@@ -246,7 +335,7 @@ export function insertMarkdownImage(
   src: string,
   alt = '插图',
   cursorOffset?: number,
-): { md: string; nextCursor: number } {
+): { md: string; nextCursor: number; tokenStart: number } {
   const safeAlt = alt.replace(/[\]\r\n]/g, '').trim() || '插图'
   const token = `![${safeAlt}](${src})`
   if (typeof cursorOffset === 'number' && cursorOffset >= 0 && cursorOffset <= md.length) {
@@ -258,9 +347,25 @@ export function insertMarkdownImage(
     return {
       md: `${before}${inserted}${after}`,
       nextCursor: before.length + inserted.length,
+      tokenStart: before.length + prefix.length,
     }
   }
+
+  // 容器包络保护：若文档以 ::: / ::: mainEnd / ::: end 结尾（如 16prominent_content / 9business 等模板），插在末尾闭合 ::: 之前
+  const lines = md.split('\n')
+  let lastNonEmpty = lines.length - 1
+  while (lastNonEmpty >= 0 && !lines[lastNonEmpty].trim()) lastNonEmpty--
+  if (lastNonEmpty >= 0 && /^:::(?:\s+(?:end|mainEnd|headEnd))?$/i.test(lines[lastNonEmpty].trim())) {
+    const beforeBlock = lines.slice(0, lastNonEmpty).join('\n')
+    const closingTail = lines.slice(lastNonEmpty).join('\n')
+    const sep = beforeBlock.length > 0 ? '\n' : ''
+    const next = `${beforeBlock}${sep}${token}\n${closingTail}`
+    const tokenStart = beforeBlock.length + sep.length
+    return { md: next, nextCursor: tokenStart + token.length + 1, tokenStart }
+  }
+
   const prefix = md.length === 0 ? '' : md.endsWith('\n') ? '' : '\n'
+  const tokenStart = md.length + prefix.length
   const next = `${md}${prefix}${token}\n`
-  return { md: next, nextCursor: next.length }
+  return { md: next, nextCursor: next.length, tokenStart }
 }
