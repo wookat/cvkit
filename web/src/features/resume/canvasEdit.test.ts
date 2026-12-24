@@ -6,10 +6,14 @@ import {
   applyCanvasLineEdit,
   applyInlineFormatInElement,
   deleteCanvasEmptyLine,
+  duplicateCanvasLine,
   insertCanvasLineAfter,
+  moveCanvasBlock,
   serializeEditableDomToMd,
+  splitCanvasLineAtCaret,
   stripCanvasEditorAttrs,
 } from './canvasEdit'
+import { getAdjacentFlexColLine, swapFlexColumn } from './canvasLayoutEdit'
 import { unwrapDirectives, writebackStandardMd } from './ContentEditor'
 
 describe('Task 1: opt-in line sourceMap & bidirectional canvas DOM <-> Markdown codec', () => {
@@ -200,5 +204,116 @@ describe('Task 1: opt-in line sourceMap & bidirectional canvas DOM <-> Markdown 
     expect(out).not.toContain('<zhiyuan.lin@example.com>')
     expect(out).toContain('::: headStart')
     expect(out).toContain('::: headEnd')
+  })
+
+  it('moves bullets, paragraphs, and whole multi-column blocks up/down without crossing section boundaries', () => {
+    const md = [
+      '## Experience',
+      '::: start 68 left',
+      '**Stripe**',
+      '::: 32 right',
+      '2022 - Present',
+      '::: end',
+      '- Bullet A',
+      '- Bullet B',
+      '- Bullet C',
+    ].join('\n')
+
+    // Move Bullet B up -> swaps with Bullet A
+    const up = moveCanvasBlock(md, 7, -1)
+    expect(up.focusLineIdx).toBe(6)
+    expect(up.md.split('\n')[6]).toBe('- Bullet B')
+    expect(up.md.split('\n')[7]).toBe('- Bullet A')
+
+    // Move Bullet B up again -> leaps cleanly OVER the whole ::: start ... ::: end block
+    const overFlex = moveCanvasBlock(up.md, 6, -1)
+    expect(overFlex.md.split('\n')[1]).toBe('- Bullet B')
+    expect(overFlex.md.split('\n')[2]).toBe('::: start 68 left')
+
+    // Cannot cross ## Experience heading
+    const blocked = moveCanvasBlock(overFlex.md, 1, -1)
+    expect(blocked.md).toBe(overFlex.md)
+
+    // Move whole flex block down past Bullet A
+    const flexDown = moveCanvasBlock(md, 2, 1)
+    expect(flexDown.md.split('\n')[1]).toBe('- Bullet A')
+    expect(flexDown.md.split('\n')[2]).toBe('::: start 68 left')
+    expect(flexDown.focusLineIdx).toBe(3)
+  })
+
+  it('splits bullets truly at caret (empty tail on end-of-line Enter), duplicates lines, swaps flex columns, and jumps columns via Tab', () => {
+    const splitMid = splitCanvasLineAtCaret('- Architected multi-region pipeline', 0, 'Architected', 'multi-region pipeline')
+    expect(splitMid.md).toBe('- Architected\n- multi-region pipeline')
+    expect(splitMid.nextLineIdx).toBe(1)
+
+    const splitEnd = splitCanvasLineAtCaret('- Architected pipeline', 0, 'Architected pipeline', '')
+    expect(splitEnd.md).toBe('- Architected pipeline\n- ')
+    expect(splitEnd.nextLineIdx).toBe(1)
+    expect(splitEnd.selectAll).toBe(false)
+
+    // Empty bullet and empty ordered list item must render consistently in BOTH sourceMap:true and sourceMap:false (PDF/SSR)
+    const mappedEmptyUl = convertResumeDOM(splitEnd.md, document, { sourceMap: true })
+    expect(mappedEmptyUl.querySelector('li[data-md-line="1"]')).not.toBeNull()
+    const pdfEmptyUl = markdownToHTML('- Architected pipeline\n- ')
+    expect(pdfEmptyUl).toContain('<ul>')
+    expect(pdfEmptyUl).not.toContain('- \n')
+    const mappedEmptyOl = convertResumeDOM('1. First\n2. ', document, { sourceMap: true })
+    expect(mappedEmptyOl.querySelector('li[data-md-line="1"]')).not.toBeNull()
+    const pdfEmptyOl = markdownToHTML('1. First\n2. ')
+    expect(pdfEmptyOl).toContain('<ol>')
+
+    // Icon + link renders inside CSS white-space:nowrap wrapper with ZERO U+2060 pollution & lossless round-trip
+    const iconLinkHtml = markdownToHTML('icon:linkedin [linkedin.com/in/alex](https://linkedin.com/in/alex)')
+    expect(iconLinkHtml).toContain('class="cv-ic-grp"')
+    expect(iconLinkHtml).toContain('white-space:nowrap')
+    expect(iconLinkHtml).not.toContain('\u2060')
+    expect(iconLinkHtml).not.toContain('&#8288;')
+    const iconDiv = document.createElement('div')
+    iconDiv.innerHTML = iconLinkHtml
+    expect(serializeEditableDomToMd(iconDiv.querySelector('p')!)).toBe(
+      'icon:linkedin [linkedin.com/in/alex](https://linkedin.com/in/alex)',
+    )
+
+    // Nested list subtree moves atomically; heading offset-0 Enter does not corrupt heading; avatar flex block does not duplicate avatar
+    const nestedMd = '- Parent A\n  - Child A1\n- Parent B'
+    const movedNested = moveCanvasBlock(nestedMd, 0, 1)
+    expect(movedNested.md).toBe('- Parent B\n- Parent A\n  - Child A1')
+    expect(splitCanvasLineAtCaret('## Experience', 0, '', 'Experience').md).toBe('## Experience')
+    const avatarFlex = '::: start\n![个人头像](/images/avatar-placeholder.svg)\n:::\n# Alex\n::: end'
+    const dupAvatar = duplicateCanvasLine(avatarFlex, 3)
+    expect(dupAvatar.md.match(/个人头像/g)?.length).toBe(1)
+
+    // getAdjacentFlexColLine skips empty columns cleanly
+    const sparseFlex = '::: start\nLeft\n:::\n\n:::\nRight\n::: end'
+    expect(getAdjacentFlexColLine(sparseFlex, 1, 1)).toBe(5)
+
+    const dup = duplicateCanvasLine('- First\n- Second', 0)
+    expect(dup.md).toBe('- First\n- First\n- Second')
+    expect(dup.focusLineIdx).toBe(1)
+
+    const flexMd = '::: start 60 left\n**Stripe**\n::: 40 right\n2022\n::: end'
+    expect(getAdjacentFlexColLine(flexMd, 1, 1)).toBe(3)
+    expect(getAdjacentFlexColLine(flexMd, 3, -1)).toBe(1)
+    expect(getAdjacentFlexColLine(flexMd, 3, 1)).toBeNull()
+
+    const swapped = swapFlexColumn(flexMd, 1, 1)
+    expect(swapped.md).toContain('::: start 40 right\n2022\n::: 60 left\n**Stripe**')
+    expect(swapped.focusLineIdx).toBe(3)
+
+    // Sequential bold -> highlight -> code never leaves empty <strong></strong> wrappers
+    const li = document.createElement('li')
+    li.textContent = 'Architected pipeline'
+    document.body.appendChild(li)
+    const sel = window.getSelection()!
+    const r = document.createRange()
+    r.setStart(li.firstChild!, 0)
+    r.setEnd(li.firstChild!, 11)
+    sel.removeAllRanges()
+    sel.addRange(r)
+    expect(applyInlineFormatInElement(document, li, 'strong')).toBe(true)
+    expect(applyInlineFormatInElement(document, li, 'highlight')).toBe(true)
+    expect(applyInlineFormatInElement(document, li, 'code')).toBe(true)
+    expect(li.innerHTML).not.toContain('<strong></strong>')
+    li.remove()
   })
 })

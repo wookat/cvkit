@@ -1,6 +1,6 @@
 import { TemplateList } from './parseToHTML'
 import { IListItem } from './parseNoOrderList'
-import { genTemplateStringOfNodes, isOrderList, processFormat } from '../../utils/index'
+import { genTemplateStringOfNodes, isOrderList } from '../../utils/index'
 
 export function parseOrderList(
   templates: TemplateList,
@@ -30,7 +30,7 @@ function processOrderListMapped(items: Array<{ raw: string; line: number }>) {
   const results: IListItem[] = []
   const stack: IListItem[] = []
   for (const item of items) {
-    const m = /^\s*(\d+)\.\s(.+)/.exec(item.raw)
+    const m = /^\s*(\d+)\.\s(.*)/.exec(item.raw)
     if (!m) continue
     const level = item.raw.indexOf(`${m[1]}.`)
     const node: IListItem = {
@@ -65,14 +65,12 @@ function processOrderListMapped(items: Array<{ raw: string; line: number }>) {
 }
 
 export function processOrderList(template: string) {
-  const list: Array<string> | null = template.match(/\s*\d+\.\s(.+)/g)
-  if (!list) {
+  const lines = template.split('\n').filter(line => /^\s*\d+\.\s/.test(line))
+  if (!lines.length) {
     return template
   }
-  processFormat(list)
-  const nodes = genListHelper(list)
-  const root = genTemplateStringOfNodes(nodes, true)
-  return root
+  const nodes = genListHelper(lines)
+  return genTemplateStringOfNodes(nodes, true)
 }
 
 function genListHelper(list: string[]) {
@@ -80,16 +78,14 @@ function genListHelper(list: string[]) {
     currentOperStack: IListItem[] = [],
     n = list.length
   for (let i = 0; i < n; i++) {
-    let level = 0
-    if (isOrderList(list[i])) {
-      level = list[i].indexOf(String(RegExp.$1 + '.'))
-    }
+    const m = /^\s*(\d+)\.\s(.*)/.exec(list[i])
+    if (!m) continue
+    const level = list[i].indexOf(`${m[1]}.`)
     const listItem: IListItem = {
       children: [],
-      // 空格数量 + 序号字符串本身 + '.' = 起始切割位置
-      value: RegExp.$2,
+      value: m[2],
       level,
-      parent: null
+      parent: null,
     }
     if (!currentOperStack.length) {
       results.push(listItem)
@@ -97,20 +93,20 @@ function genListHelper(list: string[]) {
       continue
     }
     const topLevel = currentOperStack[currentOperStack.length - 1].level
-    const curLevel = level
     let parent: IListItem | null
 
-    if (topLevel === curLevel) {
+    if (topLevel === level) {
       parent = currentOperStack[currentOperStack.length - 1].parent
-    } else {
-      if (topLevel > curLevel) {
-        while (currentOperStack[currentOperStack.length - 1].level > curLevel) {
-          currentOperStack.pop()
-        }
-        parent = currentOperStack[currentOperStack.length - 1].parent
-      } else {
-        parent = currentOperStack[currentOperStack.length - 1]
+    } else if (topLevel > level) {
+      while (currentOperStack.length > 1 && currentOperStack[currentOperStack.length - 1].level > level) {
+        currentOperStack.pop()
       }
+      parent =
+        currentOperStack[currentOperStack.length - 1].level === level
+          ? currentOperStack[currentOperStack.length - 1].parent
+          : currentOperStack[currentOperStack.length - 1]
+    } else {
+      parent = currentOperStack[currentOperStack.length - 1]
     }
     listItem.parent = parent
     parent ? parent.children.push(listItem) : results.push(listItem)

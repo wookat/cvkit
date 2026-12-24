@@ -592,11 +592,15 @@ export default function EditorPage({
         void flushSaveNow()
         return
       }
-      // 画布快捷键：Ctrl/Cmd + = / - / 0 实时缩放；非源码/MD 输入焦点时支持 Ctrl/Cmd + Z 撤销重做
-      const target = e.target as HTMLElement | null
-      const inEditorInput = Boolean(
-        target?.closest('.cm-editor, .ProseMirror, [contenteditable="true"], input, textarea, select'),
-      )
+      // 画布快捷键：Ctrl/Cmd + = / - / 0 实时缩放；非源码/MD/Shadow DOM 画布输入焦点时支持 Ctrl/Cmd + Z 撤销重做
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target]
+      const inEditorInput = path.some(node => {
+        if (!(node instanceof Element)) return false
+        return (
+          node.matches('.cm-editor, .ProseMirror, [contenteditable="true"], input, textarea, select') ||
+          Boolean(node.closest?.('.cm-editor, .ProseMirror, [contenteditable="true"], input, textarea, select'))
+        )
+      })
       if (key === '=' || key === '+') {
         if (!inEditorInput) {
           e.preventDefault()

@@ -1,4 +1,4 @@
-import { genTemplateStringOfNodes, processFormat } from '../../utils/index'
+import { genTemplateStringOfNodes, isNoOrderList } from '../../utils/index'
 import { TemplateList } from './parseToHTML'
 
 export interface IListItem {
@@ -21,7 +21,7 @@ export function parseNoOrderList(
     if (!templates[i].trim()) {
       continue
     }
-    if (templates[i].trim()[0] === '-' && templates[i].indexOf('-') != -1) {
+    if (isNoOrderList(templates[i])) {
       result += templates[i] + '\n'
       if (lineMap) matched.push({ raw: templates[i], line: lineMap[i] })
     } else {
@@ -33,7 +33,7 @@ export function parseNoOrderList(
 }
 
 function processNoOrderListMapped(items: Array<{ raw: string; line: number }>) {
-  const valid = items.filter(x => /^\s*-\s+(.+)/.test(x.raw))
+  const valid = items.filter(x => /^\s*-\s/.test(x.raw))
   if (!valid.length) return items.map(x => x.raw).join('\n')
   const results: IListItem[] = []
   const stack: IListItem[] = []
@@ -71,14 +71,12 @@ function processNoOrderListMapped(items: Array<{ raw: string; line: number }>) {
 }
 
 function processNoOrderList(template: string) {
-  const list: Array<string> | null = template.match(/(\s?)*-\s(.+)/g)
-  if (!list) {
+  const lines = template.split('\n').filter(line => /^\s*-\s/.test(line))
+  if (!lines.length) {
     return template
   }
-  processFormat(list)
-  const nodes = genListHelper(list)
-  const root = genTemplateStringOfNodes(nodes, false)
-  return root
+  const nodes = genListHelper(lines)
+  return genTemplateStringOfNodes(nodes, false)
 }
 
 function genListHelper(list: string[]) {
@@ -92,7 +90,7 @@ function genListHelper(list: string[]) {
       children: [],
       value: list[i].slice(level + 2),
       level,
-      parent: null
+      parent: null,
     }
     if (!currentOperStack.length) {
       results.push(listItem)
@@ -100,20 +98,20 @@ function genListHelper(list: string[]) {
       continue
     }
     const topLevel = currentOperStack[currentOperStack.length - 1].level
-    const curLevel = list[i].indexOf('-')
     let parent: IListItem | null
 
-    if (topLevel === curLevel) {
+    if (topLevel === level) {
       parent = currentOperStack[currentOperStack.length - 1].parent
-    } else {
-      if (topLevel > curLevel) {
-        while (currentOperStack[currentOperStack.length - 1].level > curLevel) {
-          currentOperStack.pop()
-        }
-        parent = currentOperStack[currentOperStack.length - 1].parent
-      } else {
-        parent = currentOperStack[currentOperStack.length - 1]
+    } else if (topLevel > level) {
+      while (currentOperStack.length > 1 && currentOperStack[currentOperStack.length - 1].level > level) {
+        currentOperStack.pop()
       }
+      parent =
+        currentOperStack[currentOperStack.length - 1].level === level
+          ? currentOperStack[currentOperStack.length - 1].parent
+          : currentOperStack[currentOperStack.length - 1]
+    } else {
+      parent = currentOperStack[currentOperStack.length - 1]
     }
     listItem.parent = parent
     parent ? parent.children.push(listItem) : results.push(listItem)

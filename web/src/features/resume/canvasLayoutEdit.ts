@@ -303,6 +303,63 @@ export function removeFlexColumn(
   return { md: lines.join('\n'), focusLineIdx }
 }
 
+/** 左右互换多栏中的两列（连同各自宽度与对齐一同交换），并返回新焦点行号 */
+export function swapFlexColumn(
+  md: string,
+  lineIdx: number,
+  delta: -1 | 1,
+): { md: string; focusLineIdx: number } {
+  const ctx = inspectFlexContext(md, lineIdx)
+  if (!ctx || ctx.columns.length < 2) return { md, focusLineIdx: lineIdx }
+  const targetIdx = ctx.activeColIdx + delta
+  if (targetIdx < 0 || targetIdx >= ctx.columns.length) return { md, focusLineIdx: lineIdx }
+
+  const lines = md.split('\n')
+  const colItems = ctx.columns.map(c => ({
+    width: c.width,
+    align: c.align,
+    body: lines.slice(c.startLine, c.endLine + 1),
+  }))
+
+  const tmp = colItems[ctx.activeColIdx]
+  colItems[ctx.activeColIdx] = colItems[targetIdx]
+  colItems[targetIdx] = tmp
+
+  const activeOffset = Math.max(0, lineIdx - ctx.columns[ctx.activeColIdx].startLine)
+  const rebuilt: string[] = []
+  let focusLineIdx = ctx.blockStartLine + 1
+  for (let i = 0; i < colItems.length; i++) {
+    const item = colItems[i]
+    rebuilt.push(formatFlexDirective(i === 0, { width: item.width, align: item.align }))
+    const colStartInDoc = ctx.blockStartLine + rebuilt.length
+    if (i === targetIdx) {
+      const clampedOffset = Math.min(activeOffset, Math.max(0, item.body.length - 1))
+      focusLineIdx = colStartInDoc + clampedOffset
+    }
+    rebuilt.push(...item.body)
+  }
+  rebuilt.push('::: end')
+
+  lines.splice(ctx.blockStartLine, ctx.blockEndLine - ctx.blockStartLine + 1, ...rebuilt)
+  return { md: lines.join('\n'), focusLineIdx }
+}
+
+/** 获取多栏中相邻列的首行有效内容索引（供画布直改 Tab / Shift+Tab 丝滑切列，跳过空列与 ::: 指令） */
+export function getAdjacentFlexColLine(md: string, lineIdx: number, delta: -1 | 1): number | null {
+  const ctx = inspectFlexContext(md, lineIdx)
+  if (!ctx || ctx.columns.length < 2) return null
+  const lines = md.split('\n')
+  for (let idx = ctx.activeColIdx + delta; idx >= 0 && idx < ctx.columns.length; idx += delta) {
+    const col = ctx.columns[idx]
+    if (col.startLine > col.endLine) continue
+    for (let i = col.startLine; i <= col.endLine; i++) {
+      const t = lines[i]?.trim()
+      if (t && !/^:::/.test(t)) return i
+    }
+  }
+  return null
+}
+
 // ---- GFM 表格结构化编辑 ----
 
 function splitCells(line: string): string[] {

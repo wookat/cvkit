@@ -203,9 +203,12 @@ describe('all 160 templates use the cvkit rendering contract', () => {
     const safe = sanitizeClientPaperOpts({
       marginY: 28,
       marginX: 36,
+      letterSpacing: 0.4,
+      paragraphGap: 6,
+      moduleGap: 14,
       justify: true,
       elementStyles: {
-        h2: { mt: 16, mb: 8, fs: 15.5 },
+        h2: { mt: 16, mb: 8, fs: 15.5, ls: 0.8 },
         li: { mt: 4 },
         evil: { mt: 99 },
       },
@@ -215,9 +218,12 @@ describe('all 160 templates use the cvkit rendering contract', () => {
 
     expect(safe.marginY).toBe(28)
     expect(safe.marginX).toBe(36)
+    expect(safe.letterSpacing).toBe(0.4)
+    expect(safe.paragraphGap).toBe(6)
+    expect(safe.moduleGap).toBe(14)
     expect(safe.justify).toBe(true)
     expect(safe.elementStyles).toEqual({
-      h2: { mt: 16, mb: 8, fs: 15.5 },
+      h2: { mt: 16, mb: 8, fs: 15.5, ls: 0.8 },
       li: { mt: 4 },
     })
     expect(safe.customCss).toBeTruthy()
@@ -232,8 +238,12 @@ describe('all 160 templates use the cvkit rendering contract', () => {
     expect(st['padding-right']).toBe('36px')
 
     const extraCss = buildPaperExtraCss(safe)
+    expect(extraCss).toContain('.markdown-transform-html.jufe{letter-spacing:0.4px}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe > p,.markdown-transform-html.jufe .resume-module > p,.markdown-transform-html.jufe li{margin-top:6px;margin-bottom:6px}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe .resume-module{margin-top:14px;margin-bottom:14px}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe .resume-module > h2{margin-top:0}')
     expect(extraCss).toContain('.markdown-transform-html.jufe p,.markdown-transform-html.jufe li{text-align:justify')
-    expect(extraCss).toContain('.markdown-transform-html.jufe h2{margin-top:16px;margin-bottom:8px;font-size:15.5px}')
+    expect(extraCss).toContain('.markdown-transform-html.jufe h2{margin-top:16px;margin-bottom:8px;font-size:15.5px;letter-spacing:0.8px}')
     expect(extraCss).toContain('.markdown-transform-html.jufe li{margin-top:4px}')
     expect(extraCss).toContain('.markdown-transform-html.jufe h2{letter-spacing:0.08em}')
     expect(extraCss).toContain('.markdown-transform-html.jufe{color:#111}')
@@ -270,7 +280,7 @@ describe('all 160 templates use the cvkit rendering contract', () => {
       showBrand: false,
       extraCss,
     })
-    expect(printHtml).toContain('.markdown-transform-html.jufe h2{margin-top:16px;margin-bottom:8px;font-size:15.5px}')
+    expect(printHtml).toContain('.markdown-transform-html.jufe h2{margin-top:16px;margin-bottom:8px;font-size:15.5px;letter-spacing:0.8px}')
   })
 
   it('stamps data-module-idx, data-module-title, and data-module-line (never conflicting data-md-line) on .resume-module', () => {

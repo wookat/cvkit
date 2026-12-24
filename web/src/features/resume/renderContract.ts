@@ -63,6 +63,7 @@ export interface ElementStyleOverride {
   mt?: number
   mb?: number
   fs?: number
+  ls?: number
 }
 
 export interface ElementStyleSpec {
@@ -75,15 +76,15 @@ export interface ElementStyleSpec {
 
 export const ELEMENT_STYLE_SPECS: readonly ElementStyleSpec[] = [
   { key: 'h1', selector: 'h1', zh: '姓名主标题', en: 'Name Heading', tagHint: 'H1' },
-  { key: 'h2', selector: 'h2', zh: '模块标题', en: 'Section Title', tagHint: 'H2' },
-  { key: 'module', selector: '.resume-module', zh: '简历大模块', en: 'Section Block', tagHint: '.resume-module' },
-  { key: 'flex', selector: '.flex-layout', zh: '多栏排版行', en: 'Multi-Col Row', tagHint: '.flex-layout' },
-  { key: 'flexItem', selector: '.flex-layout-item', zh: '多栏单列项', en: 'Column Cell', tagHint: '.flex-layout-item' },
-  { key: 'p', selector: 'p', zh: '正文段落', en: 'Paragraph', tagHint: 'P' },
-  { key: 'li', selector: 'li', zh: '列表条目', en: 'List Item', tagHint: 'LI' },
-  { key: 'ul', selector: 'ul', zh: '无序列表组', en: 'Bullet List', tagHint: 'UL' },
-  { key: 'strong', selector: 'strong', zh: '加粗强调词', en: 'Bold Text', tagHint: 'STRONG' },
-  { key: 'a', selector: 'a', zh: '超链接文字', en: 'Hyperlink', tagHint: 'A' },
+  { key: 'h2', selector: 'h2', zh: '章节大标题', en: 'Section Title', tagHint: 'H2' },
+  { key: 'module', selector: '.resume-module', zh: '模块外间距', en: 'Section Block', tagHint: '模块' },
+  { key: 'flex', selector: '.flex-layout', zh: '经历标题行', en: 'Multi-Col Row', tagHint: '多栏' },
+  { key: 'flexItem', selector: '.flex-layout-item', zh: '多栏单列', en: 'Column Cell', tagHint: '单列' },
+  { key: 'p', selector: 'p', zh: '正文段落', en: 'Paragraph', tagHint: '段落' },
+  { key: 'li', selector: 'li', zh: '列表要点', en: 'Bullet Item', tagHint: '要点' },
+  { key: 'ul', selector: 'ul', zh: '列表整体', en: 'Bullet List', tagHint: '列表' },
+  { key: 'strong', selector: 'strong', zh: '加粗关键词', en: 'Bold Text', tagHint: '加粗' },
+  { key: 'a', selector: 'a', zh: '超链接文字', en: 'Hyperlink', tagHint: '链接' },
 ]
 
 export interface InspectedElementInfo {
@@ -91,6 +92,7 @@ export interface InspectedElementInfo {
   mt: number
   mb: number
   fs: number
+  ls: number
 }
 
 export const CURATED_RESUME_FONTS: ReadonlyArray<{ value: string; zh: string; en: string }> = [
@@ -118,6 +120,9 @@ export type PaperOptions = {
   atsBlind?: boolean
   marginY?: number
   marginX?: number
+  letterSpacing?: number
+  paragraphGap?: number
+  moduleGap?: number
   justify?: boolean
   elementStyles?: Partial<Record<ElementStyleKey, ElementStyleOverride>>
   customCss?: string
@@ -275,10 +280,44 @@ export function scopeCustomCss(rawCss: string): string {
   return out.join('\n')
 }
 
-/** 生成附加排版 CSS（两端对齐 + 逐元素间距/字号微调 + 作用域自定义 CSS），预览 / 打印 / 云端 PDF / 公开页四端同构 */
+/** 生成附加排版 CSS（字间距 + 段/模块间距 + 两端对齐 + 逐元素间距/字号/字距微调 + 作用域自定义 CSS），预览 / 打印 / 云端 PDF / 公开页四端同构 */
 export function buildPaperExtraCss(opts?: PaperOptions): string {
   if (!opts) return ''
   const rules: string[] = []
+
+  if (
+    typeof opts.letterSpacing === 'number' &&
+    Number.isFinite(opts.letterSpacing) &&
+    opts.letterSpacing >= -1 &&
+    opts.letterSpacing <= 4
+  ) {
+    rules.push(`.markdown-transform-html.jufe{letter-spacing:${Number(opts.letterSpacing.toFixed(2))}px}`)
+  }
+
+  if (
+    typeof opts.paragraphGap === 'number' &&
+    Number.isFinite(opts.paragraphGap) &&
+    opts.paragraphGap >= 0 &&
+    opts.paragraphGap <= 24
+  ) {
+    const gap = Math.round(opts.paragraphGap)
+    rules.push(
+      `.markdown-transform-html.jufe > p,.markdown-transform-html.jufe .resume-module > p,.markdown-transform-html.jufe li{margin-top:${gap}px;margin-bottom:${gap}px}`,
+    )
+  }
+
+  if (
+    typeof opts.moduleGap === 'number' &&
+    Number.isFinite(opts.moduleGap) &&
+    opts.moduleGap >= 0 &&
+    opts.moduleGap <= 36
+  ) {
+    const gap = Math.round(opts.moduleGap)
+    rules.push(
+      `.markdown-transform-html.jufe .resume-module{margin-top:${gap}px;margin-bottom:${gap}px}`,
+      '.markdown-transform-html.jufe .resume-module > h2{margin-top:0}',
+    )
+  }
 
   if (opts.justify === true) {
     rules.push('.markdown-transform-html.jufe p,.markdown-transform-html.jufe li{text-align:justify;text-justify:inter-ideograph}')
@@ -297,6 +336,9 @@ export function buildPaperExtraCss(opts?: PaperOptions): string {
       }
       if (typeof ov.fs === 'number' && Number.isFinite(ov.fs) && ov.fs >= 9 && ov.fs <= 36) {
         decls.push(`font-size:${Number(ov.fs.toFixed(1))}px`)
+      }
+      if (typeof ov.ls === 'number' && Number.isFinite(ov.ls) && ov.ls >= -1 && ov.ls <= 4) {
+        decls.push(`letter-spacing:${Number(ov.ls.toFixed(2))}px`)
       }
       if (decls.length > 0) {
         rules.push(`.markdown-transform-html.jufe ${spec.selector}{${decls.join(';')}}`)

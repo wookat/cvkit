@@ -1,4 +1,5 @@
 // 画布直改双向编解码器：将画布内 contentEditable DOM 精准反向序列化回 cvkit Markdown（保真 icon:/:::/!bg[]/加粗/代码/表格/前缀）
+import { inspectFlexContext } from './canvasLayoutEdit'
 
 const DIRECTIVE_RE = /^\s*:::/
 const HEADING_PREFIX_RE = /^(\s*#{1,6}\s+)/
@@ -22,7 +23,10 @@ function serializeNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): string {
   for (let i = 0; i < arr.length; i++) {
     const node = arr[i]
     if (node.nodeType === 3) {
-      const txt = (node.textContent || '').replace(/\r?\n/g, ' ').replace(/\u00a0{2,}/g, m => '&nbsp;'.repeat(m.length))
+      const txt = (node.textContent || '')
+        .replace(/\u2060/g, '')
+        .replace(/\r?\n/g, ' ')
+        .replace(/\u00a0{2,}/g, m => '&nbsp;'.repeat(m.length))
       out += txt.replace(/\u00a0/g, ' ')
       continue
     }
@@ -39,7 +43,8 @@ function serializeNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): string {
       if (m) {
         out += `icon:${m[1]}`
         const next = arr[i + 1]
-        const nextStartsSpace = next?.nodeType === 3 && /^\s/.test(next.textContent || '')
+        const nextStartsSpace =
+          next?.nodeType === 3 && /^\s/.test((next.textContent || '').replace(/\u2060/g, ''))
         if (!nextStartsSpace) out += ' '
       }
       continue
@@ -173,6 +178,269 @@ export function insertCanvasLineAfter(
   return { md: lines.join('\n'), nextLineIdx }
 }
 
+/** 按光标真实位置拆分当前行（句中回车带走后半句；列表/引用行尾回车插入真正空项，按 Backspace 一键即删） */
+export function splitCanvasLineAtCaret(
+  md: string,
+  lineIdx: number,
+  beforeMd: string,
+  afterMd: string,
+): { md: string; nextLineIdx: number; selectAll: boolean } {
+  const lines = md.split('\n')
+  if (lineIdx < 0 || lineIdx >= lines.length) return { md, nextLineIdx: lineIdx, selectAll: false }
+  const orig = lines[lineIdx]
+  if (DIRECTIVE_RE.test(orig) || orig.trim().startsWith('|')) {
+    return { md, nextLineIdx: lineIdx, selectAll: false }
+  }
+
+  const before = beforeMd.replace(/\r?\n/g, ' ').replace(/\s+$/, '')
+  const after = afterMd.replace(/\r?\n/g, ' ').replace(/^\s+/, '')
+
+  const heading = HEADING_PREFIX_RE.exec(orig)
+  if (heading) {
+    if (!before) return { md, nextLineIdx: lineIdx, selectAll: false }
+    lines[lineIdx] = `${heading[1]}${before}`
+    lines.splice(lineIdx + 1, 0, after || '新段落')
+    return { md: lines.join('\n'), nextLineIdx: lineIdx + 1, selectAll: !after }
+  }
+
+  const ul = UL_PREFIX_RE.exec(orig)
+  if (ul) {
+    lines[lineIdx] = `${ul[1]}${before}`
+    const insertAt = !after ? listSubtreeEnd(lines, lineIdx) + 1 : lineIdx + 1
+    lines.splice(insertAt, 0, `${ul[1]}${after}`)
+    return { md: lines.join('\n'), nextLineIdx: insertAt, selectAll: false }
+  }
+
+  const ol = OL_PREFIX_RE.exec(orig)
+  if (ol) {
+    const indent = orig.slice(0, orig.indexOf(ol[2]))
+    const nextNum = Number(ol[2]) + 1
+    lines[lineIdx] = `${ol[1]}${before}`
+    const insertAt = !after ? listSubtreeEnd(lines, lineIdx) + 1 : lineIdx + 1
+    lines.splice(insertAt, 0, `${indent}${nextNum}. ${after}`)
+    return { md: lines.join('\n'), nextLineIdx: insertAt, selectAll: false }
+  }
+
+  const quote = QUOTE_PREFIX_RE.exec(orig)
+  if (quote) {
+    lines[lineIdx] = `${quote[1]}${before}`
+    lines.splice(lineIdx + 1, 0, `${quote[1]}${after}`)
+    return { md: lines.join('\n'), nextLineIdx: lineIdx + 1, selectAll: false }
+  }
+
+  lines[lineIdx] = before
+  lines.splice(lineIdx + 1, 0, after || '新段落')
+  return { md: lines.join('\n'), nextLineIdx: lineIdx + 1, selectAll: !after }
+}
+
+/** 提取 contentEditable 当前光标前后两段 Markdown，保真加粗/斜体/代码/图标/超链接 */
+export function extractSplitAtSelection(
+  root: ShadowRoot | Document,
+  activeEl: HTMLElement,
+): { beforeMd: string; afterMd: string } | null {
+  const sel = getSelectionInRoot(root)
+  if (!sel || sel.rangeCount === 0) return null
+  const range = sel.getRangeAt(0)
+  if (!activeEl.contains(range.commonAncestorContainer)) return null
+
+  const beforeRange = document.createRange()
+  beforeRange.setStart(activeEl, 0)
+  beforeRange.setEnd(range.startContainer, range.startOffset)
+  const beforeWrap = document.createElement('div')
+  beforeWrap.appendChild(beforeRange.cloneContents())
+
+  const afterRange = document.createRange()
+  afterRange.setStart(range.endContainer, range.endOffset)
+  afterRange.setEnd(activeEl, activeEl.childNodes.length)
+  const afterWrap = document.createElement('div')
+  afterWrap.appendChild(afterRange.cloneContents())
+
+  return {
+    beforeMd: serializeEditableDomToMd(beforeWrap),
+    afterMd: serializeEditableDomToMd(afterWrap),
+  }
+}
+
+const AVATAR_MD_RE = /!\[[^\]]*(?:头像|avatar)[^\]]*\]\(/i
+
+function listItemIndent(line: string): number | null {
+  const m = /^(\s*)(?:-\s|\d+\.\s)/.exec(line)
+  return m ? m[1].length : null
+}
+
+function listSubtreeEnd(lines: string[], idx: number): number {
+  const baseIndent = listItemIndent(lines[idx])
+  if (baseIndent === null) return idx
+  let end = idx
+  for (let j = idx + 1; j < lines.length; j++) {
+    const ind = listItemIndent(lines[j])
+    if (ind !== null && ind > baseIndent) {
+      end = j
+    } else {
+      break
+    }
+  }
+  return end
+}
+
+function isEnvelopeBoundary(line: string): boolean {
+  const t = line.trim()
+  return (
+    /^##\s+/.test(t) ||
+    /^:::+\s*(?:headStart|headEnd|mainStart|mainEnd)\b/i.test(t)
+  )
+}
+
+function findCodeFenceRangeAt(lines: string[], idx: number): { start: number; end: number } | null {
+  let openIdx = -1
+  for (let j = 0; j < lines.length; j++) {
+    if (lines[j].trimStart().startsWith('```')) {
+      if (openIdx < 0) {
+        openIdx = j
+      } else {
+        if (idx >= openIdx && idx <= j) return { start: openIdx, end: j }
+        openIdx = -1
+      }
+    }
+  }
+  if (openIdx >= 0 && idx >= openIdx) return { start: openIdx, end: lines.length - 1 }
+  return null
+}
+
+function findUnitRangeAt(lines: string[], idx: number): { start: number; end: number } | null {
+  if (idx < 0 || idx >= lines.length) return null
+  const t = lines[idx].trim()
+  if (!t || isEnvelopeBoundary(lines[idx])) return null
+
+  const fence = findCodeFenceRangeAt(lines, idx)
+  if (fence) return fence
+
+  // Complete ::: start ... ::: end block
+  if (/^:::+\s*start\b/i.test(t)) {
+    let depth = 1
+    for (let j = idx + 1; j < lines.length; j++) {
+      const tj = lines[j].trim()
+      if (/^:::+\s*start\b/i.test(tj)) depth++
+      else if (/^:::+\s*end\b/i.test(tj)) {
+        depth--
+        if (depth === 0) return { start: idx, end: j }
+      }
+    }
+    return null
+  }
+  if (/^:::+\s*end\b/i.test(t)) {
+    let depth = 1
+    for (let j = idx - 1; j >= 0; j--) {
+      const tj = lines[j].trim()
+      if (/^:::+\s*end\b/i.test(tj)) depth++
+      else if (/^:::+\s*start\b/i.test(tj)) {
+        depth--
+        if (depth === 0) return { start: j, end: idx }
+      }
+    }
+    return null
+  }
+  if (DIRECTIVE_RE.test(lines[idx]) || t.startsWith('|')) return null
+
+  const ind = listItemIndent(lines[idx])
+  if (ind !== null) {
+    return { start: idx, end: listSubtreeEnd(lines, idx) }
+  }
+  return { start: idx, end: idx }
+}
+
+/** 上移/下移画布内文本块：支持要点（含子要点）逐条上下移、段落上下移、以及整块多栏经历行（::: start ... ::: end）整体上下移动 */
+export function moveCanvasBlock(
+  md: string,
+  lineIdx: number,
+  delta: -1 | 1,
+): { md: string; focusLineIdx: number } {
+  const lines = md.split('\n')
+  if (lineIdx < 0 || lineIdx >= lines.length) return { md, focusLineIdx: lineIdx }
+  if (
+    DIRECTIVE_RE.test(lines[lineIdx]) ||
+    lines[lineIdx].trim().startsWith('|') ||
+    isEnvelopeBoundary(lines[lineIdx]) ||
+    findCodeFenceRangeAt(lines, lineIdx) !== null
+  ) {
+    return { md, focusLineIdx: lineIdx }
+  }
+
+  const flexCtx = inspectFlexContext(md, lineIdx)
+  const curRange = flexCtx
+    ? { start: flexCtx.blockStartLine, end: flexCtx.blockEndLine }
+    : (findUnitRangeAt(lines, lineIdx) ?? { start: lineIdx, end: lineIdx })
+  const offsetInUnit = lineIdx - curRange.start
+
+  // Scan outward in `delta` direction for nearest movable sibling unit without crossing ## or envelope markers
+  let probe = delta < 0 ? curRange.start - 1 : curRange.end + 1
+  while (probe >= 0 && probe < lines.length && lines[probe].trim() === '') {
+    probe += delta
+  }
+  if (probe < 0 || probe >= lines.length) return { md, focusLineIdx: lineIdx }
+
+  // When moving up past an indented child list item, walk up to its same-level parent item
+  const curIndent = flexCtx ? null : listItemIndent(lines[curRange.start])
+  if (delta < 0 && curIndent !== null) {
+    const probeInd = listItemIndent(lines[probe])
+    if (probeInd !== null && probeInd > curIndent) {
+      while (probe > 0) {
+        const prevInd = listItemIndent(lines[probe - 1])
+        if (prevInd === null) break
+        probe--
+        if (prevInd <= curIndent) break
+      }
+    } else if (probeInd !== null && probeInd < curIndent) {
+      return { md, focusLineIdx: lineIdx }
+    }
+  } else if (delta > 0 && curIndent !== null && curIndent > 0) {
+    const probeInd = listItemIndent(lines[probe])
+    if (probeInd === null || probeInd < curIndent) return { md, focusLineIdx: lineIdx }
+  }
+
+  const siblingRange = findUnitRangeAt(lines, probe)
+  if (!siblingRange) return { md, focusLineIdx: lineIdx }
+
+  const first = delta < 0 ? siblingRange : curRange
+  const second = delta < 0 ? curRange : siblingRange
+  const firstSlice = lines.slice(first.start, first.end + 1)
+  const betweenSlice = lines.slice(first.end + 1, second.start)
+  const secondSlice = lines.slice(second.start, second.end + 1)
+
+  const replacement = [...secondSlice, ...betweenSlice, ...firstSlice]
+  lines.splice(first.start, second.end - first.start + 1, ...replacement)
+
+  const nextStart = delta < 0 ? first.start : first.start + secondSlice.length + betweenSlice.length
+  return { md: lines.join('\n'), focusLineIdx: nextStart + offsetInUnit }
+}
+
+/** 复制当前行或整个多栏块到紧邻下方（含头像的多栏页眉仅复制当前文字行，避免克隆重复头像） */
+export function duplicateCanvasLine(
+  md: string,
+  lineIdx: number,
+): { md: string; focusLineIdx: number } {
+  const lines = md.split('\n')
+  if (lineIdx < 0 || lineIdx >= lines.length) return { md, focusLineIdx: lineIdx }
+  if (DIRECTIVE_RE.test(lines[lineIdx]) || lines[lineIdx].trim().startsWith('|')) {
+    return { md, focusLineIdx: lineIdx }
+  }
+  const flexCtx = inspectFlexContext(md, lineIdx)
+  if (flexCtx) {
+    const block = lines.slice(flexCtx.blockStartLine, flexCtx.blockEndLine + 1)
+    const hasAvatarInBlock = block.some(l => AVATAR_MD_RE.test(l))
+    if (!hasAvatarInBlock) {
+      const offset = lineIdx - flexCtx.blockStartLine
+      const insertAt = flexCtx.blockEndLine + 1
+      lines.splice(insertAt, 0, ...block)
+      return { md: lines.join('\n'), focusLineIdx: insertAt + offset }
+    }
+  }
+  const unitEnd = listSubtreeEnd(lines, lineIdx)
+  const slice = lines.slice(lineIdx, unitEnd + 1)
+  lines.splice(unitEnd + 1, 0, ...slice)
+  return { md: lines.join('\n'), focusLineIdx: unitEnd + 1 }
+}
+
 export function deleteCanvasEmptyLine(
   md: string,
   lineIdx: number,
@@ -205,6 +473,7 @@ export function stripCanvasEditorAttrs(paperEl: HTMLElement): string {
     el.removeAttribute('data-cv-editing')
     el.removeAttribute('data-cv-live-pulse')
     el.removeAttribute('spellcheck')
+    el.removeAttribute('tabindex')
   }
   return clone.outerHTML
 }
@@ -218,6 +487,23 @@ function getSelectionInRoot(root: ShadowRoot | Document): Selection | null {
     if (sel && sel.rangeCount > 0) return sel
   }
   return typeof window !== 'undefined' ? window.getSelection() : null
+}
+
+function pruneEmptyInlineWrappers(container: HTMLElement) {
+  const tags = new Set(['STRONG', 'B', 'I', 'EM', 'CODE', 'A', 'SPAN', 'DEL', 'S'])
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const node of Array.from(container.querySelectorAll('*'))) {
+      const el = node as HTMLElement
+      if (!tags.has(el.tagName.toUpperCase())) continue
+      if (el.classList.contains('iconfont')) continue
+      if (!el.textContent && !el.querySelector('img, svg, i.iconfont')) {
+        el.remove()
+        changed = true
+      }
+    }
+  }
 }
 
 export function applyInlineFormatInElement(
@@ -261,6 +547,7 @@ export function applyInlineFormatInElement(
         const frag = document.createDocumentFragment()
         while (el.firstChild) frag.appendChild(el.firstChild)
         parent.replaceChild(frag, el)
+        pruneEmptyInlineWrappers(activeEl)
         return true
       }
     }
@@ -284,6 +571,7 @@ export function applyInlineFormatInElement(
   const contents = range.extractContents()
   wrapper.appendChild(contents)
   range.insertNode(wrapper)
+  pruneEmptyInlineWrappers(activeEl)
 
   sel.removeAllRanges()
   const nextRange = document.createRange()

@@ -16,8 +16,12 @@ import {
   applyCanvasLineEdit,
   applyInlineFormatInElement,
   deleteCanvasEmptyLine,
+  duplicateCanvasLine,
+  extractSplitAtSelection,
   insertCanvasLineAfter,
+  moveCanvasBlock,
   serializeEditableDomToMd,
+  splitCanvasLineAtCaret,
   stripCanvasEditorAttrs,
   type InlineFormatKind,
 } from './canvasEdit'
@@ -25,6 +29,7 @@ import {
   addFlexColumnAfter,
   addTableColumnAfter,
   addTableRowAfter,
+  getAdjacentFlexColLine,
   inspectFlexContext,
   inspectTableContext,
   removeFlexColumn,
@@ -33,6 +38,7 @@ import {
   setFlexBlockDistribution,
   setFlexColumnStyle,
   setTableColumnAlign,
+  swapFlexColumn,
   type ColumnAlign,
   type FlexColContext,
   type TableContext,
@@ -62,15 +68,19 @@ export const A4_WIDTH_PX = 794
 export const MIN_CANVAS_ZOOM = 0.3
 export const MAX_CANVAS_ZOOM = 2.0
 
+const EMPTY_SEED: TemplateSeed = {}
+
 const CANVAS_EDIT_HINT_CSS = `
 .markdown-transform-html{user-select:none;-webkit-user-select:none}
-[data-md-line]{cursor:text;border-radius:3px;transition:outline-color .1s ease,background-color .1s ease}
-[data-md-line]:hover{outline:1.5px dashed rgba(0,114,229,0.45);outline-offset:2px;background:rgba(0,114,229,0.03)}
-[data-md-line][data-cv-editing="1"]{user-select:text;-webkit-user-select:text;outline:2px solid #0072E5;outline-offset:3px;background:rgba(0,114,229,0.055);cursor:text}
+[data-md-line]{cursor:text;border-radius:2px;transition:outline-color .1s ease,background-color .1s ease}
+li[data-md-line]:empty{min-height:1.25em}
+span[data-md-line]:empty{display:inline-block;min-width:1em;min-height:1.2em}
+.markdown-transform-html:not(:has([data-cv-editing="1"])) [data-md-line]:hover{outline:1px dashed rgba(0,114,229,0.45);outline-offset:2px;background:rgba(0,114,229,0.025)}
+[data-md-line][data-cv-editing="1"]{user-select:text;-webkit-user-select:text;min-height:1.25em;outline:1.5px solid #0072E5;outline-offset:2px;background:rgba(0,114,229,0.04);cursor:text}
 hr[data-md-line]{cursor:pointer;position:relative;padding:4px 0;background-clip:content-box}
-hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:2px solid #0072E5;outline-offset:1px}
-.flex-layout:has([data-cv-editing="1"]){outline:1.5px dashed rgba(123,44,191,0.5);outline-offset:4px;border-radius:4px}
-table:has([data-cv-editing="1"]){outline:1.5px dashed rgba(0,114,229,0.5);outline-offset:3px}
+.markdown-transform-html:not(:has([data-cv-editing="1"])) hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:1.5px solid #0072E5;outline-offset:1px}
+.flex-layout:has([data-cv-editing="1"]){outline:1px solid rgba(0,114,229,0.22);outline-offset:4px;border-radius:3px}
+table:has([data-cv-editing="1"]){outline:1px solid rgba(0,114,229,0.28);outline-offset:2px}
 `
 
 const LIVE_PULSE_CSS = `
@@ -134,17 +144,24 @@ interface HoveredModuleBox {
   height: number
 }
 
+interface ActiveModuleCtx {
+  idx: number
+  total: number
+  title: string
+}
+
 interface ActiveTextEdit {
   line: number
   col?: number
   isHr?: boolean
-  left: number
-  top: number
-  width: number
-  height: number
+  canMoveUp: boolean
+  canMoveDown: boolean
+  moduleCtx: ActiveModuleCtx | null
   flexCtx: FlexColContext | null
   tableCtx: TableContext | null
 }
+
+type CanvasSelectMode = 'keep' | 'all' | 'start' | 'end'
 
 interface ActiveDrag {
   mode: 'move' | 'resize'
@@ -226,7 +243,7 @@ const PreviewPane = forwardRef<
   {
     md,
     skinCss,
-    seed = {},
+    seed = EMPTY_SEED,
     opts = {},
     autoFit = false,
     photo,
@@ -265,6 +282,8 @@ const PreviewPane = forwardRef<
   const onDeleteModuleRef = useRef(onDeleteModule)
   const targetPagesRef = useRef(targetPages)
   const optsRef = useRef(opts)
+  const seedRef = useRef(seed)
+  const photoRef = useRef(photo || '')
   const latestMdRef = useRef(md)
   onMetricsRef.current = onMetrics
   onZoomChangeRef.current = onZoomChange
@@ -277,11 +296,15 @@ const PreviewPane = forwardRef<
   onDeleteModuleRef.current = onDeleteModule
   targetPagesRef.current = targetPages
   optsRef.current = opts
+  seedRef.current = seed
+  photoRef.current = photo || ''
   latestMdRef.current = md
 
   const interactive = Boolean(onAvatarChange || onRequestReplaceAvatar)
   const canEditCanvas = Boolean(onCanvasMdChange)
   const moduleInteractive = Boolean(onSelectModule || onMoveModule || onDeleteModule)
+  // 画布直改模式关闭模块级悬浮虚线框，杜绝与行级虚线框重叠打架；填表预览模式保留模块悬停快捷条
+  const showModuleHover = moduleInteractive && !canEditCanvas
   const needsSourceMap = canEditCanvas || highlightLines !== undefined || moduleInteractive
 
   const [fitZoom, setFitZoom] = useState(0.75)
@@ -302,17 +325,25 @@ const PreviewPane = forwardRef<
 
   // 画布内联文字直改状态
   const activeEditRef = useRef<{ line: number; col?: number; isHr?: boolean; el: HTMLElement } | null>(null)
-  const canvasSelfMdsRef = useRef<Set<string>>(new Set())
+  const lastSelfMdRef = useRef<string | null>(null)
   const composingRef = useRef(false)
-  const pendingFocusRef = useRef<{ line: number; col?: number; selectAll: boolean; keepColDistOpen?: boolean } | null>(
-    null,
-  )
+  const switchingToEditableRef = useRef(false)
+  const switchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toolbarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingFocusRef = useRef<{
+    line: number
+    col?: number
+    selectMode: CanvasSelectMode
+    keepColDistOpen?: boolean
+  } | null>(null)
+  const pendingModuleFocusRef = useRef<{ moduleIdx: number } | null>(null)
   const savedRangeRef = useRef<Range | null>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const toolbarPointerActiveRef = useRef(false)
   const linkPopoverOpenRef = useRef(false)
   const [activeTextEdit, setActiveTextEdit] = useState<ActiveTextEdit | null>(null)
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false)
+  const [linkError, setLinkError] = useState('')
   const [insertMenuOpen, setInsertMenuOpen] = useState(false)
   const [colDistOpen, setColDistOpen] = useState(false)
   const [hoveredModule, setHoveredModule] = useState<HoveredModuleBox | null>(null)
@@ -320,6 +351,30 @@ const PreviewPane = forwardRef<
   const colDistOpenRef = useRef(false)
   linkPopoverOpenRef.current = linkPopoverOpen
   colDistOpenRef.current = colDistOpen
+
+  const markToolbarPointerActive = useCallback(() => {
+    toolbarPointerActiveRef.current = true
+    if (toolbarTimerRef.current) clearTimeout(toolbarTimerRef.current)
+    toolbarTimerRef.current = setTimeout(() => {
+      toolbarPointerActiveRef.current = false
+      toolbarTimerRef.current = null
+    }, 300)
+  }, [])
+
+  const scheduleClearSwitching = useCallback(() => {
+    if (switchTimerRef.current) clearTimeout(switchTimerRef.current)
+    switchTimerRef.current = setTimeout(() => {
+      switchingToEditableRef.current = false
+      switchTimerRef.current = null
+    }, 0)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (switchTimerRef.current) clearTimeout(switchTimerRef.current)
+      if (toolbarTimerRef.current) clearTimeout(toolbarTimerRef.current)
+    }
+  }, [])
 
   const paperSize = resolvePaperSize(opts, seed)
   const paperDim = PAPER_DIMENSIONS[paperSize]
@@ -388,25 +443,46 @@ const PreviewPane = forwardRef<
     }
   }, [])
 
+  const getActiveModuleCtx = useCallback((el: HTMLElement): ActiveModuleCtx | null => {
+    const paper = paperRef.current
+    if (!paper || el.tagName.toUpperCase() !== 'H2') return null
+    const modEl = el.closest('.resume-module') as HTMLElement | null
+    if (!modEl) return null
+    const rawIdx = modEl.getAttribute('data-module-idx')
+    const idx = rawIdx !== null ? Number(rawIdx) : -1
+    if (!Number.isInteger(idx) || idx < 0) return null
+    const total = paper.querySelectorAll('.resume-module').length
+    const title = (modEl.getAttribute('data-module-title') || el.textContent || `模块 ${idx + 1}`).trim().slice(0, 48)
+    return { idx, total, title }
+  }, [])
+
   const syncActiveEditRect = useCallback(() => {
     const cur = activeEditRef.current
     if (!cur || !paperRef.current?.contains(cur.el)) {
       setActiveTextEdit(null)
       return
     }
-    const r = measureRectInA4(cur.el)
-    if (!r) return
-    const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(latestMdRef.current, cur.line) : null
-    const tableCtx = !cur.isHr && cur.col !== undefined ? inspectTableContext(latestMdRef.current, cur.line, cur.col) : null
+    const curMd = latestMdRef.current
+    const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(curMd, cur.line) : null
+    const tableCtx = !cur.isHr && cur.col !== undefined ? inspectTableContext(curMd, cur.line, cur.col) : null
+    const moduleCtx = !cur.isHr && cur.col === undefined ? getActiveModuleCtx(cur.el) : null
+    const canMoveUp = moduleCtx
+      ? Boolean(onMoveModuleRef.current && moduleCtx.idx > 0)
+      : cur.col === undefined && moveCanvasBlock(curMd, cur.line, -1).md !== curMd
+    const canMoveDown = moduleCtx
+      ? Boolean(onMoveModuleRef.current && moduleCtx.idx < moduleCtx.total - 1)
+      : cur.col === undefined && moveCanvasBlock(curMd, cur.line, 1).md !== curMd
     setActiveTextEdit({
       line: cur.line,
       col: cur.col,
       isHr: cur.isHr,
-      ...r,
+      canMoveUp,
+      canMoveDown,
+      moduleCtx,
       flexCtx,
       tableCtx,
     })
-  }, [measureRectInA4])
+  }, [getActiveModuleCtx])
 
   const measureImageBoxes = useCallback(() => {
     const paper = paperRef.current
@@ -519,8 +595,7 @@ const PreviewPane = forwardRef<
     const innerMd = serializeEditableDomToMd(cur.el)
     const nextMd = applyCanvasLineEdit(latestMdRef.current, cur.line, innerMd, cur.col)
     if (nextMd !== latestMdRef.current) {
-      if (canvasSelfMdsRef.current.size > 24) canvasSelfMdsRef.current.clear()
-      canvasSelfMdsRef.current.add(nextMd)
+      lastSelfMdRef.current = nextMd
       latestMdRef.current = nextMd
       onCanvasMdChangeRef.current?.(nextMd)
     }
@@ -537,30 +612,32 @@ const PreviewPane = forwardRef<
       cur.el.removeAttribute('contenteditable')
       cur.el.removeAttribute('data-cv-editing')
       cur.el.removeAttribute('spellcheck')
+      cur.el.removeAttribute('tabindex')
       setActiveTextEdit(null)
       setLinkPopoverOpen(false)
+      setLinkError('')
       setInsertMenuOpen(false)
       setColDistOpen(false)
       savedRangeRef.current = null
       if (rerenderAfter) {
-        canvasSelfMdsRef.current.clear()
+        lastSelfMdRef.current = null
         if (nextMd === latestMdRef.current && paperRef.current) {
           paperRef.current.innerHTML = convertResumeDOM(
             nextMd,
             document,
             canEditCanvas ? { sourceMap: true } : undefined,
           ).innerHTML
-          applyPaperStyle(paperRef.current, seed, optsRef.current)
-          applyAvatarToPaper(paperRef.current, seed, optsRef.current, photo || '')
+          applyPaperStyle(paperRef.current, seedRef.current, optsRef.current)
+          applyAvatarToPaper(paperRef.current, seedRef.current, optsRef.current, photoRef.current)
           requestAnimationFrame(measureAndEmit)
         }
       }
     },
-    [canEditCanvas, commitActiveEdit, measureAndEmit, photo, seed],
+    [canEditCanvas, commitActiveEdit, measureAndEmit],
   )
 
   const activateTextEdit = useCallback(
-    (el: HTMLElement, selectMode: 'keep' | 'all' | 'end' = 'keep') => {
+    (el: HTMLElement, selectMode: CanvasSelectMode = 'keep', shouldFocus = true) => {
       if (!canEditCanvas) return
       const rawLine = el.getAttribute('data-md-line')
       if (rawLine === null) return
@@ -580,20 +657,25 @@ const PreviewPane = forwardRef<
 
       setSelectedKey(null)
       setLinkPopoverOpen(false)
+      setLinkError('')
       setInsertMenuOpen(false)
-      setColDistOpen(false)
+      if (!colDistOpenRef.current) setColDistOpen(false)
       setHoveredModule(null)
       el.setAttribute('data-cv-editing', '1')
       activeEditRef.current = { line, col, isHr, el }
 
-      if (!isHr) {
+      if (isHr) {
+        el.setAttribute('tabindex', '-1')
+        if (shouldFocus) el.focus()
+      } else {
         el.setAttribute('contenteditable', 'true')
         el.setAttribute('spellcheck', 'false')
-        el.focus()
+        if (shouldFocus) el.focus()
         if (selectMode !== 'keep') {
           const range = document.createRange()
           range.selectNodeContents(el)
-          if (selectMode === 'end') range.collapse(false)
+          if (selectMode === 'start') range.collapse(true)
+          else if (selectMode === 'end') range.collapse(false)
           const sr = shadowRootRef.current as (ShadowRoot & { getSelection?: () => Selection | null }) | null
           const sel = sr?.getSelection?.() ?? window.getSelection()
           if (sel) {
@@ -610,8 +692,14 @@ const PreviewPane = forwardRef<
   const applyStructuralMdUpdate = useCallback(
     (
       nextMd: string,
-      nextFocus?: { line: number; col?: number; selectAll: boolean; keepColDistOpen?: boolean } | null,
+      nextFocus?: {
+        line: number
+        col?: number
+        selectMode: CanvasSelectMode
+        keepColDistOpen?: boolean
+      } | null,
     ) => {
+      if (nextMd === latestMdRef.current) return
       const cur = activeEditRef.current
       activeEditRef.current = null
       toolbarPointerActiveRef.current = false
@@ -619,13 +707,19 @@ const PreviewPane = forwardRef<
         cur.el.removeAttribute('contenteditable')
         cur.el.removeAttribute('data-cv-editing')
         cur.el.removeAttribute('spellcheck')
+        cur.el.removeAttribute('tabindex')
       }
-      setActiveTextEdit(null)
+      if (!nextFocus?.keepColDistOpen) {
+        setActiveTextEdit(null)
+        setColDistOpen(false)
+      }
       setLinkPopoverOpen(false)
+      setLinkError('')
       setInsertMenuOpen(false)
-      if (!nextFocus?.keepColDistOpen) setColDistOpen(false)
-      canvasSelfMdsRef.current.clear()
+      savedRangeRef.current = null
+      lastSelfMdRef.current = null
       pendingFocusRef.current = nextFocus ?? null
+      pendingModuleFocusRef.current = null
       latestMdRef.current = nextMd
       onCanvasMdChangeRef.current?.(nextMd, true)
     },
@@ -636,18 +730,116 @@ const PreviewPane = forwardRef<
     const cur = activeEditRef.current
     if (!cur) return
     const committed = commitActiveEdit()
+    const origLine = committed.split('\n')[cur.line] ?? ''
+    if (/^\s*(?:-\s+|\d+\.\s+|>\s*)/.test(origLine)) {
+      const res = splitCanvasLineAtCaret(committed, cur.line, serializeEditableDomToMd(cur.el), '')
+      if (res.md !== committed) {
+        applyStructuralMdUpdate(res.md, { line: res.nextLineIdx, selectMode: res.selectAll ? 'all' : 'start' })
+        return
+      }
+    }
     const { md: nextMd, nextLineIdx } = insertCanvasLineAfter(committed, cur.line, '')
     if (nextMd === committed) return
-    applyStructuralMdUpdate(nextMd, { line: nextLineIdx, selectAll: true })
+    applyStructuralMdUpdate(nextMd, { line: nextLineIdx, selectMode: 'all' })
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
-  const handleDeleteLineFromCanvas = useCallback(() => {
+  const handleSplitLineOnEnter = useCallback(() => {
     const cur = activeEditRef.current
-    if (!cur) return
-    const { md: nextMd, focusLineIdx } = deleteCanvasEmptyLine(latestMdRef.current, cur.line)
-    if (nextMd === latestMdRef.current) return
-    applyStructuralMdUpdate(nextMd, focusLineIdx !== null ? { line: focusLineIdx, selectAll: false } : null)
-  }, [applyStructuralMdUpdate])
+    const root = shadowRootRef.current
+    if (!cur || !root) return
+    const split = extractSplitAtSelection(root, cur.el)
+    if (split) {
+      const res = splitCanvasLineAtCaret(latestMdRef.current, cur.line, split.beforeMd, split.afterMd)
+      if (res.md !== latestMdRef.current) {
+        applyStructuralMdUpdate(res.md, { line: res.nextLineIdx, selectMode: res.selectAll ? 'all' : 'start' })
+        return
+      }
+      if (!split.beforeMd && /^\s*#{1,6}\s+/.test(latestMdRef.current.split('\n')[cur.line] ?? '')) {
+        return
+      }
+    }
+    handleInsertLineFromCanvas()
+  }, [applyStructuralMdUpdate, handleInsertLineFromCanvas])
+
+  const handleMoveBlockFromCanvas = useCallback(
+    (delta: -1 | 1) => {
+      const cur = activeEditRef.current
+      if (!cur) return
+      const modCtx = !cur.isHr && cur.col === undefined ? getActiveModuleCtx(cur.el) : null
+      if (modCtx && onMoveModuleRef.current) {
+        const nextIdx = modCtx.idx + delta
+        if (nextIdx < 0 || nextIdx >= modCtx.total) return
+        commitActiveEdit()
+        activeEditRef.current = null
+        toolbarPointerActiveRef.current = false
+        cur.el.removeAttribute('contenteditable')
+        cur.el.removeAttribute('data-cv-editing')
+        cur.el.removeAttribute('spellcheck')
+        cur.el.removeAttribute('tabindex')
+        setActiveTextEdit(null)
+        setLinkPopoverOpen(false)
+        setLinkError('')
+        setInsertMenuOpen(false)
+        setColDistOpen(false)
+        savedRangeRef.current = null
+        lastSelfMdRef.current = null
+        pendingFocusRef.current = null
+        pendingModuleFocusRef.current = { moduleIdx: nextIdx }
+        onMoveModuleRef.current(modCtx.idx, delta)
+        return
+      }
+      const committed = cur.isHr ? latestMdRef.current : commitActiveEdit()
+      const res = moveCanvasBlock(committed, cur.line, delta)
+      if (res.md === committed) return
+      applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectMode: 'end' })
+    },
+    [applyStructuralMdUpdate, commitActiveEdit, getActiveModuleCtx],
+  )
+
+  const handleDuplicateLineFromCanvas = useCallback(() => {
+    const cur = activeEditRef.current
+    if (!cur || cur.isHr) return
+    const committed = commitActiveEdit()
+    const res = duplicateCanvasLine(committed, cur.line)
+    if (res.md === committed) return
+    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectMode: 'all' })
+  }, [applyStructuralMdUpdate, commitActiveEdit])
+
+  const handleDeleteLineFromCanvas = useCallback(
+    (allowModuleDelete = false) => {
+      const cur = activeEditRef.current
+      if (!cur) return
+      const modCtx = !cur.isHr && cur.col === undefined ? getActiveModuleCtx(cur.el) : null
+      if (modCtx) {
+        if (!allowModuleDelete || !onDeleteModuleRef.current) return
+        finishTextEdit(false)
+        onDeleteModuleRef.current(modCtx.idx, modCtx.title)
+        return
+      }
+      const curMd = latestMdRef.current
+      const flexCtx = !cur.isHr && cur.col === undefined ? inspectFlexContext(curMd, cur.line) : null
+      if (flexCtx) {
+        const colSpec = flexCtx.columns[flexCtx.activeColIdx]
+        const nonEmptyInCol = curMd
+          .split('\n')
+          .slice(colSpec.startLine, colSpec.endLine + 1)
+          .filter(l => l.trim()).length
+        if (nonEmptyInCol <= 1) {
+          const res = removeFlexColumn(curMd, cur.line)
+          if (res.md === curMd) return
+          applyStructuralMdUpdate(
+            res.md,
+            res.focusLineIdx !== null ? { line: res.focusLineIdx, selectMode: 'end' } : null,
+          )
+          return
+        }
+      }
+      const { md: nextMd, focusLineIdx } = deleteCanvasEmptyLine(curMd, cur.line)
+      if (nextMd === curMd) return
+      applyStructuralMdUpdate(nextMd, focusLineIdx !== null ? { line: focusLineIdx, selectMode: 'end' } : null)
+    },
+    [applyStructuralMdUpdate, finishTextEdit, getActiveModuleCtx],
+  )
 
   const handleFlexDistribution = useCallback(
     (widths: number[], aligns: ColumnAlign[]) => {
@@ -655,7 +847,8 @@ const PreviewPane = forwardRef<
       if (!cur) return
       const committed = commitActiveEdit()
       const nextMd = setFlexBlockDistribution(committed, cur.line, widths, aligns)
-      applyStructuralMdUpdate(nextMd, { line: cur.line, selectAll: false, keepColDistOpen: true })
+      if (nextMd === committed) return
+      applyStructuralMdUpdate(nextMd, { line: cur.line, selectMode: 'keep', keepColDistOpen: true })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
   )
@@ -666,9 +859,39 @@ const PreviewPane = forwardRef<
       if (!cur) return
       const committed = commitActiveEdit()
       const nextMd = setFlexColumnStyle(committed, cur.line, { align })
-      applyStructuralMdUpdate(nextMd, { line: cur.line, selectAll: false })
+      if (nextMd === committed) return
+      applyStructuralMdUpdate(nextMd, { line: cur.line, selectMode: 'end' })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
+  )
+
+  const handleSwapFlexCol = useCallback(
+    (delta: -1 | 1) => {
+      const cur = activeEditRef.current
+      if (!cur) return
+      const committed = commitActiveEdit()
+      const res = swapFlexColumn(committed, cur.line, delta)
+      if (res.md === committed) return
+      applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectMode: 'end' })
+    },
+    [applyStructuralMdUpdate, commitActiveEdit],
+  )
+
+  const handleTabFlexCol = useCallback(
+    (delta: -1 | 1): boolean => {
+      const cur = activeEditRef.current
+      if (!cur || cur.isHr || cur.col !== undefined) return false
+      const committed = commitActiveEdit()
+      const nextLine = getAdjacentFlexColLine(committed, cur.line, delta)
+      if (nextLine === null) return false
+      const targetEl = paperRef.current?.querySelector(`[data-md-line="${nextLine}"]`) as HTMLElement | null
+      if (!targetEl || targetEl.querySelector('img[data-cv-avatar="1"]')) return false
+      switchingToEditableRef.current = true
+      activateTextEdit(targetEl, 'end')
+      scheduleClearSwitching()
+      return true
+    },
+    [activateTextEdit, commitActiveEdit, scheduleClearSwitching],
   )
 
   const handleAddFlexCol = useCallback(() => {
@@ -676,7 +899,8 @@ const PreviewPane = forwardRef<
     if (!cur) return
     const committed = commitActiveEdit()
     const res = addFlexColumnAfter(committed, cur.line, '职位 / 新列')
-    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectAll: true })
+    if (res.md === committed) return
+    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, selectMode: 'all' })
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
   const handleRemoveFlexCol = useCallback(() => {
@@ -684,9 +908,10 @@ const PreviewPane = forwardRef<
     if (!cur) return
     const committed = commitActiveEdit()
     const res = removeFlexColumn(committed, cur.line)
+    if (res.md === committed) return
     applyStructuralMdUpdate(
       res.md,
-      res.focusLineIdx !== null ? { line: res.focusLineIdx, selectAll: false } : null,
+      res.focusLineIdx !== null ? { line: res.focusLineIdx, selectMode: 'end' } : null,
     )
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
@@ -696,7 +921,8 @@ const PreviewPane = forwardRef<
       if (!cur || cur.col === undefined) return
       const committed = commitActiveEdit()
       const nextMd = setTableColumnAlign(committed, cur.line, cur.col, align)
-      applyStructuralMdUpdate(nextMd, { line: cur.line, col: cur.col, selectAll: false })
+      if (nextMd === committed) return
+      applyStructuralMdUpdate(nextMd, { line: cur.line, col: cur.col, selectMode: 'end' })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
   )
@@ -706,7 +932,8 @@ const PreviewPane = forwardRef<
     if (!cur || cur.col === undefined) return
     const committed = commitActiveEdit()
     const res = addTableColumnAfter(committed, cur.line, cur.col)
-    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, col: res.focusColIdx, selectAll: true })
+    if (res.md === committed) return
+    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, col: res.focusColIdx, selectMode: 'all' })
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
   const handleRemoveTableCol = useCallback(() => {
@@ -714,7 +941,8 @@ const PreviewPane = forwardRef<
     if (!cur || cur.col === undefined) return
     const committed = commitActiveEdit()
     const res = removeTableColumn(committed, cur.line, cur.col)
-    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, col: res.focusColIdx, selectAll: false })
+    if (res.md === committed) return
+    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, col: res.focusColIdx, selectMode: 'end' })
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
   const handleAddTableRow = useCallback(() => {
@@ -722,7 +950,8 @@ const PreviewPane = forwardRef<
     if (!cur) return
     const committed = commitActiveEdit()
     const res = addTableRowAfter(committed, cur.line)
-    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, col: res.focusColIdx, selectAll: true })
+    if (res.md === committed) return
+    applyStructuralMdUpdate(res.md, { line: res.focusLineIdx, col: res.focusColIdx, selectMode: 'all' })
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
   const handleRemoveTableRow = useCallback(() => {
@@ -730,9 +959,10 @@ const PreviewPane = forwardRef<
     if (!cur) return
     const committed = commitActiveEdit()
     const res = removeTableRow(committed, cur.line)
+    if (res.md === committed) return
     applyStructuralMdUpdate(
       res.md,
-      res.focusLineIdx !== null ? { line: res.focusLineIdx, col: 0, selectAll: false } : null,
+      res.focusLineIdx !== null ? { line: res.focusLineIdx, col: 0, selectMode: 'end' } : null,
     )
   }, [applyStructuralMdUpdate, commitActiveEdit])
 
@@ -741,28 +971,57 @@ const PreviewPane = forwardRef<
       const cur = activeEditRef.current
       const committed = cur ? commitActiveEdit() : latestMdRef.current
       const res = insertSnippetIntoMd(committed, snippet, cur?.line)
+      if (res.md === committed) return
       applyStructuralMdUpdate(res.md, {
         line: res.focusLineIdx,
         col: snippet.id.startsWith('table-') ? 0 : undefined,
-        selectAll: true,
+        selectMode: 'all',
       })
     },
     [applyStructuralMdUpdate, commitActiveEdit],
   )
 
   const applyFormatToActive = useCallback(
-    (kind: InlineFormatKind, href?: string) => {
+    (kind: InlineFormatKind, href?: string): boolean => {
       const cur = activeEditRef.current
       const root = shadowRootRef.current
-      if (!cur || !root) return
+      if (!cur || !root) return false
       const ok = applyInlineFormatInElement(root, cur.el, kind, href)
       if (ok) {
         commitActiveEdit()
         requestAnimationFrame(measureAndEmit)
       }
+      return ok
     },
     [commitActiveEdit, measureAndEmit],
   )
+
+  const canvasHandlersRef = useRef({
+    measureAndEmit,
+    measureRectInA4,
+    activateTextEdit,
+    commitActiveEdit,
+    finishTextEdit,
+    applyFormatToActive,
+    handleSplitLineOnEnter,
+    handleMoveBlockFromCanvas,
+    handleTabFlexCol,
+    handleDeleteLineFromCanvas,
+    scheduleClearSwitching,
+  })
+  canvasHandlersRef.current = {
+    measureAndEmit,
+    measureRectInA4,
+    activateTextEdit,
+    commitActiveEdit,
+    finishTextEdit,
+    applyFormatToActive,
+    handleSplitLineOnEnter,
+    handleMoveBlockFromCanvas,
+    handleTabFlexCol,
+    handleDeleteLineFromCanvas,
+    scheduleClearSwitching,
+  }
 
   useImperativeHandle(
     apiRef,
@@ -771,7 +1030,7 @@ const PreviewPane = forwardRef<
       measure: compute,
       activeLine: () => activeEditRef.current?.line ?? null,
       focusLine: (line: number, col?: number) => {
-        pendingFocusRef.current = { line, col, selectAll: true }
+        pendingFocusRef.current = { line, col, selectMode: 'all' }
         const paper = paperRef.current
         if (!paper) return
         requestAnimationFrame(() => {
@@ -792,21 +1051,25 @@ const PreviewPane = forwardRef<
         for (const spec of ELEMENT_STYLE_SPECS) {
           const el = paper.querySelector(spec.selector) as HTMLElement | null
           if (!el) {
-            out[spec.key] = { present: false, mt: 0, mb: 0, fs: 14 }
+            out[spec.key] = { present: false, mt: 0, mb: 0, fs: 14, ls: 0 }
             continue
           }
           let mt = 0
           let mb = 0
           let fs = 14
+          let ls = 0
           try {
             const cs = window.getComputedStyle(el)
             mt = Math.round(Number.parseFloat(cs.marginTop) || 0)
             mb = Math.round(Number.parseFloat(cs.marginBottom) || 0)
             fs = Number((Number.parseFloat(cs.fontSize) || 14).toFixed(1))
+            if (cs.letterSpacing && cs.letterSpacing !== 'normal') {
+              ls = Number((Number.parseFloat(cs.letterSpacing) || 0).toFixed(2))
+            }
           } catch {
             // fallback in non-browser tests
           }
-          out[spec.key] = { present: true, mt, mb, fs }
+          out[spec.key] = { present: true, mt, mb, fs, ls }
         }
         return out
       },
@@ -896,7 +1159,20 @@ const PreviewPane = forwardRef<
         })
     }
 
-    // 画布文字所改即所得交互代理（仅编辑态启用）
+    // 画布文字所改即所得交互代理（mousedown 立即切换编辑态：单击直接切行 + 精确落点光标 + 一次拖拽即选字）
+    const onPaperMouseDown = (e: MouseEvent) => {
+      if (!canEditCanvas || e.button !== 0) return
+      const rawTarget = e.target as HTMLElement | null
+      if (!rawTarget) return
+      const editable = rawTarget.closest('[data-md-line]') as HTMLElement | null
+      if (!editable || editable.querySelector('img[data-cv-avatar="1"]')) return
+      if (activeEditRef.current?.el === editable) return
+      switchingToEditableRef.current = true
+      // 不调用 el.focus() 强抢焦点，让浏览器本次原生 mousedown 直接把光标精准落到点击字符位置
+      canvasHandlersRef.current.activateTextEdit(editable, 'keep', false)
+      canvasHandlersRef.current.scheduleClearSwitching()
+    }
+
     const onPaperClick = (e: MouseEvent) => {
       if (!canEditCanvas) return
       const rawTarget = e.target as HTMLElement | null
@@ -905,13 +1181,17 @@ const PreviewPane = forwardRef<
       const editable = rawTarget.closest('[data-md-line]') as HTMLElement | null
       if (!editable || editable.querySelector('img[data-cv-avatar="1"]')) return
       e.stopPropagation()
-      activateTextEdit(editable, 'keep')
+      if (activeEditRef.current?.el !== editable) {
+        canvasHandlersRef.current.activateTextEdit(editable, 'keep', true)
+      } else if (document.activeElement !== host.current) {
+        editable.focus()
+      }
     }
 
     const onPaperInput = () => {
       if (!activeEditRef.current || composingRef.current) return
-      commitActiveEdit()
-      requestAnimationFrame(measureAndEmit)
+      canvasHandlersRef.current.commitActiveEdit()
+      requestAnimationFrame(() => canvasHandlersRef.current.measureAndEmit())
     }
 
     const onCompositionStart = () => {
@@ -921,8 +1201,8 @@ const PreviewPane = forwardRef<
     const onCompositionEnd = () => {
       composingRef.current = false
       if (!activeEditRef.current) return
-      commitActiveEdit()
-      requestAnimationFrame(measureAndEmit)
+      canvasHandlersRef.current.commitActiveEdit()
+      requestAnimationFrame(() => canvasHandlersRef.current.measureAndEmit())
     }
 
     const onPaperKeyDown = (e: KeyboardEvent) => {
@@ -932,47 +1212,64 @@ const PreviewPane = forwardRef<
 
       if (e.key === 'Escape') {
         e.preventDefault()
-        finishTextEdit(true)
+        canvasHandlersRef.current.finishTextEdit(true)
         return
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault()
-        applyFormatToActive('strong')
+        canvasHandlersRef.current.handleMoveBlockFromCanvas(e.key === 'ArrowUp' ? -1 : 1)
         return
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+      if (e.key === 'Tab' && cur.col === undefined && !cur.isHr) {
+        if (canvasHandlersRef.current.handleTabFlexCol(e.shiftKey ? -1 : 1)) {
+          e.preventDefault()
+          return
+        }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !cur.isHr) {
         e.preventDefault()
-        applyFormatToActive('i')
+        canvasHandlersRef.current.applyFormatToActive('strong')
         return
       }
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i' && !cur.isHr) {
+        e.preventDefault()
+        canvasHandlersRef.current.applyFormatToActive('i')
+        return
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !cur.isHr) {
         e.preventDefault()
         if (cur.col !== undefined) {
-          finishTextEdit(true)
+          canvasHandlersRef.current.finishTextEdit(true)
         } else {
-          handleInsertLineFromCanvas()
+          canvasHandlersRef.current.handleSplitLineOnEnter()
         }
         return
       }
-      if (e.key === 'Backspace' && cur.col === undefined) {
-        const currentMd = serializeEditableDomToMd(cur.el).trim()
-        if (!currentMd) {
+      if ((e.key === 'Backspace' || (cur.isHr && e.key === 'Delete')) && cur.col === undefined) {
+        if (cur.isHr || !serializeEditableDomToMd(cur.el).trim()) {
           e.preventDefault()
-          handleDeleteLineFromCanvas()
+          canvasHandlersRef.current.handleDeleteLineFromCanvas(false)
         }
       }
     }
 
     const onPaperFocusOut = (e: FocusEvent) => {
       if (!activeEditRef.current) return
-      if (linkPopoverOpenRef.current || colDistOpenRef.current || toolbarPointerActiveRef.current) return
+      if (
+        linkPopoverOpenRef.current ||
+        colDistOpenRef.current ||
+        toolbarPointerActiveRef.current ||
+        switchingToEditableRef.current
+      ) {
+        return
+      }
       const related = e.relatedTarget as Node | null
       if (related && (paper.contains(related) || toolbarRef.current?.contains(related))) return
-      finishTextEdit(true)
+      canvasHandlersRef.current.finishTextEdit(true)
     }
 
     const onPaperMouseMove = (e: MouseEvent) => {
-      if (!moduleInteractive || dragRef.current || activeEditRef.current) return
+      if (!showModuleHover || dragRef.current || activeEditRef.current) return
       const rawTarget = e.target as HTMLElement | null
       const modEl = rawTarget?.closest('.resume-module') as HTMLElement | null
       if (!modEl) {
@@ -982,7 +1279,7 @@ const PreviewPane = forwardRef<
       const rawIdx = modEl.getAttribute('data-module-idx')
       const idx = rawIdx !== null ? Number(rawIdx) : -1
       if (!Number.isInteger(idx) || idx < 0) return
-      const rect = measureRectInA4(modEl)
+      const rect = canvasHandlersRef.current.measureRectInA4(modEl)
       if (!rect) return
       const total = paper.querySelectorAll('.resume-module').length
       const rawLine = modEl.getAttribute('data-module-line')
@@ -1021,6 +1318,7 @@ const PreviewPane = forwardRef<
     }
 
     if (canEditCanvas) {
+      paper.addEventListener('mousedown', onPaperMouseDown)
       paper.addEventListener('click', onPaperClick)
       paper.addEventListener('input', onPaperInput)
       paper.addEventListener('compositionstart', onCompositionStart)
@@ -1028,15 +1326,15 @@ const PreviewPane = forwardRef<
       paper.addEventListener('keydown', onPaperKeyDown)
       paper.addEventListener('focusout', onPaperFocusOut)
     }
-    if (moduleInteractive) {
+    if (showModuleHover) {
       paper.addEventListener('mousemove', onPaperMouseMove)
-      if (!canEditCanvas) paper.addEventListener('click', onModuleSyncClick)
+      paper.addEventListener('click', onModuleSyncClick)
     }
 
     let rafId = 0
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(rafId)
-      rafId = requestAnimationFrame(measureAndEmit)
+      rafId = requestAnimationFrame(() => canvasHandlersRef.current.measureAndEmit())
     })
     ro.observe(paper)
     return () => {
@@ -1045,6 +1343,7 @@ const PreviewPane = forwardRef<
       cancelAnimationFrame(rafId)
       ro.disconnect()
       if (canEditCanvas) {
+        paper.removeEventListener('mousedown', onPaperMouseDown)
         paper.removeEventListener('click', onPaperClick)
         paper.removeEventListener('input', onPaperInput)
         paper.removeEventListener('compositionstart', onCompositionStart)
@@ -1052,28 +1351,16 @@ const PreviewPane = forwardRef<
         paper.removeEventListener('keydown', onPaperKeyDown)
         paper.removeEventListener('focusout', onPaperFocusOut)
       }
-      if (moduleInteractive) {
+      if (showModuleHover) {
         paper.removeEventListener('mousemove', onPaperMouseMove)
-        if (!canEditCanvas) paper.removeEventListener('click', onModuleSyncClick)
+        paper.removeEventListener('click', onModuleSyncClick)
       }
       activeEditRef.current = null
       paperRef.current = null
       extraStyleRef.current = null
       shadowRootRef.current = null
     }
-  }, [
-    skinCss,
-    canEditCanvas,
-    moduleInteractive,
-    measureAndEmit,
-    measureRectInA4,
-    activateTextEdit,
-    commitActiveEdit,
-    finishTextEdit,
-    applyFormatToActive,
-    handleInsertLineFromCanvas,
-    handleDeleteLineFromCanvas,
-  ])
+  }, [skinCss, canEditCanvas, showModuleHover])
 
   // 渲染 Markdown + 统一头像/图片契约（正在画布原位输入时跳过全量 innerHTML 覆盖，保持光标与中文输入法丝滑不跳动）
   useEffect(() => {
@@ -1082,16 +1369,18 @@ const PreviewPane = forwardRef<
     if (
       activeEditRef.current &&
       paper.contains(activeEditRef.current.el) &&
-      canvasSelfMdsRef.current.has(deferredMd)
+      lastSelfMdRef.current === deferredMd
     ) {
       const id = requestAnimationFrame(measureAndEmit)
       return () => cancelAnimationFrame(id)
     }
 
-    canvasSelfMdsRef.current.clear()
+    lastSelfMdRef.current = null
+    const preserveColDist = Boolean(pendingFocusRef.current?.keepColDistOpen)
     activeEditRef.current = null
-    setActiveTextEdit(null)
+    if (!preserveColDist) setActiveTextEdit(null)
     const imgCleanups: Array<() => void> = []
+    let focusRafId = 0
     try {
       paper.innerHTML = convertResumeDOM(
         deferredMd,
@@ -1110,10 +1399,22 @@ const PreviewPane = forwardRef<
         }
       }
 
-      if (pendingFocusRef.current && canEditCanvas) {
+      if (pendingModuleFocusRef.current && canEditCanvas) {
+        const pendingMod = pendingModuleFocusRef.current
+        pendingModuleFocusRef.current = null
+        focusRafId = requestAnimationFrame(() => {
+          const targetEl = paper.querySelector(
+            `.resume-module[data-module-idx="${pendingMod.moduleIdx}"] > h2[data-md-line]`,
+          ) as HTMLElement | null
+          if (targetEl) {
+            targetEl.scrollIntoView({ block: 'nearest' })
+            activateTextEdit(targetEl, 'end')
+          }
+        })
+      } else if (pendingFocusRef.current && canEditCanvas) {
         const pending = pendingFocusRef.current
         pendingFocusRef.current = null
-        requestAnimationFrame(() => {
+        focusRafId = requestAnimationFrame(() => {
           const sel =
             pending.col !== undefined
               ? `[data-md-line="${pending.line}"][data-md-col="${pending.col}"]`
@@ -1121,7 +1422,8 @@ const PreviewPane = forwardRef<
           const targetEl = paper.querySelector(sel) as HTMLElement | null
           if (targetEl) {
             targetEl.scrollIntoView({ block: 'nearest' })
-            activateTextEdit(targetEl, pending.selectAll ? 'all' : 'end')
+            // 列宽分配面板保持开启时不抢走其输入框焦点
+            activateTextEdit(targetEl, pending.selectMode, !pending.keepColDistOpen)
             if (pending.keepColDistOpen) setColDistOpen(true)
           }
         })
@@ -1130,6 +1432,7 @@ const PreviewPane = forwardRef<
       const id = requestAnimationFrame(measureAndEmit)
       return () => {
         cancelAnimationFrame(id)
+        if (focusRafId) cancelAnimationFrame(focusRafId)
         for (const fn of imgCleanups) fn()
       }
     } catch (e) {
@@ -1147,6 +1450,49 @@ const PreviewPane = forwardRef<
     measureAndEmit,
     activateTextEdit,
   ])
+
+  // 顶置工具栏浮层（插入菜单 / 列宽面板 / 链接栏）外部点击自动关闭与 Escape 退出，避免焦点滞留孤儿编辑态
+  useEffect(() => {
+    if (!insertMenuOpen && !colDistOpen && !linkPopoverOpen) return
+    const onDocPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null
+      if (!target) return
+      if (toolbarRef.current?.contains(target)) return
+      if (host.current?.contains(target)) {
+        setInsertMenuOpen(false)
+        setColDistOpen(false)
+        setLinkPopoverOpen(false)
+        setLinkError('')
+        return
+      }
+      setInsertMenuOpen(false)
+      setColDistOpen(false)
+      setLinkPopoverOpen(false)
+      setLinkError('')
+      savedRangeRef.current = null
+      if (activeEditRef.current) {
+        canvasHandlersRef.current.finishTextEdit(true)
+      }
+    }
+    const onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      setInsertMenuOpen(false)
+      setColDistOpen(false)
+      setLinkPopoverOpen(false)
+      setLinkError('')
+      savedRangeRef.current = null
+      if (activeEditRef.current) {
+        requestAnimationFrame(() => activeEditRef.current?.el.focus())
+      }
+    }
+    document.addEventListener('pointerdown', onDocPointerDown)
+    document.addEventListener('keydown', onDocKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointerDown)
+      document.removeEventListener('keydown', onDocKeyDown)
+    }
+  }, [insertMenuOpen, colDistOpen, linkPopoverOpen])
 
   useEffect(() => {
     const paper = paperRef.current
@@ -1218,7 +1564,7 @@ const PreviewPane = forwardRef<
     if (!interactive || e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    if (activeEditRef.current) finishTextEdit(false)
+    if (activeEditRef.current) finishTextEdit(true)
     setHoveredModule(null)
     setSelectedKey(box.key)
     const scaleX = getPaperScaleX()
@@ -1331,6 +1677,9 @@ const PreviewPane = forwardRef<
     if (sel && sel.rangeCount > 0) {
       savedRangeRef.current = sel.getRangeAt(0).cloneRange()
     }
+    setInsertMenuOpen(false)
+    setColDistOpen(false)
+    setLinkError('')
     setLinkDraft('https://')
     setLinkPopoverOpen(true)
   }
@@ -1342,6 +1691,7 @@ const PreviewPane = forwardRef<
 
   const closeLinkPopoverAndRestoreFocus = () => {
     savedRangeRef.current = null
+    setLinkError('')
     setLinkPopoverOpen(false)
     requestAnimationFrame(() => activeEditRef.current?.el.focus())
   }
@@ -1349,28 +1699,609 @@ const PreviewPane = forwardRef<
   const commitLinkPopover = () => {
     const cur = activeEditRef.current
     const root = shadowRootRef.current
-    if (cur && root && savedRangeRef.current) {
-      const sr = root as ShadowRoot & { getSelection?: () => Selection | null }
-      const sel = sr.getSelection?.() ?? window.getSelection()
-      if (sel) {
-        sel.removeAllRanges()
-        sel.addRange(savedRangeRef.current)
-      }
-      applyFormatToActive('link', linkDraft)
-      cur.el.focus()
+    if (!cur || !root || !savedRangeRef.current) {
+      setLinkError('请先选中要添加链接的文字')
+      return
+    }
+    cur.el.focus()
+    const sr = root as ShadowRoot & { getSelection?: () => Selection | null }
+    const sel = sr.getSelection?.() ?? window.getSelection()
+    if (sel) {
+      sel.removeAllRanges()
+      sel.addRange(savedRangeRef.current)
+    }
+    const ok = applyFormatToActive('link', linkDraft)
+    if (!ok) {
+      setLinkError('请输入有效链接（需以 https://、http:// 或 mailto: 开头）')
+      return
     }
     savedRangeRef.current = null
+    setLinkError('')
     setLinkPopoverOpen(false)
   }
 
   return (
-    <div className="relative h-full overflow-hidden">
+    <div className="relative h-full flex flex-col overflow-hidden">
+      {/* Studio 顶置零遮挡上下文工具栏（画布直改模式专属：绝不覆盖纸张文字，原生适配深/浅双主题） */}
+      {canEditCanvas && (
+        <div
+          ref={toolbarRef}
+          role="toolbar"
+          aria-label="画布文字与排版工具栏"
+          className="relative z-30 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)]"
+          onPointerDown={e => {
+            e.stopPropagation()
+            markToolbarPointerActive()
+          }}
+        >
+          {!activeTextEdit ? (
+            <div className="min-h-[38px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+              <div className="flex items-center gap-1.5 text-[var(--ink-secondary)] min-w-0">
+                <Icon name="edit" size={12.5} className="text-[var(--accent-fg)] shrink-0" />
+                <span className="truncate">
+                  点击画布任意文字直接修改 · <span className="font-studio-mono">Alt+↑/↓</span> 移动行 ·{' '}
+                  <span className="font-studio-mono">Tab</span> 切多栏
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-expanded={insertMenuOpen}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => {
+                  setColDistOpen(false)
+                  setLinkPopoverOpen(false)
+                  setInsertMenuOpen(v => !v)
+                }}
+                className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors shrink-0 ${
+                  insertMenuOpen
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    : 'bg-[var(--surface-subtle)] text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
+                }`}
+              >
+                <Icon name="plus" size={11.5} />
+                <span>插入块</span>
+                <Icon name="chevron-down" size={10.5} />
+              </button>
+            </div>
+          ) : (
+            <div>
+              {/* 主工具行：格式 / 上下移动 / 增行 / 复制 / 删行 / 一键插入 / 完成 */}
+              {activeTextEdit.isHr ? (
+                <div className="min-h-[38px] px-2.5 py-1 flex flex-wrap items-center gap-1 text-[11px]">
+                  <span className="px-1.5 text-[var(--ink-secondary)] font-medium">主题分割线</span>
+                  <span className="h-4 w-px bg-[var(--border-default)] mx-0.5" aria-hidden="true" />
+                  <button
+                    type="button"
+                    title="上移分割线（Alt+↑）"
+                    aria-label="上移分割线"
+                    disabled={!activeTextEdit.canMoveUp}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => handleMoveBlockFromCanvas(-1)}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <Icon name="arrow-up" size={12.5} />
+                  </button>
+                  <button
+                    type="button"
+                    title="下移分割线（Alt+↓）"
+                    aria-label="下移分割线"
+                    disabled={!activeTextEdit.canMoveDown}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => handleMoveBlockFromCanvas(1)}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <Icon name="arrow-down" size={12.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => handleDeleteLineFromCanvas(true)}
+                    className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                  >
+                    <Icon name="trash" size={11.5} />
+                    <span>删除分割线</span>
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => finishTextEdit(true)}
+                    className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                  >
+                    <Icon name="check" size={11.5} />
+                    <span>完成</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="min-h-[38px] px-2.5 py-1 flex flex-wrap items-center gap-0.5">
+                  <button
+                    type="button"
+                    title="加粗（选中文字后点击，或 Ctrl+B）"
+                    aria-label="加粗"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => applyFormatToActive('strong')}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                  >
+                    <Icon name="bold" size={12.5} />
+                  </button>
+                  <button
+                    type="button"
+                    title="斜体（选中文字后点击，或 Ctrl+I）"
+                    aria-label="斜体"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => applyFormatToActive('i')}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                  >
+                    <Icon name="italic" size={12.5} />
+                  </button>
+                  <button
+                    type="button"
+                    title="行内代码标签（选中文字后点击）"
+                    aria-label="行内代码"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => applyFormatToActive('code')}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                  >
+                    <Icon name="code" size={12.5} />
+                  </button>
+                  <button
+                    type="button"
+                    title="荧光高亮（选中文字后点击）"
+                    aria-label="荧光高亮"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => applyFormatToActive('highlight')}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] cursor-pointer"
+                  >
+                    <Icon name="highlighter" size={12.5} />
+                  </button>
+                  <button
+                    type="button"
+                    title="添加超链接（选中文字后点击）"
+                    aria-label="添加超链接"
+                    aria-expanded={linkPopoverOpen}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={openLinkPopover}
+                    className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                      linkPopoverOpen
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)]'
+                    }`}
+                  >
+                    <Icon name="link" size={12.5} />
+                  </button>
+
+                  {activeTextEdit.col === undefined && (
+                    <>
+                      <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                      <button
+                        type="button"
+                        title={
+                          activeTextEdit.moduleCtx
+                            ? '上移整块章节（Alt+↑）'
+                            : activeTextEdit.flexCtx
+                              ? '整行多栏上移（Alt+↑）'
+                              : '上移当前行（Alt+↑）'
+                        }
+                        aria-label="上移"
+                        disabled={!activeTextEdit.canMoveUp}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleMoveBlockFromCanvas(-1)}
+                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <Icon name="arrow-up" size={12} />
+                        <span className="hidden xl:inline">上移</span>
+                      </button>
+                      <button
+                        type="button"
+                        title={
+                          activeTextEdit.moduleCtx
+                            ? '下移整块章节（Alt+↓）'
+                            : activeTextEdit.flexCtx
+                              ? '整行多栏下移（Alt+↓）'
+                              : '下移当前行（Alt+↓）'
+                        }
+                        aria-label="下移"
+                        disabled={!activeTextEdit.canMoveDown}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleMoveBlockFromCanvas(1)}
+                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <Icon name="arrow-down" size={12} />
+                        <span className="hidden xl:inline">下移</span>
+                      </button>
+
+                      <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                      <button
+                        type="button"
+                        title="在下方新增一行（Enter）"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={handleInsertLineFromCanvas}
+                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                      >
+                        <Icon name="plus" size={11.5} />
+                        <span>增行</span>
+                      </button>
+                      {!activeTextEdit.moduleCtx && (
+                        <button
+                          type="button"
+                          title={activeTextEdit.flexCtx ? '复制整行多栏到下方' : '复制本行到下方'}
+                          aria-label="复制当前行"
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={handleDuplicateLineFromCanvas}
+                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                        >
+                          <Icon name="copy" size={11.5} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        title={activeTextEdit.moduleCtx ? '删除整块章节（可 Ctrl+Z 撤销）' : '删除本行'}
+                        aria-label={activeTextEdit.moduleCtx ? '删除章节' : '删除本行'}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleDeleteLineFromCanvas(true)}
+                        className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                      >
+                        <Icon name="trash" size={12} />
+                      </button>
+                    </>
+                  )}
+
+                  <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                  <button
+                    type="button"
+                    title="在当前块下方一键插入实习/项目/多栏行/表格/分割线"
+                    aria-expanded={insertMenuOpen}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => {
+                      setColDistOpen(false)
+                      setLinkPopoverOpen(false)
+                      setInsertMenuOpen(v => !v)
+                    }}
+                    className={`inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                      insertMenuOpen
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)]'
+                    }`}
+                  >
+                    <Icon name="plus" size={11.5} />
+                    <span>插入</span>
+                    <Icon name="chevron-down" size={10.5} />
+                  </button>
+
+                  {activeTextEdit.moduleCtx && (
+                    <span className="hidden lg:inline-flex items-center px-1.5 h-5 rounded-[4px] bg-[var(--surface-subtle)] text-[10.5px] text-[var(--ink-muted)] ml-1">
+                      章节：{activeTextEdit.moduleCtx.title}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    title="完成本行编辑（Esc）"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => finishTextEdit(true)}
+                    className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[4px] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                  >
+                    <Icon name="check" size={11.5} />
+                    <span>完成</span>
+                  </button>
+                </div>
+              )}
+
+              {/* 上下文次行 1：多栏排版直控条（列对齐 + 左右换列 + 列宽比例 + 加减列） */}
+              {activeTextEdit.flexCtx && (() => {
+                const fc = activeTextEdit.flexCtx
+                const curCol = fc.columns[fc.activeColIdx]
+                return (
+                  <div className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px]">
+                    <span className="px-1.5 font-studio-mono text-[10.5px] text-[var(--accent-fg)] font-semibold">
+                      第 {fc.activeColIdx + 1}/{fc.columns.length} 列
+                    </span>
+                    {(['left', 'center', 'right'] as const).map(al => {
+                      const active = curCol?.align === al
+                      const iconName =
+                        al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'
+                      const label = al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'
+                      return (
+                        <button
+                          key={al}
+                          type="button"
+                          title={`本列${label}`}
+                          aria-label={`本列${label}`}
+                          aria-pressed={active}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => handleFlexAlign(al)}
+                          className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                            active
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                              : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          <Icon name={iconName} size={12} />
+                        </button>
+                      )
+                    })}
+
+                    {fc.columns.length >= 2 && (
+                      <>
+                        <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                        <button
+                          type="button"
+                          title="本列向左调换"
+                          aria-label="左移当前列"
+                          disabled={fc.activeColIdx === 0}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => handleSwapFlexCol(-1)}
+                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <Icon name="arrow-left" size={11.5} />
+                        </button>
+                        <button
+                          type="button"
+                          title="本列向右调换"
+                          aria-label="右移当前列"
+                          disabled={fc.activeColIdx >= fc.columns.length - 1}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => handleSwapFlexCol(1)}
+                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <Icon name="arrow-right" size={11.5} />
+                        </button>
+
+                        <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                        <button
+                          type="button"
+                          title="自由调整各列宽度比例与逐列对齐"
+                          aria-expanded={colDistOpen}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => {
+                            setInsertMenuOpen(false)
+                            setLinkPopoverOpen(false)
+                            setColDistOpen(v => !v)
+                          }}
+                          className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] font-studio-mono text-[10.5px] cursor-pointer ${
+                            colDistOpen
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                              : 'text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
+                          }`}
+                        >
+                          <span>
+                            列宽 {formatRatioSummary(resolveColumnWidths(fc.columns.map(c => c.width), fc.columns.length))}
+                          </span>
+                          <Icon name="chevron-down" size={10} />
+                        </button>
+                      </>
+                    )}
+
+                    <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                    <button
+                      type="button"
+                      title="在当前列右侧插入新列（自动平衡列宽与对齐）"
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={handleAddFlexCol}
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    >
+                      <Icon name="plus" size={11} />
+                      <span>加一列</span>
+                    </button>
+                    <button
+                      type="button"
+                      title="删除当前列"
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={handleRemoveFlexCol}
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                    >
+                      <span>删列</span>
+                    </button>
+                    <span className="hidden lg:inline ml-auto font-studio-mono text-[10px] text-[var(--ink-muted)]">
+                      Tab 切列
+                    </span>
+                  </div>
+                )
+              })()}
+
+              {/* 上下文次行 2：GFM 表格直控条（列对齐 + 加减列 + 加减行） */}
+              {activeTextEdit.tableCtx && (() => {
+                const tc = activeTextEdit.tableCtx
+                const curAlign = tc.alignments[tc.activeColIdx]
+                return (
+                  <div className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px]">
+                    <span className="px-1.5 font-studio-mono text-[10.5px] text-[var(--accent-fg)] font-semibold">
+                      表 · 列 {tc.activeColIdx + 1}/{tc.colCount}
+                    </span>
+                    {(['left', 'center', 'right'] as const).map(al => {
+                      const active = curAlign === al
+                      const iconName =
+                        al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'
+                      const label = al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'
+                      return (
+                        <button
+                          key={al}
+                          type="button"
+                          title={`整列${label}`}
+                          aria-label={`整列${label}`}
+                          aria-pressed={active}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => handleTableAlign(al)}
+                          className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                            active
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                              : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          <Icon name={iconName} size={12} />
+                        </button>
+                      )
+                    })}
+                    <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={handleAddTableCol}
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    >
+                      <Icon name="plus" size={11} />
+                      <span>加列</span>
+                    </button>
+                    {tc.colCount > 1 && (
+                      <button
+                        type="button"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={handleRemoveTableCol}
+                        className="h-6 px-1.5 rounded-[4px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                      >
+                        删列
+                      </button>
+                    )}
+                    <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={handleAddTableRow}
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    >
+                      <Icon name="plus" size={11} />
+                      <span>加行</span>
+                    </button>
+                    {!tc.isHeader && tc.sepLine !== null && tc.endLine - tc.sepLine > 1 && (
+                      <button
+                        type="button"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={handleRemoveTableRow}
+                        className="h-6 px-1.5 rounded-[4px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                      >
+                        删行
+                      </button>
+                    )}
+                  </div>
+                )
+              })()}
+
+              {/* 零遮挡内联超链接输入条（紧贴工具栏下沿，绝不遮盖正在编辑的正文） */}
+              {linkPopoverOpen && (
+                <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 border-t border-[var(--border-default)] bg-[var(--surface-subtle)]">
+                  <Icon name="link" size={12} className="text-[var(--ink-muted)] shrink-0" />
+                  <input
+                    type="url"
+                    autoFocus
+                    aria-label="链接地址"
+                    placeholder="https://example.com"
+                    value={linkDraft}
+                    onChange={e => {
+                      setLinkDraft(e.target.value)
+                      if (linkError) setLinkError('')
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        commitLinkPopover()
+                      } else if (e.key === 'Escape') {
+                        e.stopPropagation()
+                        closeLinkPopoverAndRestoreFocus()
+                      }
+                    }}
+                    className="h-6 flex-1 min-w-[160px] max-w-[280px] px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-ring)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={commitLinkPopover}
+                    className="h-6 px-2.5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
+                  >
+                    应用链接
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="取消链接"
+                    onClick={closeLinkPopoverAndRestoreFocus}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    <Icon name="x" size={11.5} />
+                  </button>
+                  {linkError && (
+                    <span role="alert" className="text-[11px] text-[var(--status-danger-fg)]">
+                      {linkError}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 顶置工具栏下方展开：一键插入菜单（深浅双主题适配） */}
+          {insertMenuOpen && (
+            <div className="absolute top-full right-3 mt-1 z-40 w-64 max-h-72 overflow-y-auto p-1 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--ink-primary)]">
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                在下方插入经历与章节
+              </div>
+              {INSERT_SNIPPETS.filter(s => s.category === 'section').map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => handleInsertSnippetAtActive(s)}
+                  className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[var(--accent-soft)] cursor-pointer"
+                >
+                  <div className="text-[11.5px] font-medium text-[var(--ink-primary)]">{s.label}</div>
+                  <div className="text-[10px] text-[var(--ink-muted)] truncate">{s.desc}</div>
+                </button>
+              ))}
+              <div className="my-1 border-t border-[var(--border-default)]" />
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                在下方插入多栏 / 表格 / 分割线
+              </div>
+              {INSERT_SNIPPETS.filter(s => s.category === 'layout').map(s => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => handleInsertSnippetAtActive(s)}
+                  className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[var(--accent-soft)] cursor-pointer"
+                >
+                  <div className="text-[11.5px] font-medium text-[var(--ink-primary)]">{s.label}</div>
+                  <div className="text-[10px] text-[var(--ink-muted)] truncate">{s.desc}</div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 顶置工具栏下方展开：多栏列宽比例自由分配面板 */}
+          {colDistOpen && activeTextEdit?.flexCtx && activeTextEdit.flexCtx.columns.length >= 2 && (
+            <div className="absolute top-full left-3 mt-1 z-40 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] overflow-hidden">
+              <ColumnDistributionPanel
+                colCount={activeTextEdit.flexCtx.columns.length}
+                widths={resolveColumnWidths(
+                  activeTextEdit.flexCtx.columns.map(c => c.width),
+                  activeTextEdit.flexCtx.columns.length,
+                )}
+                aligns={resolveColumnAligns(
+                  activeTextEdit.flexCtx.columns.map(c => c.align),
+                  activeTextEdit.flexCtx.columns.length,
+                )}
+                activeColIdx={activeTextEdit.flexCtx.activeColIdx}
+                onChange={handleFlexDistribution}
+                onClose={closeColDistAndRestoreFocus}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       <div
         ref={containerRef}
-        className="h-full overflow-auto canvas-stage px-4 sm:px-6 py-5 pb-20"
-        onPointerDown={() => {
+        className="flex-1 min-h-0 overflow-auto canvas-stage px-4 sm:px-6 py-5 pb-20"
+        onPointerDown={e => {
           if (selectedKey) setSelectedKey(null)
-          if (activeEditRef.current?.isHr) finishTextEdit(false)
+          const hadPopover = insertMenuOpen || colDistOpen || linkPopoverOpen
+          if (insertMenuOpen) setInsertMenuOpen(false)
+          if (colDistOpen) setColDistOpen(false)
+          if (linkPopoverOpen) {
+            setLinkPopoverOpen(false)
+            setLinkError('')
+          }
+          if (activeEditRef.current) {
+            const clickedInsidePaper = Boolean(host.current?.contains(e.target as Node | null))
+            if (activeEditRef.current.isHr || (hadPopover && !clickedInsidePaper)) {
+              finishTextEdit(true)
+            }
+          }
         }}
       >
         {err && (
@@ -1485,418 +2416,8 @@ const PreviewPane = forwardRef<
             )}
           </div>
 
-          {/* 画布文字/多栏/表格原位编辑 1:1 悬浮工具栏（窄屏/分屏自动约束宽度并换行，绝不裁切右侧「删列」按钮） */}
-          {canEditCanvas && cssReady && activeTextEdit && (() => {
-            const hasContextRow = Boolean(activeTextEdit.flexCtx || activeTextEdit.tableCtx)
-            const bubbleEstW = Math.min(hasContextRow ? 420 : 340, Math.max(220, scaledWidth - 8))
-            const bubbleEstH = hasContextRow ? 80 : 44
-            const rawTopPx = activeTextEdit.top * effectiveZoom
-            const showBelow = rawTopPx < bubbleEstH + 14
-            return (
-              <div
-                ref={toolbarRef}
-                role="toolbar"
-                aria-label="画布文字格式工具栏"
-                className="absolute z-30 pointer-events-auto"
-                style={{
-                  left: clamp(
-                    Math.round(activeTextEdit.left * effectiveZoom),
-                    4,
-                    Math.max(4, scaledWidth - bubbleEstW - 4),
-                  ),
-                  maxWidth: Math.max(220, scaledWidth - 8),
-                  top: showBelow
-                    ? Math.round((activeTextEdit.top + activeTextEdit.height) * effectiveZoom + 10)
-                    : Math.round(rawTopPx - bubbleEstH - 6),
-                }}
-                onPointerDown={e => {
-                  e.stopPropagation()
-                  toolbarPointerActiveRef.current = true
-                  setTimeout(() => {
-                    toolbarPointerActiveRef.current = false
-                  }, 300)
-                }}
-              >
-              <div className="rounded-[6px] bg-white border border-zinc-300 text-zinc-900 overflow-hidden">
-                {/* 主行：分割线专属 / 或文字格式 + 增删行 + 一键插入 */}
-                {activeTextEdit.isHr ? (
-                  <div className="flex items-center gap-1 p-1 whitespace-nowrap">
-                    <span className="px-1.5 text-[11px] text-zinc-500">主题分割线</span>
-                    <button
-                      type="button"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={handleDeleteLineFromCanvas}
-                      className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium text-red-600 hover:bg-red-50 cursor-pointer"
-                    >
-                      <Icon name="trash" size={11.5} />
-                      <span>删除分割线</span>
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => finishTextEdit(true)}
-                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[#0072E5] hover:bg-blue-50 cursor-pointer"
-                    >
-                      <Icon name="check" size={11.5} />
-                      <span>完成</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-0.5 p-1">
-                    <button
-                      type="button"
-                      title="加粗（选中文字后点击，或 Ctrl+B）"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => applyFormatToActive('strong')}
-                      className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
-                    >
-                      <Icon name="bold" size={12.5} />
-                    </button>
-                    <button
-                      type="button"
-                      title="斜体（选中文字后点击，或 Ctrl+I）"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => applyFormatToActive('i')}
-                      className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
-                    >
-                      <Icon name="italic" size={12.5} />
-                    </button>
-                    <button
-                      type="button"
-                      title="行内代码标签（选中文字后点击）"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => applyFormatToActive('code')}
-                      className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
-                    >
-                      <Icon name="code" size={12.5} />
-                    </button>
-                    <button
-                      type="button"
-                      title="荧光高亮（选中文字后点击）"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => applyFormatToActive('highlight')}
-                      className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
-                    >
-                      <Icon name="highlighter" size={12.5} />
-                    </button>
-                    <button
-                      type="button"
-                      title="添加超链接（选中文字后点击）"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={openLinkPopover}
-                      className="h-6 w-6 rounded-[4px] flex items-center justify-center hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
-                    >
-                      <Icon name="link" size={12.5} />
-                    </button>
-
-                    {activeTextEdit.col === undefined && (
-                      <>
-                        <span className="h-4 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                        <button
-                          type="button"
-                          title="在下方新增一行（Enter）"
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={handleInsertLineFromCanvas}
-                          className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
-                        >
-                          <Icon name="plus" size={11.5} />
-                          <span>增行</span>
-                        </button>
-                        <button
-                          type="button"
-                          title="删除本行"
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={handleDeleteLineFromCanvas}
-                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-red-600 hover:bg-red-50 cursor-pointer"
-                        >
-                          <Icon name="trash" size={12} />
-                        </button>
-                      </>
-                    )}
-
-                    <span className="h-4 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                    <button
-                      type="button"
-                      title="在当前块下方一键插入实习/项目/多栏行/表格/分割线"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => setInsertMenuOpen(v => !v)}
-                      className={`inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium cursor-pointer ${
-                        insertMenuOpen
-                          ? 'bg-blue-50 text-[#0072E5]'
-                          : 'hover:bg-blue-50 hover:text-[#0072E5]'
-                      }`}
-                    >
-                      <Icon name="plus" size={11.5} />
-                      <span>插入</span>
-                      <Icon name="chevron-down" size={11} />
-                    </button>
-
-                    <span className="h-4 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                    <button
-                      type="button"
-                      title="完成本行编辑（Esc）"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => finishTextEdit(true)}
-                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[#0072E5] hover:bg-blue-50 cursor-pointer"
-                    >
-                      <Icon name="check" size={11.5} />
-                      <span>完成</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* 上下文次行 1：多栏排版直控条（列对齐 + 列宽比例 + 加一列 / 删本列） */}
-                {activeTextEdit.flexCtx && (() => {
-                  const fc = activeTextEdit.flexCtx
-                  const curCol = fc.columns[fc.activeColIdx]
-                  return (
-                    <div className="flex flex-wrap items-center gap-0.5 px-1.5 py-1 border-t border-zinc-200 bg-zinc-50 text-[11px]">
-                      <span className="px-1 font-studio-mono text-[10.5px] text-purple-700 font-semibold">
-                        第 {fc.activeColIdx + 1}/{fc.columns.length} 列
-                      </span>
-                      {(['left', 'center', 'right'] as const).map(al => {
-                        const active = curCol?.align === al
-                        const iconName =
-                          al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'
-                        const label = al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'
-                        return (
-                          <button
-                            key={al}
-                            type="button"
-                            title={`本列${label}`}
-                            aria-label={`本列${label}`}
-                            aria-pressed={active}
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => handleFlexAlign(al)}
-                            className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
-                              active
-                                ? 'bg-blue-100 text-[#0072E5]'
-                                : 'text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900'
-                            }`}
-                          >
-                            <Icon name={iconName} size={12} />
-                          </button>
-                        )
-                      })}
-                      <span className="h-3.5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                      {fc.columns.length >= 2 && (
-                        <button
-                          type="button"
-                          title="自由调整各列宽度比例与逐列对齐"
-                          aria-expanded={colDistOpen}
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={() => setColDistOpen(v => !v)}
-                          className={`inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] font-studio-mono text-[10px] cursor-pointer ${
-                            colDistOpen
-                              ? 'bg-blue-100 text-[#0072E5] font-semibold'
-                              : 'text-zinc-700 hover:bg-zinc-200/70'
-                          }`}
-                        >
-                          <span>
-                            列宽 {formatRatioSummary(resolveColumnWidths(fc.columns.map(c => c.width), fc.columns.length))}
-                          </span>
-                          <Icon name="chevron-down" size={10} />
-                        </button>
-                      )}
-                      <span className="h-3.5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                      <button
-                        type="button"
-                        title="在当前列右侧插入新列（自动平衡列宽与对齐）"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={handleAddFlexCol}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[#0072E5] hover:bg-blue-50 cursor-pointer"
-                      >
-                        <Icon name="plus" size={11} />
-                        <span>加一列</span>
-                      </button>
-                      <button
-                        type="button"
-                        title="删除当前列"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={handleRemoveFlexCol}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        <span>删列</span>
-                      </button>
-                    </div>
-                  )
-                })()}
-
-                {/* 上下文次行 2：GFM 表格直控条（列对齐 + 加减列 + 加减行） */}
-                {activeTextEdit.tableCtx && (() => {
-                  const tc = activeTextEdit.tableCtx
-                  const curAlign = tc.alignments[tc.activeColIdx]
-                  return (
-                    <div className="flex flex-wrap items-center gap-0.5 px-1.5 py-1 border-t border-zinc-200 bg-zinc-50 text-[11px]">
-                      <span className="px-1 font-studio-mono text-[10.5px] text-[#0072E5] font-semibold">
-                        表 · 列 {tc.activeColIdx + 1}/{tc.colCount}
-                      </span>
-                      {(['left', 'center', 'right'] as const).map(al => {
-                        const active = curAlign === al
-                        const iconName =
-                          al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'
-                        const label = al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'
-                        return (
-                          <button
-                            key={al}
-                            type="button"
-                            title={`整列${label}`}
-                            aria-label={`整列${label}`}
-                            aria-pressed={active}
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => handleTableAlign(al)}
-                            className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
-                              active
-                                ? 'bg-blue-100 text-[#0072E5]'
-                                : 'text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900'
-                            }`}
-                          >
-                            <Icon name={iconName} size={12} />
-                          </button>
-                        )
-                      })}
-                      <span className="h-3.5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                      <button
-                        type="button"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={handleAddTableCol}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[#0072E5] hover:bg-blue-50 cursor-pointer"
-                      >
-                        <Icon name="plus" size={11} />
-                        <span>加列</span>
-                      </button>
-                      {tc.colCount > 1 && (
-                        <button
-                          type="button"
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={handleRemoveTableCol}
-                          className="h-6 px-1.5 rounded-[4px] text-red-600 hover:bg-red-50 cursor-pointer"
-                        >
-                          删列
-                        </button>
-                      )}
-                      <span className="h-3.5 w-px bg-zinc-200 mx-0.5" aria-hidden="true" />
-                      <button
-                        type="button"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={handleAddTableRow}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[#0072E5] hover:bg-blue-50 cursor-pointer"
-                      >
-                        <Icon name="plus" size={11} />
-                        <span>加行</span>
-                      </button>
-                      {!tc.isHeader && (
-                        <button
-                          type="button"
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={handleRemoveTableRow}
-                          className="h-6 px-1.5 rounded-[4px] text-red-600 hover:bg-red-50 cursor-pointer"
-                        >
-                          删行
-                        </button>
-                      )}
-                    </div>
-                  )
-                })()}
-              </div>
-
-              {/* 画布内联一键插入菜单 */}
-              {insertMenuOpen && (
-                <div className="mt-1 w-64 max-h-72 overflow-y-auto p-1 rounded-[6px] bg-white border border-zinc-300 text-zinc-900">
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    在下方插入经历与章节
-                  </div>
-                  {INSERT_SNIPPETS.filter(s => s.category === 'section').map(s => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => handleInsertSnippetAtActive(s)}
-                      className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-blue-50 cursor-pointer"
-                    >
-                      <div className="text-[11.5px] font-medium text-zinc-900">{s.label}</div>
-                      <div className="text-[10px] text-zinc-500 truncate">{s.desc}</div>
-                    </button>
-                  ))}
-                  <div className="my-1 border-t border-zinc-200" />
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    在下方插入多栏 / 表格 / 分割线
-                  </div>
-                  {INSERT_SNIPPETS.filter(s => s.category === 'layout').map(s => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => handleInsertSnippetAtActive(s)}
-                      className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-blue-50 cursor-pointer"
-                    >
-                      <div className="text-[11.5px] font-medium text-zinc-900">{s.label}</div>
-                      <div className="text-[10px] text-zinc-500 truncate">{s.desc}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {colDistOpen && activeTextEdit.flexCtx && activeTextEdit.flexCtx.columns.length >= 2 && (
-                <div className="mt-1 rounded-[6px] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
-                  <ColumnDistributionPanel
-                    colCount={activeTextEdit.flexCtx.columns.length}
-                    widths={resolveColumnWidths(
-                      activeTextEdit.flexCtx.columns.map(c => c.width),
-                      activeTextEdit.flexCtx.columns.length,
-                    )}
-                    aligns={resolveColumnAligns(
-                      activeTextEdit.flexCtx.columns.map(c => c.align),
-                      activeTextEdit.flexCtx.columns.length,
-                    )}
-                    activeColIdx={activeTextEdit.flexCtx.activeColIdx}
-                    onChange={handleFlexDistribution}
-                    onClose={closeColDistAndRestoreFocus}
-                  />
-                </div>
-              )}
-
-              {linkPopoverOpen && (
-                <div className="mt-1 flex items-center gap-1 p-1 rounded-[6px] bg-white border border-zinc-300">
-                  <input
-                    type="url"
-                    aria-label="链接地址"
-                    placeholder="https://example.com"
-                    value={linkDraft}
-                    onChange={e => setLinkDraft(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        commitLinkPopover()
-                      } else if (e.key === 'Escape') {
-                        closeLinkPopoverAndRestoreFocus()
-                      }
-                    }}
-                    className="h-6 w-44 px-2 rounded-[4px] bg-zinc-100 text-[11px] text-zinc-900 focus:outline-none focus:ring-1 focus:ring-[#0072E5]"
-                  />
-                  <button
-                    type="button"
-                    onClick={commitLinkPopover}
-                    className="h-6 px-2 rounded-[4px] bg-[#0072E5] text-white text-[11px] font-medium cursor-pointer"
-                  >
-                    应用
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="取消链接"
-                    onClick={closeLinkPopoverAndRestoreFocus}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-zinc-500 hover:bg-zinc-100 cursor-pointer"
-                  >
-                    <Icon name="x" size={11.5} />
-                  </button>
-                </div>
-              )}
-            </div>
-            )
-          })()}
-
-          {/* 右侧画布模块悬停虚线框 + 快捷「定位编辑 / 上移 / 下移 / 删除」浮条（与画布文字直改零冲突） */}
-          {moduleInteractive && cssReady && hoveredModule && !drag && !activeTextEdit && (() => {
+          {/* 填表预览模式右侧模块悬停虚线框 + 快捷「定位编辑 / 上移 / 下移 / 删除」浮条 */}
+          {showModuleHover && cssReady && hoveredModule && !drag && !activeTextEdit && (() => {
             const left = Math.max(2, Math.round(hoveredModule.left * effectiveZoom) - 4)
             const top = Math.max(2, Math.round(hoveredModule.top * effectiveZoom) - 2)
             const width = Math.min(scaledWidth - left - 2, Math.round(hoveredModule.width * effectiveZoom) + 8)
@@ -2073,7 +2594,7 @@ const PreviewPane = forwardRef<
 
                       {isSelected && !isDraggingThis && (
                         <div
-                          className={`absolute flex items-center gap-0.5 p-1 rounded-[6px] bg-white border border-zinc-300 text-zinc-900 whitespace-nowrap pointer-events-auto z-30 ${
+                          className={`absolute flex items-center gap-0.5 p-1 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--ink-primary)] whitespace-nowrap pointer-events-auto z-30 ${
                             toolbarBesideRight
                               ? 'left-full ml-2 top-0'
                               : `${alignCls} ${toolbarBelow ? 'top-full mt-2' : 'bottom-full mb-2'}`
@@ -2082,7 +2603,7 @@ const PreviewPane = forwardRef<
                         >
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                             onClick={e => {
                               e.stopPropagation()
                               onRequestReplaceAvatar?.()
@@ -2094,7 +2615,7 @@ const PreviewPane = forwardRef<
                           {avatarCustomized && (
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-zinc-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
                               onClick={e => {
                                 e.stopPropagation()
                                 onAvatarChange?.(undefined)
@@ -2106,7 +2627,7 @@ const PreviewPane = forwardRef<
                           )}
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                             onClick={e => {
                               e.stopPropagation()
                               setSelectedKey(null)
@@ -2138,7 +2659,7 @@ const PreviewPane = forwardRef<
                       }`}
                       onPointerDown={e => {
                         e.stopPropagation()
-                        if (activeEditRef.current) finishTextEdit(false)
+                        if (activeEditRef.current) finishTextEdit(true)
                         setSelectedKey(box.key)
                       }}
                       onClick={e => {
@@ -2166,14 +2687,14 @@ const PreviewPane = forwardRef<
 
                     {isSelected && (
                       <div
-                        className={`absolute ${alignCls} flex items-center gap-0.5 p-1 rounded-[6px] bg-white border border-zinc-300 text-zinc-900 whitespace-nowrap pointer-events-auto z-30 ${
+                        className={`absolute ${alignCls} flex items-center gap-0.5 p-1 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--ink-primary)] whitespace-nowrap pointer-events-auto z-30 ${
                           toolbarBelow ? 'top-full mt-2' : 'bottom-full mb-2'
                         }`}
                         onPointerDown={e => e.stopPropagation()}
                       >
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-blue-50 hover:text-[#0072E5] cursor-pointer"
+                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                           onClick={e => {
                             e.stopPropagation()
                             onRequestReplaceInlineImage?.({
@@ -2188,7 +2709,7 @@ const PreviewPane = forwardRef<
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                           onClick={e => {
                             e.stopPropagation()
                             setSelectedKey(null)

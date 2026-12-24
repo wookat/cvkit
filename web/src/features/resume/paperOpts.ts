@@ -74,6 +74,30 @@ export function sanitizeClientPaperOpts(raw: unknown): PaperOptions {
   if (typeof o.marginX === 'number' && Number.isFinite(o.marginX) && o.marginX >= 16 && o.marginX <= 72) {
     out.marginX = Math.round(o.marginX)
   }
+  if (
+    typeof o.letterSpacing === 'number' &&
+    Number.isFinite(o.letterSpacing) &&
+    o.letterSpacing >= -1 &&
+    o.letterSpacing <= 4
+  ) {
+    out.letterSpacing = Number(o.letterSpacing.toFixed(2))
+  }
+  if (
+    typeof o.paragraphGap === 'number' &&
+    Number.isFinite(o.paragraphGap) &&
+    o.paragraphGap >= 0 &&
+    o.paragraphGap <= 24
+  ) {
+    out.paragraphGap = Math.round(o.paragraphGap)
+  }
+  if (
+    typeof o.moduleGap === 'number' &&
+    Number.isFinite(o.moduleGap) &&
+    o.moduleGap >= 0 &&
+    o.moduleGap <= 36
+  ) {
+    out.moduleGap = Math.round(o.moduleGap)
+  }
   if (o.justify === true) {
     out.justify = true
   }
@@ -93,6 +117,9 @@ export function sanitizeClientPaperOpts(raw: unknown): PaperOptions {
       }
       if (typeof rec.fs === 'number' && Number.isFinite(rec.fs) && rec.fs >= 9 && rec.fs <= 36) {
         ov.fs = Number(rec.fs.toFixed(1))
+      }
+      if (typeof rec.ls === 'number' && Number.isFinite(rec.ls) && rec.ls >= -1 && rec.ls <= 4) {
+        ov.ls = Number(rec.ls.toFixed(2))
       }
       if (Object.keys(ov).length > 0) cleanMap[key] = ov
     }

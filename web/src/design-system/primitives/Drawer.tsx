@@ -9,6 +9,7 @@ export interface DrawerProps {
   title: string
   description?: string
   side?: 'left' | 'right'
+  scrim?: 'default' | 'none'
   widthClass?: string
   headerExtra?: ReactNode
   footer?: ReactNode
@@ -21,31 +22,35 @@ export function Drawer({
   title,
   description,
   side = 'right',
+  scrim = 'default',
   widthClass = 'w-full max-w-[540px]',
   headerExtra,
   footer,
   children,
 }: DrawerProps) {
+  const isModal = scrim !== 'none'
   return (
     <BaseDialog.Root
       open={open}
-      modal
+      modal={isModal}
       onOpenChange={next => {
         if (!next) onClose()
       }}
     >
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop
-          style={{ animation: 'studioFadeIn var(--dur-fast) ease' }}
-          className="fixed inset-0 z-[var(--z-drawer)] bg-[var(--surface-scrim)]"
-        />
+        {isModal && (
+          <BaseDialog.Backdrop
+            style={{ animation: 'studioFadeIn var(--dur-fast) ease' }}
+            className="fixed inset-0 z-[var(--z-drawer)] bg-[var(--surface-scrim)]"
+          />
+        )}
         <div
           className={`fixed inset-0 z-[var(--z-drawer)] flex pointer-events-none ${
             side === 'right' ? 'justify-end' : 'justify-start'
           }`}
         >
           <BaseDialog.Popup
-            aria-modal="true"
+            aria-modal={isModal ? 'true' : undefined}
             style={{
               backgroundColor: 'var(--surface-card)',
               animation: `${side === 'right' ? 'studioSlideRight' : 'studioSlideLeft'} var(--dur-base) var(--ease-out)`,

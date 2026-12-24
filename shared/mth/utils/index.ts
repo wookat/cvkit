@@ -2,7 +2,7 @@ import { type IListItem } from '../lib/core/parseNoOrderList'
 import { parseNormalText } from '../lib/core/parseText'
 // 正则
 export const matchTitle = /(#+)\s(.*)/g,
-  matchOrderList = /^\s*(\d+)\.\s(.+)/,
+  matchOrderList = /^\s*(\d+)\.\s(.*)/,
   matchSuperLink = /\[(.*)\]\((.*)\)/,
   matchImage = /!\[(.*)\]\((.*)\)/
 

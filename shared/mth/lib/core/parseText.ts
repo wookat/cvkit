@@ -86,9 +86,22 @@ function parseSingleLineCode(text: string) {
   text && (result += text)
   return result
 }
-// 处理图标（100% 原创内联 SVG，兼容所有 icon:* 语法且零第三方字体依赖）
+// 处理图标（100% 原创内联 SVG；当图标后紧跟链接/加粗/代码/词组时用 white-space:nowrap 原子包裹，零 U+2060 污染 ATS 复制与光标）
 function parseIcon(text: string) {
-  return text.replace(/icon:(\w+)(\s|\b)/g, ($, $1) => {
-    return `<i class="cv-ic iconfont icon-${$1}" aria-hidden="true">${renderInlineSvgIcon($1)}</i>`
-  })
+  return text.replace(
+    /icon:(\w+)([ \t]+)(<a\b[^>]*>[\s\S]*?<\/a>|<strong\b[^>]*>[\s\S]*?<\/strong>|<code\b[^>]*>[\s\S]*?<\/code>|[^\s<]+)|icon:(\w+)(?=\s|$)/g,
+    (
+      _,
+      name1: string | undefined,
+      sp: string | undefined,
+      token: string | undefined,
+      name2: string | undefined,
+    ) => {
+      if (name1 && token) {
+        return `<span class="cv-ic-grp" style="white-space:nowrap"><i class="cv-ic iconfont icon-${name1}" aria-hidden="true">${renderInlineSvgIcon(name1)}</i>${sp}${token}</span>`
+      }
+      const name = name1 || name2 || ''
+      return `<i class="cv-ic iconfont icon-${name}" aria-hidden="true">${renderInlineSvgIcon(name)}</i>`
+    },
+  )
 }

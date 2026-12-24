@@ -217,6 +217,19 @@ export default function InspectorPanel({
     onOptsChange({ ...opts, [axis]: next })
   }
 
+  const stepLetterSpacing = (delta: number) => {
+    const base = opts.letterSpacing ?? 0
+    const next = clamp(Number((base + delta).toFixed(2)), -1, 4)
+    onOptsChange({ ...opts, letterSpacing: next === 0 ? undefined : next })
+  }
+
+  const stepSpacing = (field: 'paragraphGap' | 'moduleGap', delta: number) => {
+    const base = field === 'paragraphGap' ? (opts.paragraphGap ?? 4) : (opts.moduleGap ?? 10)
+    const max = field === 'paragraphGap' ? 24 : 36
+    const next = clamp(Math.round(base + delta), 0, max)
+    onOptsChange({ ...opts, [field]: next })
+  }
+
   return (
     <div className="h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] overflow-y-auto text-xs">
       <input
@@ -397,6 +410,127 @@ export default function InspectorPanel({
             </option>
           ))}
         </Select>
+
+        {/* 文字间距快捷调节：字间距 / 段落间距 / 模块间距 */}
+        <div className="space-y-1.5 pt-0.5">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10.5px]">
+              <span className="text-[var(--ink-muted)]">{locale === 'en' ? 'Letter Spacing' : '字间距'}</span>
+              {opts.letterSpacing !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => onOptsChange({ ...opts, letterSpacing: undefined })}
+                  className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                >
+                  {locale === 'en' ? 'Reset' : '默认'}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
+              <button
+                type="button"
+                aria-label={locale === 'en' ? 'Decrease letter spacing' : '减小字间距'}
+                onClick={() => stepLetterSpacing(-0.2)}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="minus" size={11.5} />
+              </button>
+              <span className="font-studio-mono text-[11px] font-medium">
+                {opts.letterSpacing !== undefined
+                  ? `${opts.letterSpacing > 0 ? '+' : ''}${opts.letterSpacing}px`
+                  : locale === 'en'
+                    ? 'Auto'
+                    : '默认'}
+              </span>
+              <button
+                type="button"
+                aria-label={locale === 'en' ? 'Increase letter spacing' : '增大字间距'}
+                onClick={() => stepLetterSpacing(0.2)}
+                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+              >
+                <Icon name="plus" size={11.5} />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="text-[var(--ink-muted)]">
+                  {locale === 'en' ? 'Paragraph Gap' : '段落间距'}
+                </span>
+                {opts.paragraphGap !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => onOptsChange({ ...opts, paragraphGap: undefined })}
+                    className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                  >
+                    {locale === 'en' ? 'Reset' : '默认'}
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
+                <button
+                  type="button"
+                  aria-label={locale === 'en' ? 'Decrease paragraph gap' : '减小段落间距'}
+                  onClick={() => stepSpacing('paragraphGap', -1)}
+                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <Icon name="minus" size={11.5} />
+                </button>
+                <span className="font-studio-mono text-[11px] font-medium">
+                  {opts.paragraphGap !== undefined ? `${opts.paragraphGap}px` : locale === 'en' ? 'Auto' : '默认'}
+                </span>
+                <button
+                  type="button"
+                  aria-label={locale === 'en' ? 'Increase paragraph gap' : '增大段落间距'}
+                  onClick={() => stepSpacing('paragraphGap', 1)}
+                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <Icon name="plus" size={11.5} />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="text-[var(--ink-muted)]">
+                  {locale === 'en' ? 'Section Gap' : '模块间距'}
+                </span>
+                {opts.moduleGap !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => onOptsChange({ ...opts, moduleGap: undefined })}
+                    className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                  >
+                    {locale === 'en' ? 'Reset' : '默认'}
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
+                <button
+                  type="button"
+                  aria-label={locale === 'en' ? 'Decrease section gap' : '减小模块间距'}
+                  onClick={() => stepSpacing('moduleGap', -2)}
+                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <Icon name="minus" size={11.5} />
+                </button>
+                <span className="font-studio-mono text-[11px] font-medium">
+                  {opts.moduleGap !== undefined ? `${opts.moduleGap}px` : locale === 'en' ? 'Auto' : '默认'}
+                </span>
+                <button
+                  type="button"
+                  aria-label={locale === 'en' ? 'Increase section gap' : '增大模块间距'}
+                  onClick={() => stepSpacing('moduleGap', 2)}
+                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <Icon name="plus" size={11.5} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* 页边距步进（上下 / 左右）+ 正文两端对齐 */}
         <div className="grid grid-cols-2 gap-2 pt-0.5">
