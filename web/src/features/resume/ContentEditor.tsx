@@ -27,6 +27,7 @@ import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view'
 import '@milkdown/kit/prose/view/style/prosemirror.css'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import type { AgentSelectionContext } from '../../../../shared/types'
 import {
   defaultColumnAligns,
   defaultColumnWidths,
@@ -1016,6 +1017,7 @@ const ContentEditor = forwardRef<
     onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
     onReplaceInlineImage?: (img: InlineImageRef, file: File) => void
     onRemoveInlineImage?: (img: InlineImageRef) => void
+    onTriggerAi?: (req: { prompt: string; autoSend?: boolean; selection?: AgentSelectionContext | null }) => void
     fullWidth?: boolean
   }
 >(function ContentEditor(
@@ -1028,6 +1030,7 @@ const ContentEditor = forwardRef<
     onUpdateImageConfig,
     onReplaceInlineImage,
     onRemoveInlineImage,
+    onTriggerAi,
     fullWidth = false,
   },
   ref,
@@ -1051,6 +1054,8 @@ const ContentEditor = forwardRef<
   onReplaceInlineImageRef.current = onReplaceInlineImage
   const onRemoveInlineImageRef = useRef(onRemoveInlineImage)
   onRemoveInlineImageRef.current = onRemoveInlineImage
+  const onTriggerAiRef = useRef(onTriggerAi)
+  onTriggerAiRef.current = onTriggerAi
   const imageSyncersRef = useRef<Set<() => void>>(new Set())
   const imageConfigsKey = JSON.stringify(imageConfigs ?? null)
 
@@ -1095,6 +1100,15 @@ const ContentEditor = forwardRef<
     const st = slashStateRef.current
     if (!view || !st) return
     setSlashState(null)
+
+    if (item.insertKind === 'ai') {
+      view.dispatch(view.state.tr.delete(st.from, st.to))
+      onTriggerAiRef.current?.({
+        prompt: item.aiPrompt || '',
+        autoSend: Boolean(item.aiAutoSend),
+      })
+      return
+    }
 
     if (item.insertKind === 'inline') {
       const tr = view.state.tr.insertText(item.markdown, st.from, st.to)
@@ -1470,8 +1484,37 @@ const ContentEditor = forwardRef<
             />
           </>
         )}
+        {onTriggerAi && (
+          <>
+            <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
+            <Button
+              variant="accent"
+              size="sm"
+              icon="sparkles"
+              className="h-7 px-2 shrink-0"
+              title="选中文字后点击即可定向让 AI 改写，或直接唤起 AI Agent"
+              onClick={() => {
+                const view = pmViewRef.current
+                let selectedText = ''
+                if (view && !view.state.selection.empty) {
+                  selectedText = view.state.doc
+                    .textBetween(view.state.selection.from, view.state.selection.to, '\n')
+                    .trim()
+                    .slice(0, 1500)
+                }
+                onTriggerAi({
+                  prompt: selectedText ? '请帮我润色并量化这段选中的简历内容，使其更有说服力。' : '',
+                  autoSend: false,
+                  selection: selectedText ? { text: selectedText } : null,
+                })
+              }}
+            >
+              AI 改写
+            </Button>
+          </>
+        )}
         <span className="ml-auto pl-2 text-[11px] text-[var(--ink-muted)] truncate hidden 2xl:inline">
-          输入 <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/</code> 快捷插模块 · 多栏卡片支持直调列宽
+          输入 <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/ai</code> 唤起 Agent · <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/</code> 插模块
         </span>
       </div>
 

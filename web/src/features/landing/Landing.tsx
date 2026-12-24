@@ -81,6 +81,7 @@ export default function Landing({
   onGoDocs,
   onPickTemplate,
   onOpenResume,
+  onStartWithAi,
   onLogin,
 }: {
   isAuthed?: boolean
@@ -93,6 +94,7 @@ export default function Landing({
   onGoDocs?: () => void
   onPickTemplate: (templateId: string) => void
   onOpenResume?: (resumeId: string) => void
+  onStartWithAi?: () => void
   onLogin: () => void
 }) {
   const { dark, toggleDark } = useTheme()
@@ -210,6 +212,11 @@ export default function Landing({
             <Button variant="primary" size="lg" iconRight="arrow-right" onClick={onEnter}>
               {t('landing.hero.ctaStart')}
             </Button>
+            {onStartWithAi && (
+              <Button variant="accent" size="lg" icon="sparkles" onClick={onStartWithAi}>
+                {locale === 'en' ? 'Build with AI Agent' : 'AI Agent 对话做简历'}
+              </Button>
+            )}
             {onOpenResume && <QuickImportButton variant="secondary" size="lg" onImported={onOpenResume} />}
             {(isAuthed || hasDrafts) && (
               <Button variant="ghost" size="lg" icon="file-text" onClick={onGoResumes}>

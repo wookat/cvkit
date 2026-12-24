@@ -72,6 +72,9 @@ export default function EditorToolbar({
   onSyncOne,
   exporting,
   md = '',
+  targetJd,
+  onTargetJdChange,
+  onAskAi,
   onPrintPdf,
   onExportCloud,
   onExportMd,
@@ -133,6 +136,9 @@ export default function EditorToolbar({
   onSyncOne: () => void
   exporting: '' | 'pdf' | 'png'
   md?: string
+  targetJd?: string
+  onTargetJdChange?: (jd: string) => void
+  onAskAi?: (prompt: string) => void
   onPrintPdf: () => void
   onExportCloud: (kind: 'pdf' | 'png') => void
   onExportMd: () => void
@@ -427,6 +433,16 @@ export default function EditorToolbar({
                 }
                 onInspectElements={onInspectElements}
                 md={md}
+                targetJd={targetJd}
+                onTargetJdChange={onTargetJdChange}
+                onAskAi={
+                  onAskAi
+                    ? prompt => {
+                        close()
+                        onAskAi(prompt)
+                      }
+                    : undefined
+                }
                 exporting={exporting}
               />
             </div>
@@ -467,14 +483,15 @@ export default function EditorToolbar({
       )}
 
       <Button
-        variant={aiOpen ? 'accent' : 'ghost'}
+        variant={aiOpen ? 'primary' : 'accent'}
         size="sm"
         icon="sparkles"
         aria-pressed={aiOpen}
+        title={locale === 'en' ? 'Open AI Resume Agent (Ctrl+I)' : '打开 AI 简历 Agent（快捷键 Ctrl+I）'}
         className="hidden sm:inline-flex"
         onClick={onToggleAi}
       >
-        <span className="hidden xl:inline">{t('editor.aiAssistant')}</span>
+        <span className="hidden lg:inline">AI Agent</span>
       </Button>
 
       <a

@@ -11,6 +11,8 @@ import {
 } from 'react'
 import { formatRatioSummary, resolveColumnAligns, resolveColumnWidths } from '../../../../shared/columnRatios'
 import { convertResumeDOM } from '../../../../shared/mth/render'
+import type { AgentSelectionContext } from '../../../../shared/types'
+import { api, ApiError } from '../../core/api/client'
 import { Icon, Skeleton } from '../../design-system'
 import {
   applyCanvasLineEdit,
@@ -258,6 +260,8 @@ const PreviewPane = forwardRef<
     onSelectModule?: (info: { moduleIdx: number; mdLine: number | null; title: string }) => void
     onMoveModule?: (moduleIdx: number, delta: -1 | 1) => void
     onDeleteModule?: (moduleIdx: number, title: string) => void
+    onAskAiForSelection?: (sel: AgentSelectionContext, presetPrompt?: string) => void
+    onRequireLogin?: (reason: string) => void
   }
 >(function PreviewPane(
   {
@@ -286,6 +290,8 @@ const PreviewPane = forwardRef<
     onSelectModule,
     onMoveModule,
     onDeleteModule,
+    onAskAiForSelection,
+    onRequireLogin,
   },
   apiRef,
 ) {
@@ -377,11 +383,20 @@ const PreviewPane = forwardRef<
   const [linkError, setLinkError] = useState('')
   const [insertMenuOpen, setInsertMenuOpen] = useState(false)
   const [colDistOpen, setColDistOpen] = useState(false)
+  const [aiBarOpen, setAiBarOpen] = useState(false)
+  const [aiBarBusy, setAiBarBusy] = useState('')
+  const [aiBarCmd, setAiBarCmd] = useState('')
+  const [aiBarPreview, setAiBarPreview] = useState('')
+  const [aiBarErr, setAiBarErr] = useState('')
+  const aiReqSeqRef = useRef(0)
+  const aiTargetRef = useRef<{ line: number; col?: number; flexCol?: number } | null>(null)
   const [hoveredModule, setHoveredModule] = useState<HoveredModuleBox | null>(null)
   const [linkDraft, setLinkDraft] = useState('https://')
   const colDistOpenRef = useRef(false)
+  const aiBarOpenRef = useRef(false)
   linkPopoverOpenRef.current = linkPopoverOpen
   colDistOpenRef.current = colDistOpen
+  aiBarOpenRef.current = aiBarOpen
 
   const markToolbarPointerActive = useCallback(() => {
     toolbarPointerActiveRef.current = true
@@ -673,6 +688,13 @@ const PreviewPane = forwardRef<
       setLinkPopoverOpen(false)
       setLinkError('')
       setInsertMenuOpen(false)
+      aiReqSeqRef.current += 1
+      aiTargetRef.current = null
+      setAiBarOpen(false)
+      setAiBarBusy('')
+      setAiBarCmd('')
+      setAiBarPreview('')
+      setAiBarErr('')
       setColDistOpen(false)
       savedRangeRef.current = null
       if (rerenderAfter) {
@@ -719,6 +741,13 @@ const PreviewPane = forwardRef<
       setLinkPopoverOpen(false)
       setLinkError('')
       setInsertMenuOpen(false)
+      aiReqSeqRef.current += 1
+      aiTargetRef.current = null
+      setAiBarOpen(false)
+      setAiBarBusy('')
+      setAiBarCmd('')
+      setAiBarPreview('')
+      setAiBarErr('')
       if (!colDistOpenRef.current) setColDistOpen(false)
       setHoveredModule(null)
       el.setAttribute('data-cv-editing', '1')
@@ -777,6 +806,13 @@ const PreviewPane = forwardRef<
       setLinkPopoverOpen(false)
       setLinkError('')
       setInsertMenuOpen(false)
+      aiReqSeqRef.current += 1
+      aiTargetRef.current = null
+      setAiBarOpen(false)
+      setAiBarBusy('')
+      setAiBarCmd('')
+      setAiBarPreview('')
+      setAiBarErr('')
       savedRangeRef.current = null
       lastSelfMdRef.current = null
       pendingFocusRef.current = nextFocus ?? null
@@ -1349,6 +1385,7 @@ const PreviewPane = forwardRef<
       if (
         linkPopoverOpenRef.current ||
         colDistOpenRef.current ||
+        aiBarOpenRef.current ||
         toolbarPointerActiveRef.current ||
         switchingToEditableRef.current
       ) {
@@ -2117,6 +2154,7 @@ const PreviewPane = forwardRef<
                     onClick={() => {
                       setColDistOpen(false)
                       setLinkPopoverOpen(false)
+                      setAiBarOpen(false)
                       setInsertMenuOpen(v => !v)
                     }}
                     className={`inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium cursor-pointer ${
@@ -2129,6 +2167,34 @@ const PreviewPane = forwardRef<
                     <span>插入</span>
                     <Icon name="chevron-down" size={10.5} />
                   </button>
+
+                  {!activeTextEdit.isHr && (
+                    <>
+                      <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
+                      <button
+                        type="button"
+                        title="AI 就地润色 / 量化 / 精简 / 翻译当前行，或交给 AI Agent 细改"
+                        aria-expanded={aiBarOpen}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => {
+                          setColDistOpen(false)
+                          setLinkPopoverOpen(false)
+                          setInsertMenuOpen(false)
+                          setAiBarErr('')
+                          setAiBarPreview('')
+                          setAiBarOpen(v => !v)
+                        }}
+                        className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                          aiBarOpen
+                            ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                            : 'bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:brightness-95'
+                        }`}
+                      >
+                        <Icon name="sparkles" size={11.5} />
+                        <span>AI 改这行</span>
+                      </button>
+                    </>
+                  )}
 
                   {activeTextEdit.moduleCtx && (
                     <span className="hidden lg:inline-flex items-center px-1.5 h-5 rounded-[4px] bg-[var(--surface-subtle)] text-[10.5px] text-[var(--ink-muted)] ml-1">
@@ -2218,6 +2284,7 @@ const PreviewPane = forwardRef<
                           onClick={() => {
                             setInsertMenuOpen(false)
                             setLinkPopoverOpen(false)
+                            setAiBarOpen(false)
                             setColDistOpen(v => !v)
                           }}
                           className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] font-studio-mono text-[10.5px] cursor-pointer ${
@@ -2385,6 +2452,237 @@ const PreviewPane = forwardRef<
                   )}
                 </div>
               )}
+
+              {/* 零遮挡画布内联 AI 改写条（STAR 润色 / 量化 / 精简 / 翻译 / 自由指令 / 一键发送 Agent） */}
+              {aiBarOpen && !activeTextEdit.isHr && (
+                <div
+                  className="px-2.5 py-2 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] space-y-1.5 text-[11.5px]"
+                  onMouseDown={e => e.stopPropagation()}
+                >
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(
+                      [
+                        ['expand_star', 'STAR 润色'],
+                        ['quantify', '补充量化'],
+                        ['shorten', '精简一句'],
+                        ['translate', '译为英文'],
+                      ] as const
+                    ).map(([act, label]) => (
+                      <button
+                        key={act}
+                        type="button"
+                        disabled={Boolean(aiBarBusy)}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={async () => {
+                          const cur = activeEditRef.current
+                          if (!cur) return
+                          const rawLine = serializeEditableDomToMd(cur.el).trim()
+                          if (!rawLine) {
+                            setAiBarErr('当前行没有可润色的文字')
+                            return
+                          }
+                          const reqSeq = ++aiReqSeqRef.current
+                          const targetSnap = { line: cur.line, col: cur.col, flexCol: cur.flexCol }
+                          aiTargetRef.current = targetSnap
+                          setAiBarBusy(act)
+                          setAiBarErr('')
+                          setAiBarPreview('')
+                          try {
+                            const res = await api.ai(act, rawLine, act === 'translate' ? '英文' : '仅返回单行精炼文本')
+                            if (aiReqSeqRef.current !== reqSeq) return
+                            const nowCur = activeEditRef.current
+                            if (
+                              !nowCur ||
+                              nowCur.line !== targetSnap.line ||
+                              nowCur.col !== targetSnap.col ||
+                              nowCur.flexCol !== targetSnap.flexCol
+                            ) {
+                              return
+                            }
+                            const single = res.text
+                              .replace(/\r\n?/g, '\n')
+                              .split('\n')
+                              .map(l => l.trim().replace(/^[-*•]\s+/, ''))
+                              .filter(Boolean)
+                              .join(' ')
+                              .trim()
+                            setAiBarPreview(single || res.text.trim())
+                          } catch (e: unknown) {
+                            if (aiReqSeqRef.current !== reqSeq) return
+                            if (e instanceof ApiError && e.code === 'guest_quota_exceeded') {
+                              onRequireLogin?.(e.message)
+                            }
+                            setAiBarErr(e instanceof Error ? e.message : String(e))
+                          } finally {
+                            if (aiReqSeqRef.current === reqSeq) setAiBarBusy('')
+                          }
+                        }}
+                        className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        {aiBarBusy === act ? '生成中…' : label}
+                      </button>
+                    ))}
+                    <input
+                      type="text"
+                      aria-label="自定义 AI 改写指令"
+                      placeholder="或输入指令，如：更偏架构视角…"
+                      value={aiBarCmd}
+                      onChange={e => setAiBarCmd(e.target.value)}
+                      onKeyDown={async e => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation()
+                          aiReqSeqRef.current += 1
+                          setAiBarOpen(false)
+                          setAiBarBusy('')
+                          setAiBarPreview('')
+                          setAiBarErr('')
+                          activeEditRef.current?.el.focus()
+                          return
+                        }
+                        if (e.key !== 'Enter' || e.nativeEvent.isComposing || !aiBarCmd.trim() || aiBarBusy) return
+                        e.preventDefault()
+                        const cur = activeEditRef.current
+                        if (!cur) return
+                        const rawLine = serializeEditableDomToMd(cur.el).trim()
+                        if (!rawLine) return
+                        const reqSeq = ++aiReqSeqRef.current
+                        const targetSnap = { line: cur.line, col: cur.col, flexCol: cur.flexCol }
+                        aiTargetRef.current = targetSnap
+                        setAiBarBusy('custom_inline')
+                        setAiBarErr('')
+                        setAiBarPreview('')
+                        try {
+                          const res = await api.ai('custom_inline', rawLine, aiBarCmd.trim())
+                          if (aiReqSeqRef.current !== reqSeq) return
+                          const nowCur = activeEditRef.current
+                          if (
+                            !nowCur ||
+                            nowCur.line !== targetSnap.line ||
+                            nowCur.col !== targetSnap.col ||
+                            nowCur.flexCol !== targetSnap.flexCol
+                          ) {
+                            return
+                          }
+                          const single = res.text
+                            .replace(/\r\n?/g, '\n')
+                            .split('\n')
+                            .map(l => l.trim().replace(/^[-*•]\s+/, ''))
+                            .filter(Boolean)
+                            .join(' ')
+                            .trim()
+                          setAiBarPreview(single || res.text.trim())
+                        } catch (err2: unknown) {
+                          if (aiReqSeqRef.current !== reqSeq) return
+                          if (err2 instanceof ApiError && err2.code === 'guest_quota_exceeded') {
+                            onRequireLogin?.(err2.message)
+                          }
+                          setAiBarErr(err2 instanceof Error ? err2.message : String(err2))
+                        } finally {
+                          if (aiReqSeqRef.current === reqSeq) setAiBarBusy('')
+                        }
+                      }}
+                      className="h-6 flex-1 min-w-[140px] px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                    />
+                    {onAskAiForSelection && (
+                      <button
+                        type="button"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => {
+                          const cur = activeEditRef.current
+                          if (!cur) return
+                          const rawLine = serializeEditableDomToMd(cur.el).trim()
+                          setAiBarOpen(false)
+                          onAskAiForSelection(
+                            {
+                              text: rawLine,
+                              line: cur.line + 1,
+                              sectionTitle: activeTextEdit.moduleCtx?.title,
+                            },
+                            `请帮我优化第 L${cur.line + 1} 行的表达并强化亮点。`,
+                          )
+                        }}
+                        className="h-6 px-2 rounded-[4px] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                      >
+                        交给 Agent 细改 →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="关闭 AI 改写条"
+                      onClick={() => {
+                        aiReqSeqRef.current += 1
+                        setAiBarOpen(false)
+                        setAiBarBusy('')
+                        setAiBarPreview('')
+                        setAiBarErr('')
+                        activeEditRef.current?.el.focus()
+                      }}
+                      className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                    >
+                      <Icon name="x" size={11.5} />
+                    </button>
+                  </div>
+
+                  {aiBarErr && (
+                    <div role="alert" className="text-[11px] text-[var(--status-danger-fg)]">
+                      {aiBarErr}
+                    </div>
+                  )}
+
+                  {aiBarPreview && (
+                    <div className="p-2 rounded-[6px] border border-[var(--brand-ring)] bg-[var(--surface-card)] flex items-start justify-between gap-2">
+                      <div className="text-[11.5px] leading-relaxed text-[var(--ink-primary)] break-words flex-1 min-w-0">
+                        {aiBarPreview}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => {
+                            const cur = activeEditRef.current
+                            const tgt = aiTargetRef.current
+                            if (
+                              !cur ||
+                              !tgt ||
+                              cur.line !== tgt.line ||
+                              cur.col !== tgt.col ||
+                              cur.flexCol !== tgt.flexCol
+                            ) {
+                              setAiBarOpen(false)
+                              setAiBarPreview('')
+                              return
+                            }
+                            const curMd = latestMdRef.current
+                            const nextMd = applyCanvasLineEdit(curMd, cur.line, aiBarPreview, cur.col, cur.flexCol)
+                            setAiBarOpen(false)
+                            setAiBarPreview('')
+                            setAiBarCmd('')
+                            if (nextMd !== curMd) {
+                              applyStructuralMdUpdate(nextMd, {
+                                line: cur.line,
+                                col: cur.col,
+                                flexCol: cur.flexCol,
+                                selectMode: 'end',
+                              })
+                            }
+                          }}
+                          className="h-6 px-2.5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
+                        >
+                          替换这一行
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => setAiBarPreview('')}
+                          className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] text-[11px] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        >
+                          放弃
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -2452,9 +2750,14 @@ const PreviewPane = forwardRef<
         className="flex-1 min-h-0 overflow-auto canvas-stage px-4 sm:px-6 py-5 pb-20"
         onPointerDown={e => {
           if (selectedKey) setSelectedKey(null)
-          const hadPopover = insertMenuOpen || colDistOpen || linkPopoverOpen
+          const hadPopover = insertMenuOpen || colDistOpen || linkPopoverOpen || aiBarOpen
           if (insertMenuOpen) setInsertMenuOpen(false)
           if (colDistOpen) setColDistOpen(false)
+          if (aiBarOpen) {
+            setAiBarOpen(false)
+            setAiBarPreview('')
+            setAiBarErr('')
+          }
           if (linkPopoverOpen) {
             setLinkPopoverOpen(false)
             setLinkError('')

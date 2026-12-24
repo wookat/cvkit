@@ -71,9 +71,13 @@ export function applyResumePatches(
   const touched = new Set<number>()
 
   for (let i = 0; i < edits.length; i++) {
-    const op = edits[i]
+    const op = edits[i] as unknown as Record<string, unknown> | null | undefined
+    if (!op || typeof op !== 'object') {
+      return { ok: false, error: `第 ${i + 1} 条编辑参数格式无效` }
+    }
     if (op.mode === 'replace_text') {
-      if (!op.target) return { ok: false, error: `第 ${i + 1} 条编辑 target 不能为空` }
+      if (typeof op.target !== 'string' || !op.target) return { ok: false, error: `第 ${i + 1} 条编辑 target 必须为非空字符串` }
+      if (typeof op.replacement !== 'string') return { ok: false, error: `第 ${i + 1} 条编辑缺少字符串 replacement` }
       const firstIdx = current.indexOf(op.target)
       if (firstIdx === -1) {
         return { ok: false, error: `第 ${i + 1} 条编辑未找到目标文本：${op.target.slice(0, 60)}` }
@@ -94,12 +98,13 @@ export function applyResumePatches(
 
     const lines = current ? current.split('\n') : []
     if (op.mode === 'replace_lines') {
+      if (typeof op.content !== 'string') return { ok: false, error: `第 ${i + 1} 条编辑缺少字符串 content` }
       const start = op.startLine
       const end = op.endLine ?? op.startLine
-      if (start < 1 || end < start || end > lines.length) {
+      if (typeof start !== 'number' || !Number.isInteger(start) || typeof end !== 'number' || !Number.isInteger(end) || start < 1 || end < start || end > lines.length) {
         return {
           ok: false,
-          error: `第 ${i + 1} 条编辑行号越界（请求 ${start}-${end}，当前共 ${lines.length} 行）`,
+          error: `第 ${i + 1} 条编辑行号越界（请求 ${String(start)}-${String(end)}，当前共 ${lines.length} 行）`,
         }
       }
       const replacementLines = op.content.split('\n')
@@ -110,10 +115,11 @@ export function applyResumePatches(
     }
 
     if (op.mode === 'insert_after_line') {
-      if (op.line < 0 || op.line > lines.length) {
+      if (typeof op.content !== 'string') return { ok: false, error: `第 ${i + 1} 条编辑缺少字符串 content` }
+      if (typeof op.line !== 'number' || !Number.isInteger(op.line) || op.line < 0 || op.line > lines.length) {
         return {
           ok: false,
-          error: `第 ${i + 1} 条编辑插入行号越界（请求 line=${op.line}，允许 0-${lines.length}）`,
+          error: `第 ${i + 1} 条编辑插入行号越界（请求 line=${String(op.line)}，允许 0-${lines.length}）`,
         }
       }
       const inserted = op.content.split('\n')
@@ -126,16 +132,19 @@ export function applyResumePatches(
     if (op.mode === 'delete_lines') {
       const start = op.startLine
       const end = op.endLine ?? op.startLine
-      if (start < 1 || end < start || end > lines.length) {
+      if (typeof start !== 'number' || !Number.isInteger(start) || typeof end !== 'number' || !Number.isInteger(end) || start < 1 || end < start || end > lines.length) {
         return {
           ok: false,
-          error: `第 ${i + 1} 条删除行号越界（请求 ${start}-${end}，当前共 ${lines.length} 行）`,
+          error: `第 ${i + 1} 条删除行号越界（请求 ${String(start)}-${String(end)}，当前共 ${lines.length} 行）`,
         }
       }
       lines.splice(start - 1, end - start + 1)
       if (lines.length > 0) touched.add(Math.min(start - 1, lines.length - 1))
       current = lines.join('\n')
+      continue
     }
+
+    return { ok: false, error: `第 ${i + 1} 条编辑使用了不支持的 mode：${String(op.mode)}` }
   }
 
   return {
@@ -231,11 +240,14 @@ export function applyLayoutEdit(
       summary: '表格下方新增一行',
     }
   }
-  const res = removeTableRow(md, lineIdx)
-  return {
-    ok: true,
-    md: res.md,
-    changedLines: res.focusLineIdx !== null ? [res.focusLineIdx] : [],
-    summary: '移除表格当前行',
+  if (params.action === 'remove_table_row') {
+    const res = removeTableRow(md, lineIdx)
+    return {
+      ok: true,
+      md: res.md,
+      changedLines: res.focusLineIdx !== null ? [res.focusLineIdx] : [],
+      summary: '移除表格当前行',
+    }
   }
+  return { ok: false, error: `不支持的布局操作：${String(params.action)}` }
 }

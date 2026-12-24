@@ -8,7 +8,7 @@ import { registerPublicRoutes } from './_routes/public'
 import { registerAccountRoutes } from './_routes/account'
 import { registerMasterRoutes } from './_routes/master'
 import { registerResumeRoutes } from './_routes/resumes'
-import { registerAiRoutes } from './_routes/ai'
+import { registerAiRoutes, registerPublicAiRoutes } from './_routes/ai'
 import { registerWorkspaceRoutes } from './_routes/workspace'
 import { registerAdminRoutes } from './_routes/admin'
 
@@ -34,8 +34,9 @@ app.use('*', async (c, next) => {
   }
 })
 
-// 1. 公开读、可选鉴权导出/测量、双模鉴权 MCP
+// 1. 公开读、可选鉴权导出/测量、双模鉴权 MCP、免登录可用双模 AI Agent
 registerPublicRoutes(app)
+registerPublicAiRoutes(app)
 
 // 2. Z Account JWT / 个人 cvk_* API 密钥鉴权闸 + 私有 API 禁缓存（/mcp-tokens 与 /admin/* 内部严格限 JWT）
 app.use('*', async (c, next) => {

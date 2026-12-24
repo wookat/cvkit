@@ -1,7 +1,10 @@
-// AI 建库访谈、按 JD 智能选取/原子成稿/批量海投/差距分析、AI 改稿与超页精简（100% Zod + RFC 9457 + execBatch）
+// AI 建库访谈、按 JD 智能选取/原子成稿/批量海投/差距分析、原生流式 Agent 与 CVMD 1.0 就地改稿（100% Zod + RFC 9457 + execBatch）
 import { Hono } from 'hono'
 import { composeResumeMd } from '../../../shared/compose'
+import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
+import { CVMD_SPEC_BRIEF } from '../../../shared/cvmdPrompt'
 import {
+  AgentChatSchema,
   AiRequestSchema,
   JdBatchSchema,
   JdGapSchema,
@@ -13,15 +16,18 @@ import { resolveEffectiveEntitlements } from '../../_auth'
 import { callLlm, extractJsonObject } from '../../_llm'
 import { enforceResumeQuota, refundAiCredit } from '../../_quota'
 import * as s from '../../schema'
+import { runResumeAgentStream } from '../_agent'
 import {
   dbOf,
   execBatch,
   guardAi,
+  guardAiOptional,
   isValidTemplateId,
   loadMasterBundle,
   notFound,
   now,
   ownMaster,
+  refundAiOptional,
   safeWaitUntil,
   uid,
   type ApiContext,
@@ -334,86 +340,132 @@ JD：${jd.slice(0, 2000)}
     }
     return c.json({ report: llm.text })
   })
+}
+
+function sanitizeInlineBlockReply(raw: string): string {
+  return raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/^\s*```[^\n]*$/gm, '')
+    .split('\n')
+    .reduce<{ flexDepth: number; lines: string[] }>(
+      (acc, line) => {
+        const t = line.trim()
+        if (/^:::\s*(?:start|cols|header|main)\b/i.test(t)) {
+          acc.flexDepth += 1
+          return acc
+        }
+        if (/^:::\s*end\b/i.test(t) || /^:::+$/.test(t)) {
+          acc.flexDepth = Math.max(0, acc.flexDepth - 1)
+          return acc
+        }
+        if (acc.flexDepth > 0 || /^:::/.test(t) || /^\|\|\|(?:\s|$)/.test(t) || /^#{1,6}\s+/.test(t)) return acc
+        acc.lines.push(line)
+        return acc
+      },
+      { flexDepth: 0, lines: [] },
+    )
+    .lines.join('\n')
+    .trim()
+}
+
+function stripOuterFence(raw: string): string {
+  const trimmed = raw.trim()
+  const m = trimmed.match(/^```(?:markdown|md|cvmd)?\s*\n([\s\S]*?)\n```$/i)
+  return m ? m[1].trim() : trimmed
+}
+
+const INLINE_BLOCK_ACTIONS = new Set([
+  'polish_block',
+  'expand_star',
+  'quantify',
+  'shorten',
+  'custom_inline',
+  'tailor_jd_block',
+])
+
+const FULL_CVMD_ACTIONS = new Set(['perf', 'gen', 'proof', 'translate', 'edit', 'fix', 'condense', 'restructure_cvmd'])
+
+/**
+ * 免登录（IP 每日 5 次免费体验）+ 已登录（账户额度 / Pro 无限次）双模 AI 路由：
+ * - POST /agent/chat：多轮 SSE 流式 + 12 工具全工作区原生 Resume Agent
+ * - POST /ai：四模式就地快捷改稿 / 单句润色 / 控页精简 / CVMD 重构
+ */
+export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
+  app.post('/agent/chat', async c => {
+    const body = AgentChatSchema.parse(await c.req.json())
+    const g = await guardAiOptional(c, 'agent_chat', 20)
+    if (!g.ok) return g.res
+    return runResumeAgentStream(c, g, body, {
+      onRefund: () => refundAiOptional(c, g),
+    })
+  })
 
   app.post('/ai', async c => {
     const { action, text, jd, model } = AiRequestSchema.parse(await c.req.json())
-    const safeText = text.slice(0, 20_000)
-    const safeJd = (jd ?? '').slice(0, 3_000)
+    const safeText = text.slice(0, 24_000)
+    const safeJd = (jd ?? '').slice(0, 4_000)
+    const inlineRules = `严格遵守以下格式要求：
+1. 只返回改写后的要点列表（每条以 "- " 开头，可用 **加粗** 突出核心指标）或单行精炼文本，不要输出任何解释或代码块标记；
+2. 严禁输出 ## / ### 章节标题，严禁输出 ::: 布局指令，严禁篡改公司名称、学校、岗位、时间或图片链接；
+3. 严禁编造虚假数据，若缺少具体数字可保留原事实或用 \`[约 X%]\` 提示。`
+
     const prompts: Record<typeof action, string> = {
-      perf: `润色下面这段简历内容，使其更专业、有结果导向（保留 markdown 格式，只返回润色后文本）：\n${safeText}`,
-      polish_block: `你是资深全行业简历润色顾问。请优化下面单段经历/模块的要点表达，使其更精炼、专业且突出量化成果。
-严格遵守以下格式要求：
-1. 只返回润色后的要点列表（每条以 "- " 开头，可用 **加粗** 突出核心指标）或简短正文，不要输出任何解释或代码块标记；
-2. 严禁输出 ## / ### 章节标题，严禁输出 ::: 布局指令，严禁更改或重复公司名称、学校、岗位或时间。${safeJd ? `\n当前模块上下文：${safeJd}` : ''}
-待润色内容：
-${safeText}`,
-      gen: `根据下面信息写一段简历 markdown（小节 ##、要点 -、加粗 **）：\n${safeText}${safeJd ? `\n目标岗位：${safeJd}` : ''}`,
-      proof: `校对下面简历文本的错别字与语病，返回修正后的文本（保留 markdown 格式）：\n${safeText}`,
-      score: `你是简历评估专家。给下面这份简历打分并输出：
+      perf: `你是顶级简历写手。请润色下面这份 CVMD 1.0 简历，使其更专业、强结果导向，严格保持全部布局结构与图片链接不动。\n${CVMD_SPEC_BRIEF}\n只返回润色后的完整 CVMD 1.0 文本：\n${safeText}`,
+      polish_block: `你是资深全行业简历润色顾问。请优化下面单段经历/模块的要点表达，使其更精炼、专业且突出成果。\n${inlineRules}${safeJd ? `\n当前上下文/要求：${safeJd}` : ''}\n待润色内容：\n${safeText}`,
+      expand_star: `你是资深简历面试官。请用 STAR 法则（情境/任务/行动/结果）扩写优化下面这条/这段经历，使其逻辑更紧凑、行动动词更有力、成果更突出。\n${inlineRules}${safeJd ? `\n上下文：${safeJd}` : ''}\n原文：\n${safeText}`,
+      quantify: `你是顶级招聘专家。请改写下面这条/这段经历，突出业务规模、性能、效率、转化或成本等可衡量结果（若原文未给出具体数字，可用 \`[约 X%]\` / \`[X 万+]\` 等显眼占位提醒用户填入，严禁编造虚假绝对数字）。\n${inlineRules}${safeJd ? `\n上下文：${safeJd}` : ''}\n原文：\n${safeText}`,
+      shorten: `你是简历控页编辑。请把下面这段表达压缩精炼 30%~50%，保留全部核心技术栈、动作与关键数字，去掉废话与重复修饰。\n${inlineRules}${safeJd ? `\n上下文：${safeJd}` : ''}\n原文：\n${safeText}`,
+      custom_inline: `你是精准简历改写助手。请严格按用户指令改写下面这一段/这一行简历内容。\n${inlineRules}\n修改指令：${safeJd || '使表达更专业清晰'}\n原文：\n${safeText}`,
+      tailor_jd_block: `你是岗位匹配专家。请结合目标岗位 JD，优化下面这段经历的表达方式，自然融入候选人真实具备的匹配关键词，严禁凭空捏造候选人未做过的技术或经历。\n${inlineRules}\n目标岗位 JD 与上下文：${safeJd || '突出核心竞争力'}\n原文：\n${safeText}`,
+      restructure_cvmd: `你是专业简历排版整理专家。下面是一份从 PDF/DOCX 导入后格式凌乱的简历文本，请在不丢失、不捏造任何事实信息的前提下，重新整理为干净规范的 CVMD 1.0 简历：\n${CVMD_SPEC_BRIEF}\n要求：\n1. 顶部用 \`::: header\` ... \`:::\` 组织姓名与联系方式（带 :phone: / :email: / :github: 等图标）；\n2. 每段教育/工作/实习/项目头部用单行多栏 \`{46L 30C 24R} **机构** || 职位/专业 || 时间\`；\n3. 正文要点用 \`- \` 列表并 \`**加粗**\` 核心数字；\n4. 只返回整理后的完整 CVMD 1.0 全文，不要输出多余说明。\n待整理文本：\n${safeText}`,
+      gen: `你是顶级简历写手。根据下面信息生成规范的 CVMD 1.0 简历片段：\n${CVMD_SPEC_BRIEF}\n信息：\n${safeText}${safeJd ? `\n目标岗位：${safeJd}` : ''}`,
+      proof: `你是资深校对编辑。校对下面这份 CVMD 1.0 简历中的错别字、标点、语病与中英文空格规范，严格保留全部 ::: 指令、|| 多栏、:icon: 与图片链接原样不动，只返回修正后的完整文本：\n${safeText}`,
+      score: `你是简历评估专家。给下面这份简历打分并输出结构化诊断：
 总分：X/100
 分项：内容完整度 X/30、岗位匹配 X/25、表达质量 X/25、格式规范 X/20
-Top3 问题（各一行，指出具体位置）：
-简历文本：
+Top3 问题（各一行，指出具体位置与改法）：
+${safeJd ? `目标岗位 JD：${safeJd}\n` : ''}简历文本：
 ${safeText}`,
-      translate: `把下面简历内容翻译成${safeJd || '英文'}（保留 markdown 格式）：\n${safeText}`,
-      fill: `你是中文简历专家。检查下面这份简历缺了哪些中文简历常见必备小节（自我评价、荣誉奖项、技能特长、求职意向等），只为缺失的小节生成 markdown 内容（## 小节标题 + - 要点），已有的小节不要重复生成。如果都不缺，返回"无需补充"。简历文本：\n${safeText}`,
-      edit: `你是简历改写助手。按「修改指令」直接改写下面这份完整简历，返回改写后的完整 markdown（保留 ## 小节/- 列表/**加粗** 与 ::: 布局指令行原样不动）：
-修改指令：${safeJd || '整体优化'}
-简历文本：
-${safeText}`,
-      fix: `你是简历修改专家。下面「评分意见」和「简历文本」，请按意见逐项修复，返回修复后的完整简历 markdown（保留格式）：
-评分意见：${safeJd || '整体提升'}
-简历文本：\n${safeText}`,
-      condense: `你是顶级简历控页编辑。下面这份简历超出目标页数，请在不丢失核心技术栈、量化指标与关键项目结果的前提下，精炼措辞并合并冗余要点（重点压缩占用高度最高的小节），严格保留全部 ## 小节标题与 ::: 布局指令行原样不动。只返回精简后的完整 markdown：
-控页诊断：${safeJd || '目标 1 页 A4'}
-简历文本：
-${safeText}`,
+      translate: `你是专业双语简历译者。把下面这份 CVMD 1.0 简历翻译成地道专业的${safeJd || '英文'}简历，严格保留全部 ::: 布局指令、|| 分栏修饰、:icon: 短码与 /i/ 图片链接，只返回译文全文：\n${safeText}`,
+      fill: `你是中文简历专家。检查下面这份简历缺了哪些常见必备小节（个人总结、专业技能、荣誉奖项、项目经历等），只为缺失的小节生成规范 CVMD 1.0 内容（## 小节标题 + - 要点），已有的小节不要重复生成。如果都不缺，返回"无需补充"。简历文本：\n${safeText}`,
+      edit: `你是精准简历改写助手。按「修改指令」改写下面这份 CVMD 1.0 简历，严格保留全部未涉及的 ::: 布局指令、|| 分栏、:icon: 与图片链接，只返回完整 CVMD 1.0 全文：\n${CVMD_SPEC_BRIEF}\n修改指令：${safeJd || '整体优化'}\n简历文本：\n${safeText}`,
+      fix: `你是简历修改专家。根据「评分意见」逐项修复下面这份 CVMD 1.0 简历，严格保留全部 ::: 布局指令、|| 分栏、:icon: 与图片链接，只返回修复后的完整 CVMD 1.0 全文：\n${CVMD_SPEC_BRIEF}\n评分意见：${safeJd || '整体提升'}\n简历文本：\n${safeText}`,
+      condense: `你是顶级简历控页编辑。下面这份 CVMD 1.0 简历超出目标页数，请在不丢失核心技术栈、量化指标与关键项目结果的前提下精炼措辞并合并冗余要点（重点压缩占用高度最高的小节），严格保留全部 ## 小节标题、::: 布局指令、|| 分栏与图片链接原样不动，只返回精简后的完整 CVMD 1.0 全文：\n控页诊断：${safeJd || '目标 1 页 A4'}\n简历文本：\n${safeText}`,
     }
+
     const prompt = prompts[action]
-    const g = await guardAi(c, 'ai', 20)
+    const g = await guardAiOptional(c, 'ai', 20)
     if (!g.ok) return g.res
     const llm = await callLlm(c.env, {
       messages: [{ role: 'user', content: prompt }],
       model,
       temperature: 0.3,
       tag: `ai:${action}`,
-      userId: c.get('userId'),
+      userId: g.isGuest ? 'guest' : g.userId,
       waitUntil: p => safeWaitUntil(c, p),
     })
     if (!llm.ok) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      await refundAiOptional(c, g)
       return llmFailureResponse(c, llm)
     }
-    const outText =
-      action === 'polish_block'
-        ? llm.text
-            .replace(/\r\n?/g, '\n')
-            .replace(/^\s*```[^\n]*$/gm, '')
-            .split('\n')
-            .reduce<{ flexDepth: number; lines: string[] }>(
-              (acc, line) => {
-                const t = line.trim()
-                if (/^:::\s*(?:start|cols|header|main)\b/i.test(t)) {
-                  acc.flexDepth += 1
-                  return acc
-                }
-                if (/^:::\s*end\b/i.test(t) || /^:::+$/.test(t)) {
-                  acc.flexDepth = Math.max(0, acc.flexDepth - 1)
-                  return acc
-                }
-                if (acc.flexDepth > 0 || /^:::/.test(t) || /^\|\|\|(?:\s|$)/.test(t) || /^#{1,6}\s+/.test(t)) return acc
-                acc.lines.push(line)
-                return acc
-              },
-              { flexDepth: 0, lines: [] },
-            )
-            .lines.join('\n')
-            .trim()
-        : llm.text
-    if (action === 'polish_block' && !outText) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+
+    let outText = llm.text
+    if (INLINE_BLOCK_ACTIONS.has(action)) {
+      outText = sanitizeInlineBlockReply(llm.text)
+    } else if (FULL_CVMD_ACTIONS.has(action)) {
+      outText = migrateLegacyCodeCvMd(stripOuterFence(llm.text))
+    }
+
+    if (INLINE_BLOCK_ACTIONS.has(action) && !outText) {
+      await refundAiOptional(c, g)
       return problem(c, 502, 'llm_upstream_error', 'AI 未返回可用润色结果，本次额度已自动退还，请重试')
     }
-    return c.json({ text: outText, model: llm.model })
+    return c.json({
+      text: outText,
+      model: llm.model,
+      isGuest: g.isGuest,
+      creditsRemaining: g.isGuest ? null : g.creditsRemaining,
+      ...(g.isGuest ? { guestRemaining: g.guestRemaining } : {}),
+    })
   })
 }

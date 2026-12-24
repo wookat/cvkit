@@ -3,7 +3,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
-import type { ResumeVersion } from '../../../../shared/types'
+import type { AgentMutation, AgentSelectionContext, ResumeVersion } from '../../../../shared/types'
 import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
@@ -55,12 +55,13 @@ import {
 import StructuredFormEditor from './StructuredFormEditor'
 import { readSavedStudioMode, saveStudioMode } from './studioMode'
 import { uploadImageFile, useResumeExport } from './useResumeExport'
+import type { AgentLaunchPrompt, AgentWorkspaceCheckpoint } from './AiAgentPanel'
 import type { ContentEditorHandle } from './ContentEditor'
 import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
 
 const ContentEditor = lazy(() => import('./ContentEditor'))
-const AiPanel = lazy(() => import('./AiPanel'))
+const AiAgentPanel = lazy(() => import('./AiAgentPanel'))
 
 const CATALOG_ENTRIES = SORTED_CATALOG_ENTRIES
 
@@ -89,6 +90,7 @@ export default function EditorPage({
   exampleId,
   masterId: initMasterId,
   resumeId: initRid,
+  initialOpenAi = false,
   onDraftCreated,
   onResumeIdChange,
   onBack,
@@ -97,6 +99,7 @@ export default function EditorPage({
   exampleId?: string
   masterId: string
   resumeId?: string
+  initialOpenAi?: boolean
   onDraftCreated?: (id: string) => void
   onResumeIdChange?: (id: string) => void
   onBack: () => void
@@ -133,7 +136,11 @@ export default function EditorPage({
     typeof window !== 'undefined' ? readSavedStudioMode() !== 'form' && window.innerWidth >= 1200 : false,
   )
   const [inspectorOpen, setInspectorOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
+    typeof window !== 'undefined'
+      ? initialOpenAi && window.innerWidth < 1440
+        ? false
+        : window.innerWidth >= 1120
+      : true,
   )
   const [tplDrawerOpen, setTplDrawerOpen] = useState(false)
   const [tplSearch, setTplSearch] = useState('')
@@ -146,7 +153,6 @@ export default function EditorPage({
   const [targetPages, setTargetPages] = useState<number | null>(null)
   const [pageMetrics, setPageMetrics] = useState<PageMetrics | null>(null)
   const [fitting, setFitting] = useState(false)
-  const [condensing, setCondensing] = useState(false)
   const [fitHint, setFitHint] = useState('')
   const { seed, error: seedError } = useTemplateSeed(tplId)
   const preview = useRef<PreviewHandle>(null)
@@ -160,8 +166,13 @@ export default function EditorPage({
   const [avatarBox, setAvatarBox] = useState<AvatarMeasuredBox | null>(null)
   const extrasRef = useRef<Record<string, string>>({})
   const [rid, setRid] = useState<string | undefined>(initRid)
-  const [aiOpen, setAiOpen] = useState(false)
-  const [aiMounted, setAiMounted] = useState(false)
+  const [aiOpen, setAiOpen] = useState(() => Boolean(initialOpenAi))
+  const aiOpenRef = useRef(aiOpen)
+  aiOpenRef.current = aiOpen
+  const [aiMounted, setAiMounted] = useState(() => Boolean(initialOpenAi))
+  const [targetJd, setTargetJd] = useState('')
+  const [agentLaunch, setAgentLaunch] = useState<AgentLaunchPrompt | null>(null)
+  const [showImportRescue, setShowImportRescue] = useState(false)
   const [histOpen, setHistOpen] = useState(false)
   const [hist, setHist] = useState<ResumeVersion[]>([])
   const [saveErr, setSaveErr] = useState('')
@@ -175,6 +186,8 @@ export default function EditorPage({
 
   const dirtyRef = useRef(false)
   const optsDirtyRef = useRef(false)
+  const mdSaveSeqRef = useRef(0)
+  const optsSaveSeqRef = useRef(0)
   const manualEditRef = useRef(false)
   const createdRef = useRef(false)
   const hydratedRef = useRef(!initRid)
@@ -206,6 +219,68 @@ export default function EditorPage({
   }, [aiOpen])
 
   useEffect(() => {
+    if (!rid) return
+    try {
+      const flagged = sessionStorage.getItem('cvkit_just_imported')
+      if (flagged && flagged === rid) {
+        setShowImportRescue(true)
+        sessionStorage.removeItem('cvkit_just_imported')
+      }
+    } catch {
+      // ignore
+    }
+  }, [rid])
+
+  const jdSaveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const handleTargetJdChange = useCallback(
+    (nextJd: string) => {
+      setTargetJd(nextJd)
+      if (!rid || !hydratedRef.current) return
+      clearTimeout(jdSaveTimerRef.current)
+      jdSaveTimerRef.current = setTimeout(() => {
+        repo.updateResume(rid, { targetJd: nextJd.slice(0, 6_000) }).catch(() => {})
+      }, 900)
+    },
+    [rid, repo],
+  )
+
+  const toggleAiPanel = useCallback((forceOpen?: boolean) => {
+    const next = forceOpen !== undefined ? forceOpen : !aiOpenRef.current
+    setAiOpen(next)
+    if (next) {
+      setAiMounted(true)
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        if (window.innerWidth < 1440) setInspectorOpen(false)
+        if (window.innerWidth < 1280) setLibOpen(false)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (initialOpenAi) toggleAiPanel(true)
+  }, [initialOpenAi, toggleAiPanel])
+
+  useEffect(() => {
+    const onOpenAgent = () => toggleAiPanel(true)
+    window.addEventListener('cvkit:open-agent', onOpenAgent)
+    return () => window.removeEventListener('cvkit:open-agent', onOpenAgent)
+  }, [toggleAiPanel])
+
+  const launchAgent = useCallback(
+    (req: { prompt: string; autoSend?: boolean; selection?: AgentSelectionContext | null; jd?: string }) => {
+      toggleAiPanel(true)
+      setAgentLaunch({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        prompt: req.prompt,
+        autoSend: req.autoSend ?? true,
+        selection: req.selection ?? null,
+        jd: req.jd,
+      })
+    },
+    [toggleAiPanel],
+  )
+
+  useEffect(() => {
     if (initMasterId && !activeMasterId) setActiveMasterId(initMasterId)
   }, [initMasterId, activeMasterId])
 
@@ -225,6 +300,7 @@ export default function EditorPage({
           if (r.title) setTitle(r.title)
           if (r.templateId) setTplId(r.templateId)
           if (r.masterId) setActiveMasterId(r.masterId)
+          if (typeof r.targetJd === 'string') setTargetJd(r.targetJd)
           setTargetPages(r.targetPages ?? null)
           setInitSelRefs(
             (r.selections ?? []).map((x, idx) => ({
@@ -360,12 +436,15 @@ export default function EditorPage({
   useEffect(() => {
     if (!rid || !hydratedRef.current || !dirtyRef.current) return
     clearTimeout(saveTimer.current)
+    const seq = ++mdSaveSeqRef.current
     saveTimer.current = setTimeout(() => {
       repo
         .updateResume(rid, { contentMd: md })
-        .then(() => setSaveErr(''))
+        .then(() => {
+          setSaveErr('')
+          if (mdSaveSeqRef.current === seq) dirtyRef.current = false
+        })
         .catch((e: unknown) => setSaveErr(e instanceof Error ? e.message : '保存失败，编辑未落库'))
-      dirtyRef.current = false
     }, 800)
     return () => clearTimeout(saveTimer.current)
   }, [md, rid, repo])
@@ -375,13 +454,16 @@ export default function EditorPage({
   useEffect(() => {
     if (!rid || !hydratedRef.current || !optsDirtyRef.current) return
     clearTimeout(optsTimer.current)
+    const seq = ++optsSaveSeqRef.current
     optsTimer.current = setTimeout(() => {
       extrasRef.current.paper_opts = persistedOptsKey
       repo
         .saveExtras(rid, extrasRef.current)
-        .then(() => setSaveErr(''))
+        .then(() => {
+          setSaveErr('')
+          if (optsSaveSeqRef.current === seq) optsDirtyRef.current = false
+        })
         .catch(() => setSaveErr('排版样式保存失败'))
-      optsDirtyRef.current = false
     }, 500)
     return () => clearTimeout(optsTimer.current)
   }, [persistedOptsKey, rid, repo])
@@ -606,6 +688,15 @@ export default function EditorPage({
         void flushSaveNow()
         return
       }
+      if (key === 'i' && !e.shiftKey) {
+        const pathI = typeof e.composedPath === 'function' ? e.composedPath() : [e.target]
+        const inRichText = pathI.some(node => node instanceof Element && Boolean(node.closest?.('.ProseMirror, [contenteditable="true"]')))
+        if (!inRichText) {
+          e.preventDefault()
+          toggleAiPanel()
+          return
+        }
+      }
       // 画布快捷键：Ctrl/Cmd + = / - / 0 实时缩放；非源码/MD/Shadow DOM 画布输入焦点时支持 Ctrl/Cmd + Z 撤销重做
       const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target]
       const inEditorInput = path.some(node => {
@@ -655,7 +746,7 @@ export default function EditorPage({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flushSaveNow, handleCanvasRedo, handleCanvasUndo, handleUserZoomChange, liveZoom])
+  }, [flushSaveNow, handleCanvasRedo, handleCanvasUndo, handleUserZoomChange, liveZoom, toggleAiPanel])
 
   const jumpToLine = (lineNumber: number) => {
     if (isDesktop) {
@@ -938,33 +1029,40 @@ export default function EditorPage({
     toast('已删除该正文图片', 'success')
   }
 
-  const handleTemplateChange = (nextTpl: string) => {
-    preloadSkinBundle(skinHref(templateMeta(nextTpl)?.slug ?? nextTpl))
-    setTplId(nextTpl)
-    setTplDrawerOpen(false)
-    // 切换皮肤时重置旧模板坐标偏移，保留用户头像形状、边框与阴影质感
-    if (opts.avatar) {
-      const preserved: AvatarConfig = {}
-      if (opts.avatar.hidden) preserved.hidden = opts.avatar.hidden
-      if (opts.avatar.shape) preserved.shape = opts.avatar.shape
-      if (opts.avatar.borderWidth !== undefined) preserved.borderWidth = opts.avatar.borderWidth
-      if (opts.avatar.borderColor) preserved.borderColor = opts.avatar.borderColor
-      if (opts.avatar.shadow) preserved.shadow = opts.avatar.shadow
-      handleOptsChange({
-        ...opts,
-        avatar: Object.keys(preserved).length > 0 ? preserved : undefined,
-      })
-    }
-    if (rid) {
-      repo
-        .updateResume(rid, { templateId: nextTpl })
-        .then(() => {
-          setSaveErr('')
-          toast(`已切换至「${templateMeta(nextTpl)?.name ?? nextTpl}」`, 'success')
-        })
-        .catch(() => setSaveErr('换肤保存失败'))
-    }
-  }
+  const handleTemplateChange = useCallback(
+    (nextTpl: string) => {
+      preloadSkinBundle(skinHref(templateMeta(nextTpl)?.slug ?? nextTpl))
+      setTplId(nextTpl)
+      setTplDrawerOpen(false)
+      // 切换皮肤时重置旧模板坐标偏移，保留用户头像形状、边框与阴影质感（基于 optsLatestRef 杜绝陈旧闭包覆盖）
+      const curOpts = optsLatestRef.current
+      if (curOpts.avatar) {
+        const preserved: AvatarConfig = {}
+        if (curOpts.avatar.hidden) preserved.hidden = curOpts.avatar.hidden
+        if (curOpts.avatar.shape) preserved.shape = curOpts.avatar.shape
+        if (curOpts.avatar.borderWidth !== undefined) preserved.borderWidth = curOpts.avatar.borderWidth
+        if (curOpts.avatar.borderColor) preserved.borderColor = curOpts.avatar.borderColor
+        if (curOpts.avatar.shadow) preserved.shadow = curOpts.avatar.shadow
+        const nextOpts: PaperOptions = {
+          ...curOpts,
+          avatar: Object.keys(preserved).length > 0 ? preserved : undefined,
+        }
+        optsDirtyRef.current = true
+        optsLatestRef.current = nextOpts
+        setOpts(nextOpts)
+      }
+      if (rid) {
+        repo
+          .updateResume(rid, { templateId: nextTpl })
+          .then(() => {
+            setSaveErr('')
+            toast(`已切换至「${templateMeta(nextTpl)?.name ?? nextTpl}」`, 'success')
+          })
+          .catch(() => setSaveErr('换肤保存失败'))
+      }
+    },
+    [repo, rid, toast],
+  )
 
   const handleAutoFit = async () => {
     if (!targetPages || fitting) return
@@ -1016,41 +1114,108 @@ export default function EditorPage({
     setFitting(false)
   }
 
-  const handleAiCondense = async () => {
+  const handleAiCondense = () => {
     if (!targetPages) return
-    if (!isAuthed) {
-      setLoginPrompt({
-        open: true,
-        reason: '「AI 智能精简控页」需要调用云端大模型，登录 Zalize 账号即可免费使用。',
-      })
-      return
-    }
-    setCondensing(true)
-    try {
-      const latest = preview.current?.measure() ?? pageMetrics
-      const top = [...(latest?.sectionHeights || [])]
-        .sort((a, b) => b.heightPx - a.heightPx)
-        .slice(0, 3)
-        .map(s => `${s.title}(${s.heightPx}px)`)
-        .join('、')
-      const paperLbl = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)].label
-      const diag = `目标 ${targetPages} 页 ${paperLbl}，当前超出 ${latest?.overflowPx ?? 100}px；最占高度小节：${
-        top || '正文过长'
-      }`
-      const res = await api.ai('condense', md, diag)
+    const latest = preview.current?.measure() ?? pageMetrics
+    const top = [...(latest?.sectionHeights || [])]
+      .sort((a, b) => b.heightPx - a.heightPx)
+      .slice(0, 3)
+      .map(s => `「${s.title}」(${s.heightPx}px)`)
+      .join('、')
+    const paperLbl = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)].label
+    setFitHint('')
+    launchAgent({
+      prompt: `请帮我把这份简历稳稳控回 ${targetPages} 页 ${paperLbl}（当前超出 ${latest?.overflowPx ?? 100}px${
+        top ? `，最占高度小节：${top}` : ''
+      }）。优先精简最占高度小节里的冗余措辞并保留全部核心量化指标，如有需要可同步微调字号、行距与页边距。`,
+      autoSend: true,
+    })
+  }
+
+  const handleAgentMutation = useCallback(
+    (mutation: AgentMutation) => {
+      if (mutation.kind === 'md') {
+        const prevMd = mdLatestRef.current
+        if (mutation.md !== prevMd) {
+          undoStackRef.current.push(prevMd)
+          if (undoStackRef.current.length > 60) undoStackRef.current.shift()
+          redoStackRef.current = []
+          setUndoDepth(undoStackRef.current.length)
+          setRedoDepth(0)
+          dirtyRef.current = true
+          manualEditRef.current = true
+          mdLatestRef.current = mutation.md
+          setMd(mutation.md)
+          setFormExternalRev(v => v + 1)
+          if (mutation.changedLines.length) {
+            setLiveHighlightLines(mutation.changedLines)
+            setLiveHighlightKey(k => k + 1)
+          }
+        }
+        return
+      }
+      if (mutation.kind === 'opts') {
+        const curOpts = optsLatestRef.current
+        // 完整替换持久化样式字段，仅保留前端瞬态缩放与分页线开关，确保重置/清零生效
+        const nextOpts: PaperOptions = {
+          ...(curOpts.zoom !== undefined ? { zoom: curOpts.zoom } : {}),
+          ...(curOpts.showPages !== undefined ? { showPages: curOpts.showPages } : {}),
+          ...(mutation.opts as PaperOptions),
+        }
+        optsDirtyRef.current = true
+        optsLatestRef.current = nextOpts
+        setOpts(nextOpts)
+        return
+      }
+      if (mutation.kind === 'template') {
+        handleTemplateChange(mutation.templateId)
+        return
+      }
+      if (mutation.kind === 'title') {
+        setTitle(mutation.title)
+        if (rid && hydratedRef.current) {
+          repo.updateResume(rid, { title: mutation.title }).catch(() => {})
+        }
+        return
+      }
+      if (mutation.kind === 'targetPages') {
+        setTargetPages(mutation.targetPages)
+        setFitHint('')
+        if (rid && hydratedRef.current) {
+          repo.updateResume(rid, { targetPages: mutation.targetPages }).catch(() => {})
+        }
+      }
+    },
+    [handleTemplateChange, repo, rid],
+  )
+
+  const handleRestoreAgentCheckpoint = useCallback(
+    (cp: AgentWorkspaceCheckpoint) => {
       dirtyRef.current = true
       manualEditRef.current = true
-      setMd(res.text)
+      mdLatestRef.current = cp.md
+      setMd(cp.md)
       setFormExternalRev(v => v + 1)
-      setFitHint('')
-      void refreshMe()
-      toast('已完成 AI 语义精简，原文已存入版本历史', 'success')
-    } catch (e: unknown) {
-      toast(`AI 精简失败：${(e instanceof Error ? e.message : String(e)).slice(0, 100)}`, 'error')
-    } finally {
-      setCondensing(false)
-    }
-  }
+      optsDirtyRef.current = true
+      optsLatestRef.current = cp.opts
+      setOpts(cp.opts)
+      if (cp.tplId !== tplId) {
+        preloadSkinBundle(skinHref(templateMeta(cp.tplId)?.slug ?? cp.tplId))
+        setTplId(cp.tplId)
+        if (rid && hydratedRef.current) repo.updateResume(rid, { templateId: cp.tplId }).catch(() => {})
+      }
+      if (cp.title !== title) {
+        setTitle(cp.title)
+        if (rid && hydratedRef.current) repo.updateResume(rid, { title: cp.title }).catch(() => {})
+      }
+      if (cp.targetPages !== targetPages) {
+        setTargetPages(cp.targetPages)
+        if (rid && hydratedRef.current) repo.updateResume(rid, { targetPages: cp.targetPages }).catch(() => {})
+      }
+      toast('已撤销本轮 AI 改动，恢复到改写前状态', 'info')
+    },
+    [handleTemplateChange, repo, rid, targetPages, title, toast, tplId],
+  )
 
   const handleSyncThisResume = async () => {
     if (!rid || !isLocalId(rid) || !hydratedRef.current) return
@@ -1100,19 +1265,53 @@ export default function EditorPage({
   }, [tplSearch])
 
   const sourceEditorNode = (
-    <CodeMirror
-      ref={cmRef}
-      value={md}
-      height="100%"
-      style={{ height: '100%' }}
-      theme={dark ? 'dark' : 'light'}
-      extensions={cmExtensions}
-      onChange={v => {
-        dirtyRef.current = true
-        manualEditRef.current = true
-        setMd(v)
-      }}
-    />
+    <div className="h-full flex flex-col">
+      <div className="h-8 px-2.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2 shrink-0 text-[11px]">
+        <span className="font-studio-mono text-[var(--ink-muted)] truncate">CVMD 1.0 源码模式</span>
+        <Button
+          variant="accent"
+          size="sm"
+          icon="sparkles"
+          className="h-6 px-2 text-[11px]"
+          onClick={() => {
+            const view = cmRef.current?.view
+            let selText = ''
+            let selLine: number | undefined
+            if (view) {
+              const range = view.state.selection.main
+              if (!range.empty) {
+                selText = view.state.doc.sliceString(range.from, range.to).trim().slice(0, 1800)
+                selLine = view.state.doc.lineAt(range.from).number
+              }
+            }
+            launchAgent({
+              prompt: selText
+                ? `请针对第 L${selLine ?? 1} 行附近这段选中的 CVMD 源码进行优化润色（严格保留 CVMD 1.0 语法）。`
+                : '',
+              autoSend: false,
+              selection: selText ? { text: selText, line: selLine } : null,
+            })
+          }}
+        >
+          AI 改选中 / 唤起 Agent
+        </Button>
+      </div>
+      <div className="flex-1 min-h-0">
+        <CodeMirror
+          ref={cmRef}
+          value={md}
+          height="100%"
+          style={{ height: '100%' }}
+          theme={dark ? 'dark' : 'light'}
+          extensions={cmExtensions}
+          onChange={v => {
+            dirtyRef.current = true
+            manualEditRef.current = true
+            setMd(v)
+          }}
+        />
+      </div>
+    </div>
   )
 
   const mdEditorNode = (
@@ -1134,6 +1333,7 @@ export default function EditorPage({
         onUpdateImageConfig={handleUpdateImageConfig}
         onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
         onRemoveInlineImage={removeInlineImage}
+        onTriggerAi={req => launchAgent(req)}
         onMd={v => {
           dirtyRef.current = true
           manualEditRef.current = true
@@ -1165,6 +1365,8 @@ export default function EditorPage({
         else setMobilePane('canvas-edit')
       }}
       focusSectionRequest={formFocusSection}
+      targetJd={targetJd}
+      onAskAi={req => launchAgent(req)}
     />
   )
 
@@ -1294,6 +1496,14 @@ export default function EditorPage({
           onSelectModule={handleSelectCanvasModule}
           onMoveModule={handleMoveCanvasModule}
           onDeleteModule={handleDeleteCanvasModule}
+          onAskAiForSelection={(sel, presetPrompt) =>
+            launchAgent({
+              prompt: presetPrompt || '',
+              autoSend: false,
+              selection: sel,
+            })
+          }
+          onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
         />
       </div>
     </div>
@@ -1336,6 +1546,9 @@ export default function EditorPage({
       onExportDocx={exportDocx}
       onInspectElements={() => preview.current?.inspectElements() ?? {}}
       md={md}
+      targetJd={targetJd}
+      onTargetJdChange={handleTargetJdChange}
+      onAskAi={prompt => launchAgent({ prompt, autoSend: true })}
       exporting={exporting}
     />
   )
@@ -1379,7 +1592,13 @@ export default function EditorPage({
         libOpen={libOpen}
         onToggleLib={() => setLibOpen(v => !v)}
         inspectorOpen={inspectorOpen}
-        onToggleInspector={() => setInspectorOpen(v => !v)}
+        onToggleInspector={() => {
+          const next = !inspectorOpen
+          setInspectorOpen(next)
+          if (next && typeof window !== 'undefined' && window.innerWidth >= 1024 && window.innerWidth < 1440) {
+            setAiOpen(false)
+          }
+        }}
         editMode={editMode}
         onEditModeChange={handleEditModeChange}
         splitPreview={splitPreview}
@@ -1425,7 +1644,7 @@ export default function EditorPage({
           setHistOpen(true)
         }}
         aiOpen={aiOpen}
-        onToggleAi={() => setAiOpen(v => !v)}
+        onToggleAi={() => toggleAiPanel()}
         saveErr={saveErr}
         isAuthed={isAuthed}
         onLogin={() => login()}
@@ -1433,6 +1652,9 @@ export default function EditorPage({
         onSyncOne={() => void handleSyncThisResume()}
         exporting={exporting}
         md={md}
+        targetJd={targetJd}
+        onTargetJdChange={handleTargetJdChange}
+        onAskAi={prompt => launchAgent({ prompt, autoSend: true })}
         onPrintPdf={printPdf}
         onExportCloud={kind => void exportCloud(kind)}
         onExportMd={exportMarkdown}
@@ -1453,6 +1675,35 @@ export default function EditorPage({
         </div>
       )}
 
+      {showImportRescue && (
+        <div className="px-3.5 py-1.5 border-b border-[var(--brand-ring)]/40 bg-[var(--accent-soft)] text-[var(--accent-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Icon name="sparkles" size={14} />
+            <span>旧简历已导入。如果 PDF 原始排版有错位或想进一步量化润色，可让 AI Agent 一键整理为标准版式：</span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              variant="primary"
+              size="sm"
+              icon="sparkles"
+              onClick={() => {
+                setShowImportRescue(false)
+                launchAgent({
+                  prompt:
+                    '这份简历刚从旧文件导入，请在不丢失、不编造任何真实信息的前提下，帮我整理为干净规范的 CVMD 1.0 多栏排版结构（含页眉图标、规范日期分栏与加粗核心指标），并顺便检查推荐一套最契合我行业的模板。',
+                  autoSend: true,
+                })
+              }}
+            >
+              AI Agent 一键智能整理
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setShowImportRescue(false)}>
+              保持原样
+            </Button>
+          </div>
+        </div>
+      )}
+
       {fitHint && (
         <div className="px-3.5 py-1.5 border-b border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -1464,10 +1715,9 @@ export default function EditorPage({
               variant="primary"
               size="sm"
               icon="sparkles"
-              loading={condensing}
-              onClick={() => void handleAiCondense()}
+              onClick={() => handleAiCondense()}
             >
-              AI 智能精简至 {targetPages} 页
+              AI Agent 智能精简至 {targetPages} 页
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setFitHint('')}>
               关闭
@@ -1528,6 +1778,45 @@ export default function EditorPage({
               </>
             )}
           </Group>
+
+          {/* 桌面常驻 AI Agent 侧栏：首次打开后保持挂载，收起时不中断 SSE 流也不丢失本轮 Diff/撤销快照 */}
+          {aiMounted && (
+            <aside
+              aria-label="AI 简历 Agent 面板"
+              className={aiOpen ? 'w-[348px] xl:w-[372px] shrink-0 h-full overflow-hidden' : 'hidden'}
+            >
+              <Suspense
+                fallback={
+                  <div className="p-4 space-y-3">
+                    <Skeleton className="h-6 w-1/2" />
+                    <Skeleton lines={6} />
+                  </div>
+                }
+              >
+                <AiAgentPanel
+                  resumeKey={rid || `tpl:${tplId}`}
+                  resumeId={rid && !isLocalId(rid) ? rid : undefined}
+                  masterId={activeMasterId || null}
+                  md={md}
+                  templateId={tplId}
+                  templateName={meta?.name ?? tplId}
+                  title={title}
+                  targetPages={targetPages}
+                  opts={opts}
+                  seed={seed}
+                  hasPhoto={Boolean(photo || hasDefaultAvatar)}
+                  pageMetrics={pageMetrics}
+                  targetJd={targetJd}
+                  onTargetJdChange={handleTargetJdChange}
+                  onApplyMutation={handleAgentMutation}
+                  onRestoreCheckpoint={handleRestoreAgentCheckpoint}
+                  pendingLaunch={agentLaunch}
+                  onConsumedLaunch={id => setAgentLaunch(cur => (cur?.id === id ? null : cur))}
+                  onClose={() => setAiOpen(false)}
+                />
+              </Suspense>
+            </aside>
+          )}
         </div>
       ) : (
         <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
@@ -1710,28 +1999,41 @@ export default function EditorPage({
         onClose={() => setHistOpen(false)}
       />
 
-      {aiMounted && (
+      {!isDesktop && aiMounted && (
         <Drawer
           open={aiOpen}
           onClose={() => setAiOpen(false)}
-          title="AI 简历助手"
-          description="润色表达、综合诊断评分或按目标岗位 JD 定制简历"
+          title="AI 简历 Agent"
+          hideHeader
+          bodyClassName="p-0 overflow-hidden flex flex-col"
           side="right"
-          widthClass="w-full max-w-[400px]"
+          widthClass="w-full max-w-[420px]"
         >
-          <Suspense fallback={<Skeleton lines={6} />}>
-            <AiPanel
-              md={md}
-              onApply={(next, applyMode) => {
-                dirtyRef.current = true
-                manualEditRef.current = true
-                setMd(cur => (applyMode === 'append' ? `${cur}\n\n${next}` : next))
-                setFormExternalRev(v => v + 1)
-                toast('已应用 AI 改写，原文保存在版本历史', 'success')
-              }}
-              onClose={() => setAiOpen(false)}
-            />
-          </Suspense>
+          <div className="flex-1 min-h-0">
+            <Suspense fallback={<div className="p-4"><Skeleton lines={6} /></div>}>
+              <AiAgentPanel
+                resumeKey={rid || `tpl:${tplId}`}
+                resumeId={rid && !isLocalId(rid) ? rid : undefined}
+                masterId={activeMasterId || null}
+                md={md}
+                templateId={tplId}
+                templateName={meta?.name ?? tplId}
+                title={title}
+                targetPages={targetPages}
+                opts={opts}
+                seed={seed}
+                hasPhoto={Boolean(photo || hasDefaultAvatar)}
+                pageMetrics={pageMetrics}
+                targetJd={targetJd}
+                onTargetJdChange={handleTargetJdChange}
+                onApplyMutation={handleAgentMutation}
+                onRestoreCheckpoint={handleRestoreAgentCheckpoint}
+                pendingLaunch={agentLaunch}
+                onConsumedLaunch={id => setAgentLaunch(cur => (cur?.id === id ? null : cur))}
+                onClose={() => setAiOpen(false)}
+              />
+            </Suspense>
+          </div>
         </Drawer>
       )}
 

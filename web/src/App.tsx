@@ -160,6 +160,13 @@ export default function App() {
         onPickTemplate={tplId => {
           navigate({ page: 'editor', templateId: tplId })
         }}
+        onStartWithAi={() => {
+          if (route.page === 'editor') {
+            window.dispatchEvent(new CustomEvent('cvkit:open-agent'))
+          } else {
+            navigate({ page: 'editor', templateId: 'fg_26_cn_tech_senior', openAi: true })
+          }
+        }}
         onToggleDark={toggleDark}
       />
     </Suspense>
@@ -181,6 +188,7 @@ export default function App() {
             onGoDocs={() => navigate({ page: 'docs' })}
             onPickTemplate={tplId => navigate({ page: 'editor', templateId: tplId })}
             onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
+            onStartWithAi={() => navigate({ page: 'editor', templateId: 'fg_26_cn_tech_senior', openAi: true })}
             onLogin={() => login()}
           />
         </Suspense>
@@ -210,6 +218,7 @@ export default function App() {
             exampleId={route.exampleId}
             masterId={masterId}
             resumeId={route.resumeId}
+            initialOpenAi={route.openAi}
             onDraftCreated={newId => {
               setLastEditor({ templateId: route.templateId, resumeId: newId })
             }}

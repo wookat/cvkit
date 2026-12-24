@@ -71,6 +71,8 @@ export default function StructuredFormEditor({
   onRequireLogin,
   onSwitchToCanvas,
   focusSectionRequest,
+  targetJd,
+  onAskAi,
 }: {
   md: string
   /** 仅当外部（切模式、撤销、AI 整篇、母库重拼、版本恢复、实时观摩）改写 md 时递增，避免填表按键重解析跳焦 */
@@ -90,6 +92,8 @@ export default function StructuredFormEditor({
   onRequireLogin?: (reason: string) => void
   onSwitchToCanvas?: () => void
   focusSectionRequest?: { idx: number; title?: string; seq: number } | null
+  targetJd?: string
+  onAskAi?: (req: { prompt: string; autoSend?: boolean; selection?: { text: string; sectionTitle?: string } }) => void
 }) {
   const { isAuthed, refreshMe } = useAuth()
   const { toast } = useFeedback()
@@ -228,15 +232,12 @@ export default function StructuredFormEditor({
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const runCardAiPolish = async (targetKey: string, textToPolish: string, context: string) => {
-    if (!isAuthed) {
-      onRequireLogin?.(
-        locale === 'en'
-          ? 'Sign in to use one-click AI polish (10 free credits included).'
-          : '登录后即可使用单段 AI 智能润色（新用户赠送 10 次免费额度，每日签到再领 +3 次）。',
-      )
-      return
-    }
+  const runCardAiPolish = async (
+    targetKey: string,
+    textToPolish: string,
+    context: string,
+    action: 'polish_block' | 'expand_star' | 'quantify' | 'shorten' | 'tailor_jd_block' = 'polish_block',
+  ) => {
     if (!textToPolish.trim()) {
       toast(locale === 'en' ? 'Please enter some content first' : '请先填写一点内容再让 AI 润色', 'info')
       return
@@ -244,7 +245,11 @@ export default function StructuredFormEditor({
     setPolishingKey(targetKey)
     setPolishPreview(null)
     try {
-      const res = await api.ai('polish_block', textToPolish, context)
+      const fullCtx =
+        action === 'tailor_jd_block' && targetJd?.trim()
+          ? `${context}\n目标岗位 JD：${targetJd.slice(0, 1800)}`
+          : context
+      const res = await api.ai(action, textToPolish, fullCtx)
       const parsed = parsePolishBlockReply(res.text)
       if (!parsed.bullets.length && !parsed.summary) {
         toast(locale === 'en' ? 'AI returned empty result, please retry' : 'AI 未返回有效建议，请重试', 'error')
@@ -256,9 +261,11 @@ export default function StructuredFormEditor({
         bullets: parsed.bullets,
         summary: parsed.summary,
       })
-      void refreshMe()
+      if (isAuthed) void refreshMe()
     } catch (e: unknown) {
-      if (e instanceof ApiError && e.code === 'llm_not_configured') {
+      if (e instanceof ApiError && e.code === 'guest_quota_exceeded') {
+        onRequireLogin?.(e.message)
+      } else if (e instanceof ApiError && e.code === 'llm_not_configured') {
         toast(locale === 'en' ? 'AI service is not configured yet' : '站点暂未配置 AI 密钥', 'error')
       } else {
         toast(`${locale === 'en' ? 'Polish failed: ' : '润色失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -676,24 +683,57 @@ export default function StructuredFormEditor({
                 )}
               </div>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="sparkles"
-                loading={polishingKey === entryKey}
-                disabled={Boolean(polishingKey)}
-                onClick={() => {
-                  const narrative = [
-                    entry.summary.trim(),
-                    ...entry.bullets.filter(b => b.trim()).map(b => `- ${b.trim()}`),
-                  ]
-                    .filter(Boolean)
-                    .join('\n')
-                  void runCardAiPolish(entryKey, narrative, `${sec.title}｜${entry.cols.filter(Boolean).join(' ')}`)
-                }}
-              >
-                {t('form.aiPolish')}
-              </Button>
+              <div className="flex items-center gap-1 flex-wrap">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="sparkles"
+                  loading={polishingKey === entryKey}
+                  disabled={Boolean(polishingKey)}
+                  onClick={() => {
+                    const narrative = [
+                      entry.summary.trim(),
+                      ...entry.bullets.filter(b => b.trim()).map(b => `- ${b.trim()}`),
+                    ]
+                      .filter(Boolean)
+                      .join('\n')
+                    void runCardAiPolish(
+                      entryKey,
+                      narrative,
+                      `${sec.title}｜${entry.cols.filter(Boolean).join(' ')}`,
+                      targetJd?.trim() ? 'tailor_jd_block' : 'expand_star',
+                    )
+                  }}
+                >
+                  {targetJd?.trim()
+                    ? locale === 'en'
+                      ? 'AI Tailor to JD'
+                      : 'AI 贴合 JD 润色'
+                    : t('form.aiPolish')}
+                </Button>
+                {onAskAi && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const narrative = [
+                        entry.cols.filter(Boolean).join(' | '),
+                        entry.summary.trim(),
+                        ...entry.bullets.filter(Boolean).map(b => `- ${b}`),
+                      ]
+                        .filter(Boolean)
+                        .join('\n')
+                      onAskAi({
+                        prompt: `请针对「${sec.title} · ${entry.cols[0] || '当前经历'}」帮我深度优化表达并突出量化成果。`,
+                        autoSend: false,
+                        selection: { text: narrative, sectionTitle: sec.title },
+                      })
+                    }}
+                  >
+                    {locale === 'en' ? 'Agent' : '交给 Agent'}
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Inline AI Polish diff & accept panel (NEVER modifies cols/layout!) */}

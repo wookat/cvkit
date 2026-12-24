@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { callLlm, extractJsonObject, getPublicLlmInfo, resolveLlmConfig, resolveRequestedModel } from './_llm'
+import {
+  callLlm,
+  callLlmStream,
+  extractJsonObject,
+  getPublicLlmInfo,
+  resolveLlmConfig,
+  resolveRequestedModel,
+} from './_llm'
 
 describe('functions/_llm', () => {
   it('resolves configurable provider env vars with GP_LLM_API_KEY fallback', () => {
@@ -63,5 +70,92 @@ describe('functions/_llm', () => {
     })
     expect(capturedModel).toBe('deepseek-v4-pro')
     expect(res).toEqual({ ok: true, text: 'ok', model: 'deepseek-v4-pro' })
+  })
+
+  it('streams SSE content deltas, reasoning deltas, and chunked tool_calls cleanly', async () => {
+    const dsEnv = {
+      LLM_BASE_URL: 'https://api.deepseek.com/v1',
+      LLM_MODEL: 'deepseek-flash',
+      LLM_API_KEY: 'sk-test',
+    }
+    const ssePayload = [
+      'data: {"choices":[{"delta":{"reasoning_content":"先分析结构"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"我来帮你"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"优化排版。"}}]}\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"patch_","arguments":"{\\"summary\\":\\""}}]}}]}\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"resume","arguments":"润色\\"}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+      'data: [DONE]\n\n',
+    ].join('')
+    const stream = new ReadableStream({
+      start(controller) {
+        const enc = new TextEncoder()
+        controller.enqueue(enc.encode(ssePayload.slice(0, 120)))
+        controller.enqueue(enc.encode(ssePayload.slice(120)))
+        controller.close()
+      },
+    })
+    const deltas: string[] = []
+    const thoughts: string[] = []
+    const res = await callLlmStream(dsEnv, {
+      messages: [{ role: 'user', content: '润色一下' }],
+      tools: [
+        {
+          type: 'function',
+          function: {
+            name: 'patch_resume',
+            description: 'patch',
+            parameters: { type: 'object', properties: {} },
+          },
+        },
+      ],
+      onDelta: c => {
+        deltas.push(c)
+      },
+      onReasoning: c => {
+        thoughts.push(c)
+      },
+      fetchFn: async () =>
+        new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    })
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.text).toBe('我来帮你优化排版。')
+      expect(res.reasoning).toBe('先分析结构')
+      expect(deltas).toEqual(['我来帮你', '优化排版。'])
+      expect(thoughts).toEqual(['先分析结构'])
+      expect(res.toolCalls).toEqual([
+        {
+          id: 'call_1',
+          type: 'function',
+          function: { name: 'patch_resume', arguments: '{"summary":"润色"}' },
+        },
+      ])
+    }
+  })
+
+  it('gracefully falls back when upstream responds with non-streaming JSON', async () => {
+    const res = await callLlmStream(
+      { LLM_API_KEY: 'sk-test', LLM_MODEL: 'deepseek-flash' },
+      {
+        messages: [{ role: 'user', content: 'hi' }],
+        fetchFn: async () =>
+          new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  finish_reason: 'stop',
+                  message: { content: '直接返回 JSON 内容' },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+      },
+    )
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.text).toBe('直接返回 JSON 内容')
+      expect(res.toolCalls).toEqual([])
+    }
   })
 })

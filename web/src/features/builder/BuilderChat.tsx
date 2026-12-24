@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError, type ChatStructuredItem } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Card, Icon } from '../../design-system'
 
@@ -89,9 +90,19 @@ export default function BuilderChat({
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-5 flex flex-col h-[calc(100vh-116px)] md:h-[calc(100vh-76px)] gap-3">
-      <div className="flex items-center gap-2">
-        <Icon name="sparkles" size={18} className="text-[var(--accent-fg)]" />
-        <h1 className="font-bold text-xl text-[var(--ink-primary)]">AI 访谈建库</h1>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Icon name="sparkles" size={18} className="text-[var(--accent-fg)]" />
+          <h1 className="font-bold text-xl text-[var(--ink-primary)]">AI 访谈建库</h1>
+        </div>
+        <Button
+          variant="accent"
+          size="sm"
+          icon="sparkles"
+          onClick={() => navigate({ page: 'editor', templateId: 'fg_26_cn_tech_senior', openAi: true })}
+        >
+          直接进入画布与 AI Agent 对话成稿 →
+        </Button>
       </div>
 
       <Card padding="md" className="flex-1 min-h-0 overflow-auto space-y-3">

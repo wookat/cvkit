@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'payload_too_large'
   | 'unsupported_media_type'
   | 'quota_exceeded'
+  | 'guest_quota_exceeded'
   | 'rate_limited'
   | 'llm_not_configured'
   | 'llm_upstream_error'
@@ -28,6 +29,7 @@ const DEFAULT_TITLES: Record<ErrorCode, string> = {
   payload_too_large: '文件体积超出限制',
   unsupported_media_type: '不支持的文件格式',
   quota_exceeded: '额度已达上限',
+  guest_quota_exceeded: '免登录体验次数已用完',
   rate_limited: '操作过于频繁',
   llm_not_configured: 'AI 服务未配置',
   llm_upstream_error: 'AI 服务暂时不可用',

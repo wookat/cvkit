@@ -508,8 +508,20 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
       readTime: '约 4 分钟',
       sections: [
         {
+          id: 'web-builtin-agent',
+          heading: '0. 免配置开箱即用：网页内置 AI 简历 Agent（Ctrl+I）',
+          paragraphs: [
+            '不想折腾外部 MCP？在任意简历编辑器顶栏点击「AI Agent」（或按快捷键 `Ctrl+I`），即可在画布右侧直接展开常驻式 AI 简历 Agent，支持免登录每日 5 次免费体验（登录后赠 10 次 + 每日签到 +3 次，Pro 无限次）。',
+          ],
+          bullets: [
+            '12 项实时工作区工具直控：支持流式对话中直接检索并切换 160 套皮肤、精准微创修改（`patch_resume`）、多栏列宽与表格调整、字号/行距/页边距控页、头像边框阴影、正文插图与水印、以及实时 ATS 复核。',
+            '四模式就地联动：填表卡片支持「AI 贴合 JD 润色 / 交给 Agent」，画布直改支持行内「AI 改这行」，标准 MD 支持 `/ai` 斜杠命令，源码模式支持「AI 改选中」，ATS 面板支持一键「让 AI 融入缺失关键词」。',
+            '零风险可回滚：每次改写都会在画布上以蓝光脉冲标出改动行，支持展开行级 Diff 对比，并可一键点击「撤销本轮改动」无损回滚。',
+          ],
+        },
+        {
           id: 'golden-rules',
-          heading: '1. 让 Agent 产出大厂级简历的 3 条指挥原则',
+          heading: '1. 让外部 MCP Agent 产出大厂级简历的 3 条指挥原则',
           bullets: [
             '先要观摩链接：在首句要求「建好简历后第一时间给我 liveWatchUrl」，方便你开着右侧浏览器边看边指挥。',
             '明确要求局部 Patch：修改已有简历时强调「用 resume_patch 局部精修，不要整文重写」，既快 5 倍又能 100% 保护原有页眉与多栏结构。',

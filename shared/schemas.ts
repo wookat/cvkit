@@ -25,6 +25,12 @@ export const PROGRESS_STAGES = [
 export const AI_ACTIONS = [
   'perf',
   'polish_block',
+  'expand_star',
+  'quantify',
+  'shorten',
+  'custom_inline',
+  'tailor_jd_block',
+  'restructure_cvmd',
   'gen',
   'proof',
   'score',
@@ -132,9 +138,61 @@ export const JdGapSchema = z.object({
 
 export const AiRequestSchema = z.object({
   action: AiActionEnum,
-  text: z.string().max(20_000).default(''),
-  jd: z.string().max(3_000).optional(),
+  text: z.string().max(24_000).default(''),
+  jd: z.string().max(4_000).optional(),
   model: z.string().trim().max(64).optional(),
+})
+
+export const AgentChatSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(8_000),
+      }),
+    )
+    .min(1)
+    .max(30),
+  model: z.string().trim().max(64).optional(),
+  context: z.object({
+    md: z.string().max(60_000).default(''),
+    templateId: z.string().max(64).default('22'),
+    templateName: z.string().max(120).optional(),
+    title: z.string().max(120).default('我的简历'),
+    targetPages: z.number().int().min(1).max(10).nullable().optional(),
+    opts: z.record(z.string(), z.unknown()).optional(),
+    jd: z.string().max(6_000).optional(),
+    locale: z.enum(['zh', 'en']).optional(),
+    hasPhoto: z.boolean().optional(),
+    resumeId: z.string().max(128).optional(),
+    masterId: z.string().max(128).nullable().optional(),
+    pageMetrics: z
+      .object({
+        pageCount: z.number().int().min(0).max(20),
+        contentHeightPx: z.number().min(0).max(50_000),
+        overflowPx: z.number().min(0).max(50_000),
+        fits: z.boolean(),
+        sectionHeights: z
+          .array(
+            z.object({
+              title: z.string().max(120),
+              heightPx: z.number().min(0).max(20_000),
+            }),
+          )
+          .max(40)
+          .optional(),
+      })
+      .nullable()
+      .optional(),
+    selection: z
+      .object({
+        text: z.string().max(2_000),
+        line: z.number().int().min(1).max(5_000).optional(),
+        sectionTitle: z.string().max(120).optional(),
+      })
+      .nullable()
+      .optional(),
+  }),
 })
 
 // ---- Workspace (Favorites, Progress, Community) ----

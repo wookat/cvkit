@@ -22,6 +22,7 @@ export interface AppRoute {
   exampleId: string
   watchToken?: string
   docSlug?: string
+  openAi?: boolean
 }
 
 const ROUTE_EVENT = 'cvkit:route'
@@ -85,6 +86,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
       resumeId: r,
       templateId: tpl,
       exampleId: ex,
+      ...(qs.get('ai') === '1' ? { openAi: true } : {}),
     }
   }
 
@@ -121,6 +123,7 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
     if (route.resumeId) qs.set('r', route.resumeId)
     else if (route.templateId) qs.set('tpl', route.templateId)
     if (route.exampleId) qs.set('ex', route.exampleId)
+    if (route.openAi) qs.set('ai', '1')
     const str = qs.toString()
     return str ? `/editor?${str}` : '/templates'
   }

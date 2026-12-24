@@ -13,6 +13,9 @@ export default function AtsCheckPanel({
   hasPhoto,
   atsBlind,
   onEnableAtsBlind,
+  jdText: controlledJd,
+  onJdChange,
+  onAskAi,
 }: {
   md: string
   pageCount?: number
@@ -21,9 +24,17 @@ export default function AtsCheckPanel({
   hasPhoto: boolean
   atsBlind: boolean
   onEnableAtsBlind?: () => void
+  jdText?: string
+  onJdChange?: (jd: string) => void
+  onAskAi?: (prompt: string) => void
 }) {
   const { locale, t } = useI18n()
-  const [jdText, setJdText] = useState('')
+  const [localJd, setLocalJd] = useState('')
+  const jdText = controlledJd !== undefined ? controlledJd : localJd
+  const setJdText = (next: string) => {
+    if (onJdChange) onJdChange(next)
+    else setLocalJd(next)
+  }
   const [showPlainText, setShowPlainText] = useState(false)
 
   const report = useMemo(
@@ -83,6 +94,28 @@ export default function AtsCheckPanel({
             </div>
           </div>
         </div>
+
+        {onAskAi && (report.score < 90 || report.checks.some(c => c.status !== 'pass')) && (
+          <Button
+            variant="accent"
+            size="sm"
+            icon="sparkles"
+            className="w-full"
+            onClick={() => {
+              const issues = report.checks
+                .filter(c => c.status !== 'pass')
+                .map(c => `${c.labelZh}（${c.detailZh}）`)
+                .join('；')
+              onAskAi(
+                `当前 ATS 体检评分 ${report.score}/100（量化指标 ${report.metricsCount} 处）。待优化项：${
+                  issues || '进一步提升量化表达与核心成果密度'
+                }。请直接动手修改简历解决这些问题，改完后执行 ATS 复检并汇报提升幅度。`,
+              )
+            }}
+          >
+            {locale === 'en' ? 'Fix Issues with AI Agent' : '让 AI Agent 一键修复体检问题'}
+          </Button>
+        )}
       </div>
 
       {/* 2. 结构与合规检查清单 */}
@@ -181,6 +214,25 @@ export default function AtsCheckPanel({
                     </span>
                   ))}
                 </div>
+                {onAskAi && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon="sparkles"
+                    className="w-full mt-1.5"
+                    onClick={() =>
+                      onAskAi(
+                        `对照我粘贴的目标岗位 JD，当前关键词命中率 ${report.jdMatch?.percent ?? 0}%，缺失关键词包括：${report.jdMatch?.missing
+                          .slice(0, 12)
+                          .join('、')}。请结合我的真实经历自然融入相关关键词、强化匹配表述（严禁捏造未做过的经历），改完后执行 ATS 复检汇报新命中率。`,
+                      )
+                    }
+                  >
+                    {locale === 'en'
+                      ? `Weave ${report.jdMatch.missing.length} Missing Keywords with AI`
+                      : `让 AI 融入缺失关键词（${report.jdMatch.missing.length} 个）`}
+                  </Button>
+                )}
               </div>
             )}
           </div>

@@ -1,4 +1,4 @@
-// 可配置多 Provider OpenAI-Compatible LLM 客户端（彻底移除硬编码 aicdks / swe-2-medium）
+// 可配置多 Provider OpenAI-Compatible LLM 客户端（支持标准调用、SSE 流式输出、Thinking 思考流与 Function Calling 工具调用）
 
 export interface LlmEnv {
   LLM_BASE_URL?: string
@@ -14,9 +14,30 @@ export interface LlmConfig {
   apiKey: string
 }
 
+export interface LlmToolCall {
+  id: string
+  type: 'function'
+  function: {
+    name: string
+    arguments: string
+  }
+}
+
+export interface LlmToolDef {
+  type: 'function'
+  function: {
+    name: string
+    description: string
+    parameters: Record<string, unknown>
+  }
+}
+
 export interface LlmMessage {
-  role: 'system' | 'user' | 'assistant'
-  content: string
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string | null
+  tool_calls?: LlmToolCall[]
+  tool_call_id?: string
+  name?: string
 }
 
 export interface PublicAiModelOption {
@@ -140,6 +161,227 @@ export async function callLlm(
     const msg = err?.message || String(e)
     const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(msg)
     logAiFail(env, `${opts.tag || 'llm'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
+    return {
+      ok: false,
+      status: timeout ? 504 : 502,
+      code: timeout ? 'timeout' : 'llm_error',
+      error: timeout ? 'AI 服务响应超时，请稍后重试' : 'AI 服务暂不可用',
+    }
+  }
+}
+
+export interface StreamTurnSuccess {
+  ok: true
+  text: string
+  reasoning: string
+  toolCalls: LlmToolCall[]
+  finishReason: string
+  model: string
+}
+
+export interface StreamTurnFailure {
+  ok: false
+  status: number
+  code: string
+  error: string
+}
+
+interface RawStreamChunk {
+  choices?: Array<{
+    finish_reason?: string | null
+    message?: {
+      content?: string | null
+      reasoning_content?: string | null
+      tool_calls?: LlmToolCall[]
+    }
+    delta?: {
+      content?: string | null
+      reasoning_content?: string | null
+      tool_calls?: Array<{
+        index?: number
+        id?: string
+        type?: string
+        function?: { name?: string; arguments?: string }
+      }>
+    }
+  }>
+}
+
+/**
+ * 原生 OpenAI-Compatible 流式 + Function Calling 客户端：
+ * - 实时通过 onDelta / onReasoning 推送字流
+ * - 自动拼接分片 tool_calls 增量，支持多工具并发调用
+ * - 兼容上游偶尔返回完整 application/json 的降级形态
+ */
+export async function callLlmStream(
+  env: LlmEnv,
+  opts: {
+    messages: LlmMessage[]
+    tools?: LlmToolDef[]
+    model?: string
+    temperature?: number
+    maxTokens?: number
+    timeoutMs?: number
+    signal?: AbortSignal
+    tag?: string
+    userId?: string
+    waitUntil?: (p: Promise<unknown>) => void
+    fetchFn?: typeof fetch
+    onDelta?: (chunk: string) => void | Promise<void>
+    onReasoning?: (chunk: string) => void | Promise<void>
+  },
+): Promise<StreamTurnSuccess | StreamTurnFailure> {
+  const cfg = resolveLlmConfig(env)
+  if (!cfg) {
+    return {
+      ok: false,
+      status: 503,
+      code: 'llm_not_configured',
+      error: 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY',
+    }
+  }
+  const activeModel = resolveRequestedModel(env, opts.model) ?? cfg.model
+  const fetchFn = opts.fetchFn ?? fetch
+  const payload: Record<string, unknown> = {
+    model: activeModel,
+    temperature: opts.temperature ?? 0.3,
+    messages: opts.messages,
+    stream: true,
+  }
+  if (opts.tools?.length) {
+    payload.tools = opts.tools
+    payload.tool_choice = 'auto'
+  }
+  if (opts.maxTokens) payload.max_tokens = opts.maxTokens
+
+  const timeoutSig = AbortSignal.timeout(opts.timeoutMs ?? 90_000)
+  const combinedSignal =
+    opts.signal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([opts.signal, timeoutSig])
+      : opts.signal ?? timeoutSig
+
+  try {
+    const r = await fetchFn(`${cfg.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'text/event-stream, application/json',
+        authorization: `Bearer ${cfg.apiKey}`,
+      },
+      signal: combinedSignal,
+      body: JSON.stringify(payload),
+    })
+
+    if (!r.ok) {
+      const errSnippet = (await r.text().catch(() => '')).slice(0, 140)
+      logAiFail(env, `${opts.tag || 'agent'} HTTP ${r.status} ${errSnippet}`, opts.userId, opts.waitUntil)
+      return { ok: false, status: 502, code: 'llm_upstream', error: `AI 服务请求失败 (${r.status})` }
+    }
+
+    const ct = (r.headers.get('content-type') || '').toLowerCase()
+    if (ct.includes('application/json') || !r.body) {
+      const data = (await r.json()) as RawStreamChunk
+      const choice = data?.choices?.[0]
+      const msg = choice?.message
+      const text = msg?.content || ''
+      const reasoning = msg?.reasoning_content || ''
+      if (reasoning && opts.onReasoning) await opts.onReasoning(reasoning)
+      if (text && opts.onDelta) await opts.onDelta(text)
+      const toolCalls = Array.isArray(msg?.tool_calls) ? msg.tool_calls : []
+      return {
+        ok: true,
+        text,
+        reasoning,
+        toolCalls,
+        finishReason: choice?.finish_reason || (toolCalls.length ? 'tool_calls' : 'stop'),
+        model: activeModel,
+      }
+    }
+
+    const reader = r.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let text = ''
+    let reasoning = ''
+    let finishReason = ''
+    const toolMap = new Map<number, { id: string; name: string; args: string }>()
+
+    const consumeLine = async (rawLine: string) => {
+      const line = rawLine.trim()
+      if (!line || line.startsWith(':')) return
+      if (!line.startsWith('data:')) return
+      const dataStr = line.slice(5).trim()
+      if (!dataStr || dataStr === '[DONE]') return
+      let parsed: RawStreamChunk | null = null
+      try {
+        parsed = JSON.parse(dataStr) as RawStreamChunk
+      } catch {
+        return
+      }
+      const choice = parsed?.choices?.[0]
+      if (!choice) return
+      if (choice.finish_reason) finishReason = choice.finish_reason
+      const delta = choice.delta
+      if (!delta) return
+      if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) {
+        reasoning += delta.reasoning_content
+        if (opts.onReasoning) await opts.onReasoning(delta.reasoning_content)
+      }
+      if (typeof delta.content === 'string' && delta.content) {
+        text += delta.content
+        if (opts.onDelta) await opts.onDelta(delta.content)
+      }
+      if (Array.isArray(delta.tool_calls)) {
+        for (const tc of delta.tool_calls) {
+          const idx = typeof tc.index === 'number' ? tc.index : toolMap.size
+          const cur = toolMap.get(idx) ?? { id: '', name: '', args: '' }
+          if (tc.id) cur.id = tc.id
+          if (tc.function?.name) cur.name += tc.function.name
+          if (tc.function?.arguments) cur.args += tc.function.arguments
+          toolMap.set(idx, cur)
+        }
+      }
+    }
+
+    while (true) {
+      if (opts.signal?.aborted) break
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const l of lines) await consumeLine(l)
+    }
+    buffer += decoder.decode()
+    if (buffer.trim()) {
+      for (const l of buffer.split('\n')) await consumeLine(l)
+    }
+
+    const toolCalls: LlmToolCall[] = [...toolMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .filter(([, tc]) => Boolean(tc.name))
+      .map(([idx, tc]) => ({
+        id: tc.id || `call_${idx + 1}`,
+        type: 'function',
+        function: {
+          name: tc.name,
+          arguments: tc.args || '{}',
+        },
+      }))
+
+    return {
+      ok: true,
+      text,
+      reasoning,
+      toolCalls,
+      finishReason: finishReason || (toolCalls.length ? 'tool_calls' : 'stop'),
+      model: activeModel,
+    }
+  } catch (e: unknown) {
+    const err = e instanceof Error ? e : null
+    const msg = err?.message || String(e)
+    const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(msg)
+    logAiFail(env, `${opts.tag || 'agent'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
     return {
       ok: false,
       status: timeout ? 504 : 502,

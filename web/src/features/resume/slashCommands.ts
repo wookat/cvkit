@@ -4,14 +4,60 @@ export interface SlashCommandItem {
   id: string
   label: string
   desc: string
-  category: 'layout' | 'section' | 'inline'
+  category: 'ai' | 'layout' | 'section' | 'inline'
   keywords: readonly string[]
-  /** 'inline' 直接在光标处插入文本；'block' 替换当前斜杠行并插入结构块 */
-  insertKind: 'inline' | 'block'
+  /** 'inline' 直接在光标处插入文本；'block' 替换当前斜杠行并插入结构块；'ai' 清除斜杠行并唤起 AI Agent */
+  insertKind: 'inline' | 'block' | 'ai'
   markdown: string
+  aiPrompt?: string
+  aiAutoSend?: boolean
 }
 
 export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
+  {
+    id: 'slash-ai-ask',
+    label: '✨ 唤起 AI Agent 编写或优化此处',
+    desc: '打开右侧常驻 AI Agent，直接对整份简历或当前模块下指令',
+    category: 'ai',
+    keywords: ['ai', 'agent', 'copilot', 'zhushou', 'bangxie', 'runse', '助手', '润色', '帮写', '智能'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt: '',
+    aiAutoSend: false,
+  },
+  {
+    id: 'slash-ai-work',
+    label: '✨ AI 帮我写一段工作 / 实习经历',
+    desc: '按 STAR 量化法则生成规范 CVMD 1.0 多栏经历并写入简历',
+    category: 'ai',
+    keywords: ['ai', 'aiwork', 'work', 'shixi', 'gongzuo', 'ai实习', 'ai工作', '帮写经历'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt: '请帮我在简历中新增一段高质量的工作/实习经历。先简短问我公司、岗位、时间和做的 1-2 件核心事情，或者基于当前背景给出结构模板。',
+    aiAutoSend: true,
+  },
+  {
+    id: 'slash-ai-project',
+    label: '✨ AI 帮我写一段项目经历',
+    desc: '用架构难点 + 量化指标生成项目模块',
+    category: 'ai',
+    keywords: ['ai', 'aiproject', 'project', 'xiangmu', 'ai项目', '帮写项目'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt: '请帮我在简历里补充一段亮点突出的项目经历，请先问我项目主题、技术栈与主要成果，收集完后直接写入简历。',
+    aiAutoSend: true,
+  },
+  {
+    id: 'slash-ai-summary',
+    label: '✨ AI 提炼个人优势与核心总结',
+    desc: '根据全文自动生成 2-3 行高密度个人简介并插入顶部',
+    category: 'ai',
+    keywords: ['ai', 'aisummary', 'summary', 'zongjie', 'liangdian', 'ai总结', '个人简介'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt: '请根据我简历中已有的全部经历与技能，提炼一段 2~3 行精炼有力、突出核心量化成果的「个人总结」模块并直接插入到合适位置。',
+    aiAutoSend: true,
+  },
   {
     id: 'slash-3col',
     label: '三栏标题行（公司｜职位｜时间）',

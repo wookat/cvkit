@@ -72,6 +72,11 @@ export default function QuickImportButton({
           paper_opts: JSON.stringify({ paperSize: draft.suggestedPaperSize }),
         })
         .catch(() => {})
+      try {
+        sessionStorage.setItem('cvkit_just_imported', created.id)
+      } catch {
+        // ignore
+      }
       toast(t('import.success', { title: finalTitle }), 'success')
       onImported(created.id)
     } catch (e: unknown) {

@@ -3,6 +3,8 @@ import type {
   AdminEvent,
   AdminStats,
   AdminUser,
+  AgentSseEvent,
+  AgentWorkspaceContext,
   ApiProblem,
   GalleryResumeSummary,
   ItemVariant,
@@ -18,6 +20,7 @@ import type {
   ProblemFieldError,
   ProgressEvent,
   ProgressRecord,
+  PublicAiInfo,
   ResumeDetail,
   ResumeLivePayload,
   ResumeSummary,
@@ -207,11 +210,72 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ masterId, jd, targetPages: targetPages ?? null }),
     }),
+  aiHealth: () => req<{ ok: boolean; ai?: PublicAiInfo }>('/health'),
   ai: (action: string, text: string, jd?: string, model?: string) =>
-    req<{ text: string; model?: string }>('/ai', {
+    req<{
+      text: string
+      model?: string
+      isGuest?: boolean
+      creditsRemaining?: number | null
+      guestRemaining?: number
+    }>('/ai', {
       method: 'POST',
       body: JSON.stringify({ action, text, jd, ...(model ? { model } : {}) }),
     }),
+  agentChatStream: async (
+    body: {
+      messages: ChatTurn[]
+      model?: string
+      context: AgentWorkspaceContext
+    },
+    opts: {
+      signal?: AbortSignal
+      onEvent: (ev: AgentSseEvent) => void
+    },
+  ): Promise<void> => {
+    const init: RequestInit = {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: opts.signal,
+    }
+    let res = await doFetch('/agent/chat', init, false)
+    if (res.status === 401) {
+      res = await doFetch('/agent/chat', init, true)
+    }
+    if (!res.ok) throw await parseError(res, 'AI Agent 请求失败')
+    if (!res.body) throw new ApiError('浏览器不支持流式响应', 500, 'stream_unsupported')
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buf = ''
+    const dispatchBlock = (rawBlock: string) => {
+      for (const rawLine of rawBlock.split(/\r?\n/)) {
+        const line = rawLine.trim()
+        if (!line.startsWith('data:')) continue
+        const payload = line.slice(5).trim()
+        if (!payload || payload === '[DONE]') continue
+        try {
+          opts.onEvent(JSON.parse(payload) as AgentSseEvent)
+        } catch {
+          // ignore malformed keepalive
+        }
+      }
+    }
+    try {
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        const blocks = buf.split(/\r?\n\r?\n/)
+        buf = blocks.pop() ?? ''
+        for (const block of blocks) dispatchBlock(block)
+      }
+      buf += decoder.decode()
+      if (buf.trim()) dispatchBlock(buf)
+    } finally {
+      reader.releaseLock()
+    }
+  },
 
   // 简历 CRUD
   resumes: () => req<ResumeSummary[]>('/resumes'),

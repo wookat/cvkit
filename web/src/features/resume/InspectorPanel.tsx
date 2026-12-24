@@ -114,6 +114,9 @@ export interface InspectorPanelProps {
   onExportDocx?: () => void
   onInspectElements?: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
   md?: string
+  targetJd?: string
+  onTargetJdChange?: (jd: string) => void
+  onAskAi?: (prompt: string) => void
   exporting: '' | 'pdf' | 'png'
   compact?: boolean
 }
@@ -150,6 +153,9 @@ export default function InspectorPanel({
   onExportDocx,
   onInspectElements,
   md = '',
+  targetJd,
+  onTargetJdChange,
+  onAskAi,
   exporting,
   compact = false,
 }: InspectorPanelProps) {
@@ -391,6 +397,9 @@ export default function InspectorPanel({
           hasPhoto={avatarVisible}
           atsBlind={Boolean(opts.atsBlind)}
           onEnableAtsBlind={() => onOptsChange({ ...opts, atsBlind: true })}
+          jdText={targetJd}
+          onJdChange={onTargetJdChange}
+          onAskAi={onAskAi}
         />
       ) : (
         <>

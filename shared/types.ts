@@ -272,3 +272,64 @@ export interface ApiProblem {
   requestId?: string
   errors?: ProblemFieldError[]
 }
+
+// ---- 内置原生 AI Agent 流式协议与工作区上下文 ----
+export interface AgentSectionHeight {
+  title: string
+  heightPx: number
+}
+
+export interface AgentPageMetrics {
+  pageCount: number
+  contentHeightPx: number
+  overflowPx: number
+  fits: boolean
+  sectionHeights?: AgentSectionHeight[]
+}
+
+export interface AgentSelectionContext {
+  text: string
+  line?: number
+  sectionTitle?: string
+}
+
+export interface AgentWorkspaceContext {
+  md: string
+  templateId: string
+  templateName?: string
+  title: string
+  targetPages?: number | null
+  opts?: Record<string, unknown>
+  jd?: string
+  locale?: 'zh' | 'en'
+  hasPhoto?: boolean
+  resumeId?: string
+  masterId?: string | null
+  pageMetrics?: AgentPageMetrics | null
+  selection?: AgentSelectionContext | null
+}
+
+export type AgentMutation =
+  | { kind: 'md'; md: string; changedLines: number[]; summary: string }
+  | { kind: 'opts'; opts: Record<string, unknown>; summary: string }
+  | { kind: 'template'; templateId: string; templateName: string; summary: string }
+  | { kind: 'title'; title: string; summary: string }
+  | { kind: 'targetPages'; targetPages: number | null; summary: string }
+
+export type AgentSseEvent =
+  | { type: 'meta'; model: string; isGuest: boolean; creditsRemaining: number | null; guestRemaining?: number }
+  | { type: 'thinking'; text: string }
+  | { type: 'delta'; text: string }
+  | { type: 'tool_start'; id: string; name: string; label: string }
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string }
+  | { type: 'mutation'; mutation: AgentMutation }
+  | {
+      type: 'done'
+      model: string
+      mutationCount: number
+      isGuest: boolean
+      creditsRemaining: number | null
+      guestRemaining?: number
+      followUps?: string[]
+    }
+  | { type: 'error'; code: string; message: string }

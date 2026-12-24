@@ -23,6 +23,7 @@ export interface CommandPaletteProps {
   onClose: () => void
   onNavigate: (page: PageKey) => void
   onPickTemplate: (templateId: string) => void
+  onStartWithAi?: () => void
   onToggleDark: () => void
 }
 
@@ -32,6 +33,7 @@ export default function CommandPalette({
   onClose,
   onNavigate,
   onPickTemplate,
+  onStartWithAi,
   onToggleDark,
 }: CommandPaletteProps) {
   const templates = useMemo(() => SORTED_CATALOG_ENTRIES, [])
@@ -83,6 +85,17 @@ export default function CommandPalette({
             heading="快速操作"
             className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
           >
+            {onStartWithAi && (
+              <Command.Item
+                value="AI 简历 Agent 对话生成 润色 定制 控页 agent copilot"
+                onSelect={() => run(onStartWithAi)}
+                className="flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-md)] text-[12.5px] cursor-pointer text-[var(--ink-primary)] data-[selected=true]:bg-[var(--accent-soft)] data-[selected=true]:text-[var(--accent-fg)]"
+              >
+                <Icon name="sparkles" size={14} className="text-[var(--accent-fg)]" />
+                <span className="font-medium">AI 简历 Agent · 对话做简历 / 实时改稿</span>
+                <span className="ml-auto font-studio-mono text-[11px] text-[var(--ink-muted)]">免登录可用</span>
+              </Command.Item>
+            )}
             <Command.Item
               value={`切换外观主题 ${dark ? '浅色画布 Light' : '深色画布 Dark'}`}
               onSelect={() => run(onToggleDark)}

@@ -5,15 +5,16 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import {
   ensureUserState,
   resolveEffectiveEntitlements,
+  resolvePrincipal,
   type AuthEnv,
   type AuthPrincipal,
 } from '../_auth'
-import { consumeAiCredit } from '../_quota'
+import { consumeAiCredit, refundAiCredit } from '../_quota'
 import { resolveLlmConfig, type LlmEnv } from '../_llm'
 import { sanitizePaperOptions } from '../_paper'
 import { TPL_SET } from '../_catalog'
 import * as s from '../schema'
-import type { MembershipTier } from '../../shared/zalize-auth'
+import { extractBearerToken, type MembershipTier } from '../../shared/zalize-auth'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
 import { problem } from './_errors'
 
@@ -214,4 +215,182 @@ export async function guardAi(
     }
   }
   return { ok: true, tier: ent.tier }
+}
+
+export const GUEST_AI_DAILY_LIMIT = 5
+
+export type OptionalAiGuardOk =
+  | { ok: true; isGuest: false; userId: string; tier: MembershipTier; creditsRemaining: number | null }
+  | { ok: true; isGuest: true; guestDay: string; guestIpHash: string; guestRemaining: number }
+
+async function hashGuestIp(rawIp: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawIp))
+  return [...new Uint8Array(digest)]
+    .slice(0, 8)
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+async function ensureGuestQuotaTable(db: D1Database): Promise<void> {
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS guest_ai_quota (day TEXT NOT NULL, ip_hash TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (day, ip_hash))',
+    )
+    .run()
+}
+
+/**
+ * 免登录可用 + 登录后自动升配额的双模 AI 守卫：
+ * - 携带了 Bearer Token 但验签失败（如过期 JWT）：严格返回 401 触发客户端自动刷新，绝不静默降级为访客；
+ * - 已登录：沿用个人额度与 Pro 无限次规则；
+ * - 未登录访客：仅信任 cf-connecting-ip（SHA-256 截断哈希），并在 D1 原子扣减每日 5 次免费额度，杜绝 KV 并发竞态与伪造头绕过。
+ */
+export async function guardAiOptional(
+  c: ApiContext,
+  bucket: string,
+  userLimit = 20,
+  guestDailyLimit = GUEST_AI_DAILY_LIMIT,
+): Promise<OptionalAiGuardOk | { ok: false; res: Response }> {
+  if (!resolveLlmConfig(c.env)) {
+    return {
+      ok: false,
+      res: problem(c, 503, 'llm_not_configured', 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY'),
+    }
+  }
+  const existing = c.get('principal')
+  const suppliedToken = existing ? null : extractBearerToken(c.req.raw)
+  const principal =
+    existing ??
+    (suppliedToken
+      ? await resolvePrincipal(c.req.raw, c.env, {
+          allowMcpToken: true,
+          waitUntil: p => safeWaitUntil(c, p),
+        })
+      : null)
+
+  if (suppliedToken && !principal) {
+    return {
+      ok: false,
+      res: problem(c, 401, 'unauthorized', '登录会话已过期或令牌无效，请刷新页面或重新登录'),
+    }
+  }
+
+  if (principal) {
+    c.set('principal', principal)
+    c.set('userId', principal.userId)
+    if (!(await rateLimit(c, bucket, userLimit))) return { ok: false, res: rl429(c) }
+    await ensureUserState(c.env.DB, principal)
+    const ent = await resolveEffectiveEntitlements(c.env, principal)
+    const credit = await consumeAiCredit(c.env.DB, principal.userId, ent.tier)
+    if (!credit.ok) {
+      return {
+        ok: false,
+        res: problem(c, 403, 'quota_exceeded', '免费 AI 次数已用完，每日签到可领 +3 次或升级 Pro 无限使用'),
+      }
+    }
+    return {
+      ok: true,
+      isGuest: false,
+      userId: principal.userId,
+      tier: ent.tier,
+      creditsRemaining: credit.remaining,
+    }
+  }
+
+  // 访客分支：仅信任 Cloudflare 边缘注入的 cf-connecting-ip，绝不信任客户端可伪造的 x-forwarded-for
+  if (!(await rateLimit(c, `${bucket}:guest_burst`, 6, 60))) return { ok: false, res: rl429(c) }
+  const ip = (c.req.header('cf-connecting-ip') || 'anon').trim().slice(0, 64)
+  const ipHash = await hashGuestIp(ip)
+  const day = new Date().toISOString().slice(0, 10)
+  const ts = now()
+
+  // 优先 D1 条件原子更新，彻底消除 KV 并发竞态绕过
+  if (c.env.DB) {
+    try {
+      await ensureGuestQuotaTable(c.env.DB)
+      await c.env.DB.prepare('INSERT OR IGNORE INTO guest_ai_quota (day, ip_hash, used, updated_at) VALUES (?,?,0,?)')
+        .bind(day, ipHash, ts)
+        .run()
+      const upd = await c.env.DB.prepare(
+        'UPDATE guest_ai_quota SET used = used + 1, updated_at = ? WHERE day = ? AND ip_hash = ? AND used < ?',
+      )
+        .bind(ts, day, ipHash, guestDailyLimit)
+        .run()
+      if ((upd.meta?.changes ?? 0) === 0) {
+        return {
+          ok: false,
+          res: problem(
+            c,
+            403,
+            'guest_quota_exceeded',
+            `今日 ${guestDailyLimit} 次免登录 AI 体验已用完，登录 Zalize 账号立领 10 次免费额度（每日签到再送 +3 次）`,
+          ),
+        }
+      }
+      const row = await c.env.DB.prepare('SELECT used FROM guest_ai_quota WHERE day = ? AND ip_hash = ?')
+        .bind(day, ipHash)
+        .first<{ used?: number }>()
+      const nextUsed = Number(row?.used ?? guestDailyLimit)
+      return {
+        ok: true,
+        isGuest: true,
+        guestDay: day,
+        guestIpHash: ipHash,
+        guestRemaining: Math.max(0, guestDailyLimit - nextUsed),
+      }
+    } catch {
+      // D1 异常时降级至 KV，避免阻塞主路径
+    }
+  }
+
+  const kvKey = `ai:guest:${day}:${ipHash}`
+  const used = Number((await c.env.UPSTASH_KV.get(kvKey)) || 0)
+  if (used >= guestDailyLimit) {
+    return {
+      ok: false,
+      res: problem(
+        c,
+        403,
+        'guest_quota_exceeded',
+        `今日 ${guestDailyLimit} 次免登录 AI 体验已用完，登录 Zalize 账号立领 10 次免费额度（每日签到再送 +3 次）`,
+      ),
+    }
+  }
+  const nextUsed = used + 1
+  await c.env.UPSTASH_KV.put(kvKey, String(nextUsed), { expirationTtl: 86_400 })
+  return {
+    ok: true,
+    isGuest: true,
+    guestDay: day,
+    guestIpHash: ipHash,
+    guestRemaining: Math.max(0, guestDailyLimit - nextUsed),
+  }
+}
+
+export async function refundAiOptional(c: ApiContext, guard: OptionalAiGuardOk): Promise<void> {
+  if (!guard.isGuest) {
+    await refundAiCredit(c.env.DB, guard.userId, guard.tier)
+    return
+  }
+  if (c.env.DB) {
+    try {
+      await c.env.DB.prepare(
+        'UPDATE guest_ai_quota SET used = CASE WHEN used > 0 THEN used - 1 ELSE 0 END, updated_at = ? WHERE day = ? AND ip_hash = ? AND used > 0',
+      )
+        .bind(now(), guard.guestDay, guard.guestIpHash)
+        .run()
+      return
+    } catch {
+      // fallback to KV
+    }
+  }
+  try {
+    const kvKey = `ai:guest:${guard.guestDay}:${guard.guestIpHash}`
+    const cur = Number((await c.env.UPSTASH_KV.get(kvKey)) || 0)
+    if (cur > 0) {
+      await c.env.UPSTASH_KV.put(kvKey, String(cur - 1), { expirationTtl: 86_400 })
+    }
+  } catch {
+    // ignore
+  }
 }
