@@ -1,0 +1,42 @@
+/* Flagship Archetype: Executive Top Banner (ATS 100% · A4 & US Letter) */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 0 0 32px 0;
+  color: #18181B;
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 13.5px;
+  line-height: 1.54;
+}
+.markdown-transform-html .head-layout {
+  background: var(--markdown-primary-bg-color, #18181B);
+  color: #ffffff;
+  padding: 26px 42px 22px;
+  margin-bottom: 12px;
+}
+.markdown-transform-html .head-layout h1 {
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  margin-bottom: 5px;
+}
+.markdown-transform-html .head-layout p,
+.markdown-transform-html .head-layout a { color: rgba(255, 255, 255, 0.9); font-size: 12.5px; text-decoration: none; }
+.markdown-transform-html > :not(.head-layout) { padding-left: 42px; padding-right: 42px; }
+.markdown-transform-html h2 {
+  font-family: 'Inter', 'Noto Sans SC', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--markdown-primary-bg-color, #18181B);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 30%, #e4e4e7);
+  padding-bottom: 4px;
+  margin-top: 14px;
+  margin-bottom: 7px;
+}
+.markdown-transform-html ul { padding-left: 18px; margin-top: 4px; }
+.markdown-transform-html li { margin-top: 3.5px; }
+.markdown-transform-html a { color: var(--markdown-primary-bg-color, #18181B); text-decoration: none; }

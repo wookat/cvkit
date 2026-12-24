@@ -1,0 +1,22 @@
+{
+  "name": "Wall Street Finance & Quant",
+  "slug": "cv-fg_03_wallstreet_quant",
+  "tier": "flagship",
+  "lang": "en",
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Noto Serif SC",
+  "lineHeight": 23,
+  "tags": [
+    "英文",
+    "外企",
+    "金融",
+    "量化交易",
+    "ATS",
+    "社招"
+  ],
+  "description": "Wall Street Finance & Quant — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n# Claire Sterling, CFA\nicon:email claire.sterling@example.com · icon:phone +1 (212) 555-0148 · icon:location New York, NY · icon:linkedin [linkedin.com/in/clairesterling](https://linkedin.com/in/clairesterling)\n::: headEnd\n\n## Education\n::: start 70 left\n**Harvard University** — B.A. in Economics, *Magna Cum Laude* (GPA 3.94/4.0)\n::: 30 right\nSep 2016 – May 2020\n::: end\n- Honors: Phi Beta Kappa, John Harvard Scholar; Relevant Coursework: Corporate Finance, Econometrics, Derivatives Pricing.\n\n## Professional Experience\n::: start 70 left\n**Goldman Sachs** — Investment Banking Associate, TMT M&A\n::: 30 right\nJul 2022 – Present\n::: end\n- Executed **7 sell-side and buy-side M&A transactions** totaling **$6.8B** in enterprise value across enterprise SaaS and semiconductor verticals.\n- Built dynamic 3-statement LBO, DCF, and merger-consequences models presented directly to C-suite boards and PE sponsors.\n- Directed cross-functional diligence across legal, tax, and technical advisors, compressing deal close timelines by **3 weeks** on average.\n\n::: start 70 left\n**McKinsey & Company** — Business Analyst, Corporate Finance Practice\n::: 30 right\nAug 2020 – Jun 2022\n::: end\n- Designed working-capital turnaround strategy for a Fortune 500 industrial client, unlocking **$185M** in free cash flow within 9 months.\n- Led pricing elasticity analysis across 14 European markets, driving **+4.2% EBITDA margin** expansion.\n\n## Certifications & Skills\n- **Certifications:** CFA Charterholder (2024), FINRA Series 79 & 63\n- **Technical:** `Bloomberg Terminal`, `Capital IQ`, `FactSet`, `Excel VBA`, `Python (pandas)`, `SQL`\n"
+}

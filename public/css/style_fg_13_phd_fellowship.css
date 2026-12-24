@@ -1,0 +1,44 @@
+/* Flagship Archetype: LaTeX Academic Multi-Page CV (ATS 100% · A4 & US Letter) */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 36px 46px;
+  color: #18181B;
+  font-family: Georgia, 'Noto Serif SC', serif;
+  font-size: 13.5px;
+  line-height: 1.56;
+}
+.markdown-transform-html h1 {
+  font-family: Georgia, 'Noto Serif SC', serif;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.02em;
+  color: #18181B;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout {
+  text-align: center;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #18181B;
+}
+.markdown-transform-html .head-layout p { color: #52525B; font-size: 12.5px; }
+.markdown-transform-html h2 {
+  font-family: Georgia, 'Noto Serif SC', serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--markdown-primary-bg-color, #1E3A5F);
+  border-bottom: 1px solid #d4d4d8;
+  padding-bottom: 3px;
+  margin-top: 15px;
+  margin-bottom: 7px;
+}
+.markdown-transform-html blockquote {
+  padding: 6px 12px;
+  margin: 6px 0;
+  font-size: 12.5px;
+}
+.markdown-transform-html ul, .markdown-transform-html ol { padding-left: 20px; margin-top: 4px; }
+.markdown-transform-html li { margin-top: 4px; }
+.markdown-transform-html a { color: var(--markdown-primary-bg-color, #1E3A5F); text-decoration: none; }

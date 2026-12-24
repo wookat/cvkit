@@ -1,0 +1,23 @@
+{
+  "name": "清朗校招 Pro（可选证件照）",
+  "slug": "cv-fg_25_cn_campus_pro",
+  "tier": "flagship",
+  "lang": "zh",
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Noto Sans SC",
+  "lineHeight": 23,
+  "tags": [
+    "校招",
+    "应届生",
+    "证件照",
+    "前端",
+    "后端",
+    "极简",
+    "ATS"
+  ],
+  "description": "清朗校招 Pro（可选证件照） — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n::: start 76 left\n# 林知夏\n**求职意向：前端 / AI 应用开发工程师（2026 届校招）**\nicon:phone 139-8888-2026 · icon:email zhixia.lin@example.edu.cn · icon:location 北京 · icon:github [github.com/linzhixia](https://github.com/linzhixia)\n::: 24 right\n![个人头像](/images/avatar-placeholder.svg)\n::: end\n::: headEnd\n\n## 教育背景\n::: start 68 left\n**浙江大学** · 计算机科学与技术 · 本科（GPA 3.91/4.0 · 专业前 4%）\n::: 32 right\n2022.09 – 2026.06\n::: end\n- 主修课程：数据结构与算法（98）、操作系统（95）、计算机网络（96）、分布式系统、机器学习。\n\n## 实习经历\n::: start 42 left\n**腾讯 · WXG 微信技术架构部**\n::: 30 center\n前端开发实习生\n::: 28 right\n2025.06 – 2025.09\n::: end\n- 参与跨端内容编辑器核心模块研发，基于虚拟滚动与按需渲染解决万字长文输入卡顿，输入延迟从 **140ms 降至 18ms**。\n- 独立负责 PDF/Word 导出校验与自动化回归脚本，覆盖 100+ 排版模板，提前拦截 17 个线上样式回归问题。\n\n## 项目经历\n::: start 68 left\n**面向 AI Agent 的智能文档协同工作台** · 核心开发者（GitHub 1.2k Stars）\n::: 32 right\n2024.11 – 2025.05\n::: end\n- 设计声明式布局指令与所见即所得双引擎，实现源码、富文本与画布直改三态无损双向同步。\n- 接入标准 MCP 工具接口与流式高亮观摩页，支持外部 Agent 精准局部改写并自动输出 A4/Letter 双规格文档。\n\n## 专业技能与荣誉\n- **技术栈：** `TypeScript` `React` `Vue 3` `Tailwind CSS` `Node.js` `Vite` `PostgreSQL`\n- **奖项荣誉：** 国家奖学金（2024）、ICPC 亚洲区域赛银牌、校级一等奖学金\n"
+}

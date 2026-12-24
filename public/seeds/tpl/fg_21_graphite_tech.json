@@ -1,0 +1,21 @@
+{
+  "name": "Graphite Systems Header",
+  "slug": "cv-fg_21_graphite_tech",
+  "tier": "flagship",
+  "lang": "en",
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Noto Sans SC",
+  "lineHeight": 23,
+  "tags": [
+    "英文",
+    "极客",
+    "后端",
+    "DevOps工程师",
+    "ATS"
+  ],
+  "description": "Graphite Systems Header — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n# Alex Chen\nicon:email alex.chen@example.dev · icon:phone +1 (415) 555-0192 · icon:location San Francisco, CA · icon:github [github.com/alexchen-dev](https://github.com/alexchen-dev) · icon:linkedin [linkedin.com/in/alexchen](https://linkedin.com/in/alexchen)\n::: headEnd\n\n## Summary\nStaff Software Engineer with 7+ years designing low-latency distributed systems and high-density web workspaces. Led architecture serving 18M+ monthly active users with 99.98% uptime and 46% cloud infrastructure savings.\n\n## Experience\n::: start 68 left\n**Stripe** — Staff Software Engineer, Core Payments\n::: 32 right\nJan 2022 – Present\n::: end\n- Architected idempotent multi-region ledger ingestion pipeline handling **42,000 TPS** at p99 latency under **38ms**, reducing settlement reconciliation defects by **84%**.\n- Spearheaded zero-downtime migration from monolithic Ruby workers to Go & Rust edge services, cutting annual compute spend by **$1.4M**.\n- Mentored 9 senior engineers across 3 time zones and authored company-wide RFC standards for schema evolution.\n\n::: start 68 left\n**Figma** — Senior Frontend Engineer, Editor Platform\n::: 32 right\nJul 2019 – Dec 2021\n::: end\n- Rebuilt canvas property inspector state graph in TypeScript & React, cutting interactive frame drops by **61%** on 10,000-node design files.\n- Shipped collaborative real-time CRDT selection sync and keyboard accessibility controls adopted by **4M+ designers**.\n\n## Education\n::: start 68 left\n**University of California, Berkeley** — B.S. in Electrical Engineering & Computer Sciences (GPA 3.92/4.0)\n::: 32 right\nAug 2015 – May 2019\n::: end\n\n## Technical Skills\n- **Languages:** `TypeScript`, `Go`, `Rust`, `Python`, `SQL`\n- **Infrastructure & Systems:** `Kubernetes`, `Cloudflare Workers`, `PostgreSQL`, `Kafka`, `Redis`, `gRPC`\n- **Frontend & Tooling:** `React 19`, `WebAssembly`, `ProseMirror`, `Vite`, `OpenTelemetry`\n"
+}

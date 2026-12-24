@@ -1,0 +1,22 @@
+{
+  "name": "极净社招 Pro（资深研发）",
+  "slug": "cv-fg_26_cn_tech_senior",
+  "tier": "flagship",
+  "lang": "zh",
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Noto Sans SC",
+  "lineHeight": 23,
+  "tags": [
+    "社招",
+    "后端",
+    "前端",
+    "极简",
+    "ATS",
+    "互联网"
+  ],
+  "description": "极净社招 Pro（资深研发） — 100% original ATS-verified template supporting A4 & US Letter.",
+  "content": "::: headStart\n# 陈墨白\nicon:phone 138-0013-8000 · icon:email mobai.chen@example.dev · icon:location 上海 · icon:github [github.com/chenmobai](https://github.com/chenmobai)\n::: headEnd\n\n## 个人优势\n6 年高并发互联网核心系统与前端工程架构经验，主导过千万级 DAU 平台内核重构与 AI Agent 工作流落地，具备从 0 到 1 架构设计、性能优化与跨团队技术推进能力。\n\n## 工作经历\n::: start 42 left\n**字节跳动 · 基础架构与效能部**\n::: 30 center\n资深全栈架构师\n::: 28 right\n2022.07 – 至今\n::: end\n- 主导新一代云端协作工作台内核重构，采用边缘缓存 + 增量同步协议，核心文档首屏 LCP 从 **2.6s 降至 0.85s（-67%）**，月活服务 **480 万+** 创作者。\n- 设计并落地 MCP Agent 工具协议与安全沙箱，打通自动化任务编排链路，推动内部研发与交付效率提升 **2.8 倍**。\n- 建立前端设计 Token 体系与自动化视觉回归门禁，将跨端样式缺陷率降低 **79%**。\n\n::: start 42 left\n**蚂蚁集团 · 体验技术部**\n::: 30 center\n高级前端工程师\n::: 28 right\n2020.07 – 2022.06\n::: end\n- 负责企业级低代码可视化编排器核心画布引擎开发，支持 5000+ 节点 60fps 流畅缩放与原子级撤销重做。\n- 推动构建链路迁移至 ESM + 分片预加载，主包体积缩减 **58%**，CI 发布耗时由 14 分钟压缩至 3.2 分钟。\n\n## 教育背景\n::: start 65 left\n**复旦大学** · 软件工程 · 硕士（专业前 5%）\n::: 35 right\n2017.09 – 2020.06\n::: end\n\n## 专业技能\n- **工程与语言：** `TypeScript` `React 19` `Node.js` `Go` `SQL` `Cloudflare Workers`\n- **架构与专项：** 富文本 / 画布引擎、性能调优、Design System、MCP / LLM Agent 工程化\n"
+}

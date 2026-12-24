@@ -13,3 +13,4 @@ Pre-flight: shared interfaces checked across Tasks 1–12:
 Task 1: complete (tests: shared/brand.test.ts + functions/ssr.test.ts + designSystem.test.ts → 15/15 PASS)
 Task 2: complete (tests: lint + typecheck + designSystem.test.ts + useResumeExport.test.ts → 9/9 PASS)
 Task 3: complete (tests: npm run gate 29/29 files 232/232 tests + verify-render identical=114 + cssCache/icons/useResumeExport PASS)
+Task 4: complete (upgraded css=40, scrubbed seeds=10, deleted legacy third-party media; npm run gate 30/30 files 234/234 tests, identical=114 regression=0)

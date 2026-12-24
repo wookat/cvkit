@@ -1,0 +1,39 @@
+/* Flagship Archetype: Blueprint Engineering Spec (ATS 100% · A4 & US Letter) */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 30px 42px;
+  color: #18181B;
+  font-family: 'Inter', -apple-system, 'Noto Sans SC', sans-serif;
+  font-size: 13px;
+  line-height: 1.52;
+}
+.markdown-transform-html h1 {
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #18181B;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--markdown-primary-bg-color, #1D4ED8) 55%, #a1a1aa);
+}
+.markdown-transform-html .head-layout p { color: #52525B; font-size: 12px; }
+.markdown-transform-html h2 {
+  font-family: 'JetBrains Mono', ui-monospace, 'Inter', -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--markdown-primary-bg-color, #1D4ED8);
+  border-bottom: 1px dashed color-mix(in srgb, var(--markdown-primary-bg-color, #1D4ED8) 45%, #d4d4d8);
+  padding-bottom: 4px;
+  margin-top: 14px;
+  margin-bottom: 7px;
+}
+.markdown-transform-html ul { padding-left: 18px; margin-top: 4px; }
+.markdown-transform-html li { margin-top: 3px; }
+.markdown-transform-html a { color: var(--markdown-primary-bg-color, #1D4ED8); text-decoration: none; }

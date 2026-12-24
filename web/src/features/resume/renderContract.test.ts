@@ -13,8 +13,8 @@ const publicDir = resolve(process.cwd(), 'public')
 const readSeed = (id: string): TemplateSeed =>
   JSON.parse(readFileSync(resolve(publicDir, `seeds/tpl/${id}.json`), 'utf8'))
 
-describe('all 114 templates use the cvkit rendering contract', () => {
-  it('keeps the full catalog', () => expect(Object.keys(catalog)).toHaveLength(114))
+describe('all 150 templates use the cvkit rendering contract', () => {
+  it('keeps the full catalog', () => expect(Object.keys(catalog)).toHaveLength(150))
   for (const id of Object.keys(catalog)) {
     it(id, () => {
       const seed = readSeed(id)

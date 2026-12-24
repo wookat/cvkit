@@ -1,0 +1,46 @@
+/* Flagship Archetype: Ivy Classic Serif (ATS 100% · A4 & US Letter) */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 34px 44px;
+  color: #18181B;
+  font-family: Georgia, 'Times New Roman', 'Noto Serif SC', serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.markdown-transform-html h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: #18181B;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout {
+  text-align: center;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1.5px solid var(--markdown-primary-bg-color, #1E3A5F);
+}
+.markdown-transform-html .head-layout p {
+  color: #52525B;
+  font-size: 12.5px;
+}
+.markdown-transform-html h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--markdown-primary-bg-color, #1E3A5F);
+  border-bottom: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #1E3A5F) 45%, #d4d4d8);
+  padding-bottom: 3px;
+  margin-top: 14px;
+  margin-bottom: 6px;
+}
+.markdown-transform-html h3 { font-size: 13.5px; font-weight: 700; margin-top: 7px; margin-bottom: 2px; }
+.markdown-transform-html ul { padding-left: 18px; margin-top: 3px; }
+.markdown-transform-html li { margin-top: 3px; }
+.markdown-transform-html .flex-layout { padding-top: 4px; align-items: baseline; }
+.markdown-transform-html a { color: var(--markdown-primary-bg-color, #1E3A5F); text-decoration: none; }
