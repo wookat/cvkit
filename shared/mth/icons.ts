@@ -1,4 +1,4 @@
-// 100% 原创内联矢量 SVG 简历图标引擎（零第三方字体依赖、无 FOUC、PDF 矢量永不缺字、兼容全部历史 icon:* 语法）
+// 100% 原创内联矢量 SVG 简历图标引擎（零第三方字体依赖、无 FOUC、PDF 矢量永不缺字、支持 CVMD 1.0 :name: 白名单与历史 icon:* 语法）
 const SVG_OPEN =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
 
@@ -36,7 +36,7 @@ const GLYPHS = {
   dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
 } as const
 
-type GlyphKey = keyof typeof GLYPHS
+export type GlyphKey = keyof typeof GLYPHS
 
 const ICON_ALIASES: Readonly<Record<string, GlyphKey>> = {
   email: 'mail',
@@ -105,6 +105,43 @@ const ICON_ALIASES: Readonly<Record<string, GlyphKey>> = {
   huadongshifan: 'school',
   beijingliguangdaxue: 'school',
 }
+
+/** 严格白名单集合（用于 CVMD 1.0 :name: 匹配，避免技术坐标或时间误触发） */
+export const ICON_NAME_SET: ReadonlySet<string> = new Set(Object.keys(ICON_ALIASES))
+
+export const ICON_GLYPH_COUNT = Object.keys(GLYPHS).length
+export const ICON_ALIAS_COUNT = ICON_NAME_SET.size
+
+export interface IconGalleryItem {
+  name: string
+  label: string
+  category: 'contact' | 'career' | 'highlight'
+  aliases: string[]
+}
+
+/** 供 /docs 交互式图标速查墙展示的核心矢量图标目录 */
+export const ICON_GALLERY_ITEMS: readonly IconGalleryItem[] = [
+  { name: 'email', label: '邮箱', category: 'contact', aliases: ['mail'] },
+  { name: 'phone', label: '电话', category: 'contact', aliases: ['mobile'] },
+  { name: 'location', label: '城市/地点', category: 'contact', aliases: ['city'] },
+  { name: 'github', label: 'GitHub', category: 'contact', aliases: [] },
+  { name: 'linkedin', label: 'LinkedIn', category: 'contact', aliases: [] },
+  { name: 'globe', label: '个人主页', category: 'contact', aliases: ['web', 'blog'] },
+  { name: 'link', label: '链接', category: 'contact', aliases: [] },
+  { name: 'wechat', label: '微信/沟通', category: 'contact', aliases: ['comment'] },
+  { name: 'home', label: '主页/地址', category: 'contact', aliases: [] },
+  { name: 'user', label: '个人信息', category: 'contact', aliases: ['profile', 'man', 'woman'] },
+  { name: 'school', label: '教育/学术', category: 'career', aliases: ['scholar', 'orcid'] },
+  { name: 'work', label: '工作/实习', category: 'career', aliases: ['business', 'practice', 'job'] },
+  { name: 'project', label: '项目经历', category: 'career', aliases: ['layers', 'application'] },
+  { name: 'calendar', label: '时间/日期', category: 'career', aliases: [] },
+  { name: 'code', label: '技术栈/开发', category: 'career', aliases: ['technology', 'gitee', 'vuejs'] },
+  { name: 'book', label: '论文/博客', category: 'career', aliases: ['book1', 'yuque', 'juejin'] },
+  { name: 'google', label: '机构/企业', category: 'career', aliases: ['bytedance', 'tencent', 'alibaba', 'huawei'] },
+  { name: 'trophy', label: '奖项/竞赛', category: 'highlight', aliases: ['award'] },
+  { name: 'star', label: '亮点/星标', category: 'highlight', aliases: ['fillstar', 'like_fill'] },
+  { name: 'spark', label: 'AI/特色', category: 'highlight', aliases: [] },
+]
 
 export function renderInlineSvgIcon(rawName: string): string {
   const key = String(rawName || '')

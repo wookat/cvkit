@@ -1,19 +1,11 @@
-import { matchSuperLink, sanitizeLinkHref } from '../../utils/index'
+import { sanitizeLinkHref } from '../../utils/index'
 
-export function parseSuperLink(s: string) {
-  let result = ''
-  while (matchSuperLink.test(s)) {
-    const altStartIdx = s.indexOf('[')
-    const prefix = s.slice(0, altStartIdx)
-    result += prefix
-    s = s.slice(altStartIdx + 1)
-    const altEndIdx = s.indexOf('](')
-    const alt = s.slice(0, altEndIdx)
-    s = s.slice(altEndIdx + 2)
-    const linkEnd = s.indexOf(')')
-    const link = s.slice(0, linkEnd)
-    s = s.slice(linkEnd + 1)
-    result += `<a href="${sanitizeLinkHref(link)}">${alt}</a>`
-  }
-  return result + s
+const INLINE_LINK_RE = /\[([^\[\]\n]+)\]\(([^)\n]+)\)/g
+
+/** 非贪婪平衡超链接解析（不吞噬同行的 [颜色文字]{#hex} 语法） */
+export function parseSuperLink(s: string): string {
+  if (!s.includes('](')) return s
+  return s.replace(INLINE_LINK_RE, (_m, alt: string, link: string) => {
+    return `<a href="${sanitizeLinkHref(link)}">${alt}</a>`
+  })
 }

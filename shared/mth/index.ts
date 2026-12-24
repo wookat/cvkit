@@ -1,4 +1,4 @@
 import { markdownToHTML } from './lib/core/parseToHTML'
-// import { reHighlight } from "./lib/core/parseCode";
+import { parseSingleLineCols } from './utils/index'
 
-export { markdownToHTML }
+export { markdownToHTML, parseSingleLineCols }

@@ -1,22 +1,35 @@
 import { type IListItem } from '../lib/core/parseNoOrderList'
 import { parseNormalText } from '../lib/core/parseText'
-// 正则
-export const matchTitle = /(#+)\s(.*)/g,
+
+export type ColumnAlign = 'left' | 'center' | 'right'
+
+export interface ColumnSpec {
+  width?: number
+  align?: ColumnAlign
+}
+
+export interface ParsedSingleLineCols {
+  cols: string[]
+  widths?: Array<number | undefined>
+  aligns?: Array<ColumnAlign | undefined>
+  hasExplicitSpecs: boolean
+}
+
+// 正则（非贪婪匹配）
+export const matchTitle = /^(#+)\s+(.*)$/,
   matchOrderList = /^\s*(\d+)\.\s(.*)/,
-  matchSuperLink = /\[(.*)\]\((.*)\)/,
-  matchImage = /!\[(.*)\]\((.*)\)/
+  matchSuperLink = /\[([^\[\]\n]+)\]\(([^)\n]+)\)/,
+  matchImage = /!\[([^\]]*)\]\(([^)\n]+)\)/
 
 export function processFormat(list: string[]) {
-  // 多个换行合并为一个
   if (/^\s+/.test(list[0])) {
     list[0] = list[0].replace(/^(\s+)/g, () => '\n')
   }
-  // 如果第一个元素没有换行符 那么就给他加上（后续的判断需要依赖换行符）
   if (!list[0].startsWith('\n')) {
     list[0] = '\n' + list[0]
   }
 }
-// 有序列表无序列表的生成
+
 export function genTemplateStringOfNodes(nodes: IListItem[], isOrder: boolean) {
   let listString = ''
   for (const node of nodes) {
@@ -42,7 +55,7 @@ export function isOrderList(s: string) {
 
 export function isNoOrderList(s: string) {
   const idx = s.indexOf('- ')
-  return idx == 0 || (idx != -1 && !s.slice(0, idx).trim())
+  return idx === 0 || (idx !== -1 && !s.slice(0, idx).trim())
 }
 
 export function isTitle(s: string) {
@@ -58,7 +71,7 @@ export function isSuperLink(s: string) {
 }
 
 export function isPreCode(s: string) {
-  return s.startsWith('```')
+  return s.trimStart().startsWith('```')
 }
 
 export function isBLock(s: string) {
@@ -86,10 +99,10 @@ export function isHTMLTag(s: string) {
     'h4',
     'h5',
     'h6',
-    'i'
+    'i',
   ].includes(s)
 }
-// 暂时写这么多 以后补充...
+
 export function isFile(s: string) {
   return [
     'txt',
@@ -104,10 +117,10 @@ export function isFile(s: string) {
     'less',
     'scss',
     'json',
-    'md'
+    'md',
   ].includes(s)
 }
-// 普通数据 上面的匹配条件都没有被匹配到
+
 export function isNormalData(content: string) {
   return (
     !content.includes('<') &&
@@ -117,11 +130,12 @@ export function isNormalData(content: string) {
     !content.includes('}')
   )
 }
-// 是否是注释节点
+
 export function isComments(s: string) {
   return s.startsWith('//') || s.startsWith('/*') || s.startsWith('*') || s.startsWith('#')
 }
-// 是否是水平分割线（统一兼容 --- / *** / ___ 标准 Markdown 分割线）
+
+// 水平分割线（统一兼容 --- / *** / ___ 标准 Markdown 分割线）
 export function isHorizontalLine(s: string) {
   return /^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/.test(s)
 }
@@ -189,7 +203,181 @@ export function sanitizeImageSrc(raw: string): string {
   return ''
 }
 
-// ::: start [N] [left|center|right] —— flex 容器开，支持首列宽度百分比与对齐方式
+// ---- CVMD 1.0 统一列规格解析（68L / 32R / 30C / 50 / R / L / C） ----
+
+const ALIGN_MAP: Readonly<Record<string, ColumnAlign>> = {
+  l: 'left',
+  c: 'center',
+  r: 'right',
+  left: 'left',
+  center: 'center',
+  right: 'right',
+}
+
+export function parseColSpecToken(raw: string): ColumnSpec | null {
+  const t = raw.trim().toLowerCase()
+  if (!t) return null
+  const m = /^(\d{1,2})?(l|c|r|left|center|right)?$/.exec(t)
+  if (!m || (!m[1] && !m[2])) return null
+  const spec: ColumnSpec = {}
+  if (m[1]) {
+    const w = Number(m[1])
+    if (w >= 5 && w <= 95) spec.width = w
+  }
+  if (m[2]) spec.align = ALIGN_MAP[m[2]]
+  return spec
+}
+
+export function parseColSpecList(raw: string): ColumnSpec[] {
+  const parts = raw.trim().split(/\s+/).filter(Boolean)
+  const out: ColumnSpec[] = []
+  for (const part of parts) {
+    const spec = parseColSpecToken(part)
+    if (!spec) return []
+    out.push(spec)
+  }
+  return out
+}
+
+export function formatColSpecToken(spec: ColumnSpec): string {
+  const w = typeof spec.width === 'number' && Number.isFinite(spec.width) ? String(Math.round(spec.width)) : ''
+  const a = spec.align === 'left' ? 'L' : spec.align === 'center' ? 'C' : spec.align === 'right' ? 'R' : ''
+  return `${w}${a}`
+}
+
+const SINGLE_LINE_SPEC_PREFIX_RE = /^\{((?:\s*(?:\d{1,2}[LCR]?|[LCR])){2,4})\}\s+/i
+
+/** 解析 CVMD 1.0 单行多栏：A || B || C 或 {68L 32R} A || B（严格保护块前缀、行内代码、链接与 \|| 转义） */
+export function parseSingleLineCols(rawLine: string): ParsedSingleLineCols | null {
+  if (!rawLine || !rawLine.includes('||')) return null
+  const trimmed = rawLine.trim()
+  if (!trimmed) return null
+  // 零误伤守卫：块级行绝不触发单行 ||
+  if (
+    trimmed.startsWith('#') ||
+    trimmed.startsWith('- ') ||
+    /^\d+\.\s/.test(trimmed) ||
+    trimmed.startsWith('>') ||
+    trimmed.startsWith('|') ||
+    trimmed.startsWith('```') ||
+    trimmed.startsWith(':::')
+  ) {
+    return null
+  }
+
+  let body = trimmed
+  let explicitSpecs: ColumnSpec[] | null = null
+  const prefixMatch = SINGLE_LINE_SPEC_PREFIX_RE.exec(body)
+  if (prefixMatch) {
+    const parsed = parseColSpecList(prefixMatch[1])
+    if (parsed.length >= 2) {
+      explicitSpecs = parsed
+      body = body.slice(prefixMatch[0].length)
+    }
+  }
+
+  // 扫描切分 ||：跳过反引号代码段、链接/图片 (...) 以及转义 \||
+  const cols: string[] = []
+  let cur = ''
+  let i = 0
+  const n = body.length
+  while (i < n) {
+    // 跳过行内代码
+    if (body[i] === '`') {
+      let tickLen = 1
+      while (i + tickLen < n && body[i + tickLen] === '`') tickLen++
+      const fence = '`'.repeat(tickLen)
+      const closeIdx = body.indexOf(fence, i + tickLen)
+      if (closeIdx !== -1) {
+        cur += body.slice(i, closeIdx + tickLen)
+        i = closeIdx + tickLen
+        continue
+      }
+      cur += fence
+      i += tickLen
+      continue
+    }
+
+    // 跳过链接/图片 URL 括号区 [..](...) / ![..](...)
+    if (body[i] === '[' && (i === 0 || body[i - 1] !== '\\')) {
+      const closeBracket = body.indexOf('](', i + 1)
+      if (closeBracket !== -1) {
+        const closeParen = body.indexOf(')', closeBracket + 2)
+        if (closeParen !== -1) {
+          cur += body.slice(i, closeParen + 1)
+          i = closeParen + 1
+          continue
+        }
+      }
+    }
+
+    // 转义 \|| 保留为 \||（交由 parseNormalText 还原字面 ||，不触发分栏）
+    if (body[i] === '\\' && body[i + 1] === '|' && body[i + 2] === '|') {
+      cur += '\\||'
+      i += 3
+      continue
+    }
+
+    // 命中未转义 ||（且非 |||）
+    if (body[i] === '|' && body[i + 1] === '|' && body[i + 2] !== '|') {
+      cols.push(cur.trim())
+      cur = ''
+      i += 2
+      continue
+    }
+
+    cur += body[i]
+    i++
+  }
+  cols.push(cur.trim())
+
+  if (cols.length < 2 || cols.length > 4) return null
+  if (cols.every(c => !c)) return null
+
+  if (explicitSpecs) {
+    const widths: Array<number | undefined> = cols.map((_, idx) => explicitSpecs[idx]?.width)
+    const aligns: Array<ColumnAlign | undefined> = cols.map((_, idx) => explicitSpecs[idx]?.align)
+    return { cols, widths, aligns, hasExplicitSpecs: true }
+  }
+  return { cols, hasExplicitSpecs: false }
+}
+
+// ---- CVMD 1.0 容器指令（::: header / ::: main / ::: cols / ||| / :::） ----
+
+export function isCvmdHeaderOpen(s: string): boolean {
+  return /^:::+\s*header$/i.test(s.trim())
+}
+
+export function isCvmdMainOpen(s: string): boolean {
+  return /^:::+\s*main$/i.test(s.trim())
+}
+
+export function isCvmdColsOpen(s: string): boolean {
+  return /^:::+\s*cols(?:\s+(?:(?:\d{1,2}[LCR]?|[LCR])\s*)+)?$/i.test(s.trim())
+}
+
+export function parseCvmdColsSpecs(s: string): ColumnSpec[] {
+  const m = /^:::+\s*cols(?:\s+(.+))?$/i.exec(s.trim())
+  if (!m || !m[1]) return []
+  return parseColSpecList(m[1])
+}
+
+export function isCvmdColSep(s: string): boolean {
+  return /^\|\|\|(?:\s+(?:\d{1,2}[LCR]?|[LCR]))?$/i.test(s.trim())
+}
+
+export function parseCvmdColSepSpec(s: string): ColumnSpec | null {
+  const m = /^\|\|\|\s+(.+)$/i.exec(s.trim())
+  if (!m) return null
+  return parseColSpecToken(m[1])
+}
+
+export function isCvmdClose(s: string): boolean {
+  return /^:::+$/.test(s.trim())
+}
+
+// ---- 历史 CodeCV 指令（保留向后兼容读取） ----
+
 export function isMultColumnStart(s: string) {
   return /^:::+\s*start(?:\s+\d+)?(?:\s+(?:left|right|center))?$/i.test(s.trim())
 }
@@ -198,24 +386,22 @@ export function isMultColumnEnd(s: string) {
   return /^:::+\s*end$/i.test(s.trim())
 }
 
-// ::: 或 ::: [N] [left|right|center] —— 列分隔，支持独立对齐、宽度百分比或两者组合
 export function isMultColumn(s: string) {
   return /^:::+\s*(?:(?:\d+(?:\s+(?:left|right|center))?)|(?:left|right|center))?$/i.test(s.trim())
 }
 
-// 提取列规格：'::: start 34 left' → {width:34,align:'left'}；'::: center' → {align:'center'}；'::: 50 right' → {width:50,align:'right'}
-export function columnSpec(s: string): { width?: number; align?: 'left' | 'center' | 'right' } {
+export function columnSpec(s: string): ColumnSpec {
   const t = s.trim()
   const ms = /^:::+\s*start(?:\s+(\d+))?(?:\s+(left|right|center))?$/i.exec(t)
   if (ms) {
     return {
       ...(ms[1] ? { width: +ms[1] } : {}),
-      ...(ms[2] ? { align: ms[2].toLowerCase() as 'left' | 'center' | 'right' } : {}),
+      ...(ms[2] ? { align: ms[2].toLowerCase() as ColumnAlign } : {}),
     }
   }
   const mc = /^:::+\s*(?:(\d+)(?:\s+(left|right|center))?|(left|right|center))$/i.exec(t)
   if (mc) {
-    const align = (mc[2] || mc[3])?.toLowerCase() as 'left' | 'center' | 'right' | undefined
+    const align = (mc[2] || mc[3])?.toLowerCase() as ColumnAlign | undefined
     return {
       ...(mc[1] ? { width: +mc[1] } : {}),
       ...(align ? { align } : {}),
@@ -238,4 +424,15 @@ export function isMainLayoutStart(s: string) {
 
 export function isMainLayoutEnd(s: string) {
   return s.trim() === '::: mainEnd'
+}
+
+export function isAnyContainerOpen(s: string): boolean {
+  return (
+    isCvmdHeaderOpen(s) ||
+    isCvmdMainOpen(s) ||
+    isCvmdColsOpen(s) ||
+    isHeadLayoutStart(s) ||
+    isMainLayoutStart(s) ||
+    isMultColumnStart(s)
+  )
 }
