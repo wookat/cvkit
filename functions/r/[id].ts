@@ -1,4 +1,5 @@
 // /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 114 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
+import { BRAND } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
 import { FONT_STYLESHEETS, PAPER_RESET } from '../../web/src/features/resume/renderContract'
 import { TPL_SET } from '../_catalog'
@@ -59,13 +60,11 @@ ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${esc(href)}">`).jo
 ${PAPER_RESET}
 body{margin:0;background:#F3F4F6;background-image:radial-gradient(#D1D5DB 1px,transparent 1px);background-size:16px 16px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;color:#111827}
 .bar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #E5E7EB;min-height:48px;padding:8px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
-.bar a.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.02em;color:#111827;text-decoration:none}
-.cv-mark{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:18px;height:18px;flex-shrink:0}
-.cv-mark i{display:block;border-radius:2.5px}
-.bar .title{font-weight:600;color:#111827}
-.bar .meta{color:#6B7280;font-size:12px}
-.bar .nav-lnk{color:#4B5563;text-decoration:none;font-size:12.5px;padding:4px 8px;border-radius:6px}.bar .nav-lnk:hover{background:#F3F4F6;color:#111827}
-.bar .cta{margin-left:auto;background:#0D99FF;color:#fff;padding:6px 13px;border-radius:6px;text-decoration:none;font-weight:600;font-size:12.5px}.bar .cta:hover{background:#007BE5}
+.bar a.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.02em;color:${BRAND.inkHex};text-decoration:none}
+.bar .title{font-weight:600;color:${BRAND.inkHex}}
+.bar .meta{color:#5E5E68;font-size:12px}
+.bar .nav-lnk{color:#52525B;text-decoration:none;font-size:12.5px;padding:4px 8px;border-radius:6px}.bar .nav-lnk:hover{background:#F4F4F6;color:${BRAND.inkHex}}
+.bar .cta{margin-left:auto;background:${BRAND.primaryHex};color:#fff;padding:6px 13px;border-radius:6px;text-decoration:none;font-weight:600;font-size:12.5px}.bar .cta:hover{background:${BRAND.primaryHoverHex}}
 .stage{padding:24px 12px 48px;overflow:auto}
 .paper-shell{width:794px;margin:0 auto;background:#fff;border:1px solid #D1D5DB;position:relative}
 @media(max-width:840px){.paper-shell{zoom:.46}}

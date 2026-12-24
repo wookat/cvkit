@@ -1,4 +1,5 @@
 // /p/:id 帖子详情 SEO 页：安全转义 + nosniff + 不泄露内部堆栈 + 统一 Figma Studio UI3 顶栏
+import { BRAND } from '../../shared/brand'
 import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
 
 interface PostSsrRow {
@@ -47,7 +48,7 @@ a.back{color:#6B7280;font-size:13px;text-decoration:none}a.back:hover{color:#111
 .paper{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:24px 28px;margin-top:14px}
 h1{font-size:22px;margin:0 0 10px;letter-spacing:-.02em}h2{font-size:17px;margin-top:22px}h3{font-size:15px}
 .meta{color:#6B7280;font-size:12.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.badge{background:#E5F4FF;color:#0072E5;border-radius:4px;padding:1px 7px;font-size:11.5px;font-weight:500}
+.badge{background:${BRAND.accentSoftHex};color:${BRAND.primaryHoverHex};border-radius:4px;padding:1px 7px;font-size:11.5px;font-weight:500}
 article{border-top:1px solid #E5E7EB;padding-top:16px;font-size:14.5px;color:#1F2937}</style></head><body>
 ${ssrHeaderHtml('community')}
 <main class="wrap">

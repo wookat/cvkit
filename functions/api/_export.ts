@@ -1,4 +1,5 @@
 // POST /api/export — 云原生安全渲染适配器（透传 X-Request-Id、复用 rateLimit、RFC 9457、零内部细节泄漏）
+import { brandWatermarkText } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
 import { ExportBodySchema } from '../../shared/schemas'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
@@ -43,7 +44,7 @@ ${safeSkin ? `<link rel="stylesheet" href="${safeSkin}">` : ''}
 <style>@page{size:A4;margin:10mm 0 0 0}@page :first{margin:0}html,body{margin:0;padding:0;font-size:16px;background:#fff;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
 </head><body>
 ${paperHtml}
-${brand ? `<div style="${watermarkStyle}">由 cvkit 制作 · codecv.zalize.com</div>` : ''}
+${brand ? `<div style="${watermarkStyle}">${brandWatermarkText(origin)}</div>` : ''}
 </body></html>`
 }
 

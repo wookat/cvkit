@@ -1,6 +1,7 @@
 // Figma Studio UI3 专用高频控件原语：Switch / Slider（Base UI）/ SwatchPicker / BrandMark
 import { Slider as BaseSlider } from '@base-ui/react/slider'
 import { Switch as BaseSwitch } from '@base-ui/react/switch'
+import { BRAND } from '../../../../shared/brand'
 
 export interface SwitchProps {
   checked: boolean
@@ -107,15 +108,19 @@ export function SwatchPicker({ value, options, onChange, columns, className = ''
 
 export function BrandMark({ size = 18 }: { size?: number }) {
   return (
-    <span
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
       aria-hidden="true"
-      className="grid grid-cols-2 gap-[2px] shrink-0"
-      style={{ width: size, height: size }}
+      className="shrink-0 text-[var(--ink-primary)]"
     >
-      <span className="rounded-[2.5px] bg-[#F24822]" />
-      <span className="rounded-[2.5px] bg-[#9747FF]" />
-      <span className="rounded-[2.5px] bg-[#0D99FF]" />
-      <span className="rounded-[2.5px] bg-[#14AE5C]" />
-    </span>
+      <rect x="2" y="2" width="5.5" height="5.5" rx="1.2" fill="currentColor" />
+      <rect x="2" y="9.5" width="5.5" height="12.5" rx="1.2" fill="currentColor" />
+      <path d="M9.5 2H20.8C21.46 2 22 2.54 22 3.2V14.5H16.5V7.5H9.5V2Z" fill="currentColor" />
+      <rect x="9.5" y="9.5" width="5" height="12.5" rx="1.2" fill="currentColor" />
+      <rect x="16.5" y="16.5" width="5.5" height="5.5" rx="1.2" fill={BRAND.primaryHex} />
+    </svg>
   )
 }
