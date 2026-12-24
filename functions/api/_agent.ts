@@ -495,26 +495,39 @@ async function executeAgentTool(
   const args = parseArgs(tc.function.arguments)
 
   if (name === 'search_templates') {
-    const q = String(args.query || '').trim().toLowerCase()
+    const rawQ = String(args.query || '').trim().toLowerCase()
     const lang = String(args.lang || '').trim().toLowerCase()
     const limit = Math.min(12, Math.max(1, Number(args.limit) || 6))
-    const matched = CATALOG_LIST.filter(item => {
-      if (lang && (item.lang || 'zh') !== lang) return false
-      if (!q) return true
-      return (
-        item.id.toLowerCase().includes(q) ||
-        item.name.toLowerCase().includes(q) ||
-        (item.tier || '').toLowerCase().includes(q) ||
-        (item.desc || '').toLowerCase().includes(q) ||
-        (item.tags ?? []).some(t => t.toLowerCase().includes(q))
-      )
-    }).slice(0, limit)
+    const pool = lang ? CATALOG_LIST.filter(item => (item.lang || 'zh') === lang) : CATALOG_LIST
+    const tokens = rawQ
+      .split(/[\s,/|｜·、+_-]+/)
+      .map(t => t.replace(/(?:皮肤|模板|简历|风格|template|resume|cv)$/i, '').trim())
+      .filter(Boolean)
+
+    let matched = pool
+    if (tokens.length > 0) {
+      const scored = pool
+        .map(item => {
+          const hay = [item.id, item.name, item.tier || '', item.lang || '', item.desc || '', ...(item.tags ?? [])]
+            .join(' ')
+            .toLowerCase()
+          let hits = 0
+          for (const tk of tokens) {
+            if (hay.includes(tk)) hits += 1
+          }
+          return { item, hits }
+        })
+        .filter(x => x.hits > 0)
+        .sort((a, b) => b.hits - a.hits || (a.item.tier === 'flagship' ? 0 : 1) - (b.item.tier === 'flagship' ? 0 : 1))
+      matched = scored.length > 0 ? scored.map(x => x.item) : pool
+    }
+    const picked = matched.slice(0, limit)
     return {
       ok: true,
-      summary: `检索到 ${matched.length} 套候选模板`,
+      summary: `检索到 ${picked.length} 套候选模板`,
       output: {
         total: matched.length,
-        templates: matched.map(m => ({
+        templates: picked.map(m => ({
           templateId: m.id,
           name: m.name,
           tier: m.tier ?? 'classic',
