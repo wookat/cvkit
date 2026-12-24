@@ -14,8 +14,8 @@
   margin-right: 20px;
 }
 .markdown-transform-html .head-layout .flex-layout .flex-layout-item:first-child img[alt*='个人头像'] {
-    height: 25mm;
-    width: 25mm;
+    height: 94px;
+    width: 94px;
     margin-right: 8px;
     position: relative;
     bottom: 4px;
@@ -24,7 +24,7 @@
     margin-right: 0;
 }
 .markdown-transform-html .head-layout .flex-layout .flex-layout-item:last-child {
-    height: 25mm;
+    height: 94px;
     padding-left: 20px;
     padding-bottom: 20px;
     padding-top: 10px;

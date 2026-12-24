@@ -17,7 +17,7 @@
 .markdown-transform-html h2::after {
     position: absolute;
     content: '';
-    width: calc(210mm - 100px);
+    width: calc(var(--paper-width, 794px) - 100px);
     bottom: 0;
     height: 2px;
     background: var(--markdown-primary-bg-color);

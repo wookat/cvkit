@@ -10,7 +10,7 @@
 .markdown-transform-html h2 {
     background: var(--markdown-primary-bg-color);
     padding: 5px 10px;
-    color: white !important;
+    color: white;
     font-size: 18px;
     margin-top: 10px;
     border-top-left-radius: 8px;
@@ -28,7 +28,7 @@
     padding: 10px 10px;
     line-height: 30px;
     position: relative;
-    color: white !important;
+    color: white;
     background: var(--markdown-primary-bg-color);
     width: calc(100% - 50px);
     border-right: 1px solid var(--markdown-primary-bg-color);

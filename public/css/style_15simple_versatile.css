@@ -9,7 +9,7 @@
 }
 .markdown-transform-html .resume-module > h2 {
     color: var(--markdown-primary-bg-color);
-    border-left: 4px solid var(--markdown-primary-bg-color) !important;
+    border-left: 4px solid var(--markdown-primary-bg-color);
     padding: 3px 10px;
     position: relative;
     font-size: 16px;

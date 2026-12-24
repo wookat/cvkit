@@ -3,7 +3,7 @@
 .markdown-transform-html {
     padding: 0;
     position: relative;
-    min-height: 297mm !important;
+    min-height: var(--paper-height, 1123px);
 }
 .markdown-transform-html::before {
     content: '';
@@ -33,7 +33,7 @@
 }
 .markdown-transform-html .flex-layout:first-of-type .flex-layout-item:last-child {
     padding: 10px 20px 10px 10px;
-    width: calc(210mm - 300px);
+    width: calc(var(--paper-width, 794px) - 300px);
     color: var(--markdown-primary-color);
 }
 .markdown-transform-html .flex-layout:first-of-type .flex-layout-item:last-child h2 {

@@ -14,8 +14,8 @@
     color: white;
 }
 .markdown-transform-html .head-layout img[alt*='个人头像'] {
-    width: 26mm;
-    height: 26mm;
+    width: 98px;
+    height: 98px;
     border-radius: 10px;
 }
 .markdown-transform-html .head-layout h1, .markdown-transform-html .head-layout h2, .markdown-transform-html .head-layout h3 {
@@ -73,7 +73,7 @@
     display: inline-block;
     height: 35px;
     width: 35px;
-    line-height: 35px !important;
+    line-height: 35px;
     color: white;
     background: var(--markdown-primary-bg-color);
     padding: 0 7px;

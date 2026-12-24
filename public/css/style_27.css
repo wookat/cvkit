@@ -13,8 +13,8 @@
     border-bottom: 2px solid var(--markdown-primary-bg-color);
 }
 .markdown-transform-html img[alt="个人头像"] {
-    width: 20mm;
-    height: 25mm;
+    width: 76px;
+    height: 94px;
 }
 .markdown-transform-html li, .markdown-transform-html p {
     margin-top: -3px;

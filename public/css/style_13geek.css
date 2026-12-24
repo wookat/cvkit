@@ -48,8 +48,8 @@
     color: var(--markdown-primary-bg-color);
 }
 .markdown-transform-html .head-layout img[alt*='个人头像'] {
-    width: 24mm;
-    height: 24mm;
+    width: 91px;
+    height: 91px;
     border-radius: 50%;
     border: 1px solid var(--markdown-primary-bg-color);
 }
@@ -76,5 +76,5 @@
     margin-top: 8px;
 }
 .markdown-transform-html thead {
-    background: #000!important;
+    background: #000;
 }

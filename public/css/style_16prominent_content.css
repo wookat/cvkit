@@ -17,8 +17,8 @@
     color: white;
 }
 .markdown-transform-html .head-layout img[alt*='个人头像'] {
-    width: 26mm;
-    height: 26mm;
+    width: 98px;
+    height: 98px;
     border-radius: 10px;
 }
 .markdown-transform-html .head-layout .flex-layout {
@@ -56,7 +56,7 @@
     position: absolute;
     bottom: 0;
     height: 1px;
-    width: calc(210mm - 165px);
+    width: calc(var(--paper-width, 794px) - 165px);
     background: var(--markdown-primary-bg-color);
     opacity: 0.3;
 }

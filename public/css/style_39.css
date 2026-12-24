@@ -10,8 +10,8 @@
     border-bottom: none;
 }
 .markdown-transform-html img[alt='个人头像'] {
-    width: 22mm;
-    height: 27mm;
+    width: 83px;
+    height: 102px;
     border-radius: 5px;
 }
 .markdown-transform-html strong, .markdown-transform-html b, .markdown-transform-html h4, .markdown-transform-html h5, .markdown-transform-html h6, .markdown-transform-html li::marker {
@@ -22,7 +22,7 @@
     position: relative;
     color: var(--markdown-primary-bg-color);
     height: 40px;
-    line-height: 40px !important;
+    line-height: 40px;
     position: relative;
 }
 .markdown-transform-html .resume-module h2 i.iconfont {
@@ -30,7 +30,7 @@
     border-radius: 50%;
     width: 30px;
     height: 30px;
-    line-height: 30px !important;
+    line-height: 30px;
     font-size: 16px;
     text-align: center;
     background: var(--markdown-primary-bg-color);

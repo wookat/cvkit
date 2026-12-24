@@ -5,8 +5,8 @@
     padding-bottom: 10px;
 }
 .markdown-transform-html .head-layout img[alt='个人头像'] {
-    width: 25mm;
-    height: 25mm;
+    width: 94px;
+    height: 94px;
     border-radius: 50%;
 }
 .markdown-transform-html .head-layout::after {

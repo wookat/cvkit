@@ -2,7 +2,7 @@
 @import url("../../common.css");
 .markdown-transform-html {
     padding: 30px 45px;
-    min-height: 297mm;
+    min-height: var(--paper-height, 1123px);
 }
 .markdown-transform-html h1, .markdown-transform-html h3 {
     border-bottom: none;

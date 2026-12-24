@@ -67,7 +67,7 @@
 }
 
 .markdown-transform-html .single-code {
-    color: #208df3!important;
+    color: #208df3;
 }
 
 .markdown-transform-html .single-code::after {

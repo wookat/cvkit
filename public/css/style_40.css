@@ -10,8 +10,8 @@
     padding-bottom: 10px;
 }
 .markdown-transform-html img[alt='个人头像'] {
-    width: 22mm;
-    height: 27mm;
+    width: 83px;
+    height: 102px;
     border-radius: 5px;
 }
 .markdown-transform-html strong, .markdown-transform-html b, .markdown-transform-html h4, .markdown-transform-html h5, .markdown-transform-html h6, .markdown-transform-html li::marker {

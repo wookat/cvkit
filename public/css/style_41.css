@@ -2,7 +2,7 @@
 @import url("../../common.css");
 .markdown-transform-html {
     padding: 30px 45px;
-    min-height: 297mm;
+    min-height: var(--paper-height, 1123px);
 }
 .markdown-transform-html::before {
     position: absolute;
@@ -22,8 +22,8 @@
     color: #333;
 }
 .markdown-transform-html img[alt='个人头像'] {
-    width: 22mm;
-    height: 27mm;
+    width: 83px;
+    height: 102px;
     border-radius: 5px;
 }
 .markdown-transform-html .resume-module h2 {

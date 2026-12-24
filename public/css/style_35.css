@@ -9,8 +9,8 @@
     border-bottom: 2px solid var(--markdown-primary-bg-color);
 }
 .markdown-transform-html img[alt='个人头像'] {
-    width: 22mm;
-    height: 27mm;
+    width: 83px;
+    height: 102px;
     border-radius: 5px;
 }
 .markdown-transform-html .head-layout h1, .markdown-transform-html .head-layout h2 {

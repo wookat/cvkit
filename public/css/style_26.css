@@ -13,8 +13,8 @@
     left: 0;
 }
 .markdown-transform-html img[alt='个人头像'] {
-    width: 21mm;
-    height: 25mm;
+    width: 79px;
+    height: 94px;
     border-radius: 5px;
 }
 .markdown-transform-html .head-layout {
@@ -37,7 +37,7 @@
 }
 .markdown-transform-html h2 {
     color: var(--markdown-primary-bg-color);
-    border-left: 4px solid var(--markdown-primary-bg-color) !important;
+    border-left: 4px solid var(--markdown-primary-bg-color);
     padding: 1px 10px;
     position: relative;
     font-size: 15px;
