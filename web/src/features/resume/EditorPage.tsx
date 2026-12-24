@@ -8,12 +8,13 @@ import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { dedupeResumeTitle, isLocalId } from '../../core/localStore'
 import { buildRouteUrl } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
 import { useTheme } from '../../core/theme'
 import { useRepo } from '../../core/useRepo'
-import { Alert, Button, Drawer, Icon, Input, Skeleton, Tabs } from '../../design-system'
+import { Alert, Button, Drawer, DropdownMenu, Icon, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
 import { CATALOG_MAP, composeMd, coverHref, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
@@ -39,6 +40,8 @@ import PreviewPane, {
   type PreviewHandle,
 } from './PreviewPane'
 import { PAPER_DIMENSIONS, resolvePaperSize, type AvatarConfig, type PaperOptions } from './renderContract'
+import StructuredFormEditor from './StructuredFormEditor'
+import { readSavedStudioMode, saveStudioMode } from './studioMode'
 import { compressAvatarFile, compressInlineImageFile, useResumeExport } from './useResumeExport'
 import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
@@ -89,6 +92,7 @@ export default function EditorPage({
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark } = useTheme()
+  const { t } = useI18n()
   const isDesktop = useIsDesktop()
 
   const [tplId, setTplId] = useState(initTpl || '22')
@@ -96,13 +100,14 @@ export default function EditorPage({
   const [title, setTitle] = useState(() => meta?.name ?? initTpl ?? '我的简历')
   const [activeMasterId, setActiveMasterId] = useState(initMasterId)
   const [md, setMd] = useState('')
+  const [formExternalRev, setFormExternalRev] = useState(0)
   const [sels, setSels] = useState<SelItem[]>([])
   const [initSelRefs, setInitSelRefs] = useState<Array<{ itemId: string; variantId: string | null; ord: number }>>([])
   const [pendingRecompose, setPendingRecompose] = useState(false)
-  const [editMode, setEditMode] = useState<StudioEditMode>('source')
+  const [editMode, setEditMode] = useState<StudioEditMode>(() => readSavedStudioMode())
   const [splitPreview, setSplitPreview] = useState(true)
   const [leftTab, setLeftTab] = useState<'outline' | 'master'>('outline')
-  const [mobilePane, setMobilePane] = useState<'master' | 'source' | 'md' | 'canvas'>('canvas')
+  const [mobilePane, setMobilePane] = useState<'form' | 'preview' | 'canvas-edit' | 'md' | 'source' | 'master'>('form')
   const [undoDepth, setUndoDepth] = useState(0)
   const [redoDepth, setRedoDepth] = useState(0)
   const undoStackRef = useRef<string[]>([])
@@ -111,7 +116,7 @@ export default function EditorPage({
   const mdLatestRef = useRef(md)
   mdLatestRef.current = md
   const [libOpen, setLibOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1200 : true,
+    typeof window !== 'undefined' ? readSavedStudioMode() !== 'form' && window.innerWidth >= 1200 : false,
   )
   const [inspectorOpen, setInspectorOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
@@ -198,6 +203,7 @@ export default function EditorPage({
           if (cancelled) return
           setRid(r.id)
           setMd(r.contentMd ?? '')
+          setFormExternalRev(v => v + 1)
           if (r.title) setTitle(r.title)
           if (r.templateId) setTplId(r.templateId)
           if (r.masterId) setActiveMasterId(r.masterId)
@@ -291,6 +297,7 @@ export default function EditorPage({
   useEffect(() => {
     if (!initRid && exampleMd && !sels.length && !manualEditRef.current) {
       setMd(exampleMd)
+      setFormExternalRev(v => v + 1)
       dirtyRef.current = true
     }
   }, [exampleMd, initRid, sels.length])
@@ -302,6 +309,7 @@ export default function EditorPage({
         dirtyRef.current = true
         return seed.content || ''
       })
+      setFormExternalRev(v => v + 1)
     }
   }, [seed, initRid])
 
@@ -390,6 +398,7 @@ export default function EditorPage({
         if (mdChanged) {
           mdLatestRef.current = remote.contentMd
           setMd(remote.contentMd)
+          setFormExternalRev(v => v + 1)
         }
         if (remote.title) setTitle(remote.title)
         if (remote.templateId) setTplId(remote.templateId)
@@ -475,6 +484,12 @@ export default function EditorPage({
     setMd(nextMd)
   }, [])
 
+  const handleEditModeChange = useCallback((next: StudioEditMode) => {
+    saveStudioMode(next)
+    setEditMode(next)
+    if (next === 'form') setFormExternalRev(v => v + 1)
+  }, [])
+
   const handleCanvasUndo = useCallback(() => {
     const prev = undoStackRef.current.pop()
     if (prev === undefined) return
@@ -485,6 +500,7 @@ export default function EditorPage({
     manualEditRef.current = true
     mdLatestRef.current = prev
     setMd(prev)
+    setFormExternalRev(v => v + 1)
   }, [])
 
   const handleCanvasRedo = useCallback(() => {
@@ -497,6 +513,7 @@ export default function EditorPage({
     manualEditRef.current = true
     mdLatestRef.current = next
     setMd(next)
+    setFormExternalRev(v => v + 1)
   }, [])
 
   const handleInsertSnippet = useCallback(
@@ -516,6 +533,7 @@ export default function EditorPage({
       }
       const res = insertSnippetIntoMd(curMd, snippet, afterLine)
       handleCanvasMdChange(res.md, true)
+      setFormExternalRev(v => v + 1)
       toast(`已插入「${snippet.label}」`, 'success')
 
       if (editMode === 'source') {
@@ -593,7 +611,7 @@ export default function EditorPage({
 
   const jumpToLine = (lineNumber: number) => {
     if (isDesktop) {
-      if (editMode === 'canvas') setEditMode('source')
+      if (editMode === 'canvas' || editMode === 'form') setEditMode('source')
     } else if (mobilePane !== 'source') {
       setMobilePane('source')
     }
@@ -648,6 +666,7 @@ export default function EditorPage({
     ) {
       dirtyRef.current = true
       setMd(composeMd({ title: title || meta?.name || '我的简历', items: nextSels }))
+      setFormExternalRev(v => v + 1)
       setPendingRecompose(false)
     } else if (nextSels.length) {
       setPendingRecompose(true)
@@ -667,6 +686,7 @@ export default function EditorPage({
     manualEditRef.current = false
     setPendingRecompose(false)
     setMd(composeMd({ title: title || meta?.name || '我的简历', items: sels }))
+    setFormExternalRev(v => v + 1)
   }
 
   const hasDefaultAvatar = useMemo(
@@ -724,6 +744,7 @@ export default function EditorPage({
       dirtyRef.current = true
       manualEditRef.current = true
       setMd(nextMd)
+      setFormExternalRev(v => v + 1)
       if (editMode === 'source') {
         requestAnimationFrame(() => {
           const view = cmRef.current?.view
@@ -749,6 +770,7 @@ export default function EditorPage({
       dirtyRef.current = true
       manualEditRef.current = true
       setMd(nextMd)
+      setFormExternalRev(v => v + 1)
       toast('正文图片已替换', 'success')
     } catch (e: unknown) {
       toast(`替换图片失败：${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -761,6 +783,7 @@ export default function EditorPage({
     dirtyRef.current = true
     manualEditRef.current = true
     setMd(nextMd)
+    setFormExternalRev(v => v + 1)
     toast('已删除该正文图片', 'success')
   }
 
@@ -787,10 +810,10 @@ export default function EditorPage({
     if (!targetPages || fitting) return
     setFitting(true)
     setFitHint('')
-    if (!isDesktop && mobilePane !== 'canvas') {
-      setMobilePane('canvas')
+    if (!isDesktop && mobilePane !== 'preview' && mobilePane !== 'canvas-edit') {
+      setMobilePane('preview')
       await waitFrames()
-    } else if (isDesktop && editMode !== 'canvas' && !splitPreview) {
+    } else if (isDesktop && editMode !== 'canvas' && editMode !== 'form' && !splitPreview) {
       setSplitPreview(true)
       await waitFrames()
     }
@@ -858,6 +881,7 @@ export default function EditorPage({
       dirtyRef.current = true
       manualEditRef.current = true
       setMd(res.text)
+      setFormExternalRev(v => v + 1)
       setFitHint('')
       void refreshMe()
       toast('已完成 AI 语义精简，原文已存入版本历史', 'success')
@@ -954,7 +978,24 @@ export default function EditorPage({
     </Suspense>
   )
 
-  const editorNode = editMode === 'source' ? sourceEditorNode : mdEditorNode
+  const formEditorNode = (
+    <StructuredFormEditor
+      md={md}
+      externalRev={formExternalRev}
+      onMdChange={nextMd => handleCanvasMdChange(nextMd)}
+      photo={photo}
+      hasDefaultAvatar={hasDefaultAvatar}
+      onUploadPhoto={f => void uploadPhoto(f)}
+      onClearPhoto={() => void clearPhoto()}
+      onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+      onSwitchToCanvas={() => {
+        if (isDesktop) handleEditModeChange('canvas')
+        else setMobilePane('canvas-edit')
+      }}
+    />
+  )
+
+  const editorNode = editMode === 'form' ? formEditorNode : editMode === 'source' ? sourceEditorNode : mdEditorNode
 
   const masterNode = (
     <MasterLibrary
@@ -1057,7 +1098,15 @@ export default function EditorPage({
           onMetrics={setPageMetrics}
           onZoomChange={setLiveZoom}
           onUserZoomChange={handleUserZoomChange}
-          onCanvasMdChange={handleCanvasMdChange}
+          onCanvasMdChange={
+            isDesktop
+              ? editMode === 'form'
+                ? undefined
+                : handleCanvasMdChange
+              : mobilePane === 'canvas-edit'
+                ? handleCanvasMdChange
+                : undefined
+          }
           onAvatarChange={handleAvatarChange}
           onAvatarBoxChange={setAvatarBox}
           onRequestReplaceAvatar={() => avatarPickerRef.current?.click()}
@@ -1147,7 +1196,7 @@ export default function EditorPage({
         inspectorOpen={inspectorOpen}
         onToggleInspector={() => setInspectorOpen(v => !v)}
         editMode={editMode}
-        onEditModeChange={setEditMode}
+        onEditModeChange={handleEditModeChange}
         splitPreview={splitPreview}
         onToggleSplitPreview={() => setSplitPreview(v => !v)}
         onInsertSnippet={handleInsertSnippet}
@@ -1251,21 +1300,27 @@ export default function EditorPage({
 
             {editMode !== 'canvas' && (
               <>
-                <Panel id="studio-editor" minSize={240}>
+                <Panel id="studio-editor" minSize={editMode === 'form' ? 320 : 240}>
                   <section
-                    aria-label={editMode === 'source' ? '原始源码编辑区' : '标准 Markdown 编辑区'}
+                    aria-label={
+                      editMode === 'form'
+                        ? '填表编辑区'
+                        : editMode === 'source'
+                          ? '原始源码编辑区'
+                          : '标准 Markdown 编辑区'
+                    }
                     className="h-full bg-[var(--surface-card)] overflow-hidden"
                   >
                     {editorNode}
                   </section>
                 </Panel>
-                {splitPreview && <Separator className="studio-resize-handle" />}
+                {(editMode === 'form' || splitPreview) && <Separator className="studio-resize-handle" />}
               </>
             )}
 
-            {(editMode === 'canvas' || splitPreview) && (
+            {(editMode === 'canvas' || editMode === 'form' || splitPreview) && (
               <Panel id="studio-preview" minSize={280}>
-                <section aria-label="完整简历画布直改区" className="h-full overflow-hidden">
+                <section aria-label={editMode === 'form' ? '实时简历预览区' : '完整简历画布直改区'} className="h-full overflow-hidden">
                   {previewNode}
                 </section>
               </Panel>
@@ -1285,22 +1340,92 @@ export default function EditorPage({
         </div>
       ) : (
         <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-          <div className="h-10 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2 shrink-0">
-            <Tabs
-              size="sm"
-              fullWidth
-              ariaLabel="移动端编辑视图"
-              value={mobilePane}
-              onChange={setMobilePane}
-              options={[
-                { value: 'master', label: '母库', icon: 'layers' },
-                { value: 'source', label: '源码', icon: 'code' },
-                { value: 'md', label: 'MD', icon: 'edit' },
-                { value: 'canvas', label: '画布', icon: 'file-text' },
+          <div className="h-10 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5 shrink-0">
+            <div className="flex-1 grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-[var(--surface-subtle)]">
+              <button
+                type="button"
+                aria-pressed={mobilePane === 'form'}
+                onClick={() => {
+                  setMobilePane('form')
+                  setFormExternalRev(v => v + 1)
+                }}
+                className={`h-7 rounded-[5px] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  mobilePane === 'form'
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                    : 'text-[var(--ink-secondary)]'
+                }`}
+              >
+                <Icon name="list" size={13} />
+                <span>{t('editor.mode.formShort')}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={mobilePane === 'preview' || mobilePane === 'canvas-edit'}
+                onClick={() => setMobilePane('preview')}
+                className={`h-7 rounded-[5px] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  mobilePane === 'preview' || mobilePane === 'canvas-edit'
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                    : 'text-[var(--ink-secondary)]'
+                }`}
+              >
+                <Icon name="eye" size={13} />
+                <span>{t('editor.mode.previewShort')}</span>
+              </button>
+            </div>
+
+            <DropdownMenu
+              align="right"
+              widthClass="min-w-[184px]"
+              trigger={({ open, toggle }) => (
+                <Button
+                  variant={
+                    open ||
+                    mobilePane === 'canvas-edit' ||
+                    mobilePane === 'md' ||
+                    mobilePane === 'source' ||
+                    mobilePane === 'master'
+                      ? 'accent'
+                      : 'secondary'
+                  }
+                  size="sm"
+                  iconRight="chevron-down"
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
+                  {t('editor.mode.moreShort')}
+                </Button>
+              )}
+              items={[
+                {
+                  id: 'm-canvas-edit',
+                  label: t('editor.mode.canvas'),
+                  icon: 'edit',
+                  onSelect: () => setMobilePane('canvas-edit'),
+                },
+                {
+                  id: 'm-md',
+                  label: t('editor.mode.md'),
+                  icon: 'file-text',
+                  onSelect: () => setMobilePane('md'),
+                },
+                {
+                  id: 'm-source',
+                  label: t('editor.mode.source'),
+                  icon: 'code',
+                  onSelect: () => setMobilePane('source'),
+                },
+                {
+                  id: 'm-master',
+                  label: t('editor.mode.proMaster'),
+                  icon: 'layers',
+                  dividerBefore: true,
+                  onSelect: () => setMobilePane('master'),
+                },
               ]}
             />
           </div>
           <div className="flex-1 min-h-0 overflow-hidden relative">
+            <div className={mobilePane === 'form' ? 'h-full overflow-hidden' : 'hidden'}>{formEditorNode}</div>
             <div className={mobilePane === 'master' ? 'h-full overflow-y-auto bg-[var(--surface-card)]' : 'hidden'}>
               {masterNode}
             </div>
@@ -1310,7 +1435,7 @@ export default function EditorPage({
             <div className={mobilePane === 'md' ? 'h-full overflow-hidden bg-[var(--surface-card)]' : 'hidden'}>
               {mdEditorNode}
             </div>
-            <div className={mobilePane === 'canvas' ? 'h-full overflow-hidden' : 'hidden'}>
+            <div className={mobilePane === 'preview' || mobilePane === 'canvas-edit' ? 'h-full overflow-hidden' : 'hidden'}>
               {previewNode}
             </div>
           </div>
@@ -1384,6 +1509,7 @@ export default function EditorPage({
             const r = await repo.restoreVersion(rid, vid)
             manualEditRef.current = true
             setMd(r.contentMd)
+            setFormExternalRev(v => v + 1)
             setHistOpen(false)
             toast('已恢复历史版本', 'success')
           } catch (e: unknown) {
@@ -1409,6 +1535,7 @@ export default function EditorPage({
                 dirtyRef.current = true
                 manualEditRef.current = true
                 setMd(cur => (applyMode === 'append' ? `${cur}\n\n${next}` : next))
+                setFormExternalRev(v => v + 1)
                 toast('已应用 AI 改写，原文保存在版本历史', 'success')
               }}
               onClose={() => setAiOpen(false)}

@@ -1,14 +1,15 @@
-// 编辑器 44px Figma UI3 紧凑工作室顶栏：返回 + 行内标题 + 居中三态编辑切换（原始源码/标准 MD/完整画布）+ 可选分屏预览 + 撤销重做 + 唯一主导出菜单
+// 编辑器 44px Figma UI3 紧凑工作室顶栏：默认「填表编辑 / 画布直改」双主态 + 渐进式「专业模式 ▾」下拉 + 撤销重做 + 唯一主导出菜单
 import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { useTheme } from '../../core/theme'
-import { Button, DropdownMenu, Icon, IconButton, Popover, Tabs } from '../../design-system'
+import { Button, DropdownMenu, Icon, IconButton, Popover } from '../../design-system'
 import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
 import type { AvatarMeasuredBox, PageMetrics } from './PreviewPane'
 import type { PaperOptions, TemplateSeed } from './renderContract'
+import { isProMode, type StudioEditMode } from './studioMode'
 
-export type StudioEditMode = 'source' | 'md' | 'canvas'
+export type { StudioEditMode }
 
 export default function EditorToolbar({
   title,
@@ -122,9 +123,16 @@ export default function EditorToolbar({
   onBack: () => void
 }) {
   const { dark, toggleDark } = useTheme()
-  const { toggleLocale, t } = useI18n()
+  const { locale, toggleLocale, t } = useI18n()
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
   const paperLabel = (opts.paperSize ?? seed?.defaultPaper) === 'letter' ? 'US Letter' : 'A4'
+  const proActive = isProMode(editMode)
+  const proButtonLabel =
+    editMode === 'md'
+      ? `${t('editor.mode.proMenu')} · MD`
+      : editMode === 'source'
+        ? `${t('editor.mode.proMenu')} · ${locale === 'en' ? 'Src' : '源码'}`
+        : t('editor.mode.proMenu')
 
   return (
     <header className="h-11 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 sm:px-3.5 flex items-center gap-1.5 sm:gap-2">
@@ -159,72 +167,133 @@ export default function EditorToolbar({
         </span>
       )}
 
-      {/* 中区（桌面）：三态可编辑模式切换（原始源码 / 标准 MD / 完整画布）+ 可选分屏预览 + 画布撤销重做 */}
+      {/* 中区（桌面）：默认「填表编辑 | 画布直改」双主态 + 渐进式「专业模式 ▾」下拉 + 插入 + 撤销重做 */}
       <div className="hidden lg:flex flex-1 items-center justify-center gap-1.5">
-        <Tabs
-          size="sm"
-          ariaLabel="三态简历编辑模式"
-          value={editMode}
-          onChange={onEditModeChange}
-          options={[
-            { value: 'source', label: t('editor.mode.source') },
-            { value: 'md', label: t('editor.mode.md') },
-            { value: 'canvas', label: t('editor.mode.canvas') },
-          ]}
-        />
-
-        {editMode !== 'canvas' && (
-          <Button
-            variant={splitPreview ? 'accent' : 'ghost'}
-            size="sm"
-            icon="columns"
-            className="shrink-0 whitespace-nowrap"
-            aria-pressed={splitPreview}
-            title={splitPreview ? '关闭右侧实时画布分屏' : '开启右侧实时画布分屏'}
-            onClick={onToggleSplitPreview}
-          >
-            {t('editor.splitPreview')}
-          </Button>
-        )}
+        <fieldset
+          aria-label={locale === 'en' ? 'Primary resume editing mode' : '简历编辑模式'}
+          className="inline-flex items-center gap-0.5 rounded-[7px] bg-[var(--surface-subtle)] p-0.5 border-0 m-0"
+        >
+          {(
+            [
+              { value: 'form', label: t('editor.mode.form'), icon: 'list' },
+              { value: 'canvas', label: t('editor.mode.canvas'), icon: 'edit' },
+            ] as const
+          ).map(opt => {
+            const active = editMode === opt.value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onEditModeChange(opt.value)}
+                className={`inline-flex items-center justify-center gap-1.5 h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
+                  active
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-default)]'
+                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <Icon name={opt.icon} size={12.5} />
+                <span>{opt.label}</span>
+              </button>
+            )
+          })}
+        </fieldset>
 
         <DropdownMenu
           align="left"
-          widthClass="min-w-[236px]"
+          widthClass="min-w-[228px]"
           trigger={({ open, toggle }) => (
             <Button
-              variant={open ? 'accent' : 'secondary'}
+              variant={proActive || open ? 'accent' : 'ghost'}
               size="sm"
-              icon="plus"
+              icon="code"
               iconRight="chevron-down"
               className="shrink-0 whitespace-nowrap"
               aria-expanded={open}
-              title="一键在当前行下方插入实习/项目/教育/多栏对齐行/表格/分割线"
+              aria-haspopup="menu"
               onClick={toggle}
             >
-              {t('editor.insert')}
+              {proButtonLabel}
             </Button>
           )}
-          items={INSERT_SNIPPETS.map((s, idx) => ({
-            id: s.id,
-            label: s.label,
-            hint: s.category === 'section' ? '经历' : '排版',
-            dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
-            onSelect: () => onInsertSnippet(s),
-          }))}
+          items={[
+            {
+              id: 'mode-md',
+              label: t('editor.mode.md'),
+              hint: editMode === 'md' ? (locale === 'en' ? 'Active' : '当前') : 'Markdown',
+              icon: 'edit',
+              onSelect: () => onEditModeChange('md'),
+            },
+            {
+              id: 'mode-source',
+              label: t('editor.mode.source'),
+              hint: editMode === 'source' ? (locale === 'en' ? 'Active' : '当前') : 'Code',
+              icon: 'code',
+              onSelect: () => onEditModeChange('source'),
+            },
+            ...(proActive
+              ? [
+                  {
+                    id: 'toggle-split',
+                    label: t('editor.splitPreview'),
+                    hint: splitPreview ? (locale === 'en' ? 'On' : '已开') : locale === 'en' ? 'Off' : '已关',
+                    icon: 'columns' as const,
+                    dividerBefore: true,
+                    onSelect: onToggleSplitPreview,
+                  },
+                ]
+              : []),
+            {
+              id: 'toggle-master-lib',
+              label: t('editor.mode.proMaster'),
+              hint: libOpen ? (locale === 'en' ? 'Hide' : '收起') : t('editor.mode.proMasterHint'),
+              icon: 'layers',
+              dividerBefore: true,
+              onSelect: onToggleLib,
+            },
+          ]}
         />
 
-        {(editMode === 'canvas' || splitPreview) && (canUndo || canRedo) && (
+        {editMode !== 'form' && (
+          <DropdownMenu
+            align="left"
+            widthClass="min-w-[236px]"
+            trigger={({ open, toggle }) => (
+              <Button
+                variant={open ? 'accent' : 'secondary'}
+                size="sm"
+                icon="plus"
+                iconRight="chevron-down"
+                className="shrink-0 whitespace-nowrap"
+                aria-expanded={open}
+                title="一键在当前行下方插入实习/项目/教育/多栏对齐行/表格/分割线"
+                onClick={toggle}
+              >
+                {t('editor.insert')}
+              </Button>
+            )}
+            items={INSERT_SNIPPETS.map((s, idx) => ({
+              id: s.id,
+              label: s.label,
+              hint: s.category === 'section' ? '经历' : '排版',
+              dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
+              onSelect: () => onInsertSnippet(s),
+            }))}
+          />
+        )}
+
+        {(canUndo || canRedo) && (
           <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--border-default)]">
             <IconButton
               icon="undo"
-              label="撤销画布编辑（Ctrl+Z）"
+              label={locale === 'en' ? 'Undo (Ctrl+Z)' : '撤销（Ctrl+Z）'}
               size="sm"
               disabled={!canUndo}
               onClick={onUndo}
             />
             <IconButton
               icon="redo"
-              label="重做画布编辑（Ctrl+Shift+Z）"
+              label={locale === 'en' ? 'Redo (Ctrl+Shift+Z)' : '重做（Ctrl+Shift+Z）'}
               size="sm"
               disabled={!canRedo}
               onClick={onRedo}

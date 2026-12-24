@@ -1,5 +1,5 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../core/i18n'
 import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
 import AtsCheckPanel from './AtsCheckPanel'
@@ -115,6 +115,11 @@ export default function InspectorPanel({
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
 
   const curPaperSize = resolvePaperSize(opts, seed)
+  const [intlOpen, setIntlOpen] = useState(() => curPaperSize === 'letter' || Boolean(opts.atsBlind))
+
+  useEffect(() => {
+    if (curPaperSize === 'letter' || opts.atsBlind) setIntlOpen(true)
+  }, [curPaperSize, opts.atsBlind])
   const targetH = (targetPages ?? Math.max(1, pageMetrics?.pageCount ?? 1)) * PAPER_DIMENSIONS[curPaperSize].heightPx
   const fillPct = pageMetrics
     ? Math.min(130, Math.round((pageMetrics.contentHeightPx / targetH) * 100))
@@ -264,8 +269,8 @@ export default function InspectorPanel({
       ) : (
         <>
 
-      {/* 1. 版式模板快切 + 国际纸张规格 (A4 / US Letter) & ATS 合规开关 */}
-      <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
+      {/* 1. 版式模板快切（高频 1 键更换皮肤；纸张规格与欧美 ATS 无照片收进底部「海外与高级设置」） */}
+      <div className="p-3 border-b border-[var(--border-default)] space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold">{t('inspector.templateAndPaper')}</span>
           <button
@@ -287,39 +292,6 @@ export default function InspectorPanel({
           </span>
           <Icon name="chevron-right" size={13} className="text-[var(--ink-muted)]" />
         </button>
-
-        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-          {(['a4', 'letter'] as const).map((sz: PaperSize) => {
-            const active = curPaperSize === sz
-            return (
-              <button
-                key={sz}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onOptsChange({ ...opts, paperSize: sz })}
-                className={`h-6 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {sz === 'a4' ? t('inspector.paperA4') : t('inspector.paperLetter')}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[var(--ink-primary)]">{t('inspector.atsBlindTitle')}</div>
-            <div className="text-[10px] text-[var(--ink-muted)]">{t('inspector.atsBlindDesc')}</div>
-          </div>
-          <Switch
-            checked={Boolean(opts.atsBlind)}
-            onCheckedChange={checked => onOptsChange({ ...opts, atsBlind: checked || undefined })}
-            label={t('inspector.atsBlindTitle')}
-          />
-        </div>
       </div>
 
       {/* 2. 字号步进 + 行距 + 字体 */}
@@ -633,7 +605,63 @@ export default function InspectorPanel({
         )}
       </div>
 
-      {/* 6. 画布缩放 + 快捷交付 */}
+      {/* 6. 海外与高级设置（默认折叠，选 Letter 或开启无照片 ATS 时自动展开） */}
+      <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
+        <button
+          type="button"
+          aria-expanded={intlOpen}
+          onClick={() => setIntlOpen(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <span className="text-[11px] font-semibold text-[var(--ink-primary)]">{t('inspector.advancedIntl')}</span>
+          <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--ink-muted)]">
+            <span className="font-studio-mono">{curPaperSize === 'letter' ? 'Letter' : 'A4'}</span>
+            <Icon name={intlOpen ? 'chevron-down' : 'chevron-right'} size={13} />
+          </span>
+        </button>
+
+        {intlOpen && (
+          <div className="space-y-2.5 pt-0.5">
+            <div className="space-y-1">
+              <span className="text-[10.5px] text-[var(--ink-muted)]">{t('inspector.paperLabel')}</span>
+              <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+                {(['a4', 'letter'] as const).map((sz: PaperSize) => {
+                  const active = curPaperSize === sz
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onOptsChange({ ...opts, paperSize: sz })}
+                      className={`h-6 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {sz === 'a4' ? t('inspector.paperA4') : t('inspector.paperLetter')}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-[var(--ink-primary)]">{t('inspector.atsBlindTitle')}</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">{t('inspector.atsBlindDesc')}</div>
+              </div>
+              <Switch
+                checked={Boolean(opts.atsBlind)}
+                onCheckedChange={checked => onOptsChange({ ...opts, atsBlind: checked || undefined })}
+                label={t('inspector.atsBlindTitle')}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 7. 画布缩放 + 快捷交付 */}
       <div className="p-3 space-y-2.5">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
