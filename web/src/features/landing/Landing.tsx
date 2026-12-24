@@ -1,14 +1,24 @@
-// 产品官网落地页（/）：Figma Creative Studio UI3 扁平零阴影设计 · 三态交互式点阵画布展示窗 · AI Agent MCP v3 & /live 实时观摩交互演练 · 8 套色块舞台精选皮肤
+// 产品官网落地页（/）：大众化全行业定位 · 扁平零阴影 Figma Studio UI3 视觉 · 互动「左填表→右成稿」演示 · 3 类人群价值卡片 · 8 套跨行业精选模板 · 底部极简开发者入口
 import { useState } from 'react'
-import { BRAND, brandHostOf, resolveBrandOrigin } from '../../../../shared/brand'
+import { BRAND, brandHostOf } from '../../../../shared/brand'
 import QuickImportButton from '../../components/QuickImportButton'
 import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
-import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, Tabs } from '../../design-system'
+import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
 import { CATALOG_MAP, coverHref, SORTED_CATALOG_ENTRIES } from '../resume/composer'
 import { cleanCardTags } from '../templates/taxonomy'
 
-const FEATURED_IDS = SORTED_CATALOG_ENTRIES.slice(0, 8).map(([id]) => id)
+const CROSS_INDUSTRY_FEATURED = [
+  'fg_25_cn_campus_pro',
+  'fg_26_cn_tech_senior',
+  'fg_37_cn_mechanical_eng',
+  'fg_40_cn_grad_reexam',
+  'fg_42_cn_accounting_cpa',
+  'fg_44_cn_media_pr',
+  'fg_45_cn_medical_nurse',
+  'fg_01_ivy_classic',
+].filter(id => Boolean(CATALOG_MAP[id]))
+
 const TOTAL_TEMPLATES = SORTED_CATALOG_ENTRIES.length
 
 const STAGE_VARS = [
@@ -23,76 +33,32 @@ const STAGE_VARS = [
 const HERO_SWATCHES = [
   { hex: '#0072E5', label: '电光蓝' },
   { hex: '#0F4C81', label: '深海蓝' },
-  { hex: '#7B2CBF', label: '组件紫' },
   { hex: '#0D7A40', label: '祖母绿' },
+  { hex: '#7B2CBF', label: '沉稳紫' },
   { hex: '#18181B', label: '纯墨黑' },
 ] as const
 
-const CAPABILITIES = [
+const PERSONAS = [
   {
-    icon: 'columns' as const,
+    icon: 'list' as const,
     tone: 'bg-[var(--accent-soft)] text-[var(--accent-fg)]',
-    titleKey: 'landing.cap1.title' as const,
-    descKey: 'landing.cap1.desc' as const,
+    tagKey: 'landing.persona1.tag' as const,
+    titleKey: 'landing.persona1.title' as const,
+    descKey: 'landing.persona1.desc' as const,
+  },
+  {
+    icon: 'layout-grid' as const,
+    tone: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+    tagKey: 'landing.persona2.tag' as const,
+    titleKey: 'landing.persona2.title' as const,
+    descKey: 'landing.persona2.desc' as const,
   },
   {
     icon: 'wand' as const,
     tone: 'bg-[var(--comp-soft)] text-[var(--comp-fg)]',
-    titleKey: 'landing.cap2.title' as const,
-    descKey: 'landing.cap2.desc' as const,
-  },
-  {
-    icon: 'eye' as const,
-    tone: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-    titleKey: 'landing.cap3.title' as const,
-    descKey: 'landing.cap3.desc' as const,
-  },
-  {
-    icon: 'file-text' as const,
-    tone: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-    titleKey: 'landing.cap4.title' as const,
-    descKey: 'landing.cap4.desc' as const,
-  },
-] as const
-
-const AGENT_CLIENTS = ['Antigravity', 'Codex CLI', 'Claude Code', 'Cursor', 'Open REST API'] as const
-
-const AGENT_STEPS = [
-  {
-    id: 'create',
-    tag: '创建简历',
-    tone: 'accent' as const,
-    lineLabel: 'L1',
-    time: '00:01',
-    summary: '选定皮肤 22 创建「字节跳动 · 飞书资深前端」一页简历',
-    targetBlock: 'header',
-  },
-  {
-    id: 'patch',
-    tag: '精准修改',
-    tone: 'accent' as const,
-    lineLabel: 'L14',
-    time: '00:04',
-    summary: '量化核心业绩：CRDT 延迟 320ms → 68ms，LCP 压缩 62%',
-    targetBlock: 'exp1',
-  },
-  {
-    id: 'insert',
-    tag: '插入模块',
-    tone: 'success' as const,
-    lineLabel: 'L28',
-    time: '00:07',
-    summary: '安全插入三栏对齐项目块（左公司 · 中角色 · 右时间）',
-    targetBlock: 'proj',
-  },
-  {
-    id: 'inspect',
-    tag: '视觉自查',
-    tone: 'success' as const,
-    lineLabel: '1/1 页',
-    time: '00:11',
-    summary: '云端 PNG 测高：1 页 / 目标 1 页（溢出 0px · 版面达标）',
-    targetBlock: 'skills',
+    tagKey: 'landing.persona3.tag' as const,
+    titleKey: 'landing.persona3.title' as const,
+    descKey: 'landing.persona3.desc' as const,
   },
 ] as const
 
@@ -104,38 +70,6 @@ const SEO_LINKS = [
   ['hushi', '护士简历模板'],
 ] as const
 
-type DemoMode = 'source' | 'md' | 'canvas'
-type ClientSnippetTab = 'antigravity' | 'codex' | 'claude'
-
-function buildClientSnippets(origin: string): Record<ClientSnippetTab, { hint: string; code: string }> {
-  const mcpUrl = `${origin}/api/mcp`
-  return {
-    antigravity: {
-      hint: 'mcp_config.json · 同时内置 .agents/skills/cvkit/SKILL.md 编排规范',
-      code: `{
-  "mcpServers": {
-    "${BRAND.name}": {
-      "serverUrl": "${mcpUrl}",
-      "headers": { "Authorization": "Bearer cvk_YOUR_TOKEN" }
-    }
-  }
-}`,
-    },
-    codex: {
-      hint: '~/.codex/config.toml · 重启 Codex 即自动发现全部 27 个简历工具',
-      code: `[mcp_servers.${BRAND.name}]
-url = "${mcpUrl}"
-http_headers = { Authorization = "Bearer cvk_YOUR_TOKEN" }`,
-    },
-    claude: {
-      hint: '终端一行命令接入，支持视觉 PNG 控页与 PDF/PNG/MD 导出',
-      code: `claude mcp add --transport http ${BRAND.name} \\
-  "${mcpUrl}" \\
-  --header "Authorization: Bearer cvk_YOUR_TOKEN"`,
-    },
-  }
-}
-
 export default function Landing({
   isAuthed = false,
   userName = '',
@@ -143,6 +77,7 @@ export default function Landing({
   onEnter,
   onGoResumes,
   onGoAccount,
+  onGoAccountAgent,
   onPickTemplate,
   onOpenResume,
   onLogin,
@@ -153,27 +88,22 @@ export default function Landing({
   onEnter: () => void
   onGoResumes: () => void
   onGoAccount: () => void
+  onGoAccountAgent?: () => void
   onPickTemplate: (templateId: string) => void
   onOpenResume?: (resumeId: string) => void
   onLogin: () => void
 }) {
   const { dark, toggleDark } = useTheme()
-  const { toggleLocale, t } = useI18n()
+  const { locale, toggleLocale, t } = useI18n()
   const [heroAccent, setHeroAccent] = useState('#0072E5')
-  const [demoMode, setDemoMode] = useState<DemoMode>('canvas')
-  const [mods, setMods] = useState({ exp1: true, exp2: true, proj: true })
-  const [clientTab, setClientTab] = useState<ClientSnippetTab>('antigravity')
-  const [activeAgentStep, setActiveAgentStep] = useState<string>('patch')
-
-  const matchScore = 74 + (mods.exp1 ? 8 : 0) + (mods.exp2 ? 6 : 0) + (mods.proj ? 6 : 0)
-  const fillPct = 52 + (mods.exp1 ? 16 : 0) + (mods.exp2 ? 12 : 0) + (mods.proj ? 11 : 0)
-  const activeStepObj = AGENT_STEPS.find(s => s.id === activeAgentStep) ?? AGENT_STEPS[1]
+  const [demoCols, setDemoCols] = useState<'2col' | '3col'>('3col')
+  const [entries, setEntries] = useState({ intern1: true, intern2: true, research: true })
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 48px 独立官网顶栏（扁平零阴影） */}
+      {/* 48px 极简官网顶栏 */}
       <header className="sticky top-0 z-[var(--z-header)] h-12 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1180px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="max-w-[1160px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <a
               href="/"
@@ -190,21 +120,13 @@ export default function Landing({
               >
                 {t('nav.templates')}
               </button>
-              <a
-                href="#studio"
-                className="inline-flex items-center h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+              <button
+                type="button"
+                onClick={onGoResumes}
+                className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
               >
-                {t('landing.nav.studio')}
-              </a>
-              <a
-                href="#agent"
-                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-              >
-                <span>{t('landing.nav.agent')}</span>
-                <span className="font-studio-mono text-[10px] px-1 rounded bg-[var(--accent-soft)] text-[var(--accent-fg)]">
-                  v3
-                </span>
-              </a>
+                {t('nav.resumes')}
+              </button>
               <a
                 href="/gallery"
                 className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
@@ -254,494 +176,355 @@ export default function Landing({
       </header>
 
       <main className="flex-1">
-        {/* Hero — Figma 蓝框选中态 + 人类与 AI Agent 双核定位 */}
-        <section className="max-w-[860px] mx-auto text-center pt-12 sm:pt-16 pb-10 px-5">
-          <div className="mb-6 flex justify-center">
+        {/* 1. 清晰直白的主视觉 Hero */}
+        <section className="max-w-[820px] mx-auto text-center pt-12 sm:pt-16 pb-10 px-5">
+          <div className="mb-5 flex justify-center">
             <Badge
-              tone="component"
+              tone="accent"
               size="md"
               className="max-w-full flex-wrap justify-center whitespace-normal text-center leading-snug py-1"
             >
-              <Icon name="diamond" size={11.5} />
+              <Icon name="sparkles" size={12} />
               <span>{t('landing.hero.badge', { total: TOTAL_TEMPLATES })}</span>
             </Badge>
           </div>
 
-          <h1 className="text-[28px] sm:text-[48px] font-bold tracking-[-0.035em] leading-[1.2] text-[var(--ink-primary)]">
-            <span className="block">{t('landing.hero.h1Line1')}</span>
-            <span className="block mt-5">
-              <span className="relative inline-flex items-center border-[1.5px] border-[var(--brand-ring)] px-3.5 pt-1 pb-1.5 leading-[1.1] text-[var(--accent-fg)]">
-                <span aria-hidden="true" className="absolute -top-[3.5px] -left-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
-                <span aria-hidden="true" className="absolute -top-[3.5px] -right-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
-                <span aria-hidden="true" className="absolute -bottom-[3.5px] -left-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
-                <span aria-hidden="true" className="absolute -bottom-[3.5px] -right-[3.5px] w-1.5 h-1.5 bg-white border-[1.5px] border-[var(--brand-ring)]" />
-                <span className="absolute -top-[21px] -left-[1.5px] font-studio-mono text-[10.5px] font-medium px-2 py-[2px] rounded-t-[4px] bg-[var(--action-primary-bg)] text-white leading-tight whitespace-nowrap">
-                  {t('landing.hero.frameTag')}
-                </span>
-                {t('landing.hero.h1Line2')}
-              </span>
-            </span>
+          <h1 className="text-[28px] sm:text-[46px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink-primary)]">
+            {t('landing.hero.h1')}
           </h1>
 
-          <p className="mt-6 text-[14.5px] sm:text-[15.5px] text-[var(--ink-secondary)] max-w-[650px] mx-auto leading-[1.7]">
+          <p className="mt-5 text-[14.5px] sm:text-[15.5px] text-[var(--ink-secondary)] max-w-[640px] mx-auto leading-[1.75]">
             {t('landing.hero.subtitle')}
           </p>
 
           <div className="mt-7 flex items-center justify-center gap-2.5 flex-wrap">
             <Button variant="primary" size="lg" iconRight="arrow-right" onClick={onEnter}>
-              {isAuthed || hasDrafts ? t('landing.hero.ctaNew') : t('landing.hero.ctaStart')}
+              {t('landing.hero.ctaStart')}
             </Button>
-            {onOpenResume && (
-              <QuickImportButton variant="secondary" size="lg" onImported={onOpenResume} />
-            )}
-            {isAuthed || hasDrafts ? (
-              <Button variant="secondary" size="lg" icon="file-text" onClick={onGoResumes}>
+            {onOpenResume && <QuickImportButton variant="secondary" size="lg" onImported={onOpenResume} />}
+            {(isAuthed || hasDrafts) && (
+              <Button variant="ghost" size="lg" icon="file-text" onClick={onGoResumes}>
                 {t('landing.hero.ctaResumes')}
               </Button>
-            ) : (
-              <Button variant="ghost" size="lg" icon="wand" onClick={onGoAccount}>
-                {t('landing.hero.ctaAgent')}
-              </Button>
             )}
           </div>
         </section>
 
-        {/* 交互式三态点阵画布展示窗（真交互：顶部切三态模式、左侧母库裁剪、右侧实时改色、中间 210:297 A4 预演） */}
-        <section id="studio" className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-14 scroll-mt-16">
+        {/* 2. 核心互动展示：左边填表加减段/切列数/换色 → 右边实时成稿 A4 */}
+        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-14">
           <div className="rounded-[12px] border border-[var(--border-default)] canvas-stage p-4 sm:p-6 space-y-4">
-            {/* 展示窗内三态切换演示条 */}
             <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border-default)]/70">
               <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
-                <span className="font-semibold text-[var(--ink-primary)]">{t('landing.studio.title')}</span>
-                <span className="hidden sm:inline text-[var(--ink-muted)]">{t('landing.studio.hint')}</span>
+                <span className="font-semibold text-[var(--ink-primary)]">{t('landing.demo.title')}</span>
+                <span className="hidden sm:inline text-[var(--ink-muted)]">· {t('landing.demo.hint')}</span>
               </div>
-              <Tabs
-                size="sm"
-                ariaLabel="切换三态编辑演练视图"
-                value={demoMode}
-                onChange={setDemoMode}
-                options={[
-                  { value: 'source', label: t('editor.mode.source') },
-                  { value: 'md', label: t('editor.mode.md') },
-                  { value: 'canvas', label: t('editor.mode.canvas') },
-                ]}
-              />
+              <Badge tone="success">{t('landing.demo.fitBadge')}</Badge>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* 左：紧凑母库组件开关 / 源码或标准 MD 面板 */}
-              <div className="lg:col-span-3 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-3.5 space-y-2.5">
-                {demoMode === 'source' ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold">原始源码（语法高亮）</span>
-                      <Badge tone="neutral">CodeMirror</Badge>
-                    </div>
-                    <pre className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] border border-[var(--border-default)] p-2.5 font-studio-mono text-[10px] leading-[1.6] text-[var(--ink-secondary)] overflow-x-auto">
-{`## 工作经历
-::: start 34 left
-**星辰数据科技**
-::: 33 center
-资深前端架构师
-::: 33 right
-2022 - 至今
-::: end
-- 首屏 LCP 缩短 62%
----`}
-                    </pre>
-                    <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-                      规范三栏指令、分割线与 GFM 表格全语法统一，与画布和 PDF 像素级一致。
-                    </p>
-                  </>
-                ) : demoMode === 'md' ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold">标准 Markdown 视图</span>
-                      <Badge tone="component">语义胶囊</Badge>
-                    </div>
-                    <div className="space-y-1.5 text-[11px]">
-                      <div className="px-2 py-1 rounded bg-[var(--comp-soft)] text-[var(--comp-fg)] font-medium text-right text-[10px]">
-                        多栏排版 · 开始（34% 左）
-                      </div>
-                      <div className="px-2 py-1.5 rounded bg-[var(--surface-subtle)] font-semibold text-[var(--ink-primary)]">
-                        星辰数据科技
-                      </div>
-                      <div className="px-2 py-1 rounded bg-[var(--comp-soft)] text-[var(--comp-fg)] font-medium text-right text-[10px]">
-                        分栏列分隔（33% 中）
-                      </div>
-                      <div className="px-2 py-1.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                        资深前端架构师
-                      </div>
-                      <div className="px-2 py-1 rounded bg-[var(--comp-soft)] text-[var(--comp-fg)] font-medium text-right text-[10px]">
-                        多栏排版 · 结束
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-[var(--ink-muted)]">所见即所得书写结构，紫色语义胶囊保护多栏边界。</p>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold">母库组件勾选</span>
-                      <Badge tone="component">
-                        <Icon name="diamond" size={10} />
-                        实时裁剪
-                      </Badge>
-                    </div>
-                    <div className="space-y-1.5 text-xs">
-                      <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
-                        <span className="font-medium truncate">星辰数据 · 架构经历</span>
-                        <Switch
-                          checked={mods.exp1}
-                          onCheckedChange={v => setMods(m => ({ ...m, exp1: v }))}
-                          label="切换星辰数据经历"
-                        />
-                      </div>
-                      <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
-                        <span className="font-medium truncate">云帆互动 · 协作画布</span>
-                        <Switch
-                          checked={mods.exp2}
-                          onCheckedChange={v => setMods(m => ({ ...m, exp2: v }))}
-                          label="切换云帆互动经历"
-                        />
-                      </div>
-                      <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
-                        <span className="font-medium truncate">代表开源项目块</span>
-                        <Switch
-                          checked={mods.proj}
-                          onCheckedChange={v => setMods(m => ({ ...m, proj: v }))}
-                          label="切换代表项目"
-                        />
-                      </div>
-                    </div>
-                    <div className="pt-2 border-t border-[var(--border-default)] flex items-center justify-between text-[11.5px]">
-                      <span className="text-[var(--ink-muted)]">目标 JD 匹配度</span>
-                      <span className="font-studio-mono font-semibold text-[var(--status-success-fg)]">
-                        {matchScore}%
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* 中：真实 210:297 A4 零阴影画板（三栏严格左/中/右对齐 + 主题分割线） */}
-              <div className="lg:col-span-6 flex flex-col items-center">
-                <div className="w-full max-w-[366px]">
-                  <div className="flex items-center justify-between mb-1.5 text-[11px]">
-                    <span className="font-medium text-[var(--accent-fg)]">
-                      Frame 1 · 资深架构师（三栏对齐 · 一页版）
-                    </span>
-                    <span className="font-studio-mono text-[var(--ink-muted)]">210 × 297 mm</span>
-                  </div>
-                  <div className="aspect-[210/297] w-full bg-white text-[#18181B] border-[1.5px] border-[var(--brand-ring)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.55]">
-                    <div className="pb-2.5 mb-2.5 border-b" style={{ borderColor: `${heroAccent}44` }}>
-                      <div className="text-[17px] font-bold tracking-tight text-[#111114]">林知远</div>
-                      <div className="text-[9.5px] text-[#52525B] mt-0.5">
-                        高级前端架构师 · 上海 · zhiyuan.lin@example.com · github.com/linzy
-                      </div>
-                    </div>
-
-                    {(mods.exp1 || mods.exp2) && (
-                      <div className="mb-3">
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">工作经历</span>
-                        </div>
-                        {mods.exp1 && (
-                          <div className="mb-2">
-                            <div className="grid grid-cols-3 items-baseline font-semibold text-[#18181B]">
-                              <span className="text-left truncate">星辰数据科技</span>
-                              <span className="text-center font-normal text-[#3F3F46] truncate">资深前端架构师</span>
-                              <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
-                                2022–至今
-                              </span>
-                            </div>
-                            <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
-                              <li>基于 Base UI + Tailwind v4 构建高密度设计系统，画布稳定 60fps。</li>
-                              <li>优化构建拆包与边缘缓存，首屏 LCP 缩短 62%，主包压降至 78 kB。</li>
-                              <li>设计矢量 PDF 导出管线与 150 套皮肤像素回归门禁，缺陷率降 74%。</li>
-                            </ul>
-                          </div>
-                        )}
-                        {mods.exp2 && (
-                          <div>
-                            <div className="grid grid-cols-3 items-baseline font-semibold text-[#18181B]">
-                              <span className="text-left truncate">云帆互动</span>
-                              <span className="text-center font-normal text-[#3F3F46] truncate">高级前端工程师</span>
-                              <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
-                                2019–2022
-                              </span>
-                            </div>
-                            <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
-                              <li>负责实时协作画布与编辑器内核开发，支持千级节点平滑缩放。</li>
-                              <li>落地 TypeScript 严格模式与 OpenAPI 契约，联调返工成本降 55%。</li>
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {mods.proj && (
-                      <div className="mb-3">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">代表项目</span>
-                        </div>
-                        <div className="grid grid-cols-3 items-baseline font-semibold text-[#18181B]">
-                          <span className="text-left truncate">cvkit 简历引擎</span>
-                          <span className="text-center font-normal text-[#3F3F46] truncate">架构负责人</span>
-                          <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
-                            2.1k Stars
-                          </span>
-                        </div>
-                        <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
-                          <li>自研三态编辑器与 27 工具 MCP v3 服务，支持免登录 /live 实时观摩。</li>
-                        </ul>
-                      </div>
-                    )}
-
-                    <div>
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                        <span className="font-bold text-[10.5px] text-[#111114]">技术栈与教育</span>
-                      </div>
-                      <div className="text-[#3F3F46]">
-                        TypeScript · React 19 · Base UI · Tailwind v4 · Cloudflare Workers · MCP
-                      </div>
-                      <div className="grid grid-cols-3 items-baseline mt-1 text-[#18181B]">
-                        <span className="font-semibold text-left truncate">华东理工大学</span>
-                        <span className="text-center text-[#3F3F46] truncate">计算机 · 本科</span>
-                        <span className="text-right font-studio-mono text-[#71717A] text-[9px]">2015–2019</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 右：紧凑实时主题色与进入工作台 */}
-              <div className="lg:col-span-3 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-3.5 space-y-3">
-                <div className="text-xs font-semibold">{t('landing.studio.props')}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-                    <div className="text-[10px] text-[var(--ink-muted)]">{t('landing.studio.fontSize')}</div>
-                    <div className="font-studio-mono text-xs font-semibold mt-0.5">14 px</div>
-                  </div>
-                  <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-                    <div className="text-[10px] text-[var(--ink-muted)]">{t('landing.studio.lineHeight')}</div>
-                    <div className="font-studio-mono text-xs font-semibold mt-0.5">1.55 ×</div>
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-[var(--ink-muted)] mb-1.5">{t('landing.studio.accentHint')}</div>
-                  <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
-                </div>
-                <div className="px-2.5 py-2 rounded-[var(--radius-md)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11.5px] font-medium">
-                  {t('landing.studio.fitBadge', { fillPct })}
-                </div>
-                <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={onEnter}>
-                  {t('landing.studio.enter')}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* AI Agent 原生接入（MCP v3 + Skill + 免登录 /live 实时观摩） */}
-        <section id="agent" className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-16 scroll-mt-16">
-          <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--surface-subtle)]/55 p-5 sm:p-7 space-y-6">
-            <div className="flex items-end justify-between gap-4 flex-wrap">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Badge tone="accent">MCP v3 · 27 Tools</Badge>
-                  <Badge tone="success">{t('landing.agent.badgeLive')}</Badge>
-                </div>
-                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-                  {t('landing.agent.title')}
-                </h2>
-                <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-                  {t('landing.agent.desc')}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Button variant="primary" size="sm" icon="key" onClick={onGoAccount}>
-                  {t('landing.agent.ctaKey')}
-                </Button>
-                <a
-                  href="/skills/cvkit/SKILL.md"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-                >
-                  <Icon name="book-open" size={13} />
-                  <span>{t('landing.agent.ctaSkill')}</span>
-                </a>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-              {/* 左：支持客户端与极简配置切换 */}
-              <div className="lg:col-span-6 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 flex flex-col justify-between gap-4">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('landing.agent.clientsTitle')}</span>
-                    <Tabs
-                      size="sm"
-                      ariaLabel="查看客户端配置示例"
-                      value={clientTab}
-                      onChange={setClientTab}
-                      options={[
-                        { value: 'antigravity', label: 'Antigravity' },
-                        { value: 'codex', label: 'Codex CLI' },
-                        { value: 'claude', label: 'Claude Code' },
-                      ]}
-                    />
-                  </div>
-                  {(() => {
-                    const snippet = buildClientSnippets(
-                      resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : ''),
-                    )[clientTab]
-                    return (
-                      <>
-                        <p className="text-[11px] text-[var(--ink-muted)]">{snippet.hint}</p>
-                        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
-                          {snippet.code}
-                        </pre>
-                      </>
-                    )
-                  })()}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* 左：交互式迷你填表卡片 */}
+              <div className="lg:col-span-5 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('landing.demo.cardLabel')}</span>
+                  <span className="text-[11px] text-[var(--ink-muted)]">
+                    {locale === 'en' ? 'Zero syntax' : '所填即所得'}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[var(--border-default)]">
-                  {AGENT_CLIENTS.map(name => (
-                    <span
-                      key={name}
-                      className="text-[11px] font-medium px-2 py-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]"
-                    >
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* 右：可点击演练的 /live 实时观摩体验窗 */}
-              <div className="lg:col-span-6 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden flex flex-col">
-                <div className="h-9 px-3 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2 text-[11px]">
-                  <div className="flex items-center gap-1.5">
-                    <Badge tone="accent">LIVE</Badge>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-success-fg)] animate-pulse" />
-                    <span className="font-medium text-[var(--ink-primary)]">{t('landing.agent.liveStatus')}</span>
-                  </div>
-                  <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">A4 · 1/1 页</span>
-                </div>
-
-                <div className="p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1">
-                  {/* 迷你 A4 蓝光脉冲联动区 */}
-                  <div className="sm:col-span-6 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-white text-[#18181B] p-3 text-[9.5px] leading-[1.5] space-y-2">
-                    <div
-                      className={`p-1.5 rounded transition-colors ${
-                        activeStepObj.targetBlock === 'header'
-                          ? 'bg-[#0072E5]/12 ring-1 ring-[#0072E5]'
-                          : 'bg-[#0F4C81]/8'
-                      }`}
-                    >
-                      <div className="font-bold text-[11px] text-[#0F4C81]">陈墨白 · 资深前端工程师</div>
-                      <div className="text-[8.5px] text-[#52525B]">字节跳动 · 飞书协同办公架构</div>
-                    </div>
-
-                    <div
-                      className={`p-1.5 rounded transition-colors ${
-                        activeStepObj.targetBlock === 'exp1' ? 'bg-[#0072E5]/12 ring-1 ring-[#0072E5]' : ''
-                      }`}
-                    >
-                      <div className="flex justify-between font-semibold">
-                        <span>腾讯 · WXG</span>
-                        <span className="font-studio-mono text-[8.5px] text-[#71717A]">2022–至今</span>
-                      </div>
-                      <div className="text-[#3F3F46]">CRDT 协同延迟 320ms → 68ms，LCP 缩短 62%。</div>
-                    </div>
-
-                    <div
-                      className={`p-1.5 rounded transition-colors ${
-                        activeStepObj.targetBlock === 'proj' ? 'bg-[#0072E5]/12 ring-1 ring-[#0072E5]' : ''
-                      }`}
-                    >
-                      <div className="grid grid-cols-3 font-semibold">
-                        <span>DocGrid</span>
-                        <span className="text-center font-normal text-[#52525B]">架构负责人</span>
-                        <span className="text-right font-studio-mono text-[8.5px] text-[#71717A]">2023–至今</span>
-                      </div>
-                      <div className="text-[#3F3F46]">10 万行多维表格公式重算 1.9s → 140ms。</div>
-                    </div>
-
-                    <div
-                      className={`p-1.5 rounded transition-colors ${
-                        activeStepObj.targetBlock === 'skills' ? 'bg-[#0072E5]/12 ring-1 ring-[#0072E5]' : ''
-                      }`}
-                    >
-                      <div className="font-semibold text-[#0F4C81]">专业技能 · 1/1 页达标 ✓</div>
-                      <div className="text-[#3F3F46]">React 18 · TypeScript · Rust/WASM · Rspack</div>
-                    </div>
-                  </div>
-
-                  {/* 可点击的 Agent 操作轨迹列表 */}
-                  <div className="sm:col-span-6 space-y-1.5">
-                    <div className="text-[10.5px] font-semibold text-[var(--ink-muted)]">
-                      {t('landing.agent.stepsHint')}
-                    </div>
-                    {AGENT_STEPS.map(step => {
-                      const active = step.id === activeAgentStep
+                {/* 列数切换：2列 vs 3列 */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-[var(--ink-muted)]">{t('landing.demo.layoutLabel')}</div>
+                  <div className="grid grid-cols-2 gap-1.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+                    {(
+                      [
+                        { v: '2col', label: t('landing.demo.col2') },
+                        { v: '3col', label: t('landing.demo.col3') },
+                      ] as const
+                    ).map(opt => {
+                      const active = demoCols === opt.v
                       return (
                         <button
-                          key={step.id}
+                          key={opt.v}
                           type="button"
-                          onClick={() => setActiveAgentStep(step.id)}
-                          className={`w-full text-left p-2 rounded-[var(--radius-md)] border cursor-pointer transition-colors space-y-1 ${
+                          aria-pressed={active}
+                          onClick={() => setDemoCols(opt.v)}
+                          className={`h-7 rounded-[5px] text-xs font-medium cursor-pointer transition-colors ${
                             active
-                              ? 'border-[var(--accent-fg)] bg-[var(--accent-soft)]/50'
-                              : 'border-[var(--border-default)] bg-[var(--surface-subtle)]/60 hover:border-[var(--border-strong)]'
+                              ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                              : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <Badge tone={step.tone}>{step.tag}</Badge>
-                            <span className="font-studio-mono text-[10px] text-[var(--accent-fg)]">
-                              {step.lineLabel}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[var(--ink-primary)] leading-snug">{step.summary}</div>
+                          {opt.label}
                         </button>
                       )
                     })}
                   </div>
                 </div>
+
+                {/* 多段经历开关 */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-[var(--ink-muted)]">{t('landing.demo.entriesLabel')}</div>
+                  <div className="space-y-1.5 text-xs">
+                    <div className="px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">
+                        {locale === 'en' ? 'Entry 1 · Internship Experience' : '经历 1 · 核心实习经历'}
+                      </span>
+                      <Switch
+                        checked={entries.intern1}
+                        onCheckedChange={v => setEntries(prev => ({ ...prev, intern1: v }))}
+                        label="切换经历 1"
+                      />
+                    </div>
+                    <div className="px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">
+                        {locale === 'en' ? 'Entry 2 · Campus / Second Role' : '经历 2 · 第二段实践经历'}
+                      </span>
+                      <Switch
+                        checked={entries.intern2}
+                        onCheckedChange={v => setEntries(prev => ({ ...prev, intern2: v }))}
+                        label="切换经历 2"
+                      />
+                    </div>
+                    <div className="px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">
+                        {locale === 'en' ? 'Module · Research & Projects' : '模块 · 项目与科研成果'}
+                      </span>
+                      <Switch
+                        checked={entries.research}
+                        onCheckedChange={v => setEntries(prev => ({ ...prev, research: v }))}
+                        label="切换项目与科研"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 配色切换 */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-[var(--ink-muted)]">{t('landing.demo.colorLabel')}</div>
+                  <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
+                </div>
+
+                <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={onEnter}>
+                  {t('landing.demo.enter')}
+                </Button>
+              </div>
+
+              {/* 右：实时同步的 210:297 A4 零阴影成稿画板 */}
+              <div className="lg:col-span-7 flex flex-col items-center">
+                <div className="w-full max-w-[400px]">
+                  <div className="flex items-center justify-between mb-1.5 text-[11px]">
+                    <span className="font-medium text-[var(--accent-fg)]">
+                      {locale === 'en' ? 'Live A4 Resume Preview' : '实时简历预览 · A4 一页版'}
+                    </span>
+                    <span className="font-studio-mono text-[var(--ink-muted)]">210 × 297 mm</span>
+                  </div>
+                  <div className="aspect-[210/297] w-full bg-white text-[#18181B] border-[1.5px] border-[var(--brand-ring)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.58]">
+                    <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
+                      <div className="text-[17px] font-bold tracking-tight text-[#111114]">
+                        {locale === 'en' ? 'Lin Zhiyuan' : '林知远'}
+                      </div>
+                      <div className="text-[9.5px] text-[#52525B] mt-0.5">
+                        {locale === 'en'
+                          ? 'Product & Operations · Shanghai · 138-0013-8000 · zhiyuan@example.com'
+                          : '上海 · 138-0013-8000 · zhiyuan.lin@example.com · 本科应届'}
+                      </div>
+                    </div>
+
+                    {/* 教育经历 */}
+                    <div className="mb-2.5">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                        <span className="font-bold text-[10.5px] text-[#111114]">
+                          {locale === 'en' ? 'Education' : '教育经历'}
+                        </span>
+                      </div>
+                      {demoCols === '3col' ? (
+                        <div className="grid grid-cols-3 items-baseline text-[#18181B]">
+                          <span className="font-semibold text-left truncate">
+                            {locale === 'en' ? 'Zhejiang Univ.' : '浙江大学'}
+                          </span>
+                          <span className="text-center text-[#3F3F46] truncate">
+                            {locale === 'en' ? 'B.Eng · GPA 3.85' : '工业工程 · 本科'}
+                          </span>
+                          <span className="text-right font-studio-mono text-[#71717A] text-[9px]">2022–2026</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-baseline justify-between text-[#18181B]">
+                          <span className="font-semibold truncate">
+                            {locale === 'en' ? 'Zhejiang Univ. · B.Eng (GPA 3.85)' : '浙江大学 · 工业工程（本科）'}
+                          </span>
+                          <span className="font-studio-mono text-[#71717A] text-[9px] shrink-0">2022–2026</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 实习/工作经历 */}
+                    {(entries.intern1 || entries.intern2) && (
+                      <div className="mb-2.5">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                          <span className="font-bold text-[10.5px] text-[#111114]">
+                            {locale === 'en' ? 'Experience' : '实习与实践经历'}
+                          </span>
+                        </div>
+
+                        {entries.intern1 && (
+                          <div className="mb-2">
+                            {demoCols === '3col' ? (
+                              <div className="grid grid-cols-3 items-baseline font-semibold text-[#18181B]">
+                                <span className="text-left truncate">
+                                  {locale === 'en' ? 'Xingchen Tech' : '星辰智造科技'}
+                                </span>
+                                <span className="text-center font-normal text-[#3F3F46] truncate">
+                                  {locale === 'en' ? 'Product Intern' : '产品与运营实习生'}
+                                </span>
+                                <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
+                                  2025.06–09
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
+                                <span className="truncate">
+                                  {locale === 'en' ? 'Xingchen Tech · Product Intern' : '星辰智造科技 · 产品与运营实习生'}
+                                </span>
+                                <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
+                                  2025.06–09
+                                </span>
+                              </div>
+                            )}
+                            <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                              <li>
+                                {locale === 'en'
+                                  ? 'Redesigned onboarding funnel, lifting day-7 retention from 24% to 38%.'
+                                  : '梳理新用户首次引导流程，推动 7 日留存率由 24% 提升至 38%。'}
+                              </li>
+                              <li>
+                                {locale === 'en'
+                                  ? 'Built automated weekly KPI reports saving 6 hours of manual work per week.'
+                                  : '搭建自动化数据看板，团队每周报表整理耗时缩减 6 小时。'}
+                              </li>
+                            </ul>
+                          </div>
+                        )}
+
+                        {entries.intern2 && (
+                          <div>
+                            {demoCols === '3col' ? (
+                              <div className="grid grid-cols-3 items-baseline font-semibold text-[#18181B]">
+                                <span className="text-left truncate">
+                                  {locale === 'en' ? 'Yunfan Studio' : '云帆咨询'}
+                                </span>
+                                <span className="text-center font-normal text-[#3F3F46] truncate">
+                                  {locale === 'en' ? 'Research Intern' : '行业分析实习生'}
+                                </span>
+                                <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
+                                  2024.07–09
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
+                                <span className="truncate">
+                                  {locale === 'en' ? 'Yunfan Studio · Research Intern' : '云帆咨询 · 行业分析实习生'}
+                                </span>
+                                <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
+                                  2024.07–09
+                                </span>
+                              </div>
+                            )}
+                            <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                              <li>
+                                {locale === 'en'
+                                  ? 'Conducted 25+ user interviews and delivered a 30-page competitive study.'
+                                  : '独立访谈 25+ 位一线用户，输出 30 页竞品与增长策略分析报告。'}
+                              </li>
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 项目/科研经历 */}
+                    {entries.research && (
+                      <div className="mb-2.5">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                          <span className="font-bold text-[10.5px] text-[#111114]">
+                            {locale === 'en' ? 'Projects & Research' : '项目与科研成果'}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
+                          <span className="truncate">
+                            {locale === 'en' ? 'Smart Supply-Chain Optimization Study' : '制造产线排产优化课题（第一作者）'}
+                          </span>
+                          <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
+                            2024–2025
+                          </span>
+                        </div>
+                        <ul className="list-disc pl-4 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                          <li>
+                            {locale === 'en'
+                              ? 'Reduced simulation bottleneck wait time by 21% and won National First Prize.'
+                              : '建立混合调度模型，产线瓶颈等待时间下降 21%，获国家级竞赛一等奖。'}
+                          </li>
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* 技能与证书 */}
+                    <div>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                        <span className="font-bold text-[10.5px] text-[#111114]">
+                          {locale === 'en' ? 'Skills & Certificates' : '技能与证书'}
+                        </span>
+                      </div>
+                      <div className="text-[#3F3F46]">
+                        {locale === 'en'
+                          ? 'SQL · Python · Excel Modeling · CET-6 (612) · National Scholarship'
+                          : 'Excel 数据建模 · SQL / Python · 大学英语六级（612 分）· 国家奖学金'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 四大核心能力：柔和填充色块 + 语义色图标（零投影） */}
-        <section className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-14">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {CAPABILITIES.map(cap => (
-              <div key={cap.titleKey} className="p-4 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)]">
-                <div className={`w-8 h-8 rounded-[var(--radius-lg)] flex items-center justify-center mb-3 ${cap.tone}`}>
-                  <Icon name={cap.icon} size={16} />
+        {/* 3. 3 类用户群体价值卡片 */}
+        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-14 space-y-5">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] text-center">
+            {t('landing.persona.title')}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {PERSONAS.map(card => (
+              <div
+                key={card.titleKey}
+                className="p-5 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)] border border-[var(--border-default)] space-y-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <div className={`w-7 h-7 rounded-[var(--radius-md)] flex items-center justify-center ${card.tone}`}>
+                    <Icon name={card.icon} size={15} />
+                  </div>
+                  <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">{t(card.tagKey)}</span>
                 </div>
-                <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">{t(cap.titleKey)}</h2>
-                <p className="mt-1.5 text-xs text-[var(--ink-secondary)] leading-relaxed">{t(cap.descKey)}</p>
+                <h3 className="text-[14.5px] font-semibold text-[var(--ink-primary)] leading-snug">
+                  {t(card.titleKey)}
+                </h3>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{t(card.descKey)}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* 8 套精选皮肤：Figma Community 4 列柔和色块舞台（零投影） */}
-        <section className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-16">
-          <div className="flex items-end justify-between gap-4 mb-5">
+        {/* 4. 跨行业 8 套精选模板 */}
+        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-14">
+          <div className="flex items-end justify-between gap-4 mb-5 flex-wrap">
             <div>
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
                 {t('landing.featured.title')}
               </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1">
-                {t('landing.featured.subtitle')}
-              </p>
+              <p className="text-xs text-[var(--ink-secondary)] mt-1">{t('landing.featured.subtitle')}</p>
             </div>
             <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter}>
               {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
@@ -749,7 +532,7 @@ export default function Landing({
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-7">
-            {FEATURED_IDS.map((id, idx) => {
+            {CROSS_INDUSTRY_FEATURED.map((id, idx) => {
               const tpl = CATALOG_MAP[id]
               const tags = cleanCardTags(tpl.tags ?? [], 2)
               return (
@@ -777,7 +560,7 @@ export default function Landing({
                     <div className="min-w-0">
                       <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">{tpl.name}</div>
                       <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                        {tags.join(' · ') || '通用版式'}
+                        {tags.join(' · ') || '全行业通用'}
                       </div>
                     </div>
                     <span className="shrink-0 text-[11.5px] font-medium px-2 py-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent-fg)] transition-colors">
@@ -789,10 +572,28 @@ export default function Landing({
             })}
           </div>
         </section>
+
+        {/* 底部极简 1 行开发者入口条（不喧宾夺主，直达账号中心 AI 助手接入） */}
+        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-12">
+          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] min-w-0">
+              <Icon name="code" size={14} className="text-[var(--accent-fg)] shrink-0" />
+              <span>{t('landing.devbar.text')}</span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              iconRight="arrow-right"
+              onClick={onGoAccountAgent ?? onGoAccount}
+            >
+              {t('landing.devbar.cta')}
+            </Button>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-6 px-4 text-xs text-[var(--ink-muted)]">
-        <div className="max-w-[1140px] mx-auto space-y-3">
+        <div className="max-w-[1120px] mx-auto space-y-3">
           <nav aria-label="按职业找简历" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
             <a href="/jianli" className="hover:text-[var(--ink-primary)] hover:underline">
               {t('landing.footer.byRole')}
@@ -807,9 +608,6 @@ export default function Landing({
             </a>
             <a href="/jianli/qianduan/fanwen" className="hover:text-[var(--ink-primary)] hover:underline">
               前端简历范文
-            </a>
-            <a href="/skills/cvkit/SKILL.md" className="hover:text-[var(--ink-primary)] hover:underline">
-              Agent Skill (MCP v3)
             </a>
           </nav>
           <div className="text-center font-studio-mono text-[11px]">

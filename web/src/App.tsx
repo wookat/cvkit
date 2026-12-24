@@ -50,7 +50,6 @@ const PAGE_FALLBACK = (
 const CORE_TABS: ReadonlyArray<{ key: PageKey; labelKey: I18nKey; mobileKey: I18nKey; icon: IconName }> = [
   { key: 'templates', labelKey: 'nav.templates', mobileKey: 'nav.templatesShort', icon: 'layout-grid' },
   { key: 'resumes', labelKey: 'nav.resumes', mobileKey: 'nav.resumesShort', icon: 'file-text' },
-  { key: 'master', labelKey: 'nav.master', mobileKey: 'nav.masterShort', icon: 'layers' },
   { key: 'progress', labelKey: 'nav.progress', mobileKey: 'nav.progressShort', icon: 'briefcase' },
 ]
 
@@ -80,6 +79,7 @@ export default function App() {
   const [lastEditor, setLastEditor] = useState<{ templateId: string; resumeId?: string } | null>(null)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [cmdMounted, setCmdMounted] = useState(false)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
 
   const [masters, setMasters] = useState<MasterSummary[]>([])
   const [masterId, setMasterId] = useState('')
@@ -175,6 +175,7 @@ export default function App() {
             onEnter={() => navigate({ page: 'templates' })}
             onGoResumes={() => navigate({ page: 'resumes' })}
             onGoAccount={() => navigate({ page: 'account' })}
+            onGoAccountAgent={() => navigate({ page: 'account' }, { hash: 'agent' })}
             onPickTemplate={tplId => navigate({ page: 'editor', templateId: tplId })}
             onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
             onLogin={() => login()}
@@ -306,7 +307,7 @@ export default function App() {
                   aria-haspopup="menu"
                   onClick={toggle}
                   className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                    route.page === 'community'
+                    route.page === 'master' || route.page === 'community'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
@@ -316,6 +317,12 @@ export default function App() {
                 </button>
               )}
               items={[
+                {
+                  id: 'master',
+                  label: t('nav.master'),
+                  icon: 'layers',
+                  onSelect: () => navigate({ page: 'master' }),
+                },
                 {
                   id: 'community',
                   label: t('nav.community'),
@@ -587,20 +594,78 @@ export default function App() {
         </ErrorBoundary>
       </main>
 
-      {/* 移动端/平板（<1024px）扁平 56px 底部 4-Tab 导航 */}
+      {/* 移动端/平板（<1024px）更多工具上拉面板 */}
+      {mobileMoreOpen && (
+        <div className="lg:hidden fixed inset-0 z-[var(--z-modal)]">
+          <button
+            type="button"
+            aria-label="关闭更多工具菜单"
+            onClick={() => setMobileMoreOpen(false)}
+            className="absolute inset-0 bg-black/35 cursor-pointer"
+          />
+          <div className="absolute bottom-14 inset-x-0 bg-[var(--surface-card)] border-t border-[var(--border-default)] p-3 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMoreOpen(false)
+                navigate({ page: 'master' })
+              }}
+              className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Icon name="layers" size={15} className="text-[var(--accent-fg)]" />
+              <span>{t('nav.master')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMoreOpen(false)
+                navigate({ page: 'community' })
+              }}
+              className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Icon name="book-open" size={15} className="text-[var(--accent-fg)]" />
+              <span>{t('nav.community')}</span>
+            </button>
+            <a
+              href="/gallery"
+              onClick={() => setMobileMoreOpen(false)}
+              className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+            >
+              <Icon name="external-link" size={15} className="text-[var(--accent-fg)]" />
+              <span>{t('nav.gallery')}</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMoreOpen(false)
+                navigate({ page: 'account' })
+              }}
+              className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Icon name="user" size={15} className="text-[var(--accent-fg)]" />
+              <span>{t('nav.account')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 移动端/平板（<1024px）扁平 56px 底部 4-Tab 导航（模板 / 简历 / 投递 / 更多） */}
       <nav
         aria-label="移动端主导航"
         className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 h-14">
           {CORE_TABS.map(tab => {
-            const active = route.page === tab.key
+            const active = route.page === tab.key && !mobileMoreOpen
             return (
               <button
                 key={tab.key}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => navigate({ page: tab.key })}
+                onClick={() => {
+                  setMobileMoreOpen(false)
+                  navigate({ page: tab.key })
+                }}
                 className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium cursor-pointer transition-colors ${
                   active ? 'text-[var(--accent-fg)] font-semibold' : 'text-[var(--ink-secondary)]'
                 }`}
@@ -610,6 +675,19 @@ export default function App() {
               </button>
             )
           })}
+          <button
+            type="button"
+            aria-expanded={mobileMoreOpen}
+            onClick={() => setMobileMoreOpen(v => !v)}
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium cursor-pointer transition-colors ${
+              mobileMoreOpen || route.page === 'master' || route.page === 'community' || route.page === 'account'
+                ? 'text-[var(--accent-fg)] font-semibold'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            <Icon name="more-horizontal" size={18} />
+            <span>{t('nav.moreShort')}</span>
+          </button>
         </div>
       </nav>
 

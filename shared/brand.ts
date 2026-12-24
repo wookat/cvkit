@@ -6,8 +6,8 @@ export const BRAND = {
   primaryHoverHex: '#005EC4',
   accentSoftHex: '#E6F3FF',
   inkHex: '#18181B',
-  taglineZh: '免登录在线简历编辑器 · 150 套专业模板 · 实时 ATS 体检 · MCP AI 原生直连',
-  taglineEn: 'AI-native precision resume studio · 150 templates · A4 & US Letter · Live ATS & DOCX',
+  taglineZh: '免登录全行业在线简历制作 · 160 套专业模板 · 填表即排版 · 高清 PDF / Word 导出',
+  taglineEn: 'No-login all-industry resume studio · 160 templates · A4 & US Letter · Live ATS, PDF & Word export',
 } as const
 
 // Concept A — 建筑网格几何标（viewBox="0 0 24 24"，深墨网格 + 电光蓝锚点，16px Favicon 极清晰）

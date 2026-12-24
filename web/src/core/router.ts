@@ -100,9 +100,11 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
 
 export function navigate(
   route: Partial<AppRoute> & { page: PageKey },
-  opts?: { replace?: boolean },
+  opts?: { replace?: boolean; hash?: string },
 ): void {
-  const url = buildRouteUrl(route)
+  const baseUrl = buildRouteUrl(route)
+  const hashSuffix = opts?.hash ? `#${opts.hash.replace(/^#/, '')}` : ''
+  const url = `${baseUrl}${hashSuffix}`
   try {
     if (opts?.replace) history.replaceState({}, '', url)
     else history.pushState({}, '', url)

@@ -21,7 +21,7 @@ const TIERS = [
     tagline: '免登录即写 · 长期可用',
     highlight: false,
     items: [
-      '免登录本地无限草稿 + 114 套皮肤全免费',
+      '免登录本地无限草稿 + 160 套全行业模板全免费',
       '登录后云端同步最多 3 份简历',
       '初始 10 次 AI + 每日签到再领 +3 次',
       'PDF / PNG / Markdown 导出（带轻水印）',
@@ -185,6 +185,14 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
     }
   }, [isAuthed, refreshMe, loadTokens])
 
+  useEffect(() => {
+    if (typeof location !== 'undefined' && location.hash === '#agent') {
+      requestAnimationFrame(() => {
+        document.getElementById('agent')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    }
+  }, [isAuthed])
+
   if (!isAuthed || !me) {
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
@@ -211,12 +219,14 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           </Button>
         </Card>
 
-        <AgentIntegrationHub
-          isAuthed={false}
-          tokens={[]}
-          onTokensChanged={loadTokens}
-          onLogin={() => login()}
-        />
+        <div id="agent" className="scroll-mt-16">
+          <AgentIntegrationHub
+            isAuthed={false}
+            tokens={[]}
+            onTokensChanged={loadTokens}
+            onLogin={() => login()}
+          />
+        </div>
         <LocalBackupCard onLocalChanged={onLocalChanged} />
         <TierMatrix currentTier="free" />
       </div>
@@ -386,13 +396,15 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
       <TierMatrix currentTier={me.tier} />
       <LocalBackupCard onLocalChanged={onLocalChanged} />
-      <AgentIntegrationHub
-        isAuthed={isAuthed}
-        tokens={tokens}
-        onTokensChanged={loadTokens}
-        onLogin={() => login()}
-        onError={setErr}
-      />
+      <div id="agent" className="scroll-mt-16">
+        <AgentIntegrationHub
+          isAuthed={isAuthed}
+          tokens={tokens}
+          onTokensChanged={loadTokens}
+          onLogin={() => login()}
+          onError={setErr}
+        />
+      </div>
     </div>
   )
 }

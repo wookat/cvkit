@@ -1,17 +1,19 @@
-// 全局 ⌘K 命令面板：cmdk + Base UI Dialog，支持秒跳页面、检索全部 114 套模板、切换浅/深画布（按需懒加载）
+// 全局 ⌘K 命令面板：cmdk + Base UI Dialog，支持秒跳页面、检索全部全行业模板、切换浅/深画布（按需懒加载）
 import { Command } from 'cmdk'
 import { useMemo } from 'react'
 import type { PageKey } from '../core/router'
 import { Dialog, Icon } from '../design-system'
-import { CATALOG_MAP } from '../features/resume/composer'
+import { SORTED_CATALOG_ENTRIES } from '../features/resume/composer'
+
+const TOTAL_TEMPLATES = SORTED_CATALOG_ENTRIES.length
 
 const NAV_COMMANDS: ReadonlyArray<{ page: PageKey; label: string; hint: string; icon: 'layout-grid' | 'file-text' | 'layers' | 'briefcase' | 'book-open' | 'user' }> = [
-  { page: 'templates', label: '模板中心', hint: '浏览 114 套排版皮肤', icon: 'layout-grid' },
-  { page: 'resumes', label: '我的简历', hint: '文件浏览器与草稿管理', icon: 'file-text' },
-  { page: 'master', label: '大简历母库', hint: '组件化经历与多版本管理', icon: 'layers' },
-  { page: 'progress', label: '投递进度', hint: '8 阶段求职漏斗追踪', icon: 'briefcase' },
+  { page: 'templates', label: '模板中心', hint: `浏览 ${TOTAL_TEMPLATES} 套全行业模板`, icon: 'layout-grid' },
+  { page: 'resumes', label: '我的简历', hint: '草稿列表与云端同步', icon: 'file-text' },
+  { page: 'progress', label: '投递记录', hint: '8 阶段投递进度追踪', icon: 'briefcase' },
+  { page: 'master', label: '经历复用母库', hint: '跨岗位勾选复用经历', icon: 'layers' },
   { page: 'community', label: '社区与面经', hint: '面经与求职交流', icon: 'book-open' },
-  { page: 'account', label: '账号与本地备份', hint: 'Z Account / MCP / JSON 备份', icon: 'user' },
+  { page: 'account', label: '账号与本地备份', hint: '账号权益 / AI 助手接入 / JSON 备份', icon: 'user' },
 ]
 
 export interface CommandPaletteProps {
@@ -31,7 +33,7 @@ export default function CommandPalette({
   onPickTemplate,
   onToggleDark,
 }: CommandPaletteProps) {
-  const templates = useMemo(() => Object.entries(CATALOG_MAP), [])
+  const templates = useMemo(() => SORTED_CATALOG_ENTRIES, [])
 
   const run = (fn: () => void) => {
     onClose()
@@ -45,7 +47,7 @@ export default function CommandPalette({
           <Icon name="search" size={14} className="text-[var(--ink-muted)]" />
           <Command.Input
             autoFocus
-            placeholder="搜索页面、操作或 114 套简历模板…"
+            placeholder={`搜索页面、操作或 ${TOTAL_TEMPLATES} 套全行业简历模板…`}
             className="flex-1 bg-transparent text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
           />
           <kbd className="font-studio-mono text-[10px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]">

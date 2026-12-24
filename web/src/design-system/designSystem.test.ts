@@ -113,6 +113,22 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     }
   })
 
+  it('keeps public mainstream copy free of developer protocol jargon (MCP v3 / 27 Tools / Streamable HTTP / CodeMirror / 语义胶囊)', () => {
+    const bannedTerms = ['MCP v3', '27 工具', '27 Tools', 'Streamable HTTP', 'CodeMirror', '语义胶囊']
+    const publicFiles = [
+      'web/src/features/landing/Landing.tsx',
+      'web/index.html',
+      'shared/brand.ts',
+      'web/src/core/i18n.tsx',
+    ]
+    for (const rel of publicFiles) {
+      const src = readFileSync(resolve(process.cwd(), rel), 'utf8')
+      for (const term of bannedTerms) {
+        expect(src, `${rel} should not expose developer jargon "${term}"`).not.toContain(term)
+      }
+    }
+  })
+
   it('Button defaults to type="button" and sets aria-busy + disabled when loading', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
