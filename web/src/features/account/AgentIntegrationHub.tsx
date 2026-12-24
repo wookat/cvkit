@@ -1,5 +1,6 @@
 // AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 26 工具能力速览
 import { useState } from 'react'
+import { resolveBrandOrigin } from '../../../../shared/brand'
 import type { McpTokenMeta } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
@@ -44,7 +45,7 @@ export default function AgentIntegrationHub({
   const [clientTab, setClientTab] = useState<ClientTab>('antigravity')
   const [shellTab, setShellTab] = useState<ShellTab>('unix')
 
-  const origin = typeof location !== 'undefined' ? location.origin : 'https://codecv.zalize.com'
+  const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const mcpUrl = `${origin}/api/mcp`
   const tokenVal = createdToken || 'cvk_REPLACE_WITH_YOUR_TOKEN'
 

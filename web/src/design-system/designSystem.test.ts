@@ -99,6 +99,18 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     expect(contrastRatio(light['--brand-ring'], light['--surface-card'])).toBeGreaterThanOrEqual(3.0)
     expect(tokensCss).toContain('@layer base')
     expect(Number(light['--z-popover'])).toBeGreaterThan(Number(light['--z-modal']))
+    expect(light['--container-workspace']).toBe('1200px')
+    expect(indexCss).not.toContain('.cv-btn')
+    expect(tokensCss).not.toContain('--cv-brand')
+
+    for (const rel of [
+      'web/src/features/landing/Landing.tsx',
+      'web/src/features/account/AgentIntegrationHub.tsx',
+      'web/src/features/resume/useResumeExport.ts',
+    ]) {
+      const src = readFileSync(resolve(process.cwd(), rel), 'utf8')
+      expect(src, `${rel} must use shared/brand.ts instead of hardcoded codecv.zalize.com`).not.toContain('codecv.zalize.com')
+    }
   })
 
   it('Button defaults to type="button" and sets aria-busy + disabled when loading', () => {

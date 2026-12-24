@@ -1,5 +1,6 @@
 // 简历导出与照片压缩 Hook（云端 PDF/PNG、CSP-safe 浏览器矢量打印、Markdown 下载、头像压缩）
 import { useState, type RefObject } from 'react'
+import { BRAND, brandWatermarkText } from '../../../../shared/brand'
 import { escapeAttr } from '../../../../shared/mth/utils'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
@@ -16,7 +17,7 @@ export function buildPrintHtml(params: {
 }): string {
   const baseOrigin = params.origin.replace(/\/+$/, '')
   const safeOrigin = escapeAttr(baseOrigin)
-  const safeTitle = escapeAttr(params.title || 'cvkit 简历')
+  const safeTitle = escapeAttr(params.title || `${BRAND.name} 简历`)
   const safeSkin = escapeAttr(params.skinPath.startsWith('/') ? params.skinPath : `/${params.skinPath}`)
   const fontLinks = FONT_STYLESHEETS.map(
     href => `<link rel="stylesheet" href="${safeOrigin}${escapeAttr(href)}">`,
@@ -28,7 +29,7 @@ export function buildPrintHtml(params: {
 ${fontLinks}
 <style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--A4_width:794px;--A4_height:1123px;--icon_height:1.3rem;--super-link:#4572e3;width:210mm;min-height:297mm;margin:0 auto;box-shadow:none}</style>
 </head><body>${params.bodyHtml}
-${params.showBrand ? '<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:\'Noto Sans SC\',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">由 cvkit 制作 · codecv.zalize.com</div>' : ''}
+${params.showBrand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">${escapeAttr(brandWatermarkText(baseOrigin))}</div>` : ''}
 </body></html>`
 }
 

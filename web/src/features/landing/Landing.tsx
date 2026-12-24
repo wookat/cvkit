@@ -1,5 +1,6 @@
 // 产品官网落地页（/）：Figma Creative Studio UI3 扁平零阴影设计 · 三态交互式点阵画布展示窗 · AI Agent MCP v3 & /live 实时观摩交互演练 · 8 套色块舞台精选皮肤
 import { useState } from 'react'
+import { BRAND, brandHostOf, resolveBrandOrigin } from '../../../../shared/brand'
 import { useTheme } from '../../core/theme'
 import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverHref } from '../resume/composer'
@@ -104,30 +105,33 @@ const SEO_LINKS = [
 type DemoMode = 'source' | 'md' | 'canvas'
 type ClientSnippetTab = 'antigravity' | 'codex' | 'claude'
 
-const CLIENT_SNIPPETS: Record<ClientSnippetTab, { hint: string; code: string }> = {
-  antigravity: {
-    hint: 'mcp_config.json · 同时内置 .agents/skills/cvkit/SKILL.md 编排规范',
-    code: `{
+function buildClientSnippets(origin: string): Record<ClientSnippetTab, { hint: string; code: string }> {
+  const mcpUrl = `${origin}/api/mcp`
+  return {
+    antigravity: {
+      hint: 'mcp_config.json · 同时内置 .agents/skills/cvkit/SKILL.md 编排规范',
+      code: `{
   "mcpServers": {
-    "cvkit": {
-      "serverUrl": "https://codecv.zalize.com/api/mcp",
+    "${BRAND.name}": {
+      "serverUrl": "${mcpUrl}",
       "headers": { "Authorization": "Bearer cvk_YOUR_TOKEN" }
     }
   }
 }`,
-  },
-  codex: {
-    hint: '~/.codex/config.toml · 重启 Codex 即自动发现全部 27 个简历工具',
-    code: `[mcp_servers.cvkit]
-url = "https://codecv.zalize.com/api/mcp"
+    },
+    codex: {
+      hint: '~/.codex/config.toml · 重启 Codex 即自动发现全部 27 个简历工具',
+      code: `[mcp_servers.${BRAND.name}]
+url = "${mcpUrl}"
 http_headers = { Authorization = "Bearer cvk_YOUR_TOKEN" }`,
-  },
-  claude: {
-    hint: '终端一行命令接入，支持视觉 PNG 控页与 PDF/PNG/MD 导出',
-    code: `claude mcp add --transport http cvkit \\
-  "https://codecv.zalize.com/api/mcp" \\
+    },
+    claude: {
+      hint: '终端一行命令接入，支持视觉 PNG 控页与 PDF/PNG/MD 导出',
+      code: `claude mcp add --transport http ${BRAND.name} \\
+  "${mcpUrl}" \\
   --header "Authorization: Bearer cvk_YOUR_TOKEN"`,
-  },
+    },
+  }
 }
 
 export default function Landing({
@@ -581,10 +585,19 @@ export default function Landing({
                       ]}
                     />
                   </div>
-                  <p className="text-[11px] text-[var(--ink-muted)]">{CLIENT_SNIPPETS[clientTab].hint}</p>
-                  <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
-                    {CLIENT_SNIPPETS[clientTab].code}
-                  </pre>
+                  {(() => {
+                    const snippet = buildClientSnippets(
+                      resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : ''),
+                    )[clientTab]
+                    return (
+                      <>
+                        <p className="text-[11px] text-[var(--ink-muted)]">{snippet.hint}</p>
+                        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
+                          {snippet.code}
+                        </pre>
+                      </>
+                    )
+                  })()}
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[var(--border-default)]">
@@ -789,7 +802,9 @@ export default function Landing({
               Agent Skill (MCP v3)
             </a>
           </nav>
-          <div className="text-center font-studio-mono text-[11px]">cvkit · codecv.zalize.com</div>
+          <div className="text-center font-studio-mono text-[11px]">
+            {BRAND.name} · {brandHostOf(typeof location !== 'undefined' ? location.origin : '')}
+          </div>
         </div>
       </footer>
     </div>

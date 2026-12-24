@@ -51,6 +51,12 @@
   --radius-xl: 10px;
   --radius-full: 9999px;
 
+  /* Unified Global Container Scale & Mobile Safe Area */
+  --container-reading: 800px;
+  --container-workspace: 1200px;
+  --container-gallery: 1360px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   /* Z-Index Ladder */
   --z-sticky: 20;
   --z-header: 30;
@@ -119,19 +125,6 @@
   --stage-neutral: #F0F1F4;
   --stage-coral: #FBF0ED;
   --stage-amber: #F4F1EA;
-
-  /* ---- Layer 3: Compatibility Aliases ---- */
-  --cv-bg: var(--surface-canvas);
-  --cv-card: var(--surface-card);
-  --cv-line: var(--border-default);
-  --cv-text: var(--ink-primary);
-  --cv-sub: var(--ink-secondary);
-  --cv-faint: var(--ink-muted);
-  --cv-brand: var(--action-primary-bg);
-  --cv-brand-hover: var(--action-primary-hover);
-  --cv-brand-soft: var(--accent-soft);
-  --cv-brand-text: var(--accent-fg);
-  --cv-radius: var(--radius-lg);
 }
 
 html.cv-dark {

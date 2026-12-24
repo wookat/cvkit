@@ -9,3 +9,5 @@ Pre-flight: shared interfaces checked across Tasks 1–12:
 - Task 9 (`shared/resumeParse.ts`: `structureRawResumeText`) -> consumed by `POST /api/import-draft` & `QuickImportButton.tsx`. OK.
 - Task 10 (`web/src/features/resume/atsAnalyzer.ts`: `analyzeResumeAts`) -> consumed by `AtsCheckPanel.tsx` & `InspectorPanel.tsx`. OK.
 - Task 11 (`web/src/features/resume/docxExport.ts`: `buildResumeDocxBytes`) -> consumed by `useResumeExport.ts` & Editor export menus. OK.
+
+Task 1: complete (tests: shared/brand.test.ts + functions/ssr.test.ts + designSystem.test.ts → 15/15 PASS)
