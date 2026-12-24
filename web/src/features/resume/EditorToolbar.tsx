@@ -461,6 +461,17 @@ export default function EditorToolbar({
             disabled: Boolean(exporting),
             onSelect: () => onExportCloud('pdf'),
           },
+          ...(onExportDocx
+            ? [
+                {
+                  id: 'docx',
+                  label: t('editor.exportDocx'),
+                  hint: t('editor.exportDocxHint'),
+                  icon: 'file-text' as const,
+                  onSelect: onExportDocx,
+                },
+              ]
+            : []),
           {
             id: 'cloud-png',
             label: t('editor.exportPng'),

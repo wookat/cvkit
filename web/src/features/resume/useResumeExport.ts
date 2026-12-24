@@ -5,6 +5,7 @@ import { escapeAttr } from '../../../../shared/mth/utils'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { skinHref, type CatalogEntry } from './composer'
+import { buildResumeDocxBytes } from './docxExport'
 import type { PreviewHandle } from './PreviewPane'
 import { FONT_STYLESHEETS, PAPER_DIMENSIONS, resolvePaperSize, type PaperOptions, type PaperSize } from './renderContract'
 
@@ -236,6 +237,25 @@ export function useResumeExport(params: {
     toast('已下载 Markdown 源文件', 'success')
   }
 
+  const exportDocx = () => {
+    const bytes = buildResumeDocxBytes(params.md, {
+      title: baseName,
+      color: params.opts.color,
+      fontSize: params.opts.fontSize,
+      paperSize: resolvePaperSize(params.opts, { defaultPaper: params.meta?.defaultPaper }),
+    })
+    const blob = new Blob([bytes.slice().buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${baseName}.docx`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    toast('已导出原生可编辑 Word (.docx)', 'success')
+  }
+
   const printPdf = () => {
     const body = params.previewRef.current?.paperHTML()
     if (!body) {
@@ -267,5 +287,5 @@ export function useResumeExport(params: {
     })
   }
 
-  return { exporting, exportCloud, exportMarkdown, printPdf }
+  return { exporting, exportCloud, exportMarkdown, exportDocx, printPdf }
 }

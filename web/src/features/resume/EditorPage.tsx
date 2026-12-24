@@ -163,7 +163,7 @@ export default function EditorPage({
   const cmExtensions = useMemo(() => [markdown(), ...createAtelierCmExtensions(dark)], [dark])
   const outlineNodes = useMemo(() => parseMarkdownOutline(md), [md])
 
-  const { exporting, exportCloud, exportMarkdown, printPdf } = useResumeExport({
+  const { exporting, exportCloud, exportMarkdown, exportDocx, printPdf } = useResumeExport({
     md,
     tplId,
     meta,
@@ -1098,6 +1098,7 @@ export default function EditorPage({
       onInsertImage={f => void insertInlineImage(f)}
       onExportMd={exportMarkdown}
       onExportPng={() => void exportCloud('png')}
+      onExportDocx={exportDocx}
       md={md}
       exporting={exporting}
     />
@@ -1194,6 +1195,7 @@ export default function EditorPage({
         onPrintPdf={printPdf}
         onExportCloud={kind => void exportCloud(kind)}
         onExportMd={exportMarkdown}
+        onExportDocx={exportDocx}
         onBack={() => void handleBack()}
       />
 
