@@ -79,7 +79,7 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 | 发现与模板（2） | `template_list`、`snippet_list` | 检索 160 套全行业皮肤与 10 种内置 CVMD 1.0 结构化模块 |
 | 大简历母库（5） | `master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update` | 维护跨岗位经历母库与多版本写法 |
 | 简历生命周期（7） | `resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete` | 创建、查询、按 JD 拼装、改名/换肤/控页与删除 |
-| 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 行号读取、局部 Patch、安全插块、1–6 列/表格/两端对齐、样式控页、头像边框阴影、插图与底层水印 |
+| 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 行号读取、局部 Patch、安全插块、1–6 列/表格/两端对齐、样式控页与 `customCss`、头像边框阴影、插图与底层水印 |
 | 体检/分享/历史/交付（6） | `resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export` | ATS 评分与 JD 缺词检测、公开分享、30 版快照回滚、高清 PNG 视觉自查、PDF/PNG/MD 导出 |
 
 ---

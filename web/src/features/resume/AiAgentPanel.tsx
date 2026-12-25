@@ -1688,7 +1688,7 @@ export default function AiAgentPanel({
                 <span>直接说目标，我会动手改好画布</span>
               </div>
               <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                支持直接改写 CVMD 1.0 简历、切换 160 套模板、精调字号/页边距控页、调整头像边框与水印、执行 ATS 体检，并支持每轮修改 Diff 对比与一键撤销。
+                支持多模态视觉看图自检、画布「框选指给 Agent」截图精修、选区引用与批注队列批量执行、编写自定义 CSS、1–6 列多栏与两端对齐、切换 160 套模板与 ATS 体检，每轮修改均支持 Diff 对比与一键撤销。
               </p>
             </div>
 

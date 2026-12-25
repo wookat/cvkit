@@ -167,8 +167,8 @@ export default function QuickImportButton({
         onClose={() => {
           if (!busy) setOpen(false)
         }}
-        title="导入旧简历"
-        description="支持 PDF / DOCX / Markdown / 纯文本，免登录即可解析为标准 CVMD 1.0 并自动匹配专业版式"
+        title="导入外部简历并自动映射"
+        description="支持导入 PDF / DOCX / 第三方 Markdown（如 CodeCV、Notion、Typora）/ 纯文本，导入时自动识别结构并映射转换为唯一标准 CVMD 1.0"
         size="md"
       >
         <div className="space-y-4">
@@ -207,10 +207,10 @@ export default function QuickImportButton({
               </div>
               <div className="space-y-1">
                 <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                  把旧简历文件拖到这里，或点击选择
+                  把外部简历或第三方 Markdown 文件拖到这里，或点击选择
                 </div>
                 <p className="text-[12px] text-[var(--ink-secondary)]">
-                  支持 .pdf / .docx / .md / .txt，最大 6MB；导入后还可一键让 AI Agent 整理排版
+                  支持 .pdf / .docx / .md / .txt（最大 6MB），导入时自动映射为标准 CVMD 1.0，随后可一键唤起 AI Agent 深度精修
                 </p>
               </div>
               <Button variant="primary" size="md" loading={busy} onClick={() => inputRef.current?.click()}>

@@ -33,10 +33,20 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
 
     const ctrlCh = getDocChapter('agent-control', 'https://example.cvkit.test')
     const totalPrompts = ctrlCh.sections.reduce((acc, s) => acc + (s.prompts?.length ?? 0), 0)
-    expect(totalPrompts).toBeGreaterThanOrEqual(7)
+    expect(totalPrompts).toBeGreaterThanOrEqual(8)
 
     const syntaxCh = getDocChapter('cvmd-syntax', 'https://example.cvkit.test')
     expect(syntaxCh.sections.some(s => s.showIconWall)).toBe(true)
+    const interactiveCount = chapters
+      .flatMap(ch => ch.sections)
+      .flatMap(sec => sec.codeBlocks ?? [])
+      .filter(cb => cb.interactive).length
+    expect(interactiveCount).toBeGreaterThanOrEqual(5)
+    const allDocsSerialized = JSON.stringify(chapters)
+    expect(allDocsSerialized).not.toContain('兼容旧版')
+    expect(allDocsSerialized).not.toContain('向下兼容')
+    expect(allDocsSerialized).toContain('导入')
+    expect(allDocsSerialized).toContain('映射')
     expect(ICON_GLYPH_COUNT).toBe(21)
     expect(ICON_ALIAS_COUNT).toBe(64)
     expect(ICON_GALLERY_ITEMS.length).toBeGreaterThanOrEqual(18)
@@ -78,6 +88,9 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(agentSyntax).toContain('::: cols')
     expect(agentSyntax).toContain(':email:')
     expect(agentSyntax).toContain('/i/')
+    expect(agentSyntax).not.toContain('向下兼容')
+    expect(agentSyntax).not.toContain('兼容旧版')
+    expect(agentSyntax).toContain('映射')
   })
 
   it('does not hardcode production hostname in docsContent.ts', () => {

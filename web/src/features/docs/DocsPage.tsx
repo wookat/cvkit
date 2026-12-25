@@ -11,6 +11,7 @@ import {
 import { useFeedback } from '../../components/Feedback'
 import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
 import { Badge, Button, Icon, Input } from '../../design-system'
+import DocMarkdownDemo from './DocMarkdownDemo'
 import { getDocChapter, getDocsChapters, type DocSlug } from './docsContent'
 
 function renderDocTokens(tokens: InlineToken[], keyPrefix: string): ReactNode[] {
@@ -490,6 +491,18 @@ export default function DocsPage({
                 {sec.codeBlocks?.map((cb, idx) => {
                   const key = `code:${sec.id}:${idx}`
                   const isCopied = copiedKey === key
+                  if (cb.interactive) {
+                    return (
+                      <DocMarkdownDemo
+                        key={key}
+                        label={cb.label}
+                        code={cb.code}
+                        defaultView={cb.defaultView}
+                        copied={isCopied}
+                        onCopy={val => void handleCopy(key, val, cb.label)}
+                      />
+                    )
+                  }
                   return (
                     <div
                       key={key}

@@ -52,8 +52,8 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
       title={locale === 'en' ? 'Custom Scoped CSS' : '自定义简历样式 (CSS)'}
       description={
         locale === 'en'
-          ? 'Selectors are automatically scoped to the resume paper (.markdown-transform-html). External URLs and @import are stripped for security.'
-          : '所有选择器会自动限定在简历纸张作用域内，绝不影响编辑器界面；已安全屏蔽外部请求与脚本，实时同步至打印 PDF 与高清导出。'
+          ? 'Selectors are automatically scoped to the resume paper (.markdown-transform-html). You can also edit side-by-side in "Markdown → Custom CSS" or ask AI Agent to style it visually.'
+          : '所有选择器会自动限定在简历纸张作用域内，绝不影响编辑器界面；也可切到「Markdown → 自定义 CSS」分屏实时调样式，或让 AI Agent 先看图再写 CSS 美化。'
       }
       size="md"
     >

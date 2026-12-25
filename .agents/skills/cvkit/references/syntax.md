@@ -1,8 +1,8 @@
 # CVMD 1.0 简历 Markdown 语法与媒体排版手册
 
-在调用 `resume_create`、`resume_md_set`、`resume_patch`、`resume_insert_block` 或 `resume_image_style` 时，严格遵循 **CVMD 1.0**（95% 标准 CommonMark + GFM，加 5 项最小简历排版扩展），即可确保「填表编辑 / 画布直改 / 标准 MD / 原始源码 / 云端 PDF·PNG 导出」全端 100% 像素级一致。
+在调用 `resume_create`、`resume_md_set`、`resume_patch`、`resume_insert_block` 或 `resume_image_style` 时，严格遵循 **CVMD 1.0**（95% 标准 CommonMark + GFM，加 5 项最小简历排版扩展），即可确保「填表编辑 / 画布直改 / MD 预览 / 原始源码 / 云端 PDF·PNG 导出」全端 100% 像素级一致。
 
-> 向下兼容说明：解析器仍完整兼容旧版 `::: headStart` / `::: start ... ::: end` / `icon:name` / `!bg[...]` 语法，但新写作与局部改写请统一输出 **CVMD 1.0**。
+> 唯一规范说明：**CVMD 1.0 是 cvkit 唯一的官方简历语法**。如需从其他简历工具（如 CodeCV 导出 `.md`、Notion、Typora）或 PDF / Word 迁入，请通过「导入简历」在导入阶段自动映射转换为标准 CVMD 1.0。
 
 ---
 
@@ -94,7 +94,8 @@
 
 ---
 
-## 7. A4 / US Letter 控页最佳实践
+## 7. A4 / US Letter 控页与自定义 CSS 局部样式
 - 1 页 A4 有效尺寸 `794 × 1123px`（US Letter 为 `816 × 1056px`）。
 - 推荐默认字号 `13px–14px`，行距 `1.4–1.55`；每段经历保持 2–4 条量化成果（动词 + 方案 + 量化指标）。
+- **自定义局部样式（`customCss`）**：可通过 `resume_style_set({ customCss })` 或编辑器「Markdown → 自定义 CSS」编写仅作用于纸张内部的 CSS 选择器（如 `h2`、`code`、`li`、`.head-layout`），系统自动隔离作用域并剥离不安全规则（如 `@import` / 外链），实时同步至 PDF/PNG 导出。
 - 超页排查闭环：先调 `resume_inspect` 看 `overflowPx` → 小于 90px 用 `resume_style_set` 微调字号/行距/页边距 → 大于 90px 用 `resume_patch` 精简冗长表述 → 复查直到 `fits === true`。

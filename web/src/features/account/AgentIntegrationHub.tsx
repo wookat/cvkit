@@ -19,10 +19,10 @@ async function copySafe(text: string): Promise<boolean> {
 }
 
 const CAPABILITY_PILLS = [
-  { icon: 'layout-grid' as const, title: '160 套皮肤 · 10 种模块', desc: 'template_list / snippet_list / resume_create' },
-  { icon: 'columns' as const, title: 'CVMD 1.0 Patch & 多栏对齐', desc: 'resume_patch / resume_insert_block / resume_layout_edit' },
-  { icon: 'image' as const, title: '头像质感 · 插图与水印 · 控页', desc: 'resume_avatar_set / resume_image_style / resume_inspect' },
-  { icon: 'eye' as const, title: '免登录实时观摩 · PDF 导出', desc: '/live/:id 蓝光实时同步 · resume_export (PDF/PNG/MD)' },
+  { icon: 'layout-grid' as const, title: '160 套皮肤 · 22 场景 Playbook', desc: 'template_list / snippet_list / 10 份专家指南' },
+  { icon: 'columns' as const, title: 'CVMD 1.0 Patch · 1–6 列两端对齐', desc: 'resume_patch / resume_insert_block / resume_layout_edit' },
+  { icon: 'palette' as const, title: '自定义 CSS · 头像水印 · 视觉控页', desc: 'resume_style_set (customCss) / resume_image_style / resume_inspect' },
+  { icon: 'eye' as const, title: '免登录实时观摩 · PDF / Word 交付', desc: '/live/:id 蓝光实时同步 · resume_export (PDF/PNG/MD)' },
 ] as const
 
 export default function AgentIntegrationHub({
@@ -222,7 +222,7 @@ curl -sS -X POST "${origin}/api/export" \\
             className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-fg)] hover:underline"
           >
             <Icon name="book-open" size={13} />
-            <span>完整文档与 7 套提示词 →</span>
+            <span>完整文档与 8 套提示词 →</span>
           </a>
         </div>
         <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">

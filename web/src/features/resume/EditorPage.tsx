@@ -2219,7 +2219,7 @@ export default function EditorPage({
         <div className="px-3.5 py-1.5 border-b border-[var(--brand-ring)]/40 bg-[var(--accent-soft)] text-[var(--accent-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Icon name="sparkles" size={14} />
-            <span>旧简历已导入。如果 PDF 原始排版有错位或想进一步量化润色，可让 AI Agent 一键整理为标准版式：</span>
+            <span>外部简历已导入并自动映射为标准 CVMD 1.0。如果原始 PDF 版式较复杂或想进一步量化润色，可让 AI Agent 一键整理：</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <Button
