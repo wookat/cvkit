@@ -426,7 +426,7 @@ describe('Live Director Studio — snapshots, cherry-pick revert, live status & 
     }
 
     // 1. Create resume + perform 2 non-conflicting MCP patches
-    const created = await callMcp('resume_create', { templateId: '22', title: '导演台测试简历', targetPages: 1 })
+    const created = await callMcp('resume_create', { templateId: 'fg_26_cn_tech_senior', title: '导演台测试简历', targetPages: 1 })
     expect(created.isError).toBe(false)
     const rid = created.data.resumeId as string
     const watchToken = new URL(created.data.liveWatchUrl as string).searchParams.get('t')!
@@ -615,5 +615,22 @@ describe('Live Director Studio — snapshots, cherry-pick revert, live status & 
       env,
     )
     expect(delGuide.status).toBe(200)
+
+    // 7. Stale non-flagship templateId ('22') in historical activity snapshot normalizes cleanly to DEFAULT_TEMPLATE_ID on live read
+    const staleAct = (env.DB as any)._tables.resume_activity.find((a: any) => a.id === step1Act.id)
+    if (staleAct) {
+      staleAct.before_state_json = JSON.stringify({
+        contentMd: '# Legacy Snapshot',
+        templateId: '22',
+        title: 'Old',
+        targetPages: 1,
+        opts: {},
+      })
+      const liveAfterStale = (await (
+        await app.fetch(new Request(`https://codecv.zalize.com/api/live/${rid}?t=${watchToken}`), env)
+      ).json()) as any
+      const normalized = liveAfterStale.activities.find((a: any) => a.id === step1Act.id)
+      expect(normalized?.beforeState?.templateId).toBe('fg_26_cn_tech_senior')
+    }
   })
 })

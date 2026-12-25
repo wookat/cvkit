@@ -1,12 +1,14 @@
-// 创作者自定义模板投稿、审核与模板社区公开读取路由（100% Zod + CSS 安全清洗 + Z Account Staff RBAC）
+// 创作者自定义模板投稿、审核、社区公开读取与官方模板使用/热度统计路由（100% Zod + CSS 安全清洗 + Z Account Staff RBAC）
 import type { Hono } from 'hono'
 import { TemplateSubmissionCreateSchema, TemplateSubmissionReviewSchema } from '../../../shared/schemas'
+import { DEFAULT_TEMPLATE_ID, normalizeTemplateLang, type TemplateRegion } from '../../../shared/templateCatalogMeta'
 import type { CommunityTemplateItem } from '../../../shared/types'
 import { sanitizeCustomCss } from '../../../web/src/features/resume/renderContract'
 import { canReadAdmin, canWriteAdmin } from '../../_auth'
 import { sanitizePaperOptions } from '../../_paper'
 import { forbidden, isValidTemplateId, notFound, now, rateLimit, rl429, safeWaitUntil, uid, type ApiEnv } from '../_ctx'
 import { problem } from '../_errors'
+import { readTemplateStatsMap, recordOfficialTemplateUse } from '../_templateStats'
 
 interface RawRow {
   id: string
@@ -18,6 +20,9 @@ interface RawRow {
   category: string
   tagsJson: string
   lang: string
+  region?: string
+  scenarioGroup?: string
+  style?: string
   paperSize: string
   primaryColor: string
   customCss: string
@@ -38,16 +43,20 @@ function toView(r: RawRow): CommunityTemplateItem {
   } catch {
     tags = []
   }
+  const safeBase = isValidTemplateId(r.baseTemplateId) ? r.baseTemplateId : DEFAULT_TEMPLATE_ID
   return {
     id: r.id,
     name: r.name,
     description: r.description || '',
-    baseTemplateId: r.baseTemplateId || '22',
+    baseTemplateId: safeBase,
     authorId: r.authorId,
     authorName: r.authorName || '社区创作者',
     category: r.category || '通用',
     tags,
-    lang: r.lang === 'en' || r.lang === 'bilingual' ? r.lang : 'zh',
+    lang: normalizeTemplateLang(r.lang),
+    region: (r.region as TemplateRegion) || 'cn',
+    scenarioGroup: r.scenarioGroup || '',
+    style: r.style || '',
     paperSize: r.paperSize === 'letter' ? 'letter' : 'a4',
     primaryColor: r.primaryColor || '#0072E5',
     customCss: r.customCss || '',
@@ -82,6 +91,20 @@ const SELECT_COLS = `
 `
 
 export function registerPublicTemplateRoutes(app: Hono<ApiEnv>) {
+  app.get('/template-stats', async c => {
+    const stats = await readTemplateStatsMap(c.env.DB)
+    c.header('Cache-Control', 'public, max-age=120, stale-while-revalidate=300')
+    return c.json(stats)
+  })
+
+  app.post('/templates/:id/use', async c => {
+    const id = c.req.param('id').replace(/^cv-/, '')
+    if (!isValidTemplateId(id)) return notFound(c, '模板不存在')
+    if (!(await rateLimit(c, 'tpl_use', 30, 60))) return rl429(c)
+    safeWaitUntil(c, recordOfficialTemplateUse(c.env.DB, id))
+    return c.json({ ok: true })
+  })
+
   app.get('/community-templates', async c => {
     try {
       const r = await c.env.DB.prepare(
@@ -130,7 +153,7 @@ export function registerAuthedTemplateRoutes(app: Hono<ApiEnv>) {
   app.post('/template-submissions', async c => {
     if (!(await rateLimit(c, 'tpl_sub', 5))) return rl429(c, '模板投稿过于频繁，请稍后再试')
     const body = TemplateSubmissionCreateSchema.parse(await c.req.json())
-    const safeBase = isValidTemplateId(body.baseTemplateId) ? body.baseTemplateId : '22'
+    const safeBase = isValidTemplateId(body.baseTemplateId) ? body.baseTemplateId : DEFAULT_TEMPLATE_ID
     const safeCss = sanitizeCustomCss(body.customCss) ?? ''
     let parsedOpts: Record<string, unknown> = {}
     try {

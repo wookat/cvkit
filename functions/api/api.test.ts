@@ -34,6 +34,7 @@ function makeEnv(opts: {
     master_resume: [],
     resume_item: [],
     item_variant: [],
+    master_activity: [],
     resume: [],
     resume_selection: [],
     resume_extra: [],
@@ -45,6 +46,9 @@ function makeEnv(opts: {
     post_reactions: [],
     mianjing_entries: [],
     ops_events: [],
+    template_stats: [],
+    template_daily_stats: [],
+    community_templates: [],
   }
 
   const db: any = {
@@ -78,9 +82,15 @@ function makeEnv(opts: {
         if (/FROM user_state/i.test(norm)) {
           if (/WHERE user_id\s*=\s*\?/i.test(norm)) {
             const hit = tables.user_state.filter(u => u.user_id === args[0])
+            if (/beta_gift_tier/i.test(norm)) {
+              return { cols: ['beta_gift_tier', 'beta_gift_expires_at'], rows: hit }
+            }
             return { cols: ['user_id', 'email', 'name', 'ai_credits', 'cached_tier', 'cached_tier_expires_at'], rows: hit }
           }
-          return { cols: ['user_id', 'email', 'name', 'ai_credits', 'cached_tier', 'created_at', 'updated_at'], rows: tables.user_state }
+          return {
+            cols: ['user_id', 'email', 'name', 'ai_credits', 'cached_tier', 'beta_gift_tier', 'created_at', 'updated_at'],
+            rows: tables.user_state,
+          }
         }
         if (/FROM user_checkins/i.test(norm)) {
           const hit = tables.user_checkins.filter(x => x.user_id === args[0])
@@ -94,20 +104,39 @@ function makeEnv(opts: {
             hit = hit.filter(m => m.user_id === args[0])
           }
           if (/select "id"/i.test(norm)) return { cols: ['id'], rows: hit }
-          return { cols: ['id', 'user_id', 'name', 'created_at', 'updated_at'], rows: hit }
+          return {
+            cols: ['id', 'user_id', 'name', 'default_template_id', 'header_md', 'default_paper_opts_json', 'created_at', 'updated_at'],
+            rows: hit.map(m => ({ default_template_id: 'plain', header_md: '', default_paper_opts_json: '{}', ...m })),
+          }
         }
         if (/FROM "?resume_item"?/i.test(norm)) {
           let hit = tables.resume_item
           if (/where.*"master_id"\s*=\s*\?/i.test(norm)) hit = hit.filter(i => i.master_id === args[0])
+          else if (/where.*"id"\s*=\s*\?/i.test(norm)) hit = hit.filter(i => i.id === args[0])
           else if (/where.*"id"\s+in/i.test(norm)) hit = hit.filter(i => args.includes(i.id))
-          return { cols: ['id', 'master_id', 'section', 'title', 'sort', 'meta_json', 'created_at', 'updated_at'], rows: hit }
+          if (/select "master_id"/i.test(norm)) return { cols: ['master_id'], rows: hit }
+          return {
+            cols: ['id', 'master_id', 'section', 'title', 'period', 'unified', 'sort', 'meta_json', 'created_at', 'updated_at'],
+            rows: hit.map(i => ({ period: '', unified: 0, ...i })),
+          }
         }
         if (/FROM "?item_variant"?/i.test(norm)) {
           let hit = tables.item_variant
           if (/where.*"item_id"\s+in/i.test(norm)) hit = hit.filter(v => args.includes(v.item_id))
           else if (/where.*"id"\s+in/i.test(norm)) hit = hit.filter(v => args.includes(v.id))
           else if (/where.*"item_id"\s*=\s*\?/i.test(norm)) hit = hit.filter(v => v.item_id === args[0])
-          return { cols: ['id', 'item_id', 'label', 'content_md', 'created_at'], rows: hit }
+          else if (/where.*"id"\s*=\s*\?/i.test(norm)) hit = hit.filter(v => v.id === args[0])
+          return {
+            cols: ['id', 'item_id', 'label', 'kind', 'content_md', 'created_at', 'updated_at'],
+            rows: hit.map(v => ({ kind: 'branch', updated_at: v.created_at ?? 0, ...v })),
+          }
+        }
+        if (/FROM "?master_activity"?/i.test(norm)) {
+          const hit = tables.master_activity.filter(a => a.master_id === args[0] && a.user_id === args[1])
+          return {
+            cols: ['id', 'master_id', 'actor', 'action', 'target_item_id', 'target_variant_id', 'target_resume_id', 'summary', 'detail_json', 'created_at'],
+            rows: hit,
+          }
         }
         if (/FROM "?resume_selection"?/i.test(norm)) {
           const hit = tables.resume_selection.filter(s => s.resume_id === args[0])
@@ -117,11 +146,12 @@ function makeEnv(opts: {
           const hit = tables.resume
             .filter(r => r.user_id === args[0])
             .map(r => ({
+              origin_kind: 'standalone',
               ...r,
               shared: tables.resume_extra.some(e => e.resume_id === r.id && e.field_key === 'share_on' && e.value_md === '1') ? 1 : 0,
             }))
           return {
-            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at', 'shared'],
+            cols: ['id', 'user_id', 'master_id', 'origin_kind', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at', 'shared'],
             rows: hit,
           }
         }
@@ -134,14 +164,16 @@ function makeEnv(opts: {
         }
         if (/FROM (?:"resume"|resume)(?:\s|$)/i.test(norm)) {
           let hit = tables.resume
-          if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
+          if (/where.*user_id\s*=\s*\?.*and.*master_id\s*=\s*\?.*and.*origin_kind\s*=\s*'master_derived'/i.test(norm)) {
+            hit = hit.filter(r => r.user_id === args[0] && r.master_id === args[1] && r.origin_kind === 'master_derived')
+          } else if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
             hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
-          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm)) {
+          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm) || /where user_id\s*=\s*\?/i.test(norm)) {
             hit = hit.filter(r => r.user_id === args[0])
           }
           return {
-            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
-            rows: hit,
+            cols: ['id', 'user_id', 'master_id', 'origin_kind', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
+            rows: hit.map(r => ({ origin_kind: 'standalone', ...r })),
           }
         }
         if (/FROM job_progress_events/i.test(norm)) {
@@ -175,6 +207,23 @@ function makeEnv(opts: {
             return { cols: ['kind', 'detail', 'username', 'createdAt'], rows: mapped }
           }
           return { cols: ['kind', 'detail', 'username', 'created_at'], rows: tables.ops_events }
+        }
+        if (/FROM template_stats/i.test(norm)) {
+          const rows = tables.template_stats.map(s => ({ id: s.template_id, uses: s.uses_count ?? 0, favs: s.fav_count ?? 0 }))
+          return { cols: ['id', 'uses', 'favs'], rows }
+        }
+        if (/FROM template_daily_stats/i.test(norm)) {
+          const sinceDay = args[0] ?? ''
+          const sums = new Map<string, number>()
+          for (const r of tables.template_daily_stats) {
+            if (sinceDay && r.day < sinceDay) continue
+            sums.set(r.template_id, (sums.get(r.template_id) ?? 0) + (r.uses ?? 0))
+          }
+          const rows = [...sums.entries()].map(([id, recent]) => ({ id, recent }))
+          return { cols: ['id', 'recent'], rows }
+        }
+        if (/FROM community_templates/i.test(norm)) {
+          return { cols: Object.keys(tables.community_templates[0] ?? {}), rows: tables.community_templates }
         }
         return { cols: [], rows: [] }
       }
@@ -215,9 +264,26 @@ function makeEnv(opts: {
             if (u) { u.ai_credits += 1; return { meta: { changes: 1 } } }
             return { meta: { changes: 0 } }
           }
-          if (/^UPDATE user_state SET ai_credits = \?/i.test(norm)) {
-            const u = tables.user_state.find(x => x.user_id === args[2])
-            if (u) { u.ai_credits = args[0]; return { meta: { changes: 1 } } }
+          if (/^UPDATE user_state SET /i.test(norm) && !/ai_credits = ai_credits [+-] 1/i.test(norm) && !/^UPDATE user_state SET cached_tier = \?/i.test(norm)) {
+            const setPart = norm.match(/^UPDATE user_state SET (.+?) WHERE/i)?.[1] ?? ''
+            const assignments = setPart.split(',').map(s => s.trim())
+            let bindIdx = 0
+            const updates: Record<string, unknown> = {}
+            for (const item of assignments) {
+              const [colRaw, rhsRaw] = item.split('=').map(s => s.trim())
+              const col = colRaw.replace(/"/g, '')
+              if (rhsRaw === '?') {
+                updates[col] = args[bindIdx++]
+              } else if (/^NULL$/i.test(rhsRaw)) {
+                updates[col] = null
+              }
+            }
+            const uidTarget = args[bindIdx]
+            const u = tables.user_state.find(x => x.user_id === uidTarget)
+            if (u) {
+              Object.assign(u, updates)
+              return { meta: { changes: 1 } }
+            }
             return { meta: { changes: 0 } }
           }
           if (/^UPDATE user_state SET cached_tier = \?/i.test(norm)) {
@@ -236,8 +302,23 @@ function makeEnv(opts: {
             return { meta: { changes: before - tables.mcp_tokens.length } }
           }
           if (/^INSERT INTO "?master_resume"?/i.test(norm)) {
-            const [id, user_id, name, created_at, updated_at] = args
-            tables.master_resume.push({ id, user_id, name, created_at, updated_at })
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { default_template_id: 'plain', header_md: '', default_paper_opts_json: '{}' }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.master_resume.push(obj)
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO "?master_activity"?/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { id: tables.master_activity.length + 1 }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.master_activity.push(obj)
+            return { meta: { changes: 1 } }
+          }
+          if (/^DELETE FROM "?master_activity"?/i.test(norm)) {
+            tables.master_activity = tables.master_activity.filter(a => !(a.master_id === args[0] && a.user_id === args[1]))
             return { meta: { changes: 1 } }
           }
           if (/^DELETE FROM "?master_resume"?/i.test(norm)) {
@@ -303,6 +384,38 @@ function makeEnv(opts: {
           }
           if (/^INSERT INTO ops_events/i.test(norm)) {
             tables.ops_events.push({ kind: args[0], detail: args[1], username: args[2], created_at: args[3] })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO template_stats/i.test(norm)) {
+            const tplId = args[0]
+            const existing = tables.template_stats.find(s => s.template_id === tplId)
+            const isFav = /fav_count\s*=\s*fav_count\s*\+\s*1/i.test(norm)
+            if (existing) {
+              if (isFav) existing.fav_count = (existing.fav_count ?? 0) + 1
+              else existing.uses_count = (existing.uses_count ?? 0) + 1
+            } else {
+              tables.template_stats.push({
+                template_id: tplId,
+                uses_count: isFav ? 0 : 1,
+                fav_count: isFav ? 1 : 0,
+                updated_at: args[args.length - 1],
+              })
+            }
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO template_daily_stats/i.test(norm)) {
+            const [tplId, day] = args
+            const existing = tables.template_daily_stats.find(s => s.template_id === tplId && s.day === day)
+            if (existing) existing.uses = (existing.uses ?? 0) + 1
+            else tables.template_daily_stats.push({ template_id: tplId, day, uses: 1 })
+            return { meta: { changes: 1 } }
+          }
+          if (/^INSERT INTO community_templates/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = {}
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.community_templates.push(obj)
             return { meta: { changes: 1 } }
           }
           return { meta: { changes: 1 } }
@@ -415,7 +528,8 @@ describe('overhauled /api/* and /api/mcp', () => {
     const me = await meRes.json() as any
     expect(me.userId).toBe('u_admin')
     expect(me.tier).toBe('pro')
-    expect(me.cvQuota).toBe(20)
+    expect(me.cvQuota).toBe(-1)
+    expect(me.betaMode).toBe(true)
     expect(me.canReadAdmin).toBe(true)
     expect(me.canWriteAdmin).toBe(true)
 
@@ -434,15 +548,22 @@ describe('overhauled /api/* and /api/mcp', () => {
     const nStats = await app.fetch(new Request('https://codecv.zalize.com/api/admin/stats', { headers: { Authorization: `Bearer ${normJwt}` } }), env)
     expect(nStats.status).toBe(403)
 
-    // admin can update aiCredits
+    // admin can update aiCredits and gift beta Max membership
     const aPatch = await app.fetch(new Request('https://codecv.zalize.com/api/admin/users/u_norm', {
       method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: `Bearer ${adminJwt}` },
-      body: JSON.stringify({ aiCredits: 50 }),
+      body: JSON.stringify({ aiCredits: 50, betaGiftTier: 'max' }),
     }), env)
     expect(aPatch.status).toBe(200)
+    const normMe = await (
+      await app.fetch(new Request('https://codecv.zalize.com/api/me', { headers: { Authorization: `Bearer ${normJwt}` } }), env)
+    ).json() as any
+    expect(normMe.tier).toBe('max')
+    expect(normMe.isPro).toBe(true)
+    expect(normMe.betaGiftTier).toBe('max')
+    expect(normMe.entitlementSource).toBe('beta_gift')
   })
 
-  it('supports cvk_* MCP token lifecycle, enforces resume quota on resume_select, and tier watermark on resume_export', async () => {
+  it('supports cvk_* MCP token lifecycle, unlimited beta resume storage, free beta Max claim & watermark removal', async () => {
     const key = await makeKey('k-mcp')
     const nowSec = Math.floor(Date.now() / 1000)
     const jwt = await signJwt(key.privateKey, 'k-mcp', {
@@ -462,12 +583,12 @@ describe('overhauled /api/* and /api/mcp', () => {
     const { id: tokenId, token: cvk } = await createRes.json() as any
     expect(cvk.startsWith('cvk_')).toBe(true)
 
-    // Seed a master + 1 item + 1 variant + 3 existing resumes (Free cap = 3)
+    // Seed a master + 1 item + 1 variant + 3 existing resumes
     tables.master_resume.push({ id: 'm1', user_id: 'u_mcp', name: 'Master', created_at: 1, updated_at: 1 })
     tables.resume_item.push({ id: 'i1', master_id: 'm1', section: 'project', title: 'P1', sort: 0, meta_json: '{}', created_at: 1, updated_at: 1 })
     tables.item_variant.push({ id: 'v1', item_id: 'i1', label: '默认', content_md: '- did X', created_at: 1 })
     for (let k = 0; k < 3; k++) {
-      tables.resume.push({ id: `r${k}`, user_id: 'u_mcp', master_id: 'm1', template_id: '22', title: `R${k}`, target_jd: '', content_md: '## R', target_pages: 1, created_at: 1, updated_at: 1 })
+      tables.resume.push({ id: `r${k}`, user_id: 'u_mcp', master_id: 'm1', template_id: 'fg_26_cn_tech_senior', title: `R${k}`, target_jd: '', content_md: '## R', target_pages: 1, created_at: 1, updated_at: 1 })
     }
 
     const mcpCall = (name: string, args: Record<string, unknown>, bearer = cvk) =>
@@ -481,26 +602,45 @@ describe('overhauled /api/* and /api/mcp', () => {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
       }), env)
 
-    // resume_select blocked at Free 3-resume cap
-    const selRes = await mcpCall('resume_select', { masterId: 'm1', templateId: '22', targetJd: 'FE', selections: [{ itemId: 'i1', variantId: 'v1', ord: 0 }] })
+    // During public beta, resume_select succeeds beyond 3 resumes (unlimited cloud storage!)
+    const selRes = await mcpCall('resume_select', { masterId: 'm1', templateId: 'fg_26_cn_tech_senior', targetJd: 'FE', selections: [{ itemId: 'i1', variantId: 'v1', ord: 0 }] })
     expect(selRes.status).toBe(200)
     const selBody = await selRes.text()
-    expect(selBody).toContain('quota')
+    expect(selBody).not.toContain('quota')
+    expect(selBody).toContain('resumeId')
 
     // resume_inspect stays unwatermarked
-    const inspRes = await mcpCall('resume_inspect', { resumeId: 'r0', templateId: '22' })
+    const inspRes = await mcpCall('resume_inspect', { resumeId: 'r0', templateId: 'fg_26_cn_tech_senior' })
     expect(inspRes.status).toBe(200)
     const inspBody = await inspRes.text()
     expect(inspBody).toContain('image/png')
     expect(capturedHtml.length).toBeGreaterThanOrEqual(1)
     expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
 
-    // resume_export applies watermark for free tier
+    // resume_export applies watermark for free tier before claiming beta gift
     const expRes = await mcpCall('resume_export', { resumeId: 'r0' })
     expect(expRes.status).toBe(200)
     const expBody = await expRes.text()
     expect(expBody).toContain('application/pdf')
     expect(capturedHtml[capturedHtml.length - 1]).toContain('codecv.zalize.com')
+
+    // Self-service free beta Max membership claim via POST /api/beta-gift immediately unlocks watermark-free export on MCP too!
+    const giftRes = await app.fetch(new Request('https://codecv.zalize.com/api/beta-gift', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ tier: 'max' }),
+    }), env)
+    expect(giftRes.status).toBe(200)
+    const giftJson = await giftRes.json() as any
+    expect(giftJson.tier).toBe('max')
+    expect(giftJson.isPro).toBe(true)
+    expect(giftJson.cvQuota).toBe(-1)
+
+    const expProRes = await mcpCall('resume_export', { resumeId: 'r0' })
+    expect(expProRes.status).toBe(200)
+    const expProBody = await expProRes.text()
+    expect(expProBody).toContain('application/pdf')
+    expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
 
     // Revoking token immediately blocks MCP
     const delRes = await app.fetch(new Request(`https://codecv.zalize.com/api/mcp-tokens/${tokenId}`, {
@@ -538,7 +678,7 @@ describe('overhauled /api/* and /api/mcp', () => {
     try {
       const r1 = await app.fetch(new Request('https://codecv.zalize.com/api/jd/generate', {
         method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
-        body: JSON.stringify({ masterId: 'm1', jd: '高级前端 React', templateId: '22', targetPages: 1 }),
+        body: JSON.stringify({ masterId: 'm1', jd: '高级前端 React', templateId: 'fg_26_cn_tech_senior', targetPages: 1 }),
       }), env)
       expect(r1.status).toBe(201)
       expect(seenPrompt).toContain('1 页')
@@ -546,7 +686,7 @@ describe('overhauled /api/* and /api/mcp', () => {
       // 2nd call hits 0 AI credits -> 403 quota
       const r2 = await app.fetch(new Request('https://codecv.zalize.com/api/jd/generate', {
         method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
-        body: JSON.stringify({ masterId: 'm1', jd: '后端', templateId: '22', targetPages: 2 }),
+        body: JSON.stringify({ masterId: 'm1', jd: '后端', templateId: 'fg_26_cn_tech_senior', targetPages: 2 }),
       }), env)
       expect(r2.status).toBe(403)
     } finally {
@@ -801,7 +941,7 @@ describe('overhauled /api/* and /api/mcp', () => {
     try {
       const dupGen = await app.fetch(new Request('https://codecv.zalize.com/api/jd/generate', {
         method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
-        body: JSON.stringify({ masterId: 'm_big', jd: '前端', templateId: '22' }),
+        body: JSON.stringify({ masterId: 'm_big', jd: '前端', templateId: 'fg_26_cn_tech_senior' }),
       }), env)
       expect(dupGen.status).toBe(201)
       expect((await dupGen.json() as any).count).toBe(1)
@@ -975,5 +1115,74 @@ describe('overhauled /api/* and /api/mcp', () => {
     } finally {
       globalThis.fetch = origFetch
     }
+  })
+
+  it('tracks official flagship template usage telemetry, aggregates /api/template-stats, and enforces pure 6-language community submissions', async () => {
+    const key = await makeKey('k-tpl-stats')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwt = await signJwt(key.privateKey, 'k-tpl-stats', {
+      sub: 'u_tpl', email: 'tpl@zalize.com', name: 'TplUser', email_verified: true,
+      role: 'user', permissions: [], tier: 'free',
+      iss: 'https://account.zalize.com', aud: 'zalize', iat: nowSec - 5, exp: nowSec + 600,
+    })
+    const { env } = makeEnv({ pub: key.pub, tierByUser: { u_tpl: 'free' } })
+
+    // 1. Empty stats returns 200 {}
+    const emptyRes = await app.fetch(new Request('https://codecv.zalize.com/api/template-stats'), env)
+    expect(emptyRes.status).toBe(200)
+    expect(await emptyRes.json()).toEqual({})
+
+    // 2. Deleted legacy templateId ('22') returns 404 on /use; valid flagship returns 200 and updates stats
+    const legacyUse = await app.fetch(
+      new Request('https://codecv.zalize.com/api/templates/22/use', { method: 'POST', headers: { 'cf-connecting-ip': '198.51.100.11' } }),
+      env,
+    )
+    expect(legacyUse.status).toBe(404)
+
+    const validUse = await app.fetch(
+      new Request('https://codecv.zalize.com/api/templates/fg_26_cn_tech_senior/use', { method: 'POST', headers: { 'cf-connecting-ip': '198.51.100.11' } }),
+      env,
+    )
+    expect(validUse.status).toBe(200)
+
+    const statsRes = await app.fetch(new Request('https://codecv.zalize.com/api/template-stats'), env)
+    expect(statsRes.status).toBe(200)
+    const statsBody = (await statsRes.json()) as Record<string, { uses: number; favs: number; hot: number }>
+    expect(statsBody.fg_26_cn_tech_senior?.uses).toBe(1)
+    expect(statsBody.fg_26_cn_tech_senior?.favs).toBe(0)
+    expect(statsBody.fg_26_cn_tech_senior?.hot).toBeGreaterThan(4)
+
+    // 3. Community submissions accept pure languages like 'ja' and reject removed 'bilingual' with 400
+    const badBilingual = await app.fetch(
+      new Request('https://codecv.zalize.com/api/template-submissions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({
+          name: '中英双语测试',
+          baseTemplateId: 'fg_26_cn_tech_senior',
+          lang: 'bilingual',
+          sampleMd: '# Test\n## Education\n- Valid sample markdown content longer than twenty chars.',
+        }),
+      }),
+      env,
+    )
+    expect(badBilingual.status).toBe(400)
+
+    const goodJa = await app.fetch(
+      new Request('https://codecv.zalize.com/api/template-submissions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({
+          name: '東京エンジニア職務経歴書',
+          baseTemplateId: 'fg_181_ja_shokumu_swe',
+          lang: 'ja',
+          sampleMd: '# 佐藤 健太\n## 職務経歴\n- GoとKubernetesを用いたマイクロサービス設計と運用を担当しました。',
+        }),
+      }),
+      env,
+    )
+    expect(goodJa.status).toBe(201)
+    const jaBody = (await goodJa.json()) as { lang: string }
+    expect(jaBody.lang).toBe('ja')
   })
 })

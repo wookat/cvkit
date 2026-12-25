@@ -23,10 +23,12 @@ import {
   notFound,
   now,
   ownResume,
+  safeWaitUntil,
   uid,
   validateOwnedSelections,
   type ApiEnv,
 } from '../_ctx'
+import { recordOfficialTemplateUse } from '../_templateStats'
 import { problem } from '../_errors'
 import {
   LIVE_WATCH_TTL_SEC,
@@ -119,6 +121,7 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       updatedAt: ts,
     }
     await dbOf(c).insert(s.resume).values(row)
+    safeWaitUntil(c, recordOfficialTemplateUse(c.env.DB, row.templateId))
     const actor = c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user'
     await recordResumeActivity(c.env.DB, {
       resumeId: row.id,

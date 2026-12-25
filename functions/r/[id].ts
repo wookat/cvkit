@@ -1,7 +1,8 @@
-// /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 160 套皮肤 CSS + 持久化 paper_opts + 可收录 SEO
+// /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 200 套旗舰皮肤 CSS + 持久化 paper_opts + 可收录 SEO
 import { BRAND } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
+import { DEFAULT_TEMPLATE_ID } from '../../shared/templateCatalogMeta'
 import {
   buildPaperExtraCss,
   FONT_STYLESHEETS,
@@ -43,14 +44,14 @@ export const onRequestGet: PagesFunction = async (context) => {
     }
     const photo = sanitizePhotoDataUrl(exMap.get('photo'))
     const rawTpl = String(r.template_id || '').replace(/^cv-/, '')
-    const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
+    const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : DEFAULT_TEMPLATE_ID
     const seed = await templateSeed(env, context.request.url, safeTpl).catch((): { slug?: string } => ({}))
     const contentMd = migrateLegacyCodeCvMd(r.content_md || '')
     const paperHtml = renderPaper(contentMd, seed, opts, photo)
     const paperExtraCss = buildPaperExtraCss(opts)
     const paperDim = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)]
     const candidateSkin = skinHref(seed.slug || safeTpl)
-    const skin = SAFE_SKIN_RE.test(candidateSkin) ? candidateSkin : '/css/style_22.css'
+    const skin = SAFE_SKIN_RE.test(candidateSkin) ? candidateSkin : `/css/style_${DEFAULT_TEMPLATE_ID}.css`
 
     const origin = new URL(context.request.url).origin
     const title = r.title || '公开简历'

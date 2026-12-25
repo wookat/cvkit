@@ -8,7 +8,8 @@ import {
   ProgressPatchSchema,
 } from '../../../shared/schemas'
 import type { ProgressEvent, ProgressRecord } from '../../../shared/types'
-import { execBatch, notFound, now, uid, type ApiEnv } from '../_ctx'
+import { execBatch, notFound, now, safeWaitUntil, uid, type ApiEnv } from '../_ctx'
+import { recordOfficialTemplateFavorite } from '../_templateStats'
 
 export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
   app.get('/favorites', async c => {
@@ -29,6 +30,7 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
         .bind(c.get('userId'), tplId)
         .run()
     }
+    safeWaitUntil(c, recordOfficialTemplateFavorite(c.env.DB, tplId, on))
     return c.json({ ok: true })
   })
 

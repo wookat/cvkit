@@ -235,12 +235,15 @@ export const communityTemplates = sqliteTable('community_templates', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
-  baseTemplateId: text('base_template_id').notNull().default('22'),
+  baseTemplateId: text('base_template_id').notNull().default('fg_26_cn_tech_senior'),
   authorId: text('author_id').notNull(),
   authorName: text('author_name').notNull().default(''),
   category: text('category').notNull().default('通用'),
   tagsJson: text('tags_json').notNull().default('[]'),
   lang: text('lang').notNull().default('zh'),
+  region: text('region').notNull().default('cn'),
+  scenarioGroup: text('scenario_group').notNull().default(''),
+  style: text('style').notNull().default(''),
   paperSize: text('paper_size').notNull().default('a4'),
   primaryColor: text('primary_color').notNull().default('#0072E5'),
   customCss: text('custom_css').notNull().default(''),
@@ -252,3 +255,16 @@ export const communityTemplates = sqliteTable('community_templates', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })
+
+export const templateStats = sqliteTable('template_stats', {
+  templateId: text('template_id').primaryKey(),
+  usesCount: integer('uses_count').notNull().default(0),
+  favCount: integer('fav_count').notNull().default(0),
+  updatedAt: integer('updated_at').notNull().default(0),
+})
+
+export const templateDailyStats = sqliteTable('template_daily_stats', {
+  templateId: text('template_id').notNull(),
+  day: text('day').notNull(),
+  uses: integer('uses').notNull().default(0),
+}, t => [primaryKey({ columns: [t.templateId, t.day] })])

@@ -1,6 +1,7 @@
 // /gallery 简历广场 SSR 页：公开分享简历列表，直连静态 WebP 封面 + 统一 Figma Studio UI3 顶栏
 import { BRAND } from '../shared/brand'
 import { coverHref } from '../shared/compose'
+import { DEFAULT_TEMPLATE_ID } from '../shared/templateCatalogMeta'
 import { TPL_SET } from './_catalog'
 import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml, tplName } from './_seo/render'
 
@@ -16,8 +17,8 @@ export const onRequestGet: PagesFunction = async context => {
     const list = rows.results ?? []
     const items = list
       .map((r, idx) => {
-        const rawTpl = String(r.tpl || '22').replace(/^cv-/, '')
-        const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : '22'
+        const rawTpl = String(r.tpl || DEFAULT_TEMPLATE_ID).replace(/^cv-/, '')
+        const safeTpl = TPL_SET.has(rawTpl) ? rawTpl : DEFAULT_TEMPLATE_ID
         const stage = STAGE_COLORS[idx % STAGE_COLORS.length]
         return `<a class="card" href="/r/${encodeURIComponent(String(r.id))}"><div class="stage" style="background:${stage}"><img src="${esc(coverHref(safeTpl))}" loading="lazy" alt="${esc(r.title || '简历预览')}"></div><div class="meta"><b>${esc(r.title || '未命名简历')}</b><div class="sub"><span class="tpl-tag">${esc(tplName(safeTpl))}</span><span>${new Date(r.updated_at).toLocaleDateString('zh-CN')}</span></div></div></a>`
       })

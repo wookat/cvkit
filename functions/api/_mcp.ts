@@ -77,6 +77,8 @@ import {
   type CatalogEntry,
 } from '../../shared/templateCatalogMeta'
 import { recordOfficialTemplateUse } from './_templateStats'
+import {
+  applyLayoutEdit,
   applyResumePatches,
   formatNumberedLines,
   sanitizeInlineImageSrc,
@@ -1814,7 +1816,7 @@ export default function mcpRoute() {
       },
       async ({ resumeId, contentMd, jd, targetPages }) => {
         let md = contentMd ?? ''
-        let tplId = DEFAULT_TEMPLATE_ID
+        let tplId: string = DEFAULT_TEMPLATE_ID
         let savedJd = jd ?? ''
         let savedTargetPages = targetPages ?? null
         let savedOpts: PaperOptions = {}

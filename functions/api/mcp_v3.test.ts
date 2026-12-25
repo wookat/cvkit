@@ -554,7 +554,7 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     // cvk_* works on REST /api/resumes (create + list)
     const createRes = await app.fetch(new Request('https://codecv.zalize.com/api/resumes', {
       method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${cvk}` },
-      body: JSON.stringify({ templateId: '22', title: 'REST 创建', contentMd: '## Hello' }),
+      body: JSON.stringify({ templateId: 'fg_26_cn_tech_senior', title: 'REST 创建', contentMd: '## Hello' }),
     }), env)
     expect(createRes.status).toBe(201)
     const created = (await createRes.json()) as { id: string }
@@ -607,16 +607,24 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
       return parseMcpText(await res.text())
     }
 
-    // 1. Discovery: template_list + snippet_list
+    // 1. Discovery: template_list (200 flagships + 6 pure languages + scenarioId filter) + snippet_list
     const tpls = await callTool('template_list', { query: '前端', limit: 5 })
     expect(tpls.isError).toBe(false)
     expect(tpls.data.templates.length).toBeGreaterThan(0)
+
+    const allFlagships = await callTool('template_list', { limit: 5 })
+    expect(allFlagships.isError).toBe(false)
+    expect(allFlagships.data.total).toBe(200)
+
+    const jaTpls = await callTool('template_list', { lang: 'ja', limit: 20 })
+    expect(jaTpls.isError).toBe(false)
+    expect(jaTpls.data.total).toBe(8)
 
     const snips = await callTool('snippet_list', {})
     expect(snips.data.snippets.length).toBe(10)
 
     // 2. Create standalone resume with template seed -> returns stable liveWatchUrl
-    const created = await callTool('resume_create', { templateId: '22', title: '林见微-前端简历', targetPages: 1 })
+    const created = await callTool('resume_create', { templateId: 'fg_26_cn_tech_senior', title: '林见微-前端简历', targetPages: 1 })
     expect(created.isError).toBe(false)
     const rid = created.data.resumeId as string
     const watchUrl = new URL(created.data.liveWatchUrl as string)
@@ -807,7 +815,7 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     const tinyPngDataUrl =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 
-    const created = await callTool('resume_create', { templateId: '22', title: 'Media MCP Test' })
+    const created = await callTool('resume_create', { templateId: 'fg_26_cn_tech_senior', title: 'Media MCP Test' })
     expect(created.isError).toBe(false)
     const rid = created.data.resumeId as string
 

@@ -12,9 +12,16 @@ import type {
   ResumeLivePayload,
   RevertActivityResult,
 } from '../../shared/types'
+import { DEFAULT_TEMPLATE_ID } from '../../shared/templateCatalogMeta'
+import { TPL_SET } from '../_catalog'
 import { sanitizePhotoDataUrl } from '../_paper'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
 import { execBatch, now, parsePaperOptsJson, uid, type Bindings } from './_ctx'
+
+function safeTemplateId(raw: unknown): string {
+  const id = String(raw || '').trim()
+  return TPL_SET.has(id) ? id : DEFAULT_TEMPLATE_ID
+}
 
 export const LIVE_WATCH_TTL_SEC = 86_400
 const LIVE_STATUS_TTL_SEC = 90
@@ -49,7 +56,7 @@ export function compactStepState(state: LiveStepState | null | undefined): LiveS
   const photo = state.photo && state.photo.length <= 2048 ? state.photo : undefined
   return {
     contentMd: String(state.contentMd ?? '').slice(0, 100_000),
-    templateId: String(state.templateId || '22'),
+    templateId: safeTemplateId(state.templateId),
     title: String(state.title ?? '').slice(0, 120),
     targetPages: typeof state.targetPages === 'number' ? state.targetPages : null,
     opts: state.opts && typeof state.opts === 'object' ? state.opts : {},
@@ -431,6 +438,7 @@ export async function revertResumeActivityStep(
     appliedMode = subsequentCount === 0 ? 'cherry-pick' : 'rollback-to-before'
     nextState = {
       ...beforeState,
+      templateId: safeTemplateId(beforeState.templateId),
       photo: beforeState.photo ?? currentState.photo,
     }
   } else {
@@ -502,7 +510,7 @@ export async function revertResumeActivityStep(
 
     nextState = {
       contentMd: nextMd,
-      templateId: nextTpl,
+      templateId: safeTemplateId(nextTpl),
       title: nextTitle,
       targetPages: nextTargetPages,
       opts: nextOpts,
@@ -688,7 +696,7 @@ function parseStepStateJson(raw: string | null | undefined): LiveStepState | nul
     if (!parsed || typeof parsed !== 'object' || typeof parsed.contentMd !== 'string') return null
     return {
       contentMd: parsed.contentMd,
-      templateId: String(parsed.templateId || '22'),
+      templateId: safeTemplateId(parsed.templateId),
       title: String(parsed.title ?? ''),
       targetPages: typeof parsed.targetPages === 'number' ? parsed.targetPages : null,
       opts: parsed.opts && typeof parsed.opts === 'object' ? parsed.opts : {},
@@ -1071,7 +1079,7 @@ export async function getResumeLiveState(
       resume: {
         id: row.id,
         title: row.title ?? '',
-        templateId: row.template_id,
+        templateId: safeTemplateId(row.template_id),
         contentMd: currentMd,
         targetPages: row.target_pages ?? null,
         opts: extras.opts as Record<string, unknown>,
