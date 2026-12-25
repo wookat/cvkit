@@ -45,6 +45,7 @@ import {
 
 const ResumeBody = z.object({
   masterId: z.string().nullable().optional(),
+  originKind: z.enum(['standalone', 'master_derived']).optional(),
   templateId: z.string().refine(isValidTemplateId, 'invalid templateId'),
   title: z.string().max(120).optional(),
   targetJd: z.string().max(6_000).optional(),
@@ -56,6 +57,7 @@ interface ResumeListRow {
   id: string
   user_id: string
   master_id: string | null
+  origin_kind: string | null
   template_id: string
   title: string | null
   target_jd: string | null
@@ -69,7 +71,7 @@ interface ResumeListRow {
 export function registerResumeRoutes(app: Hono<ApiEnv>) {
   app.get('/resumes', async c => {
     const res = await c.env.DB.prepare(
-      `SELECT r.id, r.user_id, r.master_id, r.template_id, r.title, r.target_jd, r.content_md, r.target_pages, r.created_at, r.updated_at,
+      `SELECT r.id, r.user_id, r.master_id, r.origin_kind, r.template_id, r.title, r.target_jd, r.content_md, r.target_pages, r.created_at, r.updated_at,
         EXISTS(SELECT 1 FROM resume_extra e WHERE e.resume_id = r.id AND e.field_key = 'share_on' AND e.value_md = '1') AS shared
        FROM resume r WHERE r.user_id = ? ORDER BY r.updated_at DESC`,
     )
@@ -79,6 +81,7 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       id: r.id,
       userId: r.user_id,
       masterId: r.master_id ?? null,
+      originKind: (r.origin_kind === 'master_derived' ? 'master_derived' : 'standalone') as 'standalone' | 'master_derived',
       templateId: r.template_id,
       title: r.title ?? '',
       targetJd: r.target_jd ?? '',
@@ -99,10 +102,14 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
     }
     const b = ResumeBody.parse(await c.req.json())
     const ts = now()
+    const masterId = b.masterId || null
+    const originKind: 'standalone' | 'master_derived' =
+      b.originKind ?? (masterId && (b.targetJd || '').trim() ? 'master_derived' : 'standalone')
     const row = {
       id: uid(),
       userId: c.get('userId'),
-      masterId: b.masterId || null,
+      masterId,
+      originKind,
       templateId: b.templateId,
       title: b.title ?? '',
       targetJd: b.targetJd ?? '',
@@ -317,9 +324,21 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       ),
     ]
     await execBatch(c.env.DB, stmts)
+    let linkedMasterId: string | undefined
+    if (list.length > 0) {
+      const [firstItem] = await dbOf(c)
+        .select({ masterId: s.resumeItem.masterId })
+        .from(s.resumeItem)
+        .where(eq(s.resumeItem.id, list[0].itemId))
+        .limit(1)
+      linkedMasterId = firstItem?.masterId
+    }
     await dbOf(c)
       .update(s.resume)
-      .set({ updatedAt: now() })
+      .set({
+        updatedAt: now(),
+        ...(linkedMasterId ? { masterId: linkedMasterId, originKind: 'master_derived' } : {}),
+      })
       .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
     await recordResumeActivity(c.env.DB, {
       resumeId: rid,
@@ -343,9 +362,21 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       ),
     ]
     await execBatch(c.env.DB, stmts)
+    let linkedMasterId: string | undefined
+    if (list.length > 0) {
+      const [firstItem] = await dbOf(c)
+        .select({ masterId: s.resumeItem.masterId })
+        .from(s.resumeItem)
+        .where(eq(s.resumeItem.id, list[0].itemId))
+        .limit(1)
+      linkedMasterId = firstItem?.masterId
+    }
     await dbOf(c)
       .update(s.resume)
-      .set({ updatedAt: now() })
+      .set({
+        updatedAt: now(),
+        ...(linkedMasterId ? { masterId: linkedMasterId, originKind: 'master_derived' } : {}),
+      })
       .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
     const afterState = await captureLiveStepState(c.env.DB, rid)
     await recordResumeActivity(c.env.DB, {

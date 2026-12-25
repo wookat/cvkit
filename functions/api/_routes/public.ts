@@ -17,7 +17,7 @@ import * as s from '../../schema'
 import exportRoute, { measureResume, renderResume } from '../_export'
 import { getResumeLiveState, verifyLiveWatchToken } from '../_live'
 import mcpRoute from '../_mcp'
-import { dbOf, notFound, rateLimit, rl429, safeWaitUntil, type ApiEnv } from '../_ctx'
+import { dbOf, isValidMasterTemplateId, notFound, rateLimit, rl429, safeWaitUntil, type ApiEnv } from '../_ctx'
 import { logJson, problem, zodFieldErrors } from '../_errors'
 
 interface GlobalWithCaches {
@@ -338,6 +338,9 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       return problem(c, 400, 'validation_error', '测量参数无效', { errors: zodFieldErrors(parsed.error) })
     }
     const b = parsed.data
+    if (!isValidMasterTemplateId(b.templateId)) {
+      return problem(c, 400, 'validation_error', '模板不可用或不存在')
+    }
     const metrics = await measureResume(c, {
       md: b.md,
       templateId: b.templateId,

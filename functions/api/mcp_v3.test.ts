@@ -113,11 +113,12 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
           const hit = tables.resume
             .filter(r => r.user_id === args[0])
             .map(r => ({
+              origin_kind: 'standalone',
               ...r,
               shared: tables.resume_extra.some(e => e.resume_id === r.id && e.field_key === 'share_on' && e.value_md === '1') ? 1 : 0,
             }))
           return {
-            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at', 'shared'],
+            cols: ['id', 'user_id', 'master_id', 'origin_kind', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at', 'shared'],
             rows: hit,
           }
         }
@@ -132,8 +133,8 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
           }
           if (/^select "id" from/i.test(norm)) return { cols: ['id'], rows: hit }
           return {
-            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
-            rows: hit,
+            cols: ['id', 'user_id', 'master_id', 'origin_kind', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
+            rows: hit.map(r => ({ origin_kind: 'standalone', ...r })),
           }
         }
         return { cols: [], rows: [] }
