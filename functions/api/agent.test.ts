@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compactDiffLines, computeSimpleLineDiff } from '../../shared/cvmdPrompt'
+import { AgentChatSchema } from '../../shared/schemas'
 import type { AgentSseEvent } from '../../shared/types'
 import { runResumeAgentStream } from './_agent'
 import type { ApiContext, OptionalAiGuardOk } from './_ctx'
@@ -502,6 +503,28 @@ describe('Resume Agent Engine (functions/api/_agent.ts)', () => {
     if (cssMut && cssMut.type === 'mutation' && cssMut.mutation.kind === 'opts') {
       expect(cssMut.mutation.opts.customCss).toContain('border-left: 3px solid #0072E5')
       expect(cssMut.mutation.opts.customCss).not.toContain('@import')
+    }
+  })
+
+  it('accepts negative overflowPx slack in AgentChatSchema when resume fits under targetPages', () => {
+    const parsed = AgentChatSchema.safeParse({
+      messages: [{ role: 'user', content: '美化一下样式' }],
+      context: {
+        md: '# 程远航\n\n## 教育背景\n- 清华大学',
+        templateId: 'fg_25_cn_campus_pro',
+        targetPages: 1,
+        pageMetrics: {
+          pageCount: 1,
+          contentHeightPx: 1066,
+          overflowPx: -57,
+          fits: true,
+          sectionHeights: [{ title: '教育背景', heightPx: 120 }],
+        },
+      },
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.context.pageMetrics?.overflowPx).toBe(0)
     }
   })
 })

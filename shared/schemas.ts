@@ -174,13 +174,21 @@ export const AgentChatSchema = z.object({
       .object({
         pageCount: z.number().int().min(0).max(20),
         contentHeightPx: z.number().min(0).max(50_000),
-        overflowPx: z.number().min(0).max(50_000),
+        overflowPx: z
+          .number()
+          .min(-50_000)
+          .max(50_000)
+          .transform(v => Math.max(0, v)),
         fits: z.boolean(),
         sectionHeights: z
           .array(
             z.object({
               title: z.string().max(120),
-              heightPx: z.number().min(0).max(20_000),
+              heightPx: z
+                .number()
+                .min(-5_000)
+                .max(20_000)
+                .transform(v => Math.max(0, v)),
             }),
           )
           .max(40)

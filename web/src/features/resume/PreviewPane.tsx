@@ -908,19 +908,19 @@ const PreviewPane = forwardRef<
       }
     }
 
-    const overflowPx = tp ? naturalH - tp * pageH : 0
+    const overflowPx = tp ? Math.max(0, naturalH - tp * pageH) : 0
     const sectionHeights: SectionHeight[] = el
       ? Array.from(el.querySelectorAll('.resume-module')).map(mod => {
           const hm = mod as HTMLElement
           const mRawH = hm.offsetHeight || hm.getBoundingClientRect().height / zoom
           return {
             title: (mod.querySelector('h2')?.textContent || '未命名小节').trim().slice(0, 32),
-            heightPx: Math.ceil(mRawH),
+            heightPx: Math.max(0, Math.ceil(mRawH)),
           }
         })
       : []
     return {
-      contentHeightPx: naturalH,
+      contentHeightPx: Math.max(0, naturalH),
       pageCount,
       targetPages: tp,
       overflowPx,
