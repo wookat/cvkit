@@ -1,6 +1,6 @@
 ---
 name: cvkit
-description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export factory-grade A4/US Letter resumes across 22 scenarios (campus, experienced, executive, Kaoyan, Baoyan, PhD, academic CV, civil service, SOE, licensed pros, creative, blue-collar, US/UK/EU/JP global) and 8 special personas via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown (1-6 dynamic columns + L/C/R/J justify), Cloudflare R2 /i/ image hosting, multi-master personal resume libraries with origin/branch variants, pure-doc/160-skin master preview, chronological life history, surgical line/text patching, avatar border/shadow & inline/floating/watermark controls, ATS keyword audits (39 MCP tools), live director studio with trajectory playback/visual stage compare/single-step undo/interactive canvas guidance pins, local-agent bridge (resume & master workbench), and PDF/PNG/Markdown export.
+description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export factory-grade A4/US Letter resumes across 22 scenarios (campus, experienced, executive, Kaoyan, Baoyan, PhD, academic CV, civil service, SOE, licensed pros, creative, blue-collar, US/UK/EU/JP global) and 8 special personas via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 200 original flagship templates across 6 pure languages (zh/en/ja/ko/de/fr), CVMD 1.0 Markdown (1-6 dynamic columns + L/C/R/J justify), Cloudflare R2 /i/ image hosting, multi-master personal resume libraries with origin/branch variants, pure-doc/200-skin master preview, chronological life history, surgical line/text patching, avatar border/shadow & inline/floating/watermark controls, ATS keyword audits (39 MCP tools), live director studio with trajectory playback/visual stage compare/single-step undo/interactive canvas guidance pins, local-agent bridge (resume & master workbench), and PDF/PNG/Markdown export.
 ---
 
 # cvkit 专业简历专家 Agent Skill（四轴全场景体系 × 39 工具 × 大简历母库工作台 × 出厂级四道闸）
@@ -62,16 +62,16 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 ## 两条标准执行工作流
 
 ### 工作流 A：新建 / 精修单份简历
-1. **读手册 + 选皮肤**：按四轴路由读 1–2 份 Playbook → `template_list({ query, lang })` 从 **160 套**皮肤选定 `templateId`。
+1. **读手册 + 选皮肤**：按四轴路由读 1–2 份 Playbook → `template_list({ query, lang })` 从 **200 套官方旗舰**皮肤选定 `templateId`。
 2. **创建并分享实时观摩**：`resume_create({ templateId, title, targetPages, useTemplateSeed: true })` → 立刻给用户发 `liveWatchUrl`。
 3. **结构化改稿与精调**：`resume_md_get` → `resume_patch` / `resume_insert_block` / `resume_layout_edit`（支持 1–6 列与 `left/center/right/justify`）→ `resume_style_set`（配色/字号/行距/页边距/纸张/ATS 无照片/正文两端对齐）→ `resume_avatar_set` / `resume_image_insert` / `resume_image_style`。
 4. **四道闸验收与交付**：`resume_ats_audit` + `resume_inspect` 确认视觉与指标全部达标 → `resume_export({ resumeId, format: 'pdf' | 'png' | 'md' })` 交付定稿，汇报改写亮点与 `[约 X%]` 待确认清单。
 
 ### 工作流 B：大简历母库维护（1 份人生大简历 → N 份岗位定制简历）
-1. **定位或创建母库**：`master_list` 获取 `masterId`；新建多母库用 `master_create`（默认 `plain` 极简纯文档预览，可设置 `headerMd` 个人名片头与任意 160 套默认模板），批量导入用 `master_import_structured`，整库分叉用 `master_clone`。
+1. **定位或创建母库**：`master_list` 获取 `masterId`；新建多母库用 `master_create`（默认 `plain` 极简纯文档预览，可设置 `headerMd` 个人名片头与任意 200 套默认模板），批量导入用 `master_import_structured`，整库分叉用 `master_clone`。
 2. **分块沉淀与多岗位派生分支**：`master_get({ masterId })` 审视全部 9 大分区经历（含 `period` 时间段与 `unified` 通用必带标记）；用 `item_upsert`（`variantKind: "origin" | "branch"`）、`variant_update`、`variant_delete`（受唯一分支保护）、`item_delete` 维护经历与多分支表达；用 `master_update_settings` 更新默认模板/名片头。
 3. **大简历预览与时间线复盘**：`master_preview({ masterId, mode: 'primary' | 'all_branches' })` 生成完整个人大简历 Markdown；`master_history({ masterId, order: 'desc' | 'asc' })` 按时间顺序梳理修改轨迹。
-4. **按 JD + 自选模板一键派生投递简历**：先 `template_list` 确认 160 套正式模板之一（不可用 `plain`）→ `resume_select({ masterId, templateId, title, targetJd, targetPages, selections })` 自动继承抬头名片与布局中性纸张参数并建立母库派生谱系 → 立刻发 `liveWatchUrl` → 执行四道闸验收闭环与导出。
+4. **按 JD + 自选模板一键派生投递简历**：先 `template_list` 确认 200 套官方旗舰模板之一（不可用 `plain`）→ `resume_select({ masterId, templateId, title, targetJd, targetPages, selections })` 自动继承抬头名片与布局中性纸张参数并建立母库派生谱系 → 立刻发 `liveWatchUrl` → 执行四道闸验收闭环与导出。
 
 ---
 
@@ -79,7 +79,7 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 
 | 分类 | 工具名 | 用途 |
 |---|---|---|
-| 发现与模板（2） | `template_list`、`snippet_list` | 检索 160 套全行业皮肤与 10 种内置 CVMD 1.0 结构化模块 |
+| 发现与模板（2） | `template_list`、`snippet_list` | 检索 200 套全行业 6 语种官方旗舰皮肤与 10 种内置 CVMD 1.0 结构化模块 |
 | 大简历母库（12） | `master_list`、`master_create`、`master_get`、`master_update_settings`、`master_clone`、`master_preview`、`master_history`、`master_import_structured`、`item_upsert`、`item_delete`、`variant_update`、`variant_delete` | 多母库建库/整库克隆、默认皮肤与名片头设置、9 大分区 + 母本/分支维护、完整大简历预览（主本/全分支）与人生修改时间线查询 |
 | 简历生命周期（7） | `resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete` | 创建、查询、从母库按 JD 派生建稿（自动继承抬头与中性版面参数）、改名/换肤/控页与删除 |
 | 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 行号读取、局部 Patch、安全插块、1–6 列/表格/两端对齐、样式控页与 `customCss`、头像边框阴影、插图与底层水印 |

@@ -19,11 +19,21 @@ import type {
   BridgeDevice,
   PublicAiInfo,
 } from '../../../../shared/types'
+import { ByokSettingsDialog } from '../../components/ByokSettingsCard'
 import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type ChatTurn } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useByokConfig } from '../../core/byok'
 import { useI18n } from '../../core/i18n'
 import { Alert, Badge, Button, Icon, IconButton, Textarea } from '../../design-system'
+import {
+  buildCursorDeepLink,
+  buildOneSentencePrompt,
+  buildTerminalSetupCmd,
+  buildVsCodeDeepLink,
+  detectDefaultShell,
+  ensureAutoMcpToken,
+} from '../account/agentOneClick'
 import { analyzeResumeAts } from './atsAnalyzer'
 import { resolvePaperSize, type PaperOptions, type TemplateSeed } from './renderContract'
 
@@ -576,6 +586,8 @@ export default function AiAgentPanel({
   const [selectionCtx, setSelectionCtx] = useState<AgentSelectionContext | null>(null)
   const [publicAi, setPublicAi] = useState<PublicAiInfo | null>(null)
   const [selectedModel, setSelectedModel] = useState('')
+  const [byokOpen, setByokOpen] = useState(false)
+  const { config: byokCfg, active: byokActive } = useByokConfig()
   const [guestRemaining, setGuestRemaining] = useState<number | null>(null)
   const [thinkingOverrides, setThinkingOverrides] = useState<Record<string, boolean>>({})
   const [toolGroupOverrides, setToolGroupOverrides] = useState<Record<string, boolean>>({})
@@ -732,18 +744,12 @@ export default function AiAgentPanel({
       login()
       return null
     }
-    if (autoToken && autoToken.startsWith('cvk_')) return autoToken
     setMintingToken(true)
     setTokenErr('')
     try {
-      const created = await api.createMcpToken(`Web 一键接入 (${new Date().toLocaleDateString()})`)
-      setAutoToken(created.token)
-      try {
-        sessionStorage.setItem('cvkit_auto_mcp_token_v1', created.token)
-      } catch {
-        // ignore
-      }
-      return created.token
+      const { token } = await ensureAutoMcpToken(autoToken, `Web 一键接入 (${new Date().toLocaleDateString()})`)
+      if (token !== autoToken) setAutoToken(token)
+      return token
     } catch (e: unknown) {
       setTokenErr(e instanceof Error ? e.message : '自动签发令牌失败，请前往账号页管理旧令牌')
       return null
@@ -752,13 +758,16 @@ export default function AiAgentPanel({
     }
   }, [autoToken, isAuthed, login])
 
-  const buildOneSentenceInstallPrompt = (tok: string) =>
-    `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP 与全套简历专家 Skill Playbooks 的自动安装与接入，我的个人访问令牌是 ${tok}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+  const buildOneSentenceInstallPrompt = (tok: string) => buildOneSentencePrompt(origin, tok)
 
   const buildOneLineBridgeCmd = (tok: string) =>
-    isWin
-      ? `$env:CVKIT_TOKEN='${tok}'; & ([scriptblock]::Create((irm '${origin}/setup.ps1'))) -Bridge`
-      : `CVKIT_TOKEN='${tok}' curl -fsSL '${origin}/setup.sh' | bash -s -- --bridge`
+    buildTerminalSetupCmd(origin, tok, detectDefaultShell(), true)
+
+  const launchDeepLink = async (client: 'cursor' | 'vscode') => {
+    const tok = await ensureRealToken()
+    if (!tok) return
+    window.location.href = client === 'cursor' ? buildCursorDeepLink(origin, tok) : buildVsCodeDeepLink(origin, tok)
+  }
 
   const buildDirectEditPrompt = () => {
     const scenarioText = activeScenario ? `${activeScenario.label}（${activeScenario.id}）` : ''
@@ -1224,7 +1233,7 @@ export default function AiAgentPanel({
       {
         icon: 'layout-grid',
         label: '为我的方向推荐并换一套高级皮肤',
-        prompt: '请分析我这份简历的岗位方向，从 160 套模板库中挑一套最专业清爽的旗舰皮肤帮我一键切换，并顺手把主题色和版式微调到最佳状态。',
+        prompt: '请分析我这份简历的岗位方向，从 200 套官方旗舰模板库中挑一套最专业清爽的皮肤帮我一键切换，并顺手把主题色和版式微调到最佳状态。',
       },
       {
         icon: 'file-text',
@@ -1436,6 +1445,24 @@ export default function AiAgentPanel({
                     <button
                       type="button"
                       disabled={mintingToken}
+                      onClick={() => void launchDeepLink('cursor')}
+                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                    >
+                      <Icon name="external-link" size={11.5} />
+                      <span className="truncate">一键唤起 Cursor</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mintingToken}
+                      onClick={() => void launchDeepLink('vscode')}
+                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                    >
+                      <Icon name="external-link" size={11.5} />
+                      <span className="truncate">一键唤起 VS Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mintingToken}
                       onClick={() => void copyWithAutoToken('bridge')}
                       className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
@@ -1481,7 +1508,17 @@ export default function AiAgentPanel({
           </div>
         ) : (
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
-          {models.length > 1 ? (
+          {byokActive ? (
+            <button
+              type="button"
+              onClick={() => setByokOpen(true)}
+              className="h-6 px-2 rounded-[var(--radius-md)] border border-[var(--comp-border)] bg-[var(--comp-soft)] text-[11px] font-medium text-[var(--comp-fg)] inline-flex items-center gap-1 cursor-pointer max-w-[200px]"
+              title="当前使用浏览器本地自接模型（点击修改或关闭）"
+            >
+              <Icon name="key" size={11} />
+              <span className="truncate">自接：{byokCfg.model}</span>
+            </button>
+          ) : models.length > 1 ? (
             <div className="flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] border border-[var(--border-default)] max-w-full">
               {models.map(m => {
                 const lockedForGuest = !isAuthed && m.id !== defaultModelId
@@ -1519,20 +1556,36 @@ export default function AiAgentPanel({
             </span>
           )}
 
-          {isAuthed && me ? (
-            <Badge tone={me.isPro ? 'accent' : 'neutral'} className="shrink-0">
-              {me.isPro ? 'Pro 无限次' : `余 ${me.aiCredits} 次`}
-            </Badge>
-          ) : (
-            <button
-              type="button"
-              onClick={() => login()}
-              className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
-              title="未登录每日免费体验 5 次，登录立领 10 次"
-            >
-              {guestRemaining !== null ? `免登录余 ${guestRemaining}/5 次` : '免登录免费用 · 登录领 10 次'}
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!byokActive && (
+              <button
+                type="button"
+                onClick={() => setByokOpen(true)}
+                className="h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1 cursor-pointer"
+                title="接入你自己的 OpenAI / DeepSeek / OpenRouter / Gemini 密钥"
+              >
+                <Icon name="key" size={11} />
+                <span>自接模型</span>
+              </button>
+            )}
+            {byokActive ? (
+              <Badge tone="success" className="shrink-0">免扣额度</Badge>
+            ) : isAuthed && me ? (
+              <Badge tone={me.isPro ? 'accent' : 'neutral'} className="shrink-0">
+                {me.isPro ? 'Pro 无限次' : `余 ${me.aiCredits} 次`}
+              </Badge>
+            ) : (
+              <button
+                type="button"
+                onClick={() => login()}
+                className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
+                title="未登录每日免费体验 5 次，登录立领 10 次"
+              >
+                {guestRemaining !== null ? `免登录余 ${guestRemaining}/5 次` : '免登录免费用 · 登录领 10 次'}
+              </button>
+            )}
+          </div>
+          <ByokSettingsDialog open={byokOpen} onClose={() => setByokOpen(false)} />
         </div>
         )}
 
@@ -1688,7 +1741,7 @@ export default function AiAgentPanel({
                 <span>直接说目标，我会动手改好画布</span>
               </div>
               <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                支持多模态视觉看图自检、画布「框选指给 Agent」截图精修、选区引用与批注队列批量执行、编写自定义 CSS、1–6 列多栏与两端对齐、切换 160 套模板与 ATS 体检，每轮修改均支持 Diff 对比与一键撤销。
+                支持多模态视觉看图自检、画布「框选指给 Agent」截图精修、选区引用与批注队列批量执行、编写自定义 CSS、1–6 列多栏与两端对齐、切换 200 套官方旗舰模板与 ATS 体检，每轮修改均支持 Diff 对比与一键撤销。
               </p>
             </div>
 

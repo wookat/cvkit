@@ -1,4 +1,4 @@
-// 按 JD 智能定制面板：支持自选 160 套模板、云端 & 访客/本地母库双模一键成稿、通用块优先、批量海投与差距分析
+// 按 JD 智能定制面板：支持自选 200 套官方旗舰模板、云端 & 访客/本地母库双模一键成稿、通用块优先、批量海投与差距分析
 import { useEffect, useState } from 'react'
 import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, SelItem } from '../../../../shared/types'
 import RichMarkdown from '../../components/RichMarkdown'
@@ -205,7 +205,7 @@ export default function JdTailorPanel({
       {allowTemplatePick && (
         <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-2">
           <div className="min-w-0">
-            <div className="text-[11px] text-[var(--ink-muted)]">目标简历模板（160 套任选）</div>
+            <div className="text-[11px] text-[var(--ink-muted)]">目标简历模板（200 套官方旗舰任选）</div>
             <div className="text-[12.5px] font-semibold text-[var(--ink-primary)] truncate">{effectiveTplName}</div>
           </div>
           <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
@@ -363,7 +363,7 @@ export default function JdTailorPanel({
           selectedTemplateId={pickedTemplateId}
           includePlain={false}
           title="选择派生简历的目标模板"
-          description="从 160 套官方简历皮肤中任选一套，AI 会自动把母库经历与该模板版式结合成稿。"
+          description="从 200 套官方旗舰简历皮肤中任选一套，AI 会自动把母库经历与该模板版式结合成稿。"
           onSelect={setPickedTemplateId}
         />
       )}

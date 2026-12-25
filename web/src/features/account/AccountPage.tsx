@@ -1,79 +1,164 @@
-// 账号与会员中心：Figma Studio UI3 权益矩阵、当前方案徽章、无裸反引号 ZAL-* 兑换、本地 JSON 备份与 MCP 令牌管理
+// 账号与会员中心：清晰 4 栏目分页导航（账号概览 | 会员与测试礼包 | AI Agent 一键接入 | 密钥与数据）+ 公测免费领 Pro/Max 会员 + 云端无限存储
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { McpTokenMeta } from '../../../../shared/types'
+import type { BridgeDevice, McpTokenMeta } from '../../../../shared/types'
+import ByokSettingsCard from '../../components/ByokSettingsCard'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { localStore } from '../../core/localStore'
-import { Alert, Badge, Button, Card, Icon, Input, PageHeader, PageShell } from '../../design-system'
+import { Alert, Badge, Button, Card, Icon, Input, PageHeader, PageShell, Tabs } from '../../design-system'
 import AgentIntegrationHub from './AgentIntegrationHub'
+import { copyTextReliable, setCachedSessionToken } from './agentOneClick'
+
+type AccountTab = 'overview' | 'membership' | 'agent' | 'security'
 
 const TIER_LABEL: Readonly<Record<string, string>> = {
-  free: '免费版',
+  free: '公测免费版',
   pro: 'Pro 会员',
   max: 'Max 会员',
 }
 
 const TIERS = [
   {
-    key: 'free',
-    name: '免费版 Free',
-    tagline: '免登录即写 · 长期可用',
+    key: 'free' as const,
+    name: '公测免费版 Free',
+    tagline: '公测阶段云端不限量 · 免登录也可立即体验',
     highlight: false,
     items: [
-      '免登录本地无限草稿，160 套官方模板 + 社区原创免费用',
-      '登录后云端同步最多 3 份简历，可投稿自定义 CSS 模板',
-      '免登录每日 5 次 AI，登录后赠 10 次 + 每日签到 +3 次',
-      '矢量 PDF 打印 / 可编辑 Word（.docx）/ Markdown 免费导出',
+      '登录后所有简历自动同步上云，测试期云端存储不限份数',
+      '200 套官方旗舰多语种模板 + 社区原创皮肤免费使用，可投稿自定义 CSS',
+      '每日签到免费领 AI 额度，支持矢量 PDF / Word / MD 导出',
+      '随时可免费一键升级领取测试期 Pro / Max 体验会员',
     ],
   },
   {
-    key: 'pro',
+    key: 'pro' as const,
     name: 'Pro 会员',
-    tagline: '经 Z Account 权益 / 官方兑换码激活',
-    highlight: true,
+    tagline: '测试阶段限时免费领取 · 或 Z Account 兑换激活',
+    highlight: false,
     items: [
-      '云端同步最多 20 份简历，多端漫游与实时观摩',
+      '云端简历不限份数，全自动实时同步与 30 版云端快照',
       '多模态 AI 视觉审阅 / 自定义 CSS / 按 JD 定制无限次',
       '云端高清 PDF / PNG 与浏览器打印全无水印',
-      'Zalize 账户中心跨产品权益互通',
+      '实时观摩导演台：轨迹回放、并排/卷帘对比与单步精准撤回',
     ],
   },
   {
-    key: 'max',
+    key: 'max' as const,
     name: 'Max 会员',
-    tagline: '经 Z Account 权益 / 官方兑换码激活',
-    highlight: false,
+    tagline: '测试阶段限时免费赠送 · 全套旗舰能力拉满',
+    highlight: true,
     items: [
-      '云端简历份数不限，多岗海投无上限',
-      '多模态 AI 定制与批量海投全部无限次',
-      '全部导出无水印 + 29 工具 MCP / 本机 Bridge 完整闭环',
-      '支持官方 ZAL-* 兑换码秒级激活',
+      '云端简历与大简历母库全不限量，多岗海投无上限',
+      '多模态 AI 深度精修、视觉自检与批量 JD 定制全部无限次',
+      '全部导出无水印 + 32 工具 MCP / 本机 Bridge / 交互指导完整闭环',
+      '支持 Zalize 跨产品权益互通与 ZAL-* 官方兑换码',
     ],
   },
 ] as const
 
-function LocalBackupCard({ onLocalChanged }: { onLocalChanged?: () => void }) {
-  const { toast, confirm } = useFeedback()
-  const fileRef = useRef<HTMLInputElement>(null)
-  const sum = localStore.summary()
+function parseTabFromHash(): AccountTab {
+  if (typeof location === 'undefined') return 'overview'
+  const h = location.hash.replace(/^#/, '').toLowerCase()
+  if (h === 'membership' || h === 'plan' || h === 'pro' || h === 'max') return 'membership'
+  if (h === 'agent' || h === 'mcp' || h === 'bridge') return 'agent'
+  if (h === 'security' || h === 'tokens' || h === 'keys' || h === 'data' || h === 'byok' || h === 'model') {
+    return 'security'
+  }
+  return 'overview'
+}
 
-  const handleExport = () => {
+export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
+  const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
+  const { toast, confirm } = useFeedback()
+
+  const [tab, setTab] = useState<AccountTab>(parseTabFromHash)
+  const [code, setCode] = useState('')
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [redeemBusy, setRedeemBusy] = useState(false)
+  const [claimingTier, setClaimingTier] = useState<'pro' | 'max' | null>(null)
+
+  const [tokens, setTokens] = useState<McpTokenMeta[]>([])
+  const [devices, setDevices] = useState<BridgeDevice[]>([])
+  const [tokName, setTokName] = useState('')
+  const [newToken, setNewToken] = useState('')
+  const [copiedTok, setCopiedTok] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const switchTab = useCallback((next: AccountTab) => {
+    setTab(next)
+    try {
+      const nextHash = next === 'overview' ? '' : `#${next}`
+      history.replaceState({}, '', `${location.pathname}${location.search}${nextHash}`)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  useEffect(() => {
+    const onHash = () => setTab(parseTabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const loadAccountExtras = useCallback(() => {
+    if (!isAuthed) {
+      setTokens([])
+      setDevices([])
+      return
+    }
+    api.mcpTokens().then(setTokens).catch(() => {})
+    api.bridgeDevices().then(setDevices).catch(() => {})
+  }, [isAuthed])
+
+  useEffect(() => {
+    if (isAuthed) {
+      void refreshMe()
+      loadAccountExtras()
+    }
+  }, [isAuthed, refreshMe, loadAccountExtras])
+
+  const handleClaimBetaGift = async (tier: 'pro' | 'max') => {
+    if (!isAuthed) {
+      toast('请先登录 Zalize 账号，即可免费一键领取测试期会员', 'info')
+      login()
+      return
+    }
+    setClaimingTier(tier)
+    setErr('')
+    setMsg('')
+    try {
+      await api.claimBetaGift(tier)
+      await refreshMe({ forceToken: false })
+      const okText = `已免费领取测试期 ${tier.toUpperCase()} 会员，全套权益即刻生效！`
+      setMsg(okText)
+      toast(okText, 'success')
+    } catch (e: unknown) {
+      const text = `领取失败：${e instanceof Error ? e.message : String(e)}`
+      setErr(text)
+      toast(text, 'error')
+    } finally {
+      setClaimingTier(null)
+    }
+  }
+
+  const handleExportJsonBackup = () => {
     const json = localStore.exportBackup()
     const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `cvkit-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `cvkit-local-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     toast('本地 JSON 备份已下载', 'success')
   }
 
-  const handleImport = async (f: File) => {
+  const handleImportJsonBackup = async (f: File) => {
     const ok = await confirm(
-      '从 JSON 备份恢复将覆盖当前浏览器中的本地草稿（不会删除已同步到云端的数据）。确认继续？',
-      { title: '恢复本地备份' },
+      '将导入 JSON 备份中的简历与经历（已登录状态下会自动同步至云端）。确认继续？',
+      { title: '导入 JSON 备份' },
     )
     if (!ok) return
     try {
@@ -81,329 +166,585 @@ function LocalBackupCard({ onLocalChanged }: { onLocalChanged?: () => void }) {
       const res = localStore.importBackup(text)
       onLocalChanged?.()
       toast(
-        `恢复成功：${res.masters} 个母库 / ${res.items} 条经历 / ${res.resumes} 份简历 / ${res.progress} 条投递`,
+        `导入成功：${res.masters} 个母库 / ${res.items} 条经历 / ${res.resumes} 份简历 / ${res.progress} 条投递`,
         'success',
       )
     } catch (e: unknown) {
-      toast(`恢复失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`导入失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
-  return (
-    <Card padding="lg" className="space-y-3 border-[var(--border-strong)]">
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        onChange={async e => {
-          const f = e.target.files?.[0]
-          if (f) await handleImport(f)
-          e.target.value = ''
-        }}
-      />
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Icon name="shield" size={16} className="text-[var(--accent-fg)]" />
-            <h2 className="text-sm font-semibold text-[var(--ink-primary)]">本地数据备份与迁移</h2>
-            <Badge tone="success">免登录可用</Badge>
-          </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            当前浏览器本地存有 {sum.resumes} 份简历草稿 · {sum.items} 条母库经历 · {sum.progress} 条投递记录 ·{' '}
-            {sum.favorites} 个收藏。随时可导出完整 JSON 备份或跨浏览器一键恢复。
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <Button variant="primary" size="sm" icon="download" onClick={handleExport}>
-            导出 JSON 备份
-          </Button>
-          <Button variant="secondary" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
-            从 JSON 恢复
-          </Button>
-        </div>
-      </div>
-    </Card>
-  )
-}
-
-function TierMatrix({ currentTier }: { currentTier?: string }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {TIERS.map(t => {
-        const isCurrent = currentTier === t.key
-        return (
-          <Card
-            key={t.key}
-            padding="lg"
-            className={`space-y-3 flex flex-col ${
-              t.highlight ? 'border-[var(--accent-fg)] ring-1 ring-[var(--accent-soft)]' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{t.name}</h3>
-              {isCurrent ? (
-                <Badge tone="success">当前方案</Badge>
-              ) : t.highlight ? (
-                <Badge tone="accent">推荐</Badge>
-              ) : null}
-            </div>
-            <p className="text-[11px] text-[var(--ink-muted)]">{t.tagline}</p>
-            <ul className="space-y-2 text-xs text-[var(--ink-secondary)] pt-1">
-              {t.items.map(line => (
-                <li key={line} className="flex items-start gap-2">
-                  <Icon name="check" size={14} className="text-[var(--accent-fg)] mt-0.5" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )
-      })}
-    </div>
-  )
-}
-
-export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
-  const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
-  const { toast } = useFeedback()
-  const [code, setCode] = useState('')
-  const [msg, setMsg] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const [tokens, setTokens] = useState<McpTokenMeta[]>([])
-
-  const loadTokens = useCallback(() => {
-    if (isAuthed) api.mcpTokens().then(setTokens).catch(() => {})
-  }, [isAuthed])
-
-  useEffect(() => {
-    if (isAuthed) {
-      void refreshMe()
-      loadTokens()
-    }
-  }, [isAuthed, refreshMe, loadTokens])
-
-  const hasMe = Boolean(me)
-  useEffect(() => {
-    if (typeof location !== 'undefined' && location.hash === '#agent') {
-      requestAnimationFrame(() => {
-        document.getElementById('agent')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
-    }
-  }, [isAuthed, hasMe])
-
-  if (!isAuthed || !me) {
-    return (
-      <PageShell tier="workspace">
-        <PageHeader title="账号与会员方案" subtitle="免登录本地无限草稿，登录 Zalize 账号解锁云端同步、Agent 令牌与会员权益。" />
-
-        <Card padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold text-[var(--ink-primary)]">登录 Zalize 统一账号中心</h2>
-              <Badge tone="neutral">当前：本地免登录</Badge>
-            </div>
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-xl">
-              登录后你的本地简历草稿会自动保留，并支持一键云端同步、AI 润色与 JD 成稿、公开分享链接、MCP 接入以及{' '}
-              <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
-                ZAL-*
-              </code>{' '}
-              官方兑换码激活。
-            </p>
-          </div>
-          <Button variant="primary" size="md" iconRight="arrow-right" className="shrink-0" onClick={() => login()}>
-            登录 / 兑换会员码
-          </Button>
-        </Card>
-
-        <div id="agent" className="scroll-mt-16">
-          <AgentIntegrationHub
-            isAuthed={false}
-            tokens={[]}
-            onTokensChanged={loadTokens}
-            onLogin={() => login()}
-          />
-        </div>
-        <LocalBackupCard onLocalChanged={onLocalChanged} />
-        <TierMatrix currentTier="free" />
-      </PageShell>
-    )
-  }
+  const localSum = localStore.summary()
 
   return (
-    <PageShell tier="workspace">
+    <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title="账号与会员"
+        title="账号与会员中心"
+        subtitle="测试阶段云端存储不限份数，登录后简历自动同步上云，支持免费一键领取 Pro / Max 会员与全客户端一键接入。"
         actions={
-          <>
-            <a
-              href="https://account.zalize.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-colors"
-            >
-              <span>Z Account 中心</span>
-              <Icon name="external-link" size={12} />
-            </a>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="log-out"
-              className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-              onClick={() => logout()}
-            >
-              退出登录
+          isAuthed && me ? (
+            <>
+              <a
+                href="https://account.zalize.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-colors"
+              >
+                <span>Z Account 中心</span>
+                <Icon name="external-link" size={12} />
+              </a>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="log-out"
+                className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                onClick={() => logout()}
+              >
+                退出登录
+              </Button>
+            </>
+          ) : (
+            <Button variant="primary" size="sm" iconRight="arrow-right" onClick={() => login()}>
+              登录 Zalize 账号
             </Button>
-          </>
+          )
         }
       />
 
-      {/* 身份与实时权益卡片 */}
-      <Card padding="lg" className="space-y-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-base bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] shrink-0">
-            {(me.name || me.email || 'Z').slice(0, 1).toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <div className="font-semibold text-sm flex items-center gap-2 flex-wrap">
-              <span>{me.name || me.email}</span>
-              <Badge tone={me.isPro ? 'success' : 'neutral'}>{TIER_LABEL[me.tier] || me.tier}</Badge>
-              {me.isLifetime && <Badge tone="warning">终身有效</Badge>}
-              {!me.isLifetime && me.expiresAt && (
-                <span className="text-xs text-[var(--ink-muted)]">
-                  有效期至 {new Date(me.expiresAt).toLocaleDateString()}
-                </span>
-              )}
-            </div>
-            <div className="text-xs text-[var(--ink-secondary)] mt-0.5">{me.email}</div>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="refresh"
-            className="ml-auto"
-            onClick={async () => {
-              await refreshMe({ forceToken: true })
-              toast('已刷新最新权益', 'success')
-            }}
-          >
-            刷新权益
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-default)]">
-          <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3">
-            <div className="text-xs text-[var(--ink-muted)]">云端简历</div>
-            <div className="font-semibold text-lg mt-0.5">
-              {me.resumeCount} / {me.cvQuota === -1 ? '不限' : me.cvQuota}
-            </div>
-          </div>
-          <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3">
-            <div className="text-xs text-[var(--ink-muted)]">AI 剩余次数</div>
-            <div className="font-semibold text-lg mt-0.5">{me.isPro ? '无限' : me.aiCredits}</div>
-          </div>
-          <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3">
-            <div className="text-xs text-[var(--ink-muted)]">导出水印</div>
-            <div className="font-semibold text-lg mt-0.5">{me.isPro ? '无水印' : '轻水印'}</div>
-          </div>
-          <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3">
-            <div className="text-xs text-[var(--ink-muted)]">连续签到</div>
-            <div className="font-semibold text-lg mt-0.5">{me.streak} 天</div>
-          </div>
-        </div>
-
-        {!me.isPro && (
-          <div className="pt-1">
-            <Button
-              variant={me.checkedToday ? 'secondary' : 'accent'}
-              size="sm"
-              icon={me.checkedToday ? 'check' : 'sparkles'}
-              disabled={me.checkedToday}
-              onClick={async () => {
-                try {
-                  const r = await api.checkin()
-                  const text = r.first ? `签到成功 +3 AI 次数（连签 ${r.streak} 天）` : '今日已签过'
-                  setMsg(text)
-                  setErr('')
-                  toast(text, 'success')
-                  await refreshMe()
-                } catch (e: unknown) {
-                  setErr(e instanceof Error ? e.message : String(e))
-                }
-              }}
-            >
-              {me.checkedToday ? '今日已签到' : '每日签到领取 +3 AI 次数'}
-            </Button>
+      {/* 清晰 4 栏目分页导航条 */}
+      <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--border-default)] pb-3">
+        <Tabs
+          size="md"
+          ariaLabel="账号与会员栏目切换"
+          value={tab}
+          onChange={switchTab}
+          options={[
+            { value: 'overview', label: '账号概览', icon: 'user' },
+            { value: 'membership', label: '会员与测试礼包', icon: 'sparkles' },
+            { value: 'agent', label: 'AI Agent 一键接入', icon: 'wand' },
+            { value: 'security', label: '密钥与数据', icon: 'key' },
+          ]}
+        />
+        {isAuthed && me && (
+          <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+            <Badge tone={me.tier === 'max' ? 'accent' : me.isPro ? 'success' : 'neutral'}>
+              {TIER_LABEL[me.tier] || me.tier}
+            </Badge>
+            {me.entitlementSource === 'beta_gift' && <Badge tone="success">公测免费赠送</Badge>}
           </div>
         )}
-      </Card>
+      </div>
 
-      {/* Z Account 官方兑换码（无原始反引号） */}
-      <Card padding="lg" className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Icon name="key" size={16} className="text-[var(--accent-fg)]" />
-          <h2 className="text-sm font-semibold">兑换会员码（Z Account）</h2>
-        </div>
-        <p className="text-xs text-[var(--ink-secondary)]">
-          输入 Z Account 颁发的官方会员兑换码（格式如{' '}
-          <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
-            ZAL-XXXX-XXXX-XXXX
-          </code>
-          ），验证后秒级生效。
-        </p>
-        <div className="flex gap-2 items-end flex-wrap">
-          <Input
-            aria-label="会员兑换码"
-            wrapperClassName="flex-1 min-w-[220px]"
-            className="font-studio-mono uppercase"
-            placeholder="ZAL-XXXX-XXXX-XXXX"
-            value={code}
-            onChange={e => setCode(e.target.value)}
-          />
-          <Button
-            variant="primary"
-            size="md"
-            loading={busy}
-            disabled={!code.trim()}
-            onClick={async () => {
-              setBusy(true)
-              setMsg('')
-              setErr('')
-              try {
-                const res = await redeemCode(code.trim())
-                setCode('')
-                const okMsg = `兑换成功：已激活 ${res.granted.planCode}（${
-                  TIER_LABEL[res.granted.tier] || res.granted.tier
-                }）`
-                setMsg(okMsg)
-                toast(okMsg, 'success')
-              } catch (e: unknown) {
-                setErr(`兑换失败：${e instanceof Error ? e.message : String(e)}`)
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            立即兑换
-          </Button>
-        </div>
-        {msg && <Alert tone="success">{msg}</Alert>}
-        {err && <Alert tone="danger">{err}</Alert>}
-      </Card>
+      {msg && <Alert tone="success">{msg}</Alert>}
+      {err && <Alert tone="danger">{err}</Alert>}
 
-      <TierMatrix currentTier={me.tier} />
-      <LocalBackupCard onLocalChanged={onLocalChanged} />
-      <div id="agent" className="scroll-mt-16">
+      {/* 栏目 1：账号概览 */}
+      {tab === 'overview' && (
+        <div className="space-y-4">
+          {!isAuthed || !me ? (
+            <Card padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base font-semibold text-[var(--ink-primary)]">登录 Zalize 统一账号中心</h2>
+                  <Badge tone="neutral">当前：免登录访客</Badge>
+                  <Badge tone="accent">公测福利开放中</Badge>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-xl">
+                  登录后你的所有简历将自动全量同步至云端（公测期不限份数），并可免费一键领取测试期 Pro / Max 体验会员与一键接入本地 AI Agent。
+                </p>
+              </div>
+              <Button variant="primary" size="md" iconRight="arrow-right" className="shrink-0" onClick={() => login()}>
+                立即登录 / 领免费会员
+              </Button>
+            </Card>
+          ) : (
+            <Card padding="lg" className="space-y-4">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-base bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] shrink-0">
+                  {(me.name || me.email || 'Z').slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm flex items-center gap-2 flex-wrap">
+                    <span>{me.name || me.email}</span>
+                    <Badge tone={me.isPro ? 'success' : 'neutral'}>{TIER_LABEL[me.tier] || me.tier}</Badge>
+                    {me.entitlementSource === 'beta_gift' && <Badge tone="accent">测试期免费赠送</Badge>}
+                    {me.isLifetime && <Badge tone="warning">终身有效</Badge>}
+                    {!me.isLifetime && me.expiresAt && (
+                      <span className="text-xs text-[var(--ink-muted)]">
+                        有效期至 {new Date(me.expiresAt).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-[var(--ink-secondary)] mt-0.5">{me.email}</div>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="refresh"
+                  className="ml-auto"
+                  onClick={async () => {
+                    await refreshMe({ forceToken: true })
+                    loadAccountExtras()
+                    toast('已刷新最新权益与设备状态', 'success')
+                  }}
+                >
+                  刷新权益
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-default)]">
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
+                  <div className="text-xs text-[var(--ink-muted)]">云端简历存储</div>
+                  <div className="font-semibold text-lg mt-0.5">
+                    {me.resumeCount} <span className="text-xs font-normal text-[var(--status-success-fg)]">/ 不限量</span>
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
+                  <div className="text-xs text-[var(--ink-muted)]">AI 剩余额度</div>
+                  <div className="font-semibold text-lg mt-0.5">{me.isPro ? '无限次' : `${me.aiCredits} 次`}</div>
+                </div>
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
+                  <div className="text-xs text-[var(--ink-muted)]">导出权益</div>
+                  <div className="font-semibold text-lg mt-0.5">{me.isPro ? '全无水印' : '免费导出'}</div>
+                </div>
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
+                  <div className="text-xs text-[var(--ink-muted)]">已接入 Agent</div>
+                  <div className="font-semibold text-lg mt-0.5">
+                    {tokens.length} 密钥 · {devices.length} 设备
+                  </div>
+                </div>
+              </div>
+
+              {!me.isPro && (
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon="sparkles"
+                    loading={claimingTier === 'max'}
+                    onClick={() => void handleClaimBetaGift('max')}
+                  >
+                    公测福利：一键免费领取 Max 会员
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={me.checkedToday ? 'check' : 'sparkles'}
+                    disabled={me.checkedToday}
+                    onClick={async () => {
+                      try {
+                        const r = await api.checkin()
+                        const text = r.first ? `签到成功 +3 AI 次数（连签 ${r.streak} 天）` : '今日已签过'
+                        setMsg(text)
+                        setErr('')
+                        toast(text, 'success')
+                        await refreshMe()
+                      } catch (e: unknown) {
+                        setErr(e instanceof Error ? e.message : String(e))
+                      }
+                    }}
+                  >
+                    {me.checkedToday ? `今日已签到（连签 ${me.streak} 天）` : '每日签到 +3 AI'}
+                  </Button>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* 快捷直达入口卡片 */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Card padding="md" className="flex flex-col justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Icon name="sparkles" size={14} className="text-[var(--accent-fg)]" />
+                  <span>测试期会员礼包</span>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  公测不限云端存储，一键免费领取 Pro / Max 会员解锁无限 AI 与全无水印导出。
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('membership')}>
+                前往领取 / 查看权益
+              </Button>
+            </Card>
+
+            <Card padding="md" className="flex flex-col justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Icon name="wand" size={14} className="text-[var(--accent-fg)]" />
+                  <span>AI Agent 一键接入</span>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  Cursor / VS Code 一键唤起，Antigravity / Codex / Claude Code 一句话自动接入 32 工具。
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('agent')}>
+                立即一键接入
+              </Button>
+            </Card>
+
+            <Card padding="md" className="flex flex-col justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Icon name="key" size={14} className="text-[var(--accent-fg)]" />
+                  <span>密钥与数据管理</span>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  查看与吊销个人 `cvk_*` 密钥，管理云端同步状态与可选本地 JSON 备份。
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('security')}>
+                管理密钥与数据
+              </Button>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* 栏目 2：会员与测试礼包 */}
+      {tab === 'membership' && (
+        <div className="space-y-4">
+          {/* 公测福利横幅 */}
+          <Card padding="lg" className="border-[var(--brand-ring)] bg-[var(--accent-soft)]/25">
+            <div className="flex items-start sm:items-center justify-between gap-4 flex-wrap">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
+                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
+                    公测阶段福利：云端存储不限量 · 免费赠送 Pro / Max 会员
+                  </h2>
+                  <Badge tone="success">测试期免费开放</Badge>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
+                  所有登录用户的简历都会直接实时同步至云端且不限制数量；点击下方按钮即可免费激活测试期 Pro 或 Max 会员，零门槛体验无限多模态 AI 精修、全格式无水印云端导出与 32 工具 MCP 实时导演台。
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {me?.tier === 'max' ? (
+                  <Badge tone="success">已激活 Max 全套权益</Badge>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon="sparkles"
+                    loading={claimingTier === 'max'}
+                    onClick={() => void handleClaimBetaGift('max')}
+                  >
+                    {isAuthed ? '一键免费领取 Max 会员' : '登录后免费领 Max 会员'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* 3 档权益对比卡（带直达免费领取按钮） */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {TIERS.map(t => {
+              const currentTier = me?.tier || 'free'
+              const isCurrent = isAuthed && currentTier === t.key
+              const isHigherActive = isAuthed && t.key === 'pro' && currentTier === 'max'
+              return (
+                <Card
+                  key={t.key}
+                  padding="lg"
+                  className={`flex flex-col justify-between gap-4 ${
+                    t.highlight ? 'border-[var(--accent-fg)] ring-1 ring-[var(--accent-soft)]' : ''
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{t.name}</h3>
+                      {isCurrent ? (
+                        <Badge tone="success">当前方案</Badge>
+                      ) : t.highlight ? (
+                        <Badge tone="accent">公测推荐</Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-muted)]">{t.tagline}</p>
+                    <ul className="space-y-2 text-xs text-[var(--ink-secondary)] pt-1">
+                      {t.items.map(line => (
+                        <li key={line} className="flex items-start gap-2">
+                          <Icon name="check" size={14} className="text-[var(--accent-fg)] mt-0.5 shrink-0" />
+                          <span>{line}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {t.key !== 'free' && (
+                    <div className="pt-2 border-t border-[var(--border-default)]">
+                      {isCurrent ? (
+                        <Button variant="secondary" size="sm" className="w-full" disabled icon="check">
+                          已激活此方案
+                        </Button>
+                      ) : isHigherActive ? (
+                        <Button variant="ghost" size="sm" className="w-full" disabled>
+                          当前已享更高 Max 权益
+                        </Button>
+                      ) : (
+                        <Button
+                          variant={t.key === 'max' ? 'primary' : 'secondary'}
+                          size="sm"
+                          icon="sparkles"
+                          className="w-full"
+                          loading={claimingTier === t.key}
+                          onClick={() => void handleClaimBetaGift(t.key)}
+                        >
+                          {isAuthed
+                            ? `免费领取测试期 ${t.key.toUpperCase()} 会员`
+                            : `登录后免费领 ${t.key.toUpperCase()}`}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              )
+            })}
+          </div>
+
+          {/* Z Account 官方兑换码（紧凑单行） */}
+          {isAuthed && (
+            <Card padding="lg" className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Icon name="key" size={15} className="text-[var(--accent-fg)]" />
+                <h3 className="text-xs font-semibold text-[var(--ink-primary)]">Z Account 官方兑换码</h3>
+                <span className="text-[11px] text-[var(--ink-muted)]">
+                  已有正式 <code className="font-studio-mono">ZAL-*</code> 兑换码可在此秒级激活
+                </span>
+              </div>
+              <div className="flex gap-2 items-end flex-wrap">
+                <Input
+                  aria-label="会员兑换码"
+                  wrapperClassName="flex-1 min-w-[220px]"
+                  className="font-studio-mono uppercase"
+                  placeholder="ZAL-XXXX-XXXX-XXXX"
+                  value={code}
+                  onChange={e => setCode(e.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  size="md"
+                  loading={redeemBusy}
+                  disabled={!code.trim()}
+                  onClick={async () => {
+                    setRedeemBusy(true)
+                    setMsg('')
+                    setErr('')
+                    try {
+                      const res = await redeemCode(code.trim())
+                      setCode('')
+                      const okMsg = `兑换成功：已激活 ${res.granted.planCode}（${
+                        TIER_LABEL[res.granted.tier] || res.granted.tier
+                      }）`
+                      setMsg(okMsg)
+                      toast(okMsg, 'success')
+                    } catch (e: unknown) {
+                      setErr(`兑换失败：${e instanceof Error ? e.message : String(e)}`)
+                    } finally {
+                      setRedeemBusy(false)
+                    }
+                  }}
+                >
+                  立即兑换
+                </Button>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* 栏目 3：AI Agent 一键接入 */}
+      {tab === 'agent' && (
         <AgentIntegrationHub
           isAuthed={isAuthed}
-          tokens={tokens}
-          onTokensChanged={loadTokens}
+          tokenCount={tokens.length}
+          onTokensChanged={loadAccountExtras}
+          onGoSecurityTab={() => switchTab('security')}
           onLogin={() => login()}
           onError={setErr}
         />
-      </div>
+      )}
+
+      {/* 栏目 4：密钥、自接模型（BYOK）与数据管理 */}
+      {tab === 'security' && (
+        <div className="space-y-4">
+          <ByokSettingsCard />
+
+          <Card padding="lg" className="space-y-3.5">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <Icon name="key" size={15} className="text-[var(--accent-fg)]" />
+                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">个人 API / MCP 密钥管理（cvk_*）</h2>
+                  <Badge tone="neutral">{tokens.length} / 10</Badge>
+                </div>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  在「AI Agent 一键接入」点击任意按钮时系统会自动签发密钥；你也可以在此自定义备注或一键吊销旧设备的密钥。
+                </p>
+              </div>
+            </div>
+
+            {!isAuthed ? (
+              <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 flex items-center justify-between gap-3 flex-wrap">
+                <span className="text-xs text-[var(--ink-secondary)]">登录 Zalize 账号即可查看与管理个人密钥。</span>
+                <Button variant="primary" size="sm" onClick={() => login()}>
+                  立即登录
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2 items-end flex-wrap">
+                  <Input
+                    aria-label="MCP 令牌名称"
+                    wrapperClassName="flex-1 min-w-[200px]"
+                    placeholder="新建密钥备注（如 公司电脑 Cursor / MacBook Codex）"
+                    value={tokName}
+                    onChange={e => setTokName(e.target.value)}
+                  />
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon="plus"
+                    onClick={async () => {
+                      try {
+                        const res = await api.createMcpToken(tokName.trim() || '自定义 Agent 密钥')
+                        setNewToken(res.token)
+                        setCachedSessionToken(res.token)
+                        setTokName('')
+                        toast('已签发新密钥，一键接入栏将自动复用此密钥', 'success')
+                        loadAccountExtras()
+                      } catch (e: unknown) {
+                        const text = e instanceof Error ? e.message : String(e)
+                        setErr(text)
+                        toast(text, 'error')
+                      }
+                    }}
+                  >
+                    手动签发新密钥
+                  </Button>
+                </div>
+
+                {newToken && (
+                  <Alert tone="success" title="新密钥已生成（关闭页面后不再展示明文）">
+                    <div className="flex gap-2 items-center mt-2 flex-wrap">
+                      <code className="flex-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-1.5 font-studio-mono text-xs break-all text-[var(--ink-primary)]">
+                        {newToken}
+                      </code>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={copiedTok ? 'check' : 'copy'}
+                        onClick={async () => {
+                          const ok = await copyTextReliable(newToken)
+                          if (ok) {
+                            setCopiedTok(true)
+                            toast('密钥已复制', 'success')
+                            setTimeout(() => setCopiedTok(false), 2000)
+                          }
+                        }}
+                      >
+                        {copiedTok ? '已复制' : '复制密钥'}
+                      </Button>
+                    </div>
+                  </Alert>
+                )}
+
+                {tokens.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-muted)] py-2">
+                    还没有已签发的密钥，前往「AI Agent 一键接入」点击任意客户端按钮即可自动创建。
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-default)]">
+                    <table className="w-full text-xs text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+                          <th className="p-2.5 font-semibold">名称</th>
+                          <th className="p-2.5 font-semibold">前缀</th>
+                          <th className="p-2.5 font-semibold">最近使用</th>
+                          <th className="p-2.5 font-semibold">创建时间</th>
+                          <th className="p-2.5 font-semibold text-right">操作</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-default)]">
+                        {tokens.map(t => (
+                          <tr key={t.id}>
+                            <td className="p-2.5 font-medium">{t.name}</td>
+                            <td className="p-2.5 font-studio-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
+                            <td className="p-2.5 text-[var(--ink-secondary)]">
+                              {t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleString() : '未使用'}
+                            </td>
+                            <td className="p-2.5 text-[var(--ink-muted)]">
+                              {new Date(t.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="p-2.5 text-right">
+                              <button
+                                type="button"
+                                className="text-[var(--status-danger-fg)] hover:underline cursor-pointer"
+                                onClick={async () => {
+                                  const ok = await confirm(
+                                    `确认吊销密钥「${t.name}」？使用该密钥的 Agent 与本地 Bridge 将立即失去访问权限。`,
+                                    { title: '吊销密钥', danger: true },
+                                  )
+                                  if (!ok) return
+                                  try {
+                                    await api.deleteMcpToken(t.id)
+                                    toast('密钥已吊销')
+                                    loadAccountExtras()
+                                  } catch (e: unknown) {
+                                    toast(`吊销失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                  }
+                                }}
+                              >
+                                吊销
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </Card>
+
+          <Card padding="lg" className="space-y-3">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={async e => {
+                const f = e.target.files?.[0]
+                if (f) await handleImportJsonBackup(f)
+                e.target.value = ''
+              }}
+            />
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Icon name="cloud" size={15} className="text-[var(--accent-fg)]" />
+                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">云端自动同步与 JSON 灾备</h2>
+                  <Badge tone="success">公测云端不限量</Badge>
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  {isAuthed
+                    ? `当前账号已实时同步 ${me?.resumeCount ?? 0} 份云端简历（不限数量）；浏览器暂存残留：${localSum.resumes} 份。你也可按需导出或导入本地 JSON 备份。`
+                    : `免登录访客暂存：${localSum.resumes} 份简历 · ${localSum.items} 条母库经历。登录 Zalize 账号后将自动全量迁移至云端。`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <Button variant="secondary" size="sm" icon="download" onClick={handleExportJsonBackup}>
+                  导出 JSON
+                </Button>
+                <Button variant="secondary" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
+                  导入 JSON
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
     </PageShell>
   )
 }

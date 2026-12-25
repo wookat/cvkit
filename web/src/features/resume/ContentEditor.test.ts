@@ -79,10 +79,10 @@ Jul 2019 – Dec 2021
     expect(wrappedImg).toContain('```cvdir\n|||\n```')
   })
 
-  it('preserves all 160 CVMD 1.0 template seeds cleanly through wrapDirectives -> unwrapDirectives -> writebackStandardMd', () => {
+  it('preserves all 200 CVMD 1.0 flagship template seeds cleanly through wrapDirectives -> unwrapDirectives -> writebackStandardMd', () => {
     const seedDir = resolve(process.cwd(), 'public/seeds/tpl')
     const files = readdirSync(seedDir).filter(f => f.endsWith('.json'))
-    expect(files.length).toBeGreaterThanOrEqual(160)
+    expect(files.length).toBe(200)
 
     for (const file of files) {
       const data = JSON.parse(readFileSync(resolve(seedDir, file), 'utf8')) as { content?: string }

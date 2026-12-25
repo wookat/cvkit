@@ -733,7 +733,7 @@ export default function InspectorPanel({
         />
       </div>
 
-      {/* 4. 头像与图片（全 160 套模板可用：上传、替换、形状、边框/阴影、尺寸、坐标移动与正文插图/水印） */}
+      {/* 4. 头像与图片（全 200 套官方旗舰模板可用：上传、替换、形状、边框/阴影、尺寸、坐标移动与正文插图/水印） */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold">{t('inspector.avatarSection')}</span>

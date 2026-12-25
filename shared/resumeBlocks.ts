@@ -875,7 +875,7 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
       } else if (!structuralMeta.avatarMd && /头像|avatar|photo|portrait|证件照/i.test(t)) {
         structuralMeta.avatarMd = t
         structuralMeta.avatarSide = seenTextCol ? 'right' : colIndex === 0 ? 'left' : 'right'
-      } else if (!structuralMeta.avatarMd && t.includes('/images/avatar-placeholder')) {
+      } else if (!structuralMeta.avatarMd && (t.includes('/images/avatar-placeholder') || t.includes('/images/avatars/'))) {
         structuralMeta.avatarMd = t
         structuralMeta.avatarSide = seenTextCol ? 'right' : colIndex === 0 ? 'left' : 'right'
       } else {
@@ -915,9 +915,9 @@ function parseHeaderBlock(rawHeaderMd: string, fallbackName = '我的简历'): H
         /(?:^|[^A-Za-z0-9_/:-]):(?:email|mail|phone|mobile|github|linkedin|wechat|location|globe|web|blog|user|profile):|icon:|@|https?:\/\/|github\.com|linkedin\.com|\d{3,}[-.\s]?\d{3,}/i.test(
           s,
         )
-      const isWrappedBoldHeadline = /^\*\*[^*]+\*\*$/.test(s) && !hasExplicitContact
+      const isWrappedBoldHeadline = /^\*\*[^*]+\*\*/.test(s) && !hasExplicitContact
       const looksContact = hasExplicitContact || (!isWrappedBoldHeadline && /[|｜·]/.test(s))
-      if (!headline && !looksContact && s.length <= 90) {
+      if (!headline && !looksContact && s.length <= 120) {
         headline = cleanSpaces(stripBoldMarkers(s))
         continue
       }

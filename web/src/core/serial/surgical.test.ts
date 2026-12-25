@@ -15,7 +15,7 @@ describe('splitBlocks', () => {
     const b = splitBlocks(md)
     expect(b.filter(x => x.kind === 'directive').map(x => x.source)).toEqual(['::: start', ':::'])
   })
-  it('全部 160 模板 ::: 与 ||| 指令保序', () => {
+  it('全部 200 官方旗舰模板 ::: 与 ||| 指令保序', () => {
     for (const f of tpls) {
       const md = tplMd(f)
       const src = md.split('\n').filter(l => /^\s*(?::::|\|\|\|(?:\s+(?:\d{1,2}[LCR]?|[LCR]|-))?\s*$)/i.test(l))

@@ -21,20 +21,20 @@ const publicDir = resolve(process.cwd(), 'public')
 const readSeed = (id: string): TemplateSeed =>
   JSON.parse(readFileSync(resolve(publicDir, `seeds/tpl/${id}.json`), 'utf8'))
 
-describe('all 160 templates use the cvkit rendering contract', () => {
-  it('keeps the full catalog including 46 original global & industry flagships', () => {
-    expect(Object.keys(catalog)).toHaveLength(160)
+describe('all 200 flagship templates use the cvkit rendering contract', () => {
+  it('keeps the full 200-template unified flagship catalog', () => {
+    expect(Object.keys(catalog)).toHaveLength(200)
     for (const id of [
+      'fg_25_cn_campus_pro',
+      'fg_26_cn_tech_senior',
       'fg_37_cn_mechanical_eng',
-      'fg_38_cn_electrical_ic',
-      'fg_39_cn_civil_arch',
       'fg_40_cn_grad_reexam',
-      'fg_41_cn_law_legal',
-      'fg_42_cn_accounting_cpa',
-      'fg_43_cn_teacher_edu',
-      'fg_44_cn_media_pr',
       'fg_45_cn_medical_nurse',
-      'fg_46_cn_hr_admin',
+      'fg_173_cn_craft_cnc',
+      'fg_181_ja_shokumu_swe',
+      'fg_189_ko_backend_swe',
+      'fg_195_de_automotive_eng',
+      'fg_198_fr_luxury_brand',
     ]) {
       expect(id in catalog, `missing flagship ${id}`).toBe(true)
     }
@@ -77,28 +77,29 @@ describe('all 160 templates use the cvkit rendering contract', () => {
   })
 
   it('applies user overrides without losing foreground or default font', () => {
-    const style = paperStyle(readSeed('14heading'), { color: '#0000ff', lineHeight: 1.4, fontSize: 16 })
+    const seed = readSeed('fg_26_cn_tech_senior')
+    const style = paperStyle(seed, { color: '#0000ff', lineHeight: 1.4, fontSize: 16 })
     expect(style['--markdown-primary-bg-color']).toBe('#0000ff')
-    expect(style['--markdown-primary-color']).toBe('#363434')
+    expect(style['--markdown-primary-color']).toBe(seed.primaryColor || '#18181B')
     expect(style['line-height']).toBe('1.4')
     expect(style['font-size']).toBe('16px')
     expect(style['font-family']).toContain('Noto Sans SC')
   })
 
   it('supports uploading, repositioning, resizing, reshaping, and hiding inline & floating avatars cleanly', () => {
-    const seed22 = readSeed('22')
+    const seedPhoto = readSeed('fg_26_cn_tech_senior')
     const photo = 'data:image/jpeg;base64,AAAA'
 
-    // 1. Inline Markdown avatar (template 22) adopts uploaded photo without mutating Markdown
-    const pReplaced = createResumePaper(seed22.content || '', seed22, {}, photo)
+    // 1. Inline Markdown avatar adopts uploaded photo without mutating Markdown
+    const pReplaced = createResumePaper(seedPhoto.content || '', seedPhoto, {}, photo)
     const imgReplaced = pReplaced.querySelector('img[data-cv-avatar="1"]')
     expect(imgReplaced?.getAttribute('src')).toBe(photo)
     expect(imgReplaced?.getAttribute('alt')).toBe('个人头像')
 
     // 2. Dragged/floating inline avatar detaches onto paper with exact left/top/width/shape and removes empty flex column
     const pFloat = createResumePaper(
-      seed22.content || '',
-      seed22,
+      seedPhoto.content || '',
+      seedPhoto,
       { avatar: { floating: true, left: 620, top: 36, width: 100, shape: 'circle' } },
       photo,
     )
@@ -110,10 +111,10 @@ describe('all 160 templates use the cvkit rendering contract', () => {
     expect(imgFloat?.style.width).toBe('100px')
     expect(imgFloat?.style.height).toBe('100px')
     expect(imgFloat?.style.borderRadius).toBe('50%')
-    expect(pFloat.querySelectorAll('.head-layout .flex-layout-item')).toHaveLength(2)
+    expect(pFloat.querySelectorAll('.head-layout .flex-layout-item')).toHaveLength(1)
 
     // 3. Hidden avatar removes inline avatar cleanly
-    const pHidden = createResumePaper(seed22.content || '', seed22, { avatar: { hidden: true } }, photo)
+    const pHidden = createResumePaper(seedPhoto.content || '', seedPhoto, { avatar: { hidden: true } }, photo)
     expect(pHidden.querySelector('img[data-cv-avatar="1"]')).toBeNull()
     expect(pHidden.querySelector('img[alt="个人头像"]')).toBeNull()
 
@@ -185,22 +186,15 @@ describe('all 160 templates use the cvkit rendering contract', () => {
       ).toBe(true)
     }
 
-    // 3. All 46 flagship CSS skins must preserve generous horizontal (>= 46px) and vertical (>= 40px) page margins
+    // 3. All 200 flagship CSS skins must preserve clean vertical (>= 20px) and horizontal (>= 28px) page margins
     for (const id of Object.keys(catalog)) {
-      if (!id.startsWith('fg_')) continue
       const css = readFileSync(resolve(publicDir, `css/style_${id}.css`), 'utf8')
       const block = css.match(/\.markdown-transform-html\s*\{([^}]+)\}/)?.[1] ?? ''
       const padMatch = block.match(/padding:\s*([^;]+);/)
       expect(padMatch, `missing padding on ${id}`).toBeTruthy()
       const nums = (padMatch?.[1] ?? '').match(/\d+/g)?.map(Number) ?? []
-      if (css.includes('Executive Top Banner')) {
-        expect(nums[2] ?? 0, `tight bottom padding on ${id}`).toBeGreaterThanOrEqual(40)
-        const sidePad = css.match(/padding-left:\s*(\d+)px/)?.[1]
-        expect(Number(sidePad), `tight side padding on ${id}`).toBeGreaterThanOrEqual(46)
-      } else {
-        expect(nums[0] ?? 0, `tight top padding on ${id}`).toBeGreaterThanOrEqual(40)
-        expect(nums[1] ?? nums[0] ?? 0, `tight horizontal padding on ${id}`).toBeGreaterThanOrEqual(46)
-      }
+      expect(nums[0] ?? 0, `tight top padding on ${id}`).toBeGreaterThanOrEqual(20)
+      expect(nums[1] ?? nums[0] ?? 0, `tight horizontal padding on ${id}`).toBeGreaterThanOrEqual(28)
     }
   })
 

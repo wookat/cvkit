@@ -74,17 +74,17 @@ export function getDocsChapters(rawOrigin: string): DocChapter[] {
       title: '快速上手、编辑模式与导入机制',
       shortTitle: '快速上手',
       summary:
-        '免登录即可从 160 套官方全行业模板、社区原创模板或外部简历文件出发，在填表编辑、画布直改与 Markdown 工作区（MD 预览 / 原始源码 / 自定义 CSS）之间无缝切换，结合多模态 AI Agent 与一页控页导出高清 PDF / Word / PNG。',
+        '免登录即可从 200 套官方旗舰多语种模板、社区原创模板或外部简历文件出发，在填表编辑、画布直改与 Markdown 工作区（MD 预览 / 原始源码 / 自定义 CSS）之间无缝切换，结合多模态 AI Agent 与一页控页导出高清 PDF / Word / PNG。',
       readTime: '约 3 分钟',
       sections: [
         {
           id: 'zero-login-flow',
-          heading: '1. 三步完成一份出厂级专业简历（免登录可用）',
+          heading: '1. 三步完成一份出厂级专业简历（云端自动同步 · 公测不限量）',
           paragraphs: [
-            'cvkit 采用本地优先架构：未登录时所有草稿安全保存在当前浏览器，免登录即可编辑、控页、体验每日 5 次 AI Agent 并导出文件；登录 Zalize 账号后可一键同步云端、解锁多模态旗舰模型、投稿原创模板与远程 MCP 协作。',
+            '登录后所有简历均直接实时同步至云端且测试期不限存储数量，并可在「账号与会员 → 会员与测试礼包」一键免费领取测试期 Pro / Max 体验会员；未登录访客同样可直接体验全部模板与导出，登录后自动全量无缝同步上云。',
           ],
           bullets: [
-            '选模板或导入外部简历：在「模板中心」挑选 160 套官方皮肤或「社区原创」创作者模板，或直接点击「导入简历」上传 PDF / DOCX / 第三方 Markdown（如 CodeCV、Notion、Typora）/ 纯文本，导入时自动识别并映射转换为标准 CVMD 1.0。',
+            '选模板或导入外部简历：在「模板中心」挑选 200 套官方旗舰皮肤或「社区原创」创作者模板，或直接点击「导入简历」上传 PDF / DOCX / 第三方 Markdown（如 CodeCV、Notion、Typora）/ 纯文本，导入时自动识别并映射转换为标准 CVMD 1.0。',
             '选择顺手的编辑模式：顶栏统一提供「填表编辑 | 画布直改 | Markdown」三大入口；填表支持口语笔记一键转 STAR 专业经历，画布支持点字直改与框选区域指给 AI，Markdown 内可原地切换「MD 预览 | 原始源码 | 自定义 CSS」。',
             '四端同构导出：右上角「导出 PDF」支持浏览器原生矢量打印（文字真可选中，推荐）、云端渲染高清 PDF / PNG、高保真可编辑 Word（.docx）与可移植 Markdown（.md）。',
           ],
@@ -324,7 +324,7 @@ export function getDocsChapters(rawOrigin: string): DocChapter[] {
           bullets: [
             '拖拽与缩放：在画布单击头像即可拖移位置（自动切为浮动坐标 `X / Y`），拖拽四角手柄可顺滑缩放宽度（48–220px，不误触旁边文字），双击直接替换照片。',
             '质感升级：右侧属性栏「头像与图片」可调形状（圆形 / 圆角 / 方形）、边框粗细（0–4px）、边框颜色（跟随主题色 / 纯白 / 浅灰 / 墨黑 / 自选）与阴影层次（无 / 柔和 / 立体）。',
-            '换肤不丢样式：切换 160 套皮肤时自动重置旧模板偏移以防错位，同时完整保留头像照片、形状、边框与阴影。',
+            '换肤不丢样式：切换 200 套官方旗舰皮肤时自动重置旧模板偏移以防错位，同时完整保留头像照片、形状、边框与阴影。',
           ],
         },
         {
@@ -393,9 +393,9 @@ code {
       sections: [
         {
           id: 'zero-friction-install',
-          heading: '第 1 步（推荐）：一句话全自动安装与接入（免手工改配置）',
+          heading: '1. 一键零门槛接入（Cursor / VS Code 协议唤起 · 一句话自动装 · 1 行全自动脚本）',
           paragraphs: [
-            '登录账号后前往「账号与会员 → AI Agent 接入中心」（`/account#agent`）或编辑器右侧「AI Agent → 本地 Agent」标签，点击「一键复制安装指令」（自动签发真实 `cvk_*` 密钥），直接粘贴发给你的 AI 编程助手即可：',
+            '无需手工编辑配置文件！点击本页顶部「一键零门槛接入」卡片、或前往「账号与会员 → AI Agent 一键接入」（`/account#agent`）与编辑器右侧「AI Agent → 本地 Agent」，系统会自动签发专属 `cvk_*` 密钥并支持 Cursor / VS Code 一键唤起、一句话自动安装与 1 行终端全自动配置：',
           ],
           codeBlocks: [
             {
@@ -424,9 +424,9 @@ code {
         },
         {
           id: 'step2-clients',
-          heading: '第 2 步（可选）：手动配置主流 AI 客户端 MCP Server',
+          heading: '2. 进阶参考：各 AI 客户端底层 MCP 配置与 Open REST API',
           paragraphs: [
-            '如果你偏好手工维护配置文件，cvkit 原生提供远程 Streamable HTTP MCP 端点（`/api/mcp`），无需本地常驻进程，直接复制对应配置即可（同一把 `cvk_*` 密钥同时解锁全部业务 REST API，服务端严格禁止密钥越权访问 `/api/mcp-tokens*` 与 `/api/admin/*`）：',
+            '所有客户端均推荐使用上方「一键接入」按钮自动写入（若你在本页顶部已点过任意一键按钮，下方代码中的令牌已自动替换为你的真实密钥）。cvkit 原生提供远程 Streamable HTTP MCP 端点（`/api/mcp`），同一把 `cvk_*` 密钥同时解锁全部业务 REST API：',
           ],
           codeBlocks: [
             {
@@ -500,11 +500,11 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
         },
         {
           id: 'mcp-tools-reference',
-          heading: '第 3 步：全部 32 个 MCP 工具完整速查',
+          heading: '3. 全部 32 个 MCP 工具完整速查',
           table: {
             headers: ['工具分类', '工具名称', '核心能力说明'],
             rows: [
-              ['发现与模板（2）', '`template_list`、`snippet_list`', '检索 160 套全行业中英文皮肤模板与 10 种内置 CVMD 1.0 结构化模块'],
+              ['发现与模板（2）', '`template_list`、`snippet_list`', '检索 200 套全行业 6 语种官方旗舰模板与 10 种内置 CVMD 1.0 结构化模块'],
               ['大简历母库（5）', '`master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update`', '维护跨岗位经历母库，支持单次事务批量导入与一件事多版本写法管理'],
               ['简历生命周期（7）', '`resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete`', '创建单份或按 JD 从母库拼装简历、改名/换肤/目标页数与生命周期管理'],
               ['正文与 1–6 列排版（5）', '`resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`', '带 1-based 行号读取、局部文本/行级外科手术 Patch、安全插块及 1–6 列 `L/C/R/J` 与表格列对齐增删'],
@@ -589,7 +589,7 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
             '无需外部配置！在编辑器顶栏点击「AI Agent」（或按 `Ctrl+I`）即可在画布右侧展开常驻式 AI 简历 Agent（支持 DeepSeek 极速版与 DeepSeek V4 Pro 多模态视觉引擎，免登录每日 5 次免费体验，登录后赠 10 次 + 每日签到 +3 次，Pro 无限次）。',
           ],
           bullets: [
-            '19 项实时工作区工具直控：涵盖局部外科手术改稿（`patch_resume`）、1–6 列/两端对齐与表格调整、160 套皮肤检索换肤、字号/页边距/`customCss` 精调、头像边框与水印、`inspect_visual` 多模态视觉看图自检、`measure_layout` 实测页数、ATS 体检、一键导出、求职信/面试题预测与投递进度入库。',
+            '19 项实时工作区工具直控：涵盖局部外科手术改稿（`patch_resume`）、1–6 列/两端对齐与表格调整、200 套官方旗舰皮肤检索换肤、字号/页边距/`customCss` 精调、头像边框与水印、`inspect_visual` 多模态视觉看图自检、`measure_layout` 实测页数、ATS 体检、一键导出、求职信/面试题预测与投递进度入库。',
             '「引用」vs「批注」清晰协同：在 MD 预览、画布直改或原始源码选中任意文字后，浮动气泡提供「引用」（立即挂载上下文芯片到 Agent 对话框，支持多条叠加）与「批注」（加入待审阅批注队列，全部标完后一键「批量执行」）。',
             '画布「框选指给 Agent」：点击画布顶栏「框选指给 Agent」后直接在 A4 纸张上拖拽拉框，系统自动捕获该区域的源码行号、所属模块、DOM 计算样式与局部视觉截图，直接送入多模态 Agent 看图优化。',
             '22 场景 × 8 特殊人群专家开关：在 AI 面板顶部可一键选定求职/升学/学术/出海细分场景并叠加特殊人群策略，改稿自动执行出厂级四道质量闸（绝不编造数字，缺指标以 `[约 X%]` 显性占位）。',

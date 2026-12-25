@@ -1281,12 +1281,12 @@ export default function MasterManagerPage({
         )}
       </Drawer>
 
-      {/* 按 JD + 自选 160 套模板派生简历抽屉 */}
+      {/* 按 JD + 自选 200 套官方旗舰模板派生简历抽屉 */}
       <Drawer
         open={jdDrawerOpen}
         onClose={() => setJdDrawerOpen(false)}
         title="按目标岗位 JD 派生专属简历"
-        description="基于当前大简历全部经历与多分支，任选 160 套皮肤一键生成贴合 JD 的岗位简历。"
+        description="基于当前大简历全部经历与多分支，任选 200 套官方旗舰皮肤一键生成贴合 JD 的岗位简历。"
         widthClass="w-full max-w-[560px]"
       >
         <div className="space-y-3">

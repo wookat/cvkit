@@ -1,4 +1,4 @@
-// 完整大简历实时预览与下载窗格：支持极简无模板纯文档 / 160 套皮肤试看与设为默认、版面设置气泡、主本/全分支双视图与 PDF/PNG/MD 下载
+// 完整大简历实时预览与下载窗格：支持极简无模板纯文档 / 200 套官方旗舰皮肤试看与设为默认、版面设置气泡、主本/全分支双视图与 PDF/PNG/MD 下载
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { composeMasterResumeMd } from '../../../../shared/compose'
 import type { ItemVariant, MasterItem, MasterSummary } from '../../../../shared/types'
@@ -319,7 +319,7 @@ export default function MasterPreviewPane({
         selectedTemplateId={previewTpl}
         includePlain
         title="切换大简历预览 / 默认版式"
-        description="默认采用极简无模板纯文档，你也可以随时试看 160 套官方皮肤并设为当前母库默认模板。"
+        description="默认采用极简无模板纯文档，你也可以随时试看 200 套官方旗舰皮肤并设为当前母库默认模板。"
         onSelect={setPreviewTpl}
       />
     </div>
