@@ -90,7 +90,7 @@ export default function QuickImportButton({
     setPasteText('')
     toast(
       fellBackToLocal
-        ? `云端份数已满，已导入为本地草稿「${finalTitle}」`
+        ? `云端暂时不可达，已暂存本地草稿「${finalTitle}」，恢复连接后自动同步上云`
         : t('import.success', { title: finalTitle }),
       'success',
     )

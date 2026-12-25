@@ -2,7 +2,7 @@
 import { Hono } from 'hono'
 import { AdminUpdateUserSchema } from '../../../shared/schemas'
 import type { AdminEvent, AdminUser } from '../../../shared/types'
-import { canReadAdmin, canWriteAdmin } from '../../_auth'
+import { canReadAdmin, canWriteAdmin, invalidateEntitlementCache } from '../../_auth'
 import { forbidden, now, type ApiEnv } from '../_ctx'
 
 export function registerAdminRoutes(app: Hono<ApiEnv>) {
@@ -27,17 +27,41 @@ export function registerAdminRoutes(app: Hono<ApiEnv>) {
   app.get('/admin/users', async c => {
     if (!canReadAdmin(c.get('principal'))) return forbidden(c, '无后台访问权限')
     const r = await c.env.DB.prepare(
-      'SELECT user_id AS userId, email, name, ai_credits AS aiCredits, cached_tier AS cachedTier, created_at AS createdAt, updated_at AS updatedAt FROM user_state ORDER BY updated_at DESC LIMIT 200',
-    ).all<AdminUser>()
+      'SELECT user_id AS userId, email, name, ai_credits AS aiCredits, cached_tier AS cachedTier, beta_gift_tier AS betaGiftTier, created_at AS createdAt, updated_at AS updatedAt FROM user_state ORDER BY updated_at DESC LIMIT 200',
+    )
+      .all<AdminUser>()
+      .catch(async () =>
+        c.env.DB.prepare(
+          'SELECT user_id AS userId, email, name, ai_credits AS aiCredits, cached_tier AS cachedTier, created_at AS createdAt, updated_at AS updatedAt FROM user_state ORDER BY updated_at DESC LIMIT 200',
+        ).all<AdminUser>(),
+      )
     return c.json(r.results ?? [])
   })
 
   app.patch('/admin/users/:id', async c => {
     if (!canWriteAdmin(c.get('principal'))) return forbidden(c, '需 admin/super_admin 写权限')
     const body = AdminUpdateUserSchema.parse(await c.req.json())
-    await c.env.DB.prepare('UPDATE user_state SET ai_credits = ?, updated_at = ? WHERE user_id = ?')
-      .bind(body.aiCredits, now(), c.req.param('id'))
+    const targetId = c.req.param('id')
+    const ts = now()
+    const sets: string[] = []
+    const binds: unknown[] = []
+    if (body.aiCredits !== undefined) {
+      sets.push('ai_credits = ?')
+      binds.push(body.aiCredits)
+    }
+    if (body.betaGiftTier !== undefined) {
+      const nextGift = body.betaGiftTier === 'free' ? null : body.betaGiftTier
+      sets.push('beta_gift_tier = ?', 'beta_gift_expires_at = NULL')
+      binds.push(nextGift)
+    }
+    sets.push('updated_at = ?')
+    binds.push(ts, targetId)
+    await c.env.DB.prepare(`UPDATE user_state SET ${sets.join(', ')} WHERE user_id = ?`)
+      .bind(...binds)
       .run()
+    if (body.betaGiftTier !== undefined) {
+      invalidateEntitlementCache(targetId)
+    }
     return c.json({ ok: true })
   })
 

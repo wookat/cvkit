@@ -1,9 +1,11 @@
-// C 端会员配额矩阵与额度扣减（严格与 Staff RBAC 解耦）
+// C 端会员配额矩阵与额度扣减（公测阶段全等级云端简历存储不限量，严格与 Staff RBAC 解耦）
 import type { MembershipTier } from '../shared/zalize-auth'
 
+export const BETA_UNLIMITED_CLOUD_STORAGE = true
+
 export const QUOTA_BY_TIER: Record<MembershipTier, { cv: number; watermark: boolean; unlimitedAi: boolean }> = {
-  free: { cv: 3, watermark: true, unlimitedAi: false },
-  pro: { cv: 20, watermark: false, unlimitedAi: true },
+  free: { cv: -1, watermark: true, unlimitedAi: false },
+  pro: { cv: -1, watermark: false, unlimitedAi: true },
   max: { cv: -1, watermark: false, unlimitedAi: true },
 }
 

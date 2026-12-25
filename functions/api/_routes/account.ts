@@ -1,16 +1,17 @@
 // 账号身份、实时会员权益、每日签到与个人长期 MCP Token 管理（100% Zod + 诚实 404）
 import { Hono } from 'hono'
-import { McpTokenCreateSchema } from '../../../shared/schemas'
+import { BetaGiftClaimSchema, McpTokenCreateSchema } from '../../../shared/schemas'
 import type { McpTokenMeta } from '../../../shared/types'
 import {
   canReadAdmin,
   canWriteAdmin,
   ensureUserState,
   generateMcpToken,
+  invalidateEntitlementCache,
   resolveEffectiveEntitlements,
 } from '../../_auth'
 import { getPublicLlmInfo } from '../../_llm'
-import { QUOTA_BY_TIER, isPaidTier } from '../../_quota'
+import { BETA_UNLIMITED_CLOUD_STORAGE, QUOTA_BY_TIER, isPaidTier } from '../../_quota'
 import { calcStreak, forbidden, notFound, now, uid, type ApiEnv } from '../_ctx'
 import { problem } from '../_errors'
 
@@ -33,6 +34,10 @@ export function registerAccountRoutes(app: Hono<ApiEnv>) {
       plan: ent.primaryPlan,
       expiresAt: ent.expiresAt,
       isLifetime: ent.isLifetime,
+      betaMode: BETA_UNLIMITED_CLOUD_STORAGE,
+      betaGiftTier: ent.betaGiftTier,
+      betaGiftExpiresAt: ent.betaGiftExpiresAt,
+      entitlementSource: ent.entitlementSource,
       resumeCount: Number(cnt?.c ?? 0),
       cvQuota: QUOTA_BY_TIER[ent.tier].cv,
       aiCredits: Number(st.ai_credits ?? 0),
@@ -64,6 +69,35 @@ export function registerAccountRoutes(app: Hono<ApiEnv>) {
     }
     const { streak } = await calcStreak(c.env.DB, p.userId)
     return c.json({ ok: true, first, aiCredits, streak })
+  })
+
+  // 公测期间自助免费领取 Pro / Max 测试会员礼包（秒级生效，叠加于 Z Account 权益之上）
+  app.post('/beta-gift', async c => {
+    const p = c.get('principal')
+    if (p.authKind !== 'jwt') {
+      return forbidden(c, '领取公测会员礼包需通过网页登录 Zalize 账号操作')
+    }
+    const body = BetaGiftClaimSchema.parse(await c.req.json().catch(() => ({})))
+    await ensureUserState(c.env.DB, p)
+    const ts = now()
+    await c.env.DB.prepare(
+      'UPDATE user_state SET beta_gift_tier = ?, beta_gift_expires_at = NULL, updated_at = ? WHERE user_id = ?',
+    )
+      .bind(body.tier, ts, p.userId)
+      .run()
+    await c.env.DB.prepare('INSERT INTO ops_events (kind, detail, username, created_at) VALUES (?,?,?,?)')
+      .bind('beta_gift_claim', body.tier, p.email || p.userId, ts)
+      .run()
+      .catch(() => {})
+    invalidateEntitlementCache(p.userId)
+    const ent = await resolveEffectiveEntitlements(c.env, p, { bypassCache: true })
+    return c.json({
+      ok: true,
+      tier: ent.tier,
+      isPro: ent.isPro,
+      betaGiftTier: ent.betaGiftTier,
+      cvQuota: QUOTA_BY_TIER[ent.tier].cv,
+    })
   })
 
   app.get('/mcp-tokens', async c => {

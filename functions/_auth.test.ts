@@ -156,13 +156,13 @@ describe('functions/_auth & _quota', () => {
     expect(entExpired.isPro).toBe(false)
   })
 
-  it('enforces tier quotas and atomic free AI credits', async () => {
-    expect(QUOTA_BY_TIER.free.cv).toBe(3)
-    expect(QUOTA_BY_TIER.pro.cv).toBe(20)
+  it('allows unlimited beta cloud resumes across tiers while enforcing atomic free AI credits', async () => {
+    expect(QUOTA_BY_TIER.free.cv).toBe(-1)
+    expect(QUOTA_BY_TIER.pro.cv).toBe(-1)
     expect(QUOTA_BY_TIER.max.cv).toBe(-1)
 
-    const dbFull = makeMockDb({ resumeCount: 3 })
-    expect(await enforceResumeQuota(dbFull, 'u1', 'free')).toEqual({ ok: false, quota: 3 })
+    const dbFull = makeMockDb({ resumeCount: 50 })
+    expect(await enforceResumeQuota(dbFull, 'u1', 'free')).toEqual({ ok: true })
     expect(await enforceResumeQuota(dbFull, 'u1', 'pro')).toEqual({ ok: true })
     expect(await enforceResumeQuota(dbFull, 'u1', 'max')).toEqual({ ok: true })
 

@@ -32,6 +32,9 @@ export interface EffectiveEntitlements {
   primaryPlan: string | null
   expiresAt: string | null
   isLifetime: boolean
+  betaGiftTier: 'pro' | 'max' | null
+  betaGiftExpiresAt: string | null
+  entitlementSource: 'zaccount' | 'beta_gift' | 'free'
 }
 
 export interface UserStateRow {
@@ -41,6 +44,8 @@ export interface UserStateRow {
   ai_credits: number
   cached_tier: string
   cached_tier_expires_at: number | null
+  beta_gift_tier?: string | null
+  beta_gift_expires_at?: number | null
 }
 
 const DEFAULT_ISSUER = 'https://account.zalize.com'
@@ -94,6 +99,44 @@ function normalizeTier(raw: unknown): MembershipTier {
   if (raw === 'max') return 'max'
   if (raw === 'pro') return 'pro'
   return 'free'
+}
+
+function tierRank(t: MembershipTier): number {
+  if (t === 'max') return 2
+  if (t === 'pro') return 1
+  return 0
+}
+
+export function invalidateEntitlementCache(userId: string): void {
+  entCache.delete(`jwt:${userId}`)
+  entCache.delete(`mcp_token:${userId}`)
+}
+
+async function readActiveBetaGift(
+  db: D1Database,
+  userId: string,
+): Promise<{ tier: 'pro' | 'max' | null; expiresAt: string | null }> {
+  try {
+    const row = await db
+      .prepare('SELECT beta_gift_tier, beta_gift_expires_at FROM user_state WHERE user_id = ? LIMIT 1')
+      .bind(userId)
+      .first<{ beta_gift_tier?: string | null; beta_gift_expires_at?: number | null }>()
+    if (!row?.beta_gift_tier) return { tier: null, expiresAt: null }
+    const norm = normalizeTier(row.beta_gift_tier)
+    if (norm === 'free') return { tier: null, expiresAt: null }
+    const expMs = row.beta_gift_expires_at !== null && row.beta_gift_expires_at !== undefined
+      ? Number(row.beta_gift_expires_at)
+      : null
+    if (expMs !== null && Number.isFinite(expMs) && expMs <= Date.now()) {
+      return { tier: null, expiresAt: null }
+    }
+    return {
+      tier: norm,
+      expiresAt: expMs !== null && Number.isFinite(expMs) ? new Date(expMs).toISOString() : null,
+    }
+  } catch {
+    return { tier: null, expiresAt: null }
+  }
 }
 
 export async function ensureUserState(
@@ -212,7 +255,13 @@ export async function resolveEffectiveEntitlements(
   }
 
   const verifier = getVerifier(env)
-  let resolved: EffectiveEntitlements | null = null
+  let resolved: {
+    tier: MembershipTier
+    isPro: boolean
+    primaryPlan: string | null
+    expiresAt: string | null
+    isLifetime: boolean
+  } | null = null
 
   if (principal.authKind === 'jwt') {
     try {
@@ -283,12 +332,25 @@ export async function resolveEffectiveEntitlements(
     }
   }
 
-  const finalRes: EffectiveEntitlements = resolved ?? {
-    tier: 'free',
+  const base = resolved ?? {
+    tier: 'free' as MembershipTier,
     isPro: false,
     primaryPlan: null,
     expiresAt: null,
     isLifetime: false,
+  }
+  const gift = await readActiveBetaGift(env.DB, principal.userId)
+  const useGift = Boolean(gift.tier && tierRank(gift.tier) > tierRank(base.tier))
+  const finalTier: MembershipTier = useGift && gift.tier ? gift.tier : base.tier
+  const finalRes: EffectiveEntitlements = {
+    tier: finalTier,
+    isPro: finalTier === 'pro' || finalTier === 'max',
+    primaryPlan: useGift && gift.tier ? `beta_gift_${gift.tier}` : base.primaryPlan,
+    expiresAt: useGift ? gift.expiresAt : base.expiresAt,
+    isLifetime: useGift ? false : base.isLifetime,
+    betaGiftTier: gift.tier,
+    betaGiftExpiresAt: gift.expiresAt,
+    entitlementSource: useGift ? 'beta_gift' : base.tier !== 'free' ? 'zaccount' : 'free',
   }
   entCache.set(cacheKey, { value: finalRes, exp: Date.now() + ENT_CACHE_TTL_MS })
   return finalRes

@@ -81,6 +81,22 @@ export default function AdminPage() {
     }
   }
 
+  const giftMembership = async (u: AdminUser, tier: 'free' | 'pro' | 'max') => {
+    if (!canWrite) return
+    try {
+      await api.adminUpdateUser(u.userId, { betaGiftTier: tier })
+      setUsers(await api.adminUsers())
+      toast(
+        tier === 'free'
+          ? `已取消 ${u.email || u.userId} 的测试赠送会员`
+          : `已为 ${u.email || u.userId} 免费赠送测试期 ${tier.toUpperCase()} 会员`,
+        'success',
+      )
+    } catch (e: unknown) {
+      toast(`赠送失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
+
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
@@ -163,14 +179,32 @@ export default function AdminPage() {
                       <td className="p-3 font-medium">{u.email || u.name || '—'}</td>
                       <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{u.userId}</td>
                       <td className="p-3">
-                        <Badge tone={u.cachedTier === 'free' ? 'neutral' : 'accent'}>{u.cachedTier}</Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge tone={u.cachedTier === 'free' ? 'neutral' : 'accent'}>{u.cachedTier}</Badge>
+                          {u.betaGiftTier && (
+                            <Badge tone="success">公测赠 {u.betaGiftTier.toUpperCase()}</Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="p-3">{u.aiCredits}</td>
                       {canWrite && (
                         <td className="p-2.5 text-right">
-                          <Button variant="secondary" size="sm" onClick={() => void addCredits(u, 50)}>
-                            +50 AI
-                          </Button>
+                          <div className="inline-flex items-center gap-1 flex-wrap justify-end">
+                            <Button variant="secondary" size="sm" onClick={() => void giftMembership(u, 'pro')}>
+                              赠 Pro
+                            </Button>
+                            <Button variant="accent" size="sm" onClick={() => void giftMembership(u, 'max')}>
+                              赠 Max
+                            </Button>
+                            {u.betaGiftTier && (
+                              <Button variant="ghost" size="sm" onClick={() => void giftMembership(u, 'free')}>
+                                取消赠送
+                              </Button>
+                            )}
+                            <Button variant="secondary" size="sm" onClick={() => void addCredits(u, 50)}>
+                              +50 AI
+                            </Button>
+                          </div>
                         </td>
                       )}
                     </tr>

@@ -1,58 +1,204 @@
-// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 32 工具 + 本机 Agent Bridge 桥接
+// AI Agent 一键接入中心：自动签发真实 cvk_* 密钥 + 一句话全自动安装 + Cursor/VS Code 协议一键唤起 + 全客户端 1 行接入 + 本机 Bridge 管理
 import { useEffect, useState } from 'react'
 import { resolveBrandOrigin } from '../../../../shared/brand'
-import type { BridgeDevice, McpTokenMeta } from '../../../../shared/types'
+import type { BridgeDevice } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
-import { Alert, Badge, Button, Card, Icon, Input, Tabs } from '../../design-system'
+import { Badge, Button, Card, Icon, Tabs } from '../../design-system'
+import {
+  buildClaudeCliCmd,
+  buildCodexTomlBlock,
+  buildCursorDeepLink,
+  buildMcpJson,
+  buildOneSentencePrompt,
+  buildRestCurlSnippet,
+  buildTerminalSetupCmd,
+  buildVsCodeDeepLink,
+  copyTextReliable,
+  detectDefaultShell,
+  downloadMcpJsonFile,
+  ensureAutoMcpToken,
+  getCachedSessionToken,
+  type ShellKind,
+} from './agentOneClick'
 
-type ClientTab = 'antigravity' | 'codex' | 'claude' | 'cursor' | 'curl'
-type ShellTab = 'unix' | 'powershell'
+type RawClientTab = 'antigravity' | 'codex' | 'claude' | 'cursor' | 'curl'
 
-async function copySafe(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
+export function QuickAgentConnectBar({
+  isAuthed,
+  onLogin,
+  onTokenMinted,
+  compact = false,
+}: {
+  isAuthed: boolean
+  onLogin: () => void
+  onTokenMinted?: (tok: string) => void
+  compact?: boolean
+}) {
+  const { toast } = useFeedback()
+  const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
+  const [token, setToken] = useState(getCachedSessionToken)
+  const [shell, setShell] = useState<ShellKind>(detectDefaultShell)
+  const [busyKey, setBusyKey] = useState('')
+  const [copiedKey, setCopiedKey] = useState('')
+
+  const markCopied = (key: string, label: string) => {
+    setCopiedKey(key)
+    toast(`${label}已就绪`, 'success')
+    setTimeout(() => setCopiedKey(cur => (cur === key ? '' : cur)), 2200)
   }
-}
 
-const CAPABILITY_PILLS = [
-  { icon: 'layout-grid' as const, title: '160 套皮肤 · 22 场景 Playbook', desc: 'template_list / snippet_list / 10 份专家指南' },
-  { icon: 'columns' as const, title: 'CVMD 1.0 Patch · 1–6 列两端对齐', desc: 'resume_patch / resume_insert_block / resume_layout_edit' },
-  { icon: 'palette' as const, title: '自定义 CSS · 头像水印 · 视觉控页', desc: 'resume_style_set (customCss) / resume_image_style / resume_inspect' },
-  { icon: 'eye' as const, title: '实时协作导演台 · 对比与单步撤回', desc: '/live/:id 轨迹回放 · 并排/卷帘对比 · 框选指导钉' },
-] as const
+  const withRealToken = async (key: string, fn: (tok: string) => Promise<void> | void) => {
+    if (!isAuthed) {
+      toast('请先登录 Zalize 账号，系统将自动签发专属接入密钥', 'info')
+      onLogin()
+      return
+    }
+    setBusyKey(key)
+    try {
+      const { token: tok, freshlyMinted } = await ensureAutoMcpToken(token, '一键接入令牌')
+      if (tok !== token) setToken(tok)
+      if (freshlyMinted) onTokenMinted?.(tok)
+      await fn(tok)
+    } catch (e: unknown) {
+      toast(e instanceof Error ? e.message : String(e), 'error')
+    } finally {
+      setBusyKey('')
+    }
+  }
+
+  return (
+    <div className="rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/30 p-3.5 space-y-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
+          <span className="text-xs font-semibold text-[var(--ink-primary)]">
+            一键零门槛接入（自动签发真实密钥 · 免手工改配置）
+          </span>
+          <Badge tone="accent">39 MCP 工具</Badge>
+          {token && (
+            <Badge tone="success">
+              密钥已就绪 {token.slice(0, 8)}…
+            </Badge>
+          )}
+        </div>
+        {!compact && (
+          <Tabs
+            size="sm"
+            ariaLabel="系统终端类型"
+            value={shell}
+            onChange={setShell}
+            options={[
+              { value: 'unix', label: 'macOS / Linux' },
+              { value: 'powershell', label: 'PowerShell' },
+            ]}
+          />
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button
+          variant="primary"
+          size="sm"
+          icon={copiedKey === 'prompt' ? 'check' : 'sparkles'}
+          loading={busyKey === 'prompt'}
+          onClick={() =>
+            void withRealToken('prompt', async tok => {
+              const ok = await copyTextReliable(buildOneSentencePrompt(origin, tok))
+              if (ok) markCopied('prompt', '一句话自动安装指令（发给任意 AI Agent 即可）')
+              else toast('复制被浏览器阻止，请重试', 'error')
+            })
+          }
+        >
+          {copiedKey === 'prompt' ? '已复制！直接发给你的 Agent' : '一键复制「一句话自动接入」'}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="external-link"
+          loading={busyKey === 'cursor'}
+          onClick={() =>
+            void withRealToken('cursor', tok => {
+              window.location.href = buildCursorDeepLink(origin, tok)
+              markCopied('cursor', 'Cursor 一键安装唤起')
+            })
+          }
+        >
+          一键唤起 Cursor
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="external-link"
+          loading={busyKey === 'vscode'}
+          onClick={() =>
+            void withRealToken('vscode', tok => {
+              window.location.href = buildVsCodeDeepLink(origin, tok)
+              markCopied('vscode', 'VS Code MCP 安装唤起')
+            })
+          }
+        >
+          一键唤起 VS Code
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={copiedKey === 'claude' ? 'check' : 'terminal'}
+          loading={busyKey === 'claude'}
+          onClick={() =>
+            void withRealToken('claude', async tok => {
+              const ok = await copyTextReliable(buildClaudeCliCmd(origin, tok))
+              if (ok) markCopied('claude', 'Claude Code 一键命令')
+            })
+          }
+        >
+          {copiedKey === 'claude' ? '已复制 Claude 命令' : '一键接入 Claude Code'}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={copiedKey === 'term' ? 'check' : 'terminal'}
+          loading={busyKey === 'term'}
+          onClick={() =>
+            void withRealToken('term', async tok => {
+              const ok = await copyTextReliable(buildTerminalSetupCmd(origin, tok, shell, false))
+              if (ok) markCopied('term', '全客户端 1 行安装命令')
+            })
+          }
+        >
+          {copiedKey === 'term' ? '已复制 1 行脚本' : '1 行终端全自动安装'}
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export default function AgentIntegrationHub({
   isAuthed,
-  tokens,
+  tokenCount,
   onTokensChanged,
+  onGoSecurityTab,
   onLogin,
   onError,
 }: {
   isAuthed: boolean
-  tokens: McpTokenMeta[]
+  tokenCount: number
   onTokensChanged: () => void
+  onGoSecurityTab?: () => void
   onLogin: () => void
   onError?: (msg: string) => void
 }) {
-  const { toast, confirm } = useFeedback()
-  const [tokName, setTokName] = useState('')
-  const [createdToken, setCreatedToken] = useState(() => {
-    try {
-      return sessionStorage.getItem('cvkit_auto_mcp_token_v1') || ''
-    } catch {
-      return ''
-    }
-  })
-  const [mintingQuick, setMintingQuick] = useState(false)
-  const [copied, setCopied] = useState('')
-  const [clientTab, setClientTab] = useState<ClientTab>('antigravity')
-  const [shellTab, setShellTab] = useState<ShellTab>(() =>
-    typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent) ? 'powershell' : 'unix',
-  )
+  const { toast } = useFeedback()
+  const [sessionToken, setSessionToken] = useState(getCachedSessionToken)
+  const [shellTab, setShellTab] = useState<ShellKind>(detectDefaultShell)
+  const [rawTab, setRawTab] = useState<RawClientTab>('antigravity')
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [busyKey, setBusyKey] = useState('')
+  const [copiedKey, setCopiedKey] = useState('')
   const [devices, setDevices] = useState<BridgeDevice[]>([])
 
   useEffect(() => {
@@ -61,498 +207,425 @@ export default function AgentIntegrationHub({
       return
     }
     api.bridgeDevices().then(setDevices).catch(() => {})
-  }, [isAuthed, tokens.length])
+  }, [isAuthed, tokenCount])
 
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
-  const mcpUrl = `${origin}/api/mcp`
-  const tokenVal = createdToken || 'cvk_REPLACE_WITH_YOUR_TOKEN'
+  const tokenDisplay = sessionToken || 'cvk_点击任意一键按钮自动签发'
 
-  const clientSnippets: Record<ClientTab, { pathHint: string; code: string }> = {
-    antigravity: {
-      pathHint: 'Antigravity · mcp_config.json（支持 Streamable HTTP MCP + 原生读取 .agents/skills/cvkit/SKILL.md）',
-      code: JSON.stringify(
-        {
-          mcpServers: {
-            cvkit: {
-              serverUrl: mcpUrl,
-              headers: {
-                Authorization: `Bearer ${tokenVal}`,
-              },
-            },
-          },
-        },
-        null,
-        2,
-      ),
-    },
-    codex: {
-      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 32 个简历工具）',
-      code: `[mcp_servers.cvkit]
-url = "${mcpUrl}"
-http_headers = { Authorization = "Bearer ${tokenVal}" }`,
-    },
-    claude: {
-      pathHint: 'Claude Code · 终端一行命令直接添加远程 HTTP MCP 服务',
-      code: `claude mcp add --transport http cvkit "${mcpUrl}" \\
-  --header "Authorization: Bearer ${tokenVal}"`,
-    },
-    cursor: {
-      pathHint: 'Cursor / Windsurf / 通用 MCP 客户端 · .cursor/mcp.json',
-      code: JSON.stringify(
-        {
-          mcpServers: {
-            cvkit: {
-              url: mcpUrl,
-              headers: {
-                Authorization: `Bearer ${tokenVal}`,
-              },
-            },
-          },
-        },
-        null,
-        2,
-      ),
-    },
-    curl: {
-      pathHint: 'Open REST API · 同一把 cvk_* 密钥同时解锁全部简历业务接口与云端导出（/mcp-tokens 与 /admin 除外）',
-      code: `# 1. 创建简历并拿回 resumeId
-curl -sS -X POST "${origin}/api/resumes" \\
-  -H "Authorization: Bearer ${tokenVal}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"templateId":"22","title":"前端工程师简历","contentMd":"## 个人简介\\n林见微"}'
-
-# 2. 为指定简历签发 24 小时免登录实时观摩链接（/live/:id?t=...）
-curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
-  -H "Authorization: Bearer ${tokenVal}"
-
-# 3. 云端渲染导出高清 PDF
-curl -sS -X POST "${origin}/api/export" \\
-  -H "Authorization: Bearer ${tokenVal}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"templateId":"22","type":"pdf","name":"resume","md":"## 个人简介\\n林见微"}' \\
-  -o resume.pdf`,
-    },
-  }
-
-  const skillCommands: Record<ShellTab, { label: string; code: string }> = {
-    unix: {
-      label: 'macOS / Linux（1 行全自动下载 SKILL.md + 10 份全场景 Playbook + 自动配置本地 MCP）',
-      code: `CVKIT_TOKEN='${tokenVal}' curl -fsSL "${origin}/setup.sh" | bash`,
-    },
-    powershell: {
-      label: 'Windows PowerShell（1 行全自动下载 SKILL.md + 10 份全场景 Playbook + 自动配置本地 MCP）',
-      code: `$env:CVKIT_TOKEN='${tokenVal}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1")))`,
-    },
-  }
-
-  const oneSentenceInstallPrompt = `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP 与全套简历专家 Skill Playbooks 的自动安装与接入，我的个人访问令牌是 ${tokenVal}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
-
-  const ensureTokenAndCopy = async (kind: 'one-sentence' | 'setup-cmd' | 'bridge-cmd') => {
+  const runAction = async (key: string, fn: (tok: string) => Promise<void> | void) => {
     if (!isAuthed) {
+      toast('请先登录 Zalize 账号，系统将自动签发专属接入密钥', 'info')
       onLogin()
       return
     }
-    let tok = createdToken
-    if (!tok || !tok.startsWith('cvk_')) {
-      setMintingQuick(true)
-      try {
-        const res = await api.createMcpToken(`一键自动接入 (${new Date().toLocaleDateString()})`)
-        tok = res.token
-        setCreatedToken(tok)
-        try {
-          sessionStorage.setItem('cvkit_auto_mcp_token_v1', tok)
-        } catch {
-          // ignore
-        }
-        onTokensChanged()
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e)
-        onError?.(msg)
-        toast(msg, 'error')
-        setMintingQuick(false)
-        return
-      } finally {
-        setMintingQuick(false)
-      }
+    setBusyKey(key)
+    try {
+      const { token, freshlyMinted } = await ensureAutoMcpToken(sessionToken, '一键自动接入')
+      if (token !== sessionToken) setSessionToken(token)
+      if (freshlyMinted) onTokensChanged()
+      await fn(token)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e)
+      onError?.(msg)
+      toast(msg, 'error')
+    } finally {
+      setBusyKey('')
     }
-    const text =
-      kind === 'one-sentence'
-        ? `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP 与全套简历专家 Skill Playbooks 的自动安装与接入，我的个人访问令牌是 ${tok}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
-        : kind === 'setup-cmd'
-          ? shellTab === 'unix'
-            ? `CVKIT_TOKEN='${tok}' curl -fsSL "${origin}/setup.sh" | bash`
-            : `$env:CVKIT_TOKEN='${tok}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1")))`
-          : shellTab === 'unix'
-            ? `CVKIT_TOKEN='${tok}' curl -fsSL "${origin}/setup.sh" | bash -s -- --bridge`
-            : `$env:CVKIT_TOKEN='${tok}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1"))) -Bridge`
-    await doCopy(
-      kind,
-      text,
-      kind === 'one-sentence' ? '一句话自动安装指令（含真实令牌）' : kind === 'setup-cmd' ? '全自动安装命令' : 'Bridge 一键启动命令',
-    )
   }
 
-  const doCopy = async (key: string, value: string, label: string) => {
-    const ok = await copySafe(value)
+  const copyWithFeedback = async (key: string, text: string, label: string) => {
+    const ok = await copyTextReliable(text)
     if (ok) {
-      setCopied(key)
+      setCopiedKey(key)
       toast(`${label}已复制`, 'success')
-      setTimeout(() => setCopied(cur => (cur === key ? '' : cur)), 2000)
+      setTimeout(() => setCopiedKey(cur => (cur === key ? '' : cur)), 2200)
     } else {
-      toast('无法访问剪贴板，请手动选中复制', 'error')
+      toast('无法访问剪贴板，请重试或展开下方高级配置', 'error')
     }
   }
 
-  const activeClient = clientSnippets[clientTab]
-  const activeShell = skillCommands[shellTab]
+  const rawCodeByTab: Record<RawClientTab, { hint: string; code: string }> = {
+    antigravity: {
+      hint: '~/.gemini/config/mcp_config.json（支持 Streamable HTTP MCP + 原生读取 SKILL.md）',
+      code: buildMcpJson(origin, tokenDisplay, 'serverUrl'),
+    },
+    codex: {
+      hint: '~/.codex/config.toml（重启 Codex 即可自动加载全部 39 个简历与大简历母库工具）',
+      code: buildCodexTomlBlock(origin, tokenDisplay),
+    },
+    claude: {
+      hint: 'Claude Code 终端一行命令',
+      code: buildClaudeCliCmd(origin, tokenDisplay),
+    },
+    cursor: {
+      hint: 'Cursor / Windsurf / 通用 MCP 客户端（mcp.json）',
+      code: buildMcpJson(origin, tokenDisplay, 'url'),
+    },
+    curl: {
+      hint: 'Open REST API（同一把 cvk_* 密钥同时解锁全部简历业务接口与云端导出）',
+      code: buildRestCurlSnippet(origin, tokenDisplay),
+    },
+  }
 
   return (
-    <Card padding="lg" className="space-y-5">
-      {/* 标题与能力亮点 */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Icon name="wand" size={16} className="text-[var(--accent-fg)]" />
-          <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
-            AI Agent 接入中心（MCP v3 + Skill + 本地 Bridge）
-          </h2>
-          <Badge tone="accent">32 个 MCP 工具</Badge>
-          <Badge tone="success">实时观摩 /live</Badge>
+    <div className="space-y-4">
+      {/* 1. 主推荐：一句话免终端全自动接入 */}
+      <Card padding="lg" className="space-y-3 border-[var(--brand-ring)] bg-[var(--accent-soft)]/25">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
+              <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                最简单 · 一句话全自动接入（免开终端、免改配置）
+              </h2>
+              <Badge tone="accent">39 工具 + 10 份专家手册</Badge>
+              {sessionToken && <Badge tone="success">密钥已自动就绪</Badge>}
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              点击复制后直接发给 Antigravity、Codex、Claude Code、Cursor 或 Windsurf，Agent 会自动完成 MCP 配置、下载 10 份全场景简历 Playbook 并自检连通性。
+            </p>
+          </div>
           <a
             href="/docs/mcp-setup"
-            className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-fg)] hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-fg)] hover:underline shrink-0"
           >
             <Icon name="book-open" size={13} />
-            <span>完整文档与 8 套提示词 →</span>
+            <span>查看完整文档 →</span>
           </a>
         </div>
-        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-          通过{' '}
-          <code className="font-studio-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-primary)]">
-            {mcpUrl}
-          </code>{' '}
-          让 Antigravity、Codex CLI、Claude Code、Cursor 等 Agent 直接帮你创建、局部精修、多栏排版、上传头像、视觉控页并导出 PDF；每次操作都会自动返回免登录实时观摩链接，打开浏览器即可看着 Agent 一步步修改简历。
-        </p>
-      </div>
 
-      {/* 极速零门槛区：一句话自动安装（免终端）+ 一行命令全自动装 Skill + 配 MCP */}
-      <div className="rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/35 p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
-            <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-              极速零门槛 · 一句话安装、一句话接入、开箱即用
-            </h3>
-            <Badge tone="accent">推荐</Badge>
-          </div>
-          <span className="text-[11px] text-[var(--ink-secondary)]">
-            含 10 份全场景 Playbook（22 场景 × 8 人群 × 16 行业 KPI）
-          </span>
-        </div>
-        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-          点击下方按钮自动签发真实密钥并复制，直接发给 Codex / Claude Code / Antigravity / Cursor，Agent 会读取{' '}
-          <a href="/install.md" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-fg)] hover:underline font-studio-mono">
-            /install.md
-          </a>{' '}
-          自行完成 MCP 接入、下载 10 份专家手册与连通性自检。
-        </p>
-        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap break-all">
-          {oneSentenceInstallPrompt}
-        </pre>
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant="primary"
-            size="sm"
-            icon={copied === 'one-sentence' ? 'check' : 'sparkles'}
-            loading={mintingQuick}
-            onClick={() => void ensureTokenAndCopy('one-sentence')}
+            size="md"
+            icon={copiedKey === 'one-sentence' ? 'check' : 'sparkles'}
+            loading={busyKey === 'one-sentence'}
+            onClick={() =>
+              void runAction('one-sentence', tok =>
+                copyWithFeedback('one-sentence', buildOneSentencePrompt(origin, tok), '一句话自动安装指令'),
+              )
+            }
           >
-            {copied === 'one-sentence' ? '已复制（直接发给你的 Agent）' : '一键复制「一句话自动安装」'}
+            {copiedKey === 'one-sentence' ? '已复制！直接粘贴发给你的 AI Agent' : '一键复制「一句话自动安装」'}
           </Button>
           <Button
             variant="secondary"
-            size="sm"
-            icon={copied === 'setup-cmd' ? 'check' : 'terminal'}
-            loading={mintingQuick}
-            onClick={() => void ensureTokenAndCopy('setup-cmd')}
+            size="md"
+            icon={copiedKey === 'setup-all' ? 'check' : 'terminal'}
+            loading={busyKey === 'setup-all'}
+            onClick={() =>
+              void runAction('setup-all', tok =>
+                copyWithFeedback(
+                  'setup-all',
+                  buildTerminalSetupCmd(origin, tok, shellTab, false),
+                  '全客户端 1 行自动安装命令',
+                ),
+              )
+            }
           >
-            {copied === 'setup-cmd' ? '已复制 1 行安装命令' : '复制 1 行终端全自动安装'}
+            {copiedKey === 'setup-all' ? '已复制 1 行安装命令' : '复制 1 行终端全自动安装'}
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={copied === 'bridge-cmd' ? 'check' : 'laptop'}
-            loading={mintingQuick}
-            onClick={() => void ensureTokenAndCopy('bridge-cmd')}
-          >
-            {copied === 'bridge-cmd' ? '已复制 Bridge 启动命令' : '复制 1 行安装并启本地 Bridge'}
-          </Button>
-        </div>
-      </div>
-
-      {/* 四大核心能力速览 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {CAPABILITY_PILLS.map(item => (
-          <div
-            key={item.title}
-            className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-2.5 flex items-start gap-2.5"
-          >
-            <Icon name={item.icon} size={15} className="text-[var(--accent-fg)] mt-0.5" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[var(--ink-primary)]">{item.title}</div>
-              <div className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] truncate mt-0.5">
-                {item.desc}
-              </div>
-            </div>
+          <div className="ml-auto">
+            <Tabs
+              size="sm"
+              ariaLabel="选择终端系统"
+              value={shellTab}
+              onChange={setShellTab}
+              options={[
+                { value: 'unix', label: 'macOS / Linux' },
+                { value: 'powershell', label: 'Windows' },
+              ]}
+            />
           </div>
-        ))}
-      </div>
+        </div>
+      </Card>
 
-      {/* 个人 API / MCP 密钥签发区 */}
-      <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
+      {/* 2. 主流客户端一键直连矩阵（每个客户端 1 键直达，自动带入真实密钥） */}
+      <Card padding="lg" className="space-y-3.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-            第 1 步 · 生成个人 API / MCP 密钥（cvk_*）
-          </h3>
-          <span className="text-[11px] text-[var(--ink-muted)]">
-            一把密钥同时解锁 MCP 与全部业务 REST API，完整密钥仅在创建时展示一次
-          </span>
+          <div>
+            <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">主流 AI 客户端一键直连</h3>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+              点击任意客户端自动签发并填入你的专属密钥，零占位符、即点即用。
+            </p>
+          </div>
+          {onGoSecurityTab && isAuthed && (
+            <Button variant="ghost" size="sm" icon="key" onClick={onGoSecurityTab}>
+              管理我的密钥（{tokenCount}）
+            </Button>
+          )}
         </div>
 
-        {!isAuthed ? (
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 flex items-center justify-between gap-3 flex-wrap">
-            <span className="text-xs text-[var(--ink-secondary)]">
-              登录 Zalize 账号即可签发长期个人 <code className="font-studio-mono">cvk_*</code> 密钥并连接本地 AI Agent。
-            </span>
-            <Button variant="primary" size="sm" iconRight="arrow-right" onClick={onLogin}>
-              登录生成密钥
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="flex gap-2 items-end flex-wrap">
-              <Input
-                aria-label="MCP 令牌名称"
-                wrapperClassName="flex-1 min-w-[200px]"
-                placeholder="令牌备注（如 Antigravity / Codex / Claude Code）"
-                value={tokName}
-                onChange={e => setTokName(e.target.value)}
-              />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {/* Cursor 协议一键唤起 */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Cursor</span>
+                <Badge tone="accent">协议唤起</Badge>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)]">直接拉起 Cursor 客户端并预填 MCP，点 Install 即完成。</p>
+            </div>
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="primary"
-                size="md"
-                icon="plus"
-                onClick={async () => {
-                  try {
-                    const res = await api.createMcpToken(tokName.trim() || '我的 Agent 令牌')
-                    setCreatedToken(res.token)
-                    try {
-                      sessionStorage.setItem('cvkit_auto_mcp_token_v1', res.token)
-                    } catch {
-                      // ignore
-                    }
-                    setTokName('')
-                    toast('已生成新的 Agent 密钥，下方客户端配置已自动填入', 'success')
-                    onTokensChanged()
-                  } catch (e: unknown) {
-                    const msg = e instanceof Error ? e.message : String(e)
-                    onError?.(msg)
-                    toast(msg, 'error')
-                  }
-                }}
+                size="sm"
+                icon="external-link"
+                className="flex-1"
+                loading={busyKey === 'cursor-deep'}
+                onClick={() =>
+                  void runAction('cursor-deep', tok => {
+                    window.location.href = buildCursorDeepLink(origin, tok)
+                    toast('已唤起 Cursor 安装弹窗，点击确认即可接入', 'success')
+                  })
+                }
               >
-                生成新密钥
+                一键安装到 Cursor
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={copiedKey === 'cursor-json' ? 'check' : 'copy'}
+                loading={busyKey === 'cursor-json'}
+                onClick={() =>
+                  void runAction('cursor-json', tok =>
+                    copyWithFeedback('cursor-json', buildMcpJson(origin, tok, 'url'), 'Cursor JSON 配置'),
+                  )
+                }
+              >
+                JSON
               </Button>
             </div>
+          </div>
 
-            {createdToken && (
-              <Alert tone="success" title="新密钥已生成（关闭页面后无法再次查看完整密钥，下方配置已自动替换）">
-                <div className="flex gap-2 items-center mt-2 flex-wrap">
-                  <code className="flex-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-1.5 font-studio-mono text-xs break-all text-[var(--ink-primary)]">
-                    {createdToken}
-                  </code>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={copied === 'tok' ? 'check' : 'copy'}
-                    onClick={() => void doCopy('tok', createdToken, '密钥')}
-                  >
-                    {copied === 'tok' ? '已复制' : '复制密钥'}
-                  </Button>
-                </div>
-              </Alert>
-            )}
-
-            {tokens.length > 0 && (
-              <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-default)]">
-                <table className="w-full text-xs text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                      <th className="p-2.5 font-semibold">名称</th>
-                      <th className="p-2.5 font-semibold">前缀</th>
-                      <th className="p-2.5 font-semibold">最近使用</th>
-                      <th className="p-2.5 font-semibold">创建时间</th>
-                      <th className="p-2.5 font-semibold text-right">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-default)]">
-                    {tokens.map(t => (
-                      <tr key={t.id}>
-                        <td className="p-2.5 font-medium">{t.name}</td>
-                        <td className="p-2.5 font-studio-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
-                        <td className="p-2.5 text-[var(--ink-secondary)]">
-                          {t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleString() : '未使用'}
-                        </td>
-                        <td className="p-2.5 text-[var(--ink-muted)]">
-                          {new Date(t.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="p-2.5 text-right">
-                          <button
-                            type="button"
-                            className="text-[var(--status-danger-fg)] hover:underline cursor-pointer"
-                            onClick={async () => {
-                              const ok = await confirm(
-                                `确认吊销密钥「${t.name}」？使用该密钥的 Agent 与脚本将立即失去访问权限。`,
-                                { title: '吊销密钥', danger: true },
-                              )
-                              if (!ok) return
-                              try {
-                                await api.deleteMcpToken(t.id)
-                                toast('密钥已吊销')
-                                onTokensChanged()
-                              } catch (e: unknown) {
-                                toast(`吊销失败：${e instanceof Error ? e.message : String(e)}`, 'error')
-                              }
-                            }}
-                          >
-                            吊销
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* VS Code 协议一键唤起 */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">VS Code / Copilot</span>
+                <Badge tone="accent">协议唤起</Badge>
               </div>
-            )}
-          </>
-        )}
-      </div>
+              <p className="text-[11px] text-[var(--ink-muted)]">通过官方 `vscode:mcp/install` 协议一键写入工作区。</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="primary"
+                size="sm"
+                icon="external-link"
+                className="flex-1"
+                loading={busyKey === 'vscode-deep'}
+                onClick={() =>
+                  void runAction('vscode-deep', tok => {
+                    window.location.href = buildVsCodeDeepLink(origin, tok)
+                    toast('已唤起 VS Code MCP 安装弹窗', 'success')
+                  })
+                }
+              >
+                一键安装到 VS Code
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="download"
+                loading={busyKey === 'dl-json'}
+                onClick={() =>
+                  void runAction('dl-json', tok => {
+                    downloadMcpJsonFile(origin, tok, 'cvkit-mcp.json', 'url')
+                    toast('已下载含真实密钥的 cvkit-mcp.json', 'success')
+                  })
+                }
+              >
+                下载
+              </Button>
+            </div>
+          </div>
 
-      {/* 第 2 步：多客户端一键配置 */}
-      <div className="space-y-2.5 pt-3 border-t border-[var(--border-default)]">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-            第 2 步 · 粘贴到你的 AI 客户端
-          </h3>
-          <Tabs
-            size="sm"
-            ariaLabel="AI 客户端配置格式"
-            value={clientTab}
-            onChange={setClientTab}
-            options={[
-              { value: 'antigravity', label: 'Antigravity' },
-              { value: 'codex', label: 'Codex CLI' },
-              { value: 'claude', label: 'Claude Code' },
-              { value: 'cursor', label: 'Cursor / JSON' },
-              { value: 'curl', label: 'REST API' },
-            ]}
-          />
-        </div>
-
-        <p className="text-[11.5px] text-[var(--ink-secondary)]">{activeClient.pathHint}</p>
-
-        <div className="relative">
-          <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
-            {activeClient.code}
-          </pre>
-          <div className="mt-2 flex items-center gap-2">
+          {/* Claude Code */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Claude Code</span>
+                <Badge tone="neutral">1 行命令</Badge>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)]">原生远程 HTTP MCP，终端执行 1 行即刻发现 39 工具。</p>
+            </div>
             <Button
               variant="secondary"
               size="sm"
-              icon={copied === `client:${clientTab}` ? 'check' : 'copy'}
-              onClick={() => void doCopy(`client:${clientTab}`, activeClient.code, '配置代码')}
+              icon={copiedKey === 'claude-cli' ? 'check' : 'terminal'}
+              loading={busyKey === 'claude-cli'}
+              onClick={() =>
+                void runAction('claude-cli', tok =>
+                  copyWithFeedback('claude-cli', buildClaudeCliCmd(origin, tok), 'Claude Code 接入命令'),
+                )
+              }
             >
-              {copied === `client:${clientTab}` ? '已复制' : '复制当前配置'}
+              {copiedKey === 'claude-cli' ? '已复制，去终端粘贴执行' : '一键复制 claude mcp add'}
+            </Button>
+          </div>
+
+          {/* Antigravity */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Antigravity</span>
+                <Badge tone="neutral">MCP + Skill</Badge>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)]">自动写入 `mcp_config.json` 并同步 10 份简历专家 Playbook。</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={copiedKey === 'agy-cmd' ? 'check' : 'terminal'}
+                className="flex-1"
+                loading={busyKey === 'agy-cmd'}
+                onClick={() =>
+                  void runAction('agy-cmd', tok =>
+                    copyWithFeedback(
+                      'agy-cmd',
+                      buildTerminalSetupCmd(origin, tok, shellTab, false),
+                      'Antigravity 自动写入命令',
+                    ),
+                  )
+                }
+              >
+                {copiedKey === 'agy-cmd' ? '已复制自动脚本' : '1 行自动写入配置'}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={copiedKey === 'agy-json' ? 'check' : 'copy'}
+                loading={busyKey === 'agy-json'}
+                onClick={() =>
+                  void runAction('agy-json', tok =>
+                    copyWithFeedback('agy-json', buildMcpJson(origin, tok, 'serverUrl'), 'Antigravity JSON'),
+                  )
+                }
+              >
+                JSON
+              </Button>
+            </div>
+          </div>
+
+          {/* Codex CLI */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Codex CLI</span>
+                <Badge tone="neutral">TOML 自动写入</Badge>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)]">自动合并写入 `~/.codex/config.toml` 与全局 Skill 目录。</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={copiedKey === 'codex-cmd' ? 'check' : 'terminal'}
+                className="flex-1"
+                loading={busyKey === 'codex-cmd'}
+                onClick={() =>
+                  void runAction('codex-cmd', tok =>
+                    copyWithFeedback(
+                      'codex-cmd',
+                      buildTerminalSetupCmd(origin, tok, shellTab, false),
+                      'Codex 自动写入命令',
+                    ),
+                  )
+                }
+              >
+                {copiedKey === 'codex-cmd' ? '已复制自动脚本' : '1 行自动写入配置'}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={copiedKey === 'codex-toml' ? 'check' : 'copy'}
+                loading={busyKey === 'codex-toml'}
+                onClick={() =>
+                  void runAction('codex-toml', tok =>
+                    copyWithFeedback('codex-toml', buildCodexTomlBlock(origin, tok), 'Codex TOML 片段'),
+                  )
+                }
+              >
+                TOML
+              </Button>
+            </div>
+          </div>
+
+          {/* Open REST API / 通用脚本 */}
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Open REST API</span>
+                <Badge tone="neutral">CI / 自定义脚本</Badge>
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)]">同一把密钥直调全部简历创建、改写、观摩与 PDF 导出 API。</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={copiedKey === 'rest-curl' ? 'check' : 'code'}
+              loading={busyKey === 'rest-curl'}
+              onClick={() =>
+                void runAction('rest-curl', tok =>
+                  copyWithFeedback('rest-curl', buildRestCurlSnippet(origin, tok), 'REST API curl 示例'),
+                )
+              }
+            >
+              {copiedKey === 'rest-curl' ? '已复制 curl 示例' : '一键复制带密钥 curl'}
             </Button>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* 第 3 步：一键安装 Agent Skill */}
-      <div className="space-y-2.5 pt-3 border-t border-[var(--border-default)]">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="space-y-0.5">
-            <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-              第 3 步 · 安装 cvkit Agent Skill（强烈推荐）
-            </h3>
-            <p className="text-[11px] text-[var(--ink-muted)]">
-              安装后 Agent 会自动掌握 32 个工具编排、CVMD 1.0 多栏/图标语法、插图水印、实时协作导演台交互指导与 1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
-            </p>
-          </div>
-          <Tabs
-            size="sm"
-            ariaLabel="Skill 安装命令行"
-            value={shellTab}
-            onChange={setShellTab}
-            options={[
-              { value: 'unix', label: 'macOS / Linux' },
-              { value: 'powershell', label: 'PowerShell' },
-            ]}
-          />
-        </div>
-
-        <p className="text-[11px] text-[var(--ink-secondary)]">{activeShell.label}</p>
-        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
-          {activeShell.code}
-        </pre>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={copied === `skill:${shellTab}` ? 'check' : 'copy'}
-            onClick={() => void doCopy(`skill:${shellTab}`, activeShell.code, 'Skill 安装命令')}
-          >
-            {copied === `skill:${shellTab}` ? '已复制命令' : '复制安装命令'}
-          </Button>
-          <a
-            href="/skills/cvkit/SKILL.md"
-            download="SKILL.md"
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-          >
-            <Icon name="download" size={13} />
-            <span>下载 SKILL.md</span>
-          </a>
-          <a
-            href="/skills/cvkit/references/syntax.md"
-            download="syntax.md"
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-          >
-            <Icon name="book-open" size={14} />
-            <span>下载排版语法手册</span>
-          </a>
-        </div>
-      </div>
-
-      {/* 第 4 步：本机 Agent Bridge（在网页编辑器里直接调度本机 Claude Code / Codex / OpenCode） */}
-      <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Icon name="laptop" size={14} className="text-[var(--accent-fg)]" />
-              <h3 className="text-[12px] font-semibold text-[var(--ink-primary)]">
-                第 4 步 · 本机 Agent 桥接（网页端一键调度本地 Agent）
+      {/* 3. 网页直控本机 Agent（Bridge 桥接） */}
+      <Card padding="lg" className="space-y-3">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Icon name="laptop" size={15} className="text-[var(--accent-fg)]" />
+              <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                网页直控本机 Agent（Bridge 桥接）
               </h3>
               <Badge tone={devices.length > 0 ? 'success' : 'neutral'}>
-                {devices.length > 0 ? `${devices.length} 台在线` : '未连接'}
+                {devices.length > 0 ? `${devices.length} 台设备在线` : '未连接'}
               </Badge>
             </div>
-            <p className="text-[11px] text-[var(--ink-muted)]">
-              出站 HTTPS 云中继（绕过 Chrome Local Network Access 拦截），默认仅放行 cvkit MCP 工具，绝不开放本地 Shell；吊销令牌即刻断连。
+            <p className="text-xs text-[var(--ink-secondary)]">
+              运行 1 行命令后，即可在网页编辑器右侧「本地 Agent」直接调度本机 Claude Code / Codex / OpenCode 改画布，默认最小权限沙箱。
             </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <Button
+              variant="primary"
+              size="sm"
+              icon={copiedKey === 'bridge-run' ? 'check' : 'terminal'}
+              loading={busyKey === 'bridge-run'}
+              onClick={() =>
+                void runAction('bridge-run', tok =>
+                  copyWithFeedback(
+                    'bridge-run',
+                    buildTerminalSetupCmd(origin, tok, shellTab, true),
+                    '本地 Bridge 一键启动命令',
+                  ),
+                )
+              }
+            >
+              {copiedKey === 'bridge-run' ? '已复制启动命令' : '一键复制 Bridge 启动命令'}
+            </Button>
+            <a
+              href="/skills/cvkit/cvkit-bridge.mjs"
+              download="cvkit-bridge.mjs"
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+            >
+              <Icon name="download" size={13} />
+              <span>下载脚本</span>
+            </a>
           </div>
         </div>
 
         {devices.length > 0 && (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 pt-1">
             {devices.map(d => (
               <div
                 key={d.id}
@@ -560,9 +633,7 @@ curl -sS -X POST "${origin}/api/export" \\
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="w-2 h-2 rounded-full bg-[var(--status-success-fg)] shrink-0" />
-                  <span className="text-[12px] font-semibold text-[var(--ink-primary)] truncate">
-                    {d.deviceName}
-                  </span>
+                  <span className="text-xs font-semibold text-[var(--ink-primary)] truncate">{d.deviceName}</span>
                   <Badge tone="accent">{d.runner}</Badge>
                   <Badge tone={d.mode === 'workspace-ro' ? 'warning' : 'success'}>
                     {d.mode === 'workspace-ro' ? `只读目录 ${d.workspaceLabel || ''}` : 'MCP 最小权限沙箱'}
@@ -584,39 +655,91 @@ curl -sS -X POST "${origin}/api/export" \\
             ))}
           </div>
         )}
+      </Card>
 
-        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
-          {shellTab === 'unix'
-            ? `CVKIT_TOKEN='${tokenVal}' curl -fsSL "${origin}/setup.sh" | bash -s -- --bridge`
-            : `$env:CVKIT_TOKEN='${tokenVal}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1"))) -Bridge`}
-        </pre>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={copied === 'bridge:cmd' ? 'check' : 'terminal'}
-            onClick={() =>
-              void doCopy(
-                'bridge:cmd',
-                shellTab === 'unix'
-                  ? `CVKIT_TOKEN='${tokenVal}' curl -fsSL "${origin}/setup.sh" | bash -s -- --bridge`
-                  : `$env:CVKIT_TOKEN='${tokenVal}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1"))) -Bridge`,
-                '本地桥接启动命令',
-              )
-            }
-          >
-            {copied === 'bridge:cmd' ? '已复制命令' : '复制 1 行自动安装并启 Bridge'}
-          </Button>
-          <a
-            href="/skills/cvkit/cvkit-bridge.mjs"
-            download="cvkit-bridge.mjs"
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] transition-colors"
-          >
-            <Icon name="download" size={14} />
-            <span>下载 cvkit-bridge.mjs</span>
-          </a>
-        </div>
-      </div>
-    </Card>
+      {/* 4. 可折叠高级区：原始配置片段与 Skill 离线下载（默认收起，保持页面清爽） */}
+      <Card padding="md" className="space-y-3">
+        <button
+          type="button"
+          aria-expanded={showAdvanced}
+          onClick={() => setShowAdvanced(v => !v)}
+          className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
+            <Icon name="code" size={14} className="text-[var(--ink-secondary)]" />
+            <span className="text-xs font-semibold text-[var(--ink-primary)]">
+              高级选项：查看各客户端原始配置与离线下载 Skill 文件
+            </span>
+          </div>
+          <Icon name={showAdvanced ? 'chevron-up' : 'chevron-down'} size={14} className="text-[var(--ink-muted)]" />
+        </button>
+
+        {showAdvanced && (
+          <div className="space-y-3 pt-2 border-t border-[var(--border-default)]">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <Tabs
+                size="sm"
+                ariaLabel="查看原始配置格式"
+                value={rawTab}
+                onChange={setRawTab}
+                options={[
+                  { value: 'antigravity', label: 'Antigravity' },
+                  { value: 'codex', label: 'Codex CLI' },
+                  { value: 'claude', label: 'Claude Code' },
+                  { value: 'cursor', label: 'Cursor / JSON' },
+                  { value: 'curl', label: 'REST API' },
+                ]}
+              />
+              <div className="flex items-center gap-2">
+                <a
+                  href="/skills/cvkit/SKILL.md"
+                  download="SKILL.md"
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                >
+                  <Icon name="download" size={12} />
+                  <span>SKILL.md</span>
+                </a>
+                <a
+                  href="/skills/cvkit/references/syntax.md"
+                  download="syntax.md"
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                >
+                  <Icon name="book-open" size={12} />
+                  <span>syntax.md</span>
+                </a>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[var(--ink-muted)]">{rawCodeByTab[rawTab].hint}</p>
+            <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
+              {rawCodeByTab[rawTab].code}
+            </pre>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={copiedKey === `raw:${rawTab}` ? 'check' : 'copy'}
+              loading={busyKey === `raw:${rawTab}`}
+              onClick={() =>
+                void runAction(`raw:${rawTab}`, tok => {
+                  const freshCode =
+                    rawTab === 'antigravity'
+                      ? buildMcpJson(origin, tok, 'serverUrl')
+                      : rawTab === 'codex'
+                        ? buildCodexTomlBlock(origin, tok)
+                        : rawTab === 'claude'
+                          ? buildClaudeCliCmd(origin, tok)
+                          : rawTab === 'cursor'
+                            ? buildMcpJson(origin, tok, 'url')
+                            : buildRestCurlSnippet(origin, tok)
+                  return copyWithFeedback(`raw:${rawTab}`, freshCode, '带真实密钥的配置代码')
+                })
+              }
+            >
+              {copiedKey === `raw:${rawTab}` ? '已复制' : '一键复制当前配置（自动填入真实密钥）'}
+            </Button>
+          </div>
+        )}
+      </Card>
+    </div>
   )
 }

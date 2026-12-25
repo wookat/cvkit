@@ -10,7 +10,10 @@ import {
 } from '../../../../shared/mth/icons'
 import { useFeedback } from '../../components/Feedback'
 import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
+import { useAuth } from '../../core/auth'
 import { Badge, Button, Icon, Input } from '../../design-system'
+import { QuickAgentConnectBar } from '../account/AgentIntegrationHub'
+import { getCachedSessionToken } from '../account/agentOneClick'
 import DocMarkdownDemo from './DocMarkdownDemo'
 import { getDocChapter, getDocsChapters, type DocSlug } from './docsContent'
 
@@ -257,6 +260,7 @@ export default function DocsPage({
   onGoAgentHub: () => void
 }) {
   const { toast } = useFeedback()
+  const { isAuthed, login } = useAuth()
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const chapters = useMemo(() => getDocsChapters(origin), [origin])
   const active = useMemo(() => getDocChapter(slug, origin), [slug, origin])
@@ -267,6 +271,7 @@ export default function DocsPage({
   const [query, setQuery] = useState('')
   const [copiedKey, setCopiedKey] = useState('')
   const [iconCat, setIconCat] = useState<keyof typeof ICON_CAT_LABELS>('all')
+  const [sessionToken, setSessionToken] = useState(getCachedSessionToken)
 
   const filteredChapters = useMemo(() => {
     const kw = query.trim().toLowerCase()
@@ -396,7 +401,7 @@ export default function DocsPage({
             <div className="text-[11.5px] font-semibold text-[var(--ink-primary)]">边看边动手</div>
             <div className="flex flex-col gap-1.5">
               <Button variant="primary" size="sm" icon="layout-grid" className="w-full" onClick={onGoTemplates}>
-                挑选 160 套模板
+                挑选 200 套旗舰模板
               </Button>
               <Button variant="secondary" size="sm" icon="key" className="w-full" onClick={onGoAgentHub}>
                 签发 Agent 密钥
@@ -433,6 +438,15 @@ export default function DocsPage({
               ))}
             </div>
           </header>
+
+          {/* AI 接入章节顶部内嵌实时「一键接入」交互条（自动签发真实密钥、一键唤起 Cursor/VS Code/一句话安装） */}
+          {(active.slug === 'mcp-setup' || active.slug === 'agent-control') && (
+            <QuickAgentConnectBar
+              isAuthed={isAuthed}
+              onLogin={() => login()}
+              onTokenMinted={tok => setSessionToken(tok)}
+            />
+          )}
 
           {/* 章节小节正文 */}
           <div className="space-y-8">
@@ -491,12 +505,15 @@ export default function DocsPage({
                 {sec.codeBlocks?.map((cb, idx) => {
                   const key = `code:${sec.id}:${idx}`
                   const isCopied = copiedKey === key
+                  const resolvedCode = sessionToken
+                    ? cb.code.replaceAll('cvk_REPLACE_WITH_YOUR_TOKEN', sessionToken)
+                    : cb.code
                   if (cb.interactive) {
                     return (
                       <DocMarkdownDemo
                         key={key}
                         label={cb.label}
-                        code={cb.code}
+                        code={resolvedCode}
                         defaultView={cb.defaultView}
                         copied={isCopied}
                         onCopy={val => void handleCopy(key, val, cb.label)}
@@ -518,7 +535,7 @@ export default function DocsPage({
                           </span>
                           <button
                             type="button"
-                            onClick={() => void handleCopy(key, cb.code, cb.label)}
+                            onClick={() => void handleCopy(key, resolvedCode, cb.label)}
                             className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
                           >
                             <Icon name={isCopied ? 'check' : 'copy'} size={11.5} />
@@ -527,7 +544,7 @@ export default function DocsPage({
                         </div>
                       </div>
                       <pre className="p-3.5 overflow-x-auto font-studio-mono text-[12px] leading-[1.65] text-[var(--ink-primary)]">
-                        <code>{cb.code}</code>
+                        <code>{resolvedCode}</code>
                       </pre>
                     </div>
                   )
