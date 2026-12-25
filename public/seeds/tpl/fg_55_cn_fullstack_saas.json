@@ -1,0 +1,29 @@
+{
+  "name": "全栈开发工程师（TypeScript/Node）",
+  "nameEn": "CN Full-Stack SaaS Engineer",
+  "slug": "cv-fg_55_cn_fullstack_saas",
+  "archetype": "timeline-track",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "structured",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "全栈研发",
+    "TypeScript",
+    "时间轴",
+    "独立交付"
+  ],
+  "description": "时间轴导轨风，清晰展现从 0 到 1 独立端到端交付 SaaS 产品的能力。",
+  "content": "::: header\n::: cols 82L 18R\n# 曹宇航\n**求职意向：全栈开发工程师（TypeScript / Node.js / React）** · 5 年 B2B SaaS 端到端交付经验 · 上海 / 深圳\n:phone: 159-0745-5509 · :email: yuhang.cao@example.cn · :location: 上海徐汇\n:github: [github.com/caoyuhang-fs](https://github.com/caoyuhang-fs) · :globe: [caoyuhang.example.cn](https://caoyuhang.example.cn)\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心价值\n5 年 `TypeScript` 全栈与 B2B SaaS 商业化交付经验，贯通 `Next.js / React`、`NestJS / Node.js`、多租户订阅计费与云端运维，擅长以端到端类型契约驱动敏捷增长。\n\n## 工作经历\n{46L 30C 24R} **简策协同科技有限公司 · B2B SaaS 核心产品部** || 高级全栈开发工程师 || 2023.01 - 至今\n- **多租户隔离与订阅计费从 0 到 1：** 基于 `PostgreSQL` 行级安全（RLS）搭建租户隔离架构，打通 `Stripe` 与微信按席位/用量计费，上线 8 个月助力实现 **¥420 万 ARR**、净留存率 **NDR 116%**。\n- **全栈类型契约提效：** 基于 `Next.js 15` + `NestJS` + `Prisma` + `tRPC` 统一前后端接口 Schema，消除手工联调误差，需求交付周期 **11 天 → 4 天（-63.6%）**。\n- **分析看板首屏与导出优化：** 采用流式渲染、`Redis` 聚合缓存与异步导出队列，核心看板首屏压至 **820ms**，大客户导出超时报错率降 **94%**。\n\n{46L 30C 24R} **轻舟工单云科技有限公司 · 全栈研发组** || 全栈开发工程师 || 2021.05 - 2022.12\n- **可视化客服工作流与触发器：** 使用 `React` + `Node.js` + `BullMQ` 构建拖拽路由编排与 SLA 预警引擎，日流转 **65 万条**工单，助力客户人工分单成本降 **47%**。\n- **开放 API 与 Webhook 平台：** 设计带签名校验与指数退避重试的 Webhook 派发系统，对接 **40+ 家**企业 CRM/ERP 生态，送达成功率 **99.94%**。\n\n{46L 30C 24R} **知行数字科技有限公司 · 商业化增长研发组** || Node.js 与前端开发工程师 || 2020.07 - 2021.04\n- **营销落地页与线索漏斗：** 基于 `Next.js` ISR 重构官网与线索评分体系，自然搜索流量季度增 **58%**，官网留资转化率提升 **+2.4pp**。\n\n## 端到端独立交付产品\n{72L 28R} **PulseCRM — 面向中小出海团队的线索与邮件自动化 SaaS**（独立发起与全栈研发） || 2024.02 - 2025.03\n- 独立交付前后端编码、`Cloudflare Workers` 边缘路由与自动化订阅计费，累计服务 **1,100+ 注册团队**与 **86 家**付费企业，月可用率 **99.97%**。\n\n## 技术栈与教育背景\n- **核心技术栈：** 精通 `TypeScript` `React` `Next.js` `Node.js` `NestJS` `Tailwind CSS`；熟练 `PostgreSQL` `Prisma` `Redis` `GraphQL/tRPC` `Docker` `GitHub Actions` `Stripe` 与 `Cloudflare / AWS` 运维。\n{46L 30C 24R} **厦门大学** `985` `双一流` || 软件工程 · 本科 || 2016.09 - 2020.06\n"
+}

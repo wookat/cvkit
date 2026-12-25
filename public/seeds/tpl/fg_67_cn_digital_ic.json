@@ -1,0 +1,29 @@
+{
+  "name": "数字 IC 前端设计与验证专家",
+  "nameEn": "CN Digital IC RTL & UVM",
+  "slug": "cv-fg_67_cn_digital_ic",
+  "archetype": "blueprint-spec",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "engineering",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "数字 IC",
+    "Verilog/UVM",
+    "蓝图规格",
+    "一次流片"
+  ],
+  "description": "面向芯片研发企业，清晰标注工艺节点、主频 PPA、代码覆盖率与一次流片成功。",
+  "content": "::: header\n::: cols 82L 18R\n# 卢文韬\n**高级数字 IC 前端设计与验证工程师（RTL / UVM）** · 5 年 7nm/12nm SoC 微架构、PPA 与一次流片经验\n:phone: 138-0013-8067 · :email: wentao.lu@example.cn · :location: 上海张江\n:github: [github.com/luwentao-rtl](https://github.com/luwentao-rtl) · 意向岗位：资深数字前端设计 / IC 验证专家\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心芯片研发能力\n5 年先进工艺（7nm/12nm/28nm）大型 SoC 数字前端微架构设计、综合时序收敛与 UVM 验证实战经验。深度主导并交付 **4 颗量产级芯片全流程研发**，全部达成 **一次性流片成功（First-time Tape-out）**，擅长高速 AXI5 总线互联、AI 加速 DMA 与低功耗 PPA 极致调优。\n\n## 工作经历\n{46L 30C 24R} **芯澜微电子科技有限公司 · SoC 数字前端与验证架构部** || 高级数字前端设计工程师 || 2022.07 - 至今\n- **7nm 边缘 AI SoC 多通道 DMA 与 AXI5 互联设计：** 独立主导 128-bit 高宽带 Scatter-Gather DMA 引擎及片上 QoS 仲裁器 `Verilog / SystemVerilog` RTL 编码（规模 **420 万等效门**），有效带宽利用率由 **68% 升至 91.5%**，满足 NPU 1.8GHz 峰值访存需求。\n- **高频时序收敛与 UPF 低功耗优化：** 运用 `Design Compiler / PrimeTime / SpyGlass` 清零 CDC/RDC 违例并落地多电源域 UPF，借助重定时与时钟门控（ICG **94%**）将主频从 **1.45GHz 推至 1.85GHz**，动态功耗降 **18.6%**、面积缩 **9.2%**。\n- **UVM 验证架构与覆盖率签核：** 协同搭建可复用 UVM 验证平台、AXI VIP 与 C++ 参考模型，结合 `JasperGold` 形式验证定位缓存一致性与死锁 Bug **31 个**，实现代码覆盖率 **99.7%**、功能覆盖率 **99.4%** 签核。\n- **门级后仿、金属层 ECO 与回片点亮：** 主导带 SDF 反标门级时序仿真及逻辑功能 ECO 收敛；芯片回片 **72 小时内**完成核心外设与 DDR5 通道 Bring-up，一次性流片成功并批量交付终端客户。\n\n{46L 30C 24R} **瀚海半导体技术有限公司 · 高速互联芯片研发部** || 数字 IC 设计与验证工程师 || 2020.07 - 2022.06\n- **12nm 网络交换芯片报文解析与调度 RTL 开发：** 主导以太网 MAC 聚合与流量整形（Shaper）模块微架构及 RTL 实现，支撑线速 **100Gbps** 无阻塞转发，片上 SRAM 缓存面积压缩 **22%**。\n- **大规模验证回归提速与低功耗签核：** 基于 `Python` + LSF 搭建夜间分布式回归调度与覆盖率自动合并工具链，回归吞吐提升 **2.5 倍**；完成低功耗 UPF 仿真零违例签核，支撑芯片一次流片量产。\n- **DFT 协同与 FPGA 原型加速：** 配合后端优化扫描链将 Stuck-at 故障覆盖率提至 **99.2%**，在 Xilinx VU19P 平台完成子系统原型验证，助力驱动软件团队提前 **3 个月**开展实机联调。\n\n## 代表流片项目与专利\n{72L 28R} **7nm 智能视觉 SoC 异构片上总线子系统设计（已批量量产）**（模块负责人） || 2023.05 - 2024.09\n- 定义 16 主 24 从分级 AXI5/CHI 互联拓扑与访存安全隔离防火墙，攻克高频跨电源域时序收敛瓶颈，达成 **1.85GHz** 一次流片量产并获公司「金硅奖」；以第一发明人获授权数字芯片发明专利 **2 项**。\n\n## EDA 工具栈与教育背景\n- **核心工具与协议：** 精通 `Verilog` `SystemVerilog` `UVM` `AMBA AXI4/5 / AHB / APB` `UPF` `Tcl` `Python`；熟练操作 `VCS` `Verdi` `SpyGlass` `Design Compiler` `PrimeTime` `JasperGold` `Vivado`。\n{46L 30C 24R} **复旦大学** `985` `双一流` || 微电子学与固体电子学 · 硕士（本科：电子科技大学） || 2017.09 - 2020.06\n"
+}

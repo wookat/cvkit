@@ -1,0 +1,29 @@
+{
+  "name": "工业产品 ID 与结构外观设计",
+  "nameEn": "CN Industrial Product Designer",
+  "slug": "cv-fg_85_cn_industrial_design",
+  "archetype": "warm-gallery",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "creative-portfolio",
+  "scenarioGroup": "social",
+  "industry": "engineering",
+  "style": "editorial",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#334155",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "工业设计 ID",
+    "CMF/量产",
+    "暖灰画廊",
+    "红点/iF"
+  ],
+  "description": "兼顾美学创意与可制造性 DFM，串联草图、Rhino/KeyShot、手板试模至百万出货。",
+  "content": "::: header\n::: cols 82L 18R\n# 康诗涵\n**资深工业产品 ID 与 CMF 设计师** · 6 年消费电子与智能家电从概念到百万出货量产经验\n:phone: 138-0013-8085 · :email: shihan.kang@example.cn · :location: 深圳 · 主创工业设计师 / ID 设计经理\n:globe: [behance.net/shihan-id](https://behance.net/shihan-id) · :link: [zcool.com.cn/u/shihankang](https://zcool.com.cn/u/shihankang) · :star: 作品集含 8 款量产拆解\n|||\n![个人头像](/images/avatars/creative-f.webp)\n:::\n:::\n\n## 核心代表作品与量产成果\n\n{72L 28R} **Lumina Air Pro — 超轻量化便携高速吹风与风道美学重构（主创 ID）** || 2023.08 - 2024.10\n- 突破传统 T 型重心偏移痛点，以 `Rhino` G3 曲面将重心下移 **18mm**、整机压至 **295g**，盲测握持疲劳度降 **34%**。\n- 采用微米级阳极氧化铝与双色注塑磁吸风嘴，协同优化分模线与拔模角，**T1 试模良率 94.5%**，首发半年出货 **68 万台**，获 **2024 德国 iF 设计奖**。\n\n{72L 28R} **Kubo S3 — 模块化便携咖啡机与再生料 CMF 体系（核心 ID + CMF）** || 2022.05 - 2023.06\n- 围绕露营与居家场景确立「几何积木」家族语言，以标准公模骨架衍生 3 款 SKU，节约模具开发费 **¥110 万元**。\n- 引入 **35% PCR 再生树脂** 搭配微磨砂晒纹（MT-11010）免喷涂工艺，单机外观件 BOM 降本 **¥14.5 元（-16%）**，获 **2023 德国红点奖**并居类目复购前三。\n\n## 工作经历\n\n{46L 30C 24R} **素造智能硬件有限公司 · 工业设计中心** || 资深工业产品设计师 || 2022.04 - 至今\n- **主导智能家电全线 ID 家族规范：** 提炼倒角比例、按键阻尼、金属色卡与呼吸灯语 4 大基因，落地 **9 款**跨品类新品，品牌辨识度调研提升 **28%**。\n- **深耕 DFM 评审与驻厂跟模闭环：** 主导 CNC/SLA 手板人机验证、塑胶缩水整改及喷涂色差 Delta-E（< 0.8）签样，冻模周期 **14 周 → 9.5 周**，外观客诉率 **< 0.35%**。\n- **构建 AIGC 概念发散与质感预演流程：** 融合 Midjourney 与 Stable Diffusion ControlNet 辅助前期形态与 CMF 预演，提案效率提升 **2.4 倍**，过稿率升至 **85%**。\n\n{46L 30C 24R} **原木工业设计咨询事务所（深圳） · 消费电子部** || 工业设计师 || 2020.07 - 2022.03\n- **独立交付 11 款智能穿戴、音频耳机与医疗终端设计：** 输出洞察、手绘草图、A 级曲面与 KeyShot 渲染，其中 **7 款量产上市**、累计出货超 **120 万套**。\n- **搭建标准 CMF 材质样本库：** 梳理阳极氧化、PVD 镀膜、IML 注塑与液态硅胶 **180+ 供应商样板与成本表**，客户试产返工率降低 **40%**。\n\n## 工具链、国际奖项与教育背景\n- **软件与工艺：** 精通 `Rhino 8` `Alias` `Creo / SolidWorks` `KeyShot` `Blender` `PS / AI`；熟悉注塑、压铸 CNC、阳极氧化、晒纹与 T0–T2 试模签样；获 **iF（2024）**、**红点奖（2023）**，授权外观专利 **11 项**、实用新型 **3 项**。\n{52L 30C 18R} **江南大学** `211` `双一流` || 工业设计 · 文学学士（校优秀毕设） || 2016.09 - 2020.06\n"
+}

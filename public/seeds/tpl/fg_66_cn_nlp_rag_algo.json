@@ -1,0 +1,29 @@
+{
+  "name": "NLP 与搜索推荐算法工程师",
+  "nameEn": "CN Search, RecSys & NLP Algo",
+  "slug": "cv-fg_66_cn_nlp_rag_algo",
+  "archetype": "dense-pro",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#4338CA",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "搜广推算法",
+    "NLP/RAG",
+    "高密度干货",
+    "CTR/GMV"
+  ],
+  "description": "聚焦召回精排重排、LLM 增强检索与线上 A/B 核心业务转化增量。",
+  "content": "::: header\n::: cols 82L 18R\n# 钟灵韵\n**高级搜索推荐与 NLP/RAG 算法工程师** · 5 年搜推召回排序、语义检索与在线商业转化经验\n:phone: 138-0013-8066 · :email: lingyun.zhong@example.cn · :location: 广东深圳\n:github: [github.com/zhonglingyun-recsys](https://github.com/zhonglingyun-recsys) · 意向岗位：资深搜广推算法工程师 / NLP 与检索专家\n|||\n![个人头像](/images/avatars/tech-f.webp)\n:::\n:::\n\n## 核心算法优势\n5 年大型内容社区与电商搜索推荐、NLP 语义理解及大模型增强检索（RAG）算法经验，贯通召回、精排与重排全链路优化。主导策略全量上线累计推动搜索点击率 **+6.4%**、社区人均时长 **+5.2%**、年化增量 GMV 超 **¥2.1 亿元**。\n\n## 工作经历\n{46L 30C 24R} **森屿内容社区科技有限公司 · 搜索推荐与语义理解算法部** || 高级搜推与 NLP 算法工程师 || 2022.08 - 至今\n- **生成式语义召回与双塔升级：** 落地基于微调 7B LLM 的语义 ID 生成式召回并重构多模态双塔交互，长尾 Query 零结果率由 **8.6% 降至 2.1%**，Recall@50 提升 **+11.4pp**，线上搜索点击率 **+6.4%**。\n- **精排长序列建模与多目标融合：** 引入 TWIN 万级历史行为检索与 PLE 多任务框架（联合预估 CTR/点赞/完播/关注），线上 A/B 推动 AUC **+0.0086**，人均时长 **+5.2%**，新客次日留存 **+0.78pp**。\n- **社区 AI 搜索混合 RAG 与重排：** 构建「向量 + BM25 + 图谱」三路召回与蒸馏 Cross-Encoder 精排，检索 P99 压至 **68ms**，AI 答案首条采纳率由 **52.0% 升至 76.4%**，事实偏差投诉降 **71%**。\n- **重排多样性与冷启动扶持：** 运用 DPP 行列式点过程与 LinUCB 优化混排打散及新帖探索，优质新作者 7 日首曝达标率 **+24.5%**，内容重复负反馈率降 **13.2%**。\n- **在线特征与模型低延迟优化：** 推动精排网络 INT8 量化、热 Embedding 分级缓存与 TensorRT 融合，单机 QPS 提升 **1.9 倍**，释放 GPU 推理卡 **48 张（年省 ¥185 万）**。\n\n{46L 30C 24R} **启航智能电商科技有限公司 · 广告召回与排序策略组** || 搜索广告算法工程师 || 2021.07 - 2022.07\n- **电商 Query 意图与类目预测：** 基于蒸馏 RoBERTa 与细粒度实体特征重构查询改写及类目模型，Top-1 准确率由 **84.2% 升至 92.7%**，搜推相关性人工盲测优良率 **+8.9pp**。\n- **商品 CVR 纠偏与延迟反馈：** 落地 ESMM 与延迟转化校准框架（ES-DFM）缓解样本选择偏差，广告 RPM 提升 **+4.8%**，单季贡献增量 GMV **¥6,800 万元**。\n- **亿级商品向量检索与离线仿真：** 优化 `Faiss / Milvus` HNSW+PQ 索引支撑 **3.2 亿 SKU**（P99 耗时 **39ms → 14ms**），搭建 IPS/DR 离线评估平台降无效实验流量 **35%**。\n\n## 代表攻坚项目与学术竞赛\n{72L 28R} **SearchRAG — 领域知识增强混合检索与轻量重排蒸馏引擎**（算法主责） || 2024.01 - 2024.10\n- 融合难负例挖掘与 Listwise 蒸馏，使 1.5B 重排器在多跳问答追平 7B 教师模型（NDCG@10 差异 **< 0.4%**），吞吐提升 **4.2 倍**，日均支撑 **6,000 万次**精准检索。\n- **论文与竞赛：** 在 `SIGIR`、`ACL` 发表检索排序论文 **2 篇**；获 KDD Cup 推荐赛道全球银牌（Top 2%）、天池搜索排序算法大赛复赛第 4 名。\n\n## 专业技术栈与教育背景\n- **算法与工程工具：** 精通 `PyTorch` `TensorFlow` `DeepRec` `Transformers` `Faiss` `Milvus` `Elasticsearch` `TensorRT`；精通 `Python` `C++` `Spark` `Flink` `SQL`。\n{46L 30C 24R} **南京大学** `985` `双一流` || 计算机科学与技术 · 硕士（本科：中山大学 · 统计学） || 2018.09 - 2021.06\n"
+}

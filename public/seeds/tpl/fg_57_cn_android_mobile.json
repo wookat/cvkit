@@ -1,0 +1,29 @@
+{
+  "name": "Android 与跨端移动研发",
+  "nameEn": "CN Android & Flutter Engineer",
+  "slug": "cv-fg_57_cn_android_mobile",
+  "archetype": "metro-ribbon",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0D7A40",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "Android",
+    "Kotlin/Flutter",
+    "现代色带",
+    "卡顿治理"
+  ],
+  "description": "突出 ANR/OOM 治理、包体积瘦身与端侧混合栈架构的移动研发社招版。",
+  "content": "::: header\n::: cols 82L 18R\n# 董泽宇\n**求职意向：资深 Android / Flutter 跨端移动研发工程师** · 5 年千万级 DAU 端侧性能优化经验 · 北京 / 深圳\n:phone: 186-0816-5711 · :email: zeyu.dong@example.cn · :location: 北京朝阳\n:github: [github.com/dongzeyu-droid](https://github.com/dongzeyu-droid) · :globe: [dongzeyu.example.cn](https://dongzeyu.example.cn)\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心定位\n5 年消费级 `Android (Kotlin)` 与 `Flutter` 混合栈移动研发经验，专注 ANR/OOM 稳定性治理、冷启动提速与包体积瘦身；主导 **1,800 万 DAU** 客户端演进，将 ANR 率压至 **0.038%**、APK 瘦身 **50%**。\n\n## 工作经历\n{46L 30C 24R} **青橙视听互动科技有限公司 · 大客户端性能架构部** || 资深 Android 研发工程师 || 2023.02 - 至今\n- **ANR 与 OOM 稳定性深度治理：** 建立主线程慢消息采样与 Native `malloc` Hook 监控，根治 SP 同步写盘、Binder 阻塞与大图解码泄漏等 **34 类**顽疾，**ANR 率 0.42% → 0.038%（-91%）**，OOM 崩溃降 **84%**。\n- **冷启动与滑动流畅度攻坚：** 基于 `Baseline Profiles`、启动任务 DAG 异步编排与异步 Inflate 预加载，中低端机冷启动 P90 **1,680ms → 640ms（-61.9%）**，信息流掉帧率降 **73%**。\n- **包体积瘦身与动态化交付：** 统筹资源混淆、AVIF/WebP 转码、R8 深度裁剪及非首屏 SO 按需下发，主包体积 **118MB → 59MB（-50%）**，渠道投放下载转化率提升 **+5.2pp**。\n\n{46L 30C 24R} **麦穗本地生活科技有限公司 · 跨端体验研发组** || Android 与 Flutter 高级工程师 || 2021.04 - 2023.01\n- **Flutter 混合栈与共享引擎：** 基于 `Flutter 3` 与 `FlutterBoost` 实现单引擎多页混合栈，推动 **76%** 核心页面双端复用（人效 **+58%**），修复外接纹理泄漏使单页内存峰值降 **42MB**。\n- **Jetpack Compose 组件体系：** 主导向 `Kotlin Coroutines` + `Jetpack Compose` 迁移，封装 45 个通用基础控件内置埋点与暗黑适配，列表重组耗时减少 **49%**。\n- **弱网请求聚合与断点缓存：** 基于 `OkHttp` + `Cronet (QUIC)` 实现连接复用与接口预取，高丢包环境下首屏到达率 **91.2% → 98.7%**。\n\n{46L 30C 24R} **云雀智能座舱科技有限公司 · Android 车机研发部** || Android 开发工程师 || 2020.07 - 2021.03\n- **车机语音交互与音频焦点：** 基于 `AOSP CarService` 与 `JNI/NDK` 开发多音区焦点仲裁模块，语音唤醒至播报延迟压至 **380ms** 内，交付 3 款量产车型 OTA。\n\n## 专项性能攻坚\n{72L 28R} **PulseAPM — 客户端全链路卡顿与 Native 内存自动归因平台**（核心作者 · 覆盖 6 款矩阵 App） || 2023.09 - 2024.11\n- 集成 SIGQUIT 信号捕获、Hprof 裁剪回传与自动符号反解聚类，实现灰度劣化 15 分钟内定位责任提交，累计拦截 **29 起**高危性能回退。\n\n## 专业技能与教育背景\n- **核心技术栈：** 精通 `Kotlin` `Java` `Android SDK` `Jetpack Compose` `Coroutines/Flow` `Flutter / Dart`；熟悉 `NDK / JNI (C++)` `Gradle ASM 插桩` `Perfetto / Systrace` `OkHttp / Cronet` 及组件化热修复体系。\n{46L 30C 24R} **北京邮电大学** `211` `双一流` || 通信工程 · 本科 || 2016.09 - 2020.06\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "欧美外企机器学习基础设施研发",
+  "nameEn": "EN ML Infrastructure & Systems SWE",
+  "slug": "cv-fg_53_en_ml_infra_swe",
+  "archetype": "swiss-minimal",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#2563EB",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "ML Infra",
+    "US Letter",
+    "ATS 无照",
+    "PyTorch/CUDA"
+  ],
+  "description": "US Letter ATS-blind English resume for ML systems, distributed training and GPU inference engineers.",
+  "content": "::: header\n# Brandon Mitchell\nSenior ML Infrastructure & Systems Engineer · Distributed Training, CUDA/Triton Kernels & GPU Serving\n:location: Seattle, WA · :phone: +1 (206) 555-0148 · :email: brandon.mitchell@example.com · :github: [github.com/bmitchell-mlsys](https://github.com/bmitchell-mlsys) · :linkedin: [linkedin.com/in/brandonmitchell-ml](https://linkedin.com/in/brandonmitchell-ml)\n:::\n\n## Summary\nML systems engineer with 6+ years scaling large-model training and low-latency LLM serving across multi-node GPU fleets, lifting H100 cluster MFU above 53% and cutting inference cost per token by over half.\n\n## Professional Experience\n{50L 28C 22R} **Northstar AI Compute** · Seattle, WA || Senior ML Infrastructure Engineer || Mar 2023 – Present\n- Scaled 70B LLM pretraining across **1,024 H100 GPUs** via `PyTorch FSDP2` and pipeline parallelism, lifting Model FLOPs Utilization (MFU) from **34% to 53.2%** and cutting training wall-clock time by **36%**.\n- Authored fused `Triton` and `CUDA` kernels for RMSNorm, RoPE, and quantized GEMM epilogues, increasing decode throughput **1.72x** while reducing HBM bandwidth pressure by **29%**.\n- Tuned `NCCL` AllReduce ring/tree topologies over InfiniBand RDMA with straggler telemetry, eliminating **41% of inter-node synchronization stalls** across 128-node runs.\n- Built an async NVMe-to-S3 sharded checkpointing daemon in `C++` and `Python`, cutting recovery downtime from **19 min to 48 sec** and saving **$1.4M/yr** in wasted GPU compute.\n\n{50L 28C 22R} **Cascade Cloud Labs** · Bellevue, WA || ML Systems Engineer II || Jul 2020 – Feb 2023\n- Architected multi-tenant LLM serving on `vLLM`, `TensorRT-LLM`, and prefix KV-cache routing, lowering p99 TTFT from **620ms to 145ms (-77%)** at **18k tokens/sec** per cluster.\n- Deployed FP8 dynamic quantization and continuous batching across 240 A100/H100 replicas, slashing serving cost per million tokens by **54%** with **< 0.3%** eval accuracy drift.\n- Engineered a `Kubernetes` + `Slurm` topology-aware gang scheduler and CUPTI profiling CI gate, raising fleet GPU utilization from **61% to 88%** and preventing **14 OOM regressions**.\n\n{50L 28C 22R} **Meridian Autonomous Systems** · Seattle, WA || Software Engineer, Perception Infra || Aug 2019 – Jun 2020\n- Rewrote LiDAR data loaders in `C++17` with pinned-memory prefetching and compiled INT8 `TensorRT` BEV engines for Orin, speeding training epochs **2.8x** and cutting onboard latency **49ms → 16ms (-67%)**.\n\n## Selected Systems & Open Source\n{74L 26R} **FlashPipe-CUDA** — Fused Sparse-Attention & FP8 Linear Kernels (`CUDA`, `Triton`, `C++`) || 1.1k GitHub Stars\n- Achieved **89% of cuBLAS peak throughput** on H100 via warp-specialized tiling and async TMA loads; merged **11 upstream PRs** to PyTorch Distributed and vLLM.\n\n## Technical Skills\n- **ML Systems & GPU:** `PyTorch`, `CUDA`, `Triton`, `NCCL`, `FSDP2`, `Megatron-LM`, `vLLM`, `TensorRT-LLM`, `Nsight Systems`\n- **Languages & Infra:** `Python`, `C++20`, `Go`, `Rust`, `Kubernetes`, `Slurm`, `Ray`, `InfiniBand/RDMA`, `Prometheus`, `Linux`\n\n## Education\n{74L 26R} **University of Washington** — M.S. in Computer Science & Engineering (GPA 3.91/4.0) || Jun 2019\n{74L 26R} **Purdue University** — B.S. in Computer Engineering (Highest Distinction, GPA 3.88/4.0) || May 2017\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Go 云原生分布式后端研发",
+  "nameEn": "CN Go Distributed Backend",
+  "slug": "cv-fg_52_cn_go_distributed",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0891B2",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "Go 语言",
+    "分布式存储",
+    "极客等宽",
+    "K8s 云原生"
+  ],
+  "description": "专注 Go 高并发网关、服务网格与云原生中间件研发，代码胶囊标签清晰利落。",
+  "content": "::: header\n# 潘景云\n**求职意向：Go 云原生分布式后端工程师 / 基础架构研发** · 5 年高并发网关与云原生中间件经验 · 深圳 / 北京\n:phone: 152-0529-5206 · :email: jingyun.pan@example.cn · :location: 广东深圳 · :github: [github.com/panjingyun-k8s](https://github.com/panjingyun-k8s) · :globe: [panjingyun.example.cn](https://panjingyun.example.cn)\n:::\n\n## 核心架构能力\n5 年 `Go` 分布式系统、高性能网络网关与 `Kubernetes` 云原生基础架构研发经验。深入理解 Go GMP 调度器、逃逸分析与 GC 调优，擅长大规模 K8s Operator 编排、服务网格控制面扩展及 Raft 分布式存储内核开发，累计支撑千万级容器实例与百万 QPS 级核心接入流量。\n\n## 工作经历\n{46L 30C 24R} **瀚海云原生科技有限公司 · 容器调度与网格平台部** || 资深 Go 后端开发工程师 || 2023.03 - 至今\n- **大规模 K8s Operator 自治编排：** 主导自研有状态中间件 `Kubernetes Operator`（CRD + Controller-Runtime），统一纳管 **18,000+ 实例**自动扩缩容、跨可用区主从切换与原地升级，故障自愈 **RTO 由 6 分钟压降至 24 秒**。\n- **服务网格控制面性能攻坚：** 针对多集群下 `Istio / Envoy` xDS 配置全量下发风暴，设计增量路由切片与依赖图按需推送机制，配置生效延迟由 **14.2s 降至 1.1s（-92.3%）**，控制面内存开销缩减 **58%**。\n- **Go 运行时零拷贝与高并发接入网关：** 基于 `Go 1.22` + `gnet` 重构核心七层边缘网关，利用 `sync.Pool` 对象复用与零拷贝协议解析，单节点吞吐提升至 **95,000 RPS**，GC 停顿与内存分配率下降 **68%**，P99 附加耗时 **< 1.8ms**。\n- **云成本 FinOps 与弹性混部：** 搭建基于历史时序预测的 Pod 垂向弹性推荐引擎，推动在离线业务混部，集群平均 CPU 利用率从 **22% 提至 46%**，年度算力成本节省 **¥340 万**。\n\n{46L 30C 24R} **星辰计算科技有限公司 · 分布式存储内核组** || 高级 Go 开发工程师 || 2021.05 - 2023.02\n- **分布式对象存储纠删码分层：** 参与 PB 级自研对象存储元数据服务与冷热分层引擎研发，基于 `Raft` 实现元数据强一致分片，冷数据自动转码为 RS(8,4) 纠删码，存储综合成本下降 **38%**，数据持久性达 **11 个 9**。\n- **高吞吐写入聚合与背压保护：** 设计 WAL 批量刷盘与动态令牌背压机制，消除大文件并发上传引发的 IO 尖刺，集群写吞吐提升 **2.4 倍**，长尾超时率降低 **84%**。\n- **混沌工程与故障演练体系：** 编写网络分区、磁盘静默坏块与节点宕机自动化注入框架，提前定位 **19 处** Raft 选主脑裂与锁顺序死锁缺陷。\n\n{46L 30C 24R} **博远数据通信有限公司 · 基础网络研发部** || Go 服务端开发工程师 || 2020.07 - 2021.04\n- **分布式流控与服务发现代理：** 基于 `etcd` 与滑动时间窗口算法实现多租户分布式限流代理与健康探针，支持 **320+ 微服务**毫秒级节点摘除，单机内存常驻控制在 **45MB** 以内。\n\n## 开源与自研基础设施\n{72L 28R} **KubePulse — 基于 eBPF 的零侵入 K8s 服务拓扑与延迟观测探针**（作者 · GitHub 980+ Stars） || 2023.11 - 2025.01\n- 结合 `Go` 与 `eBPF (CO-RE)` 在内核态捕获 HTTP/gRPC/MySQL 协议耗时与 TCP 重传，单宿主机 CPU 占用 **< 1.4%**，自动绘制全集群实时依赖拓扑并输出 Prometheus 指标。\n\n{72L 28R} **RaftLogStore — 轻量级 Multi-Raft 分布式元数据键值引擎**（核心作者） || 2022.06 - 2023.04\n- 实现日志压缩快照、ReadIndex 线性一致读与 Leader 租约优化，3 节点 NVMe 环境顺序写达 **54,000 ops/s**，完整通过线性一致性模型校验。\n\n## 专业技能与教育背景\n- **技术栈：** 精通 `Go`（GMP / Channel / PProf / 逃逸分析）、`Kubernetes`（CRD / Operator / Scheduler）、`gRPC` `Envoy` `Istio` `etcd` `Raft`；熟练 `Linux` 内核网络、`eBPF` `Docker` `Redis` `Kafka` `ClickHouse` `Prometheus` `OpenTelemetry`。\n{46L 30C 24R} **中国科学技术大学** `985` `C9` || 信息安全 · 本科 || 2016.09 - 2020.06\n"
+}

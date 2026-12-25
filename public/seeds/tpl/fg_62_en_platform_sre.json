@@ -1,0 +1,29 @@
+{
+  "name": "欧亚外企云平台与 SRE 英文版",
+  "nameEn": "EN Cloud Platform & SRE Engineer",
+  "slug": "cv-fg_62_en_platform_sre",
+  "archetype": "sidebar-accent",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "structured",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "Platform SRE",
+    "Kubernetes",
+    "A4 国际",
+    "SLA 99.99%"
+  ],
+  "description": "International A4 English resume for DevOps, Kubernetes platform and site reliability engineers.",
+  "content": "::: header\n# Henrik Lindstrom\nSenior Cloud Platform & Site Reliability Engineer · Kubernetes, Terraform & Multi-Region Resilience\n:location: Stockholm, Sweden · :phone: +46 70 000 0162 · :email: henrik.lindstrom@example.com\n:github: [github.com/hlindstrom-sre](https://github.com/hlindstrom-sre) · :linkedin: [linkedin.com/in/henriklindstrom-sre](https://linkedin.com/in/henriklindstrom-sre) · Work Authorization: EU Citizen (Full EEA & Switzerland Mobility)\n:::\n\n## Profile Summary\nCloud platform architect and SRE with 7+ years designing high-availability Kubernetes infrastructure, GitOps automation, and full-stack observability across European fintech and mobility SaaS. Sustained **99.994% multi-region SLA**, delivered **€780K/year** in FinOps savings, and accelerated delivery velocity for **240+ engineers**.\n\n## Professional Experience\n{50L 28C 22R} **NordGrid Financial Cloud AB** · Stockholm || Senior Platform & SRE Engineer || Mar 2023 – Present\n- Architected active-active **AWS EKS** clusters (Frankfurt & Stockholm) via **Terraform**, **Cilium**, and **ArgoCD**, sustaining **99.994% SLA** for SEPA payment rails while cutting failover RTO from **19 min to 38 sec** in quarterly DR drills.\n- Built an Internal Developer Platform on **Backstage**, golden Helm charts, and **Argo Rollouts** canaries, lifting weekly deployments from **45 to 310** while dropping change-failure rate from **9.2% to 1.8%**.\n- Led Kubernetes FinOps right-sizing with **Karpenter** Graviton spot blending and automated ephemeral-env teardown, cutting annual AWS compute and NAT Gateway spend by **€780K (-34%)**.\n- Standardized telemetry across **180+ services** using **OpenTelemetry**, **VictoriaMetrics**, and **Grafana Loki**, deploying SLO burn alerts and **OPA Gatekeeper** guardrails that slashed P1/P2 MTTR from **54 min to 11 min (-80%)**.\n\n{50L 28C 22R} **Krona Mobility Technologies AB** · Gothenburg || Site Reliability Engineer || Aug 2020 – Feb 2023\n- Migrated 65 stateful workloads and APIs from legacy EC2 fleets to hardened **GKE** with **Cilium eBPF** and zero downtime, improving cross-zone p99 network latency by **-41%** across 14 European cities.\n- Automated rolling **PostgreSQL** and **Kafka** cluster upgrades via custom **Go** Kubernetes operators and Ansible, reclaiming **22 hours/month** of weekend maintenance across a 12-person SRE organization.\n- Institutionalized bi-weekly chaos game days (`LitmusChaos`) and blameless postmortems, cutting repeat SEV-1 outages by **76%** and passing **ISO 27001** and **EU DORA** operational resilience audits cleanly.\n\n{50L 28C 22R} **BalticCore Hosting & Telecom** · Malmo || Linux Infrastructure Engineer || Jul 2018 – Jul 2020\n- Deployed federated **Prometheus** monitoring across **1,400+ bare-metal and KVM nodes**, deduplicating cascading symptom rules to cut noisy on-call paging volume by **68%**.\n- Tuned Linux kernel networking (`sysctl`, BGP Anycast via Bird, HAProxy L4) to absorb **120 Gbps** peak telemetry bursts with zero packet loss across Nordic transit edges.\n\n## Key Infrastructure Initiative\n{72L 28R} **Zero-Touch Multi-Cluster Disaster Recovery & Policy-as-Code** (Tech Lead) || Jan 2024 – Oct 2024\n- Codified Velero backups, Route 53 failover, and **OPA Gatekeeper** controls across 9 EKS clusters, proving full regional evacuation in **< 45s** quarterly.\n\n## Education\n{74L 26R} **KTH Royal Institute of Technology** — M.Sc. in Distributed Systems, Stockholm || Sep 2016 – Jun 2018\n\n## Technical Skills, Certifications & Languages\n- **Cloud & Orchestration:** `AWS (EKS, VPC, IAM, RDS)`, `GCP (GKE)`, `Kubernetes`, `Terraform`, `ArgoCD`, `Helm`, `Cilium eBPF`, `Karpenter`, `OPA`, `Linux`.\n- **Observability, Code & Data:** `Go`, `Python`, `Bash`, `OpenTelemetry`, `Prometheus`, `VictoriaMetrics`, `Grafana`, `Kafka`, `PostgreSQL`.\n- **Certifications & Languages:** `CKA`, `CKS`, AWS Solutions Architect – Professional · Swedish (Native), English (C2 / Fluent), German (B1).\n"
+}

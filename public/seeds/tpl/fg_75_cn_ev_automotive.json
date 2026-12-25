@@ -1,0 +1,29 @@
+{
+  "name": "新能源汽车三电与车辆工程",
+  "nameEn": "CN EV Powertrain & Auto Engineer",
+  "slug": "cv-fg_75_cn_ev_automotive",
+  "archetype": "blueprint-spec",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "engineering",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "车辆工程",
+    "新能源三电",
+    "蓝图规格",
+    "ISO 26262"
+  ],
+  "description": "面向车企与 Tier1，突出 BMS/VCU 标定、续航优化、NVH 降噪与量产车型交付。",
+  "content": "::: header\n::: cols 82L 18R\n# 石磊\n**高级新能源汽车三电系统与电控标定工程师** · 6 年 BMS/VCU 策略开发、ISO 26262 功能安全与量产 SOP 经验\n:phone: 138-0013-8075 · :email: lei.shi@example.cn · :location: 安徽合肥 / 上海 · 意向岗位：三电系统专家 / 高级电控标定工程师\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心定位\n6 年头部车企及 Tier1 新能源三电系统研发经验，精通 `BMS` / `VCU` 策略、热管理标定与 `ISO 26262` ASIL-C/D 功能安全；主导两款主力纯电车型按期 SOP（交付 **11 万+ 辆**），实现冬季续航达成率 **+8.6%**、低温快充耗时降 **29%**。\n\n## 工作经历\n\n{48L 28C 24R} **骏驰新能源汽车研究院 · 三电系统与电控工程部** || 高级三电系统工程师 || 2022.04 - 至今\n- **主导 800V VCU 扭矩与能量回收标定：** 重构驱动防滑与四档能量回收，经 `INCA / CANape` 三高标定，CLTC 百公里电耗由 **14.8 降至 13.5 kWh（-8.8%）**，续航净增 **46 km**。\n- **攻克 BMS 估算与低温快充瓶颈：** 改进 EKF 融合估算使全温区 SOC 误差由 **±4.6% 敛至 ±1.9%**；脉冲自加热联动热泵余热回收，**-10℃ 快充由 24 分缩至 17 分**。\n- **落实 ISO 26262 功能安全与 ASPICE：** 主导扭矩监控与 HVIL **ASIL-C** 架构与 FMEDA 度量，SPFM 达 **98.4%**，一次性通过 TÜV 认证与 **ASPICE L2** 评审。\n- **统筹电驱 NVH 抑噪与 DVP 闭环：** 谐波电流注入并优化悬置解耦，抑制 24 阶电磁啸叫 **-4.2 dB(A)**；闭环量产前 **34 项**高优 DVP 缺陷，保障两款车型零延期 SOP。\n\n{48L 28C 24R} **博远汽车电子科技有限公司 · 新能源电驱与热管理部** || 车辆电控开发工程师 || 2019.07 - 2022.03\n- **负责热管理应用层开发：** 基于 `AUTOSAR` 搭建液冷与热泵耦合控制模型，完成 `dSPACE` HIL 1,200+ 用例回归，覆盖率 **96.8%**；建立热失控融合预警逻辑，提前 **> 25 分钟**告警并一次通过 GB 38031 强检。\n- **推进 UDS 诊断与故障压降：** 基于 `ISO 14229` 定义 **180+ 条** DTC 与分级跛行策略，根治快充绝缘误报与 CAN 丢帧隐患，实车试制阶段故障率同比压降 **62%**。\n\n## 代表量产项目\n\n{72L 28R} **800V 碳化硅纯电 SUV 三电集成与冬季续航专项（主负责人）** || 2023.03 - 2024.08\n- 统筹 14 人小组完成牙克石 -32℃ 极寒与吐鲁番 48℃ 标定，优化电池保温与碳化硅开关频率，冬季 CLTC 续航达成率由 **64.2% 提至 72.8%（+8.6pp）**，单车降本 **¥1,420 元**，半年交付 **6.8 万辆**。\n\n## 核心技术栈、工具与专利\n- **开发与标定：** 精通 `MATLAB/Simulink` `Stateflow` `AMESim` `AUTOSAR` `ISO 26262` `ASPICE` `CANoe/CANape` `ETAS INCA` `dSPACE HIL` `UDS` `CAN FD`。\n- **知识产权：** 获授权国家发明专利 **2 项**（低温脉冲快充预热控制、宽温区 SOC 融合估算方法）。\n\n## 教育背景\n{46L 32C 22R} **吉林大学** `985` `双一流` || 车辆工程（新能源汽车方向） · 工学硕士 || 2016.09 - 2019.06\n{46L 32C 22R} **吉林大学** `985` `双一流` || 车辆工程 · 工学学士 || 2012.09 - 2016.06\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "国际资深 iOS 移动研发英文版",
+  "nameEn": "EN Senior iOS Mobile Engineer",
+  "slug": "cv-fg_56_en_mobile_ios_swe",
+  "archetype": "swiss-minimal",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "iOS Swift",
+    "US Letter",
+    "ATS 无照",
+    "移动端性能"
+  ],
+  "description": "US Letter English resume for senior iOS engineers focusing on SwiftUI, cold-start speed and crash-free rates.",
+  "content": "::: header\n# Christopher Hayes\nSenior iOS Mobile Engineer · SwiftUI, Performance Architecture & High-Reliability Consumer Apps\n:location: San Jose, CA · :phone: +1 (408) 555-0192 · :email: christopher.hayes@example.com · :github: [github.com/chayes-ios](https://github.com/chayes-ios) · :linkedin: [linkedin.com/in/christopherhayes-ios](https://linkedin.com/in/christopherhayes-ios)\n:::\n\n## Summary\nSenior iOS engineer with 7+ years scaling flagship consumer apps for 12M+ MAU, specializing in Swift 6 concurrency, SwiftUI/UIKit hybrid architecture, cold-launch optimization, Metal rendering, and 99.97% crash-free reliability.\n\n## Professional Experience\n{50L 28C 22R} **Harborview Financial Technologies** · San Jose, CA || Senior iOS Engineer, Core Experience || Feb 2023 – Present\n- Slashed cold-launch time from **1.42s to 0.49s (-65%)** across **12.4M MAU** via static framework consolidation, lazy SDK init, and Mach-O launch-order symbol optimization.\n- Lifted crash-free sessions from **99.41% to 99.97%** by migrating legacy GCD persistence to `Swift Concurrency` Actors and deploying automated `MetricKit` crash-triage alerts.\n- Built a `Metal`-accelerated portfolio charting engine sustaining **120Hz ProMotion** across 50k tick points (**-38% GPU memory**) and decomposed 16 modules in `Bazel` to cut CI builds **26 min → 5.5 min (-79%)**.\n\n{50L 28C 22R} **Summit Health Digital** · Palo Alto, CA || iOS Software Engineer II || Jun 2020 – Jan 2023\n- Migrated 42 patient-journey screens from `UIKit` to `SwiftUI` with a composable design-token kit, cutting UI turnaround **-44%** and lifting App Store rating from **4.4 to 4.85**.\n- Engineered an offline-first `CoreData`/`SQLite` delta sync engine with `BGProcessingTask` scheduling, slashing sync-related customer support tickets by **71%**.\n- Integrated `HealthKit` BLE telemetry batching (**+23% battery life**) and `XCUITest` smoke gates in CI, raising checkout test coverage from **32% to 84%** and catching **48 regressions** pre-release.\n\n{50L 28C 22R} **Pinecrest Mobility Inc.** · Mountain View, CA || iOS Developer || Jul 2018 – May 2020\n- Shipped real-time `MapKit` trip tracking with dynamic geofence throttling (**-31% idle battery drain**) plus Apple Pay Express and passkey sign-in, lifting first-ride conversion **+6.4pp** across 1.8M riders.\n\n## Selected Open Source & Architecture\n{74L 26R} **SwiftLaunchKit** — Deterministic Pre-Main & Post-Main Launch Profiler (`Swift 6`, `Mach-O`) || 860+ GitHub Stars\n- Provides zero-overhead signpost flamegraphs and dyld initializer regression thresholds for Xcode Cloud and Bazel; adopted by **15+ production iOS teams**.\n{74L 26R} **ActorCache** — Thread-Safe Hybrid Memory/Disk Image & Payload Cache (`Swift Concurrency`, `NSCache`) || Open Source\n- Eliminates main-thread decoding jank via cooperative task prioritization and LRU disk eviction, cutting feed image decode drops by **64%**.\n\n## Technical Skills\n- **Apple Stack:** `Swift 6`, `SwiftUI`, `UIKit`, `Objective-C`, `Swift Concurrency`, `Combine`, `Metal`, `Core Animation`, `HealthKit`\n- **Data, Build & Perf:** `CoreData`, `SQLite`, `Bazel`, `SwiftPM`, `Instruments`, `MetricKit`, `XCTest`, `GraphQL`, `gRPC`, `Fastlane`\n\n## Education\n{74L 26R} **University of Michigan, Ann Arbor** — B.S. in Computer Engineering (Magna Cum Laude, GPA 3.84/4.0) || May 2018\n"
+}

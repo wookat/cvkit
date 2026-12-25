@@ -1,0 +1,29 @@
+{
+  "name": "后端开发暑期实习生（高密度）",
+  "nameEn": "CN Backend Summer Intern",
+  "slug": "cv-fg_87_cn_campus_backend_intern",
+  "archetype": "dense-pro",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-intern",
+  "scenarioGroup": "campus-intern",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "暑期实习",
+    "后端研发",
+    "高密度干货",
+    "可实习时长"
+  ],
+  "description": "专为大三/研一冲刺大厂后端暑期实习打造，首屏亮明可实习时长与核心项目指标。",
+  "content": "::: header\n::: cols 82L 18R\n# 尹泽楷\n**意向岗位：后端开发暑期实习生（Java / Go）** · **可实习 4–6 个月 · 两周内到岗 · 每周出勤 5 天**\n:phone: 138-0013-8087 · :email: zekai.yin@example.edu.cn · :location: 武汉（可赴北上广深杭）\n:github: [github.com/yinzekai-sys](https://github.com/yinzekai-sys) · :code: LeetCode 620+ 题（周赛 Guardian）\n|||\n![个人头像](/images/avatars/campus-m.webp)\n:::\n:::\n\n## 教育背景\n{46L 30C 24R} **华中科技大学** `985` `双一流` || 计算机科学与技术 · 本科（2027 届） || 2023.09 - 2027.06\n- **学业成绩：** GPA **3.88/4.0**（专业排名 **11/215，前 5.1%**），英语 CET-6 **586**；核心高分课程：数据结构与算法（97）、操作系统（95）、计算机网络（96）、数据库系统原理（94）、编译原理（93）、分布式系统导论（96）。\n\n## 实习经历\n{46L 30C 24R} **极光数智科技有限公司 · 基础交易研发组** || Java 后端日常实习生（武汉） || 2025.10 - 2026.02\n- **优惠券核销链路高并发改造（独立承担 70% 核心接口）：** 针对大促行锁争用引发的超时抖动，落地 `Redis Lua` 原子预扣减与 `RocketMQ` 异步落库，压测峰值吞吐由 **1,650 QPS 升至 5,200 QPS（+215%）**，P99 延迟由 **240ms 降至 38ms**，零超发异常。\n- **日终对账批处理性能治理与慢 SQL 优化：** 定位千万级流水全量游标扫描瓶颈，重构联合覆盖索引并改用主键分片 + 线程池并发核对，日终对账总耗时由 **47 分钟压缩至 6.5 分钟（-86%）**。\n- **幂等防重组件与单测覆盖率建设：** 封装基于分布式锁与请求指纹表的通用防重注解，补齐核销与退款链路 **110+ 条** JUnit5 / Mockito 单元测试，模块覆盖率由 **51% 升至 89%**，实习期合入 18 次 MR 零线上回滚。\n\n## 核心项目经历\n{70L 30R} **PulseCron — 分布式高可用任务调度与弹性分片引擎**（独立开发 · Go + Etcd + MySQL） || 2025.05 - 2025.09\n- **架构设计与个人产出：** 独立设计并实现 Master 选主、层级时间轮触发及 Worker 心跳摘除全链路（代码 1.4 万行，个人占比 **100%**），基于 `Etcd Lease` 与 Raft 强一致存储消除脑裂与重复调度隐患。\n- **压测与容错验证：** 采用 gRPC 长连接双向流与一致性哈希路由分片，单集群支撑 **10 万+ 定时任务**秒级调度，实测触发抖动 **< 15ms**；结合死信重试与幂等 Token，在 5 节点随机宕机演练下任务丢失率为 **0%**。\n\n{70L 30R} **FlashOrder — 高并发秒杀分布式订单网关与多级缓存平台**（3 人组长 · 独立承担 65% 后端模块） || 2024.11 - 2025.04\n- **分层限流与防击穿保护：** 基于 `Spring Cloud` + `Redis Cluster` + `Caffeine` 构建两级缓存，集成网关令牌桶限流与布隆过滤器拦截非法 ID，压测稳态 **4,100 QPS**，缓存命中率达 **98.6%**。\n- **最终一致性与可观测闭环：** 采用本地消息表 + 延时队列实现超时订单自动回补库存，接入 Prometheus + Grafana 监控面板定位并根治 3 处连接池泄露与 GC 停顿毛刺。\n\n## 专业技能\n- **语言与框架：** 熟练掌握 `Java`（JVM / JUC / Netty）、`Go`（GMP / Channel）、`SQL`；熟悉 `Spring Boot` `Spring Cloud` `MyBatis-Plus` `Gin` `gRPC`。\n- **中间件与基建：** 熟悉 `MySQL`（InnoDB 索引 / MVCC / 锁机制）、`Redis`（集群 / 持久化 / 分布式锁）、`RocketMQ / Kafka` `Etcd` `Docker` `Linux` 排障工具（Arthas / jstack / pprof）。\n\n## 竞赛与荣誉\n- **竞赛与荣誉：** ICPC 亚洲区域赛铜牌（2025）、蓝桥杯 Java A 组**全国二等奖**（2025）、天梯赛**全国一等奖**；连续两年获校学业一等奖学金及三好学生。\n"
+}

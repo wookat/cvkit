@@ -1,0 +1,29 @@
+{
+  "name": ".NET / C# 企业级后端研发",
+  "nameEn": "CN .NET / C# Enterprise Engineer",
+  "slug": "cv-fg_54_cn_dotnet_enterprise",
+  "archetype": "split-header-card",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "executive",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#4338CA",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    ".NET / C#",
+    "企业级架构",
+    "商务名片",
+    "ERP/工业软件"
+  ],
+  "description": "面向企业级 SaaS、工业软件与金融系统的 .NET 8 / C# 后端开发工程师。",
+  "content": "::: header\n::: cols 82L 18R\n# 彭启明\n**求职意向：资深 .NET / C# 企业级后端开发工程师** · 6 年工业软件与 ERP/金融核心研发经验 · 苏州 / 上海\n:phone: 158-0634-5408 · :email: qiming.peng@example.cn · :location: 江苏苏州\n:github: [github.com/pengqiming-net](https://github.com/pengqiming-net) · :globe: [pengqiming.example.cn](https://pengqiming.example.cn)\n|||\n![个人头像](/images/avatars/corporate-m.webp)\n:::\n:::\n\n## 个人简介\n6 年 `.NET 8 / C#` 企业级后端架构经验，深耕制造业 ERP/MES 与集团财资系统，擅长 DDD 领域建模、跨平台容器化重构与关系型数据库性能治理。\n\n## 工作经历\n{46L 30C 24R} **恒岳智能制造软件有限公司 · 工业 ERP/MES 架构部** || 资深 .NET 后端工程师 || 2022.08 - 至今\n- **遗留 ERP 向 .NET 8 容器化迁移：** 主导 14 个 .NET Framework 服务重构为 `ASP.NET Core 8` + `Linux K8s` 微服务，释放授权与硬件冗余，年省基础设施支出 **¥88 万**。\n- **财务月结引擎性能攻坚：** 重构 `EF Core` + `Dapper` 混合仓储并引入表分区与 `Channel` 异步流水线，跨工厂月结核算耗时 **4.5 小时 → 22 分钟（-91.8%）**。\n- **工业物联网实时监控网关：** 基于 `SignalR` + `MQTTnet` 稳定接入 **1,400+ 台**数控与 PLC 产线设备，状态推送延迟 **< 120ms**，支撑 OEE 看板 7×24 运行。\n\n{46L 30C 24R} **华通财资金融科技有限公司 · 司库与风控核心组** || 高级 C# 开发工程师 || 2020.06 - 2022.07\n- **集团资金池与银企直连系统：** 应用 DDD 与 `MediatR` / `RabbitMQ` 搭建跨行资金归集与头寸预测引擎，平稳支撑年度 **¥64 亿元**资金调拨 **零差错**。\n- **SQL Server 高并发死锁根治：** 通过执行计划重构、快照隔离与覆盖索引优化，月末付款死锁告警月降 **96%**，高频报表耗时降 **74%**。\n\n{46L 30C 24R} **科锐工业自动化有限公司 · 产线软件研发部** || .NET 开发工程师 || 2019.07 - 2020.05\n- **WMS 条码与排程服务：** 负责入库质检、批次追溯及 `Azure DevOps` CI/CD 流水线建设，现场交付周期 **45 天 → 26 天**。\n\n## 代表企业级项目\n{72L 28R} **集团多工厂 MES 工艺排程与质量追溯中台**（后端负责人 · 落地 7 家制造基地） || 2023.05 - 2024.10\n- 抽象多租户元数据配置与电子批次档案，支撑日均 **260 万件**零部件扫码追溯，质量异常定位 **2 小时 → 3 分钟**，助力通过 IATF 16949 复审。\n\n## 专业技能与教育背景\n- **核心技术栈：** 精通 `C# 12` `.NET 8` `ASP.NET Core` `EF Core` `Dapper` `SignalR` `gRPC` `DDD/CQRS`；熟练 `SQL Server` `PostgreSQL` `Redis` `RabbitMQ` `Docker` `K8s` `Azure DevOps` 与 dotTrace 剖析。\n{46L 30C 24R} **东南大学** `985` `双一流` || 计算机科学与技术 · 本科 || 2015.09 - 2019.06\n"
+}

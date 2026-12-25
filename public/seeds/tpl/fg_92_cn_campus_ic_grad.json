@@ -1,0 +1,29 @@
+{
+  "name": "应届校招芯片与硬件工程",
+  "nameEn": "CN Campus IC & Hardware Grad",
+  "slug": "cv-fg_92_cn_campus_ic_grad",
+  "archetype": "blueprint-spec",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-grad",
+  "scenarioGroup": "campus-intern",
+  "industry": "engineering",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "芯片校招",
+    "硬件应届",
+    "蓝图规格",
+    "电赛国奖"
+  ],
+  "description": "面向半导体与通信头部厂校招，突出流片/FPGA 实验、全国电赛国奖与课程设计。",
+  "content": "::: header\n::: cols 82L 18R\n# 谭博宇\n**意向岗位：数字 IC 前端设计 / FPGA / 芯片验证工程师（2026 届应届）** · 上海 / 深圳 / 西安\n:phone: 138-0013-8092 · :email: boyu.tan@example.edu.cn · :location: 西安 · :github: [github.com/tanboyu-rtl](https://github.com/tanboyu-rtl)\n|||\n![个人头像](/images/avatars/campus-m.webp)\n:::\n:::\n\n## 教育背景\n{46L 30C 24R} **西安电子科技大学** `211` `双一流` || 集成电路工程 · 工学硕士（2026 届） || 2023.09 - 2026.06\n{46L 30C 24R} **西安电子科技大学** `211` `双一流` || 微电子科学与工程 · 工学学士 || 2019.09 - 2023.06\n- **学业成绩：** 硕士 GPA **3.90/4.0**（前 **4%**），CET-6 **576**；核心课程：数字集成电路设计（97）、SoC 体系结构（95）、CMOS 模拟电路（93）、FPGA 高速接口设计（96）、芯片验证方法学（95）。\n\n## 芯片研发实习经历\n{46L 30C 24R} **芯曜微电子科技有限公司 · AI 加速与互连研发部** || 数字 IC 前端设计实习生（上海） || 2025.06 - 2025.10\n- **主导高性能 DMA 引擎与 AXI4-Full 总线 RTL 设计：** 独立设计支持 Scatter-Gather 链表与 128-bit 突发传输的 8 通道 DMA 模块，优化格雷码异步 FIFO 跨时钟域（CDC）与背压仲裁，带宽利用率达 **93.4%**，在 **12nm** 工艺下 DC 综合稳态收敛至 **1.4GHz**。\n- **优化 PPA 面积功耗与 Lint/CDC 零违例签核：** 引入多级门控时钟（ICG）与片上 SRAM 折叠方案，模块动态功耗降低 **16.8%**、等效门数缩减 **9.2%**；基于 `SpyGlass` 完成 Lint / CDC / RDC 全量静态检查并清零 **34 项**潜在亚稳态风险。\n- **搭建 UVM 验证平台并拦截深层边界缺陷：** 编写 AXI 协议断言（SVA）与随机激励序列，驱动代码与功能覆盖率分别达 **99.4% / 98.8%**，流片冻结前定位 **11 个**越界读写与死锁 Bug，考核获 **优秀（SP 意向）**。\n\n{46L 30C 24R} **光辰通信设备有限公司 · 基带硬件部** || FPGA 原型验证实习生（西安） || 2024.07 - 2024.10\n- **攻克 5G 基带前传高速光口 FPGA 移植与时序收敛：** 基于 Xilinx Ultrascale+ 移植 25G Ethernet MAC 与低延迟 FEC 译码核，采用流水线重定时消除 **-1.15ns** 建立时间违例，实板环回误码率 **< 10⁻¹²**，LUT 资源占用降低 **14%**。\n\n## 流片课题与电赛国奖项目\n{68L 32R} **28nm MPW 流片 RISC-V 稀疏矩阵推理协处理器 SoC（核心设计 · 一次流片点亮）** || 2024.03 - 2025.05\n- **微架构实现与时序签核：** 独立编码 16×16 脉动阵列稀疏压缩单元与 RoCC 自定义指令扩展（Verilog 约 9,500 行），支持 INT8/FP16 混合精度；依托 `Design Compiler` 与 `PrimeTime` 完成 800MHz 静态时序分析（STA）与门级后仿。\n- **回片板级实测：** 芯片完成 **28nm MPW 一次性流片成功**，主导测试底板供电与时钟调试，实测能效比达 **4.8 TOPS/W**（较基线提升 **1.9×**），以学生第一发明人申请发明专利 **1 项（实审中）**。\n\n{68L 32R} **全国大学生电子设计竞赛（国一作品）— 宽带高速采集与实时频谱分析仪（硬件与 FPGA 队长）** || 2023.08\n- 独立绘制 6 层高速阻抗控制 PCB（500MSPS ADC + Zynq-7020）并开发并行 4096 点 FFT 流水线 IP，底噪抑制 **-78dBc**、刷新率 **60fps**，获赛区综合测评满分。\n\n## 专业技能与荣誉奖项\n- **IC 工具链与硬件：** 精通 `Verilog` `SystemVerilog` `UVM` `C/C++` `Python / Tcl / Makefile`；熟练使用 `VCS / Verdi` `Synopsys DC / PT` `SpyGlass` `Vivado` `Cadence Allegro` 及高速示波器调试；熟悉 `AXI4 / AHB / APB / PCIe` 协议。\n- **荣誉奖项：** 全国大学生电子设计竞赛**国家一等奖**（2023）、全国大学生集成电路创新创业大赛（集创赛）**全国一等奖**（2024）、硕士研究生国家奖学金（2024）。\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "AI 算法实习生（顶会/竞赛向）",
+  "nameEn": "CN AI Algorithm Intern",
+  "slug": "cv-fg_88_cn_campus_algo_intern",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-intern",
+  "scenarioGroup": "campus-intern",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#4F46E5",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "算法实习",
+    "PyTorch",
+    "极客等宽",
+    "竞赛论文"
+  ],
+  "description": "面向大厂 AI 实验室实习，突出在投论文、Kaggle/天池名次与工程复现效率。",
+  "content": "::: header\n::: cols 82L 18R\n# 顾星瑶\n**意向岗位：大模型 / 多模态 AI 算法实习生** · **可实习 6 个月以上 · 随时到岗 · 可转正**\n:phone: 138-0013-8088 · :email: xingyao.gu@example.edu.cn · :location: 北京（可赴上海/杭州）\n:github: [github.com/xingyao-ml](https://github.com/xingyao-ml) · :book: [scholar.example.edu.cn/xingyaogu](https://scholar.example.edu.cn/xingyaogu)\n|||\n![个人头像](/images/avatars/campus-f.webp)\n:::\n:::\n\n## 教育背景\n{46L 30C 24R} **北京航空航天大学** `985` `双一流` || 计算机技术 · 硕士（研一 · 2028 届） || 2025.09 - 2028.06\n{46L 30C 24R} **北京航空航天大学** `985` `双一流` || 人工智能 · 本科（推免保研） || 2021.09 - 2025.06\n- **学业成绩：** 本科 GPA **3.91/4.0**（专业排名 **4/112，前 3.6%**），CET-6 **612**；核心课程：机器学习（97）、深度学习与视觉（96）、自然语言处理（95）、凸优化（94）、概率图模型（95）。\n\n## 实习与科研经历\n{46L 30C 24R} **智枢前沿人工智能研究院 · 多模态基础模型组** || 算法研究实习生（北京） || 2025.06 - 2025.12\n- **高分辨率文档多模态大模型（VLM）微调优化：** 针对密排图表与公式解析幻觉，设计动态切分与视觉 Token 压缩路由，在 8×H800 上基于 `DeepSpeed ZeRO-2` 与 `FlashAttention-2` 完成 7B 模型全参/LoRA 微调，DocVQA 与 ChartQA 准确率提升 **+3.4% / +4.1%**，视觉 Token 序列缩减 **38%**。\n- **后训练偏好对齐（DPO / GRPO）数据引擎搭建：** 独立编写难例挖掘与多模型交叉验真脚本，清洗合成 **14 万条**高质量链式推理偏好样本，MathVista 评测得分由 **58.2 升至 65.7**，回答幻觉率下降 **29%**。\n- **模型推理量化与部署压测：** 运用 `vLLM` 与 `AWQ INT4` 权重量化结合 `PagedAttention` 优化在线评测服务，吞吐量提升 **2.6 倍**，首字延迟 TTFT 由 **680ms 降至 195ms**，精度折损严控在 **< 0.4%**。\n\n{46L 30C 24R} **北航视觉与多模态计算实验室 · 跨模态检索课题** || 第一作者（在审论文） || 2024.09 - 2025.08\n- **提出细粒度跨模态难负样本对比学习框架：** 独立完成核心理论推导、PyTorch 训练框架复现与 **12 组**系统消融实验；在 Flickr30K 与 MSCOCO 基准上 R@1 较强基线提升 **+2.3pp**，论文以**第一作者**投稿 **ACM MM（Under Review）**，开源代码仓库获 **210+ Stars**。\n\n## 核心竞赛实战\n{68L 32R} **Kaggle — 科学文献多模态问答与结构化抽取赛（金牌 · Top 0.6%，14/2,380 队）** || 2025.03 - 2025.05\n- 独立承担检索增强（RAG）重排模块：构建「BM25 + BGE-M3 稠密召回 + Qwen2.5-14B LoRA 精排」三段式管线，结合多折软投票与阈值校准将线上 **Macro-F1 由 0.842 推高至 0.916**，个人模块贡献提分占比 **65%**。\n\n{68L 32R} **天池全球算法大赛 — 工业质检小样本缺陷检测（全国第 5 名 / 1,640 队）** || 2024.07 - 2024.10\n- 针对长尾微小缺陷漏检设计频域增强与自蒸馏半监督策略，改进 RT-DETR 检测头使 mAP@0.5 由 **0.814 升至 0.893**，单图 TensorRT FP16 推理耗时压至 **8.2ms**。\n\n## 专业技能与荣誉\n- **算法与工程栈：** 精通 `Python` `PyTorch` `Transformers` `DeepSpeed` `vLLM` `PEFT / TRL` `OpenCV`；熟悉 `CUDA / Triton` 算子调优、`TensorRT` `Linux` 多机多卡分布式训练及 `WandB` 实验追踪。\n- **荣誉奖项：** 研究生一等学业奖学金（2025）、本科国家奖学金（2024）、CCF BDCI 大数据与计算智能大赛**全国一等奖**、北京市优秀毕业生。\n"
+}

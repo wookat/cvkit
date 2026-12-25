@@ -1,0 +1,29 @@
+{
+  "name": "校招应届 Java 后端开发",
+  "nameEn": "CN Campus Java Developer",
+  "slug": "cv-fg_51_cn_java_campus",
+  "archetype": "atelier-rail",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-grad",
+  "scenarioGroup": "campus-intern",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "Java 校招",
+    "应届生",
+    "左轨现代",
+    "Spring Cloud"
+  ],
+  "description": "面向秋招/春招 Java 研发岗位，四大基础课、大厂实习与高并发秒杀/RPC 项目齐全。",
+  "content": "::: header\n::: cols 82L 18R\n# 徐梓轩\n**求职意向：Java 后端开发工程师（2026 届校招秋招）** · 上海 / 北京 · 可提前实习到岗\n:phone: 150-0412-5105 · :email: zixuan.xu@example.edu.cn · :location: 四川成都\n:github: [github.com/xuzixuan-java](https://github.com/xuzixuan-java) · :globe: [xuzixuan.example.cn](https://xuzixuan.example.cn)\n|||\n![个人头像](/images/avatars/campus-m.webp)\n:::\n:::\n\n## 教育背景\n{46L 30C 24R} **电子科技大学** `985` `双一流` || 计算机科学与技术 · 本科 || 2022.09 - 2026.06\n- **学业成绩：** GPA **3.89/4.0**（排名 **11/245，前 4.5%**），CET-6 **596**；主修操作系统（96）、计网（95）、数据结构（98）、计组（94）。\n\n## 实习经历\n{46L 30C 24R} **飞鸟出行科技有限公司 · 营销与计价后端组** || Java 研发实习生（上海） || 2025.06 - 2025.09\n- **高并发发券链路重构：** 针对早高峰领券死锁，引入 `Redis + Lua` 原子预扣配额与 `RocketMQ` 异步落库，压测吞吐 **2,100 → 8,900 QPS（+324%）**，P99 耗时 **340ms → 39ms**。\n- **计价缓存与 SQL 调优：** 设计 4 条复合覆盖索引并结合 `Caffeine` 二级缓存，降低数据库读压力 **62%**，高峰算价零超时。\n- **工程交付与评价：** 独立上线 3 个核心需求并补齐 JUnit5 单测（覆盖率 **91%**），实习答辩获评 **优秀（获转正意向）**。\n\n{46L 30C 24R} **辰光智慧物流有限公司 · 仓储分拣系统部** || Java 开发实习生（成都） || 2024.12 - 2025.03\n- **运单轨迹异步归集：** 基于 `Spring Boot` 与 `Kafka` 改造批量写与幂等去重，日均处理 **180 万条**事件，延迟 **16s → 0.8s**。\n- **对账补偿自动化：** 编写分拣超时对账脚本与告警推送，人工核单耗时每周减少 **10 小时**。\n\n## 硬核项目经历\n{72L 28R} **SwiftRPC — 基于 Netty 与 ZooKeeper 的轻量级高性能 RPC 框架**（独立开发） || 2024.08 - 2025.04\n- 设计自定义二进制协议、Protobuf/Kryo 序列化、心跳保活与一致性哈希负载均衡，整合 Spring Boot Starter；本地 4 核压测达 **36,000+ QPS**，P99 耗时 **< 4.5ms**。\n\n{72L 28R} **FlashTicket — 高并发票务抢购与延时关单平台**（队长 · 负责 70% 核心后端） || 2024.03 - 2024.07\n- 基于 `Spring Cloud` + `Redis` + `RabbitMQ` 死信队列实现令牌桶限流与 15 分钟超时释放锁座；JMeter **5,000 并发**压测零超卖、数据最终一致性校验 **100%** 通过。\n\n## 专业技能与竞赛荣誉\n- **技术栈：** 扎实掌握 `Java`、JVM GC 调优与 `JUC` 并发；熟练 `Spring Boot` `Spring Cloud` `MyBatis` `Netty` `MySQL` `Redis` `RocketMQ` `Kafka` `Docker` 与 `Linux` 排查工具。\n- **荣誉奖项：** 蓝桥杯 Java 组国家一等奖（2024）、CCPC 程序设计竞赛铜奖、国家励志奖学金、连续三年校级一等奖学金。\n"
+}

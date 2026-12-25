@@ -1,0 +1,29 @@
+{
+  "name": "机器人运动控制与 SLAM 算法",
+  "nameEn": "CN Robotics Control & SLAM",
+  "slug": "cv-fg_76_cn_robotics_control",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "engineering",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0284C7",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "机器人控制",
+    "ROS2/SLAM",
+    "极客等宽",
+    "具身智能"
+  ],
+  "description": "面向具身智能、AMR 与工业机械臂研发，突出轨迹精度、实时控制频率与实机部署。",
+  "content": "::: header\n::: cols 82L 18R\n# 乔宇辰\n**高级机器人运动控制与 SLAM 算法工程师** · 5 年 ROS2 实机部署、MPC/WBC 控驱与多传感器紧耦合定位经验\n:phone: 138-0013-8076 · :email: yuchen.qiao@example.cn · :location: 广东深圳 · :github: [github.com/yuchenqiao-robotics](https://github.com/yuchenqiao-robotics)\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心定位\n5 年具身智能、轮腿/四足巡检机器人与工业 AMR 运动控制及 SLAM 算法研发经验，贯通动力学建模、**1kHz** 实时控驱、紧耦合定位及 `Orin NX` 端侧部署；主导核心算法稳定量产运行于 **800+ 台**现场机器人。\n\n## 工作经历\n\n{48L 28C 24R} **灵枢具身智能科技有限公司 · 运动控制与导航算法部** || 高级运动控制与 SLAM 算法工程师 || 2022.06 - 至今\n- **主导轮腿/四足 MPC + WBC 实时控驱：** 基于 `C++20`、`Pinocchio` 与 `OSQP` 构建 NMPC + WBC 框架，实现实时内核 **1,000 Hz** 闭环；20° 碎石坡滑移率降 **68%**，抗 **35N** 冲击自稳。\n- **攻克退化环境紧耦合 SLAM 定位：** 改进 `FAST-LIO2` 配准并融合轮速里程计与 `GTSAM` 回环，**500 米长走廊**建图漂移由 **0.42% 降至 0.07%**，重定位率 **99.4%**，单帧延迟 **< 8.5ms**。\n- **强化学习步态 Sim2Real 部署：** 在 `Isaac Gym` / `MuJoCo` 搭建域随机化训练管线，经 `TensorRT` 量化上机，复杂台阶攀爬（**22cm**）一次通过率 **96.5%**。\n- **端侧算力裁剪与量产治理：** 基于 `ROS2 Humble` 零拷贝与 SIMD 优化，`Orin NX` 总 CPU 占用由 **82% 压降至 48%**，保障现场交付 **320 台**巡检机器人 MTBF 破 **1,800 小时**。\n\n{48L 28C 24R} **智航移动机器人有限公司 · 自主导航与规划组** || 机器人算法工程师 || 2020.07 - 2022.05\n- **设计高动态仓储避障与追踪：** 基于 `MPPI` 与改良 `TEB` 重构窄巷道会车避障，结合 LQR 实现 **1.2m 通道** 600kg 满载停靠精度 **±4.2mm / ±0.35°**，拥堵死锁率降 **84%**。\n- **搭建自标定工具链与仿真回归 CI：** 开发在线激光-相机外参自标定将出厂标定由 **45 分缩至 6 分**，支撑 **500+ 台** AMR 交付；构建 140 组 `MuJoCo` CI 回归集，发版前拦截缺陷 **29 起**。\n\n## 代表研发项目\n\n{72L 28R} **双臂协作复合移动机器人全身协同抓取规划框架（核心主研）** || 2023.08 - 2024.10\n- 构建底盘+7 自由度机械臂 10-DoF 统一时空间优化器（`CasADi` + 自碰撞胶囊体约束），实现行进间动态对准与无碰撞抓取，单次搬运周期由 **14.2 秒缩至 8.6 秒（+39% 节拍）**，申请发明专利 **2 项**。\n\n## 核心技术栈与学术成果\n- **算法与框架：** 精通 `C++17/20` `Python` `ROS2 (Humble/Jazzy)` `Eigen` `Pinocchio` `OSQP` `CasADi` `GTSAM` `PCL` `OpenCV` `MuJoCo` `Isaac Gym` `EtherCAT` 与 Linux PREEMPT_RT。\n- **专利与发表：** 第一发明人申请/授权控驱与 SLAM 发明专利 **3 项**；在 `ICRA` / `IEEE RA-L` 合作发表论文 **2 篇**。\n\n## 教育背景\n{46L 32C 22R} **北京航空航天大学** `985` `双一流` || 控制科学与工程（机器人方向） · 工学硕士 || 2017.09 - 2020.06\n{46L 32C 22R} **北京航空航天大学** `985` `双一流` || 自动化 · 工学学士 || 2013.09 - 2017.06\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "数据分析暑期实习生",
+  "nameEn": "CN Data Analytics Intern",
+  "slug": "cv-fg_90_cn_campus_data_intern",
+  "archetype": "atelier-rail",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-intern",
+  "scenarioGroup": "campus-intern",
+  "industry": "product-data",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F766E",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "数分实习",
+    "SQL/Python",
+    "左轨现代",
+    "看板案例"
+  ],
+  "description": "面向金融与互联网数据分析实习，突出数模国奖、公开数据集归因报告与 BI 作品。",
+  "content": "::: header\n::: cols 82L 18R\n# 雷鸣宇\n**意向岗位：数据分析 / 商业分析暑期实习生** · **可实习 4–6 个月 · 两周内到岗 · 每周出勤 5 天**\n:phone: 138-0013-8090 · :email: mingyu.lei@example.edu.cn · :location: 上海（可赴北京/深圳/杭州）\n:github: [github.com/leimingyu-da](https://github.com/leimingyu-da) · :globe: [bi-gallery.example.cn/leimingyu](https://bi-gallery.example.cn/leimingyu)\n|||\n![个人头像](/images/avatars/campus-m.webp)\n:::\n:::\n\n## 教育背景\n{46L 30C 24R} **上海财经大学** `211` `双一流` || 统计学（数据科学方向） · 本科（2027 届） || 2023.09 - 2027.06\n- **学业成绩：** GPA **3.89/4.0**（专业排名 **5/124，前 4.0%**），CET-6 **608**；核心高分课程：数理统计（97）、应用回归分析（96）、时间序列分析（95）、数据库与 SQL（96）、机器学习与数据挖掘（94）、计量经济学（93）。\n\n## 实习经历\n{46L 30C 24R} **星曜消费金融信息服务有限公司 · 风险与增长数据部** || 数据分析实习生（上海） || 2025.07 - 2025.10\n- **搭建获客投放与放款转化自动化 BI 看板：** 运用 `Hive SQL` 整合投放、授信审批与首借转化 **6 张**业务宽表，基于 `Tableau` 搭建分渠道 ROI 实时看板，将业务团队每周手工拉数耗时由 **6.5 小时压缩至 20 分钟（-95%）**。\n- **主导高潜客群流失归因与促活实验评估：** 针对授信通过但 7 日未动支客群（占比 **28%**），采用 Python 逻辑回归与决策树锁定「首笔费率敏感」与「额度错配」两大主因；设计分群免息券 A/B 测试（样本 **4.2 万人**），实验组动支转化率提升 **+5.3pp**，预计年化增量收益 **¥185 万元**。\n- **统一业务指标口径字典与异常监测：** 协同数仓梳理 **34 项**核心指标计算逻辑消除跨部门口径冲突，编写 Python 定时校验脚本提前拦截 **4 起**上游埋点波动故障。\n\n## 数模国奖与公开数据作品\n{68L 32R} **全国大学生数学建模竞赛（CUMCM）· 全国一等奖（队长 · 建模与代码主责）** || 2025.09\n- 针对多品类生鲜零售动态补货与定价难题，独立构建 **LightGBM 销量预测 + 蒙特卡洛库存约束规划**双层求解框架，较 ARIMA 与随机森林基线将测试集 MAPE 由 **16.8% 降至 9.4%**，模拟商超周毛利提升 **+11.2%**，从全国 **6.5 万支**队伍中斩获国一（前 **0.5%**）。\n\n{68L 32R} **千万级电商用户行为归因与 RFM 分层交互看板（独立开源作品 · FineBI / Python）** || 2025.03 - 2025.05\n- 基于公开 **1,000 万条**电商浏览/加购/成交日志，运用 `ClickHouse` 与 `Python` 完成清洗、转化漏斗拆解及 K-Means/RFM 8 类人群聚类，定位占营收 **54%** 的核心复购客群；输出交互式 BI 看板与 **26 页**归因报告，GitHub 获 **180+ Stars**。\n\n## 专业技能与荣誉奖项\n- **数据分析栈：** 精通 `SQL`（窗口函数 / 复杂关联 / 调优）、`Python`（Pandas / NumPy / Scikit-learn / Statsmodels）、`Excel`（透视表 / Power Query）；熟练使用 `Tableau` `Power BI` `FineBI` `R`；熟悉 A/B 测试假设检验（T 检验 / 卡方 / CUPED）与因果归因。\n- **荣誉与证书：** 全国大学生数学建模竞赛**国家一等奖**（2025）、美赛（MCM）Meritorious Winner（M 奖，2025）、上海财经大学一等奖学金（连续两年）、CDA Level II 认证。\n"
+}

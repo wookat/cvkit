@@ -1,0 +1,29 @@
+{
+  "name": "多模态大模型算法工程师",
+  "nameEn": "CN Multimodal LLM Algorithm",
+  "slug": "cv-fg_65_cn_multimodal_algo",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#4F46E5",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "多模态大模型",
+    "VLM/Diffusion",
+    "极客等宽",
+    "算力优化"
+  ],
+  "description": "面向视觉语言模型与生成式 AI 算法岗，突出预训练/SFT/RLHF 与推理吞吐加速。",
+  "content": "::: header\n::: cols 82L 18R\n# 范思远\n**多模态大模型算法工程师（VLM / Diffusion）** · 4 年视觉语言预训练、RLHF 对齐与推理加速经验\n:phone: 138-0013-8065 · :email: siyuan.fan@example.cn · :location: 北京市海淀区\n:github: [github.com/fansiyuan-vlm](https://github.com/fansiyuan-vlm) · 意向岗位：高级多模态算法工程师 / 大模型研究员\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心算法背景\n4 年多模态视觉语言大模型（VLM）与扩散生成模型（DiT）全链路研发经验，覆盖亿级图文数据合成、百卡级分布式预训练、SFT/DPO/GRPO 偏好对齐及端云高吞吐推理加速。核心模型在多个权威多模态基准大幅跃升，单卡推理吞吐提升 **2.8 倍**，以第一作者发表计算机视觉顶会论文 **2 篇**。\n\n## 工作经历\n{46L 30C 24R} **星瞳通用智能科技有限公司 · 多模态基础模型研发部** || 高级多模态算法工程师 || 2023.04 - 至今\n- **高分辨率 VLM 预训练与百卡算力压榨：** 主导 32B 多模态基座的动态任意分辨率切片（AnyRes）与三阶段课程预训练，基于 `Megatron-LM` + `DeepSpeed ZeRO-3` 优化 256 卡 H800 3D 并行与通信重叠，MFU 利用率由 **34.0% 提升至 47.6%**，单轮预训练成本下降 **28%**。\n- **高密度合成数据飞轮与指令微调（SFT）：** 构建涵盖密集 OCR、复杂统计图表与 GUI 元素的 **6,500 万条**图文精标管线，结合语义去重与难例重采样，推动模型在 DocVQA / ChartQA / MMMU 较基线分别提升 **+7.4 / +9.1 / +5.8 分**。\n- **多模态幻觉治理与强化学习对齐：** 设计细粒度图文负样本构造与可验证规则奖励（GRPO / DPO），将 Object HalBench 物体幻觉率由 **18.4% 压降至 5.1%**，几何与科学多步推理准确率提升 **+11.2pp**。\n- **视觉 Token 压缩与线上高并发加速：** 落地自适应视觉 Token 合并剪枝及 `vLLM` / `TensorRT-LLM` FP8 量化部署，高分辨率图像编码延迟下降 **54%**，单卡输出吞吐提升 **2.8 倍**，稳定承载日均 **420 万次**在线推理。\n\n{46L 30C 24R} **幻影视觉计算研究院 · 生成式图像与视频算法组** || 多模态生成算法工程师 || 2022.07 - 2023.03\n- **DiT 文生图与可控视频加速：** 深度优化基于 Diffusion Transformer 与 Flow Matching 的生成主干，引入 3D 因果 VAE 与多条件控制注入，美学评分（HPSv2）提升 **+6.3%**，4 秒 720p 视频推理步数由 **50 步压缩至 16 步**。\n- **主体一致性锁定与蒸馏落地：** 设计跨帧自注意力特征注入与渐进一致性蒸馏方案，电商营销海报人物主体一致率由 **71.0% 升至 93.5%**，单图端到端出图延迟压降至 **1.4 秒**。\n- **多维自动化视觉评测体系：** 搭建覆盖 12 类细分能力的客观评估与人工盲测流水线，模型版本迭代评估耗时由 **3 天缩至 4 小时**。\n\n## 代表论文与开源成果\n- **学术发表与专利：** 在 `CVPR`、`NeurIPS` 以第一/共同第一作者发表多模态视觉 Token 稀疏压缩与细粒度偏好对齐论文 **2 篇**；以第一发明人获授权核心算法专利 **2 项**。\n- **社区开源贡献：** 主导开源高精度多模态文档理解与基准评测工具包（GitHub **1.1k+ Stars**），并向 `vLLM` 社区合入多项视觉编码器动态批处理性能优化 PR。\n\n## 技术栈与教育背景\n- **算法与加速栈：** 精通 `PyTorch` `Megatron-LM` `DeepSpeed` `FlashAttention-3` `vLLM` `TensorRT-LLM` `Triton`；熟练掌握 `Python` `C++` `CUDA` 及多机多卡 NCCL 通信调优。\n{46L 30C 24R} **清华大学** `985` `C9` || 模式识别与智能系统 · 工学硕士 || 2019.09 - 2022.06\n{46L 30C 24R} **中国科学技术大学** `985` `C9` || 电子信息工程 · 工学学士 || 2015.09 - 2019.06\n"
+}
