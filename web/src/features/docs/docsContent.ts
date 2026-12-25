@@ -1,5 +1,5 @@
 // cvkit 官方内置 6 章使用指南数据源（零硬编码域名、全站 CVMD 1.0 / 媒体图床 / MCP & Skill / Agent 协作权威手册）
-import { ICON_ALIAS_COUNT, ICON_GLYPH_COUNT } from '../../../../shared/mth/icons'
+import { ICON_ALIAS_COUNT, ICON_GALLERY_ITEMS } from '../../../../shared/mth/icons'
 
 export const DOC_SLUGS = [
   'quick-start',
@@ -233,7 +233,7 @@ export function getDocsChapters(rawOrigin: string): DocChapter[] {
         },
         {
           id: 'vector-icons',
-          heading: `5. 内置矢量图标速查墙（${ICON_GLYPH_COUNT} 种原始图形 · ${ICON_ALIAS_COUNT} 个别名）`,
+          heading: `5. 内置矢量图标速查墙（${ICON_GALLERY_ITEMS.length} 组常用图标 · ${ICON_ALIAS_COUNT} 个别名）`,
           paragraphs: [
             '使用 `:图标名:` 即可插入与当前文字颜色/字号自动对齐的内联 SVG 矢量图标（严格白名单匹配，绝不误伤 `12:30` 或 `http://`）。在标准 Markdown 模式中，光标离开时实时渲染为图标，光标移入时自动展开源码方便编辑；导出 PDF 永远清晰锐利无缺字。',
             '点击下方任意图标卡片，即可一键复制对应的 `:图标名:` 语法：',
@@ -628,6 +628,10 @@ node cvkit-bridge.mjs --token cvk_你的个人令牌 --runner claude
 const DOC_SLUG_ALIASES: Record<string, DocSlug> = {
   'agent-mcp': 'mcp-setup',
   mcp: 'mcp-setup',
+  'media-watermark': 'layout-media',
+  media: 'layout-media',
+  'agent-live': 'agent-records',
+  live: 'agent-records',
   bridge: 'agent-control',
   'local-bridge': 'agent-control',
 }
