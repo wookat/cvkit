@@ -332,6 +332,7 @@ export default function MasterLibrary({
       {jdOpen && (
         <JdTailorPanel
           masterId={masterId}
+          master={masters.find(m => m.id === masterId) ?? null}
           items={items}
           variants={variants}
           templateId={templateId}

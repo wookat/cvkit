@@ -648,7 +648,7 @@ async function executeMasterTool(
     if (typeof args.unified === 'boolean') patch.unified = args.unified
 
     if (state.mode === 'cloud' && db) {
-      const updated = await updateMasterItem(db, c.env.DB, userId, itemId, patch, 'web_agent')
+      const updated = await updateMasterItem(db, c.env.DB, userId, itemId, patch, 'web_agent', state.masterId)
       await syncCloudStateIntoMemory(c, userId, state)
       state.mutationCount += 1
       const summary = `已更新经历「${updated.title}」`
@@ -672,7 +672,7 @@ async function executeMasterTool(
     const itemId = String(args.itemId || '').trim()
     if (!itemId) return { ok: false, summary: '缺少 itemId', output: { error: 'itemId 必填' } }
     if (state.mode === 'cloud' && db) {
-      await deleteMasterItem(db, c.env.DB, userId, itemId, 'web_agent')
+      await deleteMasterItem(db, c.env.DB, userId, itemId, 'web_agent', state.masterId)
       await syncCloudStateIntoMemory(c, userId, state)
       state.mutationCount += 1
       const summary = '已删除指定经历条目'
@@ -696,7 +696,15 @@ async function executeMasterTool(
     if (!itemId || !contentMd) return { ok: false, summary: '参数不足', output: { error: 'itemId 与 contentMd 必填' } }
 
     if (state.mode === 'cloud' && db) {
-      const created = await createMasterVariant(db, c.env.DB, userId, { itemId, label, kind, contentMd }, 'web_agent')
+      const created = await createMasterVariant(
+        db,
+        c.env.DB,
+        userId,
+        { itemId, label, kind, contentMd },
+        'web_agent',
+        'add_variant',
+        state.masterId,
+      )
       await syncCloudStateIntoMemory(c, userId, state)
       state.mutationCount += 1
       const summary = `已新增分支「${label}」`
@@ -723,7 +731,7 @@ async function executeMasterTool(
     if (typeof args.contentMd === 'string') patch.contentMd = args.contentMd.slice(0, 20_000)
 
     if (state.mode === 'cloud' && db) {
-      const updated = await updateMasterVariant(db, c.env.DB, userId, variantId, patch, 'web_agent')
+      const updated = await updateMasterVariant(db, c.env.DB, userId, variantId, patch, 'web_agent', state.masterId)
       await syncCloudStateIntoMemory(c, userId, state)
       state.mutationCount += 1
       const summary = `已更新分支「${updated.label}」`
@@ -753,7 +761,7 @@ async function executeMasterTool(
     if (!variantId) return { ok: false, summary: '缺少 variantId', output: { error: 'variantId 必填' } }
 
     if (state.mode === 'cloud' && db) {
-      await deleteMasterVariant(db, c.env.DB, userId, variantId, 'web_agent')
+      await deleteMasterVariant(db, c.env.DB, userId, variantId, 'web_agent', state.masterId)
       await syncCloudStateIntoMemory(c, userId, state)
       state.mutationCount += 1
       const summary = '已删除指定分支'
@@ -795,6 +803,7 @@ async function executeMasterTool(
         userId,
         {
           itemId,
+          expectedMasterId: state.masterId,
           sourceVariantId,
           targetRole,
           styleHint,

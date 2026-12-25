@@ -314,6 +314,28 @@ export const api = {
       committed?: { itemId: string; variantIds: string[] }
     }>('/ai/master/ingest-notes', { method: 'POST', body: JSON.stringify(b) }),
 
+  commitMasterNotes: (
+    masterId: string,
+    b: {
+      action: 'new_item' | 'append_branch'
+      targetItemId?: string
+      section: string
+      title: string
+      period?: string
+      unified?: boolean
+      keepOriginNotes?: boolean
+      originLabel?: string
+      originContentMd?: string
+      proLabel?: string
+      proContentMd: string
+      summary?: string
+    },
+  ) =>
+    req<{ itemId: string; variantIds: string[] }>(`/master/${encodeURIComponent(masterId)}/commit-notes`, {
+      method: 'POST',
+      body: JSON.stringify(b),
+    }),
+
   deriveMasterVariant: (b: {
     itemId?: string
     sourceVariantId?: string

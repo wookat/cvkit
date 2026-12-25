@@ -520,8 +520,8 @@ export default function MasterAgentDock({
                                     t.status === 'running'
                                       ? 'animate-spin text-[var(--accent-fg)]'
                                       : t.status === 'ok'
-                                        ? 'text-[var(--success-fg)]'
-                                        : 'text-[var(--danger-fg)]'
+                                        ? 'text-[var(--status-success-fg)]'
+                                        : 'text-[var(--status-danger-fg)]'
                                   }
                                 />
                                 <span className="font-medium truncate">{t.label}</span>
@@ -577,7 +577,7 @@ export default function MasterAgentDock({
                       )}
 
                       {m.error && (
-                        <div className="rounded-[var(--radius-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-2.5 py-2 text-[12px] text-[var(--danger-fg)]">
+                        <div className="rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2.5 py-2 text-[12px] text-[var(--status-danger-fg)]">
                           {m.error}
                         </div>
                       )}
@@ -732,7 +732,7 @@ export default function MasterAgentDock({
                           {bridgeResult}
                         </div>
                       )}
-                      {bridgeError && <div className="text-[12px] text-[var(--danger-fg)]">{bridgeError}</div>}
+                      {bridgeError && <div className="text-[12px] text-[var(--status-danger-fg)]">{bridgeError}</div>}
                     </div>
                   )}
                 </>

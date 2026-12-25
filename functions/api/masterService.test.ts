@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cloneMaster,
+  commitSpokenNotesToCloudMaster,
   createMaster,
   createMasterVariant,
   deleteMasterVariant,
@@ -221,7 +222,14 @@ function makeMasterTestD1() {
           }
           if (/^DELETE FROM "?item_variant"?/i.test(norm)) {
             const before = tables.item_variant.length
-            tables.item_variant = tables.item_variant.filter(v => v.id !== args[0])
+            if (/SELECT COUNT\(\*\)/i.test(norm)) {
+              const siblingCount = tables.item_variant.filter(v => v.item_id === args[1]).length
+              if (siblingCount > 1) {
+                tables.item_variant = tables.item_variant.filter(v => v.id !== args[0])
+              }
+            } else {
+              tables.item_variant = tables.item_variant.filter(v => v.id !== args[0])
+            }
             return { success: true, meta: { changes: before - tables.item_variant.length } }
           }
           return { success: true, meta: { changes: 0 } }
@@ -504,5 +512,66 @@ describe('functions/api/_masterService & dual-mode master AI routes', () => {
     )
     // Must reach validation (400), NOT 401 unauthorized! (Review Focus #1 & #3)
     expect(res.status).toBe(400)
+  })
+
+  it('uses atomic conditional SQL delete in deleteMasterVariant (I5) and commits cloud spoken notes as web_agent/notes_ingest with master-scope isolation (I3 & I7)', async () => {
+    const d1 = makeMasterTestD1()
+    const seenSqls: string[] = []
+    const origPrepare = d1.prepare.bind(d1)
+    ;(d1 as unknown as { prepare: (sql: string) => unknown }).prepare = (sql: string) => {
+      seenSqls.push(sql)
+      return origPrepare(sql)
+    }
+
+    const db = getDb(d1)
+    const m1 = await createMaster(db, d1, 'u_fix', { name: '母库1' })
+    const m2 = await createMaster(db, d1, 'u_fix', { name: '母库2' })
+    const itemM2 = await upsertMasterItem(
+      db,
+      d1,
+      'u_fix',
+      { masterId: m2.id, section: 'project', title: 'M2条目', variantLabel: '母本', variantKind: 'origin', contentMd: '- M2' },
+      'user',
+    )
+
+    // I7: commitSpokenNotesToCloudMaster writes web_agent + notes_ingest
+    const committed = await commitSpokenNotesToCloudMaster(db, d1, 'u_fix', m1.id, {
+      action: 'new_item',
+      section: 'project',
+      title: '语音整理项目',
+      period: '2025.05 - 2025.09',
+      unified: false,
+      keepOriginNotes: true,
+      originLabel: '原始口语母本',
+      originContentMd: '- 我做了一个很厉害的语音项目',
+      proLabel: '专业表达版',
+      proContentMd: '- **语音项目**：主导核心实现，响应提速 **45%**',
+      summary: '整理语音项目入库',
+    })
+    expect(committed.variantIds).toHaveLength(2)
+    const actsM1 = await listMasterActivities(d1, 'u_fix', m1.id, { actor: 'web_agent' })
+    expect(actsM1.some(a => a.action === 'notes_ingest')).toBe(true)
+
+    // I3: commitSpokenNotesToCloudMaster rejects append_branch targeting an item in another master (m2 != m1)
+    await expect(
+      commitSpokenNotesToCloudMaster(db, d1, 'u_fix', m1.id, {
+        action: 'append_branch',
+        targetItemId: itemM2.itemId,
+        section: 'project',
+        title: 'M2条目',
+        period: '',
+        unified: false,
+        keepOriginNotes: false,
+        originLabel: '母本',
+        originContentMd: '',
+        proLabel: '跨库分支',
+        proContentMd: '- 不应写入M2',
+        summary: '跨库尝试',
+      }),
+    ).rejects.toThrow()
+
+    // I5: deleteMasterVariant uses atomic conditional SQL (> 1 count guard)
+    await deleteMasterVariant(db, d1, 'u_fix', committed.variantIds[1], 'user')
+    expect(seenSqls.some(sql => /DELETE FROM item_variant WHERE id = \? AND \(SELECT COUNT\(\*\) FROM item_variant WHERE item_id = \?\) > 1/i.test(sql))).toBe(true)
   })
 })

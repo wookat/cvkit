@@ -72,30 +72,21 @@ import {
   upsertResumeExtra,
 } from './_live'
 import {
-  applyLayoutEdit,
+  DEFAULT_TEMPLATE_ID,
+  TEMPLATE_LANG_CODES,
+  type CatalogEntry,
+} from '../../shared/templateCatalogMeta'
+import { recordOfficialTemplateUse } from './_templateStats'
   applyResumePatches,
   formatNumberedLines,
   sanitizeInlineImageSrc,
   type ResumePatchOp,
 } from './_mcpPatch'
 
-interface CatalogMeta {
-  name: string
-  slug: string
-  tags?: string[]
-  tier?: 'flagship' | 'classic'
-  lang?: 'zh' | 'en' | 'bilingual'
-  ats?: boolean
-  defaultPaper?: 'a4' | 'letter'
-  primaryColor?: string
-  font?: string
-  desc?: string
-}
-
-const CATALOG = catalogJson as Record<string, CatalogMeta>
+const CATALOG = catalogJson as unknown as Record<string, CatalogEntry>
 const CATALOG_LIST = Object.entries(CATALOG)
   .map(([id, meta]) => ({ id, ...meta }))
-  .sort((a, b) => (a.tier === 'flagship' ? 0 : 1) - (b.tier === 'flagship' ? 0 : 1))
+  .sort((a, b) => (b.recommendWeight ?? 80) - (a.recommendWeight ?? 80))
 
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
 const jsonText = (data: unknown) => text(JSON.stringify(data))
@@ -164,22 +155,32 @@ export default function mcpRoute() {
     // =========================================================================
     server.tool(
       'template_list',
-      '检索 cvkit 全部 160 套免费简历模板皮肤（含 46 套全行业旗舰原创 + 114 套现代精修，支持按岗位/行业/语言/风格关键词或标签筛选）',
+      '检索 cvkit 全部 200 套 100% 旗舰原创简历模板（覆盖 22 类场景 × 22 种皮肤家族 × 6 纯语种 zh/en/ja/ko/de/fr）',
       {
-        query: z.string().optional().describe('关键词搜索（如 前端 / 机械 / 考研复试 / 法务 / 英文 / 极简 / 校招 / flagship）'),
-        tag: z.string().optional().describe('按标签精确过滤（如 通用 / 英文 / 校招 / 社招 / 传统工科 / 金融 / 医疗）'),
-        limit: z.number().int().min(1).max(160).optional().default(20),
+        query: z.string().optional().describe('关键词搜索（如 前端 / 机械 / 考研复试 / 法务 / 英文 / 日语 / 韩语 / 极简 / 校招）'),
+        lang: z.enum(TEMPLATE_LANG_CODES).optional().describe('纯主体语种精确过滤（zh / en / ja / ko / de / fr）'),
+        scenarioId: z.string().optional().describe('按 22 类专家 Playbook 场景 ID 过滤（如 campus-grad / academic-kaoyan / global-japan）'),
+        industry: z.string().optional().describe('按所属行业轴过滤（tech-ai / product-data / finance-biz / engineering / design-media / medical-edu-law / general-ops）'),
+        style: z.string().optional().describe('按视觉风格轴过滤（minimal / ribbon / executive / academic / geek / editorial / structured）'),
+        tag: z.string().optional().describe('按展示标签精确过滤'),
+        limit: z.number().int().min(1).max(200).optional().default(20),
       },
-      async ({ query, tag, limit }) => {
+      async ({ query, lang, scenarioId, industry, style, tag, limit }) => {
         const q = (query || '').trim().toLowerCase()
         const t = (tag || '').trim().toLowerCase()
         const matched = CATALOG_LIST.filter(item => {
+          if (lang && item.lang !== lang) return false
+          if (scenarioId && item.scenarioId !== scenarioId) return false
+          if (industry && item.industry !== industry) return false
+          if (style && item.style !== style) return false
           if (t && !(item.tags ?? []).some(x => x.toLowerCase() === t)) return false
           if (!q) return true
           return (
             item.id.toLowerCase().includes(q) ||
             item.name.toLowerCase().includes(q) ||
-            (item.tier || '').toLowerCase().includes(q) ||
+            (item.nameEn || '').toLowerCase().includes(q) ||
+            (item.archetype || '').toLowerCase().includes(q) ||
+            (item.scenarioId || '').toLowerCase().includes(q) ||
             (item.lang || '').toLowerCase().includes(q) ||
             (item.desc || '').toLowerCase().includes(q) ||
             (item.tags ?? []).some(x => x.toLowerCase().includes(q))
@@ -190,8 +191,16 @@ export default function mcpRoute() {
           templates: matched.slice(0, limit).map(m => ({
             templateId: m.id,
             name: m.name,
-            tier: m.tier ?? 'classic',
+            nameEn: m.nameEn ?? '',
+            archetype: m.archetype ?? '',
+            tier: 'flagship',
             lang: m.lang ?? 'zh',
+            region: m.region ?? 'cn',
+            scenarioId: m.scenarioId ?? '',
+            industry: m.industry ?? '',
+            style: m.style ?? '',
+            pages: m.pages ?? 1,
+            hasPhoto: Boolean(m.hasPhoto),
             ats: m.ats ?? true,
             defaultPaper: m.defaultPaper ?? 'a4',
             tags: m.tags ?? [],
@@ -514,7 +523,7 @@ export default function mcpRoute() {
       'resume_create',
       '直接创建一份独立云端简历（无需母库；可选自动载入模板示例正文，返回实时观摩链接 liveWatchUrl）',
       {
-        templateId: z.string().default('22'),
+        templateId: z.string().default(DEFAULT_TEMPLATE_ID),
         title: z.string().max(120).optional(),
         contentMd: z.string().max(120_000).optional(),
         useTemplateSeed: z.boolean().optional().default(true),
@@ -555,6 +564,7 @@ export default function mcpRoute() {
           updatedAt: ts,
         }
         await db.insert(s.resume).values(row)
+        safeWaitUntil(c, recordOfficialTemplateUse(c.env.DB, normTpl))
         await recordResumeActivity(c.env.DB, {
           resumeId: row.id,
           actor: 'agent',
@@ -680,7 +690,13 @@ export default function mcpRoute() {
             overridesJson: '{}',
           })
         }
-        const md = await composeFor(db, row.id, title ?? '', userId, masterRow?.headerMd || undefined)
+        const cleanHeader = (masterRow?.headerMd || '').trim()
+        const headLine = cleanHeader
+          ? /^:::\s*header\b/i.test(cleanHeader)
+            ? cleanHeader
+            : `::: header\n${cleanHeader}\n:::`
+          : undefined
+        const md = await composeFor(db, row.id, title ?? '', userId, headLine)
         await db.update(s.resume).set({ contentMd: md }).where(eq(s.resume.id, row.id))
         const neutralPaperOpts = pickNeutralPaperOpts(
           parsePaperOptsJson(masterRow?.defaultPaperOptsJson) as Record<string, unknown>,
@@ -1630,7 +1646,7 @@ export default function mcpRoute() {
       async ({ resumeId, md, templateId, targetPages }) => {
         let contentMd = md ?? ''
         let tp = targetPages ?? null
-        let tpl = templateId || '22'
+        let tpl = templateId || DEFAULT_TEMPLATE_ID
         let savedOpts: PaperOptions = {}
         let savedPhoto = ''
         let shared = false
@@ -1798,7 +1814,7 @@ export default function mcpRoute() {
       },
       async ({ resumeId, contentMd, jd, targetPages }) => {
         let md = contentMd ?? ''
-        let tplId = '22'
+        let tplId = DEFAULT_TEMPLATE_ID
         let savedJd = jd ?? ''
         let savedTargetPages = targetPages ?? null
         let savedOpts: PaperOptions = {}

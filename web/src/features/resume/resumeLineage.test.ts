@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MasterSummary, ResumeSummary } from '../../../../shared/types'
 import { filterResumesByOrigin, isMasterDerivedResume, resolveMasterLabel } from './resumeLineage'
@@ -68,5 +70,20 @@ describe('Resume master-lineage classification (Review Focus #2)', () => {
     expect(resolveMasterLabel(RESUMES[2], MASTERS)).toBe('林见微的大简历')
     expect(resolveMasterLabel(RESUMES[3], MASTERS)).toBe('科研学术母库')
     expect(resolveMasterLabel(RESUMES[1], MASTERS)).toBeNull()
+  })
+
+  it('guards Master Workbench UI regressions (I1 URL sync, I2 valid status tokens, I6 MasterLibrary passes master prop)', () => {
+    const root = process.cwd()
+    // I1: App.tsx must sync ?m= URL param when switching master inside /master
+    const appSrc = readFileSync(resolve(root, 'web/src/App.tsx'), 'utf8')
+    expect(appSrc).toMatch(/<MasterManagerPage[\s\S]*onSelectMaster=\{[^}]*navigate\(/)
+
+    // I2: MasterAgentDock.tsx must not reference undefined --success-fg / --danger-fg / --danger-border / --danger-soft tokens
+    const dockSrc = readFileSync(resolve(root, 'web/src/features/master/MasterAgentDock.tsx'), 'utf8')
+    expect(dockSrc).not.toMatch(/var\(--(?:success-fg|danger-fg|danger-border|danger-soft)\)/)
+
+    // I6: MasterLibrary.tsx must pass master prop into JdTailorPanel so local headerMd/defaultPaperOptsJson survive
+    const libSrc = readFileSync(resolve(root, 'web/src/features/master/MasterLibrary.tsx'), 'utf8')
+    expect(libSrc).toMatch(/<JdTailorPanel[\s\S]*master=/)
   })
 })

@@ -40,11 +40,11 @@ import {
 } from '../_ctx'
 import { problem } from '../_errors'
 import {
-  createMasterItem,
+  commitSpokenNotesToCloudMaster,
   createMasterVariant,
   generateResumeFromCloudMaster,
   getMasterFullBundle,
-  recordMasterActivity,
+  MasterServiceError,
   synthesizeDerivedVariant,
   synthesizeJdGapFromPool,
   synthesizeJdSelectionFromPool,
@@ -338,71 +338,29 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
     }
 
     if (isCloud && !body.dryRun) {
-      const db = dbOf(c)
       const draft = res.draft
-      const variantIds: string[] = []
-      let itemId = draft.targetItemId
-      if (draft.action === 'append_branch' && itemId && (await ownItemBy(db, g.userId, itemId))) {
-        const v = await createMasterVariant(
-          db,
-          c.env.DB,
-          g.userId,
-          { itemId, label: draft.proLabel, kind: 'branch', contentMd: draft.proContentMd },
-          'web_agent',
-          'notes_ingest',
-        )
-        variantIds.push(v.id)
-      } else {
-        const it = await createMasterItem(
-          db,
-          c.env.DB,
-          g.userId,
-          {
-            masterId: body.masterId!,
-            section: draft.section,
-            title: draft.title,
-            period: draft.period,
-            unified: draft.unified,
-          },
-          'web_agent',
-        )
-        itemId = it.id
-        if (body.keepOriginNotes) {
-          const vOrigin = await createMasterVariant(
-            db,
-            c.env.DB,
-            g.userId,
-            { itemId, label: draft.originLabel, kind: 'origin', contentMd: draft.originContentMd },
-            'web_agent',
-            'notes_ingest',
-          )
-          variantIds.push(vOrigin.id)
+      try {
+        const committed = await commitSpokenNotesToCloudMaster(dbOf(c), c.env.DB, g.userId, body.masterId!, {
+          action: draft.action,
+          targetItemId: draft.targetItemId,
+          section: draft.section,
+          title: draft.title,
+          period: draft.period,
+          unified: draft.unified,
+          keepOriginNotes: body.keepOriginNotes,
+          originLabel: draft.originLabel,
+          originContentMd: draft.originContentMd,
+          proLabel: draft.proLabel,
+          proContentMd: draft.proContentMd,
+          summary: draft.summary,
+        })
+        return c.json({ mode: 'cloud' as const, dryRun: false, draft, committed })
+      } catch (err: unknown) {
+        if (err instanceof MasterServiceError) {
+          return problem(c, err.status, err.code, err.message)
         }
-        const vPro = await createMasterVariant(
-          db,
-          c.env.DB,
-          g.userId,
-          {
-            itemId,
-            label: draft.proLabel,
-            kind: body.keepOriginNotes ? 'branch' : 'origin',
-            contentMd: draft.proContentMd,
-          },
-          'web_agent',
-          'notes_ingest',
-        )
-        variantIds.push(vPro.id)
+        throw err
       }
-      await recordMasterActivity(c.env.DB, {
-        masterId: body.masterId!,
-        userId: g.userId,
-        actor: 'web_agent',
-        action: 'notes_ingest',
-        targetItemId: itemId,
-        summary: `口语 AI 补充入库：${draft.title}`,
-        detail: { summary: draft.summary },
-      })
-      return c.json({ mode: 'cloud' as const, dryRun: false, draft, committed: { itemId, variantIds } })
     }
 
     return c.json({ mode: isCloud ? ('cloud' as const) : ('local' as const), dryRun: body.dryRun, draft: res.draft })

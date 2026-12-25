@@ -4,7 +4,6 @@ import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, Sec
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { isLocalId, localStore } from '../../core/localStore'
-import { useRepo } from '../../core/useRepo'
 import { Alert, Badge, Button, Icon, Input, Select, Switch, Textarea } from '../../design-system'
 import { SEC_LABEL, SECTIONS } from './MasterItemCard'
 
@@ -39,7 +38,6 @@ export default function MasterSpokenCapture({
   onCommitted: () => void
   onOpenManualAdd: () => void
 }) {
-  const repo = useRepo()
   const { toast } = useFeedback()
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -119,67 +117,57 @@ export default function MasterSpokenCapture({
     setErr('')
     try {
       const local = isLocalId(masterId)
-      if (draft.action === 'append_branch' && draft.targetItemId) {
-        if (local) {
-          localStore.createVariant(
-            draft.targetItemId,
-            { label: draft.proLabel.trim() || '专业表达版', kind: 'branch', contentMd: draft.proContentMd.trim() },
-            'web_agent',
-            'notes_ingest',
-          )
-        } else {
-          await repo.createVariant(draft.targetItemId, {
-            label: draft.proLabel.trim() || '专业表达版',
-            kind: 'branch',
-            contentMd: draft.proContentMd.trim(),
-          })
-        }
+      if (!local) {
+        await api.commitMasterNotes(masterId, {
+          action: draft.action,
+          ...(draft.action === 'append_branch' && draft.targetItemId ? { targetItemId: draft.targetItemId } : {}),
+          section: draft.section,
+          title: draft.title.trim() || '新增经历',
+          period: draft.period.trim(),
+          unified: draft.unified,
+          keepOriginNotes: keepOrigin,
+          originLabel: draft.originLabel.trim() || '原始口语母本',
+          originContentMd: draft.originContentMd.trim(),
+          proLabel: draft.proLabel.trim() || '专业表达版',
+          proContentMd: draft.proContentMd.trim(),
+          summary: draft.summary,
+        })
+        toast(
+          draft.action === 'append_branch' ? '已将口语内容整理并追加为新分支' : `已整理入库「${draft.title}」`,
+          'success',
+        )
+      } else if (draft.action === 'append_branch' && draft.targetItemId) {
+        localStore.createVariant(
+          draft.targetItemId,
+          { label: draft.proLabel.trim() || '专业表达版', kind: 'branch', contentMd: draft.proContentMd.trim() },
+          'web_agent',
+          'notes_ingest',
+        )
         toast('已将口语内容整理并追加为新分支', 'success')
       } else {
-        if (local) {
-          const it = localStore.createItem(
-            masterId,
-            { section: draft.section, title: draft.title.trim() || '新增经历', period: draft.period.trim(), unified: draft.unified },
-            'web_agent',
-          )
-          if (keepOrigin && draft.originContentMd.trim()) {
-            localStore.createVariant(
-              it.id,
-              { label: draft.originLabel.trim() || '原始口语母本', kind: 'origin', contentMd: draft.originContentMd.trim() },
-              'web_agent',
-              'notes_ingest',
-            )
-          }
+        const it = localStore.createItem(
+          masterId,
+          { section: draft.section, title: draft.title.trim() || '新增经历', period: draft.period.trim(), unified: draft.unified },
+          'web_agent',
+        )
+        if (keepOrigin && draft.originContentMd.trim()) {
           localStore.createVariant(
             it.id,
-            {
-              label: draft.proLabel.trim() || '专业表达版',
-              kind: keepOrigin ? 'branch' : 'origin',
-              contentMd: draft.proContentMd.trim(),
-            },
+            { label: draft.originLabel.trim() || '原始口语母本', kind: 'origin', contentMd: draft.originContentMd.trim() },
             'web_agent',
             'notes_ingest',
           )
-        } else {
-          const it = await repo.createItem(masterId, {
-            section: draft.section,
-            title: draft.title.trim() || '新增经历',
-            period: draft.period.trim(),
-            unified: draft.unified,
-          })
-          if (keepOrigin && draft.originContentMd.trim()) {
-            await repo.createVariant(it.id, {
-              label: draft.originLabel.trim() || '原始口语母本',
-              kind: 'origin',
-              contentMd: draft.originContentMd.trim(),
-            })
-          }
-          await repo.createVariant(it.id, {
+        }
+        localStore.createVariant(
+          it.id,
+          {
             label: draft.proLabel.trim() || '专业表达版',
             kind: keepOrigin ? 'branch' : 'origin',
             contentMd: draft.proContentMd.trim(),
-          })
-        }
+          },
+          'web_agent',
+          'notes_ingest',
+        )
         toast(`已整理入库「${draft.title}」`, 'success')
       }
       setNotes('')

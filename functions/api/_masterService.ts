@@ -483,12 +483,15 @@ export async function updateMasterItem(
   itemId: string,
   patch: { section?: string; title?: string; period?: string; unified?: boolean; sort?: number; meta?: Record<string, unknown> },
   actor: MasterActivityActor = 'user',
+  expectedMasterId?: string,
 ): Promise<MasterItem> {
   if (!(await ownItemBy(db, userId, itemId))) {
     throw new MasterServiceError('条目不存在', 404, 'not_found')
   }
   const [cur] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, itemId)).limit(1)
-  if (!cur) throw new MasterServiceError('条目不存在', 404, 'not_found')
+  if (!cur || (expectedMasterId && cur.masterId !== expectedMasterId)) {
+    throw new MasterServiceError('条目不存在', 404, 'not_found')
+  }
 
   const ts = now()
   const set: Partial<typeof s.resumeItem.$inferInsert> = { updatedAt: ts }
@@ -521,12 +524,15 @@ export async function deleteMasterItem(
   userId: string,
   itemId: string,
   actor: MasterActivityActor = 'user',
+  expectedMasterId?: string,
 ): Promise<void> {
   if (!(await ownItemBy(db, userId, itemId))) {
     throw new MasterServiceError('条目不存在', 404, 'not_found')
   }
   const [cur] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, itemId)).limit(1)
-  if (!cur) throw new MasterServiceError('条目不存在', 404, 'not_found')
+  if (!cur || (expectedMasterId && cur.masterId !== expectedMasterId)) {
+    throw new MasterServiceError('条目不存在', 404, 'not_found')
+  }
   const ts = now()
   await execBatch(d1, [
     d1.prepare('DELETE FROM item_variant WHERE item_id = ?').bind(itemId),
@@ -552,12 +558,15 @@ export async function createMasterVariant(
   params: { itemId: string; label: string; kind?: VariantKind; contentMd: string },
   actor: MasterActivityActor = 'user',
   action: MasterActivityAction = 'add_variant',
+  expectedMasterId?: string,
 ): Promise<ItemVariant> {
   if (!(await ownItemBy(db, userId, params.itemId))) {
     throw new MasterServiceError('条目不存在', 404, 'not_found')
   }
   const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, params.itemId)).limit(1)
-  if (!it) throw new MasterServiceError('条目不存在', 404, 'not_found')
+  if (!it || (expectedMasterId && it.masterId !== expectedMasterId)) {
+    throw new MasterServiceError('条目不存在', 404, 'not_found')
+  }
 
   const existing = await db.select().from(s.itemVariant).where(eq(s.itemVariant.itemId, params.itemId))
   const kind: VariantKind = params.kind ?? (existing.length === 0 ? 'origin' : 'branch')
@@ -595,6 +604,7 @@ export async function updateMasterVariant(
   variantId: string,
   patch: { label?: string; kind?: VariantKind; contentMd?: string },
   actor: MasterActivityActor = 'user',
+  expectedMasterId?: string,
 ): Promise<ItemVariant> {
   if (!(await ownVariantBy(db, userId, variantId))) {
     throw new MasterServiceError('条目版本不存在', 404, 'not_found')
@@ -602,6 +612,9 @@ export async function updateMasterVariant(
   const [cur] = await db.select().from(s.itemVariant).where(eq(s.itemVariant.id, variantId)).limit(1)
   if (!cur) throw new MasterServiceError('条目版本不存在', 404, 'not_found')
   const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, cur.itemId)).limit(1)
+  if (expectedMasterId && it?.masterId !== expectedMasterId) {
+    throw new MasterServiceError('条目版本不存在', 404, 'not_found')
+  }
 
   const ts = now()
   const set: Partial<typeof s.itemVariant.$inferInsert> = { updatedAt: ts }
@@ -638,21 +651,28 @@ export async function deleteMasterVariant(
   userId: string,
   variantId: string,
   actor: MasterActivityActor = 'user',
+  expectedMasterId?: string,
 ): Promise<void> {
   if (!(await ownVariantBy(db, userId, variantId))) {
     throw new MasterServiceError('条目版本不存在', 404, 'not_found')
   }
   const [cur] = await db.select().from(s.itemVariant).where(eq(s.itemVariant.id, variantId)).limit(1)
   if (!cur) throw new MasterServiceError('条目版本不存在', 404, 'not_found')
+  const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, cur.itemId)).limit(1)
+  if (expectedMasterId && it?.masterId !== expectedMasterId) {
+    throw new MasterServiceError('条目版本不存在', 404, 'not_found')
+  }
 
-  const siblings = await db.select().from(s.itemVariant).where(eq(s.itemVariant.itemId, cur.itemId))
-  if (siblings.length <= 1) {
+  // 原子条件删除，消除并发删除导致条目归零的 TOCTOU 竞态
+  const del = await d1
+    .prepare('DELETE FROM item_variant WHERE id = ? AND (SELECT COUNT(*) FROM item_variant WHERE item_id = ?) > 1')
+    .bind(variantId, cur.itemId)
+    .run()
+  if ((del.meta?.changes ?? 0) === 0) {
     throw new MasterServiceError('每条经历至少保留一个表达版本，无法删除最后一个版本', 400, 'validation_error')
   }
 
-  const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, cur.itemId)).limit(1)
   const ts = now()
-  await db.delete(s.itemVariant).where(eq(s.itemVariant.id, variantId))
   if (it) {
     await d1.prepare('UPDATE resume_item SET updated_at = ? WHERE id = ?').bind(ts, it.id).run()
     await d1.prepare('UPDATE master_resume SET updated_at = ? WHERE id = ?').bind(ts, it.masterId).run()
@@ -1413,6 +1433,7 @@ export async function deriveVariantOnCloudItem(
   userId: string,
   params: {
     itemId: string
+    expectedMasterId?: string
     sourceVariantId?: string
     targetRole: string
     styleHint?: string
@@ -1430,7 +1451,9 @@ export async function deriveVariantOnCloudItem(
     return { ok: false, status: 404, code: 'not_found', error: '母库条目不存在' }
   }
   const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, params.itemId)).limit(1)
-  if (!it) return { ok: false, status: 404, code: 'not_found', error: '母库条目不存在' }
+  if (!it || (params.expectedMasterId && it.masterId !== params.expectedMasterId)) {
+    return { ok: false, status: 404, code: 'not_found', error: '母库条目不存在' }
+  }
   const variants = await db.select().from(s.itemVariant).where(eq(s.itemVariant.itemId, params.itemId))
   const source =
     (params.sourceVariantId ? variants.find(v => v.id === params.sourceVariantId) : null) ??
@@ -1482,6 +1505,104 @@ export async function deriveVariantOnCloudItem(
     'derive_variant',
   )
   return { ok: true, itemId: it.id, masterId: it.masterId, variant: created, model: synth.model }
+}
+
+export async function commitSpokenNotesToCloudMaster(
+  db: ReturnType<typeof getDb>,
+  d1: D1Database,
+  userId: string,
+  masterId: string,
+  draft: {
+    action: 'new_item' | 'append_branch'
+    targetItemId?: string
+    section: string
+    title: string
+    period?: string
+    unified?: boolean
+    keepOriginNotes?: boolean
+    originLabel?: string
+    originContentMd?: string
+    proLabel?: string
+    proContentMd: string
+    summary?: string
+  },
+): Promise<{ itemId: string; variantIds: string[] }> {
+  if (!(await ownMasterBy(db, userId, masterId))) {
+    throw new MasterServiceError('大简历母库不存在', 404, 'not_found')
+  }
+  const variantIds: string[] = []
+  let itemId = draft.targetItemId
+
+  if (draft.action === 'append_branch') {
+    if (!itemId) {
+      throw new MasterServiceError('缺少目标条目 ID', 400, 'validation_error')
+    }
+    const v = await createMasterVariant(
+      db,
+      d1,
+      userId,
+      {
+        itemId,
+        label: (draft.proLabel || '专业表达版').trim().slice(0, 60),
+        kind: 'branch',
+        contentMd: draft.proContentMd.trim().slice(0, 20_000),
+      },
+      'web_agent',
+      'notes_ingest',
+      masterId,
+    )
+    variantIds.push(v.id)
+    return { itemId, variantIds }
+  }
+
+  const it = await createMasterItem(
+    db,
+    d1,
+    userId,
+    {
+      masterId,
+      section: draft.section,
+      title: draft.title.trim().slice(0, 120) || '新增经历',
+      period: (draft.period ?? '').trim().slice(0, 80),
+      unified: Boolean(draft.unified),
+    },
+    'web_agent',
+  )
+  itemId = it.id
+  const keepOrigin = Boolean(draft.keepOriginNotes && draft.originContentMd?.trim())
+  if (keepOrigin) {
+    const vOrigin = await createMasterVariant(
+      db,
+      d1,
+      userId,
+      {
+        itemId,
+        label: (draft.originLabel || '原始口语母本').trim().slice(0, 60),
+        kind: 'origin',
+        contentMd: draft.originContentMd!.trim().slice(0, 20_000),
+      },
+      'web_agent',
+      'notes_ingest',
+      masterId,
+    )
+    variantIds.push(vOrigin.id)
+  }
+  const vPro = await createMasterVariant(
+    db,
+    d1,
+    userId,
+    {
+      itemId,
+      label: (draft.proLabel || '专业表达版').trim().slice(0, 60),
+      kind: keepOrigin ? 'branch' : 'origin',
+      contentMd: draft.proContentMd.trim().slice(0, 20_000),
+    },
+    'web_agent',
+    'notes_ingest',
+    masterId,
+  )
+  variantIds.push(vPro.id)
+  return { itemId, variantIds }
 }
 
 export async function listMasterItemsOnly(db: ReturnType<typeof getDb>, masterId: string): Promise<MasterItem[]> {

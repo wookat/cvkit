@@ -648,7 +648,10 @@ export default function App() {
                 initialOpenCapture={route.openCapture}
                 initialOpenJd={route.openJd}
                 initialOpenAi={route.openAi}
-                onSelectMaster={setMasterId}
+                onSelectMaster={nextId => {
+                  setMasterId(nextId)
+                  navigate({ ...route, page: 'master', masterId: nextId }, { replace: true })
+                }}
                 onMastersChanged={pref => loadMasters(pref)}
                 onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
                 onGoTemplates={() => navigate({ page: 'templates' })}

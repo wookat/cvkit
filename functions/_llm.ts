@@ -94,8 +94,12 @@ export function extractByokOverride(
 }
 
 function redactSecret(text: string, secret?: string): string {
-  if (!text || !secret || secret.length < 4) return text
-  return text.split(secret).join('[REDACTED]')
+  if (!text) return text
+  let out = text.replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+  if (secret && secret.length >= 4) {
+    out = out.split(secret).join('[REDACTED]')
+  }
+  return out
 }
 
 export interface LlmToolCall {
@@ -454,13 +458,13 @@ export async function callLlmStream(
     }
 
     if (!r.ok) {
-      const errSnippet = redactSecret((await r.text().catch(() => '')).slice(0, 140), cfg.apiKey)
-      logAiFail(
-        env,
-        `${opts.tag || 'agent'}${byok ? ':byok' : ''} HTTP ${r.status} ${errSnippet}`,
-        opts.userId,
-        opts.waitUntil,
-      )
+      if (byok) {
+        logAiFail(env, `${opts.tag || 'agent'}:byok HTTP ${r.status}`, opts.userId, opts.waitUntil)
+      } else {
+        const rawErr = await r.text().catch(() => '')
+        const errSnippet = redactSecret(rawErr, cfg.apiKey).slice(0, 140)
+        logAiFail(env, `${opts.tag || 'agent'} HTTP ${r.status} ${errSnippet}`, opts.userId, opts.waitUntil)
+      }
       return { ok: false, status: 502, code: 'llm_upstream', error: `AI 服务请求失败 (${r.status})` }
     }
 

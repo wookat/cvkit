@@ -1,5 +1,6 @@
 // 大简历母库 CRUD、复制、预览、人生修改时间线、条目与多版本分支 CRUD、边缘原子解析导入（100% 复用 _masterService.ts）
 import type { Hono } from 'hono'
+import { z } from 'zod'
 import { extractText as extractPdfText } from 'unpdf'
 import mammoth from 'mammoth'
 import {
@@ -10,6 +11,7 @@ import {
   MasterNameSchema,
   MasterPatchSchema,
   SECTION_KEYS,
+  SectionEnum,
   VariantCreateSchema,
   VariantPatchSchema,
 } from '../../../shared/schemas'
@@ -33,6 +35,7 @@ import { logJson, problem } from '../_errors'
 import {
   buildCloudMasterPreview,
   cloneMaster,
+  commitSpokenNotesToCloudMaster,
   createMaster,
   createMasterItem,
   createMasterVariant,
@@ -329,6 +332,36 @@ export function registerMasterRoutes(app: Hono<ApiEnv>) {
     try {
       await updateMasterVariant(dbOf(c), c.env.DB, c.get('userId'), c.req.param('id'), b, actorFrom(c))
       return c.json({ ok: true })
+    } catch (e: unknown) {
+      return handleMasterErr(c, e)
+    }
+  })
+
+  app.post('/master/:id/commit-notes', async c => {
+    const CommitNotesSchema = z.object({
+      action: z.enum(['new_item', 'append_branch']).default('new_item'),
+      targetItemId: z.string().trim().max(128).optional(),
+      section: SectionEnum.catch('other'),
+      title: z.string().trim().min(1).max(120),
+      period: z.string().trim().max(80).default(''),
+      unified: z.boolean().default(false),
+      keepOriginNotes: z.boolean().default(true),
+      originLabel: z.string().trim().max(60).optional(),
+      originContentMd: z.string().max(20_000).optional(),
+      proLabel: z.string().trim().max(60).optional(),
+      proContentMd: z.string().trim().min(1).max(20_000),
+      summary: z.string().trim().max(240).optional(),
+    })
+    const body = CommitNotesSchema.parse(await c.req.json())
+    try {
+      const committed = await commitSpokenNotesToCloudMaster(
+        dbOf(c),
+        c.env.DB,
+        c.get('userId'),
+        c.req.param('id'),
+        body,
+      )
+      return c.json(committed, 201)
     } catch (e: unknown) {
       return handleMasterErr(c, e)
     }

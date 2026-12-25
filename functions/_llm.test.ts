@@ -367,7 +367,21 @@ describe('functions/_llm', () => {
     )
     expect(rLeakThrow.ok).toBe(false)
     if (!rLeakThrow.ok) expect(rLeakThrow.error).not.toContain(override.apiKey)
+
+    // C1 regression: upstream HTTP error echoing BYOK key straddling the 140-char slice boundary MUST NOT leak prefix
+    const pad = 'x'.repeat(120)
+    const rStraddle = await callLlmStream(
+      { DB: fakeDb },
+      {
+        messages: [{ role: 'user', content: 'ping' }],
+        override,
+        fetchFn: async () => new Response(`${pad}Bearer ${override.apiKey}`, { status: 401 }),
+      },
+    )
+    expect(rStraddle.ok).toBe(false)
+    const keyPrefix = override.apiKey.slice(0, 10)
     expect(logged.join('\n')).not.toContain(override.apiKey)
+    expect(logged.join('\n')).not.toContain(keyPrefix)
   })
 
   it('exempts BYOK requests from platform LLM_API_KEY, AI credits, and guest daily quota in guardAiOptional & guardAi', async () => {

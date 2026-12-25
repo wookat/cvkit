@@ -380,8 +380,16 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
           }
           if (/^DELETE FROM "?item_variant"?/i.test(norm)) {
             const before = tables.item_variant.length
-            if (/item_id\s*=\s*\?/i.test(norm)) tables.item_variant = tables.item_variant.filter(r => r.item_id !== args[0])
-            else tables.item_variant = tables.item_variant.filter(r => r.id !== args[0])
+            if (/SELECT COUNT\(\*\)/i.test(norm)) {
+              const siblingCount = tables.item_variant.filter(v => v.item_id === args[1]).length
+              if (siblingCount > 1) {
+                tables.item_variant = tables.item_variant.filter(v => v.id !== args[0])
+              }
+            } else if (/item_id\s*=\s*\?/i.test(norm)) {
+              tables.item_variant = tables.item_variant.filter(v => v.item_id !== args[0])
+            } else {
+              tables.item_variant = tables.item_variant.filter(v => v.id !== args[0])
+            }
             return { meta: { changes: before - tables.item_variant.length } }
           }
           if (/^INSERT INTO (?:"master_activity"|master_activity)/i.test(norm)) {
@@ -1006,7 +1014,7 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     expect(cloned.isError).toBe(false)
     expect(cloned.data.id).not.toBe(mid)
 
-    // 5. resume_select sets origin_kind='master_derived' & inherits layout-neutral paper_opts only (Review Focus #2 & #3)
+    // 5. resume_select sets origin_kind='master_derived', wraps raw headerMd in ::: header, & inherits layout-neutral paper_opts only (Review Focus #2 & #3, I9)
     const selected = await callToolAs(jwtA, 'resume_select', {
       masterId: mid,
       templateId: 'fg_02_silicon_mono',
@@ -1015,6 +1023,7 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
       selections: [{ itemId, variantId: var2Id, ord: 0 }],
     })
     expect(selected.isError).toBe(false)
+    expect(selected.data.md).toContain('::: header\n# 林深')
     const resRow = tables.resume.find(r => r.id === selected.data.resumeId)
     expect(resRow?.origin_kind).toBe('master_derived')
     const paperExtra = tables.resume_extra.find(e => e.resume_id === selected.data.resumeId && e.field_key === 'paper_opts')

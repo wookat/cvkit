@@ -743,4 +743,121 @@ describe('Master Cloud Agent & Editor Agent Master Upgrades (Task 6)', () => {
     expect(errEvents.some(e => e.type === 'error')).toBe(true)
     expect(errEvents.every(e => !(e.type === 'error' && e.code === 'not_found'))).toBe(true)
   })
+
+  it('blocks same-user cross-master mutations in Master Agent (I3) and refuses silent fallback on invalid masterId in Editor Agent (I4)', async () => {
+    const d1 = makeMasterAgentTestD1()
+    const db = getDb(d1)
+    const m1 = await createMaster(db, d1, 'u_two', { name: '母库1' })
+    const m2 = await createMaster(db, d1, 'u_two', { name: '母库2' })
+    const itemInM2 = await upsertMasterItem(
+      db,
+      d1,
+      'u_two',
+      { masterId: m2.id, section: 'project', title: 'M2秘密项目', variantLabel: '母本', variantKind: 'origin', contentMd: '- M2内容' },
+      'user',
+    )
+
+    // I3: Master Agent scoped to m1 tries to mutate itemInM2 -> must fail and leave M2 untouched
+    let round = 0
+    const resMaster = runMasterAgentStream(
+      makeFakeContext(d1, 'u_two'),
+      { ok: true, isGuest: false, userId: 'u_two', tier: 'pro', creditsRemaining: 10 },
+      { masterId: m1.id, messages: [{ role: 'user', content: '修改条目' }] },
+      {
+        fetchFn: async () => {
+          round += 1
+          if (round === 1) {
+            return new Response(
+              JSON.stringify({
+                choices: [
+                  {
+                    finish_reason: 'tool_calls',
+                    message: {
+                      content: null,
+                      tool_calls: [
+                        {
+                          id: 'cross_1',
+                          type: 'function',
+                          function: {
+                            name: 'master_update_item',
+                            arguments: JSON.stringify({ itemId: itemInM2.itemId, title: '被跨库篡改' }),
+                          },
+                        },
+                        {
+                          id: 'cross_2',
+                          type: 'function',
+                          function: {
+                            name: 'master_add_variant',
+                            arguments: JSON.stringify({ itemId: itemInM2.itemId, label: '篡改分支', contentMd: '- bad' }),
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }
+          return new Response(
+            JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'done' } }] }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        },
+      },
+    )
+    const mEvents = parseSse<MasterAgentSseEvent>(await resMaster.text())
+    const updEnd = mEvents.find(e => e.type === 'tool_end' && e.name === 'master_update_item')
+    const addVEnd = mEvents.find(e => e.type === 'tool_end' && e.name === 'master_add_variant')
+    expect(updEnd && updEnd.type === 'tool_end' && updEnd.ok).toBe(false)
+    expect(addVEnd && addVEnd.type === 'tool_end' && addVEnd.ok).toBe(false)
+    expect(d1._tables.resume_item.find(i => i.id === itemInM2.itemId)?.title).toBe('M2秘密项目')
+    expect(d1._tables.item_variant.filter(v => v.item_id === itemInM2.itemId)).toHaveLength(1)
+
+    // I4: Editor Agent with explicit bogus masterId must return ok:false instead of falling back to masters[0]
+    let eRound = 0
+    const resEditor = runResumeAgentStream(
+      makeFakeContext(d1, 'u_two'),
+      { ok: true, isGuest: false, userId: 'u_two', tier: 'pro', creditsRemaining: 10 },
+      {
+        messages: [{ role: 'user', content: '读取指定母库' }],
+        context: { md: '# 测试', templateId: 'fg_02_silicon_mono', title: '测试' },
+      },
+      {
+        fetchFn: async () => {
+          eRound += 1
+          if (eRound === 1) {
+            return new Response(
+              JSON.stringify({
+                choices: [
+                  {
+                    finish_reason: 'tool_calls',
+                    message: {
+                      content: null,
+                      tool_calls: [
+                        { id: 'ed_1', type: 'function', function: { name: 'get_master_library', arguments: JSON.stringify({ masterId: 'non_existent_master' }) } },
+                        { id: 'ed_2', type: 'function', function: { name: 'save_to_master', arguments: JSON.stringify({ masterId: 'non_existent_master', section: 'project', title: '误写', contentMd: '- x' }) } },
+                        { id: 'ed_3', type: 'function', function: { name: 'master_get_history', arguments: JSON.stringify({ masterId: 'non_existent_master' }) } },
+                      ],
+                    },
+                  },
+                ],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          }
+          return new Response(
+            JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'done' } }] }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        },
+      },
+    )
+    const eEvents = parseSse<AgentSseEvent>(await resEditor.text())
+    for (const toolName of ['get_master_library', 'save_to_master', 'master_get_history']) {
+      const ev = eEvents.find(e => e.type === 'tool_end' && e.name === toolName)
+      expect(ev && ev.type === 'tool_end' && ev.ok, `expected ${toolName} to reject invalid masterId`).toBe(false)
+    }
+    expect(d1._tables.resume_item.some(i => i.title === '误写')).toBe(false)
+  })
 })

@@ -55,23 +55,15 @@ import {
   upsertMasterItem,
 } from './_masterService'
 
-interface CatalogMeta {
-  name: string
-  slug: string
-  tags?: string[]
-  tier?: 'flagship' | 'classic'
-  lang?: 'zh' | 'en' | 'bilingual'
-  ats?: boolean
-  defaultPaper?: 'a4' | 'letter'
-  primaryColor?: string
-  font?: string
-  desc?: string
-}
+import {
+  TEMPLATE_LANG_CODES,
+  type CatalogEntry,
+} from '../../shared/templateCatalogMeta'
 
-const CATALOG = catalogJson as Record<string, CatalogMeta>
+const CATALOG = catalogJson as unknown as Record<string, CatalogEntry>
 const CATALOG_LIST = Object.entries(CATALOG)
   .map(([id, meta]) => ({ id, ...meta }))
-  .sort((a, b) => (a.tier === 'flagship' ? 0 : 1) - (b.tier === 'flagship' ? 0 : 1))
+  .sort((a, b) => (b.recommendWeight ?? 80) - (a.recommendWeight ?? 80))
 
 const MAX_AGENT_ROUNDS = 6
 const GUEST_MAX_AGENT_ROUNDS = 4
@@ -101,7 +93,7 @@ function clampNum(v: unknown, min: number, max: number): number | undefined {
 }
 
 const TOOL_LABELS: Readonly<Record<string, string>> = {
-  search_templates: '检索 160 套模板库',
+  search_templates: '检索 200 套旗舰模板库',
   switch_template: '切换简历皮肤',
   patch_resume: '精准改写简历内容',
   rewrite_resume: '重构整份简历（CVMD 1.0）',
@@ -130,12 +122,12 @@ export const AGENT_TOOLS: LlmToolDef[] = [
     type: 'function',
     function: {
       name: 'search_templates',
-      description: '从 cvkit 内置 160 套简历模板皮肤中按关键词/语言/标签检索最适合的模板。',
+      description: '从 cvkit 内置 200 套 100% 旗舰原创简历模板中按关键词/语言/标签检索最适合的模板。',
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: '岗位、行业或风格关键词，如 前端 / 金融 / 科研 / 极简 / 英文 / flagship' },
-          lang: { type: 'string', enum: ['zh', 'en', 'bilingual'], description: '可选语言筛选' },
+          query: { type: 'string', description: '岗位、行业或风格关键词，如 前端 / 金融 / 科研 / 极简 / 英文 / 日语 / 韩语' },
+          lang: { type: 'string', enum: [...TEMPLATE_LANG_CODES], description: '可选纯主体语种筛选（zh/en/ja/ko/de/fr）' },
           limit: { type: 'integer', minimum: 1, maximum: 12, description: '返回条数，默认 6' },
         },
       },
@@ -150,7 +142,7 @@ export const AGENT_TOOLS: LlmToolDef[] = [
         type: 'object',
         required: ['templateId', 'reason'],
         properties: {
-          templateId: { type: 'string', description: '模板编号，如 fg_02_silicon_mono、22 等' },
+          templateId: { type: 'string', description: '模板编号，如 fg_02_silicon_mono、fg_26_cn_tech_senior 等' },
           reason: { type: 'string', description: '简短说明选择该皮肤的理由' },
         },
       },
@@ -738,7 +730,7 @@ async function executeAgentTool(
     if (tokens.length > 0) {
       const scored = pool
         .map(item => {
-          const hay = [item.id, item.name, item.tier || '', item.lang || '', item.desc || '', ...(item.tags ?? [])]
+          const hay = [item.id, item.name, item.nameEn || '', item.archetype || '', item.scenarioId || '', item.lang || '', item.desc || '', ...(item.tags ?? [])]
             .join(' ')
             .toLowerCase()
           let hits = 0
@@ -748,7 +740,7 @@ async function executeAgentTool(
           return { item, hits }
         })
         .filter(x => x.hits > 0)
-        .sort((a, b) => b.hits - a.hits || (a.item.tier === 'flagship' ? 0 : 1) - (b.item.tier === 'flagship' ? 0 : 1))
+        .sort((a, b) => b.hits - a.hits || (b.item.recommendWeight ?? 80) - (a.item.recommendWeight ?? 80))
       matched = scored.length > 0 ? scored.map(x => x.item) : pool
     }
     const picked = matched.slice(0, limit)
@@ -760,8 +752,9 @@ async function executeAgentTool(
         templates: picked.map(m => ({
           templateId: m.id,
           name: m.name,
-          tier: m.tier ?? 'classic',
+          tier: 'flagship',
           lang: m.lang ?? 'zh',
+          pages: m.pages ?? 1,
           ats: m.ats ?? true,
           defaultPaper: m.defaultPaper ?? 'a4',
           primaryColor: m.primaryColor ?? '',
@@ -1464,6 +1457,9 @@ async function executeAgentTool(
       return { ok: true, summary: '大简历母库暂无条目', output: { masters: [], items: [] } }
     }
     const reqMid = typeof args.masterId === 'string' && args.masterId.trim() ? args.masterId.trim() : ''
+    if (reqMid && !masters.some(m => m.id === reqMid)) {
+      return { ok: false, summary: '指定母库不存在', output: { error: 'masterId 不存在或无权访问' } }
+    }
     const targetMaster =
       (reqMid && masters.find(m => m.id === reqMid)) ||
       (state.masterId && masters.find(m => m.id === state.masterId)) ||
@@ -1518,6 +1514,9 @@ async function executeAgentTool(
     const db = getDb(c.env.DB)
     const masters = await db.select().from(s.masterResume).where(eq(s.masterResume.userId, guard.userId))
     const reqMid = typeof args.masterId === 'string' && args.masterId.trim() ? args.masterId.trim() : ''
+    if (reqMid && !masters.some(m => m.id === reqMid)) {
+      return { ok: false, summary: '指定母库不存在', output: { error: 'masterId 不存在或无权访问' } }
+    }
     let masterId =
       (reqMid && masters.find(m => m.id === reqMid)?.id) ||
       (state.masterId && masters.find(m => m.id === state.masterId)?.id) ||
@@ -1596,6 +1595,9 @@ async function executeAgentTool(
     const db = getDb(c.env.DB)
     const masters = await db.select().from(s.masterResume).where(eq(s.masterResume.userId, guard.userId))
     const reqMid = typeof args.masterId === 'string' && args.masterId.trim() ? args.masterId.trim() : ''
+    if (reqMid && !masters.some(m => m.id === reqMid)) {
+      return { ok: false, summary: '指定母库不存在', output: { error: 'masterId 不存在或无权访问' } }
+    }
     const targetMaster =
       (reqMid && masters.find(m => m.id === reqMid)) ||
       (state.masterId && masters.find(m => m.id === state.masterId)) ||
