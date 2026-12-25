@@ -34,6 +34,8 @@ export default function EditorToolbar({
   onInsertSnippet,
   canUndo,
   canRedo,
+  undoLabel,
+  redoLabel,
   onUndo,
   onRedo,
   opts,
@@ -98,6 +100,8 @@ export default function EditorToolbar({
   onInsertSnippet: (snippet: InsertSnippet) => void
   canUndo: boolean
   canRedo: boolean
+  undoLabel?: string
+  redoLabel?: string
   onUndo: () => void
   onRedo: () => void
   opts: PaperOptions
@@ -306,27 +310,68 @@ export default function EditorToolbar({
           />
         )}
 
-        {(canUndo || canRedo) && (
-          <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--border-default)]">
+        {/* 常驻 Word 风格「撤回 / 回放」+ 版本历史快照按钮 */}
+        <div className="flex items-center gap-0.5 pl-1.5 border-l border-[var(--border-default)]">
+          <button
+            type="button"
+            disabled={!canUndo}
+            title={
+              locale === 'en'
+                ? `Undo${undoLabel ? `: ${undoLabel}` : ''} (Ctrl+Z)`
+                : `撤回${undoLabel ? `：${undoLabel}` : ''}（Ctrl+Z）`
+            }
+            aria-label={locale === 'en' ? 'Undo (Ctrl+Z)' : '撤回（Ctrl+Z）'}
+            onClick={onUndo}
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Icon name="undo" size={14} />
+            <span className="hidden xl:inline">{locale === 'en' ? 'Undo' : '撤回'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={!canRedo}
+            title={
+              locale === 'en'
+                ? `Redo${redoLabel ? `: ${redoLabel}` : ''} (Ctrl+Y)`
+                : `回放 / 重做${redoLabel ? `：${redoLabel}` : ''}（Ctrl+Y / Ctrl+Shift+Z）`
+            }
+            aria-label={locale === 'en' ? 'Redo (Ctrl+Y)' : '回放（Ctrl+Y）'}
+            onClick={onRedo}
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Icon name="redo" size={14} />
+            <span className="hidden xl:inline">{locale === 'en' ? 'Redo' : '回放'}</span>
+          </button>
+          {rid && (
             <IconButton
-              icon="undo"
-              label={locale === 'en' ? 'Undo (Ctrl+Z)' : '撤销（Ctrl+Z）'}
+              icon="history"
+              label={locale === 'en' ? 'Version Snapshots & Playback' : '版本快照与时间轴回放'}
               size="sm"
-              disabled={!canUndo}
-              onClick={onUndo}
+              onClick={onOpenHistory}
             />
-            <IconButton
-              icon="redo"
-              label={locale === 'en' ? 'Redo (Ctrl+Shift+Z)' : '重做（Ctrl+Shift+Z）'}
-              size="sm"
-              disabled={!canRedo}
-              onClick={onRedo}
-            />
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="flex-1 lg:hidden" />
+
+      {/* 移动端快捷撤回 / 回放 */}
+      <div className="flex lg:hidden items-center gap-0.5">
+        <IconButton
+          icon="undo"
+          label={locale === 'en' ? 'Undo' : '撤回'}
+          size="sm"
+          disabled={!canUndo}
+          onClick={onUndo}
+        />
+        <IconButton
+          icon="redo"
+          label={locale === 'en' ? 'Redo' : '回放'}
+          size="sm"
+          disabled={!canRedo}
+          onClick={onRedo}
+        />
+      </div>
 
       {/* 移动端与平板（<1024px）：排版设置 Popover（复用 InspectorPanel） */}
       <div className="lg:hidden">

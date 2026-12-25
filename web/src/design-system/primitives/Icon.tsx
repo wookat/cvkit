@@ -54,7 +54,9 @@ import {
   Move,
   PanelLeft,
   PanelRight,
+  Pause,
   PencilLine,
+  Play,
   Plus,
   Printer,
   Quote,
@@ -63,6 +65,8 @@ import {
   Search,
   Share2,
   Shield,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -159,6 +163,10 @@ export type IconName =
   | 'menu'
   | 'check-circle'
   | 'globe'
+  | 'play'
+  | 'pause'
+  | 'skip-back'
+  | 'skip-forward'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -238,6 +246,10 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   menu: Menu,
   'check-circle': CheckCircle2,
   globe: Globe,
+  play: Play,
+  pause: Pause,
+  'skip-back': SkipBack,
+  'skip-forward': SkipForward,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

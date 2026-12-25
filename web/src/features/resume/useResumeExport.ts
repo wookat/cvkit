@@ -5,7 +5,7 @@ import { escapeAttr } from '../../../../shared/mth/utils'
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { skinHref, type CatalogEntry } from './composer'
-import { buildResumeDocxBytes } from './docxExport'
+import { buildHighFidelityDocxBytes } from './docxExport'
 import { expandMediaUrlsForExport } from './imageMarkdown'
 import type { PreviewHandle } from './PreviewPane'
 import {
@@ -15,6 +15,7 @@ import {
   resolvePaperSize,
   type PaperOptions,
   type PaperSize,
+  type TemplateSeed,
 } from './renderContract'
 
 export function buildPrintHtml(params: {
@@ -287,6 +288,7 @@ export function useResumeExport(params: {
   md: string
   tplId: string
   meta: CatalogEntry | null
+  seed?: TemplateSeed
   title: string
   opts: PaperOptions
   photo: string
@@ -358,25 +360,32 @@ export function useResumeExport(params: {
   )
 
   const exportDocx = useCallback(
-    (overrides?: ExportOverrides) => {
+    async (overrides?: ExportOverrides) => {
       const p = { ...paramsRef.current, ...overrides }
       const baseName = p.title.trim() || p.meta?.name || 'resume'
-      const bytes = buildResumeDocxBytes(p.md, {
-        title: baseName,
-        color: p.opts.color,
-        fontSize: p.opts.fontSize,
-        paperSize: resolvePaperSize(p.opts, { defaultPaper: p.meta?.defaultPaper }),
-      })
-      const blob = new Blob([bytes.slice().buffer], {
-        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${baseName}.docx`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      toast('已导出原生可编辑 Word (.docx)', 'success')
+      try {
+        const bytes = await buildHighFidelityDocxBytes({
+          md: p.md,
+          title: baseName,
+          seed: p.seed ?? { defaultPaper: p.meta?.defaultPaper },
+          opts: p.opts,
+          photo: p.photo,
+          paperEl: p.previewRef.current?.paperElement() ?? null,
+        })
+        const blob = new Blob([bytes.slice().buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${baseName}.docx`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        toast('已导出高保真可编辑 Word (.docx)', 'success')
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        toast(`导出 Word 失败：${msg}`, 'error')
+      }
     },
     [toast],
   )

@@ -291,6 +291,11 @@ export const api = {
     targetPages?: number | null
   }) => req<ResumeSummary>('/resumes', { method: 'POST', body: JSON.stringify(b) }),
   resumeVersions: (id: string) => req<ResumeVersion[]>(`/resumes/${id}/versions`),
+  createVersion: (id: string, contentMd?: string) =>
+    req<ResumeVersion[]>(`/resumes/${id}/versions`, {
+      method: 'POST',
+      body: JSON.stringify(contentMd !== undefined ? { contentMd } : {}),
+    }),
   restoreVersion: (id: string, vid: string) =>
     req<{ ok: true; contentMd: string }>(`/resumes/${id}/versions/${vid}/restore`, { method: 'POST' }),
   updateResume: (

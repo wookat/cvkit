@@ -193,26 +193,67 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
   app.get('/resumes/:id/versions', async c => {
     if (!(await ownResume(c, c.req.param('id')))) return notFound(c, '简历不存在')
     const res = await c.env.DB.prepare(
-      'SELECT id, substr(content_md,1,60) AS preview, created_at AS createdAt FROM resume_version WHERE resume_id=? ORDER BY created_at DESC',
+      'SELECT id, substr(content_md,1,80) AS preview, content_md AS contentMd, created_at AS createdAt FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30',
     )
       .bind(c.req.param('id'))
       .all<ResumeVersion>()
-    return c.json(res.results ?? [])
+    return c.json(
+      (res.results ?? []).map(v => ({
+        ...v,
+        contentMd: v.contentMd ? migrateLegacyCodeCvMd(v.contentMd) : '',
+      })),
+    )
+  })
+
+  app.post('/resumes/:id/versions', async c => {
+    const rid = c.req.param('id')
+    const [cur] = await dbOf(c)
+      .select({ contentMd: s.resume.contentMd })
+      .from(s.resume)
+      .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+      .limit(1)
+    if (!cur) return notFound(c, '简历不存在')
+    const body = (await c.req.json().catch(() => ({}))) as { contentMd?: string }
+    const snapMd = typeof body.contentMd === 'string' && body.contentMd.trim() ? body.contentMd.slice(0, 120_000) : cur.contentMd || ''
+    if (snapMd) {
+      await snapshotResumeVersion(c.env.DB, rid, snapMd)
+    }
+    const res = await c.env.DB.prepare(
+      'SELECT id, substr(content_md,1,80) AS preview, content_md AS contentMd, created_at AS createdAt FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30',
+    )
+      .bind(rid)
+      .all<ResumeVersion>()
+    return c.json(
+      (res.results ?? []).map(v => ({
+        ...v,
+        contentMd: v.contentMd ? migrateLegacyCodeCvMd(v.contentMd) : '',
+      })),
+      201,
+    )
   })
 
   app.post('/resumes/:id/versions/:vid/restore', async c => {
-    if (!(await ownResume(c, c.req.param('id')))) return notFound(c, '简历不存在')
+    const rid = c.req.param('id')
+    const [cur] = await dbOf(c)
+      .select({ contentMd: s.resume.contentMd })
+      .from(s.resume)
+      .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+      .limit(1)
+    if (!cur) return notFound(c, '简历不存在')
     const v = await c.env.DB.prepare('SELECT content_md FROM resume_version WHERE id=? AND resume_id=?')
-      .bind(c.req.param('vid'), c.req.param('id'))
+      .bind(c.req.param('vid'), rid)
       .first<{ content_md: string }>()
     if (!v) return notFound(c, '历史版本不存在')
     const upgradedMd = migrateLegacyCodeCvMd(v.content_md || '')
+    if (cur.contentMd && cur.contentMd !== upgradedMd) {
+      await snapshotResumeVersion(c.env.DB, rid, cur.contentMd)
+    }
     await dbOf(c)
       .update(s.resume)
       .set({ contentMd: upgradedMd, updatedAt: now() })
-      .where(and(eq(s.resume.id, c.req.param('id')), eq(s.resume.userId, c.get('userId'))))
+      .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
     await recordResumeActivity(c.env.DB, {
-      resumeId: c.req.param('id'),
+      resumeId: rid,
       actor: c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user',
       action: 'restore',
       summary: '恢复历史版本快照',

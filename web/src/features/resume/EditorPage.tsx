@@ -130,10 +130,20 @@ export default function EditorPage({
   const [mobilePane, setMobilePane] = useState<'form' | 'preview' | 'canvas-edit' | 'md' | 'source' | 'master'>('form')
   const [undoDepth, setUndoDepth] = useState(0)
   const [redoDepth, setRedoDepth] = useState(0)
+  const [undoLabel, setUndoLabel] = useState('')
+  const [redoLabel, setRedoLabel] = useState('')
   const [editingWatermarkKey, setEditingWatermarkKey] = useState<string | null>(null)
-  const undoStackRef = useRef<string[]>([])
-  const redoStackRef = useRef<string[]>([])
+  interface EditorHistoryEntry {
+    md: string
+    opts: PaperOptions
+    tplId: string
+    title: string
+    label: string
+  }
+  const undoStackRef = useRef<EditorHistoryEntry[]>([])
+  const redoStackRef = useRef<EditorHistoryEntry[]>([])
   const lastUndoAtRef = useRef(0)
+  const lastOptsUndoAtRef = useRef(0)
   const mdLatestRef = useRef(md)
   mdLatestRef.current = md
   const [libOpen, setLibOpen] = useState(() =>
@@ -187,6 +197,7 @@ export default function EditorPage({
   const [showImportRescue, setShowImportRescue] = useState(false)
   const [histOpen, setHistOpen] = useState(false)
   const [hist, setHist] = useState<ResumeVersion[]>([])
+  const [histPreviewVer, setHistPreviewVer] = useState<ResumeVersion | null>(null)
   const [saveErr, setSaveErr] = useState('')
   const [syncingOne, setSyncingOne] = useState(false)
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
@@ -214,6 +225,7 @@ export default function EditorPage({
     md,
     tplId,
     meta,
+    seed,
     title,
     opts,
     photo,
@@ -670,23 +682,92 @@ export default function EditorPage({
     }
   }, [])
 
-  const handleCanvasMdChange = useCallback((nextMd: string, forceSnapshot = false) => {
-    const prev = mdLatestRef.current
-    if (nextMd === prev) return
-    const nowTs = Date.now()
-    if (forceSnapshot || nowTs - lastUndoAtRef.current > 450 || !undoStackRef.current.length) {
-      undoStackRef.current.push(prev)
-      if (undoStackRef.current.length > 60) undoStackRef.current.shift()
+  const cloneOpts = (o: PaperOptions): PaperOptions => {
+    try {
+      return JSON.parse(JSON.stringify(o)) as PaperOptions
+    } catch {
+      return { ...o }
     }
-    lastUndoAtRef.current = nowTs
-    redoStackRef.current = []
+  }
+
+  const syncHistoryIndicators = useCallback(() => {
     setUndoDepth(undoStackRef.current.length)
-    setRedoDepth(0)
-    dirtyRef.current = true
-    manualEditRef.current = true
-    mdLatestRef.current = nextMd
-    setMd(nextMd)
+    setRedoDepth(redoStackRef.current.length)
+    setUndoLabel(undoStackRef.current[undoStackRef.current.length - 1]?.label ?? '')
+    setRedoLabel(redoStackRef.current[redoStackRef.current.length - 1]?.label ?? '')
   }, [])
+
+  const captureCurrentEntry = useCallback(
+    (label: string): EditorHistoryEntry => ({
+      md: mdLatestRef.current,
+      opts: cloneOpts(optsLatestRef.current),
+      tplId: tplIdLatestRef.current,
+      title: titleLatestRef.current,
+      label,
+    }),
+    [],
+  )
+
+  const pushHistoryBeforeChange = useCallback(
+    (label: string, forceSnapshot = false, kind: 'md' | 'opts' = 'md') => {
+      const nowTs = Date.now()
+      const lastRef = kind === 'opts' ? lastOptsUndoAtRef : lastUndoAtRef
+      if (forceSnapshot || nowTs - lastRef.current > 450 || !undoStackRef.current.length) {
+        undoStackRef.current.push(captureCurrentEntry(label))
+        if (undoStackRef.current.length > 60) undoStackRef.current.shift()
+      }
+      lastRef.current = nowTs
+      redoStackRef.current = []
+      syncHistoryIndicators()
+    },
+    [captureCurrentEntry, syncHistoryIndicators],
+  )
+
+  const applyHistoryEntry = useCallback(
+    (entry: EditorHistoryEntry) => {
+      dirtyRef.current = true
+      manualEditRef.current = true
+      mdLatestRef.current = entry.md
+      setMd(entry.md)
+      setFormExternalRev(v => v + 1)
+
+      const curOpts = optsLatestRef.current
+      const restoredOpts: PaperOptions = {
+        ...cloneOpts(entry.opts),
+        ...(curOpts.zoom !== undefined ? { zoom: curOpts.zoom } : {}),
+        ...(curOpts.showPages !== undefined ? { showPages: curOpts.showPages } : {}),
+      }
+      if (serializePaperOpts(restoredOpts) !== serializePaperOpts(curOpts)) {
+        optsDirtyRef.current = true
+        optsLatestRef.current = restoredOpts
+        setOpts(restoredOpts)
+      }
+      if (entry.tplId && entry.tplId !== tplIdLatestRef.current) {
+        preloadSkinBundle(skinHref(templateMeta(entry.tplId)?.slug ?? entry.tplId))
+        tplIdLatestRef.current = entry.tplId
+        setTplId(entry.tplId)
+        if (rid && hydratedRef.current) repo.updateResume(rid, { templateId: entry.tplId }).catch(() => {})
+      }
+      if (entry.title && entry.title !== titleLatestRef.current) {
+        titleLatestRef.current = entry.title
+        setTitle(entry.title)
+      }
+    },
+    [repo, rid],
+  )
+
+  const handleCanvasMdChange = useCallback(
+    (nextMd: string, forceSnapshot = false) => {
+      const prev = mdLatestRef.current
+      if (nextMd === prev) return
+      pushHistoryBeforeChange('编辑正文', forceSnapshot, 'md')
+      dirtyRef.current = true
+      manualEditRef.current = true
+      mdLatestRef.current = nextMd
+      setMd(nextMd)
+    },
+    [pushHistoryBeforeChange],
+  )
 
   const handleEditModeChange = useCallback((next: StudioEditMode) => {
     saveStudioMode(next)
@@ -696,29 +777,19 @@ export default function EditorPage({
 
   const handleCanvasUndo = useCallback(() => {
     const prev = undoStackRef.current.pop()
-    if (prev === undefined) return
-    redoStackRef.current.push(mdLatestRef.current)
-    setUndoDepth(undoStackRef.current.length)
-    setRedoDepth(redoStackRef.current.length)
-    dirtyRef.current = true
-    manualEditRef.current = true
-    mdLatestRef.current = prev
-    setMd(prev)
-    setFormExternalRev(v => v + 1)
-  }, [])
+    if (!prev) return
+    redoStackRef.current.push(captureCurrentEntry(prev.label))
+    syncHistoryIndicators()
+    applyHistoryEntry(prev)
+  }, [applyHistoryEntry, captureCurrentEntry, syncHistoryIndicators])
 
   const handleCanvasRedo = useCallback(() => {
     const next = redoStackRef.current.pop()
-    if (next === undefined) return
-    undoStackRef.current.push(mdLatestRef.current)
-    setUndoDepth(undoStackRef.current.length)
-    setRedoDepth(redoStackRef.current.length)
-    dirtyRef.current = true
-    manualEditRef.current = true
-    mdLatestRef.current = next
-    setMd(next)
-    setFormExternalRev(v => v + 1)
-  }, [])
+    if (!next) return
+    undoStackRef.current.push(captureCurrentEntry(next.label))
+    syncHistoryIndicators()
+    applyHistoryEntry(next)
+  }, [applyHistoryEntry, captureCurrentEntry, syncHistoryIndicators])
 
   const handleInsertSnippet = useCallback(
     (snippet: InsertSnippet) => {
@@ -850,10 +921,12 @@ export default function EditorPage({
     requestAnimationFrame(() => focusLine(0))
   }
 
-  const handleOptsChange = (next: PaperOptions) => {
-    if (hydratedRef.current && serializePaperOpts(next) !== serializePaperOpts(opts)) {
+  const handleOptsChange = (next: PaperOptions, label = '调整排版样式') => {
+    if (hydratedRef.current && serializePaperOpts(next) !== serializePaperOpts(optsLatestRef.current)) {
+      pushHistoryBeforeChange(label, false, 'opts')
       optsDirtyRef.current = true
     }
+    optsLatestRef.current = next
     setOpts(next)
   }
 
@@ -911,7 +984,7 @@ export default function EditorPage({
   )
 
   const handleAvatarChange = (nextAvatar: AvatarConfig | undefined) => {
-    handleOptsChange({ ...opts, avatar: nextAvatar })
+    handleOptsChange({ ...optsLatestRef.current, avatar: nextAvatar }, '调整头像样式与位置')
   }
 
   const handleSelectChange = (nextSels: SelItem[], userInitiated: boolean) => {
@@ -1005,14 +1078,15 @@ export default function EditorPage({
   }
 
   const handleUpdateImageConfig = (key: string, patch: Partial<InlineImageConfig>) => {
-    const prev = opts.images?.[key] ?? {}
+    const curOpts = optsLatestRef.current
+    const prev = curOpts.images?.[key] ?? {}
     const merged: InlineImageConfig = { ...prev, ...patch }
     if (merged.placement === 'inline') {
       delete merged.left
       delete merged.top
     }
-    const nextImages = { ...(opts.images ?? {}), [key]: merged }
-    handleOptsChange({ ...opts, images: nextImages })
+    const nextImages = { ...(curOpts.images ?? {}), [key]: merged }
+    handleOptsChange({ ...curOpts, images: nextImages }, '调整正文图片')
     if (patch.placement && patch.placement !== 'watermark' && editingWatermarkKey === key) {
       setEditingWatermarkKey(null)
     }
@@ -1114,7 +1188,11 @@ export default function EditorPage({
 
   const handleTemplateChange = useCallback(
     (nextTpl: string) => {
+      if (hydratedRef.current && nextTpl !== tplIdLatestRef.current) {
+        pushHistoryBeforeChange('更换模板皮肤', true, 'opts')
+      }
       preloadSkinBundle(skinHref(templateMeta(nextTpl)?.slug ?? nextTpl))
+      tplIdLatestRef.current = nextTpl
       setTplId(nextTpl)
       setTplDrawerOpen(false)
       // 切换皮肤时重置旧模板坐标偏移，保留用户头像形状、边框与阴影质感（基于 optsLatestRef 杜绝陈旧闭包覆盖）
@@ -1144,7 +1222,7 @@ export default function EditorPage({
           .catch(() => setSaveErr('换肤保存失败'))
       }
     },
-    [repo, rid, toast],
+    [pushHistoryBeforeChange, repo, rid, toast],
   )
 
   const handleAutoFit = async () => {
@@ -1220,11 +1298,7 @@ export default function EditorPage({
       if (mutation.kind === 'md') {
         const prevMd = mdLatestRef.current
         if (mutation.md !== prevMd) {
-          undoStackRef.current.push(prevMd)
-          if (undoStackRef.current.length > 60) undoStackRef.current.shift()
-          redoStackRef.current = []
-          setUndoDepth(undoStackRef.current.length)
-          setRedoDepth(0)
+          pushHistoryBeforeChange('AI Agent 改稿', true, 'md')
           dirtyRef.current = true
           manualEditRef.current = true
           mdLatestRef.current = mutation.md
@@ -1238,6 +1312,7 @@ export default function EditorPage({
         return
       }
       if (mutation.kind === 'opts') {
+        pushHistoryBeforeChange('AI Agent 调版式', true, 'opts')
         const curOpts = optsLatestRef.current
         // 完整替换持久化样式字段，仅保留前端瞬态缩放与分页线开关，确保重置/清零生效
         const nextOpts: PaperOptions = {
@@ -1286,12 +1361,12 @@ export default function EditorPage({
         }
         if (mutation.format === 'pdf') void exportCloud('pdf', latestOverrides)
         else if (mutation.format === 'png') void exportCloud('png', latestOverrides)
-        else if (mutation.format === 'docx') exportDocx(latestOverrides)
+        else if (mutation.format === 'docx') void exportDocx(latestOverrides)
         else exportMarkdown(latestOverrides)
         toast(`AI Agent 已为你触发导出 ${mutation.format.toUpperCase()}`, 'success')
       }
     },
-    [exportCloud, exportDocx, exportMarkdown, handleTemplateChange, repo, rid, toast],
+    [exportCloud, exportDocx, exportMarkdown, handleTemplateChange, pushHistoryBeforeChange, repo, rid, toast],
   )
 
   const handleRestoreAgentCheckpoint = useCallback(
@@ -1562,10 +1637,20 @@ export default function EditorPage({
           <Alert tone="danger">{seedError}</Alert>
         </div>
       )}
+      {histPreviewVer && (
+        <div className="px-3 py-1.5 border-b border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)] text-xs flex items-center justify-between gap-2 shrink-0">
+          <span className="truncate font-medium">
+            正在画布回放历史快照（{new Date(histPreviewVer.createdAt).toLocaleString()}）· 仅预览未覆盖当前稿
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setHistPreviewVer(null)}>
+            退出回放
+          </Button>
+        </div>
+      )}
       <div className="flex-1 min-h-0">
         <PreviewPane
           ref={preview}
-          md={md}
+          md={histPreviewVer?.contentMd ?? md}
           skinCss={skinHref(meta?.slug ?? tplId)}
           seed={seed}
           opts={opts}
@@ -1579,13 +1664,15 @@ export default function EditorPage({
           onZoomChange={setLiveZoom}
           onUserZoomChange={handleUserZoomChange}
           onCanvasMdChange={
-            isDesktop
-              ? editMode === 'form'
-                ? undefined
-                : handleCanvasMdChange
-              : mobilePane === 'canvas-edit'
-                ? handleCanvasMdChange
-                : undefined
+            histPreviewVer
+              ? undefined
+              : isDesktop
+                ? editMode === 'form'
+                  ? undefined
+                  : handleCanvasMdChange
+                : mobilePane === 'canvas-edit'
+                  ? handleCanvasMdChange
+                  : undefined
           }
           onAvatarChange={handleAvatarChange}
           onAvatarBoxChange={setAvatarBox}
@@ -1708,6 +1795,8 @@ export default function EditorPage({
         onInsertSnippet={handleInsertSnippet}
         canUndo={undoDepth > 0}
         canRedo={redoDepth > 0}
+        undoLabel={undoLabel}
+        redoLabel={redoLabel}
         onUndo={handleCanvasUndo}
         onRedo={handleCanvasRedo}
         opts={opts}
@@ -1760,7 +1849,7 @@ export default function EditorPage({
         onPrintPdf={printPdf}
         onExportCloud={kind => void exportCloud(kind)}
         onExportMd={exportMarkdown}
-        onExportDocx={exportDocx}
+        onExportDocx={() => void exportDocx()}
         onInspectElements={() => preview.current?.inspectElements() ?? {}}
         onBack={() => void handleBack()}
       />
@@ -2176,23 +2265,46 @@ export default function EditorPage({
       <VersionHistoryDrawer
         open={histOpen}
         rid={rid}
+        currentMd={md}
         versions={hist}
+        previewVersionId={histPreviewVer?.id ?? null}
+        onPreviewVersion={setHistPreviewVer}
+        onSaveSnapshot={
+          rid
+            ? async () => {
+                try {
+                  const nextList = await repo.createVersion(rid, mdLatestRef.current)
+                  setHist(nextList)
+                  toast('已保存当前版本快照', 'success')
+                } catch (e: unknown) {
+                  toast(`保存快照失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                }
+              }
+            : undefined
+        }
         onRestore={async vid => {
           if (!rid) return
           clearTimeout(saveTimer.current)
           dirtyRef.current = false
           try {
+            pushHistoryBeforeChange('恢复历史快照', true, 'md')
             const r = await repo.restoreVersion(rid, vid)
             manualEditRef.current = true
+            mdLatestRef.current = r.contentMd
             setMd(r.contentMd)
             setFormExternalRev(v => v + 1)
+            setHistPreviewVer(null)
+            setHist(await repo.resumeVersions(rid).catch(() => hist))
             setHistOpen(false)
-            toast('已恢复历史版本', 'success')
+            toast('已恢复历史版本（可点击顶部「撤回」还原）', 'success')
           } catch (e: unknown) {
             toast(`恢复历史版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
           }
         }}
-        onClose={() => setHistOpen(false)}
+        onClose={() => {
+          setHistPreviewVer(null)
+          setHistOpen(false)
+        }}
       />
 
       {!isDesktop && aiMounted && (

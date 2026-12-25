@@ -2,6 +2,13 @@ import mammoth from 'mammoth'
 import { describe, expect, it } from 'vitest'
 import { buildResumeDocxBytes } from './docxExport'
 
+const TINY_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+  0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49,
+  0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0,
+  0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+])
+
 describe('web/src/features/resume/docxExport', () => {
   it('generates a valid PKZIP OOXML .docx that mammoth parses cleanly across EN/ZH, multi-column rows, lists, and XML escapes', async () => {
     const md = `::: headStart
@@ -58,6 +65,66 @@ alex@cvkit.example | +86 138-0000-1234 | R&D <Lead>
     expect(rawStr).toContain('w:h="16838"')
     expect(rawStr).toContain('<w:tblGrid><w:gridCol')
     expect(rawStr).toContain('</w:tbl><w:p/>')
+  })
+
+  it('embeds visual skin DNA (top accent bar, left-bar tinted H2, centered header + PNG avatar, pill tags, highlights, hyperlinks & icons)', async () => {
+    const md = `# 医疗健康专员
+（+86）155079270432 ｜ :email: hosp@example.com ｜ [个人主页](https://example.com)
+
+## 教育背景
+**中国人民大学** \`本科\` || **公共卫生** || **2020.09-2024.07**
+- ==GPA 3.87/4.0==(#FEF08A)，获得 [国家励志奖学金]{#6E2DEF}
+
+![证书配图](/i/cert12345678.webp)`
+
+    const bytes = buildResumeDocxBytes(md, {
+      title: '医疗健康专员',
+      seed: { primaryColor: '#000000', primaryBgColor: '#6E2DEF', font: 'Noto Sans SC', lineHeight: 25 },
+      visual: {
+        accentHex: '6E2DEF',
+        topBar: { heightPx: 20, colorHex: '6E2DEF' },
+        headerAlign: 'center',
+        h2Style: { leftBar: true, leftBarPx: 4, bottomBorder: false, tintBgHex: 'F6F2FE', textColorHex: '6E2DEF' },
+      },
+      avatarImage: {
+        fileName: 'image1.png',
+        ext: 'png',
+        bytes: TINY_PNG,
+        widthPx: 92,
+        heightPx: 92,
+        alt: '个人头像',
+      },
+      inlineImages: {
+        '/i/cert12345678.webp#0': {
+          fileName: 'image2.png',
+          ext: 'png',
+          bytes: TINY_PNG,
+          widthPx: 180,
+          heightPx: 110,
+          alt: '证书配图',
+          align: 'center',
+        },
+      },
+    })
+
+    const rawStr = new TextDecoder().decode(bytes)
+    expect(rawStr).toContain('w:fill="6E2DEF"')
+    expect(rawStr).toContain('<w:left w:val="single"')
+    expect(rawStr).toContain('w:fill="F6F2FE"')
+    expect(rawStr).toContain('<w:hyperlink r:id="')
+    expect(rawStr).toContain('https://example.com')
+    expect(rawStr).toContain('word/media/image1.png')
+    expect(rawStr).toContain('word/media/image2.png')
+    expect(rawStr).toContain('<w:drawing><wp:inline')
+    expect(rawStr).toContain('Extension="png"')
+    expect(rawStr).toContain('✉')
+
+    const parsed = await mammoth.extractRawText({ buffer: Buffer.from(bytes) })
+    expect(parsed.value).toContain('医疗健康专员')
+    expect(parsed.value).toContain('中国人民大学')
+    expect(parsed.value).toContain('本科')
+    expect(parsed.value).toContain('GPA 3.87/4.0')
+    expect(parsed.value).toContain('国家励志奖学金')
   })
 
   it('writes US Letter twips (12240 x 15840) when paperSize is letter', async () => {

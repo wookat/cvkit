@@ -112,6 +112,9 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
     async resumeVersions(id: string): Promise<ResumeVersion[]> {
       return isLocalId(id) || !isAuthed ? store.resumeVersions(id) : cloudApi.resumeVersions(id)
     },
+    async createVersion(id: string, contentMd?: string): Promise<ResumeVersion[]> {
+      return isLocalId(id) || !isAuthed ? store.createVersion(id, contentMd) : cloudApi.createVersion(id, contentMd)
+    },
     async restoreVersion(id: string, vid: string): Promise<{ ok: true; contentMd: string }> {
       return isLocalId(id) || !isAuthed ? store.restoreVersion(id, vid) : cloudApi.restoreVersion(id, vid)
     },

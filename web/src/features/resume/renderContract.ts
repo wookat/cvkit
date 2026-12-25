@@ -548,11 +548,15 @@ export function applyAvatarToPaper(
     } else if (!seed.avatar) {
       img.style.borderRadius = AVATAR_RADII[DEFAULT_FLOATING_AVATAR.shape]
     }
+    const resolvedShape =
+      activeShape || (seed.avatar ? normalizeAvatarShape(seed.avatar.type) : DEFAULT_FLOATING_AVATAR.shape)
     if (rawW && Number.isFinite(rawW)) {
       img.style.width = `${rawW}px`
-      const resolvedShape =
-        activeShape || (seed.avatar ? normalizeAvatarShape(seed.avatar.type) : DEFAULT_FLOATING_AVATAR.shape)
       img.style.height = resolvedShape === 'circle' ? `${rawW}px` : `${Math.round(rawW * 1.25)}px`
+    } else if (resolvedShape === 'circle') {
+      const w = seed.avatar ? 98 : DEFAULT_FLOATING_AVATAR.width
+      img.style.width = `${w}px`
+      img.style.height = `${w}px`
     } else if (!seed.avatar) {
       const w = DEFAULT_FLOATING_AVATAR.width
       img.style.width = `${w}px`

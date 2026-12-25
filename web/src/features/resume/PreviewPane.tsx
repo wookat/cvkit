@@ -80,13 +80,14 @@ const EMPTY_SEED: TemplateSeed = {}
 
 const CANVAS_EDIT_HINT_CSS = `
 .markdown-transform-html{user-select:none;-webkit-user-select:none}
+.markdown-transform-html[data-cv-dragging="1"]{pointer-events:none;user-select:none;-webkit-user-select:none}
 [data-md-line]{cursor:text;border-radius:2px;transition:outline-color .1s ease,background-color .1s ease}
 li[data-md-line]:empty{min-height:1.25em}
 span[data-md-line]:empty{display:inline-block;min-width:1em;min-height:1.2em}
-.markdown-transform-html:not(:has([data-cv-editing="1"])) [data-md-line]:hover{outline:1px dashed rgba(0,114,229,0.45);outline-offset:2px;background:rgba(0,114,229,0.025)}
+.markdown-transform-html:not([data-cv-dragging="1"]):not(:has([data-cv-editing="1"])) [data-md-line]:hover{outline:1px dashed rgba(0,114,229,0.45);outline-offset:2px;background:rgba(0,114,229,0.025)}
 [data-md-line][data-cv-editing="1"]{user-select:text;-webkit-user-select:text;min-height:1.25em;outline:1.5px solid #0072E5;outline-offset:2px;background:rgba(0,114,229,0.04);cursor:text}
 hr[data-md-line]{cursor:pointer;position:relative;padding:4px 0;background-clip:content-box}
-.markdown-transform-html:not(:has([data-cv-editing="1"])) hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:1.5px solid #0072E5;outline-offset:1px}
+.markdown-transform-html:not([data-cv-dragging="1"]):not(:has([data-cv-editing="1"])) hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:1.5px solid #0072E5;outline-offset:1px}
 .flex-layout:has([data-cv-editing="1"]){outline:1px solid rgba(0,114,229,0.22);outline-offset:4px;border-radius:3px}
 table:has([data-cv-editing="1"]){outline:1px solid rgba(0,114,229,0.28);outline-offset:2px}
 `
@@ -177,13 +178,17 @@ interface ActiveTextEdit {
 
 type CanvasSelectMode = 'keep' | 'all' | 'start' | 'end'
 
+type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se'
+
 interface ActiveDrag {
   target: 'avatar' | 'inline'
   boxKey: string
   canonicalKey: string
   placement: ImagePlacement
+  isFloating: boolean
   naturalRatio: number
   mode: 'move' | 'resize'
+  handle?: ResizeCorner
   pointerId: number
   startClientX: number
   startClientY: number
@@ -202,6 +207,7 @@ interface ActiveDrag {
 
 export type PreviewHandle = {
   paperHTML: () => string
+  paperElement: () => HTMLElement | null
   measure: () => PageMetrics
   activeLine: () => number | null
   focusLine: (line: number, col?: number) => void
@@ -356,6 +362,9 @@ const PreviewPane = forwardRef<
   const [drag, setDrag] = useState<ActiveDrag | null>(null)
   const dragRef = useRef<ActiveDrag | null>(null)
   dragRef.current = drag
+  const lastDragEndAtRef = useRef(0)
+  const dragRafRef = useRef(0)
+  const pendingPointerRef = useRef<{ clientX: number; clientY: number } | null>(null)
 
   // 画布内联文字直改状态
   const activeEditRef = useRef<{ line: number; col?: number; flexCol?: number; isHr?: boolean; el: HTMLElement } | null>(
@@ -435,6 +444,8 @@ const PreviewPane = forwardRef<
     fits: true,
     sectionHeights: [],
   })
+  const metricsRef = useRef(metrics)
+  metricsRef.current = metrics
 
   useEffect(() => {
     onZoomChangeRef.current?.(effectiveZoom)
@@ -1154,6 +1165,7 @@ const PreviewPane = forwardRef<
     apiRef,
     () => ({
       paperHTML: () => (paperRef.current ? stripCanvasEditorAttrs(paperRef.current) : ''),
+      paperElement: () => paperRef.current,
       measure: compute,
       activeLine: () => activeEditRef.current?.line ?? null,
       focusLine: (line: number, col?: number) => {
@@ -1289,6 +1301,7 @@ const PreviewPane = forwardRef<
     // 画布文字所改即所得交互代理（mousedown 立即切换编辑态：单击直接切行 + 精确落点光标 + 一次拖拽即选字）
     const onPaperMouseDown = (e: MouseEvent) => {
       if (!canEditCanvas || e.button !== 0) return
+      if (dragRef.current || Date.now() - lastDragEndAtRef.current < 160) return
       const rawTarget = e.target as HTMLElement | null
       if (!rawTarget) return
       const editable = rawTarget.closest('[data-md-line]') as HTMLElement | null
@@ -1302,6 +1315,11 @@ const PreviewPane = forwardRef<
 
     const onPaperClick = (e: MouseEvent) => {
       if (!canEditCanvas) return
+      if (dragRef.current || Date.now() - lastDragEndAtRef.current < 160) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
       const rawTarget = e.target as HTMLElement | null
       if (!rawTarget) return
       if (rawTarget.closest('a')) e.preventDefault()
@@ -1430,6 +1448,7 @@ const PreviewPane = forwardRef<
 
     const onModuleSyncClick = (e: MouseEvent) => {
       if (canEditCanvas || !onSelectModuleRef.current) return
+      if (dragRef.current || Date.now() - lastDragEndAtRef.current < 160) return
       const rawTarget = e.target as HTMLElement | null
       if (!rawTarget || rawTarget.closest('a') || rawTarget.closest('img[data-cv-avatar="1"]')) return
       const modEl = rawTarget.closest('.resume-module') as HTMLElement | null
@@ -1688,46 +1707,7 @@ const PreviewPane = forwardRef<
     return pRect && pRect.width > 0 ? pRect.width / w : zoomRef.current || 1
   }
 
-  const startImagePointer = (
-    e: ReactPointerEvent<HTMLElement>,
-    box: CanvasImageBox,
-    mode: 'move' | 'resize',
-  ) => {
-    if (!interactive || e.button !== 0) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (activeEditRef.current) finishTextEdit(true)
-    setHoveredModule(null)
-    setSelectedKey(box.key)
-    const scaleX = getPaperScaleX()
-    const nextDrag: ActiveDrag = {
-      target: box.isAvatar ? 'avatar' : 'inline',
-      boxKey: box.key,
-      canonicalKey: box.canonicalKey,
-      placement: box.placement,
-      naturalRatio: box.naturalRatio,
-      mode,
-      pointerId: e.pointerId,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      scaleX,
-      originLeft: box.left,
-      originTop: box.top,
-      originWidth: box.width,
-      originHeight: box.height,
-      shape: opts.avatar?.shape ?? box.shape,
-      left: box.left,
-      top: box.top,
-      width: box.width,
-      height: box.height,
-      moved: false,
-    }
-    dragRef.current = nextDrag
-    setDrag(nextDrag)
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-
-  const findLiveImageEl = (cur: ActiveDrag): HTMLImageElement | null => {
+  const findLiveImageEl = useCallback((cur: ActiveDrag): HTMLImageElement | null => {
     const paper = paperRef.current
     if (!paper) return null
     if (cur.target === 'avatar') {
@@ -1739,81 +1719,108 @@ const PreviewPane = forwardRef<
       }
     }
     return null
-  }
+  }, [])
 
-  const handleImagePointerMove = (e: ReactPointerEvent<HTMLElement>) => {
-    const cur = dragRef.current
-    if (!cur || cur.pointerId !== e.pointerId) return
-    const dx = (e.clientX - cur.startClientX) / cur.scaleX
-    const dy = (e.clientY - cur.startClientY) / cur.scaleX
-    const threshold = cur.target === 'inline' && cur.mode === 'move' ? 6 : 3
-    if (!cur.moved && Math.hypot(dx, dy) < threshold) return
+  const applyDragCoords = useCallback(
+    (clientX: number, clientY: number) => {
+      const cur = dragRef.current
+      if (!cur) return
+      const dx = (clientX - cur.startClientX) / cur.scaleX
+      const dy = (clientY - cur.startClientY) / cur.scaleX
+      const threshold = cur.target === 'inline' && cur.mode === 'move' ? 5 : 2
+      if (!cur.moved && Math.hypot(dx, dy) < threshold) return
 
-    let next: ActiveDrag
-    if (cur.target === 'avatar') {
-      if (cur.mode === 'move') {
-        const dim = paperDimRef.current
-        const maxX = Math.max(0, Math.min(750, dim.widthPx - cur.originWidth))
-        const maxY = Math.max(
-          0,
-          Math.min(1080, Math.max(dim.heightPx, metrics.contentHeightPx) - cur.originHeight),
-        )
+      const dim = paperDimRef.current
+      const paperMaxH = Math.max(dim.heightPx, metricsRef.current.contentHeightPx)
+      let next: ActiveDrag
+
+      if (cur.target === 'avatar') {
+        if (cur.mode === 'move') {
+          const maxX = Math.max(0, Math.min(750, dim.widthPx - cur.originWidth))
+          const maxY = Math.max(0, Math.min(1080, paperMaxH - cur.originHeight))
+          const left = Math.round(clamp(cur.originLeft + dx, 0, maxX))
+          const top = Math.round(clamp(cur.originTop + dy, 0, maxY))
+          next = { ...cur, left, top, moved: true }
+          const avatarEl = findLiveImageEl(cur)
+          if (avatarEl && avatarEl.style.position === 'absolute') {
+            avatarEl.style.left = `${left}px`
+            avatarEl.style.top = `${top}px`
+          }
+        } else {
+          const hnd = cur.handle ?? 'se'
+          const sx = hnd.includes('e') ? 1 : -1
+          const sy = hnd.includes('s') ? 1 : -1
+          const ratio = cur.shape === 'circle' ? 1 : 1.25
+          // 沿宽高比对角线连续投影，360° 无突变跳变
+          const projDw = (dx * sx + dy * sy * ratio) / (1 + ratio * ratio)
+          const width = Math.round(clamp(cur.originWidth + projDw, 48, 220))
+          const height = cur.shape === 'circle' ? width : Math.round(width * 1.25)
+          const left = cur.isFloating && sx === -1 ? Math.round(clamp(cur.originLeft + (cur.originWidth - width), 0, 750)) : cur.originLeft
+          const top = cur.isFloating && sy === -1 ? Math.round(clamp(cur.originTop + (cur.originHeight - height), 0, 1080)) : cur.originTop
+          next = { ...cur, left, top, width, height, moved: true }
+          const avatarEl = findLiveImageEl(cur)
+          if (avatarEl) {
+            avatarEl.style.width = `${width}px`
+            avatarEl.style.height = `${height}px`
+            if (cur.isFloating && avatarEl.style.position === 'absolute') {
+              avatarEl.style.left = `${left}px`
+              avatarEl.style.top = `${top}px`
+            }
+          }
+        }
+      } else if (cur.mode === 'move') {
+        const maxX = Math.max(0, Math.min(780, dim.widthPx - Math.min(cur.originWidth, dim.widthPx)))
+        const maxY = Math.max(0, Math.min(3300, paperMaxH - Math.min(cur.originHeight, dim.heightPx)))
         const left = Math.round(clamp(cur.originLeft + dx, 0, maxX))
         const top = Math.round(clamp(cur.originTop + dy, 0, maxY))
         next = { ...cur, left, top, moved: true }
-        const avatarEl = findLiveImageEl(cur)
-        if (avatarEl && avatarEl.style.position === 'absolute') {
-          avatarEl.style.left = `${left}px`
-          avatarEl.style.top = `${top}px`
+        const imgEl = findLiveImageEl(cur)
+        if (imgEl && imgEl.style.position === 'absolute') {
+          imgEl.style.left = `${left}px`
+          imgEl.style.top = `${top}px`
         }
       } else {
-        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy
-        const width = Math.round(clamp(cur.originWidth + delta, 48, 220))
-        const height = cur.shape === 'circle' ? width : Math.round(width * 1.25)
-        next = { ...cur, width, height, moved: true }
-        const avatarEl = findLiveImageEl(cur)
-        if (avatarEl) {
-          avatarEl.style.width = `${width}px`
-          avatarEl.style.height = `${height}px`
+        const hnd = cur.handle ?? 'se'
+        const sx = hnd.includes('e') ? 1 : -1
+        const sy = hnd.includes('s') ? 1 : -1
+        const ratio = Math.max(0.2, Math.min(4, cur.naturalRatio || 1))
+        const projDw = (dx * sx + dy * sy * ratio) / (1 + ratio * ratio)
+        const width = Math.round(clamp(cur.originWidth + projDw, 40, 720))
+        const height = Math.max(16, Math.round(width * cur.naturalRatio))
+        const left = cur.isFloating && sx === -1 ? Math.round(clamp(cur.originLeft + (cur.originWidth - width), 0, 780)) : cur.originLeft
+        const top = cur.isFloating && sy === -1 ? Math.round(clamp(cur.originTop + (cur.originHeight - height), 0, 3300)) : cur.originTop
+        next = { ...cur, left, top, width, height, moved: true }
+        const imgEl = findLiveImageEl(cur)
+        if (imgEl) {
+          imgEl.style.width = `${width}px`
+          imgEl.style.height = 'auto'
+          if (cur.isFloating && imgEl.style.position === 'absolute') {
+            imgEl.style.left = `${left}px`
+            imgEl.style.top = `${top}px`
+          }
         }
       }
-    } else if (cur.mode === 'move') {
-      const dim = paperDimRef.current
-      const maxX = Math.max(0, Math.min(780, dim.widthPx - Math.min(cur.originWidth, dim.widthPx)))
-      const maxY = Math.max(
-        0,
-        Math.min(3300, Math.max(dim.heightPx, metrics.contentHeightPx) - Math.min(cur.originHeight, dim.heightPx)),
-      )
-      const left = Math.round(clamp(cur.originLeft + dx, 0, maxX))
-      const top = Math.round(clamp(cur.originTop + dy, 0, maxY))
-      next = { ...cur, left, top, moved: true }
-      const imgEl = findLiveImageEl(cur)
-      if (imgEl && imgEl.style.position === 'absolute') {
-        imgEl.style.left = `${left}px`
-        imgEl.style.top = `${top}px`
-      }
-    } else {
-      const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy
-      const width = Math.round(clamp(cur.originWidth + delta, 40, 720))
-      const height = Math.max(16, Math.round(width * cur.naturalRatio))
-      next = { ...cur, width, height, moved: true }
-      const imgEl = findLiveImageEl(cur)
-      if (imgEl) {
-        imgEl.style.width = `${width}px`
-        imgEl.style.height = 'auto'
-      }
+
+      dragRef.current = next
+      setDrag(next)
+    },
+    [findLiveImageEl],
+  )
+
+  const commitFinishImageDrag = useCallback(() => {
+    if (dragRafRef.current) {
+      cancelAnimationFrame(dragRafRef.current)
+      dragRafRef.current = 0
     }
-
-    dragRef.current = next
-    setDrag(next)
-  }
-
-  const finishImagePointer = (e: ReactPointerEvent<HTMLElement>) => {
+    if (pendingPointerRef.current) {
+      const pt = pendingPointerRef.current
+      pendingPointerRef.current = null
+      applyDragCoords(pt.clientX, pt.clientY)
+    }
     const cur = dragRef.current
-    if (!cur || cur.pointerId !== e.pointerId) return
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId)
-    }
+    if (!cur) return
+    paperRef.current?.removeAttribute('data-cv-dragging')
+    lastDragEndAtRef.current = Date.now()
     dragRef.current = null
     setDrag(null)
 
@@ -1832,6 +1839,7 @@ const PreviewPane = forwardRef<
       } else {
         onAvatarChangeRef.current?.({
           ...prevAvatar,
+          ...(cur.isFloating ? { floating: true, left: clamp(cur.left, 0, 750), top: clamp(cur.top, 0, 1080) } : {}),
           width: clamp(cur.width, 48, 220),
           shape: prevAvatar.shape ?? cur.shape,
         })
@@ -1851,9 +1859,100 @@ const PreviewPane = forwardRef<
     } else {
       onInlineImageConfigChangeRef.current?.(cur.canonicalKey, {
         ...prevImg,
+        ...(cur.isFloating ? { left: clamp(cur.left, 0, 780), top: clamp(cur.top, 0, 3300) } : {}),
         width: clamp(cur.width, 40, 720),
       })
     }
+  }, [applyDragCoords])
+
+  const isDraggingAny = Boolean(drag)
+  // 窗口级全局拖拽追踪：彻底避免句柄重渲染失焦、光标移出图片脱轨以及底层文字块触发 hover/click
+  useEffect(() => {
+    if (!isDraggingAny) return
+    const onMove = (ev: PointerEvent) => {
+      const cur = dragRef.current
+      if (!cur || ev.pointerId !== cur.pointerId) return
+      ev.preventDefault()
+      pendingPointerRef.current = { clientX: ev.clientX, clientY: ev.clientY }
+      if (!dragRafRef.current) {
+        dragRafRef.current = requestAnimationFrame(() => {
+          dragRafRef.current = 0
+          const pt = pendingPointerRef.current
+          if (!pt) return
+          pendingPointerRef.current = null
+          applyDragCoords(pt.clientX, pt.clientY)
+        })
+      }
+    }
+    const onUp = (ev: PointerEvent) => {
+      const cur = dragRef.current
+      if (!cur || ev.pointerId !== cur.pointerId) return
+      ev.preventDefault()
+      commitFinishImageDrag()
+    }
+    const onBlur = () => commitFinishImageDrag()
+    window.addEventListener('pointermove', onMove, { passive: false })
+    window.addEventListener('pointerup', onUp, { passive: false })
+    window.addEventListener('pointercancel', onUp, { passive: false })
+    window.addEventListener('blur', onBlur)
+    return () => {
+      if (dragRafRef.current) {
+        cancelAnimationFrame(dragRafRef.current)
+        dragRafRef.current = 0
+      }
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [isDraggingAny, applyDragCoords, commitFinishImageDrag])
+
+  const startImagePointer = (
+    e: ReactPointerEvent<HTMLElement>,
+    box: CanvasImageBox,
+    mode: 'move' | 'resize',
+    handle?: ResizeCorner,
+  ) => {
+    if (!interactive || e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (activeEditRef.current) finishTextEdit(true)
+    setHoveredModule(null)
+    setSelectedKey(box.key)
+    const scaleX = getPaperScaleX()
+    const liveEl = box.isAvatar
+      ? (paperRef.current?.querySelector('img[data-cv-avatar="1"]') as HTMLImageElement | null)
+      : (Array.from(paperRef.current?.querySelectorAll('img') ?? []).find(
+          im => im.getAttribute('data-cv-img-key') === box.canonicalKey,
+        ) as HTMLImageElement | undefined) ?? null
+    const isFloating = Boolean(liveEl && liveEl.style.position === 'absolute')
+    const nextDrag: ActiveDrag = {
+      target: box.isAvatar ? 'avatar' : 'inline',
+      boxKey: box.key,
+      canonicalKey: box.canonicalKey,
+      placement: box.placement,
+      isFloating,
+      naturalRatio: box.naturalRatio,
+      mode,
+      handle,
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      scaleX,
+      originLeft: box.left,
+      originTop: box.top,
+      originWidth: box.width,
+      originHeight: box.height,
+      shape: opts.avatar?.shape ?? box.shape,
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+      moved: false,
+    }
+    paperRef.current?.setAttribute('data-cv-dragging', '1')
+    dragRef.current = nextDrag
+    setDrag(nextDrag)
   }
 
   const stepZoom = (delta: number) => {
@@ -3025,9 +3124,6 @@ const PreviewPane = forwardRef<
                               : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
                         }`}
                         onPointerDown={e => startImagePointer(e, box, 'move')}
-                        onPointerMove={handleImagePointerMove}
-                        onPointerUp={finishImagePointer}
-                        onPointerCancel={finishImagePointer}
                         onClick={e => {
                           e.stopPropagation()
                           setSelectedKey(box.key)
@@ -3047,21 +3143,35 @@ const PreviewPane = forwardRef<
                         </div>
                       )}
 
-                      {isSelected && !isDraggingThis && (
+                      {(isSelected || isDraggingThis) && (
                         <>
-                          <span className="absolute -top-1 -left-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
-                          <span className="absolute -top-1 -right-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
-                          <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
-                          <button
-                            type="button"
-                            aria-label="拖拽缩放头像尺寸"
-                            title="拖拽缩放尺寸"
-                            className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-[1.5px] border-[#0072E5] cursor-nwse-resize pointer-events-auto touch-none"
-                            onPointerDown={e => startImagePointer(e, box, 'resize')}
-                            onPointerMove={handleImagePointerMove}
-                            onPointerUp={finishImagePointer}
-                            onPointerCancel={finishImagePointer}
-                          />
+                          {(
+                            [
+                              { c: 'nw', pos: '-top-2.5 -left-2.5', cur: 'cursor-nwse-resize', label: '向左上拖拽缩放头像' },
+                              { c: 'ne', pos: '-top-2.5 -right-2.5', cur: 'cursor-nesw-resize', label: '向右上拖拽缩放头像' },
+                              { c: 'sw', pos: '-bottom-2.5 -left-2.5', cur: 'cursor-nesw-resize', label: '向左下拖拽缩放头像' },
+                              { c: 'se', pos: '-bottom-2.5 -right-2.5', cur: 'cursor-nwse-resize', label: '向右下拖拽缩放头像' },
+                            ] as const
+                          ).map(h => {
+                            const activeHandle = isDraggingThis && drag?.mode === 'resize' && drag.handle === h.c
+                            return (
+                              <button
+                                key={h.c}
+                                type="button"
+                                aria-label={h.label}
+                                title="拖拽四角等比缩放尺寸"
+                                className={`absolute ${h.pos} w-5 h-5 flex items-center justify-center bg-transparent p-0 border-0 pointer-events-auto touch-none ${h.cur} z-10`}
+                                onPointerDown={e => startImagePointer(e, box, 'resize', h.c)}
+                                onClick={e => e.stopPropagation()}
+                              >
+                                <span
+                                  className={`w-2.5 h-2.5 rounded-[2px] border-[1.5px] border-[#0072E5] transition-colors ${
+                                    activeHandle ? 'bg-[#0072E5]' : 'bg-white'
+                                  }`}
+                                />
+                              </button>
+                            )
+                          })}
                         </>
                       )}
 
@@ -3167,9 +3277,6 @@ const PreviewPane = forwardRef<
                               : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
                       }`}
                       onPointerDown={e => startImagePointer(e, box, 'move')}
-                      onPointerMove={handleImagePointerMove}
-                      onPointerUp={finishImagePointer}
-                      onPointerCancel={finishImagePointer}
                       onClick={e => {
                         e.stopPropagation()
                         setSelectedKey(box.key)
@@ -3193,21 +3300,35 @@ const PreviewPane = forwardRef<
                       </div>
                     )}
 
-                    {isSelected && !isDraggingThis && onInlineImageConfigChange && (
+                    {(isSelected || isDraggingThis) && onInlineImageConfigChange && (
                       <>
-                        <span className="absolute -top-1 -left-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
-                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
-                        <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-white border-[1.5px] border-[#0072E5] pointer-events-none" />
-                        <button
-                          type="button"
-                          aria-label="拖拽缩放图片宽度"
-                          title="拖拽等比缩放图片尺寸"
-                          className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-[1.5px] border-[#0072E5] cursor-nwse-resize pointer-events-auto touch-none"
-                          onPointerDown={e => startImagePointer(e, box, 'resize')}
-                          onPointerMove={handleImagePointerMove}
-                          onPointerUp={finishImagePointer}
-                          onPointerCancel={finishImagePointer}
-                        />
+                        {(
+                          [
+                            { c: 'nw', pos: '-top-2.5 -left-2.5', cur: 'cursor-nwse-resize', label: '向左上拖拽缩放图片' },
+                            { c: 'ne', pos: '-top-2.5 -right-2.5', cur: 'cursor-nesw-resize', label: '向右上拖拽缩放图片' },
+                            { c: 'sw', pos: '-bottom-2.5 -left-2.5', cur: 'cursor-nesw-resize', label: '向左下拖拽缩放图片' },
+                            { c: 'se', pos: '-bottom-2.5 -right-2.5', cur: 'cursor-nwse-resize', label: '向右下拖拽缩放图片' },
+                          ] as const
+                        ).map(h => {
+                          const activeHandle = isDraggingThis && drag?.mode === 'resize' && drag.handle === h.c
+                          return (
+                            <button
+                              key={h.c}
+                              type="button"
+                              aria-label={h.label}
+                              title="拖拽四角等比缩放图片尺寸"
+                              className={`absolute ${h.pos} w-5 h-5 flex items-center justify-center bg-transparent p-0 border-0 pointer-events-auto touch-none ${h.cur} z-10`}
+                              onPointerDown={e => startImagePointer(e, box, 'resize', h.c)}
+                              onClick={e => e.stopPropagation()}
+                            >
+                              <span
+                                className={`w-2.5 h-2.5 rounded-[2px] border-[1.5px] border-[#0072E5] transition-colors ${
+                                  activeHandle ? 'bg-[#0072E5]' : 'bg-white'
+                                }`}
+                              />
+                            </button>
+                          )
+                        })}
                       </>
                     )}
 
@@ -3372,6 +3493,22 @@ const PreviewPane = forwardRef<
           )}
         </div>
       </div>
+
+      {/* 全视口拖拽隔离盾：移动/缩放头像或图片期间彻底阻断鼠标穿透到底层文字标签与工具栏 */}
+      {drag && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-[var(--z-popover)] select-none touch-none"
+          style={{
+            cursor:
+              drag.mode === 'move'
+                ? 'grabbing'
+                : drag.handle === 'ne' || drag.handle === 'sw'
+                  ? 'nesw-resize'
+                  : 'nwse-resize',
+          }}
+        />
+      )}
 
       {/* 固定右下角 1:1 Figma 画布缩放 HUD（支持按钮步进 / 复位适应 / 实时同步百分比） */}
       {onUserZoomChange && (

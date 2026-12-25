@@ -731,18 +731,45 @@ export function createLocalStore(backing?: StorageLike) {
         d.resumes = d.resumes.filter(x => x.id !== id)
       })
     },
-    resumeVersions(id: string): Array<{ id: string; preview: string; createdAt: number }> {
+    resumeVersions(id: string): Array<{ id: string; preview: string; contentMd: string; createdAt: number }> {
       const r = read().resumes.find(x => x.id === id)
-      return (r?.versions ?? []).map(v => ({ id: v.id, preview: v.contentMd.slice(0, 60), createdAt: v.createdAt }))
+      return (r?.versions ?? []).map(v => ({
+        id: v.id,
+        preview: v.contentMd.slice(0, 80),
+        contentMd: v.contentMd,
+        createdAt: v.createdAt,
+      }))
+    },
+    createVersion(id: string, contentMd?: string): Array<{ id: string; preview: string; contentMd: string; createdAt: number }> {
+      return mutate(d => {
+        const r = d.resumes.find(x => x.id === id)
+        if (!r) return []
+        const snap = (contentMd ?? r.contentMd ?? '').trim()
+        if (snap) {
+          r.versions.unshift({ id: genId('ver'), contentMd: contentMd ?? r.contentMd, createdAt: Date.now() })
+          if (r.versions.length > MAX_VERSIONS) r.versions = r.versions.slice(0, MAX_VERSIONS)
+        }
+        return r.versions.map(v => ({
+          id: v.id,
+          preview: v.contentMd.slice(0, 80),
+          contentMd: v.contentMd,
+          createdAt: v.createdAt,
+        }))
+      })
     },
     restoreVersion(id: string, vid: string): { ok: true; contentMd: string } {
       return mutate(d => {
         const r = d.resumes.find(x => x.id === id)
         const v = r?.versions.find(x => x.id === vid)
         if (!r || !v) throw new Error('历史版本不存在')
-        r.contentMd = v.contentMd
+        const targetMd = v.contentMd
+        if (r.contentMd && r.contentMd !== targetMd) {
+          r.versions.unshift({ id: genId('ver'), contentMd: r.contentMd, createdAt: Date.now() })
+          if (r.versions.length > MAX_VERSIONS) r.versions = r.versions.slice(0, MAX_VERSIONS)
+        }
+        r.contentMd = targetMd
         r.updatedAt = Date.now()
-        return { ok: true as const, contentMd: v.contentMd }
+        return { ok: true as const, contentMd: targetMd }
       })
     },
     saveSelections(id: string, list: Array<{ itemId: string; variantId?: string | null; ord: number }>): void {

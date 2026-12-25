@@ -84,6 +84,7 @@ export interface ResumeDetail extends ResumeSummary {
 export interface ResumeVersion {
   id: string
   preview: string
+  contentMd?: string
   createdAt: number
 }
 
