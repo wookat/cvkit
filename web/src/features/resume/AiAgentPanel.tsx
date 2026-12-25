@@ -1288,9 +1288,9 @@ export default function AiAgentPanel({
             )}
           </div>
         ) : (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
           {models.length > 1 ? (
-            <div className="flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] border border-[var(--border-default)]">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] border border-[var(--border-default)] max-w-full">
               {models.map(m => {
                 const lockedForGuest = !isAuthed && m.id !== defaultModelId
                 const active = activeModel === m.id
@@ -1307,7 +1307,7 @@ export default function AiAgentPanel({
                       }
                       setSelectedModel(m.id)
                     }}
-                    className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
+                    className={`h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
                       active
                         ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border border-[var(--brand-ring)]'
                         : lockedForGuest

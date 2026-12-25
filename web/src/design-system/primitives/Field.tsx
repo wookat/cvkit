@@ -171,7 +171,7 @@ export function SearchInput({
 }: SearchInputProps) {
   const sizeCls = controlSize === 'sm' ? 'h-7 text-[12px]' : 'h-8 text-[13px]'
   return (
-    <div className={`relative flex items-center ${className}`}>
+    <div className={`relative flex items-center min-w-0 max-w-full ${className}`}>
       <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 text-[var(--ink-muted)]" />
       <input
         type="search"

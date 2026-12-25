@@ -318,7 +318,7 @@ export function getDocsChapters(rawOrigin: string): DocChapter[] {
       category: 'AI 与 Agent',
       title: 'MCP、Skill 与 Open API 接入指南',
       shortTitle: 'MCP 与 Skill 接入',
-      summary: '5 分钟连接 Antigravity、Claude Code、Codex CLI、Cursor、Windsurf 或自有脚本，通过 28 个专业 MCP 工具与官方 Skill 让 Agent 直接帮你写、改、控页并导出简历。',
+      summary: '5 分钟连接 Antigravity、Claude Code、Codex CLI、Cursor、Windsurf 或自有脚本，通过 29 个专业 MCP 工具、官方 Skill 与本地 Agent Bridge 让 Agent 直接帮你写、改、控页并导出简历。',
       readTime: '约 5 分钟',
       sections: [
         {
@@ -625,7 +625,15 @@ node cvkit-bridge.mjs --token cvk_你的个人令牌 --runner claude
   ]
 }
 
+const DOC_SLUG_ALIASES: Record<string, DocSlug> = {
+  'agent-mcp': 'mcp-setup',
+  mcp: 'mcp-setup',
+  bridge: 'agent-control',
+  'local-bridge': 'agent-control',
+}
+
 export function getDocChapter(slug: string | undefined, rawOrigin: string): DocChapter {
   const list = getDocsChapters(rawOrigin)
-  return list.find(c => c.slug === slug) ?? list[0]
+  const resolved = (slug && DOC_SLUG_ALIASES[slug]) || slug
+  return list.find(c => c.slug === resolved) ?? list[0]
 }

@@ -45,7 +45,11 @@ export function PageHeader({ title, subtitle, badge, actions, className = '' }: 
         </div>
         {subtitle && <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap shrink-0">{actions}</div>}
+      {actions && (
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0 max-w-full sm:shrink-0">
+          {actions}
+        </div>
+      )}
     </div>
   )
 }
