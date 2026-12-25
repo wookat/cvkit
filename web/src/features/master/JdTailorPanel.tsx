@@ -312,7 +312,20 @@ export default function JdTailorPanel({
         </Button>
       </div>
 
-      {jdMsg && <Alert tone="danger">{jdMsg}</Alert>}
+      {jdMsg && (
+        <Alert
+          tone="danger"
+          action={
+            jdMsg.includes('BYOK') || jdMsg.includes('额度') || jdMsg.includes('体验已用完') ? (
+              <Button variant="secondary" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
+                配置自接模型
+              </Button>
+            ) : undefined
+          }
+        >
+          {jdMsg}
+        </Alert>
+      )}
 
       {gap && (
         <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-60 overflow-auto">

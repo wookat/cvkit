@@ -1,5 +1,5 @@
 // 可复用母库条目卡片与多版本行内编辑器：支持 9 大分区、起止时间、通用必带标记、母本/派生分支区分与 AI 一键润色/派生
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ItemVariant, MasterItem, SectionKey, VariantKind } from '../../../../shared/types'
 import { stripMarkdownForPreview } from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
@@ -50,6 +50,12 @@ export function VariantInlineEditor({
   const [polishing, setPolishing] = useState(false)
   const [prevBeforePolish, setPrevBeforePolish] = useState<string | null>(null)
   const [polishErr, setPolishErr] = useState('')
+
+  useEffect(() => {
+    setLabel(variant.label)
+    setKind(variant.kind === 'origin' ? 'origin' : 'branch')
+    setContentMd(variant.contentMd)
+  }, [variant.id, variant.label, variant.kind, variant.contentMd, variant.updatedAt])
 
   const handleSave = async () => {
     setSaving(true)

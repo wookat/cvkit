@@ -137,7 +137,7 @@ const MAX_VERSIONS = 20
 const MAX_MASTER_ACTIVITIES = 200
 
 export function isLocalId(id?: string | null): boolean {
-  return Boolean(id && id.startsWith('local_'))
+  return Boolean(id?.startsWith('local_'))
 }
 
 function genId(prefix: 'm' | 'i' | 'v' | 'r' | 'p' | 'ver' | 'act'): string {
@@ -848,7 +848,10 @@ export function createLocalStore(backing?: StorageLike) {
         d.variants = d.variants.filter(v => !removedItems.has(v.itemId))
         d.masterActivities = (d.masterActivities ?? []).filter(a => a.masterId !== id)
         for (const r of d.resumes) {
-          if (r.masterId === id) r.masterId = null
+          if (r.masterId === id) {
+            r.masterId = null
+            r.originKind = 'standalone'
+          }
           r.selections = r.selections.filter(s => !removedItems.has(s.itemId))
         }
         if (!d.masters.length) {

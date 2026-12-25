@@ -100,6 +100,19 @@ describe('web/src/core/byok (browser-local BYOK store)', () => {
         model: 'gpt-4o-mini',
       }),
     ).toEqual({})
+
+    for (const bad of ['https://localhost/v1', 'https://127.0.0.1/v1', 'https://internal.local/v1', 'https://api.openai.com/v1?x=1']) {
+      expect(
+        buildByokHeaders({
+          enabled: true,
+          preset: 'custom',
+          baseUrl: bad,
+          apiKey: 'sk-123',
+          model: 'gpt-4o-mini',
+        }),
+        `client should reject ${bad}`,
+      ).toEqual({})
+    }
   })
 
   it('exposes presets and accurately classifies AI/Agent request paths', () => {

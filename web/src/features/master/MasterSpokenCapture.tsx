@@ -4,6 +4,7 @@ import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, Sec
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { isLocalId, localStore } from '../../core/localStore'
+import { navigate } from '../../core/router'
 import { Alert, Badge, Button, Icon, Input, Select, Switch, Textarea } from '../../design-system'
 import { SEC_LABEL, SECTIONS } from './MasterItemCard'
 
@@ -225,7 +226,20 @@ export default function MasterSpokenCapture({
         </div>
       </div>
 
-      {err && <Alert tone="danger">{err}</Alert>}
+      {err && (
+        <Alert
+          tone="danger"
+          action={
+            err.includes('BYOK') || err.includes('额度') || err.includes('体验已用完') ? (
+              <Button variant="secondary" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
+                配置自接模型
+              </Button>
+            ) : undefined
+          }
+        >
+          {err}
+        </Alert>
+      )}
 
       {draft && (
         <div className="rounded-[var(--radius-md)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)]/35 p-3 space-y-3">

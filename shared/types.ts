@@ -571,7 +571,7 @@ export type AgentMutation =
   | { kind: 'share'; shared: boolean; summary: string }
 
 export type AgentSseEvent =
-  | { type: 'meta'; model: string; isGuest: boolean; creditsRemaining: number | null; guestRemaining?: number }
+  | { type: 'meta'; model: string; isGuest: boolean; usingByok?: boolean; creditsRemaining: number | null; guestRemaining?: number }
   | { type: 'thinking'; text: string }
   | { type: 'delta'; text: string }
   | { type: 'tool_start'; id: string; name: string; label: string }
@@ -582,6 +582,7 @@ export type AgentSseEvent =
       model: string
       mutationCount: number
       isGuest: boolean
+      usingByok?: boolean
       creditsRemaining: number | null
       guestRemaining?: number
       followUps?: string[]

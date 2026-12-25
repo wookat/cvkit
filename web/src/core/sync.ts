@@ -156,10 +156,15 @@ export async function syncAllLocalToCloud(
   let syncedProgress = 0
   let quotaReached = false
 
-  // 1. 幂等同步包含条目（或非唯一默认）的本地大简历母库；每条立即记录 syncedCloudId
+  // 1. 幂等同步包含条目、已自定义抬头/默认皮肤（或非唯一默认）的本地大简历母库；每条立即记录 syncedCloudId
   for (const m of snap.masters) {
     const items = snap.items.filter(i => i.masterId === m.id)
-    if (!items.length && snap.masters.length === 1) continue
+    const hasCustomSettings = Boolean(
+      (m.headerMd || '').trim() ||
+        (m.defaultTemplateId && m.defaultTemplateId !== 'plain') ||
+        (m.defaultPaperOptsJson && m.defaultPaperOptsJson !== '{}'),
+    )
+    if (!items.length && !hasCustomSettings && snap.masters.length === 1) continue
     const res = await ensureMasterSynced(m, snap, cloudApi, store, idMap)
     if (res.createdMaster) syncedMasters++
   }

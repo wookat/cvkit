@@ -66,12 +66,20 @@ const DEFAULT_CONFIG: ByokConfig = {
   model: 'deepseek-chat',
 }
 
+const FORBIDDEN_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.home', '.lan', '.corp', '.intranet']
+
 function isValidHttpsBaseUrl(raw: string): boolean {
   const s = (raw || '').trim()
   if (!s || s.length > 256) return false
   try {
     const u = new URL(s)
-    return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443')
+    if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash) return false
+    if (u.port && u.port !== '443') return false
+    const host = u.hostname.toLowerCase().replace(/\.+$/, '')
+    if (!host?.includes('.')) return false
+    if (host === 'localhost' || FORBIDDEN_HOST_SUFFIXES.some(sfx => host.endsWith(sfx))) return false
+    if (host.includes(':') || host.startsWith('[') || /^[\d.]+$/.test(host)) return false
+    return true
   } catch {
     return false
   }

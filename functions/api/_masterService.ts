@@ -215,12 +215,21 @@ export async function getMasterFullBundle(
     targetJd: r.target_jd || '',
     updatedAt: Number(r.updated_at || 0),
   }))
+  let derivedTotal = derivedResumes.length
+  if (derivedResumes.length >= 60) {
+    const cntRow = await d1
+      .prepare(`SELECT COUNT(*) AS c FROM resume WHERE user_id = ? AND master_id = ? AND origin_kind = 'master_derived'`)
+      .bind(userId, masterId)
+      .first<{ c?: number }>()
+      .catch(() => null)
+    if (typeof cntRow?.c === 'number' && cntRow.c > derivedTotal) derivedTotal = cntRow.c
+  }
 
   return {
     master: toMasterSummary(m, {
       itemCount: items.length,
       variantCount,
-      derivedResumeCount: derivedResumes.length,
+      derivedResumeCount: derivedTotal,
     }),
     items,
     variantsByItem,
@@ -423,7 +432,9 @@ export async function deleteMaster(
     throw new MasterServiceError('大简历母库不存在', 404, 'not_found')
   }
   await execBatch(d1, [
-    d1.prepare('UPDATE resume SET master_id = NULL, updated_at = ? WHERE master_id = ? AND user_id = ?').bind(now(), masterId, userId),
+    d1
+      .prepare("UPDATE resume SET master_id = NULL, origin_kind = 'standalone', updated_at = ? WHERE master_id = ? AND user_id = ?")
+      .bind(now(), masterId, userId),
     d1.prepare('DELETE FROM master_activity WHERE master_id = ? AND user_id = ?').bind(masterId, userId),
     d1.prepare('DELETE FROM master_resume WHERE id = ? AND user_id = ?').bind(masterId, userId),
   ])

@@ -1790,6 +1790,7 @@ export function runResumeAgentStream(
               type: 'meta',
               model: usedModel,
               isGuest: guard.isGuest,
+              usingByok: Boolean(guard.usingByok),
               creditsRemaining: guard.isGuest ? null : guard.creditsRemaining,
               ...(guard.isGuest ? { guestRemaining: guard.guestRemaining } : {}),
             })
@@ -1887,6 +1888,7 @@ export function runResumeAgentStream(
             model: usedModel,
             mutationCount: state.mutationCount,
             isGuest: guard.isGuest,
+            usingByok: Boolean(guard.usingByok),
             creditsRemaining: guard.isGuest ? null : guard.creditsRemaining,
             ...(guard.isGuest ? { guestRemaining: guard.guestRemaining } : {}),
             followUps: buildFollowUps(state),

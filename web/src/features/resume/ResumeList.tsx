@@ -150,6 +150,7 @@ export default function ResumeList({
         templateId: r.templateId,
         title: `${r.title || fallbackName} 副本`,
         masterId: r.masterId ?? undefined,
+        originKind: r.originKind,
         targetPages: r.targetPages ?? null,
       })
       if (src.contentMd) await repo.updateResume(n.id, { contentMd: src.contentMd })

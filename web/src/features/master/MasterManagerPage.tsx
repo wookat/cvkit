@@ -135,7 +135,7 @@ export default function MasterManagerPage({
 
   const effectiveMasterId = masters.some(m => m.id === masterId) ? masterId : (masters[0]?.id ?? masterId)
   const currentMaster = useMemo(
-    () => bundleMaster ?? masters.find(m => m.id === effectiveMasterId) ?? null,
+    () => (bundleMaster?.id === effectiveMasterId ? bundleMaster : null) ?? masters.find(m => m.id === effectiveMasterId) ?? null,
     [bundleMaster, masters, effectiveMasterId],
   )
   const editingItem = items.find(i => i.id === editingId) ?? null
@@ -944,7 +944,13 @@ export default function MasterManagerPage({
               size="sm"
               icon="columns"
               className="hidden xl:inline-flex"
-              onClick={() => setSplitPreview(v => !v)}
+              onClick={() => {
+                setSplitPreview(v => {
+                  const next = !v
+                  if (next) setAgentDockOpen(false)
+                  return next
+                })
+              }}
             >
               分屏预览
             </Button>
@@ -964,7 +970,13 @@ export default function MasterManagerPage({
             variant={agentDockOpen ? 'accent' : 'secondary'}
             size="sm"
             icon="sparkles"
-            onClick={() => setAgentDockOpen(v => !v)}
+            onClick={() => {
+              setAgentDockOpen(v => {
+                const next = !v
+                if (next) setSplitPreview(false)
+                return next
+              })
+            }}
           >
             AI Agent
           </Button>
@@ -1204,6 +1216,12 @@ export default function MasterManagerPage({
                   AI 派生
                 </Button>
               </div>
+              <Input
+                aria-label="额外风格或重点要求（可选）"
+                placeholder="可选风格补充：如「控制在 3 条要点」「突出团队协作与降本增效」「英文专业表达」"
+                value={deriveHint}
+                onChange={e => setDeriveHint(e.target.value)}
+              />
             </div>
 
             {/* 全部写法版本（母本 + 派生分支） */}

@@ -266,7 +266,7 @@ export async function callLlm(
       signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
       body: JSON.stringify(payload),
     })
-    if (byok && r.status >= 300 && r.status < 400) {
+    if (byok && (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400))) {
       logAiFail(env, `${opts.tag || 'llm'}:byok redirect ${r.status}`, opts.userId, opts.waitUntil)
       return {
         ok: false,
@@ -424,8 +424,11 @@ export async function callLlmStream(
         body: JSON.stringify({ ...payload, messages: msgs }),
       })
 
-    let r = await doFetch(opts.messages)
-    if (byok && r.status >= 300 && r.status < 400) {
+    let activeMsgs = opts.messages
+    let r = await doFetch(activeMsgs)
+    const isBlockedRedirect = (res: Response) =>
+      byok && (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400))
+    if (isBlockedRedirect(r)) {
       await r.body?.cancel().catch(() => {})
       logAiFail(env, `${opts.tag || 'agent'}:byok redirect ${r.status}`, opts.userId, opts.waitUntil)
       return {
@@ -436,17 +439,18 @@ export async function callLlmStream(
       }
     }
     // 若上游模型节点拒收 image_url（HTTP 400/422），自动降级为纯文本上下文无感重试一次，保障对话永不崩溃
-    if (!r.ok && (r.status === 400 || r.status === 422) && hasMultimodalImages(opts.messages) && !combinedSignal.aborted) {
+    if (!r.ok && (r.status === 400 || r.status === 422) && hasMultimodalImages(activeMsgs) && !combinedSignal.aborted) {
       await r.body?.cancel().catch(() => {})
-      r = await doFetch(stripImagesToTextFallback(opts.messages))
+      activeMsgs = stripImagesToTextFallback(activeMsgs)
+      r = await doFetch(activeMsgs)
     }
     if (!r.ok && (r.status === 429 || r.status === 502 || r.status === 503) && !combinedSignal.aborted) {
       await r.body?.cancel().catch(() => {})
       await new Promise(resolve => setTimeout(resolve, 650))
-      if (!combinedSignal.aborted) r = await doFetch(opts.messages)
+      if (!combinedSignal.aborted) r = await doFetch(activeMsgs)
     }
 
-    if (byok && r.status >= 300 && r.status < 400) {
+    if (isBlockedRedirect(r)) {
       await r.body?.cancel().catch(() => {})
       logAiFail(env, `${opts.tag || 'agent'}:byok redirect ${r.status}`, opts.userId, opts.waitUntil)
       return {
