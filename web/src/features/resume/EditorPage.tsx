@@ -1709,17 +1709,17 @@ export default function EditorPage({
   }, [tplSearch])
 
   const markdownSubHeader = (
-    <div className="h-9 px-2.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/75 flex items-center justify-between gap-2 shrink-0 text-[11px]">
+    <div className="min-h-9 py-1 px-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/75 flex items-center justify-between gap-1.5 flex-wrap shrink-0 text-[11px]">
       <div
         role="toolbar"
         aria-label={locale === 'en' ? 'Markdown view switch' : 'Markdown 预览、源码与自定义 CSS 切换'}
-        className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]"
+        className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)] shrink-0"
       >
         {(
           [
-            { id: 'md', label: locale === 'en' ? 'MD Preview' : 'MD 预览', icon: 'edit' },
-            { id: 'source', label: locale === 'en' ? 'Raw Source' : '原始源码', icon: 'code' },
-            { id: 'css', label: locale === 'en' ? 'Custom CSS' : '自定义 CSS', icon: 'palette' },
+            { id: 'md', label: locale === 'en' ? 'Preview' : 'MD 预览', icon: 'edit' },
+            { id: 'source', label: locale === 'en' ? 'Source' : '原始源码', icon: 'code' },
+            { id: 'css', label: locale === 'en' ? 'CSS' : '自定义 CSS', icon: 'palette' },
           ] as const
         ).map(tab => {
           const active = tab.id === 'css' ? showCssPane : !showCssPane && editMode === tab.id
@@ -1736,7 +1736,7 @@ export default function EditorPage({
                   handleEditModeChange(tab.id)
                 }
               }}
-              className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
@@ -1752,15 +1752,15 @@ export default function EditorPage({
         })}
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setSubmitTplOpen(true)}
           title="将当前排版、配色与自定义 CSS 投稿至官方模板广场"
-          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium whitespace-nowrap shrink-0 text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
         >
           <Icon name="palette" size={12} />
-          <span className="hidden xl:inline">{locale === 'en' ? 'Submit Template' : '投稿模板'}</span>
+          <span className="hidden 2xl:inline">{locale === 'en' ? 'Submit' : '投稿模板'}</span>
         </button>
         {isDesktop && (
           <button
@@ -1768,14 +1768,14 @@ export default function EditorPage({
             aria-pressed={splitPreview}
             onClick={() => setSplitPreview(v => !v)}
             title={splitPreview ? '隐藏右侧实时画布，专注文档编辑' : '开启右侧实时画布分屏预览'}
-            className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border text-[11px] font-medium cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               splitPreview
                 ? 'border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                 : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
             <Icon name="columns" size={12} />
-            <span>{locale === 'en' ? 'Split' : '分屏画布'}</span>
+            <span className="hidden xl:inline">{locale === 'en' ? 'Split' : '分屏画布'}</span>
           </button>
         )}
       </div>

@@ -455,7 +455,7 @@ export default function TemplateGallery({
                 : '在编辑器中写好你的自定义 CSS 皮肤与脱敏示例简历，点击「Markdown → 投稿模板」（或顶栏 ··· → 投稿为官方模板），审核通过后将在这里署名展示！'
             }
             action={
-              <Button variant="primary" size="sm" onClick={() => onPick('fg_01_cn_campus_clean')}>
+              <Button variant="primary" size="sm" onClick={() => onPick('fg_25_cn_campus_pro')}>
                 去编辑器设计并投稿我的模板
               </Button>
             }

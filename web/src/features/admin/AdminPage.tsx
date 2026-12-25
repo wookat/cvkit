@@ -7,7 +7,7 @@ import { useAuth } from '../../core/auth'
 import { Alert, Badge, Button, Card, Icon, PageHeader, PageShell, Skeleton, Tabs } from '../../design-system'
 
 export default function AdminPage() {
-  const { me } = useAuth()
+  const { me, status } = useAuth()
   const { toast } = useFeedback()
   const [tab, setTab] = useState<'stats' | 'users' | 'templates' | 'events'>('stats')
   const [stats, setStats] = useState<AdminStats | null>(null)
@@ -18,11 +18,14 @@ export default function AdminPage() {
   const [denied, setDenied] = useState(false)
 
   useEffect(() => {
+    if (status === 'loading') return
+    if (!me?.canReadAdmin) return
+    setDenied(false)
     api
       .adminStats()
       .then(setStats)
       .catch(() => setDenied(true))
-  }, [])
+  }, [status, me?.canReadAdmin])
 
   useEffect(() => {
     if (denied) return
@@ -43,6 +46,17 @@ export default function AdminPage() {
         .catch(() => setEvents([]))
     }
   }, [tab, denied, users, tplSubs, events])
+
+  if (status === 'loading') {
+    return (
+      <PageShell>
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton lines={5} />
+        </div>
+      </PageShell>
+    )
+  }
 
   if (denied || !me?.canReadAdmin) {
     return (
