@@ -282,6 +282,12 @@ export default function EditorPage({
   useEffect(() => {
     baselineCapturedRef.current = false
     setBaselineMd('')
+    undoStackRef.current = []
+    redoStackRef.current = []
+    setUndoDepth(0)
+    setRedoDepth(0)
+    setUndoLabel('')
+    setRedoLabel('')
   }, [initRid, communityTemplateId])
 
   useEffect(() => {
@@ -1267,8 +1273,11 @@ export default function EditorPage({
       nextSels.length &&
       shouldAutoCompose({ isExistingResume: Boolean(initRid), hasManualEdit: manualEditRef.current })
     ) {
+      pushHistoryBeforeChange('从母库拼装正文', true, 'md')
       dirtyRef.current = true
-      setMd(composeMd({ title: title || meta?.name || '我的简历', items: nextSels }))
+      const nextComposed = composeMd({ title: title || meta?.name || '我的简历', items: nextSels })
+      mdLatestRef.current = nextComposed
+      setMd(nextComposed)
       setFormExternalRev(v => v + 1)
       setPendingRecompose(false)
     } else if (nextSels.length) {
@@ -1285,10 +1294,13 @@ export default function EditorPage({
       )
       if (!ok) return
     }
+    pushHistoryBeforeChange('重新拼装母库正文', true, 'md')
     dirtyRef.current = true
     manualEditRef.current = false
     setPendingRecompose(false)
-    setMd(composeMd({ title: title || meta?.name || '我的简历', items: sels }))
+    const nextComposed = composeMd({ title: title || meta?.name || '我的简历', items: sels })
+    mdLatestRef.current = nextComposed
+    setMd(nextComposed)
     setFormExternalRev(v => v + 1)
   }
 
@@ -1374,7 +1386,11 @@ export default function EditorPage({
         align: 'center',
         placement: 'inline',
       })
-      handleOptsChange({ ...curOpts, images: nextImages })
+      pushHistoryBeforeChange('插入正文图片', true, 'md')
+      const nextOpts: PaperOptions = { ...curOpts, images: nextImages }
+      optsDirtyRef.current = true
+      optsLatestRef.current = nextOpts
+      setOpts(nextOpts)
       dirtyRef.current = true
       manualEditRef.current = true
       mdLatestRef.current = nextMd
@@ -1417,9 +1433,13 @@ export default function EditorPage({
       const replacedItem = oldIdx >= 0 ? nextList[oldIdx] : undefined
       const newOcc = replacedItem?.occurrence ?? 0
       const newKey = replacedItem?.key ?? canonicalImageKey(newSrc, newOcc)
+      pushHistoryBeforeChange('替换正文图片', true, 'md')
       const migratedImages = replaceImageConfigAt(curOpts.images, target.src, target.occurrence, newSrc, newOcc)
       if (migratedImages !== curOpts.images) {
-        handleOptsChange({ ...curOpts, images: migratedImages })
+        const nextOpts: PaperOptions = { ...curOpts, images: migratedImages }
+        optsDirtyRef.current = true
+        optsLatestRef.current = nextOpts
+        setOpts(nextOpts)
       }
       if (editingWatermarkKey === oldKey) setEditingWatermarkKey(newKey)
       dirtyRef.current = true
@@ -1438,13 +1458,18 @@ export default function EditorPage({
     const oldKey = canonicalImageKey(target.src, target.occurrence)
     const nextMd = removeMarkdownImageAt(md, target.src, target.alt, target.occurrence)
     if (nextMd === md) return
+    pushHistoryBeforeChange('删除正文图片', true, 'md')
     const shifted = shiftImageConfigsOnDelete(opts.images, target.src, target.occurrence)
     if (shifted !== opts.images) {
-      handleOptsChange({ ...opts, images: shifted })
+      const nextOpts: PaperOptions = { ...opts, images: shifted }
+      optsDirtyRef.current = true
+      optsLatestRef.current = nextOpts
+      setOpts(nextOpts)
     }
     if (editingWatermarkKey === oldKey) setEditingWatermarkKey(null)
     dirtyRef.current = true
     manualEditRef.current = true
+    mdLatestRef.current = nextMd
     setMd(nextMd)
     setFormExternalRev(v => v + 1)
     toast('已删除该正文图片', 'success')
@@ -1635,6 +1660,7 @@ export default function EditorPage({
 
   const handleRestoreAgentCheckpoint = useCallback(
     (cp: AgentWorkspaceCheckpoint) => {
+      pushHistoryBeforeChange('撤销本轮 AI 改动', true, 'md')
       dirtyRef.current = true
       manualEditRef.current = true
       mdLatestRef.current = cp.md
@@ -1658,7 +1684,7 @@ export default function EditorPage({
       }
       toast('已撤销本轮 AI 改动，恢复到改写前状态', 'info')
     },
-    [handleTemplateChange, repo, rid, targetPages, title, toast, tplId],
+    [pushHistoryBeforeChange, repo, rid, targetPages, title, toast, tplId],
   )
 
   const handleSyncThisResume = async () => {
@@ -1834,6 +1860,7 @@ export default function EditorPage({
           <ContentEditor
             ref={contentEditorRef}
             md={md}
+            externalRev={formExternalRev}
             fullWidth={isDesktop ? !splitPreview : true}
             onInsertImage={f => void insertInlineImage(f)}
             onInsertSnippet={handleInsertSnippet}
@@ -1844,11 +1871,7 @@ export default function EditorPage({
             onTriggerAi={req => launchAgent(req)}
             onQuoteToAgent={handleAddQuote}
             onAddReviewComment={handleAddReviewComment}
-            onMd={v => {
-              dirtyRef.current = true
-              manualEditRef.current = true
-              setMd(v)
-            }}
+            onMd={v => handleCanvasMdChange(v)}
           />
         </Suspense>
       </div>

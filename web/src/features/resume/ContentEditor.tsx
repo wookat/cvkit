@@ -1153,6 +1153,7 @@ const ContentEditor = forwardRef<
   ContentEditorHandle,
   {
     md: string
+    externalRev?: number
     onMd: (md: string) => void
     onInsertImage?: (file: File) => void
     onInsertSnippet?: (snippet: InsertSnippet) => void
@@ -1168,6 +1169,7 @@ const ContentEditor = forwardRef<
 >(function ContentEditor(
   {
     md,
+    externalRev = 0,
     onMd,
     onInsertImage,
     onInsertSnippet,
@@ -1187,6 +1189,7 @@ const ContentEditor = forwardRef<
   const imgReplaceInputRef = useRef<HTMLInputElement>(null)
   const pendingReplaceRef = useRef<InlineImageRef | null>(null)
   const selfEmittedRef = useRef<Set<string>>(new Set())
+  const lastExternalRevRef = useRef(externalRev)
   const sourceRef = useRef('')
   const editorRef = useRef<Editor | null>(null)
   const pmViewRef = useRef<EditorView | null>(null)
@@ -1371,9 +1374,14 @@ const ContentEditor = forwardRef<
     }
   }, [])
 
-  // 仅在首次挂载时创建 Milkdown；后续外部 md 更新（Agent/画布/填表/撤销）优先通过 ProseMirror 事务免销毁热更新，零闪屏不丢滚动
+  // 仅在首次挂载时创建 Milkdown；后续外部 md 更新（Agent/画布/填表/撤回/回放）优先通过 ProseMirror 事务免销毁热更新，零闪屏不丢滚动
   useEffect(() => {
-    if (editorRef.current && selfEmittedRef.current.has(md)) {
+    const externalBump = externalRev !== lastExternalRevRef.current
+    if (externalBump) {
+      lastExternalRevRef.current = externalRev
+      selfEmittedRef.current.clear()
+    }
+    if (!externalBump && editorRef.current && selfEmittedRef.current.has(md)) {
       return
     }
     selfEmittedRef.current.clear()
@@ -1469,6 +1477,7 @@ const ContentEditor = forwardRef<
       },
     })
 
+    suppressUntilRef.current = Date.now() + 260
     void Editor.make()
       .config(ctx => {
         ctx.set(rootCtx, host.current!)
@@ -1498,7 +1507,7 @@ const ContentEditor = forwardRef<
           editorRef.current = ed
         }
       })
-  }, [md])
+  }, [md, externalRev])
 
   const runCmd = <T,>(key: CmdKey<T>, payload?: T) => {
     editorRef.current?.action(ctx => {
