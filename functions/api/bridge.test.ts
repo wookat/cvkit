@@ -426,4 +426,72 @@ describe('Local Agent Bridge Relay (/api/bridge/*)', () => {
     const afterRevoke = (await (await call('/api/bridge/devices')).json()) as unknown[]
     expect(afterRevoke).toHaveLength(0)
   })
+
+  it('round-trips master workbench context (targetKind=master, masterId, masterName) on create & claim', async () => {
+    const mock = createMockBridgeD1()
+    const rawToken = 'cvk_master_bridge_token_123456'
+    await mock.addToken('tok_m', 'user_m', rawToken)
+
+    const jwtPrincipal: AuthPrincipal = {
+      userId: 'user_m',
+      email: 'master@example.com',
+      name: 'Master User',
+      role: 'user',
+      permissions: [],
+      tier: 'pro',
+      plan: 'pro',
+      authKind: 'jwt',
+      rawToken: 'eyJ.jwt',
+    }
+    const tokenPrincipal: AuthPrincipal = {
+      ...jwtPrincipal,
+      authKind: 'mcp_token',
+      rawToken,
+    }
+    const principalRef = { current: tokenPrincipal }
+    const call = makeTestApp(mock, principalRef)
+
+    await call('/api/bridge/heartbeat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bridgeId: 'brg_master_01', deviceName: 'Desktop', runner: 'claude' }),
+    })
+
+    principalRef.current = jwtPrincipal
+    const createRes = await call('/api/bridge/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        prompt: '把我的本地项目同步进大简历母库并派生后端架构师分支',
+        bridgeId: 'brg_master_01',
+        context: {
+          targetKind: 'master',
+          masterId: 'm_cloud_001',
+          masterName: '林深个人大简历',
+          jd: '后端架构师 高并发',
+        },
+      }),
+    })
+    expect(createRes.status).toBe(201)
+
+    principalRef.current = tokenPrincipal
+    const claimed = (await (
+      await call('/api/bridge/tasks/claim', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ bridgeId: 'brg_master_01' }),
+      })
+    ).json()) as {
+      task: {
+        id: string
+        context: { targetKind?: string; masterId?: string; masterName?: string; jd?: string }
+      } | null
+    }
+    expect(claimed.task?.context).toMatchObject({
+      targetKind: 'master',
+      masterId: 'm_cloud_001',
+      masterName: '林深个人大简历',
+      jd: '后端架构师 高并发',
+    })
+  })
 })

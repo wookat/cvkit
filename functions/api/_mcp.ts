@@ -1,11 +1,11 @@
-// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（29 工具 + ATS 体检 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
+// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（39 工具 + 大简历母库全套管理 + ATS 体检 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
+import { composeResumeMd, pickNeutralPaperOpts, SECTION_TITLE, skinHref } from '../../shared/compose'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
-import { SectionEnum } from '../../shared/schemas'
+import { SectionEnum, VariantKindEnum } from '../../shared/schemas'
 import { analyzeResumeAts } from '../../web/src/features/resume/atsAnalyzer'
 import {
   canonicalImageKey,
@@ -29,17 +29,30 @@ import {
   execBatch,
   getDb,
   isValidTemplateId,
-  loadMasterBundle,
   now,
-  ownItemBy,
   ownMasterBy,
   ownResumeBy,
-  ownVariantBy,
+  parsePaperOptsJson,
   safeWaitUntil,
   uid,
   validateOwnedSelections,
   type ApiContext,
 } from './_ctx'
+import {
+  buildCloudMasterPreview,
+  cloneMaster,
+  createMaster,
+  deleteMasterItem,
+  deleteMasterVariant,
+  getMasterFullBundle,
+  listMasterActivities,
+  listMastersWithStats,
+  MasterServiceError,
+  recordMasterActivity,
+  updateMasterSettings,
+  updateMasterVariant,
+  upsertMasterItem,
+} from './_masterService'
 import { problem } from './_errors'
 import { measureResume, renderResume, type RenderOutput } from './_export'
 import {
@@ -132,9 +145,12 @@ export default function mcpRoute() {
     const db = getDb(c.env.DB)
 
     const ownM = (id: string) => ownMasterBy(db, userId, id)
-    const ownI = (id: string) => ownItemBy(db, userId, id)
-    const ownV = (id: string) => ownVariantBy(db, userId, id)
     const ownR = (id: string) => ownResumeBy(db, userId, id)
+
+    const mapMasterErr = (err: unknown) => {
+      if (err instanceof MasterServiceError) return toolErr(err.code, err.message)
+      return toolErr('internal_error', err instanceof Error ? err.message : String(err))
+    }
 
     const linksFor = async (resumeId: string, shared = false) => {
       const token = await getOrCreateLiveWatchToken(c.env.UPSTASH_KV, resumeId, userId)
@@ -207,126 +223,262 @@ export default function mcpRoute() {
     )
 
     // =========================================================================
-    // 2. 大简历母库管理（5 工具 — 完整向后兼容）
+    // 2. 大简历母库管理（12 工具 — 共享 _masterService 统一写 master_activity 时间线）
     // =========================================================================
-    server.tool('master_list', '列出当前用户的大简历母库', {}, async () =>
-      jsonText(await db.select().from(s.masterResume).where(eq(s.masterResume.userId, userId))),
+    server.tool('master_list', '列出当前用户的全部大简历母库及条目/分支/派生简历统计', {}, async () =>
+      jsonText(await listMastersWithStats(db, c.env.DB, userId)),
     )
 
-    server.tool('master_get', '读取某大简历母库的全部条目与多版本写法', { masterId: z.string() }, async ({ masterId }) => {
-      if (!(await ownM(masterId))) return toolErr('not_found', '大简历母库不存在')
-      const { items, variantsByItem } = await loadMasterBundle(db, masterId)
-      const out = items.map(it => ({ ...it, variants: variantsByItem[it.id] ?? [] }))
-      return jsonText({ masterId, sections: SECTION_TITLE, items: out })
-    })
+    server.tool(
+      'master_create',
+      '新建一份独立的大简历母库（默认使用 plain 极简纯文档预览，可选指定默认模板与顶部个人名片 headerMd）',
+      {
+        name: z.string().trim().min(1).max(80).default('我的大简历'),
+        defaultTemplateId: z.string().max(64).optional(),
+        headerMd: z.string().max(4_000).optional(),
+        defaultPaperOptsJson: z.string().max(12_000).optional(),
+      },
+      async p => {
+        try {
+          const created = await createMaster(db, c.env.DB, userId, p, 'mcp_agent')
+          return jsonText(created)
+        } catch (err) {
+          return mapMasterErr(err)
+        }
+      },
+    )
+
+    server.tool(
+      'master_get',
+      '读取某大简历母库的完整配置、所有分区经历、母本/分支列表与已派生简历谱系',
+      { masterId: z.string() },
+      async ({ masterId }) => {
+        const bundle = await getMasterFullBundle(db, c.env.DB, userId, masterId)
+        if (!bundle?.master) return toolErr('not_found', '大简历母库不存在')
+        const out = bundle.items.map(it => ({ ...it, variants: bundle.variantsByItem[it.id] ?? [] }))
+        return jsonText({
+          masterId,
+          master: bundle.master,
+          sections: SECTION_TITLE,
+          items: out,
+          derivedResumes: bundle.derivedResumes ?? [],
+        })
+      },
+    )
+
+    server.tool(
+      'master_update_settings',
+      '更新大简历母库名称、默认预览/继承模板（plain 或 160 套官方模板之一）、顶部个人名片 headerMd 或默认版面参数',
+      {
+        masterId: z.string(),
+        name: z.string().trim().min(1).max(80).optional(),
+        defaultTemplateId: z.string().max(64).optional(),
+        headerMd: z.string().max(4_000).optional(),
+        defaultPaperOptsJson: z.string().max(12_000).optional(),
+      },
+      async ({ masterId, ...patch }) => {
+        try {
+          const updated = await updateMasterSettings(db, c.env.DB, userId, masterId, patch, 'mcp_agent')
+          return jsonText(updated)
+        } catch (err) {
+          return mapMasterErr(err)
+        }
+      },
+    )
+
+    server.tool(
+      'master_clone',
+      '整库深拷贝一份大简历母库（含全部条目、母本与分支，用于不同人或大方向分叉）',
+      {
+        masterId: z.string(),
+        name: z.string().trim().min(1).max(80).optional(),
+      },
+      async ({ masterId, name }) => {
+        try {
+          const cloned = await cloneMaster(db, c.env.DB, userId, masterId, name, 'mcp_agent')
+          return jsonText(cloned)
+        } catch (err) {
+          return mapMasterErr(err)
+        }
+      },
+    )
+
+    server.tool(
+      'master_preview',
+      '将大简历母库实时合成为可阅读/导出的完整大简历 Markdown（支持主本阅读版 primary 与全分支盘点版 all_branches）',
+      {
+        masterId: z.string(),
+        mode: z.enum(['primary', 'all_branches']).optional().default('primary'),
+      },
+      async ({ masterId, mode }) => {
+        const preview = await buildCloudMasterPreview(db, c.env.DB, userId, masterId, mode)
+        if (!preview) return toolErr('not_found', '大简历母库不存在')
+        return jsonText({ ...preview, markdown: preview.md })
+      },
+    )
+
+    server.tool(
+      'master_history',
+      '按时间顺序（desc 最新优先 / asc 从头回顾）查询大简历母库的修改历史时间线',
+      {
+        masterId: z.string(),
+        order: z.enum(['desc', 'asc']).optional().default('desc'),
+        actor: z.enum(['user', 'web_agent', 'mcp_agent']).optional(),
+        limit: z.number().int().min(1).max(100).optional().default(30),
+        beforeId: z.number().int().min(1).optional(),
+      },
+      async ({ masterId, order, actor, limit, beforeId }) => {
+        if (!(await ownM(masterId))) return toolErr('not_found', '大简历母库不存在')
+        const activities = await listMasterActivities(c.env.DB, userId, masterId, { order, actor, limit, beforeId })
+        return jsonText({ masterId, order, total: activities.length, activities })
+      },
+    )
 
     server.tool(
       'item_upsert',
-      '新增或更新大简历母库条目及其一个写法版本',
+      '新增或更新大简历母库条目及其一个母本/分支写法（支持 period 时间段、unified 通用必带标记与 variantKind）',
       {
         masterId: z.string(),
         itemId: z.string().optional(),
         section: SectionEnum,
         title: z.string(),
+        period: z.string().max(80).optional(),
+        unified: z.boolean().optional(),
         sort: z.number().optional(),
         variantLabel: z.string().default('默认'),
+        variantKind: VariantKindEnum.optional(),
         contentMd: z.string(),
       },
       async p => {
-        if (!(await ownM(p.masterId))) return toolErr('not_found', '大简历母库不存在')
-        let iid = p.itemId
-        if (!iid) {
-          iid = uid()
-          await db.insert(s.resumeItem).values({
-            id: iid,
-            masterId: p.masterId,
-            section: p.section,
-            title: p.title,
-            sort: p.sort ?? 0,
-            metaJson: '{}',
-            createdAt: now(),
-            updatedAt: now(),
-          })
-        } else {
-          if (!(await ownI(iid))) return toolErr('not_found', '条目不存在')
-          await db
-            .update(s.resumeItem)
-            .set({ section: p.section, title: p.title, updatedAt: now() })
-            .where(eq(s.resumeItem.id, iid))
+        try {
+          const out = await upsertMasterItem(db, c.env.DB, userId, p, 'mcp_agent')
+          return jsonText(out)
+        } catch (err) {
+          return mapMasterErr(err)
         }
-        const vid = uid()
-        await db.insert(s.itemVariant).values({
-          id: vid,
-          itemId: iid,
-          label: p.variantLabel,
-          contentMd: p.contentMd,
-          createdAt: now(),
-        })
-        return jsonText({ itemId: iid, variantId: vid })
+      },
+    )
+
+    server.tool(
+      'item_delete',
+      '删除大简历母库中的某条经历及其所有分支',
+      { itemId: z.string() },
+      async ({ itemId }) => {
+        try {
+          await deleteMasterItem(db, c.env.DB, userId, itemId, 'mcp_agent')
+          return jsonText({ ok: true })
+        } catch (err) {
+          return mapMasterErr(err)
+        }
       },
     )
 
     server.tool(
       'variant_update',
-      '修改已有母库写法版本内容',
-      { variantId: z.string(), label: z.string().optional(), contentMd: z.string() },
-      async ({ variantId, label, contentMd }) => {
-        if (!(await ownV(variantId))) return toolErr('not_found', '条目版本不存在')
-        await db
-          .update(s.itemVariant)
-          .set({ ...(label ? { label } : {}), contentMd })
-          .where(eq(s.itemVariant.id, variantId))
-        return jsonText({ ok: true })
+      '修改已有母库写法分支的标签、类型（origin/branch）或正文内容',
+      {
+        variantId: z.string(),
+        label: z.string().optional(),
+        kind: VariantKindEnum.optional(),
+        contentMd: z.string(),
+      },
+      async ({ variantId, label, kind, contentMd }) => {
+        try {
+          await updateMasterVariant(db, c.env.DB, userId, variantId, { label, kind, contentMd }, 'mcp_agent')
+          return jsonText({ ok: true })
+        } catch (err) {
+          return mapMasterErr(err)
+        }
+      },
+    )
+
+    server.tool(
+      'variant_delete',
+      '删除某条经历下的指定分支（若仅剩唯一版本则拒绝删除以防数据丢失）',
+      { variantId: z.string() },
+      async ({ variantId }) => {
+        try {
+          await deleteMasterVariant(db, c.env.DB, userId, variantId, 'mcp_agent')
+          return jsonText({ ok: true })
+        } catch (err) {
+          return mapMasterErr(err)
+        }
       },
     )
 
     server.tool(
       'master_import_structured',
-      '把从旧简历或对话整理的整份经历一次性导入大简历母库（支持每条多个岗位版本）',
+      '把从旧简历或对话整理的整份经历一次性导入大简历母库（支持 period/unified、每条多个岗位分支与个人抬头）',
       {
         name: z.string().default('我的大简历'),
+        defaultTemplateId: z.string().max(64).optional(),
+        headerMd: z.string().max(4_000).optional(),
         items: z.array(
           z.object({
             section: SectionEnum,
             title: z.string(),
+            period: z.string().max(80).optional(),
+            unified: z.boolean().optional(),
             sort: z.number().optional(),
-            variants: z.array(z.object({ label: z.string(), contentMd: z.string() })).min(1),
+            variants: z
+              .array(
+                z.object({
+                  label: z.string(),
+                  kind: VariantKindEnum.optional(),
+                  contentMd: z.string(),
+                }),
+              )
+              .min(1),
           }),
         ),
       },
-      async ({ name, items }) => {
-        const ts = now()
-        const master = { id: uid(), userId, name, createdAt: ts, updatedAt: ts }
-        const stmts: D1PreparedStatement[] = [
-          c.env.DB.prepare(
-            'INSERT INTO master_resume (id, user_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-          ).bind(master.id, userId, master.name, ts, ts),
-        ]
-        let count = 0
-        let variantCount = 0
-        for (const [i, it] of items.entries()) {
-          const iid = uid()
-          stmts.push(
-            c.env.DB.prepare(
-              'INSERT INTO resume_item (id, master_id, section, title, sort, meta_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            ).bind(iid, master.id, it.section, it.title, it.sort ?? i, '{}', ts, ts),
+      async ({ name, defaultTemplateId, headerMd, items }) => {
+        try {
+          const master = await createMaster(
+            db,
+            c.env.DB,
+            userId,
+            { name, defaultTemplateId, headerMd },
+            'mcp_agent',
           )
-          for (const v of it.variants) {
+          const ts = now()
+          const stmts: D1PreparedStatement[] = []
+          let count = 0
+          let variantCount = 0
+          for (const [i, it] of items.entries()) {
+            const iid = uid()
             stmts.push(
               c.env.DB.prepare(
-                'INSERT INTO item_variant (id, item_id, label, content_md, created_at) VALUES (?, ?, ?, ?, ?)',
-              ).bind(uid(), iid, v.label, v.contentMd, ts),
+                'INSERT INTO resume_item (id, master_id, section, title, period, unified, sort, meta_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              ).bind(iid, master.id, it.section, it.title, it.period ?? '', it.unified ? 1 : 0, it.sort ?? i, '{}', ts, ts),
             )
-            variantCount++
+            for (const [vIdx, v] of it.variants.entries()) {
+              stmts.push(
+                c.env.DB.prepare(
+                  'INSERT INTO item_variant (id, item_id, label, kind, content_md, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                ).bind(uid(), iid, v.label, v.kind ?? (vIdx === 0 ? 'origin' : 'branch'), v.contentMd, ts, ts),
+              )
+              variantCount++
+            }
+            count++
           }
-          count++
+          const BATCH_SIZE = 50
+          for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
+            await execBatch(c.env.DB, stmts.slice(i, i + BATCH_SIZE))
+          }
+          await recordMasterActivity(c.env.DB, {
+            masterId: master.id,
+            userId,
+            actor: 'mcp_agent',
+            action: 'import_file',
+            summary: `批量结构化导入 ${count} 条经历（${variantCount} 个分支）`,
+            detail: { items: count, variants: variantCount },
+            createdAt: ts,
+          })
+          return jsonText({ masterId: master.id, items: count, variants: variantCount })
+        } catch (err) {
+          return mapMasterErr(err)
         }
-        // 分片批量写入 D1，将大母库导入从 N+1 串行往返压缩为单批毫秒级落库
-        const BATCH_SIZE = 50
-        for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
-          await execBatch(c.env.DB, stmts.slice(i, i + BATCH_SIZE))
-        }
-        return jsonText({ masterId: master.id, items: count, variants: variantCount })
       },
     )
 
@@ -499,11 +651,17 @@ export default function mcpRoute() {
         if (!q.ok) {
           return toolErr('quota_exceeded', `云端简历份数已达上限（${q.quota}），升级会员可建更多`)
         }
+        const [masterRow] = await db
+          .select()
+          .from(s.masterResume)
+          .where(and(eq(s.masterResume.id, masterId), eq(s.masterResume.userId, userId)))
+          .limit(1)
         const ts = now()
         const row = {
           id: uid(),
           userId,
           masterId,
+          originKind: 'master_derived',
           templateId,
           title: title ?? '',
           targetJd: targetJd ?? '',
@@ -522,13 +680,30 @@ export default function mcpRoute() {
             overridesJson: '{}',
           })
         }
-        const md = await composeFor(db, row.id, title ?? '', userId)
+        const md = await composeFor(db, row.id, title ?? '', userId, masterRow?.headerMd || undefined)
         await db.update(s.resume).set({ contentMd: md }).where(eq(s.resume.id, row.id))
+        const neutralPaperOpts = pickNeutralPaperOpts(
+          parsePaperOptsJson(masterRow?.defaultPaperOptsJson) as Record<string, unknown>,
+        )
+        if (Object.keys(neutralPaperOpts).length > 0) {
+          const cleanOpts = sanitizePaperOptions(neutralPaperOpts)
+          await upsertResumeExtra(c.env.DB, row.id, 'paper_opts', JSON.stringify(cleanOpts))
+        }
         await recordResumeActivity(c.env.DB, {
           resumeId: row.id,
           actor: 'agent',
           action: 'select',
           summary: `从母库按 JD 拼装简历「${row.title || templateId}」（${deduped.length} 条经历）`,
+        })
+        await recordMasterActivity(c.env.DB, {
+          masterId,
+          userId,
+          actor: 'mcp_agent',
+          action: 'generate_resume',
+          targetResumeId: row.id,
+          summary: `从母库拼装派生简历「${row.title || templateId}」（模板 ${templateId}）`,
+          detail: { templateId, count: deduped.length, targetJd: (targetJd ?? '').slice(0, 240) },
+          createdAt: ts,
         })
         const links = await linksFor(row.id)
         return jsonText({ resumeId: row.id, targetPages: row.targetPages, ...links, md })
@@ -1773,6 +1948,7 @@ async function composeFor(
   resumeId: string,
   title: string,
   userId: string,
+  headLine?: string,
 ): Promise<string> {
   const sel = await db
     .select()
@@ -1805,9 +1981,15 @@ async function composeFor(
       const item = iMap.get(it.itemId)!
       const v = it.variantId ? vMap.get(it.variantId) : null
       const contentMd = v && v.itemId === it.itemId ? v.contentMd : ''
-      return { section: item.section ?? 'other', title: item.title ?? '', contentMd, ord: it.ord }
+      return {
+        section: item.section ?? 'other',
+        title: item.title ?? '',
+        period: item.period ?? '',
+        contentMd,
+        ord: it.ord,
+      }
     })
-  return composeResumeMd({ title, items: out })
+  return composeResumeMd({ title, headLine, items: out })
 }
 
 async function renderKind(

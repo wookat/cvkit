@@ -28,6 +28,9 @@ const CreateTaskSchema = z.object({
   resumeId: z.string().trim().max(128).optional(),
   context: z
     .object({
+      targetKind: z.enum(['resume', 'master']).optional(),
+      masterId: z.string().max(128).optional(),
+      masterName: z.string().max(120).optional(),
       title: z.string().max(160).optional(),
       templateId: z.string().max(80).optional(),
       targetPages: z.number().int().min(1).max(10).nullable().optional(),

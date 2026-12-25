@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { toBase64Url } from '../../shared/zalize-auth/pkce'
 import app from './[[route]]'
@@ -29,6 +31,7 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
     master_resume: [],
     resume_item: [],
     item_variant: [],
+    master_activity: [],
     resume: [],
     resume_selection: [],
     resume_extra: [],
@@ -109,6 +112,77 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
           const hit = tables.resume_extra.filter(e => e.resume_id === args[0])
           return { cols: ['resume_id', 'field_key', 'value_md'], rows: hit }
         }
+        if (/FROM (?:"master_resume"|master_resume)/i.test(norm)) {
+          let hit = [...tables.master_resume]
+          if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm) || /where id\s*=\s*\? and user_id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
+          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm) || /where user_id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.user_id === args[0])
+          } else if (/where.*"id"\s*=\s*\?/i.test(norm) || /where id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.id === args[0])
+          }
+          if (/^select "?id"? from/i.test(norm)) return { cols: ['id'], rows: hit }
+          return {
+            cols: ['id', 'user_id', 'name', 'default_template_id', 'header_md', 'default_paper_opts_json', 'created_at', 'updated_at'],
+            rows: hit.map(r => ({ default_template_id: 'plain', header_md: '', default_paper_opts_json: '{}', ...r })),
+          }
+        }
+        if (/FROM (?:"resume_item"|resume_item)/i.test(norm)) {
+          let hit = [...tables.resume_item]
+          if (/where.*"master_id"\s*=\s*\?/i.test(norm) || /where master_id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.master_id === args[0])
+          } else if (/where.*"master_id"\s+in/i.test(norm) || /where master_id\s+in/i.test(norm)) {
+            hit = hit.filter(r => args.includes(r.master_id))
+          } else if (/where.*"id"\s*=\s*\?/i.test(norm) || /where id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.id === args[0])
+          } else if (/where.*"id"\s+in/i.test(norm)) {
+            hit = hit.filter(r => args.includes(r.id))
+          }
+          hit.sort((a, b) => Number(a.sort ?? 0) - Number(b.sort ?? 0))
+          return {
+            cols: ['id', 'master_id', 'section', 'title', 'period', 'unified', 'sort', 'meta_json', 'created_at', 'updated_at'],
+            rows: hit.map(r => ({ period: '', unified: 0, sort: 0, meta_json: '{}', ...r })),
+          }
+        }
+        if (/FROM (?:"item_variant"|item_variant)/i.test(norm)) {
+          let hit = [...tables.item_variant]
+          if (/where.*"item_id"\s*=\s*\?/i.test(norm) || /where item_id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.item_id === args[0])
+          } else if (/where.*"item_id"\s+in/i.test(norm) || /where item_id\s+in/i.test(norm)) {
+            hit = hit.filter(r => args.includes(r.item_id))
+          } else if (/where.*"id"\s*=\s*\?/i.test(norm) || /where id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.id === args[0])
+          } else if (/where.*"id"\s+in/i.test(norm)) {
+            hit = hit.filter(r => args.includes(r.id))
+          }
+          return {
+            cols: ['id', 'item_id', 'label', 'kind', 'content_md', 'created_at', 'updated_at'],
+            rows: hit.map(r => ({ kind: 'branch', updated_at: 0, ...r })),
+          }
+        }
+        if (/FROM (?:"master_activity"|master_activity)/i.test(norm)) {
+          let hit = tables.master_activity.filter(r => r.master_id === args[0] && r.user_id === args[1])
+          let idx = 2
+          if (/and actor\s*=\s*\?/i.test(norm)) {
+            const act = args[idx++]
+            hit = hit.filter(r => r.actor === act)
+          }
+          if (/and id\s*<\s*\?/i.test(norm)) {
+            const bid = Number(args[idx++])
+            hit = hit.filter(r => Number(r.id) < bid)
+          }
+          const ascOrder = /order by created_at asc/i.test(norm)
+          hit.sort((a, b) => (ascOrder ? Number(a.created_at) - Number(b.created_at) : Number(b.created_at) - Number(a.created_at)))
+          const lim = Number(args[idx] ?? 50)
+          return {
+            cols: ['id', 'master_id', 'user_id', 'actor', 'action', 'target_item_id', 'target_variant_id', 'target_resume_id', 'summary', 'detail_json', 'created_at'],
+            rows: hit.slice(0, lim),
+          }
+        }
+        if (/FROM (?:"resume_selection"|resume_selection)/i.test(norm)) {
+          const hit = tables.resume_selection.filter(x => x.resume_id === args[0]).sort((a, b) => Number(a.ord) - Number(b.ord))
+          return { cols: ['resume_id', 'item_id', 'variant_id', 'ord', 'overrides_json'], rows: hit }
+        }
         if (/FROM resume r WHERE r\.user_id\s*=\s*\?/i.test(norm)) {
           const hit = tables.resume
             .filter(r => r.user_id === args[0])
@@ -124,7 +198,11 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
         }
         if (/FROM (?:"resume"|resume)(?:\s|$)/i.test(norm)) {
           let hit = tables.resume
-          if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
+          if (/where.*user_id\s*=\s*\?.*and.*master_id\s*=\s*\?.*and.*origin_kind\s*=\s*'master_derived'/i.test(norm)) {
+            hit = hit.filter(r => r.user_id === args[0] && r.master_id === args[1] && r.origin_kind === 'master_derived')
+          } else if (/where.*user_id\s*=\s*\?.*and.*origin_kind\s*=\s*'master_derived'/i.test(norm)) {
+            hit = hit.filter(r => r.user_id === args[0] && r.origin_kind === 'master_derived')
+          } else if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
             hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
           } else if (/WHERE id = \?/i.test(norm)) {
             hit = hit.filter(r => r.id === args[0])
@@ -247,19 +325,79 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
             tables.resume_extra.push({ resume_id, field_key, value_md })
             return { meta: { changes: 1 } }
           }
-          if (/^INSERT INTO master_resume/i.test(norm)) {
-            const [id, user_id, name, created_at, updated_at] = args
-            tables.master_resume.push({ id, user_id, name, created_at, updated_at })
+          if (/^INSERT INTO (?:"master_resume"|master_resume)/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { default_template_id: 'plain', header_md: '', default_paper_opts_json: '{}' }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.master_resume.push(obj)
             return { meta: { changes: 1 } }
           }
-          if (/^INSERT INTO resume_item/i.test(norm)) {
-            const [id, master_id, section, title, sort, meta_json, created_at, updated_at] = args
-            tables.resume_item.push({ id, master_id, section, title, sort, meta_json, created_at, updated_at })
+          if (/^UPDATE "?master_resume"? SET/i.test(norm)) {
+            const setPart = norm.match(/^UPDATE "?master_resume"? SET (.+?) WHERE/i)?.[1] ?? ''
+            const setCols = setPart.split(',').map(s => s.split('=')[0].replace(/"/g, '').trim())
+            const mid = args[setCols.length]
+            const row = tables.master_resume.find(r => r.id === mid)
+            if (row) setCols.forEach((col, idx) => { row[col] = args[idx] })
+            return { meta: { changes: row ? 1 : 0 } }
+          }
+          if (/^INSERT INTO (?:"resume_item"|resume_item)/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { period: '', unified: 0, sort: 0, meta_json: '{}' }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.resume_item.push(obj)
             return { meta: { changes: 1 } }
           }
-          if (/^INSERT INTO item_variant/i.test(norm)) {
-            const [id, item_id, label, content_md, created_at] = args
-            tables.item_variant.push({ id, item_id, label, content_md, created_at })
+          if (/^UPDATE "?resume_item"? SET/i.test(norm)) {
+            const setPart = norm.match(/^UPDATE "?resume_item"? SET (.+?) WHERE/i)?.[1] ?? ''
+            const setCols = setPart.split(',').map(s => s.split('=')[0].replace(/"/g, '').trim())
+            const iid = args[setCols.length]
+            const row = tables.resume_item.find(r => r.id === iid)
+            if (row) setCols.forEach((col, idx) => { row[col] = args[idx] })
+            return { meta: { changes: row ? 1 : 0 } }
+          }
+          if (/^DELETE FROM "?resume_item"?/i.test(norm)) {
+            const before = tables.resume_item.length
+            tables.resume_item = tables.resume_item.filter(r => r.id !== args[0])
+            return { meta: { changes: before - tables.resume_item.length } }
+          }
+          if (/^INSERT INTO (?:"item_variant"|item_variant)/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { kind: 'branch', updated_at: 0 }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.item_variant.push(obj)
+            return { meta: { changes: 1 } }
+          }
+          if (/^UPDATE "?item_variant"? SET/i.test(norm)) {
+            const setPart = norm.match(/^UPDATE "?item_variant"? SET (.+?) WHERE/i)?.[1] ?? ''
+            const setCols = setPart.split(',').map(s => s.split('=')[0].replace(/"/g, '').trim())
+            const vid = args[setCols.length]
+            const row = tables.item_variant.find(r => r.id === vid)
+            if (row) setCols.forEach((col, idx) => { row[col] = args[idx] })
+            return { meta: { changes: row ? 1 : 0 } }
+          }
+          if (/^DELETE FROM "?item_variant"?/i.test(norm)) {
+            const before = tables.item_variant.length
+            if (/item_id\s*=\s*\?/i.test(norm)) tables.item_variant = tables.item_variant.filter(r => r.item_id !== args[0])
+            else tables.item_variant = tables.item_variant.filter(r => r.id !== args[0])
+            return { meta: { changes: before - tables.item_variant.length } }
+          }
+          if (/^INSERT INTO (?:"master_activity"|master_activity)/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { id: actSeq++ }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.master_activity.push(obj)
+            return { meta: { changes: 1, last_row_id: obj.id } }
+          }
+          if (/^INSERT INTO (?:"resume_selection"|resume_selection)/i.test(norm)) {
+            const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
+            const cols = colsMatch ? colsMatch[1].split(',').map(c => c.replace(/"/g, '').trim()) : []
+            const obj: any = { overrides_json: '{}' }
+            cols.forEach((c, idx) => { obj[c] = args[idx] })
+            tables.resume_selection.push(obj)
             return { meta: { changes: 1 } }
           }
           return { meta: { changes: 1 } }
@@ -753,5 +891,164 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
       remove: true,
     })
     expect(missingRemove.isError).toBe(true)
+  })
+
+  it('supports 39-tool Master Workbench parity (7 new master tools, last-variant guard, cross-tenant 404, resume_select origin_kind & neutral opts) and byte-identical dual SKILL.md', async () => {
+    const key = await makeKey('k-master-39')
+    const nowSec = Math.floor(Date.now() / 1000)
+    const jwtA = await signJwt(key.privateKey, 'k-master-39', {
+      sub: 'u_owner',
+      email: 'owner@cvkit.dev',
+      name: 'Owner',
+      email_verified: true,
+      role: 'user',
+      permissions: [],
+      tier: 'pro',
+      iss: 'https://account.zalize.com',
+      aud: 'zalize',
+      iat: nowSec - 5,
+      exp: nowSec + 3600,
+    })
+    const jwtB = await signJwt(key.privateKey, 'k-master-39', {
+      sub: 'u_other',
+      email: 'other@cvkit.dev',
+      name: 'Other',
+      email_verified: true,
+      role: 'user',
+      permissions: [],
+      tier: 'pro',
+      iss: 'https://account.zalize.com',
+      aud: 'zalize',
+      iat: nowSec - 5,
+      exp: nowSec + 3600,
+    })
+    const { env, tables } = makeRichEnv(key.pub, 'pro')
+
+    const callToolAs = async (jwt: string, name: string, args: Record<string, unknown> = {}) => {
+      const res = await app.fetch(
+        new Request('https://codecv.zalize.com/api/mcp', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${jwt}`,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+        }),
+        env,
+      )
+      expect(res.status).toBe(200)
+      return parseMcpText(await res.text())
+    }
+
+    // 1. master_create + master_update_settings
+    const created = await callToolAs(jwtA, 'master_create', {
+      name: '林深人生大简历',
+      defaultTemplateId: 'plain',
+      headerMd: '# 林深\n:email: lin@cvkit.dev',
+    })
+    expect(created.isError).toBe(false)
+    const mid = created.data.id as string
+
+    const patched = await callToolAs(jwtA, 'master_update_settings', {
+      masterId: mid,
+      defaultTemplateId: 'fg_06_london_minimal',
+      defaultPaperOptsJson: JSON.stringify({ paperSize: 'letter', atsBlind: true, fontSize: 16, color: '#999999' }),
+    })
+    expect(patched.isError).toBe(false)
+    expect(patched.data.defaultTemplateId).toBe('fg_06_london_minimal')
+
+    // 2. item_upsert with period/unified/variantKind
+    const up1 = await callToolAs(jwtA, 'item_upsert', {
+      masterId: mid,
+      section: 'project',
+      title: '分布式搜索引擎',
+      period: '2025.01 - 2025.08',
+      unified: true,
+      variantLabel: '原始母本',
+      variantKind: 'origin',
+      contentMd: '- 主导构建千万级倒排索引集群',
+    })
+    expect(up1.isError).toBe(false)
+    const itemId = up1.data.itemId as string
+    const var1Id = up1.data.variantId as string
+
+    // 3. variant_delete rejects deleting sole remaining variant (Review Focus #4)
+    const delSole = await callToolAs(jwtA, 'variant_delete', { variantId: var1Id })
+    expect(delSole.isError).toBe(true)
+
+    // Add second branch, then preview both modes & delete second branch
+    const up2 = await callToolAs(jwtA, 'item_upsert', {
+      masterId: mid,
+      itemId,
+      section: 'project',
+      title: '分布式搜索引擎',
+      period: '2025.01 - 2025.08',
+      unified: true,
+      variantLabel: '高并发后端版',
+      variantKind: 'branch',
+      contentMd: '- **倒排索引集群**：QPS 提升 **3.2x**，P99 压降至 **12ms**',
+    })
+    expect(up2.isError).toBe(false)
+    const var2Id = up2.data.variantId as string
+
+    const prevPrimary = await callToolAs(jwtA, 'master_preview', { masterId: mid, mode: 'primary' })
+    expect(prevPrimary.isError).toBe(false)
+    expect(prevPrimary.data.markdown).toContain('林深')
+    expect(prevPrimary.data.markdown).toContain('2025.01 - 2025.08')
+
+    const prevAll = await callToolAs(jwtA, 'master_preview', { masterId: mid, mode: 'all_branches' })
+    expect(prevAll.isError).toBe(false)
+    expect(prevAll.data.markdown).toContain('高并发后端版')
+
+    // 4. master_clone
+    const cloned = await callToolAs(jwtA, 'master_clone', { masterId: mid, name: '林深大简历-英文备份' })
+    expect(cloned.isError).toBe(false)
+    expect(cloned.data.id).not.toBe(mid)
+
+    // 5. resume_select sets origin_kind='master_derived' & inherits layout-neutral paper_opts only (Review Focus #2 & #3)
+    const selected = await callToolAs(jwtA, 'resume_select', {
+      masterId: mid,
+      templateId: 'fg_02_silicon_mono',
+      title: '后端架构师',
+      targetJd: '分布式搜索 高并发',
+      selections: [{ itemId, variantId: var2Id, ord: 0 }],
+    })
+    expect(selected.isError).toBe(false)
+    const resRow = tables.resume.find(r => r.id === selected.data.resumeId)
+    expect(resRow?.origin_kind).toBe('master_derived')
+    const paperExtra = tables.resume_extra.find(e => e.resume_id === selected.data.resumeId && e.field_key === 'paper_opts')
+    const parsedPaper = JSON.parse(String(paperExtra?.value_md || '{}'))
+    expect(parsedPaper).toEqual({ paperSize: 'letter', atsBlind: true })
+
+    // 6. master_history verifies actor === 'mcp_agent'
+    const hist = await callToolAs(jwtA, 'master_history', { masterId: mid, order: 'desc', limit: 20 })
+    expect(hist.isError).toBe(false)
+    expect(hist.data.activities.length).toBeGreaterThanOrEqual(3)
+    expect(hist.data.activities.every((a: { actor: string }) => a.actor === 'mcp_agent')).toBe(true)
+
+    // 7. variant_delete succeeds when >= 2, then item_delete succeeds
+    const delVar2 = await callToolAs(jwtA, 'variant_delete', { variantId: var2Id })
+    expect(delVar2.isError).toBe(false)
+
+    // 8. Cross-tenant isolation: user B gets error on user A's master/item/variant/history (Review Focus #4)
+    expect((await callToolAs(jwtB, 'master_get', { masterId: mid })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'master_update_settings', { masterId: mid, name: 'Hacked' })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'master_history', { masterId: mid })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'master_preview', { masterId: mid })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'item_delete', { itemId })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'variant_delete', { variantId: var1Id })).isError).toBe(true)
+
+    const delItem = await callToolAs(jwtA, 'item_delete', { itemId })
+    expect(delItem.isError).toBe(false)
+
+    // 9. Dual SKILL.md byte-for-byte identity & 39-tool documentation
+    const skillLocal = readFileSync(resolve(process.cwd(), '.agents/skills/cvkit/SKILL.md'), 'utf8')
+    const skillPublic = readFileSync(resolve(process.cwd(), 'public/skills/cvkit/SKILL.md'), 'utf8')
+    expect(skillLocal).toBe(skillPublic)
+    expect(skillLocal).toContain('39')
+    expect(skillLocal).toContain('master_create')
+    expect(skillLocal).toContain('master_preview')
+    expect(skillLocal).toContain('master_history')
   })
 })
