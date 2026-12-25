@@ -10,9 +10,11 @@ import type {
   MasterSnapshotPayload,
   MasterSummary,
 } from '../../../../shared/types'
+import { ByokSettingsDialog } from '../../components/ByokSettingsCard'
 import { useFeedback } from '../../components/Feedback'
 import { api, type ChatTurn } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useByokConfig } from '../../core/byok'
 import { navigate } from '../../core/router'
 import { Badge, Button, Icon, IconButton, Select, Tabs, Textarea } from '../../design-system'
 
@@ -106,6 +108,8 @@ export default function MasterAgentDock({
 }: MasterAgentDockProps) {
   const { isAuthed } = useAuth()
   const { toast } = useFeedback()
+  const { config: byokCfg, active: byokActive } = useByokConfig()
+  const [byokOpen, setByokOpen] = useState(false)
   const [engine, setEngine] = useState<'cloud' | 'local'>('cloud')
 
   // ---- 云端流式 Agent 状态 ----
@@ -420,9 +424,26 @@ export default function MasterAgentDock({
             { value: 'local', label: '本地 Agent', icon: 'laptop' },
           ]}
         />
-        <span className="text-[11px] text-[var(--ink-muted)] font-studio-mono">
-          {items.length} 条 · {derivedResumes.length} 派生
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {engine === 'cloud' && (
+            <button
+              type="button"
+              onClick={() => setByokOpen(true)}
+              className={`h-6 px-2 rounded-[var(--radius-md)] border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer max-w-[140px] ${
+                byokActive
+                  ? 'border-[var(--comp-border)] bg-[var(--comp-soft)] text-[var(--comp-fg)]'
+                  : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+              title={byokActive ? `自接模型：${byokCfg.model}（点击管理）` : '接入自己的 OpenAI 兼容模型'}
+            >
+              <Icon name="key" size={11} />
+              <span className="truncate">{byokActive ? `自接：${byokCfg.model}` : '自接模型'}</span>
+            </button>
+          )}
+          <span className="text-[11px] text-[var(--ink-muted)] font-studio-mono">
+            {items.length} 条 · {derivedResumes.length} 派生
+          </span>
+        </div>
       </div>
 
       {engine === 'cloud' ? (
@@ -748,6 +769,7 @@ export default function MasterAgentDock({
           </div>
         </div>
       )}
+      <ByokSettingsDialog open={byokOpen} onClose={() => setByokOpen(false)} />
     </div>
   )
 }

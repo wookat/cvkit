@@ -205,6 +205,29 @@ async function apiJson(pathname, body, method = 'POST') {
 
 function buildAgentPrompt(task) {
   const ctx = task.context || {}
+  if (ctx.targetKind === 'master') {
+    const lines = [
+      '你正在通过 cvkit-bridge 响应用户在 cvkit「经历复用母库（个人大简历工作台）」发出的实时指令。',
+      '请直接调用已挂载的 cvkit MCP 母库工具维护云端大简历（所有变更会自动写入人生修改时间线，并在用户浏览器工作台即时刷新），完成后用简洁 Markdown 汇报改动与结果。',
+    ]
+    if (ctx.masterId) {
+      lines.push(`- 目标大简历母库 ID (masterId): ${ctx.masterId}`)
+      lines.push(
+        `- 建议先调用 master_get({ masterId: "${ctx.masterId}" }) 读取完整分区经历与分支，再按需使用 item_upsert / variant_update / master_update_settings / master_preview / master_history / template_list / resume_select。`,
+      )
+    }
+    if (ctx.masterName) lines.push(`- 当前大简历名称: ${ctx.masterName}`)
+    if (ctx.templateId) lines.push(`- 期望/默认模板: ${ctx.templateId}`)
+    if (ctx.jd) lines.push(`- 目标岗位 JD:\n${ctx.jd}`)
+    if (mode === 'workspace-ro' && workspacePath) {
+      lines.push(
+        `- 已授权只读本地参考目录: ${workspacePath}（严禁修改该目录中的任何文件，仅用于读取代码/论文/文档事实沉淀进大简历母库）`,
+      )
+    }
+    lines.push('', '## 用户指令', task.prompt)
+    return lines.join('\n')
+  }
+
   const lines = [
     '你正在通过 cvkit-bridge 响应用户在 cvkit 网页编辑器发出的实时指令。',
     '请直接调用你已挂载的 cvkit MCP 工具操作云端简历（修改后用户浏览器画布会自动实时刷新），并在完成后用简洁 Markdown 汇报改动与结果。',

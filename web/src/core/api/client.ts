@@ -39,6 +39,7 @@ import type {
   SelectionRef,
   VariantKind,
 } from '../../../../shared/types'
+import { buildByokHeaders, isAiRequestPath } from '../byok'
 import { zalizeAuth } from '../zalize'
 import type { PaperOptions } from '../../features/resume/renderContract'
 
@@ -65,9 +66,11 @@ async function doFetch(path: string, init: RequestInit | undefined, forceRefresh
   const method = (init?.method || 'GET').toUpperCase()
   const hasBody = init?.body !== undefined && method !== 'GET' && method !== 'HEAD'
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
+  const byokHeaders = isAiRequestPath(path) ? buildByokHeaders() : {}
   const headers: Record<string, string> = {
     ...(hasBody && !isFormData ? { 'content-type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...byokHeaders,
     ...(init?.headers as Record<string, string> | undefined),
   }
   return fetch(BASE + path, { ...init, headers })

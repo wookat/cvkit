@@ -80,7 +80,10 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(pkgBridge).toBe(publicBridge)
 
     expect(agentSkill).toContain('160')
-    expect(agentSkill).toContain('32')
+    expect(agentSkill).toContain('39')
+    expect(agentSkill).toContain('master_create')
+    expect(agentSkill).toContain('master_preview')
+    expect(agentSkill).toContain('master_history')
     expect(agentSkill).toContain('resume_image_style')
     expect(agentSkill).toContain('resume_ats_audit')
     expect(agentSkill).toContain('resume_live_status')

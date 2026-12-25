@@ -147,8 +147,8 @@ function makeDirectorEnv(pub: JsonWebKey) {
             hit = hit.filter(r => r.user_id === args[0])
           }
           return {
-            cols: ['id', 'user_id', 'master_id', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
-            rows: hit,
+            cols: ['id', 'user_id', 'master_id', 'origin_kind', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
+            rows: hit.map(r => ({ origin_kind: 'standalone', ...r })),
           }
         }
         return { cols: [], rows: [] }
