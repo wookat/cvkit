@@ -4,6 +4,7 @@ import type {
   ItemVariant,
   MasterActivityActor,
   MasterActivityItem,
+  MasterAgentMutation,
   MasterDerivedResumeRef,
   MasterItem,
   MasterSummary,
@@ -36,6 +37,7 @@ import {
 } from '../../design-system'
 import { templateMeta } from '../resume/composer'
 import JdTailorPanel from './JdTailorPanel'
+import MasterAgentDock from './MasterAgentDock'
 import MasterItemCard, { SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
 import MasterPreviewPane from './MasterPreviewPane'
 import MasterSpokenCapture from './MasterSpokenCapture'
@@ -517,6 +519,114 @@ export default function MasterManagerPage({
     }
   }
 
+  const handleApplyLocalAgentMutation = useCallback(
+    (
+      mut: MasterAgentMutation,
+      idMaps: { itemIds: Map<string, string>; variantIds: Map<string, string> },
+    ) => {
+      if (!effectiveMasterId) return null
+      const resolveItemId = (id: string) => idMaps.itemIds.get(id) ?? id
+      const resolveVarId = (id: string) => idMaps.variantIds.get(id) ?? id
+
+      if (mut.kind === 'settings') {
+        localStore.updateMaster(
+          effectiveMasterId,
+          {
+            ...(mut.name !== undefined ? { name: mut.name } : {}),
+            ...(mut.defaultTemplateId !== undefined ? { defaultTemplateId: mut.defaultTemplateId } : {}),
+            ...(mut.headerMd !== undefined ? { headerMd: mut.headerMd } : {}),
+            ...(mut.defaultPaperOptsJson !== undefined ? { defaultPaperOptsJson: mut.defaultPaperOptsJson } : {}),
+          },
+          'web_agent',
+        )
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'add_item') {
+        const createdItem = localStore.createItem(
+          effectiveMasterId,
+          {
+            section: mut.item.section,
+            title: mut.item.title,
+            period: mut.item.period || '',
+            unified: Boolean(mut.item.unified),
+          },
+          'web_agent',
+        )
+        if (mut.item.id) idMaps.itemIds.set(mut.item.id, createdItem.id)
+        for (const [idx, v] of mut.item.variants.entries()) {
+          const createdV = localStore.createVariant(
+            createdItem.id,
+            { label: v.label, kind: v.kind ?? (idx === 0 ? 'origin' : 'branch'), contentMd: v.contentMd },
+            'web_agent',
+          )
+          if (v.id) idMaps.variantIds.set(v.id, createdV.id)
+        }
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'update_item') {
+        localStore.updateItem(resolveItemId(mut.itemId), mut.patch, 'web_agent')
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'delete_item') {
+        localStore.deleteItem(resolveItemId(mut.itemId), 'web_agent')
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'add_variant') {
+        const createdV = localStore.createVariant(
+          resolveItemId(mut.itemId),
+          { label: mut.variant.label, kind: mut.variant.kind ?? 'branch', contentMd: mut.variant.contentMd },
+          'web_agent',
+          'derive_variant',
+        )
+        if (mut.variant.id) idMaps.variantIds.set(mut.variant.id, createdV.id)
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'update_variant') {
+        localStore.updateVariant(resolveVarId(mut.variantId), mut.patch, 'web_agent')
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'delete_variant') {
+        localStore.deleteVariant(resolveVarId(mut.variantId), 'web_agent')
+        void refreshAll()
+        return null
+      }
+      if (mut.kind === 'create_local_resume') {
+        const r = localStore.createResume({
+          masterId: effectiveMasterId,
+          originKind: 'master_derived',
+          templateId: mut.resume.templateId,
+          title: mut.resume.title,
+          targetJd: mut.resume.targetJd,
+          contentMd: mut.resume.contentMd,
+          targetPages: mut.resume.targetPages,
+        })
+        if (mut.resume.selections.length > 0) {
+          localStore.saveSelections(
+            r.id,
+            mut.resume.selections.map(sel => ({
+              ...sel,
+              itemId: resolveItemId(sel.itemId),
+              variantId: sel.variantId ? resolveVarId(sel.variantId) : sel.variantId,
+            })),
+          )
+        }
+        if (mut.resume.neutralPaperOpts && Object.keys(mut.resume.neutralPaperOpts).length > 0) {
+          localStore.saveExtras(r.id, { paper_opts: JSON.stringify(mut.resume.neutralPaperOpts) })
+        }
+        void refreshAll()
+        return { id: r.id, title: r.title || mut.resume.title }
+      }
+      return null
+    },
+    [effectiveMasterId, refreshAll],
+  )
+
   const totalVariants = useMemo(
     () => Object.values(variants).reduce((sum, list) => sum + list.length, 0),
     [variants],
@@ -861,36 +971,60 @@ export default function MasterManagerPage({
         </div>
       </div>
 
-      {/* 主工作区（支持三态切换 / 宽屏分块+预览分屏 / Task 8 右侧 Agent 坞） */}
-      <div className={`grid grid-cols-1 ${splitPreview && viewTab === 'blocks' ? 'xl:grid-cols-2 gap-4 items-start' : ''}`}>
-        {viewTab === 'blocks' && blocksContent}
-        {(viewTab === 'preview' || (viewTab === 'blocks' && splitPreview)) && (
-          <div className={viewTab === 'preview' ? 'h-[calc(100vh-190px)] min-h-[600px]' : 'sticky top-16 h-[calc(100vh-96px)]'}>
-            <MasterPreviewPane
+      {/* 主工作区（支持三态切换 / 宽屏分块+预览分屏 / 右侧双引擎 Agent 坞） */}
+      <div className={agentDockOpen ? 'flex flex-col lg:flex-row gap-4 items-start' : ''}>
+        <div
+          className={`flex-1 min-w-0 grid grid-cols-1 ${
+            splitPreview && viewTab === 'blocks' && !agentDockOpen ? 'xl:grid-cols-2 gap-4 items-start' : ''
+          }`}
+        >
+          {viewTab === 'blocks' && blocksContent}
+          {(viewTab === 'preview' || (viewTab === 'blocks' && splitPreview && !agentDockOpen)) && (
+            <div className={viewTab === 'preview' ? 'h-[calc(100vh-190px)] min-h-[600px]' : 'sticky top-16 h-[calc(100vh-96px)]'}>
+              <MasterPreviewPane
+                master={currentMaster}
+                items={items}
+                variants={variants}
+                compact={splitPreview}
+                onSaveDefaultTemplate={handleSaveDefaultTemplate}
+                onSavePaperOpts={handleSavePaperOpts}
+              />
+            </div>
+          )}
+          {viewTab === 'history' && (
+            <MasterTimelinePane
+              activities={activities}
+              loading={activitiesLoading}
+              order={timelineOrder}
+              actorFilter={timelineActor}
+              onOrderChange={setTimelineOrder}
+              onActorFilterChange={setTimelineActor}
+              onRefresh={() => void loadActivities(effectiveMasterId)}
+              onJumpItem={itemId => {
+                const target = items.find(i => i.id === itemId)
+                setViewTab('blocks')
+                if (target) openItemDrawer(target, false)
+              }}
+            />
+          )}
+        </div>
+
+        {/* 桌面端（>= lg）右侧内联停靠双引擎 Agent 坞 */}
+        {agentDockOpen && (
+          <div className="hidden lg:block w-[390px] xl:w-[420px] shrink-0 sticky top-16 h-[calc(100vh-96px)]">
+            <MasterAgentDock
+              masterId={effectiveMasterId}
               master={currentMaster}
               items={items}
               variants={variants}
-              compact={splitPreview}
-              onSaveDefaultTemplate={handleSaveDefaultTemplate}
-              onSavePaperOpts={handleSavePaperOpts}
+              derivedResumes={derivedResumes}
+              isLocalMaster={!isAuthed || isLocalId(effectiveMasterId)}
+              onApplyLocalMutation={handleApplyLocalAgentMutation}
+              onRefreshCloud={refreshAll}
+              onOpenResume={rid => navigate({ page: 'editor', resumeId: rid })}
+              onClose={() => setAgentDockOpen(false)}
             />
           </div>
-        )}
-        {viewTab === 'history' && (
-          <MasterTimelinePane
-            activities={activities}
-            loading={activitiesLoading}
-            order={timelineOrder}
-            actorFilter={timelineActor}
-            onOrderChange={setTimelineOrder}
-            onActorFilterChange={setTimelineActor}
-            onRefresh={() => void loadActivities(effectiveMasterId)}
-            onJumpItem={itemId => {
-              const target = items.find(i => i.id === itemId)
-              setViewTab('blocks')
-              if (target) openItemDrawer(target, false)
-            }}
-          />
         )}
       </div>
 
@@ -1174,20 +1308,30 @@ export default function MasterManagerPage({
         </div>
       </Drawer>
 
-      {/* Task 8 将此处抽屉升级为完整流式云端 Agent + 本地 Bridge 双引擎工作坞 */}
-      {agentDockOpen && (
+      {/* 移动端/窄屏（< lg）抽屉形态双引擎 Agent 工作坞 */}
+      <div className="lg:hidden">
         <Drawer
           open={agentDockOpen}
           onClose={() => setAgentDockOpen(false)}
-          title="大简历 AI Agent 工作坞"
-          description="正在载入云端与本地双引擎母库 Agent…"
-          widthClass="w-full max-w-[480px]"
+          title="大简历 AI Agent"
+          widthClass="w-full max-w-[440px]"
         >
-          <div className="p-4 text-xs text-[var(--ink-secondary)]">
-            Agent 工作坞即将于 M2（Task 8）装配完成。
+          <div className="h-[calc(100vh-110px)]">
+            <MasterAgentDock
+              masterId={effectiveMasterId}
+              master={currentMaster}
+              items={items}
+              variants={variants}
+              derivedResumes={derivedResumes}
+              isLocalMaster={!isAuthed || isLocalId(effectiveMasterId)}
+              onApplyLocalMutation={handleApplyLocalAgentMutation}
+              onRefreshCloud={refreshAll}
+              onOpenResume={rid => navigate({ page: 'editor', resumeId: rid })}
+              onClose={() => setAgentDockOpen(false)}
+            />
           </div>
         </Drawer>
-      )}
+      </div>
     </div>
   )
 }
