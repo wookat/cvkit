@@ -191,4 +191,39 @@ describe('functions/_llm', () => {
       expect(res.text).not.toContain('DSML')
     }
   })
+
+  it('forwards multimodal image_url content arrays and falls back cleanly to text if upstream returns HTTP 400', async () => {
+    const sentBodies: Array<{ messages: Array<{ content: unknown }> }> = []
+    let callCount = 0
+    const res = await callLlmStream(
+      { LLM_API_KEY: 'sk-test', LLM_MODEL: 'deepseek-v4-pro' },
+      {
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: '帮我检查这张简历局部排版' },
+              { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } },
+            ],
+          },
+        ],
+        fetchFn: async (_url, init) => {
+          callCount++
+          sentBodies.push(JSON.parse(String(init?.body || '{}')) as { messages: Array<{ content: unknown }> })
+          if (callCount === 1) {
+            return new Response('image_url unsupported on this node', { status: 400 })
+          }
+          return new Response(
+            JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '已降级为文本模式完成审阅' } }] }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        },
+      },
+    )
+    expect(callCount).toBe(2)
+    expect(Array.isArray(sentBodies[0].messages[0].content)).toBe(true)
+    expect(typeof sentBodies[1].messages[0].content).toBe('string')
+    expect(res.ok).toBe(true)
+    if (res.ok) expect(res.text).toBe('已降级为文本模式完成审阅')
+  })
 })

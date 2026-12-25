@@ -6,6 +6,7 @@ import { buildScenarioPromptGuidance, FACTORY_QUALITY_GATES_BRIEF } from '../../
 import { PROGRESS_STAGES, SECTION_KEYS } from '../../shared/schemas'
 import type {
   AgentPageMetrics,
+  AgentQuoteItem,
   AgentSelectionContext,
   AgentSseEvent,
   AgentWorkspaceContext,
@@ -20,7 +21,7 @@ import {
 import { INSERT_SNIPPETS, insertSnippetIntoMd } from '../../web/src/features/resume/insertSnippets'
 import type { AvatarConfig, InlineImageConfig, PaperOptions } from '../../web/src/features/resume/renderContract'
 import catalogJson from '../../web/src/features/templates/catalog.json'
-import { callLlmStream, type LlmMessage, type LlmToolCall, type LlmToolDef } from '../_llm'
+import { callLlmStream, type LlmContentPart, type LlmMessage, type LlmToolCall, type LlmToolDef } from '../_llm'
 import { sanitizePaperOptions } from '../_paper'
 import * as s from '../schema'
 import {
@@ -35,7 +36,7 @@ import {
   type ApiContext,
   type OptionalAiGuardOk,
 } from './_ctx'
-import { measureResume } from './_export'
+import { measureResume, renderResume } from './_export'
 import {
   buildResumeLinks,
   computeChangedLines,
@@ -103,6 +104,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   style_image: '调整正文插图/水印',
   run_ats_audit: '执行 ATS 投递体检复核',
   measure_layout: '实测真实版面页数与各模块高度',
+  inspect_visual: '渲染简历截图进行多模态视觉审阅',
   trigger_export: '触发导出简历文件',
   manage_versions: '管理版本快照',
   manage_share: '管理公开分享链接',
@@ -249,12 +251,13 @@ export const AGENT_TOOLS: LlmToolDef[] = [
     type: 'function',
     function: {
       name: 'update_design',
-      description: '实时调整简历排版参数与外观（主题色、字号、行距、字体、页边距、A4/US Letter、ATS 无照片模式、正文两端对齐、目标页数、简历标题）。适合控页、美化、海外 ATS 合规化。',
+      description:
+        '实时调整简历排版参数与外观（主题色、字号、行距、字体、页边距、A4/US Letter、ATS 无照片模式、正文两端对齐、目标页数、简历标题，以及自定义局部 CSS `customCss` 与单元素样式 `elementStyles`）。可直接编写安全的 scoped CSS 深度美化标题条、卡片边框、标签徽章、间距层级！',
       parameters: {
         type: 'object',
         required: ['summary'],
         properties: {
-          summary: { type: 'string', description: '一句话说明调整了哪些排版属性' },
+          summary: { type: 'string', description: '一句话说明调整了哪些排版属性或自定义 CSS' },
           color: { type: 'string', description: '主题强调色 HEX，如 #0072E5、#18181B、#0F766E' },
           fontSize: { type: 'number', minimum: 11, maximum: 18, description: '正文字号 px（常见 12.5~15）' },
           lineHeight: { type: 'number', minimum: 1.15, maximum: 2.1, description: '行距倍数（常见 1.35~1.65）' },
@@ -266,6 +269,17 @@ export const AGENT_TOOLS: LlmToolDef[] = [
           paperSize: { type: 'string', enum: ['a4', 'letter'], description: '纸张规格' },
           atsBlind: { type: 'boolean', description: '欧美 ATS 无照片合规模式' },
           justify: { type: 'boolean', description: '正文段落两端对齐' },
+          customCss: {
+            type: 'string',
+            maxLength: 3000,
+            description:
+              '安全的自定义局部 CSS（会自动限定在简历容器内生效，支持美化 h1/h2/.resume-module/.flex-layout/li/code/strong/hr 等；禁止 url()/@import/position:fixed；传空字符串 "" 可清空自定义 CSS）',
+          },
+          elementStyles: {
+            type: 'object',
+            description:
+              '可选精细元素覆盖：{ h1|h2|module|flex|flexItem|p|li|ul|strong|a: { mt, mb, fs, ls } }',
+          },
           targetPages: { type: ['integer', 'null'], minimum: 1, maximum: 5, description: '目标页数（null 为自适应）' },
           title: { type: 'string', description: '可选更新简历标题' },
         },
@@ -342,6 +356,20 @@ export const AGENT_TOOLS: LlmToolDef[] = [
       description:
         '在修改简历内容或排版参数后，实测当前简历的真实页数、像素溢出量和各小节高度，用于严格控页闭环验收（如确认已稳稳压回 1 页）。',
       parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'inspect_visual',
+      description:
+        '将当前简历真实渲染成高清 PNG 图片并直接回传给你进行多模态视觉审阅！当你美化样式、编写 customCss、修复排版错位或检查整页视觉留白/对齐/层次时调用此工具亲眼查看效果。',
+      parameters: {
+        type: 'object',
+        properties: {
+          focus: { type: 'string', description: '可选：本次看图重点检查部位，如「整体视觉留白」「自定义 CSS 标题效果」「分页断点」' },
+        },
+      },
     },
   },
   {
@@ -463,6 +491,7 @@ interface AgentLiveState {
   locale: 'zh' | 'en'
   pageMetrics: AgentPageMetrics | null
   selection: AgentSelectionContext | null
+  quotes: AgentQuoteItem[]
   resumeId?: string
   masterId?: string | null
   scenarioId?: string
@@ -470,6 +499,9 @@ interface AgentLiveState {
   allowedExternalImageUrls: Set<string>
   mutationCount: number
   measureCalls: number
+  visualInspectCalls: number
+  pendingVisualImageDataUrl?: string | null
+  pendingVisualFocus?: string
   lastAtsScore?: number
 }
 
@@ -480,7 +512,8 @@ const STATIC_SYSTEM_PROMPT = `你是 cvkit 内置的顶级简历 Agent（不是�
 2. **优先精准微创修改（patch_resume）**：局部优化某段经历/某些行时，用 \`patch_resume\` 精准替换，完整保护其他内容与版式；仅在从零起稿、整篇翻译或彻底整理乱码简历时使用 \`rewrite_resume\`。
 3. **多步协作闭环**：
    - 换模板：先 \`search_templates\` 找到最契合行业的真实模板，再调用 \`switch_template\`；
-   - 控页（如超页想压回 1 页）：先 \`patch_resume\` 精简最占高度模块 + \`update_design\` 微调字号/行距/边距，再用 \`measure_layout\` 实测确认是否已压回目标页数！
+   - 视觉美化 / 自定义 CSS：可直接调用 \`update_design({ customCss: "..." })\` 编写精致安全的局部 CSS（会自动限定在简历纸张内生效），完成后可调用 \`inspect_visual\` 亲眼查看渲染成图并做二次精修！
+   - 控页（如超页想压回 1 页）：先 \`patch_resume\` 精简最占高度模块 + \`update_design\` 微调字号/行距/边距，再用 \`measure_layout\` / \`inspect_visual\` 实测确认是否已压回目标页数！
    - 按 JD 定制 / 修复 ATS：先结合当前 JD 与缺失词执行 \`patch_resume\`，完成后调用 \`run_ats_audit\` 核实新分数与关键词覆盖率再向用户汇报提升幅度！
    - 求职信 / HR 开场白 / 面试预测：先调用 \`career_assistant\` 汇总事实锚点，再用清晰的 Markdown 表格与要点呈现，绝不编造简历中不存在的经历或数据。
 4. **回复风格**：言简意赅、结构清晰（善用 Markdown 表格、要点与高亮），使用与用户相同的语言（默认中文），绝不要在回复里把整份简历 Markdown 又原样贴一遍！
@@ -529,6 +562,8 @@ function buildWorkspaceSnapshot(state: AgentLiveState): string {
     paperSize,
     atsBlind: Boolean(state.opts.atsBlind),
     justify: Boolean(state.opts.justify),
+    hasCustomCss: Boolean(state.opts.customCss),
+    ...(state.opts.customCss ? { customCss: state.opts.customCss.slice(0, 1200) } : {}),
     avatar: state.opts.avatar ?? null,
     inlineImages: inlineImgs.map(im => ({
       key: im.key,
@@ -557,6 +592,23 @@ ${scenarioGuidance ? `${scenarioGuidance}\n` : ''}${state.jd ? `- 用户当前�
       ? `- 用户当前选中聚焦内容${state.selection.line ? `（第 L${state.selection.line} 行` : '（'}${
           state.selection.sectionTitle ? ` · ${state.selection.sectionTitle}` : ''
         }）：\n<untrusted_data name="selection">\n${state.selection.text}\n</untrusted_data>\n`
+      : ''
+  }${
+    state.quotes.length > 0
+      ? `- 用户本轮显式引用的上下文片段 / 画布视觉框选区域（共 ${state.quotes.length} 处）：\n${state.quotes
+          .map((q, idx) => {
+            const loc = [
+              q.kind === 'region' ? '画布框选区域' : '引用片段',
+              q.sectionTitle ? `模块「${q.sectionTitle}」` : '',
+              q.line ? (q.endLine && q.endLine > q.line ? `L${q.line}-L${q.endLine}` : `L${q.line}`) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            return `  ${idx + 1}. [${loc}]\n<untrusted_data name="quote_${idx + 1}">\n${q.text.slice(0, 1200)}${
+              q.cssHint ? `\n涉及样式与选择器：${q.cssHint.slice(0, 600)}` : ''
+            }\n</untrusted_data>`
+          })
+          .join('\n')}\n`
       : ''
   }
 ## 当前简历源码（1-based 行号，供 patch_resume / edit_column_layout 精确定位）
@@ -861,6 +913,18 @@ async function executeAgentTool(
     assignIfDefined('paperSize', args.paperSize)
     assignIfDefined('atsBlind', args.atsBlind)
     assignIfDefined('justify', args.justify)
+    if (typeof args.customCss === 'string') {
+      if (args.customCss.trim()) {
+        patch.customCss = args.customCss.slice(0, 3000)
+      } else {
+        delete patch.customCss
+      }
+      changedKeys.push('customCss')
+    }
+    if (args.elementStyles && typeof args.elementStyles === 'object' && !Array.isArray(args.elementStyles)) {
+      patch.elementStyles = args.elementStyles
+      changedKeys.push('elementStyles')
+    }
 
     const summary = String(args.summary || '已调整版式排版参数').slice(0, 80)
     if (changedKeys.length > 0) {
@@ -1057,6 +1121,74 @@ async function executeAgentTool(
       ok: true,
       summary: `估算 ${estPages} 页（云端测量暂不可用，按行高推算）`,
       output: fallback,
+    }
+  }
+
+  if (name === 'inspect_visual') {
+    const maxVisuals = guard.isGuest ? 1 : 2
+    if (state.visualInspectCalls >= maxVisuals) {
+      return {
+        ok: false,
+        summary: '本轮视觉截屏次数已达上限',
+        output: { error: `单轮对话最多视觉审阅 ${maxVisuals} 次，请结合当前版面数据直接完成修改。` },
+      }
+    }
+    if (guard.isGuest) {
+      const ok = await rateLimit(c, 'measure:guest', 3).catch(() => false)
+      if (!ok) {
+        return { ok: false, summary: '访客视觉审阅频率受限', output: { error: '请稍后再试或登录账号' } }
+      }
+    }
+    state.visualInspectCalls += 1
+    let savedPhoto = ''
+    if (state.resumeId && !guard.isGuest && state.hasPhoto) {
+      const extras = await loadResumeExtras(c.env.DB, state.resumeId).catch(() => null)
+      if (extras?.photo) savedPhoto = extras.photo
+    }
+    const rendered = await renderResume(c, {
+      md: state.md,
+      templateId: state.templateId,
+      opts: state.opts,
+      photo: savedPhoto || undefined,
+      type: 'png',
+      brand: false,
+      targetPages: state.targetPages,
+    }).catch(() => null)
+    if (!rendered || !rendered.bytes.length) {
+      return {
+        ok: false,
+        summary: '视觉渲染服务暂不可用（已降级为文本高度分析）',
+        output: { error: 'PNG 视觉渲染暂时不可用，请调用 measure_layout 或直接依据源码与样式分析。' },
+      }
+    }
+    state.pageMetrics = {
+      pageCount: rendered.metrics.pageCount,
+      contentHeightPx: rendered.metrics.contentHeightPx,
+      overflowPx: rendered.metrics.overflowPx,
+      fits: rendered.metrics.fits,
+      sectionHeights: rendered.metrics.sectionHeights,
+    }
+    // 将 PNG 转为 base64 Data URL，并在本轮工具调用结束后以多模态 image_url 喂给模型亲眼审阅
+    let binary = ''
+    const bytes = rendered.bytes
+    const chunkSize = 0x8000
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+    }
+    const dataUrl = `data:image/png;base64,${btoa(binary)}`
+    state.pendingVisualImageDataUrl = dataUrl
+    state.pendingVisualFocus = typeof args.focus === 'string' ? args.focus.trim().slice(0, 120) : ''
+    const summary = `已截取简历高清渲染图（${rendered.metrics.pageCount} 页 / ${rendered.metrics.contentHeightPx}px，${
+      rendered.metrics.fits ? '未超页' : `超 ${rendered.metrics.overflowPx}px`
+    }）`
+    return {
+      ok: true,
+      summary,
+      output: {
+        ok: true,
+        metrics: rendered.metrics,
+        note: '高清 PNG 简历渲染图已紧随本条工具返回以多模态图像形式附上，请直接观察整体视觉层次、对齐、留白、间距与自定义 CSS 渲染效果并给出诊断或继续精修。',
+      },
     }
   }
 
@@ -1352,6 +1484,7 @@ export function runResumeAgentStream(
     locale: input.context.locale === 'en' ? 'en' : 'zh',
     pageMetrics: input.context.pageMetrics ?? null,
     selection: input.context.selection ?? null,
+    quotes: Array.isArray(input.context.quotes) ? input.context.quotes.slice(0, 6) : [],
     resumeId: input.context.resumeId,
     masterId: input.context.masterId ?? null,
     scenarioId: input.context.scenarioId,
@@ -1359,6 +1492,8 @@ export function runResumeAgentStream(
     allowedExternalImageUrls: extractExternalImageUrls(initialMd),
     mutationCount: 0,
     measureCalls: 0,
+    visualInspectCalls: 0,
+    pendingVisualImageDataUrl: null,
   }
 
   const encoder = new TextEncoder()
@@ -1417,10 +1552,27 @@ export function runResumeAgentStream(
       }
 
       try {
-        // 静态系统指令固定在 messages[0] 永不变更，充分命中 DeepSeek 自动 Prompt Cache；实时工作区快照置于动态上下文中
+        // 静态系统指令固定在 messages[0] 永不变更，充分命中 Prompt Cache；实时工作区快照（含用户框选的多模态视觉附图）置于动态上下文中
+        const regionImages = state.quotes.filter(q => q.imageDataUrl)
+        const snapshotContent: string | LlmContentPart[] =
+          regionImages.length > 0
+            ? [
+                { type: 'text', text: buildWorkspaceSnapshot(state) },
+                ...regionImages.slice(0, 3).flatMap((q, i): LlmContentPart[] => [
+                  {
+                    type: 'text',
+                    text: `[画布视觉框选截图 #${i + 1}${q.sectionTitle ? ` · ${q.sectionTitle}` : ''}${
+                      q.line ? ` · L${q.line}${q.endLine && q.endLine > q.line ? `-L${q.endLine}` : ''}` : ''
+                    }]`,
+                  },
+                  { type: 'image_url', image_url: { url: q.imageDataUrl!, detail: 'high' } },
+                ]),
+              ]
+            : buildWorkspaceSnapshot(state)
+
         const llmMessages: LlmMessage[] = [
           { role: 'system', content: STATIC_SYSTEM_PROMPT },
-          { role: 'user', content: buildWorkspaceSnapshot(state) },
+          { role: 'user', content: snapshotContent },
           { role: 'assistant', content: '已读取当前工作区简历源码、模板、版面与 ATS 状态，请直接下达指令。' },
           ...historySlice.map(m => ({ role: m.role, content: m.content })),
         ]
@@ -1513,6 +1665,24 @@ export function runResumeAgentStream(
               tool_call_id: tc.id,
               name: tc.function.name,
               content: JSON.stringify(toolRes.output),
+            })
+          }
+
+          // 若本轮调用了 inspect_visual，紧随 tool result 注入真实渲染 PNG 图像供多模态模型直接“看图”审阅
+          if (state.pendingVisualImageDataUrl && round + 1 < maxRounds) {
+            const imgUrl = state.pendingVisualImageDataUrl
+            const focusNote = state.pendingVisualFocus
+            state.pendingVisualImageDataUrl = null
+            state.pendingVisualFocus = ''
+            llmMessages.push({
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `这是你刚才调用 inspect_visual 渲染出的最新简历成图${focusNote ? `（重点审阅：${focusNote}）` : ''}。请直接观察排版、对齐、留白、字体层次和自定义 CSS 视觉效果，如发现瑕疵请直接调用工具修复，否则给出精准视觉审阅结论。`,
+                },
+                { type: 'image_url', image_url: { url: imgUrl, detail: 'high' } },
+              ],
             })
           }
 

@@ -1,6 +1,6 @@
 // Admin 后台：Z Account Staff RBAC + Figma Studio UI3 原语与零 any
 import { useEffect, useState } from 'react'
-import type { AdminEvent, AdminStats, AdminUser } from '../../../../shared/types'
+import type { AdminEvent, AdminStats, AdminUser, CommunityTemplateItem } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
@@ -9,9 +9,11 @@ import { Alert, Badge, Button, Card, Icon, PageHeader, PageShell, Skeleton, Tabs
 export default function AdminPage() {
   const { me } = useAuth()
   const { toast } = useFeedback()
-  const [tab, setTab] = useState<'stats' | 'users' | 'events'>('stats')
+  const [tab, setTab] = useState<'stats' | 'users' | 'templates' | 'events'>('stats')
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [users, setUsers] = useState<AdminUser[] | null>(null)
+  const [tplSubs, setTplSubs] = useState<CommunityTemplateItem[] | null>(null)
+  const [expandedSubId, setExpandedSubId] = useState<string | null>(null)
   const [events, setEvents] = useState<AdminEvent[] | null>(null)
   const [denied, setDenied] = useState(false)
 
@@ -29,13 +31,18 @@ export default function AdminPage() {
         .adminUsers()
         .then(setUsers)
         .catch(() => setUsers([]))
+    } else if (tab === 'templates' && tplSubs === null) {
+      api
+        .adminTemplateSubmissions()
+        .then(setTplSubs)
+        .catch(() => setTplSubs([]))
     } else if (tab === 'events' && events === null) {
       api
         .adminEvents()
         .then(setEvents)
         .catch(() => setEvents([]))
     }
-  }, [tab, denied, users, events])
+  }, [tab, denied, users, tplSubs, events])
 
   if (denied || !me?.canReadAdmin) {
     return (
@@ -75,6 +82,7 @@ export default function AdminPage() {
               options={[
                 { value: 'stats', label: '数据看板' },
                 { value: 'users', label: '活跃用户' },
+                { value: 'templates', label: '模板审核' },
                 { value: 'events', label: '告警事件' },
               ]}
             />
@@ -158,6 +166,106 @@ export default function AdminPage() {
             </table>
           </div>
         </Card>
+      )}
+
+      {tab === 'templates' && (
+        <div className="space-y-3">
+          {tplSubs === null ? (
+            <Skeleton className="h-32" />
+          ) : tplSubs.length === 0 ? (
+            <Card padding="lg" className="text-center text-xs text-[var(--ink-muted)]">
+              暂无用户投稿的自定义模板。
+            </Card>
+          ) : (
+            tplSubs.map(item => {
+              const expanded = expandedSubId === item.id
+              return (
+                <Card key={item.id} padding="md" className="space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-[13px] text-[var(--ink-primary)]">{item.name}</span>
+                        <Badge
+                          tone={
+                            item.status === 'approved'
+                              ? 'success'
+                              : item.status === 'rejected'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                        >
+                          {item.status === 'approved' ? '已上架' : item.status === 'rejected' ? '已退回' : '待审核'}
+                        </Badge>
+                        <Badge tone="neutral">{item.category}</Badge>
+                        <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
+                          基底 {item.baseTemplateId} · {item.paperSize.toUpperCase()} · 使用 {item.usesCount} 次
+                        </span>
+                      </div>
+                      <div className="text-[var(--ink-secondary)]">
+                        作者：{item.authorName} · {new Date(item.createdAt).toLocaleString()}
+                        {item.description ? ` · ${item.description}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setExpandedSubId(expanded ? null : item.id)}
+                      >
+                        {expanded ? '收起源码/CSS' : '查看源码与 CSS'}
+                      </Button>
+                      {canWrite && item.status !== 'approved' && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon="check"
+                          onClick={async () => {
+                            await api.adminReviewTemplate(item.id, { status: 'approved', reviewNote: '已通过审核上架模板库' })
+                            setTplSubs(await api.adminTemplateSubmissions())
+                            toast(`模板「${item.name}」已审核通过并上架模板广场`, 'success')
+                          }}
+                        >
+                          通过上架
+                        </Button>
+                      )}
+                      {canWrite && item.status !== 'rejected' && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={async () => {
+                            await api.adminReviewTemplate(item.id, { status: 'rejected', reviewNote: '请补充脱敏示例或优化版面样式后重新提交' })
+                            setTplSubs(await api.adminTemplateSubmissions())
+                            toast(`已退回模板「${item.name}」`)
+                          }}
+                        >
+                          退回
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {expanded && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-default)]">
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-[var(--ink-secondary)]">自定义 CSS</div>
+                        <pre className="p-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] font-studio-mono text-[11px] max-h-56 overflow-auto whitespace-pre-wrap">
+                          {item.customCss || '（无自定义 CSS）'}
+                        </pre>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-[var(--ink-secondary)]">示例 CVMD 正文</div>
+                        <pre className="p-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] font-studio-mono text-[11px] max-h-56 overflow-auto whitespace-pre-wrap">
+                          {item.sampleMd.slice(0, 2000)}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              )
+            })
+          )}
+        </div>
       )}
 
       {tab === 'events' && (

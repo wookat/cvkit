@@ -32,13 +32,33 @@ export interface LlmToolDef {
   }
 }
 
+export type LlmContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string; detail?: 'low' | 'high' | 'auto' } }
+
 export interface LlmMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string | null
+  content: string | LlmContentPart[] | null
   reasoning_content?: string | null
   tool_calls?: LlmToolCall[]
   tool_call_id?: string
   name?: string
+}
+
+function hasMultimodalImages(messages: LlmMessage[]): boolean {
+  return messages.some(
+    m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'),
+  )
+}
+
+function stripImagesToTextFallback(messages: LlmMessage[]): LlmMessage[] {
+  return messages.map(m => {
+    if (!Array.isArray(m.content)) return m
+    const joined = m.content
+      .map(p => (p.type === 'text' ? p.text : '[已附带视觉截图；当前上游模型节点暂未启用图片输入，请改用随附的 DOM 行号、高度与样式信息继续完成任务]'))
+      .join('\n')
+    return { ...m, content: joined }
+  })
 }
 
 export interface PublicAiModelOption {
@@ -276,7 +296,7 @@ export async function callLlmStream(
       : opts.signal ?? timeoutSig
 
   try {
-    const doFetch = () =>
+    const doFetch = (msgs: LlmMessage[]) =>
       fetchFn(`${cfg.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -285,14 +305,19 @@ export async function callLlmStream(
           authorization: `Bearer ${cfg.apiKey}`,
         },
         signal: combinedSignal,
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, messages: msgs }),
       })
 
-    let r = await doFetch()
+    let r = await doFetch(opts.messages)
+    // 若上游模型节点拒收 image_url（HTTP 400/422），自动降级为纯文本上下文无感重试一次，保障对话永不崩溃
+    if (!r.ok && (r.status === 400 || r.status === 422) && hasMultimodalImages(opts.messages) && !combinedSignal.aborted) {
+      await r.body?.cancel().catch(() => {})
+      r = await doFetch(stripImagesToTextFallback(opts.messages))
+    }
     if (!r.ok && (r.status === 429 || r.status === 502 || r.status === 503) && !combinedSignal.aborted) {
       await r.body?.cancel().catch(() => {})
       await new Promise(resolve => setTimeout(resolve, 650))
-      if (!combinedSignal.aborted) r = await doFetch()
+      if (!combinedSignal.aborted) r = await doFetch(opts.messages)
     }
 
     if (!r.ok) {

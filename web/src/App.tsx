@@ -216,6 +216,7 @@ export default function App() {
         <Suspense fallback={PAGE_FALLBACK}>
           <EditorPage
             templateId={route.templateId}
+            communityTemplateId={route.communityTemplateId}
             exampleId={route.exampleId}
             masterId={masterId}
             resumeId={route.resumeId}
@@ -575,6 +576,7 @@ export default function App() {
             {route.page === 'templates' ? (
               <TemplateGallery
                 onPick={id => navigate({ page: 'editor', templateId: id })}
+                onPickCommunity={ctplId => navigate({ page: 'editor', communityTemplateId: ctplId })}
                 onOpenResume={id => navigate({ page: 'editor', resumeId: id })}
               />
             ) : route.page === 'resumes' ? (

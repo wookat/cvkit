@@ -12,6 +12,7 @@ import {
 import type {
   AgentMutation,
   AgentPageMetrics,
+  AgentQuoteItem,
   AgentReviewComment,
   AgentSelectionContext,
   AgentSseEvent,
@@ -510,6 +511,9 @@ export interface AiAgentPanelProps {
   onDeleteReviewComment?: (id: string) => void
   onMarkCommentsApplied?: (ids: string[]) => void
   onClearAppliedComments?: () => void
+  quotedItems?: AgentQuoteItem[]
+  onRemoveQuote?: (id: string) => void
+  onClearQuotes?: () => void
   onApplyMutation: (mutation: AgentMutation) => void
   onRestoreCheckpoint: (cp: AgentWorkspaceCheckpoint) => void
   onJumpToLine?: (line: number) => void
@@ -547,6 +551,9 @@ export default function AiAgentPanel({
   onDeleteReviewComment,
   onMarkCommentsApplied,
   onClearAppliedComments,
+  quotedItems = [],
+  onRemoveQuote,
+  onClearQuotes,
   onApplyMutation,
   onRestoreCheckpoint,
   onJumpToLine,
@@ -617,6 +624,7 @@ export default function AiAgentPanel({
     targetJd,
     scenarioId,
     personas,
+    quotedItems,
     resumeId,
     masterId,
     locale,
@@ -633,6 +641,7 @@ export default function AiAgentPanel({
     targetJd,
     scenarioId,
     personas,
+    quotedItems,
     resumeId,
     masterId,
     locale,
@@ -816,6 +825,7 @@ export default function AiAgentPanel({
       const snap = liveRef.current
       const effectiveJd = overrideJd !== undefined ? overrideJd : snap.targetJd
       const effectiveSel = overrideSelection !== undefined ? overrideSelection : selectionCtx
+      const activeQuotes = snap.quotedItems.slice(0, 6)
       const checkpoint: AgentWorkspaceCheckpoint = {
         md: snap.md,
         opts: JSON.parse(JSON.stringify(snap.opts)) as PaperOptions,
@@ -1020,6 +1030,7 @@ export default function AiAgentPanel({
               personas: snap.personas.length > 0 ? snap.personas : undefined,
               pageMetrics: snap.pageMetrics,
               selection: effectiveSel,
+              ...(activeQuotes.length > 0 ? { quotes: activeQuotes } : {}),
             },
           },
           {
@@ -1083,6 +1094,7 @@ export default function AiAgentPanel({
               if (ev.type === 'done') {
                 receivedTerminal = true
                 succeeded = true
+                if (activeQuotes.length > 0) onClearQuotes?.()
                 if (ev.isGuest && typeof ev.guestRemaining === 'number') setGuestRemaining(ev.guestRemaining)
                 patchAssistant(cur => {
                   const nextSegs = finalizeSegmentsOnEnd(cur.segments ?? [])
@@ -1179,7 +1191,7 @@ export default function AiAgentPanel({
 
   const quickMissions = useMemo(() => {
     const items: Array<{
-      icon: 'sparkles' | 'check' | 'sliders' | 'layout-grid' | 'file-text' | 'wand'
+      icon: 'sparkles' | 'check' | 'sliders' | 'layout-grid' | 'file-text' | 'wand' | 'palette'
       label: string
       prompt: string
     }> = []
@@ -1205,6 +1217,11 @@ export default function AiAgentPanel({
     }
     items.push(
       {
+        icon: 'palette',
+        label: '视觉看图审阅 + 写自定义 CSS 精修版面',
+        prompt: '请先调用 inspect_visual 亲眼审阅当前简历渲染成图，诊断整体留白、对齐与视觉层次，再通过 update_design 编写一套克制高级的 customCss 美化标题、标签与间距，完成后再看图确认效果。',
+      },
+      {
         icon: 'layout-grid',
         label: '为我的方向推荐并换一套高级皮肤',
         prompt: '请分析我这份简历的岗位方向，从 160 套模板库中挑一套最专业清爽的旗舰皮肤帮我一键切换，并顺手把主题色和版式微调到最佳状态。',
@@ -1213,11 +1230,6 @@ export default function AiAgentPanel({
         icon: 'file-text',
         label: '整份翻译为专业英文简历 + US Letter',
         prompt: '请把这份简历完整翻译为地道专业的英文简历（保持 CVMD 1.0 排版结构），并自动把纸张切换为 US Letter。',
-      },
-      {
-        icon: 'wand',
-        label: '从零开始：先问我背景，帮我写整份简历',
-        prompt: '我想重新做一份高分简历，请你像专业求职顾问一样先问我 3 个最关键的背景问题，收集完信息后直接帮我生成完整 CVMD 1.0 简历。',
       },
     )
     return items.slice(0, 4)
@@ -1941,6 +1953,81 @@ export default function AiAgentPanel({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Codex 式显式引用上下文芯片（文字选区引用 + 画布视觉框选截图引用） */}
+        {quotedItems.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)] px-0.5">
+              <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-fg)]">
+                <Icon name="quote" size={11} />
+                <span>已引用上下文 ({quotedItems.length}) · 本轮提问将随同发给多模态 Agent</span>
+              </span>
+              {onClearQuotes && (
+                <button
+                  type="button"
+                  onClick={onClearQuotes}
+                  className="hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  清空
+                </button>
+              )}
+            </div>
+            <div className="space-y-1 max-h-36 overflow-y-auto">
+              {quotedItems.map(q => (
+                <div
+                  key={q.id}
+                  className="flex items-start gap-2 p-1.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)]/50 bg-[var(--accent-soft)]/35 text-[11px]"
+                >
+                  {q.imageDataUrl && (
+                    <img
+                      src={q.imageDataUrl}
+                      alt="画布框选区域预览"
+                      className="w-14 h-10 object-cover object-top rounded-[4px] border border-[var(--border-default)] bg-white shrink-0"
+                    />
+                  )}
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1 flex-wrap text-[10px]">
+                      <span className="px-1 py-[0.5px] rounded bg-[var(--surface-card)] border border-[var(--border-default)] font-medium text-[var(--accent-fg)]">
+                        {q.kind === 'region' ? '画布框选' : '文字引用'}
+                      </span>
+                      {q.sectionTitle && (
+                        <span className="font-medium text-[var(--ink-primary)] truncate max-w-[110px]">
+                          {q.sectionTitle}
+                        </span>
+                      )}
+                      {q.line && (
+                        <button
+                          type="button"
+                          onClick={() => onJumpToLine?.(q.line!)}
+                          className="font-studio-mono text-[var(--accent-fg)] hover:underline cursor-pointer"
+                        >
+                          L{q.line}
+                          {q.endLine && q.endLine > q.line ? `-L${q.endLine}` : ''}
+                        </button>
+                      )}
+                    </div>
+                    <div className="text-[var(--ink-secondary)] truncate">{q.text.slice(0, 72)}</div>
+                    {q.cssHint && (
+                      <div className="text-[10px] font-studio-mono text-[var(--ink-muted)] truncate">
+                        {q.cssHint.slice(0, 68)}
+                      </div>
+                    )}
+                  </div>
+                  {onRemoveQuote && (
+                    <button
+                      type="button"
+                      aria-label="移除该条引用"
+                      onClick={() => onRemoveQuote(q.id)}
+                      className="h-5 w-5 rounded flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer shrink-0"
+                    >
+                      <Icon name="x" size={11} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

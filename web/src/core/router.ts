@@ -18,6 +18,7 @@ export type PageKey =
 export interface AppRoute {
   page: PageKey
   templateId: string
+  communityTemplateId?: string
   resumeId?: string
   exampleId: string
   watchToken?: string
@@ -50,6 +51,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   const qs = new URLSearchParams(search)
   const r = qs.get('r') || undefined
   const tpl = qs.get('tpl') || ''
+  const ctpl = qs.get('ctpl') || undefined
   const ex = qs.get('ex') || ''
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
 
@@ -79,12 +81,13 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     }
   }
 
-  // 兼容旧链接 /?r=... /?tpl=... 以及规范路径 /editor?r=... /editor?tpl=...
-  if (r || tpl) {
+  // 兼容旧链接 /?r=... /?tpl=... 以及规范路径 /editor?r=... /editor?tpl=... /editor?ctpl=...
+  if (r || tpl || ctpl) {
     return {
       page: 'editor',
       resumeId: r,
       templateId: tpl,
+      ...(ctpl ? { communityTemplateId: ctpl } : {}),
       exampleId: ex,
       ...(qs.get('ai') === '1' ? { openAi: true } : {}),
     }
@@ -121,6 +124,7 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
   if (route.page === 'editor') {
     const qs = new URLSearchParams()
     if (route.resumeId) qs.set('r', route.resumeId)
+    else if (route.communityTemplateId) qs.set('ctpl', route.communityTemplateId)
     else if (route.templateId) qs.set('tpl', route.templateId)
     if (route.exampleId) qs.set('ex', route.exampleId)
     if (route.openAi) qs.set('ai', '1')

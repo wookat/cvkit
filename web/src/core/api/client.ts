@@ -8,6 +8,7 @@ import type {
   ApiProblem,
   BridgeDevice,
   BridgeTaskView,
+  CommunityTemplateItem,
   GalleryResumeSummary,
   ItemVariant,
   LiveTokenResponse,
@@ -161,6 +162,36 @@ export const api = {
   adminUpdateUser: (userId: string, b: { aiCredits: number }) =>
     req<{ ok: true }>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify(b) }),
   adminEvents: () => req<AdminEvent[]>('/admin/events'),
+  adminTemplateSubmissions: () => req<CommunityTemplateItem[]>('/admin/template-submissions'),
+  adminReviewTemplate: (id: string, b: { status: 'approved' | 'rejected' | 'pending'; reviewNote?: string }) =>
+    req<{ ok: true; id: string; status: string }>(`/admin/template-submissions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(b),
+    }),
+
+  // 创作者自定义模板社区 & 投稿
+  communityTemplates: () => req<CommunityTemplateItem[]>('/community-templates'),
+  communityTemplate: (id: string) => req<CommunityTemplateItem>(`/community-templates/${encodeURIComponent(id)}`),
+  myTemplateSubmissions: () => req<CommunityTemplateItem[]>('/my-template-submissions'),
+  submitCommunityTemplate: (b: {
+    name: string
+    description?: string
+    baseTemplateId: string
+    category?: string
+    tags?: string[]
+    lang?: 'zh' | 'en' | 'bilingual'
+    paperSize?: 'a4' | 'letter'
+    primaryColor?: string
+    customCss?: string
+    sampleMd: string
+    paperOptsJson?: string
+  }) =>
+    req<CommunityTemplateItem>('/template-submissions', {
+      method: 'POST',
+      body: JSON.stringify(b),
+    }),
+  deleteTemplateSubmission: (id: string) =>
+    req<{ ok: true }>(`/template-submissions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // 收藏
   favorites: () => req<string[]>('/favorites'),

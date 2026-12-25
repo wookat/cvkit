@@ -142,6 +142,13 @@ describe('CVMD 1.0 parser (shared/mth) & legacy migrator', () => {
     expect(imgs).not.toContain('<p><p>')
     expect(imgs).toContain('src="/i/a8f20c94e1b7.webp"')
     expect(imgs).toContain('src="/i/112233445566.png"')
+
+    // Strips legacy Milkdown-escaped \[约 X 条] back to clean [约 X 条] while shielding inline code
+    const brackets = markdownToHTML('样式规则 \\[约 X 条\\]，指标提升 \\[约 X%]，代码保留 `\\[raw]`')
+    expect(brackets).toContain('样式规则 [约 X 条]')
+    expect(brackets).toContain('指标提升 [约 X%]')
+    expect(brackets).not.toContain('\\[约')
+    expect(brackets).toContain('<code class="single-code">\\[raw]</code>')
   })
 
   it('migrates legacy CodeCV markdown deterministically and idempotently with O(1) fast-path', () => {

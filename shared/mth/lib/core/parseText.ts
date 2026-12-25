@@ -73,7 +73,10 @@ export function parseNormalText(text: string, inner = false, line?: number): str
   // Step 6: Whitelisted non-word-bounded :icon: (and legacy icon:name), skipping HTML tags
   result = parseIconsOutsideTags(result)
 
-  // Step 7: Restore shielded inline code tokens and escaped \||
+  // Step 7: Restore shielded inline code tokens, escaped \||, and strip benign markdown \[ / \] escapes outside inline code
+  if (result.includes('\\[') || result.includes('\\]')) {
+    result = result.replace(/\\(\[|\])/g, '$1')
+  }
   if (codeTokens.length) {
     result = result.replace(/\uE000CODE_(\d+)\uE001/g, (_m, idx: string) => codeTokens[Number(idx)] ?? '')
   }

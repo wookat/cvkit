@@ -65,6 +65,7 @@ export default function EditorToolbar({
   rid,
   onOpenHistory,
   onCopyLiveLink,
+  onOpenSubmitTemplate,
   aiOpen,
   onToggleAi,
   saveErr,
@@ -131,6 +132,7 @@ export default function EditorToolbar({
   rid?: string
   onOpenHistory: () => void
   onCopyLiveLink?: () => void
+  onOpenSubmitTemplate?: () => void
   aiOpen: boolean
   onToggleAi: () => void
   saveErr: string
@@ -539,6 +541,17 @@ export default function EditorToolbar({
                   },
                 ]
               : []),
+          ...(onOpenSubmitTemplate
+            ? [
+                {
+                  id: 'submit-template',
+                  label: locale === 'en' ? 'Submit Custom Template' : '投稿为官方模板',
+                  icon: 'palette' as const,
+                  dividerBefore: true,
+                  onSelect: onOpenSubmitTemplate,
+                },
+              ]
+            : []),
           {
             id: 'theme',
             label: dark ? t('nav.themeToLight') : t('nav.themeToDark'),

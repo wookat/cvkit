@@ -12,6 +12,7 @@ import { registerAiRoutes, registerPublicAiRoutes } from './_routes/ai'
 import { registerBridgeRoutes } from './_routes/bridge'
 import { registerWorkspaceRoutes } from './_routes/workspace'
 import { registerAdminRoutes } from './_routes/admin'
+import { registerAuthedTemplateRoutes, registerPublicTemplateRoutes } from './_routes/templates'
 
 const app = new Hono<ApiEnv>().basePath('/api')
 
@@ -37,6 +38,7 @@ app.use('*', async (c, next) => {
 
 // 1. 公开读、可选鉴权导出/测量、双模鉴权 MCP、免登录可用双模 AI Agent
 registerPublicRoutes(app)
+registerPublicTemplateRoutes(app)
 registerPublicAiRoutes(app)
 
 // 2. Z Account JWT / 个人 cvk_* API 密钥鉴权闸 + 私有 API 禁缓存（/mcp-tokens 与 /admin/* 内部严格限 JWT）
@@ -61,6 +63,7 @@ registerResumeRoutes(app)
 registerAiRoutes(app)
 registerBridgeRoutes(app)
 registerWorkspaceRoutes(app)
+registerAuthedTemplateRoutes(app)
 registerAdminRoutes(app)
 
 // 4. 统一 RFC 9457 错误处理 + 5xx 写入 ops_events

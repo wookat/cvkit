@@ -76,6 +76,17 @@ describe('normalizeChunk 编辑块路径', () => {
     expect(norm).not.toContain('\\[教育]')
     expect(norm).not.toContain('\\==提升')
   })
+
+  it('方括号占位符 [约 X 条] 与 [约 X%] 往返不被转义为 \\[约 X 条]，且不误伤行内代码与链接', () => {
+    const chunk = '覆盖 **100+** 样式规则 [约 X 条]，回归耗时缩短 [约 Y%]，参考 [文档](https://a.com) 与 `\\[kept]`'
+    const norm = normalizeChunk(chunk)
+    expect(norm).toContain('[约 X 条]')
+    expect(norm).toContain('[约 Y%]')
+    expect(norm).not.toContain('\\[约 X 条]')
+    expect(norm).not.toContain('\\[约 Y%]')
+    expect(norm).toContain('[文档](https://a.com)')
+    expect(norm).toContain('`\\[kept]`')
+  })
 })
 
 describe('normalizeMd 语料级', () => {

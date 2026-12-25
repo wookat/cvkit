@@ -43,7 +43,13 @@ export function unescapeCvmdSyntax(md: string): string {
       const flush = () => {
         if (!plain) return
         let seg = plain
-        seg = seg.replace(/\\\[([^\[\]\n]+)\]\{(#[0-9a-fA-F]{3,6})\}/g, '[$1]{$2}')
+        // 1. CVMD 1.0 彩色文字 [text]{#hex}
+        seg = seg.replace(/\\\[([^\[\]\n]+)\\?\]\{(#[0-9a-fA-F]{3,6})\}/g, '[$1]{$2}')
+        // 2. 普通方括号占位符与编号（如 [约 X 条]、[约 X%]、[J1]），Milkdown/Remark 会自动转义为 \[...]；排除 Markdown 链接 [text](url)
+        seg = seg.replace(/\\\[([^\[\]\n]+?)\\?\](?!\()/g, '[$1]')
+        // 3. 兜底剥离孤立的 \[ 或 \] 转义
+        seg = seg.replace(/\\\[(?![^\[\]\n]*\]\()/g, '[').replace(/\\\](?!\()/g, ']')
+        // 4. CVMD 1.0 荧光高亮 ==body==(#hex)
         seg = seg.replace(
           /\\==((?:(?!==)[^\n])+?)==(?:\((#[0-9a-fA-F]{3,8})\))?/g,
           (_m, body: string, hex?: string) => (hex ? `==${body}==(${hex})` : `==${body}==`),

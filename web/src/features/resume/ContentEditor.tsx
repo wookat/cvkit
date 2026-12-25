@@ -36,6 +36,7 @@ import {
   type ColumnAlign,
 } from '../../../../shared/columnRatios'
 import { ICON_NAME_SET, renderInlineSvgIcon } from '../../../../shared/mth/icons'
+import { parseNormalText } from '../../../../shared/mth/lib/core/parseText'
 import {
   isAnyContainerOpen,
   isCvmdClose,
@@ -57,14 +58,21 @@ import { normalizeMd } from '../../core/serial/normalize'
 import { unescapeCvmdSyntax } from '../../core/serial/surgical'
 import { Button, DropdownMenu, Icon } from '../../design-system'
 import {
+  applyInlineFormatInElement,
+  serializeEditableDomToMd,
+  type InlineFormatKind,
+} from './canvasEdit'
+import {
   parseSimpleFlexBlock,
   serializeSimpleFlexBlock,
   type ParsedFlexColumnBlock,
 } from './canvasLayoutEdit'
 import { ColumnDistributionPanel } from './ColumnDistributionPopover'
+import { sanitizePastedPlainText } from './InlineRichInput'
 import { canonicalImageKey, isAvatarImageRef, normalizeCanonicalImageSrc } from './imageMarkdown'
 import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
 import type { InlineImageRef } from './PreviewPane'
+import SelectionActionBubble from './SelectionActionBubble'
 import {
   DEFAULT_INLINE_IMAGE_WIDTH,
   DEFAULT_WATERMARK_OPACITY,
@@ -276,17 +284,19 @@ interface SlashMenuState {
 interface SelectionAiBubble {
   text: string
   top: number
+  bottom: number
   left: number
+  inRichCell?: boolean
+}
+
+interface ActiveRichCellCtx {
+  el: HTMLElement
+  commit: () => void
 }
 
 const cvStudioPluginKey = new PluginKey('cvkit-studio-md-visual')
 // 同时支持 CVMD 1.0 白名单 :name: 与历史 icon:name（与 shared/mth/parseText.ts 路径与词边界完全一致）
 const ICON_SYNTAX_RE = /(?:(?<![A-Za-z0-9_/:-]):([a-zA-Z0-9_]+):(?![A-Za-z0-9_/:-])|(?<![A-Za-z0-9_/:-])icon:([a-zA-Z0-9_]+)\b)/g
-
-function autoSizeTextarea(ta: HTMLTextAreaElement) {
-  ta.style.height = 'auto'
-  ta.style.height = `${Math.max(26, ta.scrollHeight)}px`
-}
 
 function clampNum(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v))
@@ -347,6 +357,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
   onOpenColPopover: (req: ColPopoverRequest) => void
   onSlashChange: (state: SlashMenuState | null) => void
   onSelectionChange?: (bubble: SelectionAiBubble | null) => void
+  onActiveRichCellChange?: (ctx: ActiveRichCellCtx | null) => void
   onSlashKeyDown: (key: string) => boolean
   getImageConfig: (key: string) => InlineImageConfig | undefined
   onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
@@ -361,7 +372,9 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
         spellcheck: 'false',
       },
       handleDOMEvents: {
-        blur() {
+        blur(_view, event) {
+          const rel = (event as FocusEvent).relatedTarget as HTMLElement | null
+          if (rel?.closest('[data-cv-selection-bubble="1"]')) return false
           callbacks.onSlashChange(null)
           callbacks.onSelectionChange?.(null)
           return false
@@ -633,24 +646,20 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
         code_block(initialNode, view, getPos) {
           const lang = String(initialNode.attrs?.language || '')
 
-          // 1. Envelope / nested directive divider pill
+          // 1. 去模板化隐藏结构边界锚点：后台 100% 无损保留 ::: header / ::: cols / ::: / |||，界面保持 Word 级极净文档观感
           if (lang === CV_DIR) {
-            const pill = document.createElement('div')
-            pill.className = 'cv-dir-pill'
-            pill.contentEditable = 'false'
-            const applyLabel = (n: PMNode) => {
-              const raw = n.textContent.trim()
-              pill.setAttribute('data-cv-dir-label', formatDirectiveLabel(raw))
-              pill.title = `模板排版边界（${raw}），已自动保护`
-            }
-            applyLabel(initialNode)
+            const anchor = document.createElement('div')
+            anchor.className = 'cv-dir-anchor'
+            anchor.contentEditable = 'false'
+            anchor.setAttribute('aria-hidden', 'true')
+            anchor.setAttribute('data-cv-dir-label', formatDirectiveLabel(initialNode.textContent.trim()))
             return {
-              dom: pill,
+              dom: anchor,
               stopEvent: () => true,
               ignoreMutation: () => true,
               update(nextNode: PMNode) {
                 if (nextNode.type !== initialNode.type || nextNode.attrs?.language !== CV_DIR) return false
-                applyLabel(nextNode)
+                anchor.setAttribute('data-cv-dir-label', formatDirectiveLabel(nextNode.textContent.trim()))
                 return true
               },
             }
@@ -796,7 +805,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
             grid.className = 'cv-col-grid'
             grid.style.gridTemplateColumns = parsed.widths.map(w => `minmax(60px, ${w}fr)`).join(' ')
 
-            const textareas: HTMLTextAreaElement[] = []
+            const richCells: HTMLDivElement[] = []
 
             for (let idx = 0; idx < count; idx++) {
               const cell = document.createElement('div')
@@ -884,22 +893,122 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                 cell.appendChild(delBtn)
               }
 
-              const ta = document.createElement('textarea')
-              ta.className = 'cv-col-input'
-              ta.rows = 1
-              ta.value = parsed.contents[idx] ?? ''
-              ta.placeholder = idx === 0 ? '标题 / 公司' : idx === count - 1 ? '时间 / 地点' : '职位 / 专业'
-              ta.style.textAlign = parsed.aligns[idx] ?? 'left'
-              ta.setAttribute('aria-label', `多栏第 ${idx + 1} 列内容`)
-              ta.addEventListener('input', () => {
-                autoSizeTextarea(ta)
+              // 所见即所得富文本多栏单元格：真实渲染加粗/斜体/标签胶囊/荧光高亮/图标，彻底告别露出 ** 星号，支持局部选区加粗、引用与批注！
+              const rich = document.createElement('div')
+              rich.className = 'cv-col-rich'
+              rich.contentEditable = 'true'
+              rich.spellcheck = false
+              rich.setAttribute('role', 'textbox')
+              rich.setAttribute('aria-label', `多栏第 ${idx + 1} 列内容`)
+              rich.setAttribute(
+                'data-placeholder',
+                idx === 0 ? '标题 / 公司' : idx === count - 1 ? '时间 / 地点' : '职位 / 专业',
+              )
+              rich.style.textAlign = parsed.aligns[idx] ?? 'left'
+              rich.innerHTML = parseNormalText(parsed.contents[idx] ?? '', true)
+
+              let isComposing = false
+              const syncCellToMd = () => {
                 const latest = getLatest()
+                const nextMd = serializeEditableDomToMd(rich)
+                if ((latest.contents[idx] ?? '') === nextMd) return
                 const nextContents = [...latest.contents]
-                nextContents[idx] = ta.value
+                nextContents[idx] = nextMd
                 commitBlock({ ...latest, contents: nextContents }, false)
+              }
+
+              const reportCellSelection = () => {
+                const sel = window.getSelection()
+                if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+                  callbacks.onSelectionChange?.(null)
+                  return
+                }
+                const range = sel.getRangeAt(0)
+                if (!rich.contains(range.commonAncestorContainer)) return
+                const selectedText = sel.toString().trim()
+                if (selectedText.length < 1) {
+                  callbacks.onSelectionChange?.(null)
+                  return
+                }
+                const rect = range.getBoundingClientRect()
+                if (!rect || (rect.width === 0 && rect.height === 0)) return
+                callbacks.onSelectionChange?.({
+                  text: selectedText.slice(0, 1500),
+                  top: rect.top,
+                  bottom: rect.bottom,
+                  left: rect.left + rect.width / 2,
+                  inRichCell: true,
+                })
+              }
+
+              rich.addEventListener('focus', () => {
+                callbacks.onActiveRichCellChange?.({ el: rich, commit: syncCellToMd })
               })
-              ta.addEventListener('keydown', e => {
-                if (e.key === 'Backspace' && ta.value === '' && count > 1) {
+              rich.addEventListener('blur', e => {
+                const rel = (e as FocusEvent).relatedTarget as HTMLElement | null
+                if (rel?.closest('[data-cv-selection-bubble="1"]') || rel?.closest('[data-cv-md-toolbar="1"]')) {
+                  return
+                }
+                if (!isComposing) syncCellToMd()
+                callbacks.onActiveRichCellChange?.(null)
+                callbacks.onSelectionChange?.(null)
+              })
+              rich.addEventListener('compositionstart', () => {
+                isComposing = true
+              })
+              rich.addEventListener('compositionend', () => {
+                isComposing = false
+                syncCellToMd()
+              })
+              rich.addEventListener('input', () => {
+                if (!isComposing) syncCellToMd()
+              })
+              rich.addEventListener('mouseup', () => requestAnimationFrame(reportCellSelection))
+              rich.addEventListener('keyup', () => requestAnimationFrame(reportCellSelection))
+              rich.addEventListener('paste', e => {
+                e.preventDefault()
+                const clean = sanitizePastedPlainText(e.clipboardData?.getData('text/plain') || '')
+                if (!clean) return
+                try {
+                  document.execCommand('insertText', false, clean)
+                } catch {
+                  rich.textContent = `${rich.textContent || ''}${clean}`
+                }
+                syncCellToMd()
+              })
+              rich.addEventListener('keydown', e => {
+                if (e.isComposing || isComposing) return
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (applyInlineFormatInElement(document, rich, 'strong')) syncCellToMd()
+                  return
+                }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (applyInlineFormatInElement(document, rich, 'i')) syncCellToMd()
+                  return
+                }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (applyInlineFormatInElement(document, rich, 'code')) syncCellToMd()
+                  return
+                }
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  syncCellToMd()
+                  const nextIdx = idx + 1
+                  if (nextIdx < richCells.length) {
+                    richCells[nextIdx].focus()
+                  } else {
+                    rich.blur()
+                    view.focus()
+                  }
+                  return
+                }
+                if (e.key === 'Backspace' && !(rich.textContent || '').trim() && count > 1) {
                   e.preventDefault()
                   e.stopPropagation()
                   const latest = getLatest()
@@ -919,28 +1028,27 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                 }
                 if (e.key === 'Tab') {
                   const targetIdx = e.shiftKey ? idx - 1 : idx + 1
-                  if (targetIdx >= 0 && targetIdx < textareas.length) {
+                  if (targetIdx >= 0 && targetIdx < richCells.length) {
                     e.preventDefault()
-                    textareas[targetIdx].focus()
+                    richCells[targetIdx].focus()
                   }
                   return
                 }
                 if (e.key === 'Escape') {
                   e.preventDefault()
-                  ta.blur()
+                  rich.blur()
                   view.focus()
                 }
               })
-              textareas.push(ta)
-              cell.appendChild(ta)
+              richCells.push(rich)
+              cell.appendChild(rich)
               grid.appendChild(cell)
             }
 
             wrap.appendChild(grid)
             requestAnimationFrame(() => {
-              for (const ta of textareas) autoSizeTextarea(ta)
-              if (typeof focusIdx === 'number' && textareas[focusIdx]) {
-                textareas[focusIdx].focus()
+              if (typeof focusIdx === 'number' && richCells[focusIdx]) {
+                richCells[focusIdx].focus()
               }
             })
           }
@@ -986,14 +1094,16 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
           if (!sel.empty) {
             callbacks.onSlashChange(null)
             const selectedText = state.doc.textBetween(sel.from, sel.to, '\n').trim()
-            if (selectedText.length >= 2) {
+            if (selectedText.length >= 1) {
               try {
                 const startCoords = view.coordsAtPos(sel.from)
                 const endCoords = view.coordsAtPos(sel.to)
                 callbacks.onSelectionChange?.({
                   text: selectedText.slice(0, 1500),
-                  top: Math.max(48, Math.min(startCoords.top, endCoords.top) - 38),
+                  top: Math.min(startCoords.top, endCoords.top),
+                  bottom: Math.max(startCoords.bottom, endCoords.bottom),
                   left: (startCoords.left + endCoords.left) / 2,
+                  inRichCell: false,
                 })
               } catch {
                 callbacks.onSelectionChange?.(null)
@@ -1051,6 +1161,8 @@ const ContentEditor = forwardRef<
     onReplaceInlineImage?: (img: InlineImageRef, file: File) => void
     onRemoveInlineImage?: (img: InlineImageRef) => void
     onTriggerAi?: (req: { prompt: string; autoSend?: boolean; selection?: AgentSelectionContext | null }) => void
+    onQuoteToAgent?: (quote: { kind: 'text'; source: 'md'; text: string }) => void
+    onAddReviewComment?: (c: { source: 'md'; excerpt: string; comment: string }) => void
     fullWidth?: boolean
   }
 >(function ContentEditor(
@@ -1064,6 +1176,8 @@ const ContentEditor = forwardRef<
     onReplaceInlineImage,
     onRemoveInlineImage,
     onTriggerAi,
+    onQuoteToAgent,
+    onAddReviewComment,
     fullWidth = false,
   },
   ref,
@@ -1101,6 +1215,7 @@ const ContentEditor = forwardRef<
   const [colPopover, setColPopover] = useState<ColPopoverRequest | null>(null)
   const [slashState, setSlashState] = useState<SlashMenuState | null>(null)
   const [selectionAi, setSelectionAi] = useState<SelectionAiBubble | null>(null)
+  const activeRichCellRef = useRef<ActiveRichCellCtx | null>(null)
   const [slashIdx, setSlashIdx] = useState(0)
   const suppressEmitRef = useRef(false)
   const slashStateRef = useRef<SlashMenuState | null>(null)
@@ -1306,6 +1421,9 @@ const ContentEditor = forwardRef<
       onOpenColPopover: req => setColPopover(req),
       onSlashChange: next => setSlashState(next),
       onSelectionChange: next => setSelectionAi(next),
+      onActiveRichCellChange: ctx => {
+        activeRichCellRef.current = ctx
+      },
       onSlashKeyDown: key => {
         const st = slashStateRef.current
         const items = filteredSlashRef.current
@@ -1388,6 +1506,42 @@ const ContentEditor = forwardRef<
     })
   }
 
+  /** 统一局部格式化：无论光标/选区位于多栏富文本单元格内还是普通 ProseMirror 正文中，均精准仅格式化选中子串 */
+  const applySmartInlineFormat = (kind: Exclude<InlineFormatKind, 'link'>) => {
+    const cell = activeRichCellRef.current
+    if (cell && cell.el.isConnected) {
+      const sel = window.getSelection()
+      if (sel && sel.rangeCount > 0 && cell.el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+        if (applyInlineFormatInElement(document, cell.el, kind)) {
+          cell.commit()
+          return
+        }
+      }
+    }
+    if (kind === 'strong') {
+      runCmd(toggleStrongCommand.key)
+      return
+    }
+    if (kind === 'i') {
+      runCmd(toggleEmphasisCommand.key)
+      return
+    }
+    if (kind === 'code') {
+      runCmd(toggleInlineCodeCommand.key)
+      return
+    }
+    if (kind === 'highlight') {
+      const view = pmViewRef.current
+      if (!view || view.state.selection.empty) return
+      const { from, to } = view.state.selection
+      const selText = view.state.doc.textBetween(from, to, '')
+      if (!selText) return
+      const wrapped = selText.startsWith('==') && selText.endsWith('==') ? selText.slice(2, -2) : `==${selText}==`
+      view.dispatch(view.state.tr.insertText(wrapped, from, to))
+      view.focus()
+    }
+  }
+
   return (
     <div className="h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] relative">
       {onInsertImage && (
@@ -1419,13 +1573,17 @@ const ContentEditor = forwardRef<
         />
       )}
 
-      {/* 标准 Markdown 自适应换行富文本工具栏 */}
-      <div className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 min-h-9 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 shrink-0">
+      {/* 标准 Markdown 自适应换行富文本工具栏（Word 级通用文档编辑体验，支持多栏格子内局部加粗/斜体/标签/高亮） */}
+      <div
+        data-cv-md-toolbar="1"
+        className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 min-h-9 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 shrink-0"
+      >
         <Button
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 font-semibold shrink-0"
           title="一级标题"
+          onMouseDown={e => e.preventDefault()}
           onClick={() => runCmd(wrapInHeadingCommand.key, 1)}
         >
           H1
@@ -1435,6 +1593,7 @@ const ContentEditor = forwardRef<
           size="sm"
           className="h-7 px-1.5 font-semibold shrink-0"
           title="章节标题"
+          onMouseDown={e => e.preventDefault()}
           onClick={() => runCmd(wrapInHeadingCommand.key, 2)}
         >
           H2
@@ -1444,6 +1603,7 @@ const ContentEditor = forwardRef<
           size="sm"
           className="h-7 px-1.5 font-semibold shrink-0"
           title="小节标题"
+          onMouseDown={e => e.preventDefault()}
           onClick={() => runCmd(wrapInHeadingCommand.key, 3)}
         >
           H3
@@ -1453,8 +1613,9 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="加粗"
-          onClick={() => runCmd(toggleStrongCommand.key)}
+          title="加粗选中文字（正文与多栏单元格均支持，Ctrl+B）"
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => applySmartInlineFormat('strong')}
         >
           <Icon name="bold" size={13} />
         </Button>
@@ -1462,8 +1623,9 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="斜体"
-          onClick={() => runCmd(toggleEmphasisCommand.key)}
+          title="斜体（Ctrl+I）"
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => applySmartInlineFormat('i')}
         >
           <Icon name="italic" size={13} />
         </Button>
@@ -1471,10 +1633,21 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="行内代码标签"
-          onClick={() => runCmd(toggleInlineCodeCommand.key)}
+          title="行内标签胶囊（如 985 / React，Ctrl+E）"
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => applySmartInlineFormat('code')}
         >
           <Icon name="code" size={13} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-1.5 shrink-0 text-[11px] font-semibold"
+          title="荧光高亮（==选中文字==）"
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => applySmartInlineFormat('highlight')}
+        >
+          <span className="px-1 py-[1px] rounded-[3px] bg-[#fef08a]/85 text-[#713f12]">高亮</span>
         </Button>
         <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
         <Button
@@ -1599,53 +1772,37 @@ const ContentEditor = forwardRef<
         <div
           ref={host}
           className={`content-editor ${
-            fullWidth ? 'max-w-[760px] mx-auto px-6 sm:px-10 py-6' : 'max-w-[760px] mx-auto px-4 sm:px-5 py-4'
-          } text-[13.5px] leading-[1.7] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2.5 [&_h1]:text-[21px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[14px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:font-mono [&_code]:text-[12px] [&_.cv-icon-token]:px-1 [&_.cv-icon-token]:py-[1px] [&_.cv-icon-token]:rounded-[4px] [&_.cv-icon-token]:bg-[var(--accent-soft)] [&_.cv-icon-token]:text-[var(--accent-fg)] [&_.cv-icon-token]:font-mono [&_.cv-icon-token]:text-[11px] [&_.cv-icon-collapsed]:text-[0px] [&_.cv-icon-collapsed]:tracking-tighter [&_.cv-icon-collapsed]:text-transparent [&_.cv-md-icon-glyph]:inline-flex [&_.cv-md-icon-glyph]:items-center [&_.cv-md-icon-glyph]:align-[-2px] [&_.cv-md-icon-glyph]:mr-1 [&_.cv-md-icon-glyph]:text-[var(--accent-fg)] [&_.cv-md-icon-glyph]:cursor-pointer [&_.cv-md-icon-glyph_svg]:w-[13px] [&_.cv-md-icon-glyph_svg]:h-[13px] [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_.cv-dir-pill]:my-2 [&_.cv-dir-pill]:flex [&_.cv-dir-pill]:items-center [&_.cv-dir-pill]:gap-2 [&_.cv-dir-pill]:select-none [&_.cv-dir-pill]:before:content-[''] [&_.cv-dir-pill]:before:flex-1 [&_.cv-dir-pill]:before:h-px [&_.cv-dir-pill]:before:bg-[var(--border-default)] [&_.cv-dir-pill]:after:content-[attr(data-cv-dir-label)] [&_.cv-dir-pill]:after:px-1.5 [&_.cv-dir-pill]:after:py-[1px] [&_.cv-dir-pill]:after:rounded-[4px] [&_.cv-dir-pill]:after:border [&_.cv-dir-pill]:after:border-[var(--border-default)] [&_.cv-dir-pill]:after:bg-[var(--surface-subtle)] [&_.cv-dir-pill]:after:text-[var(--ink-muted)] [&_.cv-dir-pill]:after:text-[10px] [&_.cv-dir-pill]:after:font-medium [&_.cv-md-img-wrap]:flex [&_.cv-md-img-wrap]:w-full [&_.cv-md-img-wrap]:my-2 [&_.cv-md-img-wrap]:select-none [&_.cv-md-img-align-left]:justify-start [&_.cv-md-img-align-center]:justify-center [&_.cv-md-img-align-right]:justify-end [&_.cv-md-img-figure]:inline-flex [&_.cv-md-img-figure]:flex-col [&_.cv-md-img-figure]:gap-1.5 [&_.cv-md-img-figure]:max-w-full [&_.cv-md-img-figure]:p-1.5 [&_.cv-md-img-figure]:rounded-[6px] [&_.cv-md-img-figure]:border [&_.cv-md-img-figure]:border-[var(--border-default)] [&_.cv-md-img-figure]:bg-[var(--surface-subtle)]/35 [&_.cv-md-img-bar]:flex [&_.cv-md-img-bar]:flex-wrap [&_.cv-md-img-bar]:items-center [&_.cv-md-img-bar]:gap-1 [&_.cv-md-img-badge]:px-1.5 [&_.cv-md-img-badge]:py-[1px] [&_.cv-md-img-badge]:rounded-[4px] [&_.cv-md-img-badge]:bg-[var(--surface-card)] [&_.cv-md-img-badge]:border [&_.cv-md-img-badge]:border-[var(--border-default)] [&_.cv-md-img-badge]:font-mono [&_.cv-md-img-badge]:text-[10px] [&_.cv-md-img-badge]:text-[var(--ink-muted)] [&_.cv-md-img-btn]:h-5 [&_.cv-md-img-btn]:px-1.5 [&_.cv-md-img-btn]:rounded-[4px] [&_.cv-md-img-btn]:border [&_.cv-md-img-btn]:border-[var(--border-default)] [&_.cv-md-img-btn]:bg-[var(--surface-card)] [&_.cv-md-img-btn]:text-[10.5px] [&_.cv-md-img-btn]:text-[var(--ink-secondary)] [&_.cv-md-img-btn]:cursor-pointer [&_.cv-md-img-btn:hover]:border-[var(--brand-ring)] [&_.cv-md-img-btn:hover]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-active]:bg-[var(--accent-soft)] [&_.cv-md-img-btn.is-active]:border-[var(--brand-ring)] [&_.cv-md-img-btn.is-active]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-danger]:text-[var(--status-danger-fg)] [&_.cv-md-img-real]:block [&_.cv-md-img-real]:rounded-[4px] [&_.cv-md-avatar-chip]:inline-flex [&_.cv-md-avatar-chip]:items-center [&_.cv-md-avatar-chip]:gap-2 [&_.cv-md-avatar-chip]:p-1.5 [&_.cv-md-avatar-chip]:rounded-[6px] [&_.cv-md-avatar-chip]:border [&_.cv-md-avatar-chip]:border-[var(--border-default)] [&_.cv-md-avatar-chip]:bg-[var(--surface-subtle)]/40 [&_.cv-md-avatar-thumb]:w-12 [&_.cv-md-avatar-thumb]:h-14 [&_.cv-md-avatar-thumb]:object-cover [&_.cv-md-avatar-thumb]:rounded-[4px] [&_.cv-md-avatar-thumb]:border [&_.cv-md-avatar-thumb]:border-[var(--border-default)] [&_.cv-md-avatar-label]:text-[11px] [&_.cv-md-avatar-label]:text-[var(--ink-muted)] [&_.cv-md-jump-highlight]:bg-[var(--accent-soft)] [&_.cv-md-jump-highlight]:outline [&_.cv-md-jump-highlight]:outline-2 [&_.cv-md-jump-highlight]:outline-[var(--brand-ring)] [&_.cv-md-jump-highlight]:rounded-[4px] [&_.cv-col-card]:my-2 [&_.cv-col-card]:p-2 [&_.cv-col-card]:rounded-[8px] [&_.cv-col-card]:border [&_.cv-col-card]:border-[var(--border-default)] [&_.cv-col-card]:bg-[var(--surface-subtle)]/40 [&_.cv-col-bar]:flex [&_.cv-col-bar]:items-center [&_.cv-col-bar]:justify-between [&_.cv-col-bar]:gap-2 [&_.cv-col-bar]:mb-1.5 [&_.cv-col-badge]:font-mono [&_.cv-col-badge]:text-[10.5px] [&_.cv-col-badge]:text-[var(--ink-muted)] [&_.cv-col-actions]:flex [&_.cv-col-actions]:items-center [&_.cv-col-actions]:gap-1 [&_.cv-col-btn]:h-5 [&_.cv-col-btn]:px-1.5 [&_.cv-col-btn]:rounded-[4px] [&_.cv-col-btn]:border [&_.cv-col-btn]:border-[var(--border-default)] [&_.cv-col-btn]:bg-[var(--surface-card)] [&_.cv-col-btn]:text-[10.5px] [&_.cv-col-btn]:font-medium [&_.cv-col-btn]:text-[var(--ink-secondary)] [&_.cv-col-btn]:cursor-pointer [&_.cv-col-btn:hover]:border-[var(--brand-ring)] [&_.cv-col-btn:hover]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:border-[var(--brand-ring)]/50 [&_.cv-col-grid]:grid [&_.cv-col-grid]:gap-1.5 [&_.cv-col-cell]:relative [&_.cv-col-cell]:rounded-[6px] [&_.cv-col-cell]:border [&_.cv-col-cell]:border-[var(--border-default)] [&_.cv-col-cell]:bg-[var(--surface-card)] [&_.cv-col-cell]:px-2 [&_.cv-col-cell]:py-1 [&_.cv-col-cell:focus-within]:border-[var(--brand-ring)] [&_.cv-col-input]:w-full [&_.cv-col-input]:bg-transparent [&_.cv-col-input]:text-[12.5px] [&_.cv-col-input]:leading-[1.55] [&_.cv-col-input]:text-[var(--ink-primary)] [&_.cv-col-input]:outline-none [&_.cv-col-input]:resize-none [&_.cv-col-input]:overflow-hidden [&_.cv-col-edge]:opacity-0 [&_.cv-col-cell:hover_.cv-col-edge]:opacity-100 [&_.cv-col-edge]:absolute [&_.cv-col-edge]:top-1/2 [&_.cv-col-edge]:-translate-y-1/2 [&_.cv-col-edge]:w-4 [&_.cv-col-edge]:h-4 [&_.cv-col-edge]:rounded-full [&_.cv-col-edge]:bg-[var(--action-primary-bg)] [&_.cv-col-edge]:text-[var(--action-primary-fg)] [&_.cv-col-edge]:text-[11px] [&_.cv-col-edge]:leading-none [&_.cv-col-edge]:flex [&_.cv-col-edge]:items-center [&_.cv-col-edge]:justify-center [&_.cv-col-edge]:cursor-pointer [&_.cv-col-edge]:z-10 [&_.cv-col-edge-left]:-left-2 [&_.cv-col-edge-right]:-right-2 [&_.cv-col-del]:opacity-0 [&_.cv-col-cell:hover_.cv-col-del]:opacity-100 [&_.cv-col-del]:absolute [&_.cv-col-del]:-top-2 [&_.cv-col-del]:right-1 [&_.cv-col-del]:w-4 [&_.cv-col-del]:h-4 [&_.cv-col-del]:rounded-full [&_.cv-col-del]:bg-[var(--surface-card)] [&_.cv-col-del]:border [&_.cv-col-del]:border-[var(--border-default)] [&_.cv-col-del]:text-[var(--ink-muted)] [&_.cv-col-del:hover]:text-[var(--status-danger-fg)] [&_.cv-col-del]:text-[11px] [&_.cv-col-del]:leading-none [&_.cv-col-del]:flex [&_.cv-col-del]:items-center [&_.cv-col-del]:justify-center [&_.cv-col-del]:cursor-pointer`}
+            fullWidth ? 'max-w-[780px] mx-auto px-7 sm:px-11 py-7' : 'max-w-[760px] mx-auto px-5 sm:px-6 py-5'
+          } text-[13.5px] leading-[1.72] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2 [&_h1]:text-[22px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h1]:text-[var(--ink-primary)] [&_h2]:text-[14.5px] [&_h2]:font-bold [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:pl-2.5 [&_h2]:border-l-[3px] [&_h2]:border-l-[var(--brand-ring)] [&_h2]:border-b [&_h2]:border-b-[var(--border-default)] [&_h2]:pb-1.5 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[13.5px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:border [&_code]:border-[var(--border-default)] [&_code]:font-mono [&_code]:text-[11.5px] [&_.cv-icon-token]:px-1 [&_.cv-icon-token]:py-[1px] [&_.cv-icon-token]:rounded-[4px] [&_.cv-icon-token]:bg-[var(--accent-soft)] [&_.cv-icon-token]:text-[var(--accent-fg)] [&_.cv-icon-token]:font-mono [&_.cv-icon-token]:text-[11px] [&_.cv-icon-collapsed]:text-[0px] [&_.cv-icon-collapsed]:tracking-tighter [&_.cv-icon-collapsed]:text-transparent [&_.cv-md-icon-glyph]:inline-flex [&_.cv-md-icon-glyph]:items-center [&_.cv-md-icon-glyph]:align-[-2px] [&_.cv-md-icon-glyph]:mr-1 [&_.cv-md-icon-glyph]:text-[var(--accent-fg)] [&_.cv-md-icon-glyph]:cursor-pointer [&_.cv-md-icon-glyph_svg]:w-[13px] [&_.cv-md-icon-glyph_svg]:h-[13px] [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_.cv-dir-anchor]:h-0 [&_.cv-dir-anchor]:my-0 [&_.cv-dir-anchor]:overflow-hidden [&_.cv-dir-anchor]:pointer-events-none [&_.cv-md-img-wrap]:flex [&_.cv-md-img-wrap]:w-full [&_.cv-md-img-wrap]:my-2 [&_.cv-md-img-wrap]:select-none [&_.cv-md-img-align-left]:justify-start [&_.cv-md-img-align-center]:justify-center [&_.cv-md-img-align-right]:justify-end [&_.cv-md-img-figure]:inline-flex [&_.cv-md-img-figure]:flex-col [&_.cv-md-img-figure]:gap-1.5 [&_.cv-md-img-figure]:max-w-full [&_.cv-md-img-figure]:p-1.5 [&_.cv-md-img-figure]:rounded-[6px] [&_.cv-md-img-figure]:border [&_.cv-md-img-figure]:border-[var(--border-default)] [&_.cv-md-img-figure]:bg-[var(--surface-subtle)]/35 [&_.cv-md-img-bar]:flex [&_.cv-md-img-bar]:flex-wrap [&_.cv-md-img-bar]:items-center [&_.cv-md-img-bar]:gap-1 [&_.cv-md-img-badge]:px-1.5 [&_.cv-md-img-badge]:py-[1px] [&_.cv-md-img-badge]:rounded-[4px] [&_.cv-md-img-badge]:bg-[var(--surface-card)] [&_.cv-md-img-badge]:border [&_.cv-md-img-badge]:border-[var(--border-default)] [&_.cv-md-img-badge]:font-mono [&_.cv-md-img-badge]:text-[10px] [&_.cv-md-img-badge]:text-[var(--ink-muted)] [&_.cv-md-img-btn]:h-5 [&_.cv-md-img-btn]:px-1.5 [&_.cv-md-img-btn]:rounded-[4px] [&_.cv-md-img-btn]:border [&_.cv-md-img-btn]:border-[var(--border-default)] [&_.cv-md-img-btn]:bg-[var(--surface-card)] [&_.cv-md-img-btn]:text-[10.5px] [&_.cv-md-img-btn]:text-[var(--ink-secondary)] [&_.cv-md-img-btn]:cursor-pointer [&_.cv-md-img-btn:hover]:border-[var(--brand-ring)] [&_.cv-md-img-btn:hover]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-active]:bg-[var(--accent-soft)] [&_.cv-md-img-btn.is-active]:border-[var(--brand-ring)] [&_.cv-md-img-btn.is-active]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-danger]:text-[var(--status-danger-fg)] [&_.cv-md-img-real]:block [&_.cv-md-img-real]:rounded-[4px] [&_.cv-md-avatar-chip]:inline-flex [&_.cv-md-avatar-chip]:items-center [&_.cv-md-avatar-chip]:gap-2 [&_.cv-md-avatar-chip]:p-1.5 [&_.cv-md-avatar-chip]:rounded-[6px] [&_.cv-md-avatar-chip]:border [&_.cv-md-avatar-chip]:border-[var(--border-default)] [&_.cv-md-avatar-chip]:bg-[var(--surface-subtle)]/40 [&_.cv-md-avatar-thumb]:w-12 [&_.cv-md-avatar-thumb]:h-14 [&_.cv-md-avatar-thumb]:object-cover [&_.cv-md-avatar-thumb]:rounded-[4px] [&_.cv-md-avatar-thumb]:border [&_.cv-md-avatar-thumb]:border-[var(--border-default)] [&_.cv-md-avatar-label]:text-[11px] [&_.cv-md-avatar-label]:text-[var(--ink-muted)] [&_.cv-md-jump-highlight]:bg-[var(--accent-soft)] [&_.cv-md-jump-highlight]:outline [&_.cv-md-jump-highlight]:outline-2 [&_.cv-md-jump-highlight]:outline-[var(--brand-ring)] [&_.cv-md-jump-highlight]:rounded-[4px] [&_.cv-col-card]:my-1.5 [&_.cv-col-card]:px-2 [&_.cv-col-card]:py-1.5 [&_.cv-col-card]:rounded-[8px] [&_.cv-col-card]:border [&_.cv-col-card]:border-transparent [&_.cv-col-card:hover]:border-[var(--border-default)] [&_.cv-col-card:focus-within]:border-[var(--brand-ring)]/60 [&_.cv-col-card:hover]:bg-[var(--surface-subtle)]/35 [&_.cv-col-card:focus-within]:bg-[var(--surface-subtle)]/35 [&_.cv-col-card]:transition-colors [&_.cv-col-bar]:flex [&_.cv-col-bar]:items-center [&_.cv-col-bar]:justify-between [&_.cv-col-bar]:gap-2 [&_.cv-col-bar]:mb-1 [&_.cv-col-bar]:opacity-0 [&_.cv-col-card:hover_.cv-col-bar]:opacity-100 [&_.cv-col-card:focus-within_.cv-col-bar]:opacity-100 [&_.cv-col-bar]:transition-opacity [&_.cv-col-badge]:font-mono [&_.cv-col-badge]:text-[10px] [&_.cv-col-badge]:text-[var(--ink-muted)] [&_.cv-col-actions]:flex [&_.cv-col-actions]:items-center [&_.cv-col-actions]:gap-1 [&_.cv-col-btn]:h-5 [&_.cv-col-btn]:px-1.5 [&_.cv-col-btn]:rounded-[4px] [&_.cv-col-btn]:border [&_.cv-col-btn]:border-[var(--border-default)] [&_.cv-col-btn]:bg-[var(--surface-card)] [&_.cv-col-btn]:text-[10.5px] [&_.cv-col-btn]:font-medium [&_.cv-col-btn]:text-[var(--ink-secondary)] [&_.cv-col-btn]:cursor-pointer [&_.cv-col-btn:hover]:border-[var(--brand-ring)] [&_.cv-col-btn:hover]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:border-[var(--brand-ring)]/50 [&_.cv-col-grid]:grid [&_.cv-col-grid]:gap-2 [&_.cv-col-cell]:relative [&_.cv-col-cell]:rounded-[5px] [&_.cv-col-cell]:border [&_.cv-col-cell]:border-transparent [&_.cv-col-card:hover_.cv-col-cell]:border-[var(--border-default)]/70 [&_.cv-col-cell:focus-within]:border-[var(--brand-ring)] [&_.cv-col-cell:focus-within]:bg-[var(--surface-card)] [&_.cv-col-cell]:px-1.5 [&_.cv-col-cell]:py-0.5 [&_.cv-col-rich]:w-full [&_.cv-col-rich]:min-h-[22px] [&_.cv-col-rich]:text-[13.5px] [&_.cv-col-rich]:leading-[1.6] [&_.cv-col-rich]:text-[var(--ink-primary)] [&_.cv-col-rich]:outline-none [&_.cv-col-rich]:break-words [&_.cv-col-rich_strong]:font-bold [&_.cv-col-rich_i:not(.iconfont)]:italic [&_.cv-col-rich_em]:italic [&_.cv-col-rich_.font-bg]:px-0.5 [&_.cv-col-rich_.font-bg]:rounded-[3px] [&_.cv-col-rich_code]:px-1 [&_.cv-col-rich_code]:py-[1px] [&_.cv-col-rich_code]:rounded-[4px] [&_.cv-col-rich_code]:bg-[var(--surface-subtle)] [&_.cv-col-rich_code]:border [&_.cv-col-rich_code]:border-[var(--border-default)] [&_.cv-col-rich_code]:font-mono [&_.cv-col-rich_code]:text-[11px] [&_.cv-col-rich_.cv-ic]:inline-flex [&_.cv-col-rich_.cv-ic]:align-[-2px] [&_.cv-col-rich_.cv-ic]:mr-0.5 [&_.cv-col-rich_.cv-ic_svg]:w-[13px] [&_.cv-col-rich_.cv-ic_svg]:h-[13px] [&_.cv-col-rich:empty:before]:content-[attr(data-placeholder)] [&_.cv-col-rich:empty:before]:text-[var(--ink-muted)] [&_.cv-col-edge]:opacity-0 [&_.cv-col-cell:hover_.cv-col-edge]:opacity-100 [&_.cv-col-edge]:absolute [&_.cv-col-edge]:top-1/2 [&_.cv-col-edge]:-translate-y-1/2 [&_.cv-col-edge]:w-4 [&_.cv-col-edge]:h-4 [&_.cv-col-edge]:rounded-full [&_.cv-col-edge]:bg-[var(--action-primary-bg)] [&_.cv-col-edge]:text-[var(--action-primary-fg)] [&_.cv-col-edge]:text-[11px] [&_.cv-col-edge]:leading-none [&_.cv-col-edge]:flex [&_.cv-col-edge]:items-center [&_.cv-col-edge]:justify-center [&_.cv-col-edge]:cursor-pointer [&_.cv-col-edge]:z-10 [&_.cv-col-edge-left]:-left-2 [&_.cv-col-edge-right]:-right-2 [&_.cv-col-del]:opacity-0 [&_.cv-col-cell:hover_.cv-col-del]:opacity-100 [&_.cv-col-del]:absolute [&_.cv-col-del]:-top-2 [&_.cv-col-del]:right-1 [&_.cv-col-del]:w-4 [&_.cv-col-del]:h-4 [&_.cv-col-del]:rounded-full [&_.cv-col-del]:bg-[var(--surface-card)] [&_.cv-col-del]:border [&_.cv-col-del]:border-[var(--border-default)] [&_.cv-col-del]:text-[var(--ink-muted)] [&_.cv-col-del:hover]:text-[var(--status-danger-fg)] [&_.cv-col-del]:text-[11px] [&_.cv-col-del]:leading-none [&_.cv-col-del]:flex [&_.cv-col-del]:items-center [&_.cv-col-del]:justify-center [&_.cv-col-del]:cursor-pointer`}
         />
       </div>
 
-      {/* 选区悬浮 AI 气泡：选中任意一段文字即可就地呼出 AI Agent 精修 */}
-      {selectionAi && onTriggerAi && (
-        <div
-          className="fixed z-[var(--z-popover)] -translate-x-1/2 flex items-center gap-1 px-1.5 py-1 rounded-[var(--radius-md)] border border-[var(--border-floating)] bg-[var(--surface-card)]"
-          style={{
-            top: selectionAi.top,
-            left: Math.max(96, Math.min(window.innerWidth - 96, selectionAi.left)),
-          }}
-          onMouseDown={e => e.preventDefault()}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              const txt = selectionAi.text
-              setSelectionAi(null)
-              onTriggerAi({
-                prompt: '请帮我用 STAR 法则润色并量化这段选中的经历，保留原有事实并突出成果。',
-                autoSend: true,
-                selection: { text: txt },
-              })
-            }}
-            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--action-primary-bg)] hover:text-[var(--action-primary-fg)] text-[11px] font-medium cursor-pointer transition-colors"
-          >
-            <Icon name="sparkles" size={12} />
-            <span>AI 润色量化</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const txt = selectionAi.text
-              setSelectionAi(null)
-              onTriggerAi({
-                prompt: '',
-                autoSend: false,
-                selection: { text: txt },
-              })
-            }}
-            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] text-[11px] font-medium cursor-pointer transition-colors"
-          >
-            <span>交给 Agent</span>
-          </button>
-        </div>
+      {/* Word / Codex 风格选区悬浮条：局部加粗/斜体/标签/高亮 + 一键引用到 Agent + 行内批注 */}
+      {selectionAi && (
+        <SelectionActionBubble
+          anchor={{ top: selectionAi.top, bottom: selectionAi.bottom, left: selectionAi.left }}
+          showFormat
+          onFormat={applySmartInlineFormat}
+          onQuote={
+            onQuoteToAgent
+              ? () => {
+                  onQuoteToAgent({ kind: 'text', source: 'md', text: selectionAi.text })
+                }
+              : onTriggerAi
+                ? () => {
+                    onTriggerAi({ prompt: '', autoSend: false, selection: { text: selectionAi.text } })
+                  }
+                : undefined
+          }
+          onSubmitComment={
+            onAddReviewComment
+              ? comment => {
+                  onAddReviewComment({ source: 'md', excerpt: selectionAi.text.slice(0, 140), comment })
+                }
+              : undefined
+          }
+          onClose={() => setSelectionAi(null)}
+        />
       )}
 
       {/* 可视化多栏列宽分布浮层（共享 Figma UI3 零阴影组件） */}

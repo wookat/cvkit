@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { formatRatioSummary, resolveColumnAligns, resolveColumnWidths } from '../../../../shared/columnRatios'
 import { convertResumeDOM } from '../../../../shared/mth/render'
-import type { AgentSelectionContext } from '../../../../shared/types'
+import type { AgentQuoteItem, AgentSelectionContext } from '../../../../shared/types'
 import { api, ApiError } from '../../core/api/client'
 import { Icon, Skeleton } from '../../design-system'
 import {
@@ -45,11 +45,13 @@ import {
   type FlexColContext,
   type TableContext,
 } from './canvasLayoutEdit'
+import { captureCanvasBoxRegion } from './canvasRegionCapture'
 import { ColumnDistributionPanel } from './ColumnDistributionPopover'
 import { getCachedSkinBundle, loadSkinBundle } from './cssCache'
 import { canonicalImageKey, normalizeCanonicalImageSrc } from './imageMarkdown'
 import { INSERT_SNIPPETS, insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
 import { serializePaperOpts } from './paperOpts'
+import SelectionActionBubble, { type SelectionBubbleAnchor } from './SelectionActionBubble'
 import {
   applyAvatarToPaper,
   applyInlineImagesToPaper,
@@ -285,6 +287,7 @@ const PreviewPane = forwardRef<
     onMoveModule?: (moduleIdx: number, delta: -1 | 1) => void
     onDeleteModule?: (moduleIdx: number, title: string) => void
     onAskAiForSelection?: (sel: AgentSelectionContext, presetPrompt?: string) => void
+    onQuoteToAgent?: (quote: Omit<AgentQuoteItem, 'id'>) => void
     onAddReviewComment?: (c: {
       source: 'canvas'
       line?: number
@@ -324,6 +327,7 @@ const PreviewPane = forwardRef<
     onMoveModule,
     onDeleteModule,
     onAskAiForSelection,
+    onQuoteToAgent,
     onAddReviewComment,
     pendingCommentCount = 0,
     onRequireLogin,
@@ -428,6 +432,21 @@ const PreviewPane = forwardRef<
   const [aiBarErr, setAiBarErr] = useState('')
   const [commentBarOpen, setCommentBarOpen] = useState(false)
   const [commentBarDraft, setCommentBarDraft] = useState('')
+  const [canvasSelBubble, setCanvasSelBubble] = useState<{
+    text: string
+    line: number
+    sectionTitle?: string
+    anchor: SelectionBubbleAnchor
+  } | null>(null)
+  const [boxSelectMode, setBoxSelectMode] = useState(false)
+  const [boxDraft, setBoxDraft] = useState<{
+    startX: number
+    startY: number
+    curX: number
+    curY: number
+  } | null>(null)
+  const [boxCapturing, setBoxCapturing] = useState(false)
+  const paperBoxRef = useRef<HTMLDivElement>(null)
   const aiReqSeqRef = useRef(0)
   const aiTargetRef = useRef<{ line: number; col?: number; flexCol?: number } | null>(null)
   const [hoveredModule, setHoveredModule] = useState<HoveredModuleBox | null>(null)
@@ -456,6 +475,18 @@ const PreviewPane = forwardRef<
       switchTimerRef.current = null
     }, 0)
   }, [])
+
+  useEffect(() => {
+    if (!boxSelectMode) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBoxDraft(null)
+        setBoxSelectMode(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [boxSelectMode])
 
   useEffect(() => {
     return () => {
@@ -943,6 +974,7 @@ const PreviewPane = forwardRef<
       setAiBarErr('')
       setCommentBarOpen(false)
       setCommentBarDraft('')
+      setCanvasSelBubble(null)
       setColDistOpen(false)
       savedRangeRef.current = null
       if (rerenderAfter) {
@@ -1683,6 +1715,51 @@ const PreviewPane = forwardRef<
       }
     }
 
+    const onPaperSelectionSync = () => {
+      const cur = activeEditRef.current
+      const root = shadowRootRef.current
+      if (!cur || cur.isHr || !root) {
+        setCanvasSelBubble(null)
+        return
+      }
+      const sr = root as ShadowRoot & { getSelection?: () => Selection | null }
+      const sel = sr.getSelection?.() ?? window.getSelection()
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+        setCanvasSelBubble(null)
+        return
+      }
+      const range = sel.getRangeAt(0)
+      if (!cur.el.contains(range.commonAncestorContainer)) {
+        setCanvasSelBubble(null)
+        return
+      }
+      const txt = sel.toString().trim()
+      if (!txt) {
+        setCanvasSelBubble(null)
+        return
+      }
+      const rect = range.getBoundingClientRect()
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        setCanvasSelBubble(null)
+        return
+      }
+      const enclosingMod = cur.el.closest('.resume-module') as HTMLElement | null
+      const resolvedSectionTitle =
+        enclosingMod?.getAttribute('data-module-title')?.trim() ||
+        enclosingMod?.querySelector('h2')?.textContent?.trim() ||
+        undefined
+      setCanvasSelBubble({
+        text: txt.slice(0, 1500),
+        line: cur.line + 1,
+        sectionTitle: resolvedSectionTitle,
+        anchor: {
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left + rect.width / 2,
+        },
+      })
+    }
+
     const onPaperFocusOut = (e: FocusEvent) => {
       if (!activeEditRef.current) return
       if (
@@ -1695,8 +1772,15 @@ const PreviewPane = forwardRef<
       ) {
         return
       }
-      const related = e.relatedTarget as Node | null
-      if (related && (paper.contains(related) || toolbarRef.current?.contains(related))) return
+      const related = e.relatedTarget as HTMLElement | null
+      if (
+        related &&
+        (paper.contains(related) ||
+          toolbarRef.current?.contains(related) ||
+          Boolean(related.closest?.('[data-cv-selection-bubble="1"]')))
+      ) {
+        return
+      }
       canvasHandlersRef.current.finishTextEdit(true)
     }
 
@@ -1753,6 +1837,8 @@ const PreviewPane = forwardRef<
     if (canEditCanvas) {
       paper.addEventListener('mousedown', onPaperMouseDown)
       paper.addEventListener('click', onPaperClick)
+      paper.addEventListener('mouseup', onPaperSelectionSync)
+      paper.addEventListener('keyup', onPaperSelectionSync)
       paper.addEventListener('input', onPaperInput)
       paper.addEventListener('compositionstart', onCompositionStart)
       paper.addEventListener('compositionend', onCompositionEnd)
@@ -1779,6 +1865,8 @@ const PreviewPane = forwardRef<
       if (canEditCanvas) {
         paper.removeEventListener('mousedown', onPaperMouseDown)
         paper.removeEventListener('click', onPaperClick)
+        paper.removeEventListener('mouseup', onPaperSelectionSync)
+        paper.removeEventListener('keyup', onPaperSelectionSync)
         paper.removeEventListener('input', onPaperInput)
         paper.removeEventListener('compositionstart', onCompositionStart)
         paper.removeEventListener('compositionend', onCompositionEnd)
@@ -3383,6 +3471,27 @@ const PreviewPane = forwardRef<
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {onQuoteToAgent && (
+                    <button
+                      type="button"
+                      aria-pressed={boxSelectMode}
+                      title="框选简历任意视觉区域（文字、间距、标题样式），连同局部截图与行号/CSS 一起指给 AI Agent 修改"
+                      onPointerDown={e => e.stopPropagation()}
+                      onClick={() => {
+                        if (activeEditRef.current) finishTextEdit(true)
+                        setBoxDraft(null)
+                        setBoxSelectMode(v => !v)
+                      }}
+                      className={`inline-flex items-center gap-1 h-6 px-2 rounded-[6px] border text-[10.5px] font-medium cursor-pointer transition-colors ${
+                        boxSelectMode
+                          ? 'border-[var(--brand-ring)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                          : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
+                      }`}
+                    >
+                      <Icon name="box-select" size={12} />
+                      <span>{boxSelectMode ? '拖拽框选中 (Esc 退出)' : '框选指给 Agent'}</span>
+                    </button>
+                  )}
                   {onPaperViewChange && (
                     <div
                       role="toolbar"
@@ -3437,6 +3546,7 @@ const PreviewPane = forwardRef<
 
               {/* 画板本体：支持「固定分页（独立 A4 纸张）/ 连续拼接（无缝纸带 + 底线）/ 无限高度（自由延展）」三态视图 */}
               <div
+                ref={paperBoxRef}
                 data-paper-view={paperView}
                 className={
                   paperView === 'paged'
@@ -3578,6 +3688,100 @@ const PreviewPane = forwardRef<
                         </div>
                       )
                     })}
+                  </div>
+                )}
+
+                {/* 视觉区域框选蒙层：按住拖拽拉出矩形框，自动提取行号、计算样式与局部截图送入 Agent 引用芯片 */}
+                {boxSelectMode && cssReady && onQuoteToAgent && (
+                  <div
+                    role="application"
+                    aria-label="在画布上拖拽框选要指给 AI Agent 的区域"
+                    className="absolute inset-0 z-30 cursor-crosshair select-none touch-none bg-[#0072E5]/[0.03]"
+                    onPointerDown={e => {
+                      if (e.button !== 0 || boxCapturing) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      const boxEl = paperBoxRef.current
+                      if (!boxEl) return
+                      const r = boxEl.getBoundingClientRect()
+                      const x = clamp(e.clientX - r.left, 0, r.width)
+                      const y = clamp(e.clientY - r.top, 0, r.height)
+                      ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+                      setBoxDraft({ startX: x, startY: y, curX: x, curY: y })
+                    }}
+                    onPointerMove={e => {
+                      if (!boxDraft) return
+                      const boxEl = paperBoxRef.current
+                      if (!boxEl) return
+                      const r = boxEl.getBoundingClientRect()
+                      const x = clamp(e.clientX - r.left, 0, r.width)
+                      const y = clamp(e.clientY - r.top, 0, r.height)
+                      setBoxDraft(prev => (prev ? { ...prev, curX: x, curY: y } : null))
+                    }}
+                    onPointerUp={async e => {
+                      if (!boxDraft) return
+                      e.stopPropagation()
+                      const leftScaled = Math.min(boxDraft.startX, boxDraft.curX)
+                      const topScaled = Math.min(boxDraft.startY, boxDraft.curY)
+                      const widthScaled = Math.abs(boxDraft.curX - boxDraft.startX)
+                      const heightScaled = Math.abs(boxDraft.curY - boxDraft.startY)
+                      setBoxDraft(null)
+                      if (widthScaled < 18 || heightScaled < 14) return
+                      const paper = paperRef.current
+                      if (!paper) return
+                      setBoxCapturing(true)
+                      try {
+                        const zoomNow = effectiveZoom > 0 ? effectiveZoom : 1
+                        const captured = await captureCanvasBoxRegion({
+                          paperEl: paper,
+                          md: latestMdRef.current,
+                          skinCssUrl: skinCss,
+                          opts: optsRef.current,
+                          zoom: zoomNow,
+                          rectPaper: {
+                            left: leftScaled / zoomNow,
+                            top: topScaled / zoomNow,
+                            width: widthScaled / zoomNow,
+                            height: heightScaled / zoomNow,
+                          },
+                        })
+                        onQuoteToAgent({
+                          kind: 'region',
+                          source: 'canvas',
+                          text: captured.text,
+                          line: captured.line,
+                          endLine: captured.endLine,
+                          sectionTitle: captured.sectionTitle,
+                          cssHint: captured.cssHint,
+                          imageDataUrl: captured.imageDataUrl,
+                        })
+                        setBoxSelectMode(false)
+                      } finally {
+                        setBoxCapturing(false)
+                      }
+                    }}
+                  >
+                    {!boxDraft && (
+                      <div className="sticky top-2 mx-auto w-fit px-2.5 py-1 rounded-full border border-[var(--brand-ring)] bg-[var(--surface-card)] text-[11px] font-medium text-[var(--accent-fg)] pointer-events-none">
+                        {boxCapturing ? '正在截取所选区域与样式…' : '按住鼠标拖拽框选任意文字或排版区域，松手即引用给 AI Agent'}
+                      </div>
+                    )}
+                    {boxDraft && (() => {
+                      const l = Math.min(boxDraft.startX, boxDraft.curX)
+                      const t = Math.min(boxDraft.startY, boxDraft.curY)
+                      const w = Math.abs(boxDraft.curX - boxDraft.startX)
+                      const h = Math.abs(boxDraft.curY - boxDraft.startY)
+                      return (
+                        <div
+                          className="absolute border-2 border-dashed border-[#0072E5] bg-[#0072E5]/12 pointer-events-none"
+                          style={{ left: l, top: t, width: w, height: h }}
+                        >
+                          <span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#0072E5] text-white font-studio-mono text-[10px] whitespace-nowrap">
+                            {Math.round(w / effectiveZoom)} × {Math.round(h / effectiveZoom)} px
+                          </span>
+                        </div>
+                      )
+                    })()}
                   </div>
                 )}
 
@@ -4100,6 +4304,56 @@ const PreviewPane = forwardRef<
                   ? 'nesw-resize'
                   : 'nwse-resize',
           }}
+        />
+      )}
+
+      {/* 画布直改选区自适应悬浮条（B/I/标签/高亮 + 引用到 Agent + 批注） */}
+      {canvasSelBubble && canEditCanvas && (
+        <SelectionActionBubble
+          anchor={canvasSelBubble.anchor}
+          lineLabel={`L${canvasSelBubble.line}`}
+          showFormat
+          onFormat={kind => {
+            applyFormatToActive(kind)
+          }}
+          onQuote={
+            onQuoteToAgent
+              ? () => {
+                  onQuoteToAgent({
+                    kind: 'text',
+                    source: 'canvas',
+                    text: canvasSelBubble.text,
+                    line: canvasSelBubble.line,
+                    sectionTitle: canvasSelBubble.sectionTitle,
+                  })
+                }
+              : onAskAiForSelection
+                ? () => {
+                    onAskAiForSelection(
+                      {
+                        text: canvasSelBubble.text,
+                        line: canvasSelBubble.line,
+                        sectionTitle: canvasSelBubble.sectionTitle,
+                      },
+                      '',
+                    )
+                  }
+                : undefined
+          }
+          onSubmitComment={
+            onAddReviewComment
+              ? comment => {
+                  onAddReviewComment({
+                    source: 'canvas',
+                    line: canvasSelBubble.line,
+                    sectionTitle: canvasSelBubble.sectionTitle,
+                    excerpt: canvasSelBubble.text.slice(0, 140),
+                    comment,
+                  })
+                }
+              : undefined
+          }
+          onClose={() => setCanvasSelBubble(null)}
         />
       )}
 

@@ -183,3 +183,25 @@ export const opsEvents = sqliteTable('ops_events', {
   username: text('username').default(''),
   createdAt: integer('created_at').notNull(),
 })
+
+export const communityTemplates = sqliteTable('community_templates', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  baseTemplateId: text('base_template_id').notNull().default('22'),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull().default(''),
+  category: text('category').notNull().default('通用'),
+  tagsJson: text('tags_json').notNull().default('[]'),
+  lang: text('lang').notNull().default('zh'),
+  paperSize: text('paper_size').notNull().default('a4'),
+  primaryColor: text('primary_color').notNull().default('#0072E5'),
+  customCss: text('custom_css').notNull().default(''),
+  sampleMd: text('sample_md').notNull().default(''),
+  paperOptsJson: text('paper_opts_json').notNull().default('{}'),
+  status: text('status').notNull().default('pending'),
+  reviewNote: text('review_note').notNull().default(''),
+  usesCount: integer('uses_count').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})

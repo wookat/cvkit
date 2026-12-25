@@ -196,6 +196,29 @@ export const AgentChatSchema = z.object({
       })
       .nullable()
       .optional(),
+    quotes: z
+      .array(
+        z.object({
+          id: z.string().max(64),
+          kind: z.enum(['text', 'region']),
+          source: z.enum(['canvas', 'md', 'source', 'form']),
+          text: z.string().max(2_400),
+          line: z.number().int().min(1).max(5_000).optional(),
+          endLine: z.number().int().min(1).max(5_000).optional(),
+          sectionTitle: z.string().max(120).optional(),
+          cssHint: z.string().max(1_200).optional(),
+          imageDataUrl: z
+            .string()
+            .max(240_000)
+            .refine(
+              v => /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(v),
+              '无效的图片数据格式',
+            )
+            .optional(),
+        }),
+      )
+      .max(6)
+      .optional(),
   }),
 })
 
@@ -251,6 +274,25 @@ export const McpTokenCreateSchema = z.object({
 
 export const AdminUpdateUserSchema = z.object({
   aiCredits: z.number().int().min(0).max(100_000),
+})
+
+export const TemplateSubmissionCreateSchema = z.object({
+  name: z.string().trim().min(2, '模板名称至少 2 个字').max(48, '模板名称不能超过 48 字'),
+  description: z.string().trim().max(300).default(''),
+  baseTemplateId: z.string().trim().min(1).max(64).default('22'),
+  category: z.string().trim().max(40).default('通用'),
+  tags: z.array(z.string().trim().min(1).max(20)).max(6).default([]),
+  lang: z.enum(['zh', 'en', 'bilingual']).default('zh'),
+  paperSize: z.enum(['a4', 'letter']).default('a4'),
+  primaryColor: z.string().trim().max(16).default('#0072E5'),
+  customCss: z.string().max(3_000).default(''),
+  sampleMd: z.string().trim().min(20, '示例简历内容过短').max(40_000),
+  paperOptsJson: z.string().max(12_000).default('{}'),
+})
+
+export const TemplateSubmissionReviewSchema = z.object({
+  status: z.enum(['approved', 'rejected', 'pending']),
+  reviewNote: z.string().trim().max(300).default(''),
 })
 
 export const MeasureBodySchema = z.object({

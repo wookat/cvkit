@@ -423,4 +423,85 @@ describe('Resume Agent Engine (functions/api/_agent.ts)', () => {
     const removedMd = mutations.find(m => m.kind === 'md' && !m.md.includes('/i/abc123def456.png'))
     expect(Boolean(removedMd)).toBe(true)
   })
+
+  it('supports multimodal box-select region quotes and sanitized customCss mutations via update_design', async () => {
+    let capturedRequestBody = ''
+    let round = 0
+    const mockFetch: typeof fetch = async (_url, init) => {
+      round++
+      if (round === 1) {
+        capturedRequestBody = String(init?.body || '')
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: 'tool_calls',
+                message: {
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: 'tc_css',
+                      type: 'function',
+                      function: {
+                        name: 'update_design',
+                        arguments: JSON.stringify({
+                          summary: '美化 H2 章节标题并过滤危险语法',
+                          customCss: '@import url(evil); h2 { border-left: 3px solid #0072E5; padding-left: 8px; }',
+                        }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: 'stop', message: { content: '已为你应用高级局部 CSS 美化。' } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }
+
+    const res = runResumeAgentStream(
+      makeFakeContext({ LLM_MODEL: 'deepseek-v4-pro' }),
+      { ok: true, isGuest: true, guestDay: '2026-12-26', guestIpHash: 'vis1', guestRemaining: 5 },
+      {
+        messages: [{ role: 'user', content: '把框选的这个标题区域样式美化一下' }],
+        context: {
+          md: '# 林深\n\n## 实习经历\n- 优化渲染性能',
+          templateId: '22',
+          title: '林深',
+          quotes: [
+            {
+              id: 'q_1',
+              kind: 'region',
+              source: 'canvas',
+              line: 3,
+              endLine: 4,
+              sectionTitle: '实习经历',
+              text: '实习经历 优化渲染性能',
+              cssHint: 'h2 (font: 15px, color: #0072E5)',
+              imageDataUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+            },
+          ],
+        },
+      },
+      { fetchFn: mockFetch },
+    )
+    const events = parseSseEvents(await res.text())
+    expect(capturedRequestBody).toContain('data:image/jpeg;base64,/9j/4AAQSkZJRg==')
+    expect(capturedRequestBody).toContain('h2 (font: 15px, color: #0072E5)')
+    const cssMut = events.find(
+      e => e.type === 'mutation' && e.mutation.kind === 'opts' && typeof e.mutation.opts.customCss === 'string',
+    )
+    expect(Boolean(cssMut)).toBe(true)
+    if (cssMut && cssMut.type === 'mutation' && cssMut.mutation.kind === 'opts') {
+      expect(cssMut.mutation.opts.customCss).toContain('border-left: 3px solid #0072E5')
+      expect(cssMut.mutation.opts.customCss).not.toContain('@import')
+    }
+  })
 })

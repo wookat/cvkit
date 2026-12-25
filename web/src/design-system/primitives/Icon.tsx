@@ -32,6 +32,7 @@ import {
   EyeOff,
   FileText,
   Folder,
+  GitCompareArrows,
   Globe,
   GripVertical,
   Heart,
@@ -58,6 +59,7 @@ import {
   Moon,
   MoreHorizontal,
   Move,
+  Palette,
   PanelLeft,
   PanelRight,
   Pause,
@@ -68,6 +70,7 @@ import {
   Quote,
   Redo2,
   RefreshCw,
+  Scan,
   Search,
   Share2,
   Shield,
@@ -179,6 +182,9 @@ export type IconName =
   | 'pause'
   | 'skip-back'
   | 'skip-forward'
+  | 'box-select'
+  | 'git-compare'
+  | 'palette'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -268,6 +274,9 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   pause: Pause,
   'skip-back': SkipBack,
   'skip-forward': SkipForward,
+  'box-select': Scan,
+  'git-compare': GitCompareArrows,
+  palette: Palette,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

@@ -1,8 +1,10 @@
 // 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 零闪烁样式预热缓存 + 点阵画布 Base UI 预览弹窗
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CommunityTemplateItem } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
+import { api } from '../../core/api/client'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
 import { Badge, Button, Dialog, EmptyState, FilterBar, Icon, SearchInput, Skeleton, Tabs } from '../../design-system'
@@ -70,9 +72,11 @@ function PreviewSkeleton() {
 
 export default function TemplateGallery({
   onPick,
+  onPickCommunity,
   onOpenResume,
 }: {
   onPick: (id: string) => void
+  onPickCommunity?: (ctplId: string) => void
   onOpenResume?: (resumeId: string) => void
 }) {
   const repo = useRepo()
@@ -81,7 +85,8 @@ export default function TemplateGallery({
 
   const [favs, setFavs] = useState<string[]>([])
   const [onlyFav, setOnlyFav] = useState(false)
-  const [tier, setTier] = useState<'all' | 'flagship'>('all')
+  const [tier, setTier] = useState<'all' | 'flagship' | 'community'>('all')
+  const [communityTpls, setCommunityTpls] = useState<CommunityTemplateItem[]>([])
   const [langFilter, setLangFilter] = useState<'all' | 'zh' | 'en' | 'bilingual'>('all')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<TaxonomyFilter>({})
@@ -96,6 +101,10 @@ export default function TemplateGallery({
 
   useEffect(() => {
     repo.favorites().then(setFavs).catch(() => {})
+    api
+      .communityTemplates()
+      .then(setCommunityTpls)
+      .catch(() => {})
     // 进入模板社区即后台预热共享样式与预览组件分包，消除首次点击白屏与黑白样式闪烁
     void preloadBaseCss()
     void import('../resume/PreviewPane').catch(() => {})
@@ -104,6 +113,7 @@ export default function TemplateGallery({
   const favSet = useMemo(() => new Set(favs), [favs])
 
   const shown = useMemo(() => {
+    if (tier === 'community') return []
     const query = q.trim().toLowerCase()
     return ALL_ENTRIES.filter(([id, t]) => {
       if (onlyFav && !favSet.has(id)) return false
@@ -117,6 +127,20 @@ export default function TemplateGallery({
       )
     })
   }, [onlyFav, favSet, tier, langFilter, filter, q])
+
+  const shownCommunity = useMemo(() => {
+    const query = q.trim().toLowerCase()
+    return communityTpls.filter(item => {
+      if (langFilter !== 'all' && item.lang !== langFilter) return false
+      if (!query) return true
+      return (
+        item.name.toLowerCase().includes(query) ||
+        item.authorName.toLowerCase().includes(query) ||
+        item.category.toLowerCase().includes(query) ||
+        item.tags.some(x => x.toLowerCase().includes(query))
+      )
+    })
+  }, [communityTpls, langFilter, q])
 
   const hasFilter = Boolean(
     onlyFav || tier !== 'all' || langFilter !== 'all' || q.trim() || filter.stage || filter.role || filter.style,
@@ -252,7 +276,9 @@ export default function TemplateGallery({
               {tr('tpl.title')}
             </h1>
             <Badge tone="neutral" size="md" className="font-studio-mono">
-              {tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
+              {tier === 'community'
+                ? `${shownCommunity.length} / ${communityTpls.length}`
+                : tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
             </Badge>
           </div>
           <p className="text-xs text-[var(--ink-secondary)]">
@@ -272,6 +298,10 @@ export default function TemplateGallery({
             options={[
               { value: 'all', label: tr('tpl.tierAll', { count: ALL_ENTRIES.length }) },
               { value: 'flagship', label: tr('tpl.tierFlagship', { count: FLAGSHIP_COUNT }) },
+              {
+                value: 'community',
+                label: locale === 'en' ? `Community (${communityTpls.length})` : `社区原创 (${communityTpls.length})`,
+              },
             ]}
           />
           <button
@@ -315,28 +345,30 @@ export default function TemplateGallery({
 
       {/* 一键「适合我的场景」全行业快速定位 + 无边框扁平多轴筛选 */}
       <div className="space-y-2 pb-1">
-        <div className="pb-2 border-b border-[var(--border-default)]/70">
-          <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'}>
-            {SCENARIO_PRESETS.map(preset => {
-              const selected = activeScenario === preset.id
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => applyScenario(preset)}
-                  className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
-                    selected
-                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                      : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {locale === 'en' ? preset.labelEn : preset.labelZh}
-                </button>
-              )
-            })}
-          </FilterBar>
-        </div>
+        {tier !== 'community' && (
+          <div className="pb-2 border-b border-[var(--border-default)]/70">
+            <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'}>
+              {SCENARIO_PRESETS.map(preset => {
+                const selected = activeScenario === preset.id
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => applyScenario(preset)}
+                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                      selected
+                        ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {locale === 'en' ? preset.labelEn : preset.labelZh}
+                  </button>
+                )
+              })}
+            </FilterBar>
+          </div>
+        )}
 
         <FilterBar label={tr('tpl.langLabel')}>
           {LANG_OPTIONS.map(opt => {
@@ -360,7 +392,8 @@ export default function TemplateGallery({
             )
           })}
         </FilterBar>
-        {TAXONOMY_GROUPS.map(group => {
+        {tier !== 'community' &&
+          TAXONOMY_GROUPS.map(group => {
           const activeVal = filter[group.key] || ''
           return (
             <FilterBar key={group.key} label={locale === 'en' ? group.labelEn : group.label}>
@@ -406,8 +439,103 @@ export default function TemplateGallery({
         })}
       </div>
 
-      {/* 4 列柔和色块舞台（Figma Community 风格 · 零投影 · 清晰 A4 比例） */}
-      {!shown.length ? (
+      {/* 4 列柔和色块舞台（社区原创 / 官方全库 · 零投影 · 清晰 A4 比例） */}
+      {tier === 'community' ? (
+        !shownCommunity.length ? (
+          <EmptyState
+            icon="palette"
+            title={
+              communityTpls.length
+                ? '没有匹配的社区原创模板'
+                : '还没有已上架的社区原创模板'
+            }
+            description={
+              communityTpls.length
+                ? '试试清空搜索词或切换语言筛选。'
+                : '在编辑器中写好你的自定义 CSS 皮肤与脱敏示例简历，点击「Markdown → 投稿模板」（或顶栏 ··· → 投稿为官方模板），审核通过后将在这里署名展示！'
+            }
+            action={
+              <Button variant="primary" size="sm" onClick={() => onPick('fg_01_cn_campus_clean')}>
+                去编辑器设计并投稿我的模板
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
+            {shownCommunity.map((item, idx) => {
+              const baseMeta = CATALOG_MAP[item.baseTemplateId]
+              return (
+                <div key={item.id} className="group">
+                  <div
+                    className="relative rounded-[10px] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
+                    style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`使用社区原创模板 ${item.name}`}
+                      onMouseEnter={() => warmTemplate(item.baseTemplateId, baseMeta?.slug)}
+                      onClick={() => {
+                        warmTemplate(item.baseTemplateId, baseMeta?.slug)
+                        if (onPickCommunity) onPickCommunity(item.id)
+                        else onPick(item.baseTemplateId)
+                      }}
+                      className="w-full block text-left cursor-pointer"
+                    >
+                      <ResumeThumb
+                        src={coverImgSrc(item.baseTemplateId, baseMeta?.slug)}
+                        alt={item.name}
+                        eager={idx < 8}
+                      />
+                    </button>
+                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1 pointer-events-none">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-default)] text-[10.5px] font-semibold text-[var(--accent-fg)]">
+                        {item.primaryColor && (
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0 border border-black/10"
+                            style={{ backgroundColor: item.primaryColor }}
+                          />
+                        )}
+                        {item.customCss ? '自定义 CSS' : '社区原创'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 space-y-1.5">
+                    <div className="font-semibold text-[13px] leading-snug text-[var(--ink-primary)] truncate">
+                      {item.name}
+                    </div>
+                    {item.description && (
+                      <div className="text-[11px] text-[var(--ink-secondary)] line-clamp-1">{item.description}</div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-[var(--ink-muted)]">
+                        <span className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
+                          {item.category}
+                        </span>
+                        <span className="truncate">by {item.authorName}</span>
+                        {item.usesCount > 0 && (
+                          <span className="font-studio-mono shrink-0">{item.usesCount} 用</span>
+                        )}
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() => {
+                          warmTemplate(item.baseTemplateId, baseMeta?.slug)
+                          if (onPickCommunity) onPickCommunity(item.id)
+                          else onPick(item.baseTemplateId)
+                        }}
+                      >
+                        {tr('tpl.use')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      ) : !shown.length ? (
         <EmptyState
           icon="search"
           title={tr('tpl.emptyTitle')}

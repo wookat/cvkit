@@ -294,12 +294,28 @@ export interface AgentSelectionContext {
   sectionTitle?: string
 }
 
+export interface AgentQuoteItem {
+  id: string
+  /** text: 文字选区引用；region: 画布视觉框选区域引用 */
+  kind: 'text' | 'region'
+  source: 'canvas' | 'md' | 'source' | 'form'
+  text: string
+  line?: number
+  endLine?: number
+  sectionTitle?: string
+  /** 框选区域内涉及的 DOM 选择器与计算样式摘要（供 Agent 精准写 customCss 或改版式） */
+  cssHint?: string
+  /** 可选：框选区域或局部画布的 PNG/JPEG Data URL（多模态模型直接看图） */
+  imageDataUrl?: string
+}
+
 export interface AgentReviewComment {
   id: string
-  /** 来源：画布直改行 / 表单模块或条目 */
-  source: 'canvas' | 'form'
-  /** 1-based 源码行号（画布直改可精确定位） */
+  /** 来源：画布直改行 / MD 预览 / 源码 / 表单模块或条目 */
+  source: 'canvas' | 'md' | 'source' | 'form'
+  /** 1-based 源码行号（画布直改/源码可精确定位） */
   line?: number
+  endLine?: number
   /** 模块标题 */
   sectionTitle?: string
   /** 被批注的原文摘录 */
@@ -326,6 +342,29 @@ export interface AgentWorkspaceContext {
   personas?: string[]
   pageMetrics?: AgentPageMetrics | null
   selection?: AgentSelectionContext | null
+  quotes?: AgentQuoteItem[]
+}
+
+export interface CommunityTemplateItem {
+  id: string
+  name: string
+  description: string
+  baseTemplateId: string
+  authorId: string
+  authorName: string
+  category: string
+  tags: string[]
+  lang: 'zh' | 'en' | 'bilingual'
+  paperSize: 'a4' | 'letter'
+  primaryColor: string
+  customCss: string
+  sampleMd: string
+  paperOptsJson: string
+  status: 'pending' | 'approved' | 'rejected'
+  reviewNote: string
+  usesCount: number
+  createdAt: number
+  updatedAt: number
 }
 
 export type AgentMutation =

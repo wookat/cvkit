@@ -1,9 +1,14 @@
-// 编辑器页：Figma UI3 可拖拽四栏工作台（react-resizable-panels + 实时大纲/母库左栏 + CodeMirror + 点阵 A4 画板 + 右侧属性面板）
-import { markdown } from '@codemirror/lang-markdown'
-import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
+// 编辑器页：Figma UI3 可拖拽四栏工作台（react-resizable-panels + 实时大纲/母库左栏 + SourceStudio + 点阵 A4 画板 + 右侧属性面板）
+import type { ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
-import type { AgentMutation, AgentReviewComment, AgentSelectionContext, ResumeVersion } from '../../../../shared/types'
+import type {
+  AgentMutation,
+  AgentQuoteItem,
+  AgentReviewComment,
+  AgentSelectionContext,
+  ResumeVersion,
+} from '../../../../shared/types'
 import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
@@ -18,9 +23,9 @@ import { useTheme } from '../../core/theme'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Drawer, DropdownMenu, Icon, IconButton, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
-import { createAtelierCmExtensions } from './atelierCmTheme'
 import { composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
+import CustomCssTabPane from './CustomCssTabPane'
 import { computeNextFitStep, createDraftWithQuotaFallback, shouldAutoCompose } from './editorSelection'
 import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
 import {
@@ -54,8 +59,10 @@ import {
   type PaperOptions,
   type PaperViewMode,
 } from './renderContract'
+import SourceStudioPane from './SourceStudioPane'
 import StructuredFormEditor from './StructuredFormEditor'
 import { readSavedStudioMode, saveStudioMode } from './studioMode'
+import TemplateSubmitDialog from './TemplateSubmitDialog'
 import { uploadImageFile, useResumeExport } from './useResumeExport'
 import type { AgentLaunchPrompt, AgentWorkspaceCheckpoint } from './AiAgentPanel'
 import type { ContentEditorHandle } from './ContentEditor'
@@ -99,6 +106,7 @@ function useIsDesktop(): boolean {
 
 export default function EditorPage({
   templateId: initTpl,
+  communityTemplateId,
   exampleId,
   masterId: initMasterId,
   resumeId: initRid,
@@ -108,6 +116,7 @@ export default function EditorPage({
   onBack,
 }: {
   templateId: string
+  communityTemplateId?: string
   exampleId?: string
   masterId: string
   resumeId?: string
@@ -138,6 +147,12 @@ export default function EditorPage({
   const [pendingRecompose, setPendingRecompose] = useState(false)
   const [editMode, setEditMode] = useState<StudioEditMode>(() => readSavedStudioMode())
   const lastMdSubModeRef = useRef<'md' | 'source'>(editMode === 'source' ? 'source' : 'md')
+  const [showCssPane, setShowCssPane] = useState(false)
+  const [submitTplOpen, setSubmitTplOpen] = useState(false)
+  const [quotedItems, setQuotedItems] = useState<AgentQuoteItem[]>([])
+  const [baselineMd, setBaselineMd] = useState('')
+  const baselineCapturedRef = useRef(false)
+  const ctplAppliedRef = useRef('')
   const [splitPreview, setSplitPreview] = useState(true)
   const [leftTab, setLeftTab] = useState<'outline' | 'master'>('outline')
   const [mobilePane, setMobilePane] = useState<'form' | 'preview' | 'canvas-edit' | 'md' | 'source' | 'master'>('form')
@@ -205,6 +220,8 @@ export default function EditorPage({
   const [avatarBox, setAvatarBox] = useState<AvatarMeasuredBox | null>(null)
   const extrasRef = useRef<Record<string, string>>({})
   const [rid, setRid] = useState<string | undefined>(initRid)
+  const ridRef = useRef(rid)
+  ridRef.current = rid
   const [aiOpen, setAiOpen] = useState(() => Boolean(initialOpenAi))
   const aiOpenRef = useRef(aiOpen)
   aiOpenRef.current = aiOpen
@@ -260,8 +277,19 @@ export default function EditorPage({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const optsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  const cmExtensions = useMemo(() => [markdown(), ...createAtelierCmExtensions(dark)], [dark])
   const outlineNodes = useMemo(() => parseMarkdownOutline(md), [md])
+
+  useEffect(() => {
+    baselineCapturedRef.current = false
+    setBaselineMd('')
+  }, [initRid, communityTemplateId])
+
+  useEffect(() => {
+    if (!baselineCapturedRef.current && md.trim().length > 0) {
+      baselineCapturedRef.current = true
+      setBaselineMd(md)
+    }
+  }, [md])
 
   const { exporting, exportCloud, exportMarkdown, exportDocx, printPdf } = useResumeExport({
     md,
@@ -318,11 +346,19 @@ export default function EditorPage({
   )
 
   const handleAddReviewComment = useCallback(
-    (item: { source: 'canvas' | 'form'; line?: number; sectionTitle?: string; excerpt: string; comment: string }) => {
+    (item: {
+      source: 'canvas' | 'md' | 'source' | 'form'
+      line?: number
+      endLine?: number
+      sectionTitle?: string
+      excerpt: string
+      comment: string
+    }) => {
       const created: AgentReviewComment = {
         id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         source: item.source,
         line: item.line,
+        endLine: item.endLine,
         sectionTitle: item.sectionTitle,
         excerpt: item.excerpt,
         comment: item.comment,
@@ -452,6 +488,30 @@ export default function EditorPage({
     },
     [toggleAiPanel],
   )
+
+  const handleAddQuote = useCallback(
+    (item: Omit<AgentQuoteItem, 'id'>) => {
+      const created: AgentQuoteItem = {
+        ...item,
+        id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      }
+      setQuotedItems(prev => [...prev.slice(-5), created])
+      toggleAiPanel(true)
+      toast(
+        item.kind === 'region' ? '已框选画布区域并引用到 Agent 对话框' : '已引用选中内容到 Agent 对话框',
+        'success',
+      )
+    },
+    [toast, toggleAiPanel],
+  )
+
+  const handleRemoveQuote = useCallback((id: string) => {
+    setQuotedItems(prev => prev.filter(q => q.id !== id))
+  }, [])
+
+  const handleClearQuotes = useCallback(() => {
+    setQuotedItems([])
+  }, [])
 
   useEffect(() => {
     if (initMasterId && !activeMasterId) setActiveMasterId(initMasterId)
@@ -595,8 +655,65 @@ export default function EditorPage({
     }
   }, [exampleMd, initRid, sels.length])
 
+  // 社区原创模板加载：预热底层皮肤 + 注入创作者自定义 CSS、配色与示例内容
   useEffect(() => {
-    if (!initRid && seed?.content) {
+    if (initRid || !communityTemplateId || ctplAppliedRef.current === communityTemplateId) return
+    let cancelled = false
+    api
+      .communityTemplate(communityTemplateId)
+      .then(ctpl => {
+        if (cancelled) return
+        ctplAppliedRef.current = communityTemplateId
+        const baseTpl = ctpl.baseTemplateId || '22'
+        preloadSkinBundle(skinHref(templateMeta(baseTpl)?.slug ?? baseTpl))
+        tplIdLatestRef.current = baseTpl
+        setTplId(baseTpl)
+        if (ctpl.name) {
+          titleLatestRef.current = ctpl.name
+          setTitle(ctpl.name)
+        }
+        const parsed = ctpl.paperOptsJson ? parseStoredPaperOpts(ctpl.paperOptsJson) : {}
+        const nextOpts: PaperOptions = {
+          ...optsLatestRef.current,
+          ...parsed,
+          paperSize: parsed.paperSize ?? ctpl.paperSize,
+          ...(ctpl.primaryColor && !parsed.color ? { color: ctpl.primaryColor } : {}),
+          ...(ctpl.customCss ? { customCss: ctpl.customCss } : {}),
+        }
+        optsLatestRef.current = nextOpts
+        optsDirtyRef.current = true
+        setOpts(nextOpts)
+        if (ctpl.sampleMd) {
+          mdLatestRef.current = ctpl.sampleMd
+          dirtyRef.current = true
+          manualEditRef.current = true
+          setMd(ctpl.sampleMd)
+          setFormExternalRev(v => v + 1)
+          baselineCapturedRef.current = true
+          setBaselineMd(ctpl.sampleMd)
+        }
+        if (ridRef.current && hydratedRef.current) {
+          repo
+            .updateResume(ridRef.current, {
+              templateId: baseTpl,
+              title: ctpl.name || titleLatestRef.current,
+              ...(ctpl.sampleMd ? { contentMd: ctpl.sampleMd } : {}),
+            })
+            .catch(() => {})
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          toast(`社区模板加载失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [communityTemplateId, initRid, repo, toast])
+
+  useEffect(() => {
+    if (!initRid && !communityTemplateId && seed?.content) {
       setMd(current => {
         if (current) return current
         dirtyRef.current = true
@@ -604,7 +721,7 @@ export default function EditorPage({
       })
       setFormExternalRev(v => v + 1)
     }
-  }, [seed, initRid])
+  }, [seed, initRid, communityTemplateId])
 
   useEffect(() => {
     if (!rid || !hydratedRef.current || !dirtyRef.current) return
@@ -882,16 +999,21 @@ export default function EditorPage({
     [pushHistoryBeforeChange],
   )
 
-  const handleEditModeChange = useCallback((next: StudioEditMode) => {
-    const resolved: StudioEditMode =
-      next === 'md' && editMode !== 'md' && editMode !== 'source' ? lastMdSubModeRef.current : next
-    if (resolved === 'md' || resolved === 'source') {
-      lastMdSubModeRef.current = resolved
-    }
-    saveStudioMode(resolved)
-    setEditMode(resolved)
-    if (resolved === 'form') setFormExternalRev(v => v + 1)
-  }, [editMode])
+  const handleEditModeChange = useCallback(
+    (next: StudioEditMode) => {
+      const resolved: StudioEditMode =
+        next === 'md' && editMode !== 'md' && editMode !== 'source' ? lastMdSubModeRef.current : next
+      if (resolved === 'md' || resolved === 'source') {
+        lastMdSubModeRef.current = resolved
+      } else {
+        setShowCssPane(false)
+      }
+      saveStudioMode(resolved)
+      setEditMode(resolved)
+      if (resolved === 'form') setFormExternalRev(v => v + 1)
+    },
+    [editMode],
+  )
 
   const handleCanvasUndo = useCallback(() => {
     const prev = undoStackRef.current.pop()
@@ -1016,6 +1138,7 @@ export default function EditorPage({
   }, [flushSaveNow, handleCanvasRedo, handleCanvasUndo, handleUserZoomChange, liveZoom, toggleAiPanel])
 
   const jumpToLine = (lineNumber: number) => {
+    setShowCssPane(false)
     const needSwitch = isDesktop ? editMode !== 'source' : mobilePane !== 'source'
     if (isDesktop) {
       if (editMode !== 'source') setEditMode('source')
@@ -1589,22 +1712,30 @@ export default function EditorPage({
     <div className="h-9 px-2.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/75 flex items-center justify-between gap-2 shrink-0 text-[11px]">
       <div
         role="toolbar"
-        aria-label={locale === 'en' ? 'Markdown view switch' : 'Markdown 预览与源码切换'}
+        aria-label={locale === 'en' ? 'Markdown view switch' : 'Markdown 预览、源码与自定义 CSS 切换'}
         className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]"
       >
         {(
           [
             { id: 'md', label: locale === 'en' ? 'MD Preview' : 'MD 预览', icon: 'edit' },
             { id: 'source', label: locale === 'en' ? 'Raw Source' : '原始源码', icon: 'code' },
+            { id: 'css', label: locale === 'en' ? 'Custom CSS' : '自定义 CSS', icon: 'palette' },
           ] as const
         ).map(tab => {
-          const active = editMode === tab.id
+          const active = tab.id === 'css' ? showCssPane : !showCssPane && editMode === tab.id
           return (
             <button
               key={tab.id}
               type="button"
               aria-pressed={active}
-              onClick={() => handleEditModeChange(tab.id)}
+              onClick={() => {
+                if (tab.id === 'css') {
+                  setShowCssPane(true)
+                } else {
+                  setShowCssPane(false)
+                  handleEditModeChange(tab.id)
+                }
+              }}
               className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -1613,41 +1744,24 @@ export default function EditorPage({
             >
               <Icon name={tab.icon} size={12} />
               <span>{tab.label}</span>
+              {tab.id === 'css' && Boolean(opts.customCss?.trim()) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-fg)]" aria-hidden="true" />
+              )}
             </button>
           )
         })}
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
-        {editMode === 'source' && (
-          <Button
-            variant="accent"
-            size="sm"
-            icon="sparkles"
-            className="h-6 px-2 text-[11px]"
-            onClick={() => {
-              const view = cmRef.current?.view
-              let selText = ''
-              let selLine: number | undefined
-              if (view) {
-                const range = view.state.selection.main
-                if (!range.empty) {
-                  selText = view.state.doc.sliceString(range.from, range.to).trim().slice(0, 1800)
-                  selLine = view.state.doc.lineAt(range.from).number
-                }
-              }
-              launchAgent({
-                prompt: selText
-                  ? `请针对第 L${selLine ?? 1} 行附近这段选中的 CVMD 源码进行优化润色（严格保留 CVMD 1.0 语法）。`
-                  : '',
-                autoSend: false,
-                selection: selText ? { text: selText, line: selLine } : null,
-              })
-            }}
-          >
-            AI 改选中
-          </Button>
-        )}
+        <button
+          type="button"
+          onClick={() => setSubmitTplOpen(true)}
+          title="将当前排版、配色与自定义 CSS 投稿至官方模板广场"
+          className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
+        >
+          <Icon name="palette" size={12} />
+          <span className="hidden xl:inline">{locale === 'en' ? 'Submit Template' : '投稿模板'}</span>
+        </button>
         {isDesktop && (
           <button
             type="button"
@@ -1672,18 +1786,34 @@ export default function EditorPage({
     <div className="h-full flex flex-col">
       {markdownSubHeader}
       <div className="flex-1 min-h-0">
-        <CodeMirror
+        <SourceStudioPane
           ref={cmRef}
-          value={md}
-          height="100%"
-          style={{ height: '100%' }}
-          theme={dark ? 'dark' : 'light'}
-          extensions={cmExtensions}
-          onChange={v => {
-            dirtyRef.current = true
-            manualEditRef.current = true
-            setMd(v)
-          }}
+          md={md}
+          baselineMd={baselineMd || md}
+          previousMd={undoStackRef.current[undoStackRef.current.length - 1]?.md}
+          dark={dark}
+          onChange={v => handleCanvasMdChange(v)}
+          onInsertSnippet={handleInsertSnippet}
+          onQuoteToAgent={handleAddQuote}
+          onAddReviewComment={handleAddReviewComment}
+        />
+      </div>
+    </div>
+  )
+
+  const customCssEditorNode = (
+    <div className="h-full flex flex-col">
+      {markdownSubHeader}
+      <div className="flex-1 min-h-0">
+        <CustomCssTabPane
+          customCss={opts.customCss ?? ''}
+          onChange={nextCss =>
+            handleOptsChange(
+              { ...optsLatestRef.current, customCss: nextCss || undefined },
+              '编辑自定义 CSS',
+            )
+          }
+          onAskAiCss={prompt => launchAgent({ prompt, autoSend: true })}
         />
       </div>
     </div>
@@ -1712,6 +1842,8 @@ export default function EditorPage({
             onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
             onRemoveInlineImage={removeInlineImage}
             onTriggerAi={req => launchAgent(req)}
+            onQuoteToAgent={handleAddQuote}
+            onAddReviewComment={handleAddReviewComment}
             onMd={v => {
               dirtyRef.current = true
               manualEditRef.current = true
@@ -1755,7 +1887,14 @@ export default function EditorPage({
     />
   )
 
-  const editorNode = editMode === 'form' ? formEditorNode : editMode === 'source' ? sourceEditorNode : mdEditorNode
+  const editorNode =
+    editMode === 'form'
+      ? formEditorNode
+      : showCssPane
+        ? customCssEditorNode
+        : editMode === 'source'
+          ? sourceEditorNode
+          : mdEditorNode
 
   const masterNode = (
     <MasterLibrary
@@ -1901,6 +2040,7 @@ export default function EditorPage({
               selection: sel,
             })
           }
+          onQuoteToAgent={handleAddQuote}
           onAddReviewComment={handleAddReviewComment}
           pendingCommentCount={pendingCommentsCount}
           onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
@@ -2037,6 +2177,7 @@ export default function EditorPage({
         onToggleWatermarkEdit={key => setEditingWatermarkKey(cur => (cur === key ? null : key))}
         rid={rid}
         onCopyLiveLink={rid && !isLocalId(rid) ? () => void handleCopyLiveLink() : undefined}
+        onOpenSubmitTemplate={() => setSubmitTplOpen(true)}
         onOpenHistory={async () => {
           if (!rid) return
           setHist(await repo.resumeVersions(rid).catch(() => []))
@@ -2208,9 +2349,9 @@ export default function EditorPage({
                             >
                               {tabKey === 'ai' && <Icon name="sparkles" size={12} />}
                               <span className="truncate">{label}</span>
-                              {tabKey === 'ai' && pendingCommentsCount > 0 && (
+                              {tabKey === 'ai' && pendingCommentsCount + quotedItems.length > 0 && (
                                 <span className="px-1 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-studio-mono text-[9.5px] leading-4 shrink-0">
-                                  {pendingCommentsCount}
+                                  {pendingCommentsCount + quotedItems.length}
                                 </span>
                               )}
                             </button>
@@ -2304,6 +2445,9 @@ export default function EditorPage({
                   onDeleteReviewComment={handleDeleteReviewComment}
                   onMarkCommentsApplied={handleMarkCommentsApplied}
                   onClearAppliedComments={handleClearAppliedComments}
+                  quotedItems={quotedItems}
+                  onRemoveQuote={handleRemoveQuote}
+                  onClearQuotes={handleClearQuotes}
                   onApplyMutation={handleAgentMutation}
                   onRestoreCheckpoint={handleRestoreAgentCheckpoint}
                   onJumpToLine={jumpToLine}
@@ -2569,6 +2713,9 @@ export default function EditorPage({
                 onDeleteReviewComment={handleDeleteReviewComment}
                 onMarkCommentsApplied={handleMarkCommentsApplied}
                 onClearAppliedComments={handleClearAppliedComments}
+                quotedItems={quotedItems}
+                onRemoveQuote={handleRemoveQuote}
+                onClearQuotes={handleClearQuotes}
                 onApplyMutation={handleAgentMutation}
                 onRestoreCheckpoint={handleRestoreAgentCheckpoint}
                 onJumpToLine={jumpToLine}
@@ -2581,6 +2728,16 @@ export default function EditorPage({
           </div>
         </Drawer>
       )}
+
+      <TemplateSubmitDialog
+        open={submitTplOpen}
+        onClose={() => setSubmitTplOpen(false)}
+        baseTemplateId={tplId}
+        defaultName={title.trim() || meta?.name || tplId}
+        md={md}
+        opts={opts}
+        primaryColor={colorInputVal}
+      />
 
       <LoginPromptModal
         open={loginPrompt.open}
