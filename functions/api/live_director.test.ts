@@ -452,6 +452,8 @@ describe('Live Director Studio — snapshots, cherry-pick revert, live status & 
     expect(guestLive.changed).toBe(true)
     expect(guestLive.canControl).toBe(false)
     expect(guestLive.activities.length).toBeGreaterThanOrEqual(3)
+    expect(Array.isArray(guestLive.versionSnapshots)).toBe(true)
+    expect(guestLive.versionSnapshots.length).toBeGreaterThanOrEqual(2)
 
     const step1Act = guestLive.activities.find((a: any) => a.summary === '量化工作经历指标')
     expect(step1Act).toBeTruthy()

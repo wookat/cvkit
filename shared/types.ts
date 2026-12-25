@@ -177,6 +177,12 @@ export interface ResumeLiveSnapshot {
   shared: boolean
 }
 
+export interface LiveVersionSnapshot {
+  id: string
+  contentMd: string
+  createdAt: number
+}
+
 export interface ResumeLivePayload {
   changed: boolean
   rev: number
@@ -186,6 +192,7 @@ export interface ResumeLivePayload {
   resume?: ResumeLiveSnapshot
   activities?: ResumeActivityItem[]
   guidance?: ResumeLiveGuidanceItem[]
+  versionSnapshots?: LiveVersionSnapshot[]
 }
 
 export interface LiveTokenResponse {

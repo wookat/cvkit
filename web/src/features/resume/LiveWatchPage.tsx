@@ -6,6 +6,7 @@ import type {
   AgentSseEvent,
   LiveAgentStatus,
   LiveStepState,
+  LiveVersionSnapshot,
   ResumeActivityItem,
   ResumeLiveGuidanceItem,
   ResumeLiveSnapshot,
@@ -118,7 +119,9 @@ export default function LiveWatchPage({
   const [expandedDiffId, setExpandedDiffId] = useState<number | null>(null)
 
   // 回放与阶段视觉对比状态
+  const [versionSnapshots, setVersionSnapshots] = useState<LiveVersionSnapshot[]>([])
   const [selectedActivityId, setSelectedActivityId] = useState<number | null>(null)
+  const [selectedStageId, setSelectedStageId] = useState<string | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [playSpeed, setPlaySpeed] = useState<1 | 2>(1)
   const [compareOpen, setCompareOpen] = useState(false)
@@ -163,17 +166,48 @@ export default function LiveWatchPage({
     return asc.filter(a => Boolean(a.afterState || a.beforeState))
   }, [activities])
 
-  // 构建所有可供两两视觉对比的阶段清单（初稿 → 每一步 → 最新 LIVE）
+  // 构建所有可供两两视觉对比的阶段清单（历史云端快照 → 每步轨迹快照 → 最新 LIVE）
   const compareStages = useMemo<CompareStageOption[]>(() => {
     const list: CompareStageOption[] = []
+    const earliestStepTs = replaySteps.length > 0 ? replaySteps[0].createdAt : Number.POSITIVE_INFINITY
+    const seenMd = new Set<string>()
+
+    if (snap && versionSnapshots.length > 0) {
+      let verIdx = 0
+      for (const v of versionSnapshots) {
+        if (replaySteps.length > 0 && v.createdAt >= earliestStepTs) continue
+        if (seenMd.has(v.contentMd)) continue
+        seenMd.add(v.contentMd)
+        verIdx += 1
+        list.push({
+          id: `ver:${v.id}`,
+          label: `历史快照 #${verIdx}（${formatClock(v.createdAt)}）`,
+          shortLabel: `历史快照 #${verIdx}`,
+          createdAt: v.createdAt,
+          state: {
+            contentMd: v.contentMd,
+            templateId: snap.templateId,
+            title: snap.title,
+            targetPages: snap.targetPages,
+            opts: snap.opts,
+            photo: snap.photo,
+          },
+        })
+      }
+    }
+
     if (replaySteps.length > 0 && replaySteps[0].beforeState) {
-      list.push({
-        id: 'initial',
-        label: `最初版本（#${replaySteps[0].id} 之前）`,
-        shortLabel: '最初版本',
-        createdAt: replaySteps[0].createdAt,
-        state: replaySteps[0].beforeState,
-      })
+      const initMd = replaySteps[0].beforeState.contentMd
+      if (!seenMd.has(initMd)) {
+        seenMd.add(initMd)
+        list.push({
+          id: 'initial',
+          label: `最初版本（#${replaySteps[0].id} 之前）`,
+          shortLabel: '最初版本',
+          createdAt: replaySteps[0].createdAt,
+          state: replaySteps[0].beforeState,
+        })
+      }
     }
     replaySteps.forEach((step, idx) => {
       const st = step.afterState ?? step.beforeState
@@ -215,7 +249,32 @@ export default function LiveWatchPage({
       }
     }
     return list
-  }, [replaySteps, snap, rev, lastUpdatedAt])
+  }, [replaySteps, versionSnapshots, snap, rev, lastUpdatedAt])
+
+  // 统一底部时间轴回放轨（有单步快照优先走单步轨迹，否则自动无缝回放云端历史快照）
+  const playbackTrack = useMemo(() => {
+    if (replaySteps.length > 0) {
+      return replaySteps.map(step => ({
+        kind: 'activity' as const,
+        id: `act:${step.id}`,
+        activityId: step.id,
+        changedLines: step.changedLines,
+        state: (step.afterState ?? step.beforeState)!,
+      }))
+    }
+    if (compareStages.length >= 2) {
+      return compareStages.map(st => ({
+        kind: 'stage' as const,
+        id: st.id,
+        activityId: null,
+        changedLines: [] as number[],
+        state: st.state,
+      }))
+    }
+    return []
+  }, [replaySteps, compareStages])
+
+  const isHistoricalView = selectedActivityId !== null || selectedStageId !== null
 
   // 当前正在查看的步骤（null = 跟随实时 LIVE）
   const selectedActivity = useMemo(
@@ -223,14 +282,25 @@ export default function LiveWatchPage({
     [activities, selectedActivityId],
   )
   const selectedReplayIndex = useMemo(() => {
-    if (selectedActivityId === null) return replaySteps.length - 1
-    const idx = replaySteps.findIndex(s => s.id === selectedActivityId)
-    return idx >= 0 ? idx : replaySteps.length - 1
-  }, [replaySteps, selectedActivityId])
+    if (playbackTrack.length === 0) return 0
+    if (selectedActivityId !== null) {
+      const idx = playbackTrack.findIndex(f => f.activityId === selectedActivityId)
+      if (idx >= 0) return idx
+    }
+    if (selectedStageId !== null) {
+      const idx = playbackTrack.findIndex(f => f.id === selectedStageId)
+      if (idx >= 0) return idx
+    }
+    return playbackTrack.length - 1
+  }, [playbackTrack, selectedActivityId, selectedStageId])
 
   const displayedState = useMemo<LiveStepState | null>(() => {
     if (selectedActivity?.afterState) return selectedActivity.afterState
     if (selectedActivity?.beforeState) return selectedActivity.beforeState
+    if (selectedStageId !== null) {
+      const hit = compareStages.find(st => st.id === selectedStageId)
+      if (hit) return hit.state
+    }
     if (!snap) return null
     return {
       contentMd: snap.contentMd,
@@ -240,7 +310,7 @@ export default function LiveWatchPage({
       opts: snap.opts,
       photo: snap.photo,
     }
-  }, [selectedActivity, snap])
+  }, [selectedActivity, selectedStageId, compareStages, snap])
 
   const tplId = displayedState?.templateId || '22'
   const meta = templateMeta(tplId)
@@ -278,6 +348,7 @@ export default function LiveWatchPage({
           const nextActs = res.activities ?? []
           setActivities(nextActs)
           if (res.guidance) setGuidance(res.guidance)
+          if (res.versionSnapshots) setVersionSnapshots(res.versionSnapshots)
 
           if (wasHydrated && nextActs[0]) {
             if (nextActs[0].changedLines.length > 0) {
@@ -336,32 +407,37 @@ export default function LiveWatchPage({
     }
   }, [])
 
-  // 自动回放定时器
+  // 自动回放定时器（同时支持单步轨迹快照与云端历史快照回放）
   useEffect(() => {
     if (!isPlaying) return
-    if (replaySteps.length === 0) {
+    if (playbackTrack.length === 0) {
       setIsPlaying(false)
       return
     }
     const intervalMs = playSpeed === 2 ? 950 : 1900
     const timer = setInterval(() => {
-      setSelectedActivityId(cur => {
-        const curIdx = cur === null ? -1 : replaySteps.findIndex(s => s.id === cur)
-        const nextIdx = curIdx + 1
-        if (nextIdx >= replaySteps.length) {
-          setIsPlaying(false)
-          return null // 播完自动回到 LIVE
-        }
-        const nextStep = replaySteps[nextIdx]
-        if (nextStep.changedLines.length > 0) {
-          setPulseLines(nextStep.changedLines)
+      const nextIdx = selectedReplayIndex + 1
+      if (nextIdx >= playbackTrack.length) {
+        setIsPlaying(false)
+        setSelectedActivityId(null)
+        setSelectedStageId(null)
+        return
+      }
+      const nextFrame = playbackTrack[nextIdx]
+      if (nextFrame.kind === 'activity' && nextFrame.activityId !== null) {
+        setSelectedStageId(null)
+        setSelectedActivityId(nextFrame.activityId)
+        if (nextFrame.changedLines.length > 0) {
+          setPulseLines(nextFrame.changedLines)
           setPulseKey(k => k + 1)
         }
-        return nextStep.id
-      })
+      } else {
+        setSelectedActivityId(null)
+        setSelectedStageId(nextIdx >= playbackTrack.length - 1 ? null : nextFrame.id)
+      }
     }, intervalMs)
     return () => clearInterval(timer)
-  }, [isPlaying, playSpeed, replaySteps])
+  }, [isPlaying, playSpeed, playbackTrack, selectedReplayIndex])
 
   const paperOpts = useMemo<PaperOptions>(
     () => ({
@@ -420,17 +496,23 @@ export default function LiveWatchPage({
 
   const stepToIndex = useCallback(
     (idx: number) => {
-      if (replaySteps.length === 0) return
-      const clamped = Math.max(0, Math.min(replaySteps.length - 1, idx))
-      const target = replaySteps[clamped]
+      if (playbackTrack.length === 0) return
+      const clamped = Math.max(0, Math.min(playbackTrack.length - 1, idx))
+      const target = playbackTrack[clamped]
       setCompareOpen(false)
-      setSelectedActivityId(target.id)
-      if (target.changedLines.length > 0) {
-        setPulseLines(target.changedLines)
-        setPulseKey(k => k + 1)
+      if (target.kind === 'activity' && target.activityId !== null) {
+        setSelectedStageId(null)
+        setSelectedActivityId(target.activityId)
+        if (target.changedLines.length > 0) {
+          setPulseLines(target.changedLines)
+          setPulseKey(k => k + 1)
+        }
+      } else {
+        setSelectedActivityId(null)
+        setSelectedStageId(clamped >= playbackTrack.length - 1 ? null : target.id)
       }
     },
-    [replaySteps],
+    [playbackTrack],
   )
 
   const handleRevertStep = async (
@@ -456,6 +538,7 @@ export default function LiveWatchPage({
       if (res.ok) {
         setConflictModal(null)
         setSelectedActivityId(null)
+        setSelectedStageId(null)
         setCompareOpen(false)
         toast(res.summary || '已撤回该步骤', 'success')
         await pollOnce(undefined, true)
@@ -594,6 +677,7 @@ export default function LiveWatchPage({
         toast('AI 已分析完毕，未产生新的正文或样式修改', 'info')
       }
       setSelectedActivityId(null)
+      setSelectedStageId(null)
       await pollOnce(undefined, true)
     } catch (e: unknown) {
       if (!ac.signal.aborted) {
@@ -694,7 +778,7 @@ export default function LiveWatchPage({
   const resolvedGuidance = useMemo(() => guidance.filter(g => g.status === 'resolved'), [guidance])
 
   const canvasPins = useMemo<CanvasGuidancePin[]>(() => {
-    if (selectedActivityId !== null || compareOpen) return []
+    if (isHistoricalView || compareOpen) return []
     const pinned: CanvasGuidancePin[] = []
     let num = 1
     for (const g of guidance) {
@@ -709,7 +793,7 @@ export default function LiveWatchPage({
       })
     }
     return pinned
-  }, [guidance, activePinId, selectedActivityId, compareOpen])
+  }, [guidance, activePinId, isHistoricalView, compareOpen])
 
   const liveElapsedSec = liveStatus ? Math.max(0, Math.floor((nowTick - liveStatus.startedAt) / 1000)) : 0
   const activeBannerStep = selectedActivity ?? activities[0] ?? null
@@ -744,12 +828,12 @@ export default function LiveWatchPage({
                   : `Agent 正在执行：${liveStatus?.label}${liveStatus?.detail ? ` · ${liveStatus.detail}` : ''} (${liveElapsedSec}s)`}
               </span>
             </div>
-          ) : selectedActivityId !== null || compareOpen ? (
+          ) : isHistoricalView || compareOpen ? (
             <div className="inline-flex items-center gap-2 h-6 px-2.5 rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[11px] font-medium text-[var(--status-warning-fg)]">
               <span className="truncate">
                 {compareOpen
                   ? '阶段视觉对比模式'
-                  : `正在回看第 ${selectedReplayIndex + 1} / ${replaySteps.length} 步`}
+                  : `正在回看第 ${selectedReplayIndex + 1} / ${playbackTrack.length} 阶段`}
               </span>
               <button
                 type="button"
@@ -757,6 +841,7 @@ export default function LiveWatchPage({
                   setIsPlaying(false)
                   setCompareOpen(false)
                   setSelectedActivityId(null)
+                  setSelectedStageId(null)
                 }}
                 className="underline font-semibold cursor-pointer shrink-0"
               >
@@ -802,6 +887,7 @@ export default function LiveWatchPage({
               icon="box-select"
               onClick={() => {
                 setSelectedActivityId(null)
+                setSelectedStageId(null)
                 setIsPlaying(false)
                 previewRef.current?.setBoxSelectMode?.(true)
               }}
@@ -988,6 +1074,7 @@ export default function LiveWatchPage({
                     canControl
                       ? quote => {
                           setSelectedActivityId(null)
+                          setSelectedStageId(null)
                           setPendingBox({ quote, comment: '' })
                         }
                       : undefined
@@ -1003,7 +1090,7 @@ export default function LiveWatchPage({
               </div>
 
               {/* 底部电影式时间轴回放控制条 */}
-              {replaySteps.length > 0 && (
+              {playbackTrack.length > 0 && (
                 <div className="h-11 px-3 border-t border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2.5 shrink-0 text-xs">
                   <div className="flex items-center gap-1 shrink-0">
                     <IconButton
@@ -1025,8 +1112,8 @@ export default function LiveWatchPage({
                           setIsPlaying(false)
                         } else {
                           setCompareOpen(false)
-                          if (selectedActivityId === null || selectedReplayIndex >= replaySteps.length - 1) {
-                            setSelectedActivityId(replaySteps[0].id)
+                          if (!isHistoricalView || selectedReplayIndex >= playbackTrack.length - 1) {
+                            stepToIndex(0)
                           }
                           setIsPlaying(true)
                         }
@@ -1038,11 +1125,12 @@ export default function LiveWatchPage({
                       icon="skip-forward"
                       label="下一步"
                       size="sm"
-                      disabled={selectedActivityId === null || selectedReplayIndex >= replaySteps.length - 1}
+                      disabled={!isHistoricalView || selectedReplayIndex >= playbackTrack.length - 1}
                       onClick={() => {
                         setIsPlaying(false)
-                        if (selectedReplayIndex + 1 >= replaySteps.length - 1) {
+                        if (selectedReplayIndex + 1 >= playbackTrack.length - 1) {
                           setSelectedActivityId(null)
+                          setSelectedStageId(null)
                         } else {
                           stepToIndex(selectedReplayIndex + 1)
                         }
@@ -1064,28 +1152,33 @@ export default function LiveWatchPage({
                       type="range"
                       aria-label="拖动回放每一步操作轨迹"
                       min={0}
-                      max={Math.max(0, replaySteps.length - 1)}
+                      max={Math.max(0, playbackTrack.length - 1)}
                       value={selectedReplayIndex}
                       onChange={e => {
                         setIsPlaying(false)
                         const idx = Number(e.target.value)
-                        if (idx >= replaySteps.length - 1) setSelectedActivityId(null)
-                        else stepToIndex(idx)
+                        if (idx >= playbackTrack.length - 1) {
+                          setSelectedActivityId(null)
+                          setSelectedStageId(null)
+                        } else {
+                          stepToIndex(idx)
+                        }
                       }}
                       className="flex-1 accent-[var(--accent-fg)] cursor-pointer h-1.5"
                     />
                     <span className="font-studio-mono text-[11px] text-[var(--ink-secondary)] shrink-0">
-                      {selectedReplayIndex + 1} / {replaySteps.length}
+                      {selectedReplayIndex + 1} / {playbackTrack.length}
                     </span>
                   </div>
 
-                  {selectedActivityId !== null && (
+                  {isHistoricalView && (
                     <Button
                       variant="primary"
                       size="sm"
                       onClick={() => {
                         setIsPlaying(false)
                         setSelectedActivityId(null)
+                        setSelectedStageId(null)
                       }}
                     >
                       回到 LIVE
@@ -1188,6 +1281,7 @@ export default function LiveWatchPage({
                             if (hasSnapshot) {
                               setCompareOpen(false)
                               setIsPlaying(false)
+                              setSelectedStageId(null)
                               setSelectedActivityId(idx === 0 ? null : item.id)
                             }
                             if (item.changedLines.length > 0) {
@@ -1343,6 +1437,7 @@ export default function LiveWatchPage({
                           onClick={() => {
                             setCompareOpen(false)
                             setSelectedActivityId(null)
+                            setSelectedStageId(null)
                             previewRef.current?.setBoxSelectMode?.(true)
                           }}
                         >

@@ -6,6 +6,7 @@ import type {
   LiveGuidanceRect,
   LiveStepDiffStats,
   LiveStepState,
+  LiveVersionSnapshot,
   ResumeActivityItem,
   ResumeLiveGuidanceItem,
   ResumeLivePayload,
@@ -21,6 +22,7 @@ const WATCH_TOKEN_RE = /^lwt_[0-9a-f]{48}$/
 const MAX_ACTIVITY_PER_RESUME = 50
 const MAX_CHANGED_LINES = 24
 const MAX_GUIDANCE_PER_RESUME = 40
+const MAX_SNAPSHOT_MD_LEN = 48_000
 
 function toHex(buf: Uint8Array): string {
   return [...buf].map(b => b.toString(16).padStart(2, '0')).join('')
@@ -1031,11 +1033,32 @@ export async function getResumeLiveState(
     }
   }
 
-  const [extras, activities, guidance] = await Promise.all([
+  const [extras, activities, guidance, rawVersions] = await Promise.all([
     loadResumeExtras(env.DB, resumeId),
     listResumeActivities(env.DB, resumeId, 30),
     listLiveGuidance(env.DB, resumeId),
+    env.DB.prepare(
+      'SELECT id, content_md, created_at FROM resume_version WHERE resume_id = ? ORDER BY created_at DESC LIMIT 10',
+    )
+      .bind(resumeId)
+      .all<{ id: string; content_md: string; created_at: number }>()
+      .then(r => r.results ?? [])
+      .catch(() => [] as Array<{ id: string; content_md: string; created_at: number }>),
   ])
+
+  const currentMd = migrateLegacyCodeCvMd(row.content_md ?? '')
+  const versionSnapshots: LiveVersionSnapshot[] = []
+  let prevMd = ''
+  for (const v of [...rawVersions].reverse()) {
+    const md = migrateLegacyCodeCvMd(String(v.content_md ?? ''))
+    if (!md || md === prevMd) continue
+    prevMd = md
+    versionSnapshots.push({
+      id: String(v.id),
+      contentMd: md.slice(0, MAX_SNAPSHOT_MD_LEN),
+      createdAt: Number(v.created_at ?? 0),
+    })
+  }
 
   return {
     userId: row.user_id,
@@ -1049,7 +1072,7 @@ export async function getResumeLiveState(
         id: row.id,
         title: row.title ?? '',
         templateId: row.template_id,
-        contentMd: migrateLegacyCodeCvMd(row.content_md ?? ''),
+        contentMd: currentMd,
         targetPages: row.target_pages ?? null,
         opts: extras.opts as Record<string, unknown>,
         photo: extras.photo,
@@ -1057,6 +1080,7 @@ export async function getResumeLiveState(
       },
       activities,
       guidance,
+      ...(versionSnapshots.length > 0 ? { versionSnapshots } : {}),
     },
   }
 }
