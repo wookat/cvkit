@@ -775,6 +775,7 @@ export default function EditorPage({
     (nextMd: string, forceSnapshot = false) => {
       const prev = mdLatestRef.current
       if (nextMd === prev) return
+      setLiveHighlightLines([])
       pushHistoryBeforeChange('编辑正文', forceSnapshot, 'md')
       dirtyRef.current = true
       manualEditRef.current = true
@@ -1583,6 +1584,7 @@ export default function EditorPage({
         else setMobilePane('canvas-edit')
       }}
       focusSectionRequest={formFocusSection}
+      onFocusPreviewSection={target => preview.current?.focusModule(target)}
       targetJd={targetJd}
       onAskAi={req => launchAgent(req)}
     />

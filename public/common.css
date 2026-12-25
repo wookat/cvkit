@@ -123,10 +123,22 @@
   padding-top: 5px;
 }
 
-.markdown-transform-html .flex-layout .flex-layout-item {
-  margin-right: 20px;
+.markdown-transform-html .flex-layout:has(> .flex-layout-item[style*="width"]) {
+  gap: 16px;
 }
 
+.markdown-transform-html .flex-layout:has(> .flex-layout-item > ul, > .flex-layout-item > ol) {
+  align-items: flex-start;
+}
+
+.markdown-transform-html .flex-layout .flex-layout-item {
+  min-width: 0;
+  box-sizing: border-box;
+  margin-right: 20px;
+  overflow-wrap: break-word;
+}
+
+.markdown-transform-html .flex-layout .flex-layout-item[style*="width"],
 .markdown-transform-html .flex-layout .flex-layout-item:last-child {
   margin-right: 0;
 }

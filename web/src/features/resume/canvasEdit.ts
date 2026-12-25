@@ -549,6 +549,7 @@ export function stripCanvasEditorAttrs(paperEl: HTMLElement): string {
     el.removeAttribute('contenteditable')
     el.removeAttribute('data-cv-editing')
     el.removeAttribute('data-cv-live-pulse')
+    el.removeAttribute('data-cv-module-focus')
     el.removeAttribute('spellcheck')
     el.removeAttribute('tabindex')
   }

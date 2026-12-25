@@ -101,7 +101,13 @@ const LIVE_PULSE_CSS = `
   65%{background:rgba(0,114,229,0.12);outline:2px solid rgba(0,114,229,0.65);outline-offset:2px}
   100%{background:transparent;outline:2px solid transparent;outline-offset:2px}
 }
+@keyframes cvModuleFocus{
+  0%{background:rgba(0,114,229,0.09);outline:2px solid #0072E5;outline-offset:4px}
+  65%{background:rgba(0,114,229,0.04);outline:2px solid rgba(0,114,229,0.55);outline-offset:4px}
+  100%{background:transparent;outline:2px solid transparent;outline-offset:4px}
+}
 [data-cv-live-pulse="1"]{animation:cvLiveFlash 2.2s ease-out forwards;border-radius:3px}
+[data-cv-module-focus="1"]{animation:cvModuleFocus 1.45s ease-out forwards;border-radius:4px}
 `
 
 export interface SectionHeight {
@@ -208,12 +214,20 @@ interface ActiveDrag {
   moved: boolean
 }
 
+export interface FocusModuleTarget {
+  moduleIdx?: number
+  title?: string
+  header?: boolean
+  pulse?: boolean
+}
+
 export type PreviewHandle = {
   paperHTML: () => string
   paperElement: () => HTMLElement | null
   measure: () => PageMetrics
   activeLine: () => number | null
   focusLine: (line: number, col?: number) => void
+  focusModule: (target: FocusModuleTarget) => void
   inspectElements: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
 }
 
@@ -444,6 +458,8 @@ const PreviewPane = forwardRef<
   const paperViewRef = useRef<PaperViewMode>(paperView)
   paperViewRef.current = paperView
   const layoutGuardRef = useRef(false)
+  const lastAppliedHighlightKeyRef = useRef(0)
+  const moduleFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [metrics, setMetrics] = useState<PageMetrics>({
     contentHeightPx: paperDim.heightPx,
@@ -1388,6 +1404,54 @@ const PreviewPane = forwardRef<
           }
         })
       },
+      focusModule: (target: FocusModuleTarget) => {
+        // 等 2 帧确保 deferredMd 渲染与分页排布落定后再定位聚焦对应模块
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const paper = paperRef.current
+            if (!paper) return
+            let el: HTMLElement | null = null
+            if (target.header) {
+              el = (paper.querySelector('.head-layout') || paper.querySelector('h1')) as HTMLElement | null
+            } else {
+              const mods = Array.from(paper.querySelectorAll('.resume-module')) as HTMLElement[]
+              const cleanTitle = target.title?.trim()
+              if (cleanTitle) {
+                el =
+                  mods.find(
+                    m =>
+                      m.getAttribute('data-module-title')?.trim() === cleanTitle ||
+                      m.querySelector('h2')?.textContent?.trim() === cleanTitle,
+                  ) ?? null
+              }
+              if (!el && typeof target.moduleIdx === 'number' && target.moduleIdx >= 0) {
+                el =
+                  (paper.querySelector(`.resume-module[data-module-idx="${target.moduleIdx}"]`) as HTMLElement | null) ??
+                  mods[target.moduleIdx] ??
+                  null
+              }
+            }
+            if (!el) return
+            // 清除历史残留的行级 AI 脉冲，避免串扰当前聚焦模块
+            for (const stale of Array.from(paper.querySelectorAll('[data-cv-live-pulse="1"], [data-cv-module-focus="1"]'))) {
+              stale.removeAttribute('data-cv-live-pulse')
+              stale.removeAttribute('data-cv-module-focus')
+            }
+            if (typeof el.scrollIntoView === 'function') {
+              el.scrollIntoView({ behavior: 'smooth', block: target.pulse === false ? 'nearest' : 'center' })
+            }
+            if (target.pulse !== false) {
+              void el.offsetWidth
+              el.setAttribute('data-cv-module-focus', '1')
+              if (moduleFocusTimerRef.current) clearTimeout(moduleFocusTimerRef.current)
+              moduleFocusTimerRef.current = setTimeout(() => {
+                el?.removeAttribute('data-cv-module-focus')
+                moduleFocusTimerRef.current = null
+              }, 1500)
+            }
+          })
+        })
+      },
       inspectElements: () => {
         const paper = paperRef.current
         const out: Partial<Record<ElementStyleKey, InspectedElementInfo>> = {}
@@ -1867,30 +1931,55 @@ const PreviewPane = forwardRef<
     return () => cancelAnimationFrame(id)
   }, [targetPages, cssReady, effectiveZoom, paperView, measureAndEmit])
 
-  // Agent 实时修改行电光蓝高亮脉冲与自动平滑滚动定位
+  // Agent 实时修改行电光蓝高亮脉冲与自动平滑滚动定位（严格按 highlightKey 一次性消费，绝不在用户后续编辑 md 时重复触发旧高亮）
   useEffect(() => {
     const paper = paperRef.current
-    if (!paper || !highlightKey || !highlightLines?.length) return
-    const prev = paper.querySelectorAll('[data-cv-live-pulse="1"]')
-    for (const el of prev) el.removeAttribute('data-cv-live-pulse')
-
-    const targets: HTMLElement[] = []
-    for (const ln of highlightLines) {
-      const matched = paper.querySelectorAll(`[data-md-line="${ln}"]`)
-      for (const el of matched) {
-        const hm = el as HTMLElement
-        hm.setAttribute('data-cv-live-pulse', '1')
-        targets.push(hm)
+    if (!paper) return
+    if (!highlightKey || !highlightLines?.length) {
+      for (const el of Array.from(paper.querySelectorAll('[data-cv-live-pulse="1"]'))) {
+        el.removeAttribute('data-cv-live-pulse')
       }
+      return
     }
-    if (targets.length > 0 && typeof targets[0].scrollIntoView === 'function') {
-      targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    if (highlightKey === lastAppliedHighlightKeyRef.current) return
+    // 等 deferredMd 追上当前 md 再消费，确保新行号已写入 Shadow DOM
+    if (deferredMd !== latestMdRef.current) return
+    lastAppliedHighlightKeyRef.current = highlightKey
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const rafId = requestAnimationFrame(() => {
+      const livePaper = paperRef.current
+      if (!livePaper) return
+      const prev = livePaper.querySelectorAll('[data-cv-live-pulse="1"]')
+      for (const el of prev) el.removeAttribute('data-cv-live-pulse')
+
+      const targets: HTMLElement[] = []
+      for (const ln of highlightLines) {
+        const matched = livePaper.querySelectorAll(`[data-md-line="${ln}"]`)
+        for (const el of matched) {
+          const hm = el as HTMLElement
+          hm.setAttribute('data-cv-live-pulse', '1')
+          targets.push(hm)
+        }
+      }
+      if (targets.length > 0 && typeof targets[0].scrollIntoView === 'function') {
+        targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+      timer = setTimeout(() => {
+        for (const hm of targets) hm.removeAttribute('data-cv-live-pulse')
+      }, 2300)
+    })
+    return () => {
+      cancelAnimationFrame(rafId)
+      if (timer) clearTimeout(timer)
     }
-    const timer = setTimeout(() => {
-      for (const hm of targets) hm.removeAttribute('data-cv-live-pulse')
-    }, 2300)
-    return () => clearTimeout(timer)
   }, [highlightKey, highlightLines, deferredMd])
+
+  useEffect(() => {
+    return () => {
+      if (moduleFocusTimerRef.current) clearTimeout(moduleFocusTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (!selectedKey) return

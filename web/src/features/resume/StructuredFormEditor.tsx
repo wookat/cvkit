@@ -25,7 +25,7 @@ import { Badge, Button, Icon, IconButton, Slider } from '../../design-system'
 import ColumnDistributionPopover from './ColumnDistributionPopover'
 import { enumerateInlineImages } from './imageMarkdown'
 import InlineRichInput from './InlineRichInput'
-import type { InlineImageRef } from './PreviewPane'
+import type { FocusModuleTarget, InlineImageRef } from './PreviewPane'
 import {
   DEFAULT_INLINE_IMAGE_WIDTH,
   DEFAULT_WATERMARK_OPACITY,
@@ -71,6 +71,7 @@ export default function StructuredFormEditor({
   onRequireLogin,
   onSwitchToCanvas,
   focusSectionRequest,
+  onFocusPreviewSection,
   targetJd,
   onAskAi,
 }: {
@@ -92,6 +93,7 @@ export default function StructuredFormEditor({
   onRequireLogin?: (reason: string) => void
   onSwitchToCanvas?: () => void
   focusSectionRequest?: { idx: number; title?: string; seq: number } | null
+  onFocusPreviewSection?: (target: FocusModuleTarget) => void
   targetJd?: string
   onAskAi?: (req: { prompt: string; autoSend?: boolean; selection?: { text: string; sectionTitle?: string } }) => void
 }) {
@@ -121,6 +123,18 @@ export default function StructuredFormEditor({
   const [polishingKey, setPolishingKey] = useState('')
   const [polishPreview, setPolishPreview] = useState<PolishPreviewState | null>(null)
   const [highlightedSecId, setHighlightedSecId] = useState<string | null>(null)
+  const lastPreviewSecKeyRef = useRef<string | null>(null)
+
+  const syncPreviewToSection = (secKey: string, target: FocusModuleTarget) => {
+    lastPreviewSecKeyRef.current = secKey
+    onFocusPreviewSection?.(target)
+  }
+
+  const syncPreviewOnSectionEnter = (secKey: string, target: FocusModuleTarget) => {
+    if (lastPreviewSecKeyRef.current === secKey) return
+    lastPreviewSecKeyRef.current = secKey
+    onFocusPreviewSection?.({ ...target, pulse: false })
+  }
 
   // Re-hydrate only when md changes externally (not from our own form edits)
   useEffect(() => {
@@ -194,6 +208,9 @@ export default function StructuredFormEditor({
   }
 
   const moveSection = (idx: number, delta: -1 | 1) => {
+    const movedTitle = docRef.current.sections[idx]?.title
+    const movedId = docRef.current.sections[idx]?.id
+    const targetIdx = idx + delta
     commitDoc(prev => {
       const target = idx + delta
       if (target < 0 || target >= prev.sections.length) return prev
@@ -202,6 +219,9 @@ export default function StructuredFormEditor({
       arr.splice(target, 0, item)
       return { ...prev, sections: arr, _structureDirty: true }
     })
+    if (movedId && targetIdx >= 0 && targetIdx < docRef.current.sections.length) {
+      syncPreviewToSection(movedId, { moduleIdx: targetIdx, title: movedTitle, pulse: true })
+    }
   }
 
   const removeSection = (secId: string) => {
@@ -214,6 +234,7 @@ export default function StructuredFormEditor({
 
   const addSectionFromPreset = (presetId: string) => {
     const newSec = createSectionFromPreset(presetId, presetId === 'custom' ? customSecTitle : undefined, locale)
+    const nextIdx = docRef.current.sections.length
     commitDoc(prev => ({
       ...prev,
       sections: [...prev.sections, newSec],
@@ -225,11 +246,15 @@ export default function StructuredFormEditor({
       const el = scrollContainerRef.current?.querySelector(`[data-form-sec="${newSec.id}"]`)
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
+    syncPreviewToSection(newSec.id, { moduleIdx: nextIdx, title: newSec.title, pulse: true })
   }
 
-  const scrollToSection = (targetId: string) => {
+  const scrollToSection = (targetId: string, previewTarget?: FocusModuleTarget) => {
     const el = scrollContainerRef.current?.querySelector(`[data-form-sec="${targetId}"]`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (previewTarget) {
+      syncPreviewToSection(targetId, { ...previewTarget, pulse: true })
+    }
   }
 
   const runCardAiPolish = async (
@@ -277,6 +302,7 @@ export default function StructuredFormEditor({
 
   const renderExperienceCard = (
     sec: ResumeSectionBlock,
+    secIdx: number,
     entry: ExperienceEntry,
     eIdx: number,
     totalEntries: number,
@@ -373,6 +399,7 @@ export default function StructuredFormEditor({
           colAligns: nextCount >= 2 ? defaultColumnAligns(nextCount) : undefined,
         }
       })
+      syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
     }
 
     const resolvedWidths = colCount >= 2 ? resolveColumnWidths(entry.colWidths, colCount) : [100]
@@ -435,13 +462,14 @@ export default function StructuredFormEditor({
                 colCount={colCount}
                 widths={resolvedWidths}
                 aligns={resolvedAligns}
-                onChange={(nextW, nextA) =>
+                onChange={(nextW, nextA) => {
                   patchEntry(cur => ({
                     ...cur,
                     colWidths: nextW,
                     colAligns: nextA,
                   }))
-                }
+                  syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
+                }}
                 trigger={({ open, toggle }) => (
                   <button
                     type="button"
@@ -798,6 +826,9 @@ export default function StructuredFormEditor({
         key={sec.id}
         data-form-sec={sec.id}
         data-form-sec-idx={secIdx}
+        onFocusCapture={() =>
+          syncPreviewOnSectionEnter(sec.id, { moduleIdx: secIdx, title: sec.title })
+        }
         className={`rounded-[var(--radius-xl)] border bg-[var(--surface-card)] overflow-hidden scroll-mt-14 transition-colors ${
           highlightedSecId === sec.id
             ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/15'
@@ -833,6 +864,7 @@ export default function StructuredFormEditor({
                     s => ({ ...s, entries: [...(s.entries ?? []), nextEntry] }),
                     inSidebar,
                   )
+                  syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
                 }}
               >
                 {t('form.addEntry')}
@@ -853,7 +885,10 @@ export default function StructuredFormEditor({
                       key={opt.v}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => updateSection(sec.id, s => ({ ...s, listLayout: opt.v }), inSidebar)}
+                      onClick={() => {
+                        updateSection(sec.id, s => ({ ...s, listLayout: opt.v }), inSidebar)
+                        syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
+                      }}
                       className={`h-5 px-1.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
                         active
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -899,7 +934,7 @@ export default function StructuredFormEditor({
           {sec.kind === 'entries' && (
             <>
               {(sec.entries ?? []).map((entry, eIdx) =>
-                renderExperienceCard(sec, entry, eIdx, sec.entries?.length ?? 0, inSidebar),
+                renderExperienceCard(sec, secIdx, entry, eIdx, sec.entries?.length ?? 0, inSidebar),
               )}
               {(!sec.entries || sec.entries.length === 0) && (
                 <div className="py-4 text-center text-xs text-[var(--ink-muted)]">
@@ -1380,7 +1415,7 @@ export default function StructuredFormEditor({
       <div className="shrink-0 px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <button
           type="button"
-          onClick={() => scrollToSection('__header__')}
+          onClick={() => scrollToSection('__header__', { header: true })}
           className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
         >
           {t('form.basicInfo')}
@@ -1394,11 +1429,11 @@ export default function StructuredFormEditor({
             {locale === 'en' ? `Images (${inlineImages.length})` : `插图 (${inlineImages.length})`}
           </button>
         )}
-        {doc.sections.map(sec => (
+        {doc.sections.map((sec, idx) => (
           <button
             key={sec.id}
             type="button"
-            onClick={() => scrollToSection(sec.id)}
+            onClick={() => scrollToSection(sec.id, { moduleIdx: idx, title: sec.title })}
             className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors max-w-[120px] truncate"
           >
             {sec.title}
