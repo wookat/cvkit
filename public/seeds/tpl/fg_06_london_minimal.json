@@ -1,22 +1,29 @@
 {
-  "name": "London & EU Minimal",
+  "name": "伦敦与欧洲极简商务",
+  "nameEn": "London & EU Minimal",
   "slug": "cv-fg_06_london_minimal",
+  "archetype": "swiss-minimal",
   "tier": "flagship",
   "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "finance-biz",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "a4",
   "primaryColor": "#18181B",
   "primaryBgColor": "#334155",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 22,
   "tags": [
-    "英文",
-    "外企",
-    "极简",
-    "ATS",
-    "社招",
-    "通用"
+    "英欧外企",
+    "A4 国际",
+    "商业分析",
+    "极简"
   ],
-  "description": "London & EU Minimal — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Maya Patel\n:email: maya.patel@example.com · :phone: +44 20 7946 0821 · :location: London, UK · :globe: [mayapatel.io](https://mayapatel.io) · :linkedin: [linkedin.com/in/mayapatel](https://linkedin.com/in/mayapatel)\n:::\n\n## Executive Summary\nProduct Leader specializing in PLG developer tools and AI-assisted workflows. Scaled self-serve ARR from **$4M to $29M** across North America and EMEA while maintaining **128% net dollar retention**.\n\n## Product Leadership\n{68L 32R} **Linear** — Group Product Manager, Growth & Enterprise || Mar 2023 – Present\n- Launched self-serve enterprise SSO, audit logs, and usage-based AI seats, lifting paid conversion from **3.4% to 6.9%** (+103% YoY).\n- Partnered with Design & Engineering to redesign onboarding checklists, raising Week-4 team activation by **28 percentage points**.\n\n{68L 32R} **Notion** — Senior Product Manager, Core Workspace || Jun 2020 – Feb 2023\n- Owned template gallery marketplace and AI Q&A beta reaching **12M+ weekly active users** and **4.8/5 CSAT**.\n- Defined experimentation framework across 6 product squads, shipping 40+ A/B tests that added **$6.2M** incremental ARR.\n\n## Education\n{68L 32R} **London School of Economics (LSE)** — M.Sc. Management & Strategy (Distinction) || Sep 2018 – Sep 2019\n\n## Core Competencies\n- **Strategy:** Product-Led Growth, Pricing & Packaging, Enterprise Readiness, International GTM\n- **Analytics:** `Amplitude`, `SQL`, `dbt`, `Experimentation`, `Figma`, `AI Evals`\n"
+  "description": "英伦与欧陆外企标准 A4 英文简历，含工作许可与跨区域协同指标。",
+  "content": "::: header\n# Oliver Hastings\nSenior Commercial Strategy & Analytics Manager · European FinTech & Payments\n:location: London, United Kingdom · :phone: +44 20 7946 0154 · :email: oliver.hastings@example.com · :linkedin: [linkedin.com/in/oliverhastings-uk](https://linkedin.com/in/oliverhastings-uk)\nRight to Work: British Citizen · Full UK & EU Blue Card Mobility\n:::\n\n## Profile Summary\nCommercial strategy and analytics leader with 7+ years scaling multi-market payments, treasury pricing, and enterprise revenue operations across the UK and Continental Europe, delivering **£35M+ annualized commercial uplift** across regulated financial services.\n\n## Professional Experience\n{50L 28C 22R} **Thamesgate Payments** || Senior Manager, Commercial Strategy & Pricing || May 2023 – Present\n- Directed commercial analytics and merchant pricing across **UK, DACH, France, and Benelux** acquiring portfolios processing **£11.4B** in annual card and instant-bank volume; managed 4 strategy analysts.\n- Re-engineered interchange-plus pricing and FX spread corridors for 640 enterprise retail merchants, expanding net take-rate by **+7.5 bps** for **£8.6M incremental gross profit** at <1.2% price attrition.\n- Spearheaded commercial rollout of SEPA Instant payouts across 8 Eurozone markets with Legal and Engineering, onboarding **190 mid-market platforms** and reaching **£1.8B annualized TPV** in 9 months.\n- Built an automated cohort profitability and churn early-warning suite in `SQL`, `dbt`, and `Looker`, enabling Account Management to retain **£4.2M** in at-risk annual revenue across 2024.\n\n{50L 28C 22R} **Sterlingbridge Financial Group** || Commercial Analytics Manager, EMEA Retail || Sep 2020 – Apr 2023\n- Owned customer lifecycle economics for **2.3M retail and affluent banking customers** across the UK and Ireland, standardizing 26 commercial KPIs to cut month-end reporting from **5 days to 6 hours**.\n- Built propensity-scored multi-currency card and ISA migration models in `Python`, lifting active card spend by **+16.8% (£142M incremental volume)** while cutting campaign CPA by **24%**.\n- Re-priced unsecured lending tiers with Treasury and Risk during 2022 BoE rate shifts, defending net interest margin by **+45 bps** under full FCA Consumer Duty compliance.\n\n{50L 28C 22R} **Monarch Advisory UK** || Strategy & Financial Services Analyst || Sep 2018 – Aug 2020\n- Delivered commercial due diligence and Open Banking forecasts across 7 UK/EU banking engagements, guiding a client's **£22M** Series B expansion into Germany and the Netherlands.\n\n## Education\n{74L 26R} **London School of Economics and Political Science (LSE)** — BSc Economics & Finance || London, UK · Jul 2018\n- **Honours:** First-Class Honours (76% average); LSE Merit Scholarship; President, European Finance Society.\n\n## Technical Skills, Certifications & Languages\n- **Analytics & Tools:** `SQL` (Snowflake, BigQuery), `Python` (`pandas`, `scikit-learn`), `dbt`, `Looker`, `Tableau`, Financial Modeling.\n- **Credentials & Languages:** CFA Level II Candidate; FCA Consumer Duty & PSD2 Governance · English (Native), French (B2), German (B1).\n"
 }

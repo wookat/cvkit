@@ -1,22 +1,29 @@
 {
-  "name": "Silicon Valley Product",
+  "name": "硅谷高级产品经理",
+  "nameEn": "Silicon Valley Senior PM",
   "slug": "cv-fg_05_faang_product",
+  "archetype": "atelier-rail",
   "tier": "flagship",
   "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "ribbon",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "letter",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0072E5",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 22,
   "tags": [
-    "英文",
-    "外企",
     "产品经理",
-    "增长",
-    "ATS",
-    "社招"
+    "北美外企",
+    "US Letter",
+    "增长指标"
   ],
-  "description": "Silicon Valley Product — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Maya Patel\n:email: maya.patel@example.com · :phone: +44 20 7946 0821 · :location: London, UK · :globe: [mayapatel.io](https://mayapatel.io) · :linkedin: [linkedin.com/in/mayapatel](https://linkedin.com/in/mayapatel)\n:::\n\n## Executive Summary\nProduct Leader specializing in PLG developer tools and AI-assisted workflows. Scaled self-serve ARR from **$4M to $29M** across North America and EMEA while maintaining **128% net dollar retention**.\n\n## Product Leadership\n{68L 32R} **Linear** — Group Product Manager, Growth & Enterprise || Mar 2023 – Present\n- Launched self-serve enterprise SSO, audit logs, and usage-based AI seats, lifting paid conversion from **3.4% to 6.9%** (+103% YoY).\n- Partnered with Design & Engineering to redesign onboarding checklists, raising Week-4 team activation by **28 percentage points**.\n\n{68L 32R} **Notion** — Senior Product Manager, Core Workspace || Jun 2020 – Feb 2023\n- Owned template gallery marketplace and AI Q&A beta reaching **12M+ weekly active users** and **4.8/5 CSAT**.\n- Defined experimentation framework across 6 product squads, shipping 40+ A/B tests that added **$6.2M** incremental ARR.\n\n## Education\n{68L 32R} **London School of Economics (LSE)** — M.Sc. Management & Strategy (Distinction) || Sep 2018 – Sep 2019\n\n## Core Competencies\n- **Strategy:** Product-Led Growth, Pricing & Packaging, Enterprise Readiness, International GTM\n- **Analytics:** `Amplitude`, `SQL`, `dbt`, `Experimentation`, `Figma`, `AI Evals`\n"
+  "description": "北美科技大厂高级产品经理英文版，北极星指标与跨职能 GTM 清晰呈现。",
+  "content": "::: header\n# Hannah Brooks\nSenior Product Manager · Consumer Growth, B2B Monetization & AI-Native Workflows\n:location: Seattle, WA · :phone: +1 (206) 555-0194 · :email: hannah.brooks@example.com · :linkedin: [linkedin.com/in/hannahbrooks-pm](https://linkedin.com/in/hannahbrooks-pm) · :globe: [hannahbrooks.example.com](https://hannahbrooks.example.com)\n:::\n\n## Professional Experience\n{50L 28C 22R} **Latticework Commerce** || Senior Product Manager, Growth & Monetization || Apr 2023 – Present\n- Owned product strategy and roadmap for merchant self-serve activation, subscription packaging, and AI checkout recommendations across **185,000 SMB and mid-market storefronts** ($140M ARR).\n- Launched usage-tiered AI Merchandising Assistant from 0 to 1 with a 14-person eng/ML/design pod; scaled to **31,000 paying merchants** in 8 months, generating **$14.8M net new ARR** at 81% gross margin.\n- Rebuilt guided onboarding and one-click catalog migration from funnel telemetry and 45 interviews, lifting Day-14 storefront activation from **34% to 48% (+14pp)** and cutting setup time by **52%**.\n- Overhauled mid-market pricing tiers and experimentation velocity across 5 growth squads with Sales and Finance, elevating NRR from **111% to 123%** and doubling quarterly A/B tests from 18 to **41**.\n\n{50L 28C 22R} **Solaris Cloud Workspace** || Product Manager, Collaboration & Ecosystem || Jul 2020 – Mar 2023\n- Led core document collaboration, real-time permissions, and enterprise admin controls serving **4.6M MAU** across 2,800 paying organizations.\n- Shipped granular workspace RBAC, SCIM directory sync, and SOC 2 audit exports in 2 quarters, unblocking **$9.4M** in enterprise expansion pipeline and cutting security reviews from **6 weeks to 9 days**.\n- Built an in-product template marketplace with creator attribution, lifting Week-4 team retention by **+8.6pp** and driving **38% of new organic team signups**.\n- Drove iOS and Android companion parity with a 9-engineer team, lifting App Store rating from **3.7 to 4.7 stars** and raising mobile DAU share from 14% to **29%**.\n\n{50L 28C 22R} **Driftline Analytics** || Associate Product Manager, Self-Serve BI || Jul 2018 – Jun 2020\n- Launched natural-language chart generation and scheduled Slack digests adopted by **62% of active accounts**, lifting average seats per paying team from 6.4 to **9.8 (+53%)**.\n- Redesigned SQL query-builder UX with Design and Support, cutting onboarding tickets by **37%** and raising CSAT to **93%**.\n\n## Education\n{74L 26R} **Stanford University** — B.S. in Management Science & Engineering (GPA 3.88 / 4.00) || Stanford, CA · Jun 2018\n- **Concentration:** Organizations, Technology & Entrepreneurship; Course Assistant, Product Design & Decision Analysis.\n\n## Product Craft & Technical Skills\n- **Strategy:** Product-Led Growth (PLG), Pricing & Packaging, Enterprise Readiness, Marketplace Liquidity, AI Evals.\n- **Analytics & Tools:** `SQL` (BigQuery, Snowflake), `Amplitude`, `Mixpanel`, `Looker`, `Statsig`, `Figma`, `Linear`, `Python`.\n- **Awards:** Winner, Latticework Innovation Summit (2024); Speaker, ProductCon Pacific Northwest (2025).\n"
 }

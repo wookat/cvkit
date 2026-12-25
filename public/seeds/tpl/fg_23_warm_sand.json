@@ -1,21 +1,29 @@
 {
-  "name": "Warm Editorial Studio",
+  "name": "暖灰画廊增长营销英文版",
+  "nameEn": "Warm Gallery Growth Marketing",
   "slug": "cv-fg_23_warm_sand",
+  "archetype": "warm-gallery",
   "tier": "flagship",
   "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "editorial",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "a4",
   "primaryColor": "#18181B",
   "primaryBgColor": "#B45309",
-  "font": "Noto Serif SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 22,
   "tags": [
-    "英文",
-    "设计",
-    "市场营销",
-    "品牌策划",
-    "ATS"
+    "增长营销",
+    "暖灰画廊",
+    "欧美市场",
+    "DTC 品牌"
   ],
-  "description": "Warm Editorial Studio — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Maya Patel\n:email: maya.patel@example.com · :phone: +44 20 7946 0821 · :location: London, UK · :globe: [mayapatel.io](https://mayapatel.io) · :linkedin: [linkedin.com/in/mayapatel](https://linkedin.com/in/mayapatel)\n:::\n\n## Executive Summary\nProduct Leader specializing in PLG developer tools and AI-assisted workflows. Scaled self-serve ARR from **$4M to $29M** across North America and EMEA while maintaining **128% net dollar retention**.\n\n## Product Leadership\n{68L 32R} **Linear** — Group Product Manager, Growth & Enterprise || Mar 2023 – Present\n- Launched self-serve enterprise SSO, audit logs, and usage-based AI seats, lifting paid conversion from **3.4% to 6.9%** (+103% YoY).\n- Partnered with Design & Engineering to redesign onboarding checklists, raising Week-4 team activation by **28 percentage points**.\n\n{68L 32R} **Notion** — Senior Product Manager, Core Workspace || Jun 2020 – Feb 2023\n- Owned template gallery marketplace and AI Q&A beta reaching **12M+ weekly active users** and **4.8/5 CSAT**.\n- Defined experimentation framework across 6 product squads, shipping 40+ A/B tests that added **$6.2M** incremental ARR.\n\n## Education\n{68L 32R} **London School of Economics (LSE)** — M.Sc. Management & Strategy (Distinction) || Sep 2018 – Sep 2019\n\n## Core Competencies\n- **Strategy:** Product-Led Growth, Pricing & Packaging, Enterprise Readiness, International GTM\n- **Analytics:** `Amplitude`, `SQL`, `dbt`, `Experimentation`, `Figma`, `AI Evals`\n"
+  "description": "暖色调编辑画廊风英文增长与品牌营销简历，突出国际社媒投放与 LTV/CAC。",
+  "content": "::: header\n# Victoria Brooks\nHead of Growth & Performance Marketing · EMEA DTC Consumer Brands, Paid Media & Lifecycle CRM\n:location: Amsterdam, Netherlands (EU & UK Authorized) · :phone: +31 20 555 0123 · :email: victoria.brooks@example.com\n:linkedin: [linkedin.com/in/victoriabrooks-growth](https://linkedin.com/in/victoriabrooks-growth) · :globe: [victoriabrooks.example.com](https://victoriabrooks.example.com)\n:::\n\n## Growth Profile\nGrowth leader with 7+ years scaling European DTC homeware, skincare, and lifestyle brands from €6M to €21M+ annual revenue via profitable paid media, creative velocity, and lifecycle CRM.\n\n## Professional Experience\n{54L 24C 22R} **Soraia Home & Objects** · Amsterdam || Head of Growth Marketing || Feb 2023 – Present\n- Scaled DTC revenue across 7 European markets (NL, DE, UK, FR, SE, DK, BE) from **€6.5M to €21.4M** (+229% in 24 months) while lifting 12-month **LTV:CAC from 2.3x to 4.1x**.\n- Managed a **€4.8M** paid media portfolio (Meta, TikTok, Pinterest, Google Shopping), lifting blended **ROAS 2.4x to 3.9x** and slashing first-order payback from **118d to 54d**.\n- Ran quarterly geo-holdout tests in DE and UK, reallocating **28%** of non-incremental search spend into upper-funnel video.\n- Overhauled Klaviyo lifecycle flows (post-purchase care, replenishment, VIP early access), lifting 180-day repeat purchase rate from **26% to 41%** and email/SMS revenue share to **34%**.\n\n{54L 24C 22R} **Bramble & Co. Botanicals** · London || Senior Performance Manager || Jun 2020 – Jan 2023\n- Directed a **£2.6M** UK/DACH budget cutting blended CAC **-27%** via creator whitelisting and 45 affiliate partnerships (**£1.9M** attributable new-customer revenue at **4.4x** return).\n- Led a Shopify Plus CRO and bundling experimentation roadmap (38 tests/yr), lifting AOV from **£64 to £83** (**+30%**) and sitewide conversion rate by **+1.4 percentage points**.\n- Built a Looker Studio MER and cohort payback dashboard guiding weekly CFO inventory-to-media pacing.\n\n{54L 24C 22R} **Verve Digital Collective** · Amsterdam || Growth & Lifecycle Strategist || Sep 2018 – May 2020\n- Managed paid social and CRM retainers for 7 European consumer brands averaging **+54% YoY** profitable revenue growth and **92%** client retention, lifting 3-second thumb-stop rates from **21% to 39%**.\n- Led server-side Meta CAPI and GA4 event-tracking migrations across all portfolio accounts ahead of iOS 14.5, preserving **96%** attribution match quality.\n\n## Education\n{74L 26R} **University of Amsterdam** — M.Sc. in Business Administration (Digital Marketing Analytics) || Sep 2017 – Aug 2018\n{74L 26R} **University of Manchester** — B.A. (Hons) in Business Economics (Upper Second-Class) || Sep 2014 – Jun 2017\n\n## Growth Stack & Languages\n- **Acquisition & Attribution:** `Meta Ads`, `TikTok Ads`, `Google PMax`, `Pinterest`, `Geo-Lift Testing`, `Triple Whale`, `GA4`, `Meta CAPI`.\n- **Retention & Analytics:** `Klaviyo`, `Shopify Plus`, `VWO / Intelligems`, `Looker Studio`, `SQL`, `Cohort LTV Modeling`.\n- **Languages:** English (Native), Dutch (B2 — Professional), German (B1 — Conversational), French (A2).\n"
 }

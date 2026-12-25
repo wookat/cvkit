@@ -1,23 +1,29 @@
 {
-  "name": "Silicon Mono (SWE · ATS)",
+  "name": "硅谷极简研发工程师",
+  "nameEn": "Silicon Mono SWE",
   "slug": "cv-fg_02_silicon_mono",
+  "archetype": "silicon-mono",
   "tier": "flagship",
   "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "letter",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0072E5",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 21,
   "tags": [
-    "英文",
-    "外企",
-    "极简",
-    "ATS",
-    "前端",
-    "后端",
-    "程序员"
+    "硅谷 SWE",
+    "US Letter",
+    "ATS 无照",
+    "代码标签"
   ],
-  "description": "Silicon Mono (SWE · ATS) — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Alex Chen\n:email: alex.chen@example.dev · :phone: +1 (415) 555-0192 · :location: San Francisco, CA · :github: [github.com/alexchen-dev](https://github.com/alexchen-dev) · :linkedin: [linkedin.com/in/alexchen](https://linkedin.com/in/alexchen)\n:::\n\n## Summary\nStaff Software Engineer with 7+ years designing low-latency distributed systems and high-density web workspaces. Led architecture serving 18M+ monthly active users with 99.98% uptime and 46% cloud infrastructure savings.\n\n## Experience\n{68L 32R} **Stripe** — Staff Software Engineer, Core Payments || Jan 2022 – Present\n- Architected idempotent multi-region ledger ingestion pipeline handling **42,000 TPS** at p99 latency under **38ms**, reducing settlement reconciliation defects by **84%**.\n- Spearheaded zero-downtime migration from monolithic Ruby workers to Go & Rust edge services, cutting annual compute spend by **$1.4M**.\n- Mentored 9 senior engineers across 3 time zones and authored company-wide RFC standards for schema evolution.\n\n{68L 32R} **Figma** — Senior Frontend Engineer, Editor Platform || Jul 2019 – Dec 2021\n- Rebuilt canvas property inspector state graph in TypeScript & React, cutting interactive frame drops by **61%** on 10,000-node design files.\n- Shipped collaborative real-time CRDT selection sync and keyboard accessibility controls adopted by **4M+ designers**.\n\n## Education\n{68L 32R} **University of California, Berkeley** — B.S. in Electrical Engineering & Computer Sciences (GPA 3.92/4.0) || Aug 2015 – May 2019\n\n## Technical Skills\n- **Languages:** `TypeScript`, `Go`, `Rust`, `Python`, `SQL`\n- **Infrastructure & Systems:** `Kubernetes`, `Cloudflare Workers`, `PostgreSQL`, `Kafka`, `Redis`, `gRPC`\n- **Frontend & Tooling:** `React 19`, `WebAssembly`, `ProseMirror`, `Vite`, `OpenTelemetry`\n"
+  "description": "硅谷一线科技公司软件工程师英文 ATS 模板，采用 Google XYZ 量化叙事。",
+  "content": "::: header\n# Daniel Park\nSenior Software Engineer · Distributed Systems, Storage & Cloud Infrastructure\n:location: San Francisco, CA · :phone: +1 (415) 555-0183 · :email: daniel.park@example.com · :github: [github.com/dpark-sys](https://github.com/dpark-sys) · :linkedin: [linkedin.com/in/danielpark-swe](https://linkedin.com/in/danielpark-swe)\n:::\n\n## Professional Experience\n{50L 28C 22R} **Veridian Cloud** || Senior Software Engineer, Core Compute || Mar 2023 – Present\n- Re-architected the multi-tenant container scheduler in `Go` and `gRPC`, lifting bin-packing density by **27%** across 14,000 bare-metal nodes and saving **$1.9M annually** in compute spend.\n- Replaced synchronous etcd polling with a sharded watch-stream cache backed by `Redis` and Raft leases, cutting p99 placement latency from **640ms to 78ms (-88%)** at **42k ops/sec**.\n- Built automated canary rollback guards via `Prometheus` SLO alerts, eliminating **100% of Sev-1 scheduler regressions** over 6 quarters while moving to daily releases.\n- Authored 5 cross-team RFCs and mentored 4 engineers, lifting DORA deployment stability from 94.1% to **99.6%**.\n\n{50L 28C 22R} **Stratos Data Systems** || Software Engineer II, Query Execution || Aug 2020 – Feb 2023\n- Engineered a vectorized columnar scan operator in `Rust` and `Apache Arrow` for Parquet lakes, speeding analytical queries **3.4x** across 180 TB daily workloads.\n- Designed an adaptive spill-to-NVMe memory arbiter with backpressure, cutting OOM worker kills by **91%** during month-end financial peaks.\n- Implemented CDC ingestion pipelines via `Kafka` and `Debezium` with idempotent compaction, shrinking freshness lag from **22 minutes to 9 seconds**.\n- Migrated 28 Python services to typed Go modules with `GitHub Actions` contract tests, cutting CI runtime from **34 min to 7 min (-79%)**.\n\n{50L 28C 22R} **Kestrel Labs** || Software Engineering Intern, Telemetry || May 2019 – Aug 2019\n- Built an eBPF socket-latency profiler in `C` and `Go` capturing TCP retransmits at **<1.2% CPU overhead** alongside an OpenTelemetry sampling daemon that cut trace storage volume by **44% ($180K/yr)**.\n\n## Selected Engineering Projects\n{74L 26R} **ChronicleKV** — Raft Distributed Key-Value Store (`Rust`, `Tokio`, `RocksDB`) || 1.4k GitHub Stars\n- Implemented multi-group Raft consensus, pipelined log replication, and read-index leases sustaining **115k reads/sec** on a 3-node NVMe cluster with full Jepsen fault-injection pass.\n{74L 26R} **MeshGuard** — Zero-Downtime L7 Rate Limiter & Circuit Breaker (`Go`, `Envoy`, `Redis`) || Open Source\n- Authored a sliding-window Envoy external filter adding **0.4ms p95 overhead** under 60k RPS load with graceful fail-open degradation.\n\n## Technical Skills\n- **Languages:** `Go` (Expert), `Rust` (Production), `C++20`, `Python`, `TypeScript`, `SQL`, `Bash`\n- **Systems & Data:** `Kubernetes`, `gRPC`, `Kafka`, `PostgreSQL`, `RocksDB`, `Redis`, `Apache Arrow`, `ClickHouse`\n- **Cloud & Observability:** `AWS`, `Terraform`, `Docker`, `eBPF`, `Envoy`, `Prometheus`, `OpenTelemetry`, `Linux`\n\n## Education\n{74L 26R} **University of California, Berkeley** — B.S. in Electrical Engineering & Computer Sciences (GPA 3.87/4.0) || May 2020\n- **Coursework:** Operating Systems (CS162), Distributed Systems (CS168), Database Internals (CS186), Architecture (CS152).\n"
 }

@@ -1,22 +1,29 @@
 {
-  "name": "Blueprint Spec Sheet",
+  "name": "蓝图规格开源核心维护者",
+  "nameEn": "Blueprint Open-Source Maintainer",
   "slug": "cv-fg_22_blueprint_spec",
+  "archetype": "blueprint-spec",
   "tier": "flagship",
   "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "letter",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0072E5",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 21,
   "tags": [
-    "英文",
-    "极客",
-    "开源项目",
-    "前端",
-    "后端",
-    "ATS"
+    "开源极客",
+    "蓝图编号",
+    "US Letter",
+    "系统研发"
   ],
-  "description": "Blueprint Spec Sheet — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Alex Chen\n:email: alex.chen@example.dev · :phone: +1 (415) 555-0192 · :location: San Francisco, CA · :github: [github.com/alexchen-dev](https://github.com/alexchen-dev) · :linkedin: [linkedin.com/in/alexchen](https://linkedin.com/in/alexchen)\n:::\n\n## Summary\nStaff Software Engineer with 7+ years designing low-latency distributed systems and high-density web workspaces. Led architecture serving 18M+ monthly active users with 99.98% uptime and 46% cloud infrastructure savings.\n\n## Experience\n{68L 32R} **Stripe** — Staff Software Engineer, Core Payments || Jan 2022 – Present\n- Architected idempotent multi-region ledger ingestion pipeline handling **42,000 TPS** at p99 latency under **38ms**, reducing settlement reconciliation defects by **84%**.\n- Spearheaded zero-downtime migration from monolithic Ruby workers to Go & Rust edge services, cutting annual compute spend by **$1.4M**.\n- Mentored 9 senior engineers across 3 time zones and authored company-wide RFC standards for schema evolution.\n\n{68L 32R} **Figma** — Senior Frontend Engineer, Editor Platform || Jul 2019 – Dec 2021\n- Rebuilt canvas property inspector state graph in TypeScript & React, cutting interactive frame drops by **61%** on 10,000-node design files.\n- Shipped collaborative real-time CRDT selection sync and keyboard accessibility controls adopted by **4M+ designers**.\n\n## Education\n{68L 32R} **University of California, Berkeley** — B.S. in Electrical Engineering & Computer Sciences (GPA 3.92/4.0) || Aug 2015 – May 2019\n\n## Technical Skills\n- **Languages:** `TypeScript`, `Go`, `Rust`, `Python`, `SQL`\n- **Infrastructure & Systems:** `Kubernetes`, `Cloudflare Workers`, `PostgreSQL`, `Kafka`, `Redis`, `gRPC`\n- **Frontend & Tooling:** `React 19`, `WebAssembly`, `ProseMirror`, `Vite`, `OpenTelemetry`\n"
+  "description": "等宽编号蓝图风英文开发者模板，专为开源维护者与基础软件工程师打造。",
+  "content": "::: header\n# Alex Rivera\nOpen-Source Core Maintainer & Principal Systems Engineer · Rust, Storage Engines & Compilers\n:location: Portland, OR · :phone: +1 (503) 555-0122 · :email: alex.rivera@example.com\n:github: [github.com/arivera-sys](https://github.com/arivera-sys) · :globe: [arivera.example.com](https://arivera.example.com) · :linkedin: [linkedin.com/in/alexrivera-sys](https://linkedin.com/in/alexrivera-sys)\n:::\n\n## Maintainer Profile\nSystems engineer & open-source maintainer building vectorized query engines, storage kernels, and eBPF tools across 4,000+ clusters.\n\n## Core Open-Source Maintainership\n{60L 20C 20R} **QuarryDB** (`github.com/arivera-sys/quarrydb`) || 19.4k Stars || 2021 – Present\n- Created and maintain an embedded Rust columnar SQL/Parquet analytics engine reaching **3.2M monthly downloads** and **142 external contributors** under Apache-2.0 RFC governance.\n- Implemented AVX-512 and ARM NEON SIMD predicate pushdown and dictionary decoding, accelerating analytical scans **4.8x** while cutting peak RSS memory **-52%**.\n- Designed a sandboxed WebAssembly (`WASI`) plugin ABI (**65+** extensions) with **SLSA Level 3** signed release provenance.\n\n{60L 20C 20R} **Tracewire CLI** (`github.com/arivera-sys/tracewire`) || 7.8k Stars || 2020 – Present\n- Core maintainer of a Linux eBPF HTTP/2 & gRPC inspector (**< 0.7% CPU**) with Nix/Cargo-dist releases (**4 hrs to 12 min**).\n\n## Industry Engineering Experience\n{54L 24C 22R} **Cascadia Data Systems** · Portland, OR || Principal Systems Engineer || Apr 2022 – Present\n- Architected a zero-copy Arrow Flight gateway in Rust sustaining **1.85 GB/s** compressed writes/node and cutting p99 latency **610ms to 78ms**.\n- Built a deterministic simulation harness modeling fsync faults and clock skew, catching **19** Raft/LSM bugs pre-GA.\n- Hardened 120k lines of storage code with Miri and cargo-fuzz (**14 months** zero UB crashes), authored 22 RFCs, and mentored 6 engineers.\n\n{54L 24C 22R} **Pacific Cloud Foundry** · Seattle, WA || Senior Software Engineer || Aug 2018 – Mar 2022\n- Built a lazy-pulling Go/C++ container snapshotter cutting cold-start pulls **-68%** across 9,000 CI nodes.\n- Replaced a high-GC Java telemetry agent with a lock-free ring-buffer daemon reclaiming **22%** fleet RAM (**$680K/yr** saved) and contributed 18 upstream patches to `io_uring` and `arrow-rs`.\n\n## Selected Conference Talks\n- **RustConf 2024 (Montreal):** *\"Deterministic Simulation Testing for Embedded Storage Engines\"*\n- **KubeCon NA 2023 (Chicago):** *\"Sub-1% Overhead Production gRPC Tracing with CO-RE eBPF\"*\n\n## Education\n{74L 26R} **University of Washington** — B.S. in Computer Science (Dean's List, Systems Honors) || Sep 2014 – Jun 2018\n\n## Technical Specifications\n- **Languages:** `Rust`, `Go`, `C++20`, `C`, `WebAssembly (WASI)`, `SQL`, `Python`, `x86-64 / ARM64 SIMD`.\n- **Storage & Systems:** `Apache Arrow`, `Parquet`, `LSM-Trees`, `Raft`, `eBPF`, `io_uring`, `LLVM`, `Linux Perf`, `Miri / Fuzzing`.\n- **Build & Supply Chain:** `Cargo`, `Nix`, `Bazel`, `GitHub Actions`, `SLSA / Sigstore`, `Docker`.\n"
 }

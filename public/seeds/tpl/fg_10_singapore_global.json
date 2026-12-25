@@ -1,22 +1,29 @@
 {
-  "name": "APAC Global Bilingual",
+  "name": "新加坡与亚太跨国英文版",
+  "nameEn": "Singapore & APAC Global",
   "slug": "cv-fg_10_singapore_global",
+  "archetype": "metro-ribbon",
   "tier": "flagship",
-  "lang": "bilingual",
+  "lang": "en",
+  "region": "global",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "ribbon",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "a4",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0072E5",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 22,
   "tags": [
-    "英文",
-    "外企",
-    "双语",
-    "社招",
-    "ATS",
-    "通用"
+    "新加坡外企",
+    "亚太区",
+    "A4 国际",
+    "跨区域增长"
   ],
-  "description": "APAC Global Bilingual — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Lin Zhou (周林)\n**Senior Solutions Architect / 资深云解决方案架构师**\n:email: lin.zhou@example.com · :phone: +86 138-0000-8899 · :location: Singapore / Shanghai · :linkedin: [linkedin.com/in/linzhou](https://linkedin.com/in/linzhou)\n:::\n\n## Professional Summary / 个人简介\nBilingual Solutions Architect (EN/ZH native fluency) with 6+ years designing cross-border SaaS & cloud architectures across APAC. Delivered **$18M+ enterprise wins** across fintech and AI workloads.\n\n## Work Experience / 工作经历\n{66L 34R} **Cloudflare** — Senior Solutions Architect (APAC) || 2022.04 – Present\n- Architected Zero Trust & Workers edge migration blueprints for **30+ enterprise accounts**, cutting global API p95 latency by **54%** and cloud egress costs by **41%**.\n- Authored bilingual technical reference architectures and led executive briefings across Singapore, Hong Kong, and Shanghai.\n\n{66L 34R} **Amazon Web Services (AWS)** — Solutions Architect || 2019.07 – 2022.03\n- Led high-availability multi-region Kubernetes & FinOps optimization for top gaming and e-commerce clients (supporting **2M+ peak concurrency**).\n\n## Education & Certifications / 教育与认证\n{66L 34R} **National University of Singapore (NUS)** — M.Comp. in Computer Science || 2017.08 – 2019.06\n- AWS Solutions Architect Professional · CKA · Fluent English & Mandarin\n"
+  "description": "面向新加坡、港澳及亚太总部的纯英文 A4 简历，清晰交代签证资格与多语能力。",
+  "content": "::: header\n# Rachel Tan\nRegional Growth & Marketplace Operations Lead · APAC Cross-Border Commerce & FinTech\n:location: Singapore · :phone: +65 6000 0149 · :email: rachel.tan@example.com · :linkedin: [linkedin.com/in/racheltan-apac](https://linkedin.com/in/racheltan-apac)\nWork Authorization: Singapore Citizen · Eligible for APAC Mobility & HK/AU Sponsorship\n:::\n\n## Profile Summary\nAPAC regional growth and marketplace operations leader with 7+ years scaling cross-border commerce, instant payment localization, and merchant acquisition across **Singapore, Malaysia, Indonesia, Vietnam, Australia, and Hong Kong**, driving **SGD 60M+ regional GMV expansion**.\n\n## Professional Experience\n{50L 28C 22R} **StraitsPay Digital Commerce** || Regional Growth & Operations Lead, APAC || Mar 2022 – Present\n- Directed regional growth and merchant lifecycle operations across **6 APAC markets** (**SGD 195M annual GMV**, 14,500 sellers); led 8 in-country managers across 3 time zones, cutting seller KYC turnaround from **72h to 11h (-85%)**.\n- Orchestrated Vietnam and Australia GTM launches alongside Product and Compliance, onboarding **2,400 verified merchants** for **SGD 28.4M Year-1 GMV** (+34% above board forecast).\n- Localized PayNow, DuitNow, QRIS, and FPS checkout rails, lifting cross-border conversion from **61.2% to 74.8% (+13.6pp)** and trimming FX settlement fees by **19 bps**.\n- Consolidated 6 local settlement accounts into a Singapore multi-currency treasury hub and reallocated **SGD 3.6M** in growth spend via `SQL`/`Tableau` attribution, accelerating payouts from **T+5 to T+1** and lifting blended ROAS from **2.4x to 3.9x**.\n\n{50L 28C 22R} **Pacifica Freight Network** || Senior Regional Operations Manager, SEA || Aug 2019 – Feb 2022\n- Negotiated consolidated air-cargo and brokerage rate cards across 9 regional carriers and 42 fulfillment hubs, cutting landed parcel cost by **16.5% (USD 2.9M/yr)** and raising on-time delivery from **88.4% to 96.7%**.\n- Launched automated customs HS-code pre-validation with Engineering, reducing border holds by **49%** during 11.11 and Lunar New Year 4.5x peak surges.\n\n{50L 28C 22R} **MarinaVentures Tech** || Business Operations & Strategy Analyst || Jul 2017 – Jul 2019\n- Authored SEA market-entry models across Indonesia and Hong Kong for the COO and standardized support escalation SLAs, lifting enterprise merchant CSAT from **79% to 92%** while cutting resolution time by **41%**.\n\n## Education\n{74L 26R} **National University of Singapore (NUS)** — BBA (Honours), Operations & Supply Chain || Singapore · Jun 2017\n- Minor in Economics; Dean's List (3 Semesters); Exchange Semester at University of Melbourne.\n\n## Technical Skills, Certifications & Languages\n- **Analytics & Ops:** `SQL` (BigQuery, Snowflake), `Tableau`, `Looker`, `Python (pandas)`, `Salesforce`, `Jira`, Lean Six Sigma Green Belt.\n- **Languages:** English (Native / C2), Mandarin Chinese (Bilingual — HSK 6), Bahasa Melayu (B1), Cantonese (Conversational).\n"
 }

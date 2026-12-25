@@ -1,22 +1,29 @@
 {
-  "name": "MBB Strategy Consulting",
+  "name": "MBB 战略咨询英文版",
+  "nameEn": "MBB Strategy Consulting",
   "slug": "cv-fg_04_mbb_consulting",
+  "archetype": "swiss-minimal",
   "tier": "flagship",
   "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "finance-biz",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "letter",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0F4C81",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 22,
   "tags": [
-    "英文",
-    "外企",
-    "商务",
-    "商业分析",
-    "ATS",
-    "社招"
+    "战略咨询",
+    "MBB",
+    "US Letter",
+    "ATS 无照"
   ],
-  "description": "MBB Strategy Consulting — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Marcus Vance\n**Strategy & Operations Leader · Corporate Transformation**\n:email: marcus.vance@example.com · :phone: +1 (312) 555-0194 · :location: Chicago, IL · :linkedin: [linkedin.com/in/marcusvance](https://linkedin.com/in/marcusvance)\n:::\n\n## Consulting Experience\n{68L 32R} **Bain & Company** — Case Team Leader, Private Equity & Industrials || Aug 2022 – Present\n- Led 6 commercial due diligences and post-merger integrations for **$1.2B–$4.5B** software and industrial buyouts across North America.\n- Directed pricing and SKU rationalization for a global logistics portfolio company, expanding annual EBITDA by **$42M (+310 bps)**.\n- Managed teams of 4–6 consultants and presented weekly steering-committee recommendations to PE deal partners and C-suite executives.\n\n{68L 32R} **Boston Consulting Group (BCG)** — Senior Associate Consultant || Jul 2019 – Jul 2022\n- Designed omnichannel supply-chain footprint across 18 distribution centers for a Fortune 200 retailer, cutting fulfillment cost by **14%**.\n- Built dynamic market-sizing and cohort retention models in Excel/SQL guiding a **$180M** market-entry launch in EMEA.\n\n## Education\n{68L 32R} **University of Chicago Booth School of Business** — MBA (High Honors) || Sep 2020 – Jun 2022\n{68L 32R} **Northwestern University** — B.A. in Economics & Mathematical Methods (GPA 3.91/4.0) || Sep 2015 – Jun 2019\n\n## Core Capabilities\n- **Strategy:** Commercial Due Diligence, Post-Merger Integration, Pricing Strategy, Operating Model Redesign\n- **Analytics:** `Excel Financial Modeling`, `SQL`, `Tableau`, `Alteryx`, `Python`\n"
+  "description": "麦肯锡/波士顿/贝恩风英文战略咨询简历，聚焦商业诊断与 EBITDA 影响。",
+  "content": "::: header\n# Claire Bennett\nEngagement Manager · Corporate Strategy, Commercial Transformation & Private Equity Value Creation\n:location: Boston, MA · :phone: +1 (617) 555-0129 · :email: claire.bennett@example.com · :linkedin: [linkedin.com/in/clairebennett-strategy](https://linkedin.com/in/clairebennett-strategy)\n:::\n\n## Professional Experience\n{50L 28C 22R} **Halcyon Strategy Group** || Engagement Manager, Commercial & PE Practice || Aug 2022 – Present\n- Directed 5 cross-functional case teams (4–7 consultants and data scientists) advising Fortune 500 executives and buyout sponsors across healthcare services, industrial tech, and B2B software.\n- **Pricing Turnaround ($1.4B Specialty Chemicals):** Segmented 3,800 SKUs by price elasticity and cost-to-serve; rolled out rebate governance and pocket-price dashboards expanding EBITDA by **$46M (+330 bps)**.\n- **Post-Merger Integration ($920M Outpatient Diagnostics):** Stood up Integration Management Office across 110 clinics, harmonizing billing and vendor contracts to capture **$28M in run-rate synergies** 4 months early.\n- **Commercial Due Diligence (Enterprise Workflow SaaS):** Surveyed 180 enterprise IT buyers and audited 1,200 account cohorts, validating a **$3.1B TAM** and **118% net retention** thesis behind a winning $540M bid.\n- Authored the firm's B2B Pricing Playbook; coached 9 associates to a **100% promotion readiness score**.\n\n{50L 28C 22R} **Crestline Advisory Partners** || Senior Business Analyst → Associate || Aug 2018 – Jul 2020\n- **Go-to-Market Redesign ($650M Medical Device Leader):** Realigned 140 field territories using hospital procedure-volume analytics in `SQL` and `Tableau`, raising quota attainment from **68% to 84%** (+6.4pp revenue growth).\n- **Supply Chain Optimization (Consumer Packaging):** Modeled freight, labor, and plant utilization across 19 facilities, unlocking **$19.5M** in annual logistics savings via network consolidation and modal shift.\n- **Digital Channel Launch (Regional Retail Bank):** Redesigned onboarding journeys and branch incentives across 65 branches, adding **42,000 net new checking accounts** (+51% YoY) at 29% lower CAC.\n\n## Education\n{74L 26R} **The Wharton School, University of Pennsylvania** — Master of Business Administration (MBA) || May 2022\n- **Majors:** Strategic Management & Business Analytics; Palmer Scholar Nominee; VP, Wharton Consulting Club.\n{74L 26R} **Northwestern University** — B.A. in Economics & Mathematical Methods, *Summa Cum Laude* || Jun 2018\n- **Honors:** GPA 3.93 / 4.00; GMAT 760 (99th Percentile); Varsity Women's Tennis Captain.\n\n## Leadership, Skills & Interests\n- **Pro Bono Board Fellow:** Greater Boston Youth STEM Foundation — authored 3-year donor diversification roadmap securing **$1.2M** in multi-year foundation grants (2023–Present).\n- **Toolkit:** LBO & Commercial Modeling, Pricing Elasticity, Market Sizing, `SQL`, `Python`, `Tableau`, `Alteryx`, `Think-Cell`.\n- **Interests:** Alpine ski touring, classical cello (New England Conservatory amateur ensemble), and culinary fermentation.\n"
 }

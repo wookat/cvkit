@@ -1,22 +1,29 @@
 {
-  "name": "Nordic Crisp Sans",
+  "name": "北欧清爽产品设计",
+  "nameEn": "Nordic Crisp Product Design",
   "slug": "cv-fg_07_nordic_crisp",
+  "archetype": "atelier-rail",
   "tier": "flagship",
   "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "ribbon",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "a4",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0F766E",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 22,
   "tags": [
-    "英文",
-    "外企",
-    "极简",
-    "设计",
-    "ATS",
-    "社招"
+    "北欧外企",
+    "产品设计",
+    "A4 国际",
+    "作品集"
   ],
-  "description": "Nordic Crisp Sans — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Alex Chen\n:email: alex.chen@example.dev · :phone: +1 (415) 555-0192 · :location: San Francisco, CA · :github: [github.com/alexchen-dev](https://github.com/alexchen-dev) · :linkedin: [linkedin.com/in/alexchen](https://linkedin.com/in/alexchen)\n:::\n\n## Summary\nStaff Software Engineer with 7+ years designing low-latency distributed systems and high-density web workspaces. Led architecture serving 18M+ monthly active users with 99.98% uptime and 46% cloud infrastructure savings.\n\n## Experience\n{68L 32R} **Stripe** — Staff Software Engineer, Core Payments || Jan 2022 – Present\n- Architected idempotent multi-region ledger ingestion pipeline handling **42,000 TPS** at p99 latency under **38ms**, reducing settlement reconciliation defects by **84%**.\n- Spearheaded zero-downtime migration from monolithic Ruby workers to Go & Rust edge services, cutting annual compute spend by **$1.4M**.\n- Mentored 9 senior engineers across 3 time zones and authored company-wide RFC standards for schema evolution.\n\n{68L 32R} **Figma** — Senior Frontend Engineer, Editor Platform || Jul 2019 – Dec 2021\n- Rebuilt canvas property inspector state graph in TypeScript & React, cutting interactive frame drops by **61%** on 10,000-node design files.\n- Shipped collaborative real-time CRDT selection sync and keyboard accessibility controls adopted by **4M+ designers**.\n\n## Education\n{68L 32R} **University of California, Berkeley** — B.S. in Electrical Engineering & Computer Sciences (GPA 3.92/4.0) || Aug 2015 – May 2019\n\n## Technical Skills\n- **Languages:** `TypeScript`, `Go`, `Rust`, `Python`, `SQL`\n- **Infrastructure & Systems:** `Kubernetes`, `Cloudflare Workers`, `PostgreSQL`, `Kafka`, `Redis`, `gRPC`\n- **Frontend & Tooling:** `React 19`, `WebAssembly`, `ProseMirror`, `Vite`, `OpenTelemetry`\n"
+  "description": "北欧极简审美英文产品设计模板，突出设计系统与欧洲多市场落地。",
+  "content": "::: header\n# Freja Lindqvist\nLead Product Designer · Design Systems, Consumer FinTech & European Mobility UX\n:location: Stockholm, Sweden · :phone: +46 8 555 0138 · :email: freja.lindqvist@example.com · :globe: [frejalindqvist.example.com](https://frejalindqvist.example.com) · :linkedin: [linkedin.com/in/frejalindqvist-ux](https://linkedin.com/in/frejalindqvist-ux)\nWork Authorization: EU / EEA Citizen · Hybrid or Remote across Europe\n:::\n\n## Profile\nSystems-minded Lead Product Designer with 7 years crafting accessible digital products and multi-brand design systems across Nordic banking and European urban mobility. Combines user research, typographic precision, and engineering partnership to turn regulated journeys into calm, measurable experiences.\n\n## Experience\n{50L 28C 22R} **Nordbank Digital** || Lead Product Designer, Core Retail & Design System || Apr 2022 – Present\n- Directed UX architecture for the retail banking app serving **1.9M MAU** across Sweden, Norway, Denmark, and Finland (4.8★ iOS / 4.7★ Android); mentored 5 designers through weekly critique rituals.\n- Architected **Fjord UI**, a tokenized `Figma` and React/SwiftUI design system spanning 68 accessible components, lifting engineering reuse from **41% to 87%** and cutting UI QA defects by **54%**.\n- Redesigned cross-border SEPA transfer, BankID signing, and mortgage pre-approval flows via 36 moderated sessions, lifting digital completion by **+21pp** and cutting call-center drop-offs by **33%**.\n- Led WCAG 2.1 AA and European Accessibility Act (EAA) audits across 14 squads, closing 190 contrast, focus-order, and screen-reader gaps ahead of regulatory deadline.\n\n{50L 28C 22R} **Klarstad Mobility** || Senior Product Designer, Rider & Fleet Experience || Aug 2019 – Mar 2022\n- Owned trip-planning, multimodal ticketing, and EV bike-share onboarding across **18 European cities** in Sweden, Germany, Austria, and the Netherlands.\n- Streamlined first-ride signup and Apple Pay / Swish checkout from 7 screens to 3, raising first-trip conversion from **51% to 69% (+18pp)** and adding **€4.1M** in annual gross bookings.\n- Designed an operator rebalancing tablet app after 12 Stockholm field shifts, raising battery-swap efficiency per shift by **+24%**.\n\n{50L 28C 22R} **Vinter Studio AB** || Product Designer, Digital Consultancy || Jun 2018 – Jul 2019\n- Delivered UX research, prototypes, and visual systems for 6 Nordic SaaS and climate-tech clients; shipped a B2B energy-tariff dashboard lifting trial-to-paid conversion by **+15%**.\n\n## Selected Case Studies & Speaking\n- **Fjord Multi-Brand Token Architecture** (*frejalindqvist.example.com/fjord*) — Unified dark mode, dynamic type scaling, and localized Nordic currency patterns across 4 regional banking apps.\n- **Speaker, Nordic.design (2024):** *\"Designing Calm Trust: Accessibility and Information Density in Regulated FinTech.\"*\n\n## Education, Tools & Languages\n{74L 26R} **KTH Royal Institute of Technology** — M.Sc. in Interactive Media Technology || Stockholm, Sweden · Jun 2018\n- **Tools:** `Figma` (Variables, Code Connect), `Framer`, `ProtoPie`, `Design Tokens`, `Storybook`, `Maze`, `Dovetail`, `HTML/CSS`.\n- **Languages:** Swedish (Native), English (CEFR C2), Norwegian & Danish (Working), German (CEFR B1).\n"
 }

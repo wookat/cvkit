@@ -1,23 +1,29 @@
 {
-  "name": "AI / 大模型工程师 Pro",
+  "name": "AI 大模型与 Agent 工程师 Pro",
+  "nameEn": "CN AI & Agent Engineer Pro",
   "slug": "cv-fg_28_cn_ai_agent",
+  "archetype": "blueprint-spec",
   "tier": "flagship",
   "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "a4",
   "primaryColor": "#18181B",
   "primaryBgColor": "#4F46E5",
   "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "lineHeight": 21,
   "tags": [
-    "AI",
-    "大模型",
-    "Agent开发",
-    "算法工程师",
-    "社招",
-    "校招",
-    "ATS"
+    "大模型 Agent",
+    "AI 应用",
+    "蓝图极客",
+    "社招"
   ],
-  "description": "AI / 大模型工程师 Pro — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# 陈墨白\n:phone: 138-0013-8000 · :email: mobai.chen@example.dev · :location: 上海 · :github: [github.com/chenmobai](https://github.com/chenmobai)\n:::\n\n## 个人优势\n6 年高并发互联网核心系统与前端工程架构经验，主导过千万级 DAU 平台内核重构与 AI Agent 工作流落地，具备从 0 到 1 架构设计、性能优化与跨团队技术推进能力。\n\n## 工作经历\n{42L 30C 28R} **字节跳动 · 基础架构与效能部** || 资深全栈架构师 || 2022.07 – 至今\n- 主导新一代云端协作工作台内核重构，采用边缘缓存 + 增量同步协议，核心文档首屏 LCP 从 **2.6s 降至 0.85s（-67%）**，月活服务 **480 万+** 创作者。\n- 设计并落地 MCP Agent 工具协议与安全沙箱，打通自动化任务编排链路，推动内部研发与交付效率提升 **2.8 倍**。\n- 建立前端设计 Token 体系与自动化视觉回归门禁，将跨端样式缺陷率降低 **79%**。\n\n{42L 30C 28R} **蚂蚁集团 · 体验技术部** || 高级前端工程师 || 2020.07 – 2022.06\n- 负责企业级低代码可视化编排器核心画布引擎开发，支持 5000+ 节点 60fps 流畅缩放与原子级撤销重做。\n- 推动构建链路迁移至 ESM + 分片预加载，主包体积缩减 **58%**，CI 发布耗时由 14 分钟压缩至 3.2 分钟。\n\n## 教育背景\n{65L 35R} **复旦大学** · 软件工程 · 硕士（专业前 5%） || 2017.09 – 2020.06\n\n## 专业技能\n- **工程与语言：** `TypeScript` `React 19` `Node.js` `Go` `SQL` `Cloudflare Workers`\n- **架构与专项：** 富文本 / 画布引擎、性能调优、Design System、MCP / LLM Agent 工程化\n"
+  "description": "面向大模型应用、RAG 与多智能体编排工程师，突出评测集、延迟与幻觉治理指标。",
+  "content": "::: header\n::: cols 82L 18R\n# 陆明轩\n**求职意向：AI 大模型应用 / Multi-Agent 架构工程师** · 4 年大模型工程与 RAG 落地经验 · 北京\n:phone: 138-0013-8028 · :email: mingxuan.lu@example.cn · :location: 北京市海淀区\n:github: [github.com/lumingxuan-ai](https://github.com/lumingxuan-ai) · :globe: [mingxuan-agent.example.cn](https://mingxuan-agent.example.cn)\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 核心技术画像\n4 年大模型应用工程与多智能体（Multi-Agent）落地经验，专注 MCP 工具编排、高精度 RAG 检索、推理加速与评测闭环（Eval）。主导构建的智能体平台日均承载 **180 万+ 调用**，幻觉率压降至 **1.3%**，单次推理 Token 成本下降 **58%**。\n\n## 工作经历\n{46L 30C 24R} **深维语智科技有限公司 · 智能体平台与推理工程部** || 资深 AI Agent 研发工程师 || 2023.08 - 至今\n- **多智能体编排引擎落地：** 主导 Stateful Multi-Agent 运行时引擎设计（有向图状态机、并行派发、断点恢复与人工审批），通过标准 MCP 协议挂载 **85+ 工具**，复杂任务端到端一次成功率由 **61% 提升至 89.4%**。\n- **上下文压缩与推理降本：** 设计分层记忆（Episodic / Working Memory）、Prefix KV-Cache 路由与大小模型分层分流（68% 常规意图分流至微调 14B 模型），首字延迟（TTFT）由 **1.92s 降至 0.48s（-75%）**，月省算力支出 **¥38 万（-58%）**。\n- **自动化评测与幻觉门禁：** 搭建覆盖 **3,200 条**线上难例的 Golden Eval 评测集与 LLM-as-a-Judge 门禁流水线，将事实性幻觉率由 **8.7% 压降至 1.3%**，工具调用参数合法率达 **99.2%**。\n- **私有化推理高并发加速：** 基于 `vLLM` 与 `SGLang` 落地 Continuous Batching、FP8 量化与投机解码，单卡 H100 输出吞吐提升 **2.4 倍**，稳定支撑日均 **180 万次**步骤执行。\n\n{46L 30C 24R} **灵境认知科技有限公司 · 知识检索与 RAG 引擎组** || 大模型应用与 NLP 工程师 || 2022.07 - 2023.07\n- **长文档多模态解析管道：** 构建基于版面分析与语义分块的非结构化文档入库流水线，覆盖 **460 万份**研报与合同，跨页复杂表格问答召回准确率由 **64% 提升至 91.6%**。\n- **混合检索与领域重排：** 落地「稠密向量（BGE）+ BM25 + 知识图谱实体扩展」三路召回与 LoRA 微调 Cross-Encoder 重排，NDCG@5 提升 **+16.8pp**，引用溯源精确到段落级，带动 B 端续约率达 **92%**。\n- **垂直指令微调与对齐：** 基于合成思维链（CoT）与 DPO 对 7B/13B 基座微调，在合同条款审查基准超越通用模型 **+9.2 分**，部署显存需求降低 **60%**。\n\n## 代表项目与开源产出\n{72L 28R} **OpsPilot — 云原生故障诊断自主多智能体系统**（核心架构负责人） || 2024.04 - 2024.11\n- 编排日志、指标、代码与预案校验四类子 Agent 接入 Prometheus / ELK / Git 变更记录，在 **140 起**生产故障回放评测中根因 Top-1 准确率达 **84.3%**，值班排障耗时缩短 **54%**。\n\n{72L 28R} **EvalFlow — Agent 轨迹回放与评测工具链**（个人开源 · GitHub 980+ Stars） || 2024.01 - 至今\n- 提供多轮 Tool Call 轨迹录制、沙箱 Mock 复现、多维断言与 Token 延迟诊断面板，支持一键接入 GitHub Actions 门禁，已被 **15+ 研发团队**生产采用。\n\n## 专业技能与教育背景\n- **AI 与工程栈：** 精通 `LangGraph` `MCP` `Function Calling` `vLLM` `SGLang` `RAG` `PyTorch` `LoRA/DPO`；精通 `Python` `TypeScript` `FastAPI` `PostgreSQL (pgvector)` `Milvus` `Redis` `Kubernetes`。\n{46L 30C 24R} **北京航空航天大学** `985` `双一流` || 人工智能（硕士） · 本科：北京邮电大学 || 2019.09 - 2022.06\n"
 }

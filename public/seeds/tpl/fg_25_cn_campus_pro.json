@@ -1,23 +1,29 @@
 {
-  "name": "清朗校招 Pro（可选证件照）",
+  "name": "清朗校招秋招通用 Pro",
+  "nameEn": "CN Campus New Grad Pro",
   "slug": "cv-fg_25_cn_campus_pro",
+  "archetype": "campus-fresh",
   "tier": "flagship",
   "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-grad",
+  "scenarioGroup": "campus-intern",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
   "ats": true,
   "defaultPaper": "a4",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0072E5",
   "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "lineHeight": 22,
   "tags": [
-    "校招",
-    "应届生",
+    "秋招应届",
+    "互联网研发",
     "证件照",
-    "前端",
-    "后端",
-    "极简",
-    "ATS"
+    "清朗学院"
   ],
-  "description": "清朗校招 Pro（可选证件照） — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n::: cols 76L 24R\n# 林知夏\n**求职意向：前端 / AI 应用开发工程师（2026 届校招）**\n:phone: 139-8888-2026 · :email: zhixia.lin@example.edu.cn · :location: 北京 · :github: [github.com/linzhixia](https://github.com/linzhixia)\n|||\n![个人头像](/images/avatar-placeholder.svg)\n:::\n:::\n\n## 教育背景\n{68L 32R} **浙江大学** · 计算机科学与技术 · 本科（GPA 3.91/4.0 · 专业前 4%） || 2022.09 – 2026.06\n- 主修课程：数据结构与算法（98）、操作系统（95）、计算机网络（96）、分布式系统、机器学习。\n\n## 实习经历\n{42L 30C 28R} **腾讯 · WXG 微信技术架构部** || 前端开发实习生 || 2025.06 – 2025.09\n- 参与跨端内容编辑器核心模块研发，基于虚拟滚动与按需渲染解决万字长文输入卡顿，输入延迟从 **140ms 降至 18ms**。\n- 独立负责 PDF/Word 导出校验与自动化回归脚本，覆盖 100+ 排版模板，提前拦截 17 个线上样式回归问题。\n\n## 项目经历\n{68L 32R} **面向 AI Agent 的智能文档协同工作台** · 核心开发者（GitHub 1.2k Stars） || 2024.11 – 2025.05\n- 设计声明式布局指令与所见即所得双引擎，实现源码、富文本与画布直改三态无损双向同步。\n- 接入标准 MCP 工具接口与流式高亮观摩页，支持外部 Agent 精准局部改写并自动输出 A4/Letter 双规格文档。\n\n## 专业技能与荣誉\n- **技术栈：** `TypeScript` `React` `Vue 3` `Tailwind CSS` `Node.js` `Vite` `PostgreSQL`\n- **奖项荣誉：** 国家奖学金（2024）、ICPC 亚洲区域赛银牌、校级一等奖学金\n"
+  "description": "面向 2026/2027 届高校应届生的旗舰校招模板，教育、大厂实习与硬核项目满页平衡。",
+  "content": "::: header\n::: cols 82L 18R\n# 林知夏\n**求职意向：后端 / 全栈开发工程师（2026 届秋招）** · 上海 / 杭州 · 可提前实习到岗\n:phone: 138-0013-8025 · :email: zhixia.lin@example.edu.cn · :location: 江苏南京\n:github: [github.com/linzhixia-dev](https://github.com/linzhixia-dev) · :globe: [linzhixia.example.cn](https://linzhixia.example.cn)\n|||\n![个人头像](/images/avatars/campus-f.webp)\n:::\n:::\n\n## 教育背景\n{46L 30C 24R} **南京大学** `985` `双一流` || 软件工程 · 本科 || 2022.09 - 2026.06\n- **学业成绩：** GPA **3.92/4.0**（排名 **6/168，前 3.6%**），CET-6 **614**；主修数据结构（98）、操作系统（96）、计网（95）、数据库（97）。\n\n## 实习经历\n{46L 30C 24R} **云帆智协科技有限公司 · 文档协同引擎部** || 全栈开发实习生（上海） || 2025.06 - 2025.09\n- **协同编辑性能重构：** 主导富文本编辑器虚拟滚动与 CRDT 操作合并，输入延迟 **136ms → 17ms（-87.5%）**，千人在线稳态 **60 FPS**。\n- **异步导出管线治理：** 用 Node.js Worker 与 Redis 队列重构 PDF 渲染并建 **120+ 版式**回归脚本，失败率 **3.4% → 0.12%**，拦截 **19 项**缺陷。\n- **研发提效工具落地：** 开发接口契约校验与 Mock 插件推广至 **35 人**团队，联调耗时降 **42%**，考核 **A+（获转正意向）**。\n\n{46L 30C 24R} **星河智联科技有限公司 · 商业搜索基础架构组** || 后端研发实习生（杭州） || 2024.12 - 2025.03\n- **检索缓存分层设计：** 设计「本地 LRU + Redis 集群 + 布隆过滤器」三级缓存，压测 QPS **2,400 → 7,800（+225%）**，P99 **185ms → 34ms**。\n- **质量与可观测性：** 接入 OpenTelemetry 追踪，单测覆盖率 **54% → 89%**，根治 2 起慢 SQL 连接池耗尽。\n\n## 核心项目与开源\n{72L 28R} **CollabBoard — 分布式多租户实时协作白板**（独立设计 · GitHub 640+ Stars） || 2024.09 - 2025.05\n- 用 `TypeScript` / `React 19` / `Go` 构建矢量画布，二进制帧协议与四叉树索引降带宽 **64%**；Redis Stream 广播支持单节点 **4,500+ 并发**且弱网重连零丢失。\n\n{72L 28R} **TinyRaftKV — 基于 Raft 协议的分布式键值存储引擎**（课程高分 · 99 分） || 2024.03 - 2024.07\n- 用 `Go` 从零实现 Leader 选举、日志快照与 Multi-Raft 分片路由，通过 200 轮分区混沌测试，3 节点顺序写达 **38,000 ops/s**。\n\n## 专业技能与竞赛荣誉\n- **技术栈：** 熟练 `Go` `TypeScript` `Java` `Python` `SQL`，熟悉 `React` `Next.js` `Gin` `Spring Boot` `PostgreSQL` `Redis` `Kafka` `Docker`。\n- **荣誉奖项：** 国家奖学金（2024）、ICPC 亚洲区域赛银牌、中国软件杯全国一等奖、连续三年校级一等奖学金。\n"
 }

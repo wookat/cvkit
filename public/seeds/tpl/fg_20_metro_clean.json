@@ -1,21 +1,29 @@
 {
-  "name": "Metro Studio Band",
+  "name": "现代色带云原生工程师",
+  "nameEn": "Metro Cloud Infrastructure",
   "slug": "cv-fg_20_metro_clean",
+  "archetype": "metro-ribbon",
   "tier": "flagship",
   "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": false,
+  "pages": 1,
   "ats": true,
-  "defaultPaper": "a4",
+  "defaultPaper": "letter",
   "primaryColor": "#18181B",
   "primaryBgColor": "#0D7A40",
-  "font": "Noto Sans SC",
-  "lineHeight": 23,
+  "font": "Inter",
+  "lineHeight": 21,
   "tags": [
-    "英文",
-    "极简",
-    "通用",
-    "社招",
-    "ATS"
+    "云原生 SRE",
+    "US Letter",
+    "ATS 无照",
+    "现代色带"
   ],
-  "description": "Metro Studio Band — 100% original ATS-verified template supporting A4 & US Letter.",
-  "content": "::: header\n# Alex Chen\n:email: alex.chen@example.dev · :phone: +1 (415) 555-0192 · :location: San Francisco, CA · :github: [github.com/alexchen-dev](https://github.com/alexchen-dev) · :linkedin: [linkedin.com/in/alexchen](https://linkedin.com/in/alexchen)\n:::\n\n## Summary\nStaff Software Engineer with 7+ years designing low-latency distributed systems and high-density web workspaces. Led architecture serving 18M+ monthly active users with 99.98% uptime and 46% cloud infrastructure savings.\n\n## Experience\n{68L 32R} **Stripe** — Staff Software Engineer, Core Payments || Jan 2022 – Present\n- Architected idempotent multi-region ledger ingestion pipeline handling **42,000 TPS** at p99 latency under **38ms**, reducing settlement reconciliation defects by **84%**.\n- Spearheaded zero-downtime migration from monolithic Ruby workers to Go & Rust edge services, cutting annual compute spend by **$1.4M**.\n- Mentored 9 senior engineers across 3 time zones and authored company-wide RFC standards for schema evolution.\n\n{68L 32R} **Figma** — Senior Frontend Engineer, Editor Platform || Jul 2019 – Dec 2021\n- Rebuilt canvas property inspector state graph in TypeScript & React, cutting interactive frame drops by **61%** on 10,000-node design files.\n- Shipped collaborative real-time CRDT selection sync and keyboard accessibility controls adopted by **4M+ designers**.\n\n## Education\n{68L 32R} **University of California, Berkeley** — B.S. in Electrical Engineering & Computer Sciences (GPA 3.92/4.0) || Aug 2015 – May 2019\n\n## Technical Skills\n- **Languages:** `TypeScript`, `Go`, `Rust`, `Python`, `SQL`\n- **Infrastructure & Systems:** `Kubernetes`, `Cloudflare Workers`, `PostgreSQL`, `Kafka`, `Redis`, `gRPC`\n- **Frontend & Tooling:** `React 19`, `WebAssembly`, `ProseMirror`, `Vite`, `OpenTelemetry`\n"
+  "description": "欧美云基础设施与 SRE 英文简历，突出 Kubernetes 集群稳定性与自动化发布。",
+  "content": "::: header\n# Ryan Kowalski\nSenior Cloud Infrastructure & Site Reliability Engineer · Kubernetes, Terraform & Cloud FinOps\n:location: Chicago, IL · :phone: +1 (312) 555-0120 · :email: ryan.kowalski@example.com\n:github: [github.com/rkowalski-sre](https://github.com/rkowalski-sre) · :linkedin: [linkedin.com/in/ryankowalski-sre](https://linkedin.com/in/ryankowalski-sre)\n:::\n\n## Summary\nSite Reliability and Cloud Platform Engineer with 8 years automating multi-region Kubernetes fleets, GitOps canary delivery, and 99.99%+ financial infrastructure.\n\n## Professional Experience\n{54L 24C 22R} **Lakefront Clearing Technologies** · Chicago, IL || Senior SRE || Mar 2022 – Present\n- Operate an AWS EKS production fleet spanning **18 clusters and 1,400+ nodes** handling institutional settlement workloads at **99.992% availability** across 10 consecutive quarters.\n- Engineered ArgoCD + Argo Rollouts progressive canary pipelines with automated Prometheus metric checks, cutting failed deploys **-78%** and Sev-1 MTTR from **44 min to 9 min**.\n- Led a FinOps migration to AWS Graviton4 and Karpenter bin-packing, trimming cloud spend **$1.42M/yr (-29%)** with zero latency regression.\n- Unified telemetry across 190 microservices onto OpenTelemetry, Mimir, and SLO burn-rate alerts, cutting noisy pages **-63%**.\n\n{54L 24C 22R} **Northstar Telemetry Inc.** · Chicago, IL || Cloud Infrastructure Engineer || Jun 2019 – Feb 2022\n- Built modular Terraform/OpenTofu IaC and Atlantis workflows across **42 AWS accounts**, cutting provisioning from **5 days to 18 min**.\n- Executed zero-downtime PostgreSQL 14 & Kafka upgrades (**2.1M events/sec**) and Vault dynamic secrets across **1,800+** creds (SOC 2 Type II).\n- Designed quarterly Chaos Mesh and regional DNS failover drills, slashing disaster-recovery RTO from **14 min to 42 sec** (`RPO < 5s`).\n\n{54L 24C 22R} **Midwest Logistics Cloud** · Chicago, IL || Systems & DevOps Engineer || Jul 2017 – May 2019\n- Containerized 34 legacy EC2 Java/Go services onto Kubernetes with HPA autoscaling, reducing compute spend **-31%** (**12 deploys/day**).\n- Automated Packer/Ansible CIS-hardened AMIs and unattended RDS restore drills across 16 databases (**6h to 15m**).\n\n## Selected Platform Engineering Project\n- **DrainGuard Controller** (Go Operator, `github.com/rkowalski-sre/drainguard`): Enforces K8s PDBs & Kafka rebalancing on spot drains (**-94%** evictions).\n\n## Education & Certifications\n{74L 26R} **University of Illinois Urbana-Champaign** — B.S. in Computer Engineering || Aug 2013 – May 2017\n- **Certifications:** Certified Kubernetes Administrator (`CKA`), AWS Solutions Architect — Professional, Terraform Associate.\n\n## Technical Skills\n- **Cloud & Containers:** `AWS (EKS, RDS, MSK, IAM)`, `GCP (GKE)`, `Kubernetes`, `Karpenter`, `Istio`, `Envoy`, `Docker`.\n- **IaC, GitOps & Secrets:** `Terraform`, `OpenTofu`, `ArgoCD`, `Helm`, `GitHub Actions`, `Packer`, `Ansible`, `HashiCorp Vault`.\n- **Observability & Systems:** `OpenTelemetry`, `Prometheus`, `Grafana`, `Datadog`, `Linux / eBPF`, `Go`, `Python`, `PostgreSQL`, `Kafka`.\n"
 }
