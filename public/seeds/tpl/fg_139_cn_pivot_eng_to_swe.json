@@ -1,0 +1,29 @@
+{
+  "name": "跨行转岗：传统工科转软件开发",
+  "nameEn": "CN Career Pivot: Mech to SWE",
+  "slug": "cv-fg_139_cn_pivot_eng_to_swe",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-career-change",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "工科转码",
+    "跨行研发",
+    "极客等宽",
+    "上线项目"
+  ],
+  "description": "突出工业级独立全栈上线项目与复合工程背景，杜绝培训班同质化项目观感。",
+  "content": "::: header\n::: cols 82L 18R\n# 岑致远\n**求职意向：后端研发工程师 / 工业软件与物联网全栈工程师（Go / Python / TypeScript）**\n:phone: 138-0013-8139 · :email: zhiyuan.cen@example.cn · :location: 江苏省苏州市 · :github: [github.com/zhiyuan-dev](https://github.com/zhiyuan-dev) · :globe: [pulseguard.cen-dev.example.cn](https://pulseguard.cen-dev.example.cn)\n|||\n![个人头像](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 转型价值主张\n4 年精密装备机电系统研发背景，长期应对高频传感数据、状态机控制与产线高可靠排故，具备严密的**工程抽象与边界容错功底**。立足真实工业数字化痛点独立架构并上线 **2 套生产级软件系统**（覆盖高并发写入、时序引擎、异步任务调度与 Docker CI/CD），以真实上线代码直接切入软件研发岗位。\n\n## 目标方向工业级上线软件项目（置顶）\n{46L 30C 24R} **PulseGuard · 工业产线预测性维护与高频时序监控平台** || 独立全栈架构与上线 || 2025.05 - 2025.12\n- **高并发遥测写入与时序引擎：** 采用 `Go (Gin / gRPC)` + `MQTT (EMQX)` + `TimescaleDB` + `Redis` 构建多租户后端，接入模拟 **2,400 路**振动与温升传感器；通过内存环形缓冲与批量 COPY 异步入库，实现单机 **6,800 条/秒**写入吞吐，百万行波形聚合查询耗时压降至 **110ms**。\n- **流式异常告警与全栈交付：** 实现滑动窗口 3-Sigma + FFT 频谱告警规则引擎与 Redis 告警防抖，推送 **P99 延迟 45ms**；前端基于 `React 19 + TypeScript + ECharts` 实现大屏监控与工单闭环，配套 `Docker Compose`、`GitHub Actions CI` 与 **89.2%** 核心单测覆盖率。\n\n{46L 30C 24R} **ParamFlow · 非标装备参数化 BOM 校验与任务调度后端** || 核心开发者（团队试用） || 2024.11 - 2025.04\n- 基于 `Python (FastAPI)` + `PostgreSQL` + `Celery / RabbitMQ` 抽象 **120 条**公差、材质与装配干涉规则及 DAG 异步编排，已在制造协同团队落地，单套非标设备 BOM 核对耗时从 **4.5 小时压至 18 分钟（-93%）**，人工漏检率由 4.8% 降至 **0%**，累计校验 **380+ 批次**。\n\n## 过往工程工作经历（聚焦软件化改造与自研工具）\n{46L 30C 24R} **启明精密智能装备股份有限公司 · 装备研发与自动化部** || 高级机电工程师（兼软件工具组长） || 2021.07 - 2025.06\n- **自研多协议工业采集网关：** 以 `C++ / Python` 开发西门子 S7 / Modbus TCP 多线程采集进程替代封闭商业软件，实时写入车间时序库并推送企业微信告警，设备平均排故耗时 **MTTR 由 46 分钟缩至 25 分钟（-45%）**，单产线年省授权费 **¥24 万元**。\n- **研发试验台自动化分析工具链：** 独立构建 `Python + PyQt / SQLite` 振动与疲劳测试分析软件，覆盖 **28 名**研发工程师，单次数据处理由 3 天缩至 **22 分钟**，月释研发工时 **165 小时**；主导 3 款高速锂电设备上位机 JSON/TCP 通信协议联调，保障年出货 **140+ 台**一次验收率 **98.6%**。\n\n## 技术栈与教育背景\n- **语言与框架：** 熟练掌握 `Go (Gin / GORM / gRPC)`、`Python (FastAPI / Celery / Pandas)`、`TypeScript / React` 与 `C++` 工业通信开发。\n- **数据、中间件与工程：** 熟悉 `PostgreSQL / TimescaleDB`、`MySQL`、`Redis`、`MQTT / RabbitMQ`、`Docker`、`Linux`、接口压测调优及幂等/可观测性工程规范。\n{46L 30C 24R} **哈尔滨工业大学** `985` `双一流` || 机械设计制造及其自动化 · 工学学士（GPA 3.68/4.0） || 2017.09 - 2021.06\n"
+}

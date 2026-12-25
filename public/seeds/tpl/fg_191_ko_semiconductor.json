@@ -1,0 +1,29 @@
+{
+  "name": "韩企半导体工艺与芯片工程（纯韩语）",
+  "nameEn": "KR Semiconductor Process Engineer",
+  "slug": "cv-fg_191_ko_semiconductor",
+  "archetype": "blueprint-spec",
+  "tier": "flagship",
+  "lang": "ko",
+  "region": "kr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "engineering",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans KR",
+  "lineHeight": 22,
+  "tags": [
+    "韩企半导体",
+    "공정/설계",
+    "순수 한국어",
+    "수율 개선"
+  ],
+  "description": "삼성·SK하이닉스 등 한국 반도체·디스플레이 기업 지원용 공정·소자 엔지니어 이력서.",
+  "content": "::: header\n::: cols 82L 18R\n# 이도현\n**반도체 공정통합(PI) · 수율 분석 엔지니어** · 선단 DRAM·HBM 식각·박막 공정 및 데이터 기반 불량 제어\n:location: 경기 화성시 · :phone: 010-0000-0191 · :email: dohyun.lee@example.kr\n:linkedin: [linkedin.com/in/dohyun-semi](https://linkedin.com/in/dohyun-semi) · :github: [github.com/dohyun-yield](https://github.com/dohyun-yield)\n|||\n![avatar](/images/avatars/campus-m.webp)\n:::\n:::\n\n## 핵심 역량\n1b급 DRAM·HBM 선단 공정에서 EDS·TEM 계측 연계 분석으로 양산 수율을 개선해 온 공정통합 엔지니어임. `Python`·`JMP` 기반 FDC·웨이퍼 맵 자동 분석으로 근인 규명 시간을 **91%** 단축함.\n\n## 경력 사항\n{48L 28C 24R} **(주)한빛세미컨덕터 · 메모리 공정통합(PI)팀** || 공정통합 선임 엔지니어 || 2023.02 – 현재\n- **HARC 식각 틸팅 결함 제어 (기여도 80%):** TEM·EDS 분석과 펄스 RF 바이어스·가스 유량 DOE 최적화로 1b급 DRAM 웨이퍼 수율 **+2.6%p** 및 에지 불량률 **41%** 저감.\n- **Python FDC·Wafer Map 자동화 (기여도 95%):** 계측·설비 로그 자동 분석으로 이상 로트 원인 규명 **4.5시간 → 25분 (-91%)** 단축.\n- **다변량 SPC 조기 경보 도입 (기여도 75%):** Hotelling T2 관리도 적용으로 오탐률 **39%** 감소·로트 보류 손실 **월 1.8억 원** 절감.\n\n{48L 28C 24R} **(주)에이펙스마이크로 · 박막(CVD/ALD) 공정개발팀** || 공정개발 엔지니어 || 2021.03 – 2023.01\n- **ALD High-k 박막 균일도 최적화 (기여도 85%):** 펄스 시간·퍼지 압력 RSM 실험으로 웨이퍼 두께 편차 **3.8% → 1.4%** 개선 및 게이트 누설전류 **44%** 저감.\n- **국산 전구체 이원화 Qual 주도 (기여도 70%):** TDDB·HTOL 검증으로 6개월 무결점 양산 이관 완료, 재료비 **연 12억 원** 절감.\n\n## 주요 연구 프로젝트 및 특허\n{72L 28R} **HBM 적층용 Cu-TSV 어닐링 열응력·보이드 억제 연구** (석사 논문) || 2019.03 – 2021.02\n- RTA 프로파일·도금 첨가제 최적화로 TSV 보이드 밀도 **63%** 저감·열피로 수명 **1.8배** 연장(SCI 제1저자 1편, 특허 1건).\n\n## 보유 기술 및 분석 도구\n- **반도체 공정·계측:** `Etch (HARC)`, `ALD / CVD`, `EDS / EPM`, `TEM / SEM`, `DOE / RSM`, `SPC / FDC`, `FMEA`\n- **데이터·시뮬레이션:** `Python (Pandas)`, `JMP`, `SQL`, `Minitab`, `Spotfire`, `TCAD (Sentaurus)`\n\n## 학력 및 자격·어학\n{50L 28C 22R} **한양대학교 대학원** || 신소재공학과 석사 (4.25 / 4.5) || 2019.03 – 2021.02\n{50L 28C 22R} **한양대학교** || 신소재공학부 학사 (3.92 / 4.5) || 2015.03 – 2019.02\n- **자격 및 어학:** 반도체설계기사 (2019.05) · ADsP (2022.09) · OPIc IH · TOEIC 910\n"
+}

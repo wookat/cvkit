@@ -1,0 +1,29 @@
+{
+  "name": "跨行转岗：业务运营转数据分析",
+  "nameEn": "CN Career Pivot: Ops to Data",
+  "slug": "cv-fg_138_cn_pivot_ops_to_data",
+  "archetype": "sidebar-accent",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-career-change",
+  "scenarioGroup": "social",
+  "industry": "product-data",
+  "style": "structured",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F766E",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "跨行转岗",
+    "转行数分",
+    "左侧色带",
+    "作品集验证"
+  ],
+  "description": "以可验证的 SQL/Python/BI 分析案例置顶，用深厚业务理解打败纯工具型竞争者。",
+  "content": "::: header\n::: cols 82L 18R\n# 向晚晴\n**求职意向：数据分析师 / 商业分析（BI · 电商增长与用户运营方向）** · 业务理解 + SQL/Python 实战\n:phone: 138-0013-8138 · :email: wanqing.xiang@example.cn · :location: 浙江省杭州市 · :github: [github.com/wanqing-da](https://github.com/wanqing-da)\n|||\n![个人头像](/images/avatars/campus-f.webp)\n:::\n:::\n\n## 转型价值主张\n3.5 年千万级新消费电商品牌用户与大促运营深耕，对**货盘毛利、流量漏斗与会员 LTV** 具备一线商业直觉。系统构建 `SQL`、`Python` 建模与 `Tableau` 指标自动化能力，沉淀百万级真实订单归因与流失预测作品集，直接打通「业务诊断→数据建模→策略增收」全链路。\n\n## 目标方向数据分析作品集（置顶 · 可验证）\n{46L 30C 24R} **百万级电商复购流失归因与 RFM+XGBoost 预测项目** || 独立数据分析（GitHub 开源） || 2025.08 - 2025.12\n- **SQL 同期群与留存归因：** 清洗 **142 万条**脱敏订单明细，以 `MySQL 8.0` 窗口函数构建 Cohort 留存与复购分位数模型，锁定首单后 **28–45 天**为黄金流失断崖窗口（占总流失 62%）。\n- **流失预测与券补 ROI 模拟：** 用 `Python (Pandas / Scikit-learn / XGBoost)` 构建 24 维特征模型，测试集 **AUC 达 0.884**；划分价格敏感与自然复购客群后，模拟定向满减使券核销 ROI 提升 **+36%**。\n\n{46L 30C 24R} **全渠道投放归因与营销费比自动化 BI 看板** || 独立开发（Tableau Public） || 2025.04 - 2025.07\n- 编写 `Python` ETL 脚本整合天猫、抖音千川与小红书多口径报表并输出 4 页 `Tableau` 交互驾驶舱，周度复盘耗时从 2.5 天压缩至 **12 分钟**，精准拦截 18 项空耗投放计划。\n\n## 过往工作经历（重构为数据驱动战绩）\n{46L 30C 24R} **云禾新消费电商科技有限公司 · 用户增长与大促运营部** || 高级业务运营（数据接口人） || 2022.07 - 2025.11\n- **大促漏斗归因与转化跃升：** 通过 `SQL` 按渠道与价格带下钻定位商详至支付页高跳失根因，推动满减凑单弹窗 A/B 实验，核心品类进店支付转化率提升 **+3.1pp**，单期大促增量 GMV **¥520 万元**。\n- **RFM 会员分层与复购攻坚：** 搭建 6 级会员触达矩阵并以卡方检验评估权益包回报，淘汰低效无门槛券并向沉睡高潜客群倾斜体验装复购激励，推动 90 日复购率由 **27.4% 升至 41.2%（+13.8pp）**，营销费比降 **-2.6pp**。\n- **自动化周报降本：** 开发 `Python + Excel` 自动化脚本一键汇总 14 张平台表与库存预警，报表差错率降至 **0%**，每月释放团队 **34 小时**重复工时。\n\n## 核心技能、认证与教育背景\n- **查询、建模与 BI：** 精通 `MySQL / Hive SQL`（窗口函数/指标治理）、`Python (Pandas / NumPy / Scikit-learn)`、`Tableau / Power BI` 与 A/B 实验显著性检验；持有 **CDA 二级数据分析师认证**。\n{46L 30C 24R} **中南财经政法大学** `211` `双一流` || 工商管理（辅修经济统计学） · 管理学学士 || 2018.09 - 2022.06\n"
+}

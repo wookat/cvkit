@@ -1,0 +1,29 @@
+{
+  "name": "欧美数据科学硕士留学申请",
+  "nameEn": "Global MS Data Science Application",
+  "slug": "cv-fg_180_en_master_ds_eu",
+  "archetype": "scholar-clean",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-overseas-study",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "academic",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "数据科学留学",
+    "海外硕士",
+    "US Letter",
+    "定量科研"
+  ],
+  "description": "Clean academic graduate application resume showcasing quantitative coursework, modeling and internships.",
+  "content": "::: header\n# Siyuan Zhou\nM.S. in Data Science Applicant · Causal Inference, Bayesian Modeling & Statistical Learning\n:location: Nanjing, China · :phone: +86 138-0013-8180 · :email: siyuan.zhou@example.edu · :github: [github.com/siyuanzhou-ds](https://github.com/siyuanzhou-ds) · :linkedin: [linkedin.com/in/siyuanzhou-ds](https://linkedin.com/in/siyuanzhou-ds)\n:::\n\n## Education\n{74L 26R} **Nanjing University** — B.S. in Statistics and Data Science || Sep 2022 – Jun 2026 (Exp.)\n- **Standing & Scores:** GPA **3.89 / 4.00** (Rank **4 / 112**, Top 4%) · **GRE 328** *(Q170, V158, AW 4.5)* · **TOEFL iBT 109**.\n- **Coursework:** Mathematical Statistics (97), Bayesian Analysis (96), Causal Inference (95), Stochastic Processes (94), Machine Learning (96), Convex Optimization (95).\n- **Exchange:** University of Amsterdam *(Feb–Jun 2025)* — Graduate *Probabilistic Graphical Models* & *High-Dimensional Statistics* (**8.8 / 10** avg.).\n\n## Statistical Modeling Research\n{64L 36R} **Computational Statistics Lab, Nanjing University** — Research Assistant *(Prof. W. Chen)* || Sep 2024 – Present\n- Formulated a doubly robust CATE estimator combining `XGBoost` nuisance models with orthogonal scores, lowering finite-sample RMSE by **21.4%** over causal forests across 18 healthcare benchmarks.\n- Built scalable Variational Inference for hierarchical spatio-temporal Poisson models in `PyTorch` and `Stan`, fitting **2.4M mobility records** **4.8x** faster than Hamiltonian Monte Carlo.\n- First-authored *\"Orthogonal Double Machine Learning Under Clustered Interference\"* (**under review, AISTATS 2026**); open-sourced reproducible `R`/`Python` benchmark suite.\n\n## Data Science & Analytics Internships\n{50L 28C 22R} **Verve Health Analytics** || Data Science Intern, Clinical Forecasting || Jul 2025 – Sep 2025\n- Engineered a gradient-boosted survival model (`LightGBM` + Cox hazards) over **680,000 patient records**, lifting 30-day readmission AUROC from **0.76 to 0.84** and flagging risk 5 days earlier.\n- Automated feature validation in `PySpark` and `SQL`, cutting weekly monitoring latency from **9 hours to 35 min** and catching 3 schema-drift bugs pre-release.\n\n{50L 28C 22R} **Horizon Commerce Lab** || Data Analytics Intern, Experimentation Platform || Jul 2024 – Sep 2024\n- Implemented CUPED variance reduction in `Python` and `SQL` across **42 A/B pricing tests** (3.1M users), cutting required sample sizes by **27%** and speeding launch decisions by 6 days.\n- Built an executive `Tableau` retention dashboard isolating checkout drop-offs that guided a **+2.9pp** conversion lift.\n\n## Honors, Leadership & Technical Skills\n- **Awards & Leadership:** **Meritorious Winner (Top 7%)**, COMAP MCM (2024); **Kaggle Silver Medal (Top 2%)**, Time-Series Forecasting (2025); Co-Organizer, Data for Good Workshop (65 students).\n- **Technical Stack:** `Python` (`NumPy`, `SciPy`, `scikit-learn`, `PyTorch`, `LightGBM`), `R` (`Stan`, `tidyverse`), `SQL`, `PySpark`, `Tableau`, `Git`, `LaTeX`.\n"
+}

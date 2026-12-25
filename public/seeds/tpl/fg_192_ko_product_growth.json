@@ -1,0 +1,29 @@
+{
+  "name": "韩企产品经理与增长运营（纯韩语）",
+  "nameEn": "KR Product Manager & Growth",
+  "slug": "cv-fg_192_ko_product_growth",
+  "archetype": "metro-ribbon",
+  "tier": "flagship",
+  "lang": "ko",
+  "region": "kr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F766E",
+  "font": "Noto Sans KR",
+  "lineHeight": 22,
+  "tags": [
+    "韩企 PM",
+    "프로덕트",
+    "순수 한국어",
+    "그로스 지표"
+  ],
+  "description": "플랫폼·커머스 서비스 기획자(PM/PO)를 위한 데이터 기반 한국어 이력서.",
+  "content": "::: header\n::: cols 82L 18R\n# 최지우\n**프로덕트 매니저(PM/PO) · 그로스 전략** · 커머스·핀테크 퍼널 전환 최적화 및 구독 수익화 (경력 5년)\n:location: 서울 송파구 · :phone: 010-0000-0192 · :email: jiwoo.choi@example.kr\n:globe: [jiwoo-pm.example.kr](https://jiwoo-pm.example.kr) · :linkedin: [linkedin.com/in/jiwoo-choi-pm](https://linkedin.com/in/jiwoo-choi-pm)\n|||\n![avatar](/images/avatars/tech-f.webp)\n:::\n:::\n\n## 핵심 역량\n`SQL`·`Amplitude` 코호트 분석과 누적 **54회** A/B 테스트로 커머스·핀테크 전환율과 구독 수익을 키워 온 5년 차 PM/PO임. 11명 스쿼드의 OKR·백로그를 리드하며 연 **46억 원** 신규 구독 매출을 창출함.\n\n## 경력 사항\n{48L 28C 24R} **(주)마켓플로우 · 커머스그로스 스쿼드** || 프로덕트 오너(PO) || 2022.11 – 현재\n- **장바구니·결제 원클릭 개편 (기여도 90%):** 자동 최적 쿠폰과 원클릭 간편결제를 14회 A/B 테스트로 배포해 결제 전환율(CVR) **18.4% → 25.1% (+6.7%p)** 및 월 거래액 **38억 원** 순증.\n- **유료 멤버십 수익화·리텐션 강화 (기여도 85%):** 예상 절약액 계산기와 7일차 맞춤 리마인드로 유료 전환율 **34% → 51% (+17%p)**·30일 리텐션 **+12.3%p** 달성(연 구독 매출 **46억 원**).\n- **검색·추천 개인화 홈 (기여도 75%):** 연관 상품 모듈·리뷰 필터로 진입률(CTR) **+22%**·객단가 **+9.8%** 개선.\n\n{48L 28C 24R} **(주)핀스택 · 금융상품플랫폼팀** || 서비스 기획자(PM) || 2020.08 – 2022.10\n- **비대면 대출 비교 온보딩 혁신 (기여도 85%):** 9단계 수동 입력을 마이데이터 연동 4단계로 축소해 한도조회 완료율 **+34%**·월 대출 실행액 **180억 → 295억 원 (+64%)** 달성.\n- **이벤트 택소노미·BI 보드 (기여도 80%):** 68개 표준 스키마·`BigQuery` 보드로 데이터 추출 **3일 → 즉시** 단축.\n- **제휴사 API 온보딩 표준화:** 16개 제휴사 규격 템플릿화로 신규 상품 출시 **6주 → 2.5주 (-58%)** 단축.\n\n## 주요 프로덕트 케이스\n{72L 28R} **휴면 고객 재활성화 자동화 CRM 엔진 기획** (단독 기획 · 기여도 100%) || 2024.02 – 2024.06\n- RFM 이탈 예측 맞춤 푸시·인센티브 룰 엔진으로 60일 휴면 복귀율 **2.4배** 상승 및 쿠폰비 **27%** 절감.\n\n## 보유 도구 및 분석 역량\n- **Product & Collaboration:** `Figma`, `Jira`, `Confluence`, `Linear`, `Notion`, `PRD`, `OKR / Agile`\n- **Data & Growth:** `SQL (BigQuery)`, `Amplitude`, `GA4`, `Looker Studio`, `Braze`, `A/B Testing`\n\n## 학력 및 자격·어학\n{52L 26C 22R} **연세대학교** || 경영학과 학사 (학점 3.88 / 4.5) || 2016.03 – 2020.08\n- **자격 및 어학:** SQLD (2021.04) · Google Analytics(GA4) 인증 · OPIc AL · TOEIC 945\n"
+}

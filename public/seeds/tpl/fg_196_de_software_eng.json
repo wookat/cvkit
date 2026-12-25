@@ -1,0 +1,29 @@
+{
+  "name": "德企软件与云平台研发简历（纯德语）",
+  "nameEn": "DE Software Engineer Lebenslauf",
+  "slug": "cv-fg_196_de_software_eng",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "de",
+  "region": "de",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "德企研发",
+    "Softwareentwickler",
+    "纯德语",
+    "A4 德标"
+  ],
+  "description": "Strukturierter deutscher IT-Lebenslauf für Backend-, Cloud- und KI-Entwicklung.",
+  "content": "::: header\n# Anna Hoffmann\n**Senior Softwareentwicklerin · Cloud-Plattform, Backend & KI-Systeme** · 6 Jahre Berufserfahrung\n:location: Berlin, Deutschland · :phone: +49 151 0000 0196 · :email: anna.hoffmann@example.de · :github: [github.com/annahoffmann-dev](https://github.com/annahoffmann-dev) · :linkedin: [linkedin.com/in/anna-hoffmann-swe](https://linkedin.com/in/anna-hoffmann-swe)\n:::\n\n## Kurzprofil\nSenior Softwareentwicklerin für hochverfügbare verteilte Systeme, Cloud-native Plattformen und produktive KI-Pipelines in `Go`, `Java` und `Python`. Nachweisbare Senkung von API-Latenzen und Cloud-Kosten im regulierten FinTech- und B2B-SaaS-Umfeld.\n\n## Berufserfahrung\n{48L 28C 24R} **VektorCloud Technologies GmbH, Berlin** || Senior Backend & Cloud Engineer || 05/2023 – heute\n- Architektur einer ereignisgesteuerten Abrechnungs- und Telemetrieplattform in `Go`, `Kafka` und `PostgreSQL` für **35.000 Anfragen/Sek.** bei **99,99 %** Verfügbarkeit.\n- Senkung der p99-Antwortzeit zentraler APIs von **480 ms auf 64 ms (-86,7 %)** durch mehrstufiges `Redis`-Caching, Tabellen-Partitionierung und Index-Tuning.\n- Aufbau einer DSGVO-konformen RAG-Wissensplattform (`Python`, `FastAPI`, `pgvector`) zur automatisierten Beantwortung von **42 %** der B2B-Supportanfragen.\n- Umsetzung eines Cloud-FinOps-Programms auf `AWS EKS` (Spot-Instanzen, Autoscaling, Storage-Tiering) mit Infrastruktur-Einsparung von **185 T€ p. a. (-31,4 %)**.\n\n{48L 28C 24R} **Hanseatic FinTech Solutions AG, Hamburg** || Softwareentwicklerin Backend || 08/2020 – 04/2023\n- Entwicklung fehlertoleranter SEPA- und Echtzeit-Zahlungsservices (`Java 17`, `Spring Boot`, `gRPC`) für **28 Mio. €** tägliches Buchungsvolumen bei null Datenverlusten.\n- Standardisierung von `GitLab CI/CD`-Pipelines und Contract-Tests; Verkürzung der Deployment-Zeit von **42 auf 7 Min. (-83,3 %)** bei dreifacher Release-Frequenz.\n- Umsetzung revisionssicherer Audit-Logs nach BaFin- und DSGVO-Vorgaben (**0 kritische Befunde** in zwei externen Audits) sowie Mentoring von drei Junior-Entwicklern.\n\n{48L 28C 24R} **SpreeData Analytics GmbH, Berlin** || Werkstudentin Softwareentwicklung || 10/2018 – 07/2020\n- Implementierung von `Python`-Datenpipelines und `REST`-Schnittstellen zur Echtzeit-Validierung von Sensordaten für **12 Industriekunden** (-**58 %** manuelle Nacharbeit).\n\n## Ausgewählte Open-Source-Projekte\n{74L 26R} **KubeCostGuard** — FinOps-Exporter für Kubernetes (`Go`, `Prometheus`, `Grafana`) || 680+ GitHub Stars\n- Namespace-genaue Kostenallokation in Multi-Tenant-Clustern mit < **0,8 %** CPU-Overhead.\n\n## Studium\n{52L 28C 20R} **Technische Universität Berlin** || M.Sc. Informatik (Note 1,2 · Masterarbeit 1,0) || 10/2018 – 07/2020\n{52L 28C 20R} **Universität Potsdam** || B.Sc. Informatik (Note 1,5) || 10/2015 – 09/2018\n\n## Kenntnisse, Zertifikate & Sprachen\n- **Sprachen & Frameworks:** `Go` (Experte), `Java 17 / Spring Boot`, `Python / FastAPI`, `TypeScript`, `SQL`\n- **Cloud & DevOps:** `AWS`, `Kubernetes`, `Docker`, `Terraform`, `Kafka`, `PostgreSQL`, `Redis`, `Prometheus`, `GitLab CI`\n- **Zertifikate & Sprachen:** AWS Solutions Architect – Professional (2024) · CKA (2023) · Deutsch (C2) · Englisch (C1) · Niederländisch (A2)\n\nBerlin, Dezember 2026\n"
+}

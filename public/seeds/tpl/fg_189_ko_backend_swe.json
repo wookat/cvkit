@@ -1,0 +1,29 @@
+{
+  "name": "韩企后端研发工程师简历（纯韩语）",
+  "nameEn": "KR Backend Software Engineer",
+  "slug": "cv-fg_189_ko_backend_swe",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "ko",
+  "region": "kr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Noto Sans KR",
+  "lineHeight": 21,
+  "tags": [
+    "韩企研发",
+    "백엔드",
+    "순수 한국어",
+    "Spring/Kafka"
+  ],
+  "description": "네이버·카카오·쿠팡 스타일의 한국어 백엔드 개발자 이력서. 문제-해결-수치 중심 구성.",
+  "content": "::: header\n::: cols 82L 18R\n# 김민준\n**시니어 백엔드 개발자** · 대규모 트래픽 결제·정산 분산 시스템 및 클라우드 아키텍처 (경력 6년)\n:location: 서울 강남구 · :phone: 010-0000-0189 · :email: minjun.kim@example.kr\n:github: [github.com/minjun-backend](https://github.com/minjun-backend) · :globe: [minjun-tech.example.kr](https://minjun-tech.example.kr)\n|||\n![avatar](/images/avatars/tech-m.webp)\n:::\n:::\n\n## 핵심 역량\n초당 **18,000 TPS** 결제 승인 파이프라인과 멱등성·분산 락 설계를 주도한 6년 차 백엔드 개발자임. APM·JVM·쿼리 튜닝으로 API p99 지연을 **86%** 단축하고 인프라 비용을 연 **2.1억 원** 절감함.\n\n## 경력 사항\n{48L 28C 24R} **(주)네오페이먼츠 · 결제코어플랫폼팀** || 시니어 백엔드 엔지니어 || 2023.03 – 현재\n- **분산 결제 승인 엔진 고도화 (기여도 80%):** `Kafka`·`Redis` 분산 락·멱등성 키 구조로 DB 잠금 경합을 해소해 최대 **18,000 TPS (+177%)** 처리 및 API p99 지연 **820ms → 115ms (-86%)** 단축.\n- **일 420억 원 정산 배치·실시간 대사 (기여도 90%):** `Spring Batch` 파티셔닝과 분 단위 PG 대사 워커로 정산 시간 **3시간 10분 → 24분 (-87%)** 단축 및 재무 검수 공수 **주 28시간** 절감.\n- **무중단 배포·자동 롤백 (기여도 75%):** `Kubernetes` Blue-Green·`Prometheus` SLO 가드로 치명 장애 **월 3.2건 → 0건**, MTTR **5분** 개선.\n\n{48L 28C 24R} **(주)클라우드브릿지 · 주문풀필먼트개발팀** || 백엔드 엔지니어 || 2020.07 – 2023.02\n- **타임딜 재고 차감 아키텍처 전환 (기여도 85%):** `Redis Lua` 원자적 차감과 `Kafka` 비동기 적재로 동시 접속자 **320%** 급증 환경에서 초과 판매 **0건**·오류율 **0.01% 미만** 유지.\n- **대용량 주문 DB 파티셔닝 (기여도 70%):** 4억 건 월별 파티셔닝·읽기 복제본 분리로 슬로우 쿼리 **-92%**·RDS **월 1,450만 원** 절감.\n- **주문·배송 MSA 분리:** `Spring Boot`·`gRPC` 4개 서비스 분리로 배포 주기 **주 1회 → 일 4회** 개선 및 장애 전파 격리.\n\n{48L 28C 24R} **(주)코어웨이브 · B2B플랫폼개발팀** || 백엔드 개발자 || 2019.01 – 2020.06\n- **알림·검색 구축 (기여도 65%):** `RabbitMQ`·`Elasticsearch`로 일 **240만 건** 전송 성공률 **99.8%** 및 검색 **190ms** 단축.\n\n## 주요 프로젝트 성과\n{74L 26R} **실시간 트래픽 섀도우 미러링 검증 플랫폼** (`Go`, `Envoy`, `Grafana`) || 2024.04 – 2024.10\n- 운영 트래픽 15% 비동기 미러링 파이프라인 단독 구축(기여도 **100%**), 프로모션 전 병목 **19건** 제거.\n\n## 기술 스택\n- **Backend & Data:** `Java 21`, `Kotlin`, `Go`, `Spring Boot`, `gRPC`, `MySQL`, `PostgreSQL`, `Redis`, `Kafka`\n- **Infra & Observability:** `AWS (EKS, RDS, MSK)`, `Kubernetes`, `Docker`, `Terraform`, `Prometheus`, `Grafana`, `Pinpoint`\n\n## 학력 및 자격·어학\n{52L 26C 22R} **성균관대학교** || 소프트웨어학과 학사 (학점 3.94 / 4.5) || 2015.03 – 2019.02\n- **자격 및 어학:** 정보처리기사 (2018.08) · SQLD (2020.06) · AWS Solutions Architect – Associate (2023.05) · OPIc IH · TOEIC 895\n"
+}

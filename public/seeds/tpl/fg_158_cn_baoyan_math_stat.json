@@ -1,0 +1,29 @@
+{
+  "name": "保研预推免：数学统计与量化",
+  "nameEn": "CN Baoyan Math & Statistics",
+  "slug": "cv-fg_158_cn_baoyan_math_stat",
+  "archetype": "academic-latex",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "academic-baoyan",
+  "scenarioGroup": "grad-school",
+  "industry": "finance-biz",
+  "style": "academic",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Noto Serif SC",
+  "lineHeight": 21,
+  "tags": [
+    "保研预推免",
+    "数学统计",
+    "LaTeX 学术",
+    "美赛国奖"
+  ],
+  "description": "LaTeX 学术风格，突出数分高代满绩、美赛 F/M 奖、统计建模科研与英语高分。",
+  "content": "::: header\n::: cols 82L 18R\n# 凌雪薇\n**2027 届统计学本科生 · 预计获推免资格 · 意向方向：高维数理统计、因果推断与统计机器学习**\n:phone: 138-0013-8158 · :email: xuewei.ling@example.edu.cn · :github: [github.com/xuewei-ling-stat](https://github.com/xuewei-ling-stat) · :location: 厦门\n|||\n![个人头像](/images/avatars/campus-f.webp)\n:::\n:::\n\n{24L 36C 20C 20R} **GPA：3.95 / 4.0** || **专业排名：1 / 116（Top 0.9%）** || **CET-6：638** || **TOEFL：106**\n\n## 教育背景\n{52L 30C 18R} **厦门大学** `985` `双一流` || 统计学（数理统计方向） · 理学学士 || 2023.09 - 2027.06\n- **核心满绩与高分课：** 加权平均分 **95.4/100**；数学分析 I–III（99/98/98）、高等代数（99）、概率论（99）、数理统计（98）、回归分析（98）、随机过程（97）、多元统计分析（97）、实变函数（96）、泛函分析（95）。\n\n## 论文与学术成果\n- `[J1]` **凌雪薇**，赵怀仁*。\"Debiased Lasso Inference for High-Dimensional Panel Data.\" *Computational Statistics & Data Analysis*（**SCI 二区，已录用待刊 Accepted**，第一作者）。\n- `[W1]` **凌雪薇**，孙启明，赵怀仁。\"Conformal Prediction under Non-Stationary Time Series Shifts.\"（**在审 Under Review**，投稿至 *Statistica Sinica*，第一作者，已完成全部理论收敛证明与仿真）。\n\n## 科研经历\n{78L 22R} **厦门大学数理统计与数据科学课题组 · 本科科研助理（导师：赵怀仁教授）** || 2024.05 - 至今\n- **高维面板数据去偏统计推断：** 针对高维固定效应面板模型中正则化估计量偏差引起置信区间覆盖不足的理论难题，独立完成去偏得分方程渐近正态性与一致收敛速率推导；基于 `R` 与 `C++ (Rcpp)` 编写 1,000 次蒙特卡洛模拟实验，将 95% 置信区间实际覆盖率由传统方法 **81.4%** 提升至 **94.8%**，并独立执笔英文论文初稿与审稿回复。\n- **非平稳时间序列共形预测区间：** 面向金融高频波动率与负荷序列分布漂移场景，引入指数衰减自适应权重构建局部加权共形预测区间；在 4 组公开高频时间序列基准上平均区间宽度缩小 **16.2%**，且边际覆盖率严格保持在 **90%** 理论下界之上。\n\n{78L 22R} **金融高频波动率统计建模专题（核心成员）** || 2024.09 - 2025.04\n- 清洗处理沪深 300 成分股 3 年逐笔分钟级行情数据（逾 **4,200 万条**观测），构建已实现波动率 HAR-RV 族、高频跳跃分离与自适应岭回归对比实验；经 Diebold-Mariano 统计检验，样本外滚动预测 QLIKE 损失较基准降低 **11.8%**，全套 R/Python 复现脚本与报告已归档至课题组仓库。\n\n## 学科竞赛与奖学金\n- **美国大学生数学建模竞赛（MCM/ICM）** 特等奖提名（Finalist / F 奖，队长，承担随机微分方程建模与稳定性证明，2025.02）\n- **全国大学生数学竞赛（数学类）** 国家一等奖（2025.03）；**全国大学生统计建模大赛** 国家一等奖（队长，2024.08）\n- **奖学金与荣誉：** 国家奖学金（2024、2025 连续两年）、厦门大学「景润数理拔尖奖学金」、校级「三好学生标兵」。\n\n## 学术与计算技能\n- **数理与编程工具：** 精通 `R`（Rcpp/Tidyverse/Glmnet）`Python`（NumPy/SciPy/PyTorch）`MATLAB` `SQL` 与 `LaTeX`；具备扎实的渐近理论证明、高维蒙特卡洛仿真、独立英文学术论文撰写及可复现实验工程能力。\n"
+}

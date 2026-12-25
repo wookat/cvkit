@@ -1,0 +1,29 @@
+{
+  "name": "法企奢侈品与品牌战略简历（纯法语）",
+  "nameEn": "FR Luxury & Brand Strategy CV",
+  "slug": "cv-fg_198_fr_luxury_brand",
+  "archetype": "editorial-serif",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "editorial",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Noto Serif SC",
+  "lineHeight": 22,
+  "tags": [
+    "法企奢侈品",
+    "Marketing Luxe",
+    "纯法语",
+    "A4 法标"
+  ],
+  "description": "CV français élégant dédié aux maisons de luxe, marketing stratégique et retail international.",
+  "content": "::: header\n::: cols 82L 18R\n# Camille Moreau\n**Chef de Produit International Senior · Haute Joaillerie & Luxe** · 6 ans d'expérience\n:location: Paris, France · :phone: +33 6 00 00 01 98 · :email: camille.moreau@example.fr\n:linkedin: [linkedin.com/in/camille-moreau-luxe](https://linkedin.com/in/camille-moreau-luxe)\n|||\n![avatar](/images/avatars/corporate-f.webp)\n:::\n:::\n\n## Profil\nDiplômée Grande École (Bac+5) avec six ans d'expérience en développement produit et retail omnicanal luxe, pilotant des collections jusqu'à **48 M€** de chiffre d'affaires (Europe, Asie, Moyen-Orient).\n\n## Expériences Professionnelles\n{48L 28C 24R} **Maison Valmont Joaillerie, Paris** || Chef de Produit International Senior || Sept. 2022 – Présent\n- **Piloté** le lancement de 2 collections iconiques (**85 boutiques**), générant **48 M€** de CA annuel (**+22 %** vs budget).\n- **Repositionné** le pricing Haute Joaillerie sur 14 marchés : **+3,4 pts** de marge brute et **+16 %** de panier moyen.\n- **Orchestré** le programme privé VIC (ateliers, CRM), portant le réachat de **31 % à 44 %** (encadrement de 2 juniors).\n\n{48L 28C 24R} **Atelier Lumière Parfums, Paris** || Chef de Produit Marketing EMEA || Janv. 2020 – Août 2022\n- **Déployé** les plans 360° (digital, pop-up Paris/Londres) de 4 lignes : part de marché EMEA portée à **5,8 %** (+1,7 pt).\n- **Optimisé** le merchandising sur **210 points de vente** : sell-out **+19 %** et invendus réduits de **24 %**.\n- **Réalloué** un budget annuel de **2,6 M€** via `Power BI` et `NPD` vers les activations retail à plus fort ROI.\n\n{48L 28C 24R} **Galerie Saint-Honoré Retail, Paris** || Assistante Chef de Produit Maroquinerie || Janv. 2019 – Déc. 2019\n- **Élaboré** les achats et formations pour **120 conseillers** du flagship parisien (**+2,8 pts** de transformation).\n\n## Formation\n{44L 38C 18R} **ESSEC Business School, Paris** || Master Grande École (Bac+5 · Chaire Luxe) || 2015 – 2019\n- Échange académique à l'Université Bocconi (Milan) · Classes Préparatoires ECE, Lycée Henri-IV (Paris).\n\n## Compétences, Langues & Centres d'intérêt\n- **Métiers & Outils :** Stratégie produit, pricing luxe, merchandising, VIC, `Power BI`, `SAP`, `CRM`.\n- **Langues :** Français (Natif) · Anglais (Courant, CECRL C1 — TOEIC 965) · Italien (CECRL B2).\n- **Centres d'intérêt :** Joaillerie Art Déco, céramique contemporaine, Semi-Marathon de Paris.\n"
+}

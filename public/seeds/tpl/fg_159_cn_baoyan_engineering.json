@@ -1,0 +1,29 @@
+{
+  "name": "保研夏令营：机械材料与新能源",
+  "nameEn": "CN Baoyan Engineering & Materials",
+  "slug": "cv-fg_159_cn_baoyan_engineering",
+  "archetype": "atelier-rail",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "academic-baoyan",
+  "scenarioGroup": "grad-school",
+  "industry": "engineering",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "保研推免",
+    "传统工科",
+    "左轨现代",
+    "大创专利"
+  ],
+  "description": "聚焦国家级大创优秀结题、SCI 一区共一论文、发明专利与实验表征技能。",
+  "content": "::: header\n::: cols 82L 18R\n# 曲承宇\n**2027 届材料科学与工程本科生 · 预计获推免资格 · 意向方向：固态锂电池电解质与先进储能材料**\n:phone: 138-0013-8159 · :email: chengyu.qu@example.edu.cn · :location: 合肥 · 政治面貌：中共预备党员\n|||\n![个人头像](/images/avatars/campus-m.webp)\n:::\n:::\n\n{24L 36C 20C 20R} **GPA：3.91 / 4.0** || **专业排名：3 / 152（Top 2.0%）** || **CET-6：602** || **IELTS：7.0**\n\n## 教育背景\n{52L 30C 18R} **合肥工业大学** `211` `双一流` || 材料科学与工程（新能源方向） · 工学学士 || 2023.09 - 2027.06\n- **核心课（均分 92.8）：** 电化学（98）、材料科学基础（97）、高数（97）、物化（96）、分析测试（96）、工程力学（95）。\n\n## 论文与学术成果\n- `[J1]` 陆景明*，**曲承宇***，沈志远。\"Interfacial Engineering for Garnet Solid-State Electrolytes.\" *J. Power Sources*（**SCI 一区，IF 8.1，已发表**，共一）。\n- `[J2]` **曲承宇**，陆景明，沈志远*。\"Halide-Doped Composite Electrolytes for Lithium Batteries.\" *Electrochimica Acta*（**SCI 二区，在审 Under Review**，一作）。\n- `[P1]` 沈志远，**曲承宇**，陆景明。一种低界面阻抗石榴石复合固态电解质膜制备方法，国家发明专利（已受理进入实审）。\n\n## 科研经历与实验贡献\n{78L 22R} **新能源储能材料与电化学实验室 · 本科科研助理（导师：沈志远教授）** || 2024.03 - 至今\n- **固态电解质界面修饰：** 针对 LLZO 锂界面浸润差问题，探索原位卤化物缓冲层；完成 **60 余组**对称电池 EIS 测试，阻抗由 **485 降至 36 Ω·cm²**，临界电流密度升至 **1.85 mA/cm²**，0.5 C 循环 **800 圈**保持率 **89.4%**。\n- **表征与机理分析：** 独立完成 XRD 精修、SEM/XPS 分析及 `VASP` 迁移势垒计算，负责图表与英文实验撰稿。\n\n{78L 22R} **国家级大创项目（负责人，优秀结题）：废旧磷酸铁锂正极低温直接再生工艺** || 2024.05 - 2025.05\n- 开发 320 ℃ 低共熔熔盐补锂晶格再生工艺，再生正极 0.2 C 首效 **95.6%**、放电比容量 **158.4 mAh/g**，大幅削减湿法酸液排放。\n\n## 学科竞赛与荣誉奖项\n- **「挑战杯」全国学术科技竞赛** 国家二等奖（第一完成人，2025.11）；**全国节能减排竞赛** 国家一等奖（2025.08）\n- **全国金相技能大赛** 国家二等奖（2024.07）；**国家奖学金**（2025）、校特等奖学金（2024）。\n\n## 实验表征与科研软件\n- **表征与软件：** 独立操作手套箱、蓝电/新威测试、电化学工作站（EIS/CV/LSV）与管式炉；熟练解析 `XRD` `SEM` `TEM` `XPS`，掌握 `Origin` `Jade` `Avantage` `Python` 与 `VASP`。\n"
+}
