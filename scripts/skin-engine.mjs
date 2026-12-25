@@ -72,6 +72,14 @@ function baseRules(t, accent, ink, muted, bodyFont, headingFont) {
   break-after: avoid;
   page-break-after: avoid;
 }
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
+  margin: 0 0 0 auto;
+}
 .markdown-transform-html h3 {
   font-size: ${Number((t.fs + 0.4).toFixed(1))}px;
   font-weight: 700;

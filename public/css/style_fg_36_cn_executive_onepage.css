@@ -1,42 +1,111 @@
-/* Flagship Archetype: Executive Top Banner (ATS 100% · A4 & US Letter) */
+/* cvkit Flagship Skin: fg_36_cn_executive_onepage · Archetype: executive-banner · ATS 100% · A4 & US Letter */
 .markdown-transform-html {
   width: var(--paper-width, 794px);
   min-height: var(--paper-height, 1123px);
-  padding: 0 0 42px 0;
+  padding: 36px 44px;
   color: #18181B;
   font-family: 'Noto Sans SC', 'Inter', sans-serif;
-  font-size: 13.5px;
-  line-height: 1.54;
+  font-size: 13.3px;
+  line-height: 1.5;
+}
+.markdown-transform-html h1,
+.markdown-transform-html h2,
+.markdown-transform-html h3 {
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .flex-layout {
+  padding-top: 4px;
+  align-items: baseline;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
+  margin: 0 0 0 auto;
+}
+.markdown-transform-html h3 {
+  font-size: 13.7px;
+  font-weight: 700;
+  color: #18181B;
+  margin-top: 7px;
+  margin-bottom: 2px;
+}
+.markdown-transform-html ul,
+.markdown-transform-html ol {
+  padding-left: 17px;
+  margin-top: 3px;
+}
+.markdown-transform-html li {
+  margin-top: 3.5px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.markdown-transform-html p {
+  margin-top: 2px;
+}
+.markdown-transform-html .head-layout p {
+  color: #52525B;
+  font-size: 12.3px;
+}
+.markdown-transform-html img[data-cv-avatar="1"],
+.markdown-transform-html img[alt*="个人头像"] {
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 22%, #e4e4e7);
+}
+.markdown-transform-html a {
+  color: var(--markdown-primary-bg-color, #18181B);
+  text-decoration: none;
+}
+.markdown-transform-html code.single-code {
+  color: var(--markdown-primary-bg-color, #18181B);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 8%, transparent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12.1px;
+}
+.markdown-transform-html strong {
+  color: #18181B;
+  font-weight: 700;
+}
+.markdown-transform-html {
+  padding: 0 0 36px 0;
 }
 .markdown-transform-html .head-layout {
   background: var(--markdown-primary-bg-color, #18181B);
   color: #ffffff;
-  padding: 32px 48px 26px;
-  margin-bottom: 14px;
+  padding: 26px 44px 22px;
+  margin-bottom: 12px;
 }
 .markdown-transform-html .head-layout h1 {
-  font-family: 'Noto Sans SC', 'Inter', sans-serif;
-  font-size: 26px;
+  font-size: 25px;
   font-weight: 700;
   color: #ffffff;
   letter-spacing: -0.01em;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 .markdown-transform-html .head-layout p,
-.markdown-transform-html .head-layout a { color: rgba(255, 255, 255, 0.9); font-size: 12.5px; text-decoration: none; }
-.markdown-transform-html > :not(.head-layout) { padding-left: 48px; padding-right: 48px; }
+.markdown-transform-html .head-layout a,
+.markdown-transform-html .head-layout strong {
+  color: rgba(255, 255, 255, 0.92);
+}
+.markdown-transform-html > :not(.head-layout) {
+  padding-left: 44px;
+  padding-right: 44px;
+}
 .markdown-transform-html h2 {
-  font-family: 'Noto Sans SC', 'Inter', sans-serif;
-  font-size: 14px;
+  font-size: 13.8px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--markdown-primary-bg-color, #18181B);
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 30%, #e4e4e7);
-  padding-bottom: 4px;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 35%, #e4e4e7);
+  padding-bottom: 3px;
   margin-top: 14px;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
 }
-.markdown-transform-html ul { padding-left: 18px; margin-top: 4px; }
-.markdown-transform-html li { margin-top: 3.5px; }
-.markdown-transform-html a { color: var(--markdown-primary-bg-color, #18181B); text-decoration: none; }

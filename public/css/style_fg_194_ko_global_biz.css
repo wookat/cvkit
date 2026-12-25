@@ -1,0 +1,111 @@
+/* cvkit Flagship Skin: fg_194_ko_global_biz · Archetype: executive-banner · ATS 100% · A4 & US Letter */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 36px 44px;
+  color: #18181B;
+  font-family: 'Noto Sans KR', 'Noto Sans SC', sans-serif;
+  font-size: 13.3px;
+  line-height: 1.5;
+}
+.markdown-transform-html h1,
+.markdown-transform-html h2,
+.markdown-transform-html h3 {
+  font-family: 'Noto Sans KR', 'Noto Sans SC', sans-serif;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .flex-layout {
+  padding-top: 4px;
+  align-items: baseline;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
+  margin: 0 0 0 auto;
+}
+.markdown-transform-html h3 {
+  font-size: 13.7px;
+  font-weight: 700;
+  color: #18181B;
+  margin-top: 7px;
+  margin-bottom: 2px;
+}
+.markdown-transform-html ul,
+.markdown-transform-html ol {
+  padding-left: 17px;
+  margin-top: 3px;
+}
+.markdown-transform-html li {
+  margin-top: 3.5px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.markdown-transform-html p {
+  margin-top: 2px;
+}
+.markdown-transform-html .head-layout p {
+  color: #52525B;
+  font-size: 12.3px;
+}
+.markdown-transform-html img[data-cv-avatar="1"],
+.markdown-transform-html img[alt*="个人头像"] {
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #1E3A5F) 22%, #e4e4e7);
+}
+.markdown-transform-html a {
+  color: var(--markdown-primary-bg-color, #1E3A5F);
+  text-decoration: none;
+}
+.markdown-transform-html code.single-code {
+  color: var(--markdown-primary-bg-color, #1E3A5F);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #1E3A5F) 8%, transparent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12.1px;
+}
+.markdown-transform-html strong {
+  color: #18181B;
+  font-weight: 700;
+}
+.markdown-transform-html {
+  padding: 0 0 36px 0;
+}
+.markdown-transform-html .head-layout {
+  background: var(--markdown-primary-bg-color, #1E3A5F);
+  color: #ffffff;
+  padding: 26px 44px 22px;
+  margin-bottom: 12px;
+}
+.markdown-transform-html .head-layout h1 {
+  font-size: 25px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout p,
+.markdown-transform-html .head-layout a,
+.markdown-transform-html .head-layout strong {
+  color: rgba(255, 255, 255, 0.92);
+}
+.markdown-transform-html > :not(.head-layout) {
+  padding-left: 44px;
+  padding-right: 44px;
+}
+.markdown-transform-html h2 {
+  font-size: 13.8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--markdown-primary-bg-color, #1E3A5F);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #1E3A5F) 35%, #e4e4e7);
+  padding-bottom: 3px;
+  margin-top: 14px;
+  margin-bottom: 6px;
+}

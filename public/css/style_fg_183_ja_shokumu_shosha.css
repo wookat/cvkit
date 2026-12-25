@@ -1,0 +1,99 @@
+/* cvkit Flagship Skin: fg_183_ja_shokumu_shosha · Archetype: civic-formal · ATS 100% · A4 & US Letter */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 36px 44px;
+  color: #18181B;
+  font-family: 'Noto Sans JP', 'Noto Sans SC', sans-serif;
+  font-size: 13.3px;
+  line-height: 1.5;
+}
+.markdown-transform-html h1,
+.markdown-transform-html h2,
+.markdown-transform-html h3 {
+  font-family: 'Noto Sans JP', 'Noto Sans SC', sans-serif;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .flex-layout {
+  padding-top: 4px;
+  align-items: baseline;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
+  margin: 0 0 0 auto;
+}
+.markdown-transform-html h3 {
+  font-size: 13.7px;
+  font-weight: 700;
+  color: #18181B;
+  margin-top: 7px;
+  margin-bottom: 2px;
+}
+.markdown-transform-html ul,
+.markdown-transform-html ol {
+  padding-left: 17px;
+  margin-top: 3px;
+}
+.markdown-transform-html li {
+  margin-top: 3.5px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.markdown-transform-html p {
+  margin-top: 2px;
+}
+.markdown-transform-html .head-layout p {
+  color: #52525B;
+  font-size: 12.3px;
+}
+.markdown-transform-html img[data-cv-avatar="1"],
+.markdown-transform-html img[alt*="个人头像"] {
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #1E293B) 22%, #e4e4e7);
+}
+.markdown-transform-html a {
+  color: var(--markdown-primary-bg-color, #1E293B);
+  text-decoration: none;
+}
+.markdown-transform-html code.single-code {
+  color: var(--markdown-primary-bg-color, #1E293B);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #1E293B) 8%, transparent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12.1px;
+}
+.markdown-transform-html strong {
+  color: #18181B;
+  font-weight: 700;
+}
+.markdown-transform-html h1 {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #18181B;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 3px double var(--markdown-primary-bg-color, #1E293B);
+}
+.markdown-transform-html h2 {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--markdown-primary-bg-color, #1E293B);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #1E293B) 5%, #f8fafc);
+  border-top: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #1E293B) 24%, #d4d4d8);
+  border-bottom: 1.5px solid var(--markdown-primary-bg-color, #1E293B);
+  padding: 3px 8px;
+  margin-top: 14px;
+  margin-bottom: 6px;
+}

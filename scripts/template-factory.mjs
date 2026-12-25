@@ -49,6 +49,12 @@ export function evaluateLayoutMetrics(metrics, targetPages = 1) {
   const ratios = Array.isArray(metrics.pageFillRatios) ? metrics.pageFillRatios : []
   const paperH = metrics.paperHeightPx || 1123
 
+  if ((metrics.rawCvmdLeakCount ?? 0) > 0) {
+    const sample = Array.isArray(metrics.rawCvmdLeaks) && metrics.rawCvmdLeaks.length
+      ? ` [${metrics.rawCvmdLeaks.slice(0, 4).join(' | ')}]`
+      : ''
+    reasons.push(`rawCvmdLeakCount=${metrics.rawCvmdLeakCount}${sample}`)
+  }
   if (metrics.brokenImageCount > 0) {
     reasons.push(`brokenImageCount=${metrics.brokenImageCount}`)
   }
@@ -277,6 +283,33 @@ const PAGED_MEASURE_SCRIPT = `(paperH) => {
   const imgs = Array.from(el.querySelectorAll('img'));
   const brokenImageCount = imgs.filter(img => !img.complete || img.naturalWidth === 0).length;
 
+  // Hard gate: detect any leaked unparsed CVMD 1.0 directives outside <code>/<pre>
+  const rawCvmdLeaks = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let tNode;
+  while ((tNode = walker.nextNode())) {
+    const parentEl = tNode.parentElement;
+    if (parentEl && parentEl.closest('code, pre')) continue;
+    const txt = tNode.nodeValue || '';
+    if (!txt.trim()) continue;
+    const checks = [
+      /(?:^|\\n)\\s*:::(?:\\s+(?:header|main|cols|headStart|headEnd|mainStart|mainEnd|start|end)\\b|\\s*$)/m,
+      /(?:^|\\n)\\s*\\|\\|\\|\\s*(?:\\n|$)/m,
+      /\\{\\s*\\d{1,3}[LCRJ](?:\\s+\\d{1,3}[LCRJ])*\\s*\\}/,
+      /\\s\\|\\|\\s/,
+      /:(?:phone|email|mail|location|github|linkedin|globe|web|wechat|calendar|award|book|briefcase|star|user|graduation|school|building|link|spark):/,
+    ];
+    for (const re of checks) {
+      const hit = txt.match(re);
+      if (hit) {
+        rawCvmdLeaks.push(hit[0].trim().slice(0, 32));
+        if (rawCvmdLeaks.length >= 6) break;
+      }
+    }
+    if (rawCvmdLeaks.length >= 6) break;
+  }
+  const rawCvmdLeakCount = rawCvmdLeaks.length;
+
   const collectAtomicBlocks = (root) => {
     const out = [];
     const walk = (parent) => {
@@ -373,6 +406,8 @@ const PAGED_MEASURE_SCRIPT = `(paperH) => {
     pageFillRatios,
     orphanHeadingCount,
     brokenImageCount,
+    rawCvmdLeakCount,
+    rawCvmdLeaks,
     paperHeightPx: paperH,
     usablePageH,
     safeTop,
@@ -493,6 +528,9 @@ export async function withChromeCdp(fn) {
           returnByValue: true,
           expression: `(${PAGED_MEASURE_SCRIPT})(${dim.heightPx})`,
         })
+        if (evalRes.exceptionDetails) {
+          throw new Error(`PAGED_MEASURE_SCRIPT error: ${evalRes.exceptionDetails.exception?.description || evalRes.exceptionDetails.text}`)
+        }
         const val = evalRes.result?.value ?? {}
         return { ...val, pdfPageCount }
       },
@@ -538,39 +576,37 @@ export async function withChromeCdp(fn) {
 }
 
 async function loadMthBundle() {
+  mkdirSync(resolve(ROOT, '.cache'), { recursive: true })
   const bundlePath = resolve(ROOT, '.cache/mth-bundle.mjs')
-  if (!existsSync(bundlePath)) {
-    execFileSync('npx', ['esbuild', 'scripts/mth-entry.ts', '--bundle', '--format=esm', `--outfile=${bundlePath}`], {
-      cwd: ROOT,
-      shell: true,
-      stdio: 'inherit',
-    })
+  const esbuildBin = resolve(ROOT, 'node_modules/.bin/esbuild' + (process.platform === 'win32' ? '.cmd' : ''))
+  if (process.platform === 'win32') {
+    execFileSync(
+      'cmd.exe',
+      ['/c', esbuildBin, 'scripts/mth-entry.ts', '--bundle', '--format=esm', `--outfile=${bundlePath}`],
+      { cwd: ROOT, stdio: 'pipe' },
+    )
+  } else {
+    execFileSync(
+      esbuildBin,
+      ['scripts/mth-entry.ts', '--bundle', '--format=esm', `--outfile=${bundlePath}`],
+      { cwd: ROOT, stdio: 'pipe' },
+    )
   }
-  return import(pathToFileURL(bundlePath).href)
+  return import(`${pathToFileURL(bundlePath).href}?v=${Date.now()}`)
 }
 
-function buildTemplateDocumentHtml(spec, seedMd, markdownToHTML) {
+function buildTemplateDocumentHtml(spec, seedMd, createResumePaper) {
   const dim = PAPER_DIMS[spec.defaultPaper === 'letter' ? 'letter' : 'a4']
-  const rawHtml = markdownToHTML(seedMd)
-  const { document } = parseHTML(`<!doctype html><html><body><div>${rawHtml}</div></body></html>`)
-  const wrapper = document.body.firstElementChild
-  // Match createResumePaper avatar marking
-  for (const img of Array.from(wrapper.querySelectorAll('img'))) {
-    const alt = img.getAttribute('alt') || ''
-    const src = img.getAttribute('src') || ''
-    if (alt.includes('头像') || /avatar/i.test(alt) || /^\/images\/avatars\//i.test(src) || src.includes('avatar-placeholder')) {
-      img.setAttribute('data-cv-avatar', '1')
-    }
-  }
-  const bodyInner = wrapper.innerHTML
-  const fontAttr = spec.font ? `"${spec.font}", 'Noto Sans SC', sans-serif` : `'Noto Sans SC', sans-serif`
+  const { document } = parseHTML('<!doctype html><html><body></body></html>')
+  const paper = createResumePaper(seedMd, spec, {}, '', document)
+  const paperHtml = paper.outerHTML
   return `<!doctype html><html lang="${spec.lang || 'zh'}"><head><meta charset="utf-8">
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
 <link rel="stylesheet" href="/fonts/resume-fonts.css">
 <link rel="stylesheet" href="/common.css">
 <link rel="stylesheet" href="/css/style_${spec.id}.css">
-<style>@page{size:${dim.cssPage} portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--paper-width:${dim.widthPx}px;--paper-height:${dim.heightPx}px;--A4_width:${dim.widthPx}px;--A4_height:${dim.heightPx}px;--markdown-primary-color:${spec.primaryColor || '#18181B'};--markdown-primary-bg-color:${spec.primaryBgColor || '#0072E5'};font-family:${fontAttr};margin:0 auto;box-shadow:none}@media print{.markdown-transform-html{padding-bottom:0;min-height:auto}.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
-</head><body><div class="markdown-transform-html jufe" data-paper="${spec.defaultPaper || 'a4'}">${bodyInner}</div></body></html>`
+<style>@page{size:${dim.cssPage} portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--icon_height:1.3rem;--super-link:#4572e3;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html{padding-bottom:0 !important;min-height:0 !important}.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
+</head><body>${paperHtml}</body></html>`
 }
 
 async function runCli() {
@@ -688,7 +724,7 @@ async function runCli() {
   }
 
   if (cmd === 'audit-layout' || cmd === 'render-covers') {
-    const { markdownToHTML } = await loadMthBundle()
+    const { createResumePaper } = await loadMthBundle()
     mkdirSync(COVER_DIR, { recursive: true })
     const results = []
     await withChromeCdp(async cdp => {
@@ -699,7 +735,7 @@ async function runCli() {
           continue
         }
         const seed = JSON.parse(readFileSync(seedFile, 'utf8'))
-        const html = buildTemplateDocumentHtml(sp, seed.content || '', markdownToHTML)
+        const html = buildTemplateDocumentHtml(sp, seed.content || '', createResumePaper)
         if (cmd === 'audit-layout') {
           const m = await cdp.measureHtml({ html, paper: sp.defaultPaper })
           const verdict = evaluateLayoutMetrics(m, sp.pages)

@@ -47,6 +47,21 @@ describe('Chrome CDP template factory gates (layout, PDF count, language purity,
       2,
     )
     expect(orphanFail.ok).toBe(false)
+
+    const rawLeakFail = evaluateLayoutMetrics(
+      {
+        pagedCount: 1,
+        pdfPageCount: 1,
+        pageFillRatios: [0.93],
+        orphanHeadingCount: 0,
+        brokenImageCount: 0,
+        rawCvmdLeakCount: 2,
+        rawCvmdLeaks: ['::: header', '{46L 30C 24R}'],
+      },
+      1,
+    )
+    expect(rawLeakFail.ok).toBe(false)
+    expect(rawLeakFail.reasons.join(' ')).toMatch(/rawCvmdLeakCount/i)
   })
 
   it('detects language purity, legacy brand leaks, placeholders and AI slop', () => {
