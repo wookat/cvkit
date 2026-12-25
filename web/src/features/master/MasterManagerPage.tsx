@@ -40,6 +40,7 @@ import JdTailorPanel from './JdTailorPanel'
 import MasterAgentDock from './MasterAgentDock'
 import MasterItemCard, { SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
 import MasterPreviewPane from './MasterPreviewPane'
+import MasterProfileHeaderCard from './MasterProfileHeaderCard'
 import MasterSpokenCapture from './MasterSpokenCapture'
 import MasterTimelinePane from './MasterTimelinePane'
 
@@ -84,9 +85,7 @@ export default function MasterManagerPage({
   const [secFilter, setSecFilter] = useState<string>('all')
   const [q, setQ] = useState('')
 
-  // 个人名片头（通用块）折叠编辑
-  const [headerOpen, setHeaderOpen] = useState(false)
-  const [headerDraft, setHeaderDraft] = useState('')
+  // 个人档案名片保存状态
   const [savingHeader, setSavingHeader] = useState(false)
 
   // 修改时间线状态
@@ -163,7 +162,6 @@ export default function MasterManagerPage({
         const b = await repo.masterBundle(mid)
         if (bundleReqSeqRef.current !== seq) return
         setBundleMaster(b.master ?? null)
-        setHeaderDraft(b.master?.headerMd ?? '')
         setItems(b.items ?? [])
         setVariants(b.variantsByItem ?? {})
         setDerivedResumes(b.derivedResumes ?? [])
@@ -314,14 +312,14 @@ export default function MasterManagerPage({
     }
   }
 
-  const handleSaveHeader = async () => {
+  const handleSaveHeader = async (nextHeaderMd: string) => {
     if (!effectiveMasterId) return
     setSavingHeader(true)
     try {
-      await repo.updateMaster(effectiveMasterId, { headerMd: headerDraft })
-      setBundleMaster(prev => (prev ? { ...prev, headerMd: headerDraft } : prev))
+      await repo.updateMaster(effectiveMasterId, { headerMd: nextHeaderMd })
+      setBundleMaster(prev => (prev ? { ...prev, headerMd: nextHeaderMd } : prev))
       onMastersChanged(effectiveMasterId)
-      toast('个人名片头已保存（派生简历将自动继承）', 'success')
+      toast('个人档案已保存（大简历预览已更新）', 'success')
     } catch (e: unknown) {
       toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     } finally {
@@ -645,40 +643,13 @@ export default function MasterManagerPage({
         onOpenManualAdd={() => setManualAddOpen(true)}
       />
 
-      {/* 个人名片头（通用统一块，所有派生简历自动继承） */}
-      <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setHeaderOpen(v => !v)}
-          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Badge tone="success">通用名片头</Badge>
-            <span className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
-              {(currentMaster?.headerMd || '').trim()
-                ? (currentMaster?.headerMd || '').trim().split('\n')[0].replace(/^#+\s*/, '')
-                : '点击补充个人姓名、联系方式与求职意向（大简历预览与派生简历自动带入）'}
-            </span>
-          </div>
-          <Icon name={headerOpen ? 'chevron-up' : 'chevron-down'} size={14} className="text-[var(--ink-muted)] shrink-0" />
-        </button>
-        {headerOpen && (
-          <div className="p-3.5 pt-2 border-t border-[var(--border-default)] space-y-2.5 bg-[var(--surface-canvas)]/50">
-            <Textarea
-              label="个人名片头 Markdown（支持 :phone: / :email: / :github: 图标短码）"
-              className="h-24 font-studio-mono text-xs"
-              placeholder={'# 林见微\n:phone: 138-0000-0000 | :email: lin@example.com | :github: github.com/lin'}
-              value={headerDraft}
-              onChange={e => setHeaderDraft(e.target.value)}
-            />
-            <div className="flex justify-end">
-              <Button variant="primary" size="sm" loading={savingHeader} onClick={() => void handleSaveHeader()}>
-                保存通用名片头
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* 通用个人档案（名片头 + 头像上传 + 多图附件；不含求职意向） */}
+      <MasterProfileHeaderCard
+        masterId={effectiveMasterId}
+        headerMd={currentMaster?.headerMd ?? ''}
+        saving={savingHeader}
+        onSave={handleSaveHeader}
+      />
 
       {/* 已从该大简历派生的岗位简历谱系 */}
       {derivedResumes.length > 0 && (

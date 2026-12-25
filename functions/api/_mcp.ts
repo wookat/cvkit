@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { composeResumeMd, pickNeutralPaperOpts, SECTION_TITLE, skinHref } from '../../shared/compose'
+import { stripSensitiveHeaderForResume } from '../../shared/masterProfile'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import { SectionEnum, VariantKindEnum } from '../../shared/schemas'
 import { analyzeResumeAts } from '../../web/src/features/resume/atsAnalyzer'
@@ -246,7 +247,7 @@ export default function mcpRoute() {
       {
         name: z.string().trim().min(1).max(80).default('我的大简历'),
         defaultTemplateId: z.string().max(64).optional(),
-        headerMd: z.string().max(4_000).optional(),
+        headerMd: z.string().max(12_000).optional(),
         defaultPaperOptsJson: z.string().max(12_000).optional(),
       },
       async p => {
@@ -284,7 +285,7 @@ export default function mcpRoute() {
         masterId: z.string(),
         name: z.string().trim().min(1).max(80).optional(),
         defaultTemplateId: z.string().max(64).optional(),
-        headerMd: z.string().max(4_000).optional(),
+        headerMd: z.string().max(12_000).optional(),
         defaultPaperOptsJson: z.string().max(12_000).optional(),
       },
       async ({ masterId, ...patch }) => {
@@ -423,7 +424,7 @@ export default function mcpRoute() {
       {
         name: z.string().default('我的大简历'),
         defaultTemplateId: z.string().max(64).optional(),
-        headerMd: z.string().max(4_000).optional(),
+        headerMd: z.string().max(12_000).optional(),
         items: z.array(
           z.object({
             section: SectionEnum,
@@ -692,7 +693,7 @@ export default function mcpRoute() {
             overridesJson: '{}',
           })
         }
-        const cleanHeader = (masterRow?.headerMd || '').trim()
+        const cleanHeader = stripSensitiveHeaderForResume(masterRow?.headerMd || '')
         const headLine = cleanHeader
           ? /^:::\s*header\b/i.test(cleanHeader)
             ? cleanHeader

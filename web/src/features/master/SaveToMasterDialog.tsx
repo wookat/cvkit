@@ -111,7 +111,7 @@ export default function SaveToMasterDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="回存到经历复用母库"
+      title="回存到大简历母库"
       description="把打磨好的优质经历沉淀回个人大简历母库，以后投递其他岗位可直接复用或继续派生。"
       footer={
         <>

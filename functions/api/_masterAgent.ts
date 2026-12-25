@@ -150,7 +150,11 @@ export const MASTER_AGENT_TOOLS: LlmToolDef[] = [
         properties: {
           name: { type: 'string', description: '大简历母库名称（如 个人大简历）' },
           defaultTemplateId: { type: 'string', description: '默认模板 ID：plain 或 200 套官方旗舰模板之一' },
-          headerMd: { type: 'string', description: '大简历统一顶部个人名片 Markdown（姓名/电话/邮箱/GitHub 等）' },
+          headerMd: {
+            type: 'string',
+            description:
+              '大简历统一顶部个人档案 Markdown（可包含姓名、性别、出生年月、民族、政治面貌/党派、籍贯、手机、邮箱、微信、家庭地址、身份证号、GitHub/主页、头像 ![个人头像](/i/...) 与其他图片；不要写求职意向，求职意向在派生简历时按岗位再写）',
+          },
           defaultPaperOptsJson: { type: 'string', description: '默认版面参数 JSON 字符串' },
         },
       },
@@ -327,7 +331,7 @@ export const MASTER_AGENT_TOOLS: LlmToolDef[] = [
   },
 ]
 
-const STATIC_MASTER_SYSTEM_PROMPT = `你是 cvkit「经历复用母库（个人大简历）」的专属云端 Agent。你直接帮用户维护他一生沉淀的个人经历库、将口语素材提炼为专业简历分支、按时间线梳理成长，以及结合目标 JD 与自选模板一键派生投递简历。
+const STATIC_MASTER_SYSTEM_PROMPT = `你是 cvkit「大简历母库（个人大简历）」的专属云端 Agent。你直接帮用户维护他一生沉淀的个人经历库、将口语素材提炼为专业简历分支、按时间线梳理成长，以及结合目标 JD 与自选模板一键派生投递简历。
 
 ## 核心工作原则
 1. **能动手直接操作母库，绝不光给口头建议**：
@@ -500,7 +504,7 @@ async function executeMasterTool(
   if (name === 'master_update_settings') {
     const nextName = typeof args.name === 'string' ? args.name.trim().slice(0, 80) : undefined
     const rawTpl = typeof args.defaultTemplateId === 'string' ? args.defaultTemplateId.trim().replace(/^cv-/, '') : undefined
-    const headerMd = typeof args.headerMd === 'string' ? args.headerMd.slice(0, 4_000) : undefined
+    const headerMd = typeof args.headerMd === 'string' ? args.headerMd.slice(0, 12_000) : undefined
     const defaultPaperOptsJson =
       typeof args.defaultPaperOptsJson === 'string' ? args.defaultPaperOptsJson.slice(0, 12_000) : undefined
     if (rawTpl !== undefined && !isValidMasterTemplateId(rawTpl)) {

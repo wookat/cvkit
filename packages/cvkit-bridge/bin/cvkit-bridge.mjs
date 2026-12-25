@@ -207,7 +207,7 @@ function buildAgentPrompt(task) {
   const ctx = task.context || {}
   if (ctx.targetKind === 'master') {
     const lines = [
-      '你正在通过 cvkit-bridge 响应用户在 cvkit「经历复用母库（个人大简历工作台）」发出的实时指令。',
+      '你正在通过 cvkit-bridge 响应用户在 cvkit「大简历母库（个人大简历工作台）」发出的实时指令。',
       '请直接调用已挂载的 cvkit MCP 母库工具维护云端大简历（所有变更会自动写入人生修改时间线，并在用户浏览器工作台即时刷新），完成后用简洁 Markdown 汇报改动与结果。',
     ]
     if (ctx.masterId) {

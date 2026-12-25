@@ -69,7 +69,7 @@ const SafeLinkSchema = z
 export const MasterNameSchema = z.object({
   name: z.string().trim().min(1, '请输入母库名称').max(80).default('我的大简历'),
   defaultTemplateId: z.string().trim().max(64).optional(),
-  headerMd: z.string().max(4_000).optional(),
+  headerMd: z.string().max(12_000).optional(),
   defaultPaperOptsJson: z.string().max(12_000).optional(),
 })
 
@@ -77,7 +77,7 @@ export const MasterPatchSchema = z
   .object({
     name: z.string().trim().min(1, '请输入母库名称').max(80).optional(),
     defaultTemplateId: z.string().trim().min(1).max(64).optional(),
-    headerMd: z.string().max(4_000).optional(),
+    headerMd: z.string().max(12_000).optional(),
     defaultPaperOptsJson: z.string().max(12_000).optional(),
   })
   .refine(
@@ -121,7 +121,7 @@ export const VariantPatchSchema = VariantCreateSchema.partial()
 export const MasterSnapshotSchema = z.object({
   name: z.string().trim().max(80).default('我的大简历'),
   defaultTemplateId: z.string().trim().max(64).optional(),
-  headerMd: z.string().max(4_000).optional(),
+  headerMd: z.string().max(12_000).optional(),
   defaultPaperOptsJson: z.string().max(12_000).optional(),
   items: z
     .array(

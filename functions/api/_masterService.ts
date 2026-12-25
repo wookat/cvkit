@@ -1,6 +1,7 @@
 // 大简历母库统一领域服务层（REST API / 网页云端 Agent / MCP v3 100% 共享，自动写 master_activity 时间线）
 import { and, asc, eq } from 'drizzle-orm'
 import { composeMasterResumeMd, composeResumeMd, pickNeutralPaperOpts } from '../../shared/compose'
+import { stripSensitiveHeaderForResume } from '../../shared/masterProfile'
 import { SECTION_KEYS } from '../../shared/schemas'
 import type {
   ItemVariant,
@@ -255,7 +256,7 @@ export async function createMaster(
     userId,
     name: (params.name || '我的大简历').trim().slice(0, 80) || '我的大简历',
     defaultTemplateId: tplId,
-    headerMd: (params.headerMd || '').slice(0, 4_000),
+    headerMd: (params.headerMd || '').slice(0, 12_000),
     defaultPaperOptsJson: safePaperJson,
     createdAt: ts,
     updatedAt: ts,
@@ -310,7 +311,7 @@ export async function updateMasterSettings(
     if (tplId !== cur.defaultTemplateId) changed.push(`默认模板(${tplId})`)
   }
   if (patch.headerMd !== undefined) {
-    set.headerMd = patch.headerMd.slice(0, 4_000)
+    set.headerMd = patch.headerMd.slice(0, 12_000)
     if (set.headerMd !== cur.headerMd) changed.push('个人名片头')
   }
   if (patch.defaultPaperOptsJson !== undefined) {
@@ -1252,7 +1253,7 @@ JD：${params.jd.slice(0, 2000)}
   }
 
   const resumeTitle = (params.title || j.title || `定制简历-${params.jd.slice(0, 12)}`).slice(0, 120)
-  const cleanHeader = (params.headerMd || '').trim()
+  const cleanHeader = stripSensitiveHeaderForResume(params.headerMd || '')
   const headLine = cleanHeader
     ? /^:::\s*header\b/i.test(cleanHeader)
       ? cleanHeader

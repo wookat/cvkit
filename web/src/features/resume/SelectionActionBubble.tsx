@@ -152,7 +152,7 @@ export default function SelectionActionBubble({
         {onSaveToMaster && (
           <button
             type="button"
-            title="将这段优质经历回存到经历复用母库（支持新建或追加分支）"
+            title="将这段优质经历回存到大简历母库（支持新建或追加分支）"
             onClick={() => {
               onSaveToMaster()
               onClose?.()

@@ -292,7 +292,7 @@ export default function MasterLibrary({
               ))}
             </Select>
           ) : (
-            <span className="text-xs font-semibold text-[var(--comp-fg)] flex-1 truncate">经历复用母库</span>
+            <span className="text-xs font-semibold text-[var(--comp-fg)] flex-1 truncate">大简历母库</span>
           )}
           <Button
             variant="ghost"

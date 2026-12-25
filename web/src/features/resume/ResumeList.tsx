@@ -333,16 +333,16 @@ export default function ResumeList({
         </div>
       </div>
 
-      {/* 醒目的「经历复用母库 · 个人大简历」枢纽横幅卡片（零阴影 · 组件紫语义标识 · 四大高频直达动作） */}
+      {/* 醒目的「大简历母库 · 个人大简历」枢纽横幅卡片（零阴影 · 组件紫语义标识 · 四大高频直达动作） */}
       <section
-        aria-label="经历复用母库入口"
+        aria-label="大简历母库入口"
         className="rounded-[var(--radius-lg)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)]/55 px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
       >
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-fg)] text-white text-[11px] font-semibold">
               <Icon name="layers" size={12} />
-              <span>经历复用母库 · 个人大简历</span>
+              <span>大简历母库</span>
             </span>
             {masters.length > 1 && onSelectMaster ? (
               <select

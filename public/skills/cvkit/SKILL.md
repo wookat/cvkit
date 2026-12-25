@@ -5,7 +5,7 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 
 # cvkit 专业简历专家 Agent Skill（四轴全场景体系 × 39 工具 × 大简历母库工作台 × 出厂级四道闸）
 
-当用户希望**维护个人「经历复用母库（大简历）」、记录口语经历并派生岗位分支、查看人生修改时间线、按目标岗位 JD + 自选模板一键派生简历、从零制作/精修简历、考研/保研/申博/学术 CV 编写、出海欧美/日企双表定制、多栏（1–6 列 + 两端对齐）排版、严格控页、视觉体检或导出 PDF/PNG/MD** 时，调用 `cvkit` MCP Server（`https://codecv.zalize.com/api/mcp`）。
+当用户希望**维护个人「大简历母库」、记录口语经历并派生岗位分支、查看人生修改时间线、按目标岗位 JD + 自选模板一键派生简历、从零制作/精修简历、考研/保研/申博/学术 CV 编写、出海欧美/日企双表定制、多栏（1–6 列 + 两端对齐）排版、严格控页、视觉体检或导出 PDF/PNG/MD** 时，调用 `cvkit` MCP Server（`https://codecv.zalize.com/api/mcp`）。
 
 - **鉴权方式**：`Authorization: Bearer cvk_...`（可在 `https://codecv.zalize.com/account#agent` 或编辑器/母库工作台右侧「本地 Agent」面板自动签发；同一把密钥同时兼容 MCP `/api/mcp` 与全部简历/母库 REST API）。
 - **排版语法速查**：编写 CVMD 1.0 源码（含 1–6 列多栏、L/C/R/J 对齐、64 图标短码、插图与水印）前按需阅读 `references/syntax.md`（在线版：`https://codecv.zalize.com/docs/cvmd-syntax`）。

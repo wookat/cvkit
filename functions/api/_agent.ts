@@ -1551,7 +1551,7 @@ async function executeAgentTool(
       return {
         ok: false,
         summary: '派生云端母库分支需先登录账号',
-        output: { error: '访客态请前往「经历复用母库」工作台使用本地派生功能。' },
+        output: { error: '访客态请前往「大简历母库」工作台使用本地派生功能。' },
       }
     }
     const itemId = String(args.itemId || '').trim()

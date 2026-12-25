@@ -11,7 +11,7 @@ const NAV_COMMANDS: ReadonlyArray<{ page: PageKey; label: string; hint: string; 
   { page: 'templates', label: '模板中心', hint: `浏览 ${TOTAL_TEMPLATES} 套全行业模板`, icon: 'layout-grid' },
   { page: 'resumes', label: '我的简历', hint: '草稿列表与云端同步', icon: 'file-text' },
   { page: 'progress', label: '投递记录', hint: '8 阶段投递进度追踪', icon: 'briefcase' },
-  { page: 'master', label: '经历复用母库', hint: '跨岗位勾选复用经历', icon: 'layers' },
+  { page: 'master', label: '大简历母库', hint: '个人大简历管理与按 JD 派生', icon: 'layers' },
   { page: 'docs', label: '使用指南与语法手册', hint: 'CVMD 1.0 语法 / 插图水印 / Agent 接入', icon: 'book-open' },
   { page: 'community', label: '社区与面经', hint: '面经与求职交流', icon: 'book-open' },
   { page: 'account', label: '账号与本地备份', hint: '账号权益 / AI 助手接入 / JSON 备份', icon: 'user' },
