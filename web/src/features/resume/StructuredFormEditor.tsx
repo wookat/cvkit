@@ -4,10 +4,13 @@ import {
   defaultColumnAligns,
   defaultColumnWidths,
   formatRatioSummary,
+  MAX_COL_COUNT,
   resolveColumnAligns,
   resolveColumnWidths,
 } from '../../../../shared/columnRatios'
 import {
+  colLayoutToCount,
+  countToColLayout,
   parseMarkdownToBlocks,
   serializeBlocksToMarkdown,
   type ContactItem,
@@ -17,6 +20,13 @@ import {
   type ResumeDocumentModel,
   type ResumeSectionBlock,
 } from '../../../../shared/resumeBlocks'
+import {
+  buildScenarioPromptGuidance,
+  getScenarioById,
+  RESUME_SCENARIOS,
+  SCENARIO_GROUPS,
+} from '../../../../shared/resumeScenarios'
+import type { AgentReviewComment } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
@@ -50,6 +60,14 @@ interface PolishPreviewState {
   summary: string
 }
 
+interface NotesDraftPreview {
+  targetKey: string
+  cols: string[]
+  badges: string[]
+  summary: string
+  bullets: string[]
+}
+
 let formUidSeq = 0
 const formUid = (p: string) => `${p}_f${++formUidSeq}`
 
@@ -73,6 +91,10 @@ export default function StructuredFormEditor({
   focusSectionRequest,
   onFocusPreviewSection,
   targetJd,
+  scenarioId,
+  personas,
+  reviewComments,
+  onAddReviewComment,
   onAskAi,
 }: {
   md: string
@@ -95,6 +117,15 @@ export default function StructuredFormEditor({
   focusSectionRequest?: { idx: number; title?: string; seq: number } | null
   onFocusPreviewSection?: (target: FocusModuleTarget) => void
   targetJd?: string
+  scenarioId?: string
+  personas?: string[]
+  reviewComments?: AgentReviewComment[]
+  onAddReviewComment?: (c: {
+    source: 'form'
+    sectionTitle?: string
+    excerpt: string
+    comment: string
+  }) => void
   onAskAi?: (req: { prompt: string; autoSend?: boolean; selection?: { text: string; sectionTitle?: string } }) => void
 }) {
   const { isAuthed, refreshMe } = useAuth()
@@ -122,8 +153,19 @@ export default function StructuredFormEditor({
   const [customSecTitle, setCustomSecTitle] = useState('')
   const [polishingKey, setPolishingKey] = useState('')
   const [polishPreview, setPolishPreview] = useState<PolishPreviewState | null>(null)
+  const [notesOpenKey, setNotesOpenKey] = useState<string | null>(null)
+  const [notesInput, setNotesInput] = useState('')
+  const [notesScenario, setNotesScenario] = useState(scenarioId || '')
+  const [notesLoadingKey, setNotesLoadingKey] = useState('')
+  const [notesPreview, setNotesPreview] = useState<NotesDraftPreview | null>(null)
+  const [commentTargetKey, setCommentTargetKey] = useState<string | null>(null)
+  const [commentDraft, setCommentDraft] = useState('')
   const [highlightedSecId, setHighlightedSecId] = useState<string | null>(null)
   const lastPreviewSecKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (scenarioId !== undefined) setNotesScenario(scenarioId)
+  }, [scenarioId])
 
   const syncPreviewToSection = (secKey: string, target: FocusModuleTarget) => {
     lastPreviewSecKeyRef.current = secKey
@@ -300,6 +342,67 @@ export default function StructuredFormEditor({
     }
   }
 
+  const runDraftFromNotes = async (targetKey: string, sectionTitle: string) => {
+    const raw = notesInput.trim()
+    if (!raw) {
+      toast(locale === 'en' ? 'Please type rough notes first' : '请先用口语简单写几句经历草稿', 'info')
+      return
+    }
+    setNotesLoadingKey(targetKey)
+    setNotesPreview(null)
+    try {
+      const scenarioGuidance = buildScenarioPromptGuidance(notesScenario || scenarioId, personas)
+      const ctxParts = [
+        `当前目标模块：${sectionTitle}`,
+        scenarioGuidance,
+        targetJd?.trim() ? `目标岗位 JD：\n${targetJd.slice(0, 1400)}` : '',
+      ].filter(Boolean)
+      const res = await api.ai('draft_from_notes', raw, ctxParts.join('\n'))
+      const parsed = JSON.parse(res.text) as {
+        cols?: string[]
+        badges?: string[]
+        summary?: string
+        bullets?: string[]
+      }
+      if (!Array.isArray(parsed.bullets) || !parsed.bullets.length) {
+        toast('AI 未生成有效要点，请重试', 'error')
+        return
+      }
+      setNotesPreview({
+        targetKey,
+        cols: Array.isArray(parsed.cols) ? parsed.cols.filter((_, i) => i < MAX_COL_COUNT) : [],
+        badges: Array.isArray(parsed.badges) ? parsed.badges.filter(Boolean) : [],
+        summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+        bullets: parsed.bullets.filter(Boolean),
+      })
+      if (isAuthed) void refreshMe()
+    } catch (e: unknown) {
+      if (e instanceof ApiError && e.code === 'guest_quota_exceeded') {
+        onRequireLogin?.(e.message)
+      } else if (e instanceof ApiError && e.code === 'llm_not_configured') {
+        toast('站点暂未配置 AI 密钥', 'error')
+      } else {
+        toast(`口语生成失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      }
+    } finally {
+      setNotesLoadingKey('')
+    }
+  }
+
+  const submitFormComment = (sectionTitle: string, excerpt: string) => {
+    const text = commentDraft.trim()
+    if (!text || !onAddReviewComment) return
+    onAddReviewComment({
+      source: 'form',
+      sectionTitle,
+      excerpt: excerpt.slice(0, 140),
+      comment: text,
+    })
+    setCommentDraft('')
+    setCommentTargetKey(null)
+    toast('已加入 Agent 待处理批注队列，可继续标多处后一键批量执行', 'success')
+  }
+
   const renderExperienceCard = (
     sec: ResumeSectionBlock,
     secIdx: number,
@@ -310,13 +413,22 @@ export default function StructuredFormEditor({
   ) => {
     const isCollapsed = Boolean(collapsedEntries[entry.id])
     const placeholders = getFieldPlaceholders(sec.title, locale)
-    const phList = [placeholders.c0, placeholders.c1, placeholders.c2, placeholders.c3]
-    const colCount = entry.layout === '1col' ? 1 : entry.layout === '2col' ? 2 : entry.layout === '3col' ? 3 : 4
+    const phList = [
+      placeholders.c0,
+      placeholders.c1,
+      placeholders.c2,
+      placeholders.c3,
+      locale === 'en' ? 'Col 5 (Location / Tag)' : '第 5 列（地点/补充）',
+      locale === 'en' ? 'Col 6 (Extra)' : '第 6 列（补充信息）',
+    ]
+    const colCount = colLayoutToCount(entry.layout)
     const layoutChoices: ReadonlyArray<{ value: HeaderColLayout; label: string }> = [
-      { value: '1col', label: locale === 'en' ? '1 Col' : '1列' },
-      { value: '2col', label: locale === 'en' ? '2 Col' : '2列' },
-      { value: '3col', label: locale === 'en' ? '3 Col' : '3列' },
-      ...(entry.layout === '4col' ? [{ value: '4col' as const, label: locale === 'en' ? '4 Col' : '4列' }] : []),
+      { value: '1col', label: locale === 'en' ? '1C' : '1列' },
+      { value: '2col', label: locale === 'en' ? '2C' : '2列' },
+      { value: '3col', label: locale === 'en' ? '3C' : '3列' },
+      { value: '4col', label: locale === 'en' ? '4C' : '4列' },
+      ...(colCount >= 5 ? [{ value: '5col' as const, label: locale === 'en' ? '5C' : '5列' }] : []),
+      ...(colCount >= 6 ? [{ value: '6col' as const, label: locale === 'en' ? '6C' : '6列' }] : []),
     ]
 
     const patchEntry = (fn: (cur: ExperienceEntry) => ExperienceEntry) => {
@@ -377,17 +489,23 @@ export default function StructuredFormEditor({
     }
 
     const switchEntryLayout = (nextLayout: HeaderColLayout) => {
-      const nextCount = nextLayout === '1col' ? 1 : nextLayout === '2col' ? 2 : nextLayout === '3col' ? 3 : 4
+      const nextCount = colLayoutToCount(nextLayout)
       patchEntry(cur => {
         const prevCols = [...cur.cols]
         let nextCols: string[]
         if (nextCount === 2 && prevCols.length === 3) {
-          // 3col (company, role, date) -> 2col (company · role, date) cleanly preserving dates on right!
           const left = [prevCols[0], prevCols[1]].filter(Boolean).join(' · ')
           nextCols = [left, prevCols[2] ?? '']
         } else if (nextCount === 3 && prevCols.length === 2) {
-          // 2col (company, date) -> 3col (company, '', date) cleanly keeping date on right!
           nextCols = [prevCols[0] ?? '', '', prevCols[1] ?? '']
+        } else if (nextCount > prevCols.length && prevCols.length >= 2) {
+          // 保留末列（通常是时间/地点），在倒数第二位插入新列
+          const insertCount = nextCount - prevCols.length
+          nextCols = [
+            ...prevCols.slice(0, prevCols.length - 1),
+            ...Array.from({ length: insertCount }, () => ''),
+            prevCols[prevCols.length - 1] ?? '',
+          ]
         } else {
           nextCols = Array.from({ length: nextCount }, (_, idx) => prevCols[idx] ?? '')
         }
@@ -434,7 +552,7 @@ export default function StructuredFormEditor({
           </button>
 
           <div className="flex items-center gap-1 shrink-0">
-            {/* 1列 / 2列 / 3列 header layout switcher */}
+            {/* 1~6 列动态标题行切换器（支持 + 加列至 6 列） */}
             <div className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
               {layoutChoices.map(opt => {
                 const active = entry.layout === opt.value
@@ -454,6 +572,17 @@ export default function StructuredFormEditor({
                   </button>
                 )
               })}
+              {colCount < MAX_COL_COUNT && (
+                <button
+                  type="button"
+                  title={locale === 'en' ? `Add column (up to ${MAX_COL_COUNT})` : `增加一列（最多 ${MAX_COL_COUNT} 列）`}
+                  aria-label={locale === 'en' ? 'Add column' : '增加一列'}
+                  onClick={() => switchEntryLayout(countToColLayout(colCount + 1))}
+                  className="h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors"
+                >
+                  <Icon name="plus" size={11} />
+                </button>
+              )}
             </div>
 
             {colCount >= 2 && (
@@ -462,6 +591,8 @@ export default function StructuredFormEditor({
                 colCount={colCount}
                 widths={resolvedWidths}
                 aligns={resolvedAligns}
+                onAddColumn={colCount < MAX_COL_COUNT ? () => switchEntryLayout(countToColLayout(colCount + 1)) : undefined}
+                onRemoveColumn={colCount > 2 ? () => switchEntryLayout(countToColLayout(colCount - 1)) : undefined}
                 onChange={(nextW, nextA) => {
                   patchEntry(cur => ({
                     ...cur,
@@ -534,13 +665,19 @@ export default function StructuredFormEditor({
               {Array.from({ length: colCount }, (_, colIdx) => {
                 const colAlign = resolvedAligns[colIdx] ?? 'left'
                 const alignCls =
-                  colAlign === 'right' ? 'sm:text-right' : colAlign === 'center' ? 'sm:text-center' : 'text-left'
+                  colAlign === 'right'
+                    ? 'sm:text-right'
+                    : colAlign === 'center'
+                      ? 'sm:text-center'
+                      : colAlign === 'justify'
+                        ? 'sm:text-justify'
+                        : 'text-left'
                 return (
                   <input
                     key={colIdx}
                     type="text"
-                    aria-label={phList[colIdx]}
-                    placeholder={phList[colIdx]}
+                    aria-label={phList[colIdx] ?? `第 ${colIdx + 1} 列`}
+                    placeholder={phList[colIdx] ?? `第 ${colIdx + 1} 列`}
                     value={entry.cols[colIdx] ?? ''}
                     onChange={ev => {
                       const val = ev.target.value
@@ -713,6 +850,27 @@ export default function StructuredFormEditor({
 
               <div className="flex items-center gap-1 flex-wrap">
                 <Button
+                  variant={notesOpenKey === entryKey ? 'accent' : 'ghost'}
+                  size="sm"
+                  icon="mic"
+                  onClick={() => {
+                    if (notesOpenKey === entryKey) {
+                      setNotesOpenKey(null)
+                      setNotesPreview(null)
+                    } else {
+                      setNotesOpenKey(entryKey)
+                      setNotesPreview(null)
+                      setNotesInput(
+                        [entry.cols.filter(Boolean).join(' '), entry.summary, ...entry.bullets.filter(Boolean)]
+                          .filter(Boolean)
+                          .join('；'),
+                      )
+                    }
+                  }}
+                >
+                  {locale === 'en' ? 'Notes→Pro' : '口语成稿'}
+                </Button>
+                <Button
                   variant="secondary"
                   size="sm"
                   icon="sparkles"
@@ -739,6 +897,20 @@ export default function StructuredFormEditor({
                       : 'AI 贴合 JD 润色'
                     : t('form.aiPolish')}
                 </Button>
+                {onAddReviewComment && (
+                  <Button
+                    variant={commentTargetKey === entryKey ? 'accent' : 'ghost'}
+                    size="sm"
+                    icon="comment-add"
+                    title="给 AI Agent 留下审阅批注，支持标注多处后一键批量执行"
+                    onClick={() => {
+                      setCommentTargetKey(cur => (cur === entryKey ? null : entryKey))
+                      setCommentDraft('')
+                    }}
+                  >
+                    {locale === 'en' ? 'Comment' : '批注'}
+                  </Button>
+                )}
                 {onAskAi && (
                   <Button
                     variant="ghost"
@@ -763,6 +935,164 @@ export default function StructuredFormEditor({
                 )}
               </div>
             </div>
+
+            {/* Codex 风格段级行内批注输入条 */}
+            {commentTargetKey === entryKey && onAddReviewComment && (
+              <div className="p-2 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/25 flex items-center gap-1.5">
+                <Icon name="comment" size={13} className="text-[var(--accent-fg)] shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  aria-label="给这段经历添加审阅批注"
+                  placeholder="写下你的修改意见（如：突出高并发压测指标、压缩到 3 条），回车加入批注队列…"
+                  value={commentDraft}
+                  onChange={e => setCommentDraft(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && commentDraft.trim()) {
+                      e.preventDefault()
+                      submitFormComment(sec.title, summaryLine)
+                    } else if (e.key === 'Escape') {
+                      setCommentTargetKey(null)
+                    }
+                  }}
+                  className="flex-1 h-7 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-xs text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!commentDraft.trim()}
+                  onClick={() => submitFormComment(sec.title, summaryLine)}
+                >
+                  加入队列
+                </Button>
+                <IconButton icon="x" label="取消批注" size="sm" onClick={() => setCommentTargetKey(null)} />
+              </div>
+            )}
+
+            {/* 口语速记 → AI 一键专业成稿面板（覆盖本段） */}
+            {notesOpenKey === entryKey && (
+              <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)]/70 bg-[var(--surface-subtle)]/80 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--ink-primary)]">
+                    <Icon name="mic" size={13} className="text-[var(--accent-fg)]" />
+                    <span>口语速记 → AI 一键转专业经历</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="选择生成场景风格"
+                      value={notesScenario}
+                      onChange={e => setNotesScenario(e.target.value)}
+                      className="h-6 max-w-[165px] px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none"
+                    >
+                      <option value="">通用专业风格</option>
+                      {SCENARIO_GROUPS.map(g => (
+                        <optgroup key={g.id} label={g.label}>
+                          {RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => (
+                            <option key={sc.id} value={sc.id}>
+                              {sc.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <IconButton
+                      icon="x"
+                      label="收起口语成稿"
+                      size="sm"
+                      onClick={() => {
+                        setNotesOpenKey(null)
+                        setNotesPreview(null)
+                      }}
+                    />
+                  </div>
+                </div>
+                <textarea
+                  rows={3}
+                  aria-label="输入口语化或简写经历草稿"
+                  placeholder="随便用大白话写下你做了什么，例如：去年暑假在字节做前端实习，重构了大表格把卡顿降下来了，还搭了自动化单测，导师评价不错…"
+                  value={notesInput}
+                  onChange={e => setNotesInput(e.target.value)}
+                  className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
+                />
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[10.5px] text-[var(--ink-muted)]">
+                    自动提炼多栏标题 + STAR/XYZ 专业要点，缺数字处以 [约 X%] 占位，绝不编造
+                  </span>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon="sparkles"
+                    loading={notesLoadingKey === entryKey}
+                    disabled={Boolean(notesLoadingKey) || !notesInput.trim()}
+                    onClick={() => void runDraftFromNotes(entryKey, sec.title)}
+                  >
+                    一键生成专业版
+                  </Button>
+                </div>
+
+                {notesPreview?.targetKey === entryKey && (
+                  <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--surface-card)] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--accent-fg)]">
+                        预览专业稿{notesScenario ? `（${getScenarioById(notesScenario)?.label ?? ''}）` : ''}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            const np = notesPreview
+                            patchEntry(cur => {
+                              const filledCols = np.cols.filter(Boolean).length >= 2 ? np.cols : cur.cols
+                              const nextCount = Math.max(1, Math.min(MAX_COL_COUNT, filledCols.length || cur.cols.length))
+                              return {
+                                ...cur,
+                                cols: filledCols.length ? filledCols : cur.cols,
+                                layout: countToColLayout(nextCount),
+                                ...(nextCount >= 2 && nextCount !== cur.cols.length
+                                  ? {
+                                      colWidths: defaultColumnWidths(nextCount),
+                                      colAligns: defaultColumnAligns(nextCount),
+                                    }
+                                  : {}),
+                                badges: np.badges.length ? np.badges : cur.badges,
+                                summary: np.summary || cur.summary,
+                                bullets: np.bullets,
+                              }
+                            })
+                            setNotesPreview(null)
+                            setNotesOpenKey(null)
+                            toast('已将 AI 专业稿填入本段经历', 'success')
+                          }}
+                        >
+                          填入本段
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setNotesPreview(null)}>
+                          放弃
+                        </Button>
+                      </div>
+                    </div>
+                    {notesPreview.cols.filter(Boolean).length > 0 && (
+                      <div className="text-xs font-semibold text-[var(--ink-primary)] flex flex-wrap gap-2">
+                        {notesPreview.cols.filter(Boolean).map((c, idx) => (
+                          <span key={idx} className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)]">
+                            {c}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {notesPreview.summary && (
+                      <p className="text-[11.5px] text-[var(--ink-secondary)]">{notesPreview.summary.replace(/\*\*/g, '')}</p>
+                    )}
+                    <ul className="space-y-1 text-[12px] text-[var(--ink-primary)] list-disc pl-4">
+                      {notesPreview.bullets.map((b, i) => (
+                        <li key={i}>{b.replace(/\*\*/g, '')}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Inline AI Polish diff & accept panel (NEVER modifies cols/layout!) */}
             {activePreview && (
@@ -852,24 +1182,70 @@ export default function StructuredFormEditor({
 
           <div className="flex items-center gap-1 shrink-0">
             {sec.kind === 'entries' && (
-              <Button
-                variant="accent"
-                size="sm"
-                icon="plus"
-                onClick={() => {
-                  const lastLayout = sec.entries?.[sec.entries.length - 1]?.layout ?? '3col'
-                  const nextEntry = createEntryForSection(sec.title, lastLayout, locale)
-                  updateSection(
-                    sec.id,
-                    s => ({ ...s, entries: [...(s.entries ?? []), nextEntry] }),
-                    inSidebar,
-                  )
-                  syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
-                }}
-              >
-                {t('form.addEntry')}
-              </Button>
+              <>
+                <Button
+                  variant={notesOpenKey === `new:${sec.id}` ? 'accent' : 'secondary'}
+                  size="sm"
+                  icon="mic"
+                  title="随手写几句大白话/简写草稿，让 AI 一键生成专业结构化经历"
+                  onClick={() => {
+                    const key = `new:${sec.id}`
+                    if (notesOpenKey === key) {
+                      setNotesOpenKey(null)
+                      setNotesPreview(null)
+                    } else {
+                      setNotesOpenKey(key)
+                      setNotesPreview(null)
+                      setNotesInput('')
+                    }
+                  }}
+                >
+                  {locale === 'en' ? 'Notes→AI' : '口语生成'}
+                </Button>
+                <Button
+                  variant="accent"
+                  size="sm"
+                  icon="plus"
+                  onClick={() => {
+                    const lastLayout = sec.entries?.[sec.entries.length - 1]?.layout ?? '3col'
+                    const nextEntry = createEntryForSection(sec.title, lastLayout, locale)
+                    updateSection(
+                      sec.id,
+                      s => ({ ...s, entries: [...(s.entries ?? []), nextEntry] }),
+                      inSidebar,
+                    )
+                    syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
+                  }}
+                >
+                  {t('form.addEntry')}
+                </Button>
+              </>
             )}
+
+            {onAddReviewComment && (() => {
+              const secCommentKey = `sec-comment:${sec.id}`
+              const pendingForSec = (reviewComments ?? []).filter(
+                c => c.status === 'pending' && c.sectionTitle === sec.title,
+              ).length
+              return (
+                <button
+                  type="button"
+                  title="给该模块留审阅批注，交给 AI Agent 批量处理"
+                  onClick={() => {
+                    setCommentTargetKey(cur => (cur === secCommentKey ? null : secCommentKey))
+                    setCommentDraft('')
+                  }}
+                  className={`h-6 px-1.5 rounded-[var(--radius-sm)] border inline-flex items-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                    commentTargetKey === secCommentKey || pendingForSec > 0
+                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  <Icon name="comment-add" size={11.5} />
+                  {pendingForSec > 0 && <span className="font-studio-mono text-[10px]">{pendingForSec}</span>}
+                </button>
+              )
+            })()}
 
             {sec.kind === 'list' && (
               <div className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
@@ -931,6 +1307,171 @@ export default function StructuredFormEditor({
 
         {/* Section body by kind */}
         <div className="p-3 space-y-2.5">
+          {/* 模块级 Codex 批注输入条 */}
+          {commentTargetKey === `sec-comment:${sec.id}` && onAddReviewComment && (
+            <div className="p-2 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/25 flex items-center gap-1.5">
+              <Icon name="comment" size={13} className="text-[var(--accent-fg)] shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                aria-label={`给「${sec.title}」添加审阅批注`}
+                placeholder={`针对「${sec.title}」留批注（如：按倒序重排并压缩篇幅），回车加入批注队列…`}
+                value={commentDraft}
+                onChange={e => setCommentDraft(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && commentDraft.trim()) {
+                    e.preventDefault()
+                    submitFormComment(sec.title, `模块「${sec.title}」`)
+                  } else if (e.key === 'Escape') {
+                    setCommentTargetKey(null)
+                  }
+                }}
+                className="flex-1 h-7 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-xs text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!commentDraft.trim()}
+                onClick={() => submitFormComment(sec.title, `模块「${sec.title}」`)}
+              >
+                加入队列
+              </Button>
+              <IconButton icon="x" label="取消批注" size="sm" onClick={() => setCommentTargetKey(null)} />
+            </div>
+          )}
+
+          {/* 口语速记 → AI 一键新建一段专业经历 */}
+          {sec.kind === 'entries' && notesOpenKey === `new:${sec.id}` && (
+            <div className="p-2.5 rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/20 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Icon name="mic" size={13.5} className="text-[var(--accent-fg)]" />
+                  <span>口语速记 → 一键生成新一段「{sec.title}」</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="选择目标场景风格"
+                    value={notesScenario}
+                    onChange={e => setNotesScenario(e.target.value)}
+                    className="h-6 max-w-[170px] px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none"
+                  >
+                    <option value="">通用专业风格</option>
+                    {SCENARIO_GROUPS.map(g => (
+                      <optgroup key={g.id} label={g.label}>
+                        {RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => (
+                          <option key={sc.id} value={sc.id}>
+                            {sc.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <IconButton
+                    icon="x"
+                    label="收起口语生成"
+                    size="sm"
+                    onClick={() => {
+                      setNotesOpenKey(null)
+                      setNotesPreview(null)
+                    }}
+                  />
+                </div>
+              </div>
+              <textarea
+                rows={3}
+                aria-label="输入口语化或简写经历草稿"
+                placeholder="直接像聊天一样写简写/口语，例如：2024.06-2024.09 在腾讯做产品实习，负责短视频推荐页改版，做了 AB 实验让完播率涨了 6%，还整理了竞品报告…"
+                value={notesInput}
+                onChange={e => setNotesInput(e.target.value)}
+                className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
+              />
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10.5px] text-[var(--ink-muted)]">
+                  自动生成多栏标题 + 专业 STAR/XYZ 要点（缺数据用 [约 X%] 占位，绝不编造）
+                </span>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon="sparkles"
+                  loading={notesLoadingKey === `new:${sec.id}`}
+                  disabled={Boolean(notesLoadingKey) || !notesInput.trim()}
+                  onClick={() => void runDraftFromNotes(`new:${sec.id}`, sec.title)}
+                >
+                  一键生成专业经历
+                </Button>
+              </div>
+
+              {notesPreview?.targetKey === `new:${sec.id}` && (
+                <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--surface-card)] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[var(--accent-fg)]">
+                      生成预览（确认后直接插入本模块）
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          const np = notesPreview
+                          const cols = np.cols.length ? np.cols : ['', '', '']
+                          const cnt = Math.max(1, Math.min(MAX_COL_COUNT, cols.length))
+                          const created: ExperienceEntry = {
+                            id: formUid('ent'),
+                            rawMd: '',
+                            dirty: true,
+                            layout: countToColLayout(cnt),
+                            cols,
+                            ...(cnt >= 2
+                              ? {
+                                  colWidths: defaultColumnWidths(cnt),
+                                  colAligns: defaultColumnAligns(cnt),
+                                }
+                              : {}),
+                            badges: np.badges,
+                            summary: np.summary,
+                            bullets: np.bullets,
+                          }
+                          updateSection(
+                            sec.id,
+                            s => ({ ...s, entries: [...(s.entries ?? []), created] }),
+                            inSidebar,
+                          )
+                          syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
+                          setNotesPreview(null)
+                          setNotesOpenKey(null)
+                          setNotesInput('')
+                          toast(`已将专业经历插入「${sec.title}」`, 'success')
+                        }}
+                      >
+                        插入为新一段
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setNotesPreview(null)}>
+                        放弃
+                      </Button>
+                    </div>
+                  </div>
+                  {notesPreview.cols.filter(Boolean).length > 0 && (
+                    <div className="text-xs font-semibold text-[var(--ink-primary)] flex flex-wrap gap-2">
+                      {notesPreview.cols.filter(Boolean).map((c, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)]">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {notesPreview.summary && (
+                    <p className="text-[11.5px] text-[var(--ink-secondary)]">{notesPreview.summary.replace(/\*\*/g, '')}</p>
+                  )}
+                  <ul className="space-y-1 text-[12px] text-[var(--ink-primary)] list-disc pl-4">
+                    {notesPreview.bullets.map((b, i) => (
+                      <li key={i}>{b.replace(/\*\*/g, '')}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
           {sec.kind === 'entries' && (
             <>
               {(sec.entries ?? []).map((entry, eIdx) =>

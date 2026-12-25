@@ -1,7 +1,7 @@
 import { type IListItem } from '../lib/core/parseNoOrderList'
 import { parseNormalText } from '../lib/core/parseText'
 
-export type ColumnAlign = 'left' | 'center' | 'right'
+export type ColumnAlign = 'left' | 'center' | 'right' | 'justify'
 
 export interface ColumnSpec {
   width?: number
@@ -203,22 +203,24 @@ export function sanitizeImageSrc(raw: string): string {
   return ''
 }
 
-// ---- CVMD 1.0 统一列规格解析（68L / 32R / 30C / 50 / R / L / C） ----
+// ---- CVMD 1.0 统一列规格解析（68L / 32R / 30C / 25J / 50 / R / L / C / J） ----
 
 const ALIGN_MAP: Readonly<Record<string, ColumnAlign>> = {
   l: 'left',
   c: 'center',
   r: 'right',
+  j: 'justify',
   left: 'left',
   center: 'center',
   right: 'right',
+  justify: 'justify',
 }
 
 export function parseColSpecToken(raw: string): ColumnSpec | null {
   const t = raw.trim().toLowerCase()
   if (!t) return null
   if (t === '-' || t === 'auto') return {}
-  const m = /^(\d{1,2})?(l|c|r|left|center|right)?$/.exec(t)
+  const m = /^(\d{1,2})?(l|c|r|j|left|center|right|justify)?$/.exec(t)
   if (!m || (!m[1] && !m[2])) return null
   const spec: ColumnSpec = {}
   if (m[1]) {
@@ -242,11 +244,20 @@ export function parseColSpecList(raw: string): ColumnSpec[] {
 
 export function formatColSpecToken(spec: ColumnSpec): string {
   const w = typeof spec.width === 'number' && Number.isFinite(spec.width) ? String(Math.round(spec.width)) : ''
-  const a = spec.align === 'left' ? 'L' : spec.align === 'center' ? 'C' : spec.align === 'right' ? 'R' : ''
+  const a =
+    spec.align === 'left'
+      ? 'L'
+      : spec.align === 'center'
+        ? 'C'
+        : spec.align === 'right'
+          ? 'R'
+          : spec.align === 'justify'
+            ? 'J'
+            : ''
   return `${w}${a}`
 }
 
-const SINGLE_LINE_SPEC_PREFIX_RE = /^\{((?:\s*(?:\d{1,2}[LCR]?|[LCR]|-)){2,4})\}\s+/i
+const SINGLE_LINE_SPEC_PREFIX_RE = /^\{((?:\s*(?:\d{1,2}[LCRJ]?|[LCRJ]|-)){2,6})\}\s+/i
 
 /** 解析 CVMD 1.0 单行多栏：A || B || C 或 {68L 32R} A || B（严格保护块前缀、行内代码、链接与 \|| 转义） */
 export function parseSingleLineCols(rawLine: string): ParsedSingleLineCols | null {
@@ -343,7 +354,7 @@ export function parseSingleLineCols(rawLine: string): ParsedSingleLineCols | nul
   }
   cols.push(cur.trim())
 
-  if (cols.length < 2 || cols.length > 4) return null
+  if (cols.length < 2 || cols.length > 6) return null
   if (cols.every(c => !c)) return null
 
   if (explicitSpecs) {
@@ -365,7 +376,7 @@ export function isCvmdMainOpen(s: string): boolean {
 }
 
 export function isCvmdColsOpen(s: string): boolean {
-  return /^:::+\s*cols(?:\s+(?:(?:\d{1,2}[LCR]?|[LCR]|-)\s*)+)?$/i.test(s.trim())
+  return /^:::+\s*cols(?:\s+(?:(?:\d{1,2}[LCRJ]?|[LCRJ]|-)\s*)+)?$/i.test(s.trim())
 }
 
 export function parseCvmdColsSpecs(s: string): ColumnSpec[] {
@@ -375,7 +386,7 @@ export function parseCvmdColsSpecs(s: string): ColumnSpec[] {
 }
 
 export function isCvmdColSep(s: string): boolean {
-  return /^\|\|\|(?:\s+(?:\d{1,2}[LCR]?|[LCR]))?$/i.test(s.trim())
+  return /^\|\|\|(?:\s+(?:\d{1,2}[LCRJ]?|[LCRJ]))?$/i.test(s.trim())
 }
 
 export function parseCvmdColSepSpec(s: string): ColumnSpec | null {
@@ -391,7 +402,7 @@ export function isCvmdClose(s: string): boolean {
 // ---- 历史 CodeCV 指令（保留向后兼容读取） ----
 
 export function isMultColumnStart(s: string) {
-  return /^:::+\s*start(?:\s+\d+)?(?:\s+(?:left|right|center))?$/i.test(s.trim())
+  return /^:::+\s*start(?:\s+\d+)?(?:\s+(?:left|right|center|justify))?$/i.test(s.trim())
 }
 
 export function isMultColumnEnd(s: string) {
@@ -399,19 +410,19 @@ export function isMultColumnEnd(s: string) {
 }
 
 export function isMultColumn(s: string) {
-  return /^:::+\s*(?:(?:\d+(?:\s+(?:left|right|center))?)|(?:left|right|center))?$/i.test(s.trim())
+  return /^:::+\s*(?:(?:\d+(?:\s+(?:left|right|center|justify))?)|(?:left|right|center|justify))?$/i.test(s.trim())
 }
 
 export function columnSpec(s: string): ColumnSpec {
   const t = s.trim()
-  const ms = /^:::+\s*start(?:\s+(\d+))?(?:\s+(left|right|center))?$/i.exec(t)
+  const ms = /^:::+\s*start(?:\s+(\d+))?(?:\s+(left|right|center|justify))?$/i.exec(t)
   if (ms) {
     return {
       ...(ms[1] ? { width: +ms[1] } : {}),
       ...(ms[2] ? { align: ms[2].toLowerCase() as ColumnAlign } : {}),
     }
   }
-  const mc = /^:::+\s*(?:(\d+)(?:\s+(left|right|center))?|(left|right|center))$/i.exec(t)
+  const mc = /^:::+\s*(?:(\d+)(?:\s+(left|right|center|justify))?|(left|right|center|justify))$/i.exec(t)
   if (mc) {
     const align = (mc[2] || mc[3])?.toLowerCase() as ColumnAlign | undefined
     return {

@@ -40,10 +40,19 @@ export default function AgentIntegrationHub({
 }) {
   const { toast, confirm } = useFeedback()
   const [tokName, setTokName] = useState('')
-  const [createdToken, setCreatedToken] = useState('')
+  const [createdToken, setCreatedToken] = useState(() => {
+    try {
+      return sessionStorage.getItem('cvkit_auto_mcp_token_v1') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [mintingQuick, setMintingQuick] = useState(false)
   const [copied, setCopied] = useState('')
   const [clientTab, setClientTab] = useState<ClientTab>('antigravity')
-  const [shellTab, setShellTab] = useState<ShellTab>('unix')
+  const [shellTab, setShellTab] = useState<ShellTab>(() =>
+    typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent) ? 'powershell' : 'unix',
+  )
   const [devices, setDevices] = useState<BridgeDevice[]>([])
 
   useEffect(() => {
@@ -127,17 +136,60 @@ curl -sS -X POST "${origin}/api/export" \\
 
   const skillCommands: Record<ShellTab, { label: string; code: string }> = {
     unix: {
-      label: 'macOS / Linux（安装到当前项目或 ~/.agents/skills/cvkit）',
-      code: `mkdir -p .agents/skills/cvkit/references && \\
-  curl -fsSL "${origin}/skills/cvkit/SKILL.md" -o .agents/skills/cvkit/SKILL.md && \\
-  curl -fsSL "${origin}/skills/cvkit/references/syntax.md" -o .agents/skills/cvkit/references/syntax.md`,
+      label: 'macOS / Linux（1 行全自动下载 SKILL.md + 10 份全场景 Playbook + 自动配置本地 MCP）',
+      code: `CVKIT_TOKEN='${tokenVal}' curl -fsSL "${origin}/setup.sh" | bash`,
     },
     powershell: {
-      label: 'Windows PowerShell（安装到当前目录 .agents/skills/cvkit）',
-      code: `New-Item -ItemType Directory -Force .agents\\skills\\cvkit\\references | Out-Null
-Invoke-WebRequest "${origin}/skills/cvkit/SKILL.md" -OutFile .agents\\skills\\cvkit\\SKILL.md
-Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents\\skills\\cvkit\\references\\syntax.md`,
+      label: 'Windows PowerShell（1 行全自动下载 SKILL.md + 10 份全场景 Playbook + 自动配置本地 MCP）',
+      code: `$env:CVKIT_TOKEN='${tokenVal}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1")))`,
     },
+  }
+
+  const oneSentenceInstallPrompt = `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP 与全套简历专家 Skill Playbooks 的自动安装与接入，我的个人访问令牌是 ${tokenVal}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+
+  const ensureTokenAndCopy = async (kind: 'one-sentence' | 'setup-cmd' | 'bridge-cmd') => {
+    if (!isAuthed) {
+      onLogin()
+      return
+    }
+    let tok = createdToken
+    if (!tok || !tok.startsWith('cvk_')) {
+      setMintingQuick(true)
+      try {
+        const res = await api.createMcpToken(`一键自动接入 (${new Date().toLocaleDateString()})`)
+        tok = res.token
+        setCreatedToken(tok)
+        try {
+          sessionStorage.setItem('cvkit_auto_mcp_token_v1', tok)
+        } catch {
+          // ignore
+        }
+        onTokensChanged()
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        onError?.(msg)
+        toast(msg, 'error')
+        setMintingQuick(false)
+        return
+      } finally {
+        setMintingQuick(false)
+      }
+    }
+    const text =
+      kind === 'one-sentence'
+        ? `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP 与全套简历专家 Skill Playbooks 的自动安装与接入，我的个人访问令牌是 ${tok}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+        : kind === 'setup-cmd'
+          ? shellTab === 'unix'
+            ? `CVKIT_TOKEN='${tok}' curl -fsSL "${origin}/setup.sh" | bash`
+            : `$env:CVKIT_TOKEN='${tok}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1")))`
+          : shellTab === 'unix'
+            ? `CVKIT_TOKEN='${tok}' curl -fsSL "${origin}/setup.sh" | bash -s -- --bridge`
+            : `$env:CVKIT_TOKEN='${tok}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1"))) -Bridge`
+    await doCopy(
+      kind,
+      text,
+      kind === 'one-sentence' ? '一句话自动安装指令（含真实令牌）' : kind === 'setup-cmd' ? '全自动安装命令' : 'Bridge 一键启动命令',
+    )
   }
 
   const doCopy = async (key: string, value: string, label: string) => {
@@ -180,6 +232,61 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
           </code>{' '}
           让 Antigravity、Codex CLI、Claude Code、Cursor 等 Agent 直接帮你创建、局部精修、多栏排版、上传头像、视觉控页并导出 PDF；每次操作都会自动返回免登录实时观摩链接，打开浏览器即可看着 Agent 一步步修改简历。
         </p>
+      </div>
+
+      {/* 极速零门槛区：一句话自动安装（免终端）+ 一行命令全自动装 Skill + 配 MCP */}
+      <div className="rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/35 p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
+            <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
+              极速零门槛 · 一句话安装、一句话接入、开箱即用
+            </h3>
+            <Badge tone="accent">推荐</Badge>
+          </div>
+          <span className="text-[11px] text-[var(--ink-secondary)]">
+            含 10 份全场景 Playbook（22 场景 × 8 人群 × 16 行业 KPI）
+          </span>
+        </div>
+        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+          点击下方按钮自动签发真实密钥并复制，直接发给 Codex / Claude Code / Antigravity / Cursor，Agent 会读取{' '}
+          <a href="/install.md" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-fg)] hover:underline font-studio-mono">
+            /install.md
+          </a>{' '}
+          自行完成 MCP 接入、下载 10 份专家手册与连通性自检。
+        </p>
+        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap break-all">
+          {oneSentenceInstallPrompt}
+        </pre>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="primary"
+            size="sm"
+            icon={copied === 'one-sentence' ? 'check' : 'sparkles'}
+            loading={mintingQuick}
+            onClick={() => void ensureTokenAndCopy('one-sentence')}
+          >
+            {copied === 'one-sentence' ? '已复制（直接发给你的 Agent）' : '一键复制「一句话自动安装」'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={copied === 'setup-cmd' ? 'check' : 'terminal'}
+            loading={mintingQuick}
+            onClick={() => void ensureTokenAndCopy('setup-cmd')}
+          >
+            {copied === 'setup-cmd' ? '已复制 1 行安装命令' : '复制 1 行终端全自动安装'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={copied === 'bridge-cmd' ? 'check' : 'laptop'}
+            loading={mintingQuick}
+            onClick={() => void ensureTokenAndCopy('bridge-cmd')}
+          >
+            {copied === 'bridge-cmd' ? '已复制 Bridge 启动命令' : '复制 1 行安装并启本地 Bridge'}
+          </Button>
+        </div>
       </div>
 
       {/* 四大核心能力速览 */}
@@ -238,6 +345,11 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
                   try {
                     const res = await api.createMcpToken(tokName.trim() || '我的 Agent 令牌')
                     setCreatedToken(res.token)
+                    try {
+                      sessionStorage.setItem('cvkit_auto_mcp_token_v1', res.token)
+                    } catch {
+                      // ignore
+                    }
                     setTokName('')
                     toast('已生成新的 Agent 密钥，下方客户端配置已自动填入', 'success')
                     onTokensChanged()
@@ -475,8 +587,8 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
 
         <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
           {shellTab === 'unix'
-            ? `curl -fsSL "${origin}/skills/cvkit/cvkit-bridge.mjs" -o cvkit-bridge.mjs && \\\n  node cvkit-bridge.mjs --token "${tokenVal}" --runner claude`
-            : `Invoke-WebRequest "${origin}/skills/cvkit/cvkit-bridge.mjs" -OutFile cvkit-bridge.mjs\nnode cvkit-bridge.mjs --token "${tokenVal}" --runner claude`}
+            ? `CVKIT_TOKEN='${tokenVal}' curl -fsSL "${origin}/setup.sh" | bash -s -- --bridge`
+            : `$env:CVKIT_TOKEN='${tokenVal}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1"))) -Bridge`}
         </pre>
         <div className="flex items-center gap-2 flex-wrap">
           <Button
@@ -487,13 +599,13 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
               void doCopy(
                 'bridge:cmd',
                 shellTab === 'unix'
-                  ? `curl -fsSL "${origin}/skills/cvkit/cvkit-bridge.mjs" -o cvkit-bridge.mjs && node cvkit-bridge.mjs --token "${tokenVal}" --runner claude`
-                  : `Invoke-WebRequest "${origin}/skills/cvkit/cvkit-bridge.mjs" -OutFile cvkit-bridge.mjs; node cvkit-bridge.mjs --token "${tokenVal}" --runner claude`,
+                  ? `CVKIT_TOKEN='${tokenVal}' curl -fsSL "${origin}/setup.sh" | bash -s -- --bridge`
+                  : `$env:CVKIT_TOKEN='${tokenVal}'; & ([scriptblock]::Create((irm "${origin}/setup.ps1"))) -Bridge`,
                 '本地桥接启动命令',
               )
             }
           >
-            {copied === 'bridge:cmd' ? '已复制命令' : '复制桥接启动命令'}
+            {copied === 'bridge:cmd' ? '已复制命令' : '复制 1 行自动安装并启 Bridge'}
           </Button>
           <a
             href="/skills/cvkit/cvkit-bridge.mjs"

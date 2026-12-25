@@ -162,4 +162,14 @@ alex@cvkit.example | +86 138-0000-1234 | R&D <Lead>
       eastAsia: 'SimSun',
     })
   })
+
+  it('supports 5-column CVMD rows and per-column J (justify -> w:jc both) alignment in Word export', async () => {
+    const md = `# 简历样本\n\n## 核心信息\n{20J 20J 20J 20J 20J} 政治面貌：党员 || 学历：硕士 || 英语：CET-6 || 城市：上海 || 到岗：随时`
+    const bytes = buildResumeDocxBytes(md, { title: '多列两端对齐测试' })
+    const rawStr = new TextDecoder().decode(bytes)
+    expect(rawStr).toContain('<w:jc w:val="both"/>')
+    const parsed = await mammoth.extractRawText({ buffer: Buffer.from(bytes) })
+    expect(parsed.value).toContain('政治面貌：党员')
+    expect(parsed.value).toContain('到岗：随时')
+  })
 })

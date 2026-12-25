@@ -1,6 +1,6 @@
 // 多栏列宽比例与对齐共享契约（跨填表编辑 / 标准 Markdown / 画布直改 / 序列化器统一复用）
 
-export type ColumnAlign = 'left' | 'center' | 'right'
+export type ColumnAlign = 'left' | 'center' | 'right' | 'justify'
 
 export interface ColumnRatioPreset {
   id: string
@@ -11,6 +11,7 @@ export interface ColumnRatioPreset {
 
 export const MIN_COL_WIDTH = 5
 export const MAX_COL_WIDTH = 90
+export const MAX_COL_COUNT = 6
 
 export const COLUMN_PRESETS_BY_COUNT: Readonly<Record<number, readonly ColumnRatioPreset[]>> = {
   2: [
@@ -35,6 +36,16 @@ export const COLUMN_PRESETS_BY_COUNT: Readonly<Record<number, readonly ColumnRat
     { id: '4-2-2-1-1', label: '2:2:1:1', widths: [34, 34, 16, 16] },
     { id: '4-3-2-2-1', label: '3:2:2:1', widths: [38, 25, 25, 12] },
   ],
+  5: [
+    { id: '5-even', label: '均分', enLabel: 'Even', widths: [20, 20, 20, 20, 20] },
+    { id: '5-lead', label: '主列优先', enLabel: 'Lead', widths: [28, 20, 18, 17, 17] },
+    { id: '5-ends', label: '首尾加宽', enLabel: 'Ends', widths: [26, 16, 16, 16, 26] },
+  ],
+  6: [
+    { id: '6-even', label: '均分', enLabel: 'Even', widths: [17, 17, 17, 17, 16, 16] },
+    { id: '6-lead', label: '主列优先', enLabel: 'Lead', widths: [25, 15, 15, 15, 15, 15] },
+    { id: '6-ends', label: '首尾加宽', enLabel: 'Ends', widths: [22, 14, 14, 14, 14, 22] },
+  ],
 }
 
 export function getColumnPresets(count: number): readonly ColumnRatioPreset[] {
@@ -46,6 +57,8 @@ export function defaultColumnWidths(count: number): number[] {
   if (count === 2) return [68, 32]
   if (count === 3) return [46, 30, 24]
   if (count === 4) return [32, 24, 22, 22]
+  if (count === 5) return [28, 20, 18, 17, 17]
+  if (count === 6) return [22, 16, 16, 16, 15, 15]
   const base = Math.floor(100 / count)
   return Array.from({ length: count }, (_, idx) => (idx === 0 ? 100 - base * (count - 1) : base))
 }
@@ -155,7 +168,16 @@ export function formatCvmdSpecToken(spec: { width?: number; align?: ColumnAlign 
     typeof spec.width === 'number' && Number.isFinite(spec.width) && spec.width > 0
       ? String(clampColumnWidth(spec.width))
       : ''
-  const a = spec.align === 'left' ? 'L' : spec.align === 'center' ? 'C' : spec.align === 'right' ? 'R' : ''
+  const a =
+    spec.align === 'left'
+      ? 'L'
+      : spec.align === 'center'
+        ? 'C'
+        : spec.align === 'right'
+          ? 'R'
+          : spec.align === 'justify'
+            ? 'J'
+            : ''
   return `${w}${a}`
 }
 

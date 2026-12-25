@@ -19,10 +19,10 @@ import {
 } from '../web/src/features/resume/canvasLayoutEdit'
 
 describe('columnRatios & multi-column persistence', () => {
-  it('provides summing-to-100 presets for 2, 3, and 4 columns', () => {
-    for (const count of [2, 3, 4]) {
+  it('provides summing-to-100 presets for 2, 3, 4, 5, and 6 columns and supports justify alignment', () => {
+    for (const count of [2, 3, 4, 5, 6]) {
       const presets = getColumnPresets(count)
-      expect(presets.length).toBeGreaterThanOrEqual(4)
+      expect(presets.length).toBeGreaterThanOrEqual(2)
       for (const p of presets) {
         expect(p.widths).toHaveLength(count)
         expect(p.widths.reduce((a, b) => a + b, 0)).toBe(100)
@@ -30,6 +30,16 @@ describe('columnRatios & multi-column persistence', () => {
       expect(defaultColumnWidths(count).reduce((a, b) => a + b, 0)).toBe(100)
       expect(defaultColumnAligns(count)).toHaveLength(count)
     }
+
+    const md5 = `## 基本信息\n{20J 20J 20J 20J 20J} **姓名：林见微** || 党员 || 硕士 || 上海 || 随时到岗`
+    const doc5 = parseMarkdownToBlocks(md5)
+    const ent5 = doc5.sections[0].entries?.[0]
+    expect(ent5?.layout).toBe('5col')
+    expect(ent5?.cols).toHaveLength(5)
+    expect(ent5?.colAligns).toEqual(['justify', 'justify', 'justify', 'justify', 'justify'])
+    ent5!.dirty = true
+    const out5 = serializeBlocksToMarkdown(doc5)
+    expect(out5).toContain('{20J 20J 20J 20J 20J}')
   })
 
   it('rebalances sibling columns cleanly while preserving sum = 100 and min 5%', () => {

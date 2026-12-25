@@ -19,7 +19,7 @@ function parseArgs(argv) {
   const out = {
     token: process.env.CVKIT_TOKEN || '',
     server: process.env.CVKIT_SERVER || 'https://codecv.zalize.com',
-    runner: process.env.CVKIT_RUNNER || 'claude',
+    runner: process.env.CVKIT_RUNNER || 'auto',
     workspace: process.env.CVKIT_WORKSPACE || '',
     name: process.env.CVKIT_DEVICE_NAME || os.hostname() || 'My Workstation',
     cmd: process.env.CVKIT_CUSTOM_CMD || '',
@@ -51,12 +51,12 @@ if (cfg.help || !cfg.token) {
   console.log(`cvkit-bridge — 将你的本机 Coding Agent 安全接入 cvkit 网页编辑器
 
 用法:
-  CVKIT_TOKEN=cvk_xxx node cvkit-bridge.mjs --runner claude
-  npx -y @cvkit/bridge --token cvk_xxx --runner codex
+  CVKIT_TOKEN=cvk_xxx node cvkit-bridge.mjs
+  CVKIT_TOKEN=cvk_xxx node cvkit-bridge.mjs --runner codex
 
 选项:
   --token, -t       必填：在 https://codecv.zalize.com/account#agent 生成的 cvk_* 个人密钥（或设 CVKIT_TOKEN）
-  --runner, -r      本机 Agent 引擎：claude | codex | opencode | custom（默认 claude）
+  --runner, -r      本机 Agent 引擎：auto（默认自动探测 claude/codex/opencode）| claude | codex | opencode | custom
   --workspace, -w   可选：显式授权只读的本地项目目录（默认严禁读写本地文件，仅使用 cvkit MCP）
   --cmd             当 --runner custom 时执行的自定义命令（任务提示词将通过标准输入 stdin 传入）
   --name, -n        在网页端显示的设备名称（默认当前主机名）
@@ -70,10 +70,30 @@ if (!cfg.token.startsWith('cvk_')) {
   process.exit(1)
 }
 
-const VALID_RUNNERS = new Set(['claude', 'codex', 'opencode', 'custom'])
+function isCliInstalled(binName) {
+  if (process.platform === 'win32') {
+    const res = spawnSync('where.exe', [binName], { encoding: 'utf8', windowsHide: true, timeout: 4_000 })
+    return res.status === 0 && Boolean(res.stdout?.trim())
+  }
+  const res = spawnSync('which', [binName], { encoding: 'utf8', timeout: 4_000 })
+  return res.status === 0 && Boolean(res.stdout?.trim())
+}
+
+const VALID_RUNNERS = new Set(['auto', 'claude', 'codex', 'opencode', 'custom'])
 if (!VALID_RUNNERS.has(cfg.runner)) {
-  console.error(`[cvkit-bridge] 错误：不支持的 --runner "${cfg.runner}"，可选 claude | codex | opencode | custom`)
+  console.error(`[cvkit-bridge] 错误：不支持的 --runner "${cfg.runner}"，可选 auto | claude | codex | opencode | custom`)
   process.exit(1)
+}
+if (cfg.runner === 'auto') {
+  const detected = ['claude', 'codex', 'opencode'].find(isCliInstalled)
+  if (!detected) {
+    console.error(
+      '[cvkit-bridge] 未在 PATH 中自动检测到 claude / codex / opencode CLI。请先安装任意一款本地 Coding Agent，或用 --runner custom --cmd "<命令>" 指定。',
+    )
+    process.exit(1)
+  }
+  cfg.runner = detected
+  console.log(`[cvkit-bridge] 已自动识别本机 Agent 引擎：${cfg.runner}`)
 }
 if (cfg.runner === 'custom' && !cfg.cmd.trim()) {
   console.error('[cvkit-bridge] 错误：使用 --runner custom 时必须提供 --cmd "<命令>"')

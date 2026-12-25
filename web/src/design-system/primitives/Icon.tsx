@@ -2,6 +2,7 @@
 import {
   AlertCircle,
   AlignCenter,
+  AlignJustify,
   AlignLeft,
   AlignRight,
   ArrowDown,
@@ -9,9 +10,11 @@ import {
   ArrowRight,
   ArrowUp,
   Bold,
+  BookMarked,
   BookOpen,
   Briefcase,
   Check,
+  CheckCheck,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -47,6 +50,9 @@ import {
   LogOut,
   Maximize2,
   Menu,
+  MessageSquare,
+  MessageSquarePlus,
+  Mic,
   Minimize2,
   Minus,
   Moon,
@@ -156,6 +162,12 @@ export type IconName =
   | 'align-left'
   | 'align-center'
   | 'align-right'
+  | 'align-justify'
+  | 'comment'
+  | 'comment-add'
+  | 'mic'
+  | 'check-check'
+  | 'playbook'
   | 'minimize'
   | 'lock'
   | 'laptop'
@@ -239,6 +251,12 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   'align-left': AlignLeft,
   'align-center': AlignCenter,
   'align-right': AlignRight,
+  'align-justify': AlignJustify,
+  comment: MessageSquare,
+  'comment-add': MessageSquarePlus,
+  mic: Mic,
+  'check-check': CheckCheck,
+  playbook: BookMarked,
   minimize: Minimize2,
   lock: Lock,
   laptop: Laptop,

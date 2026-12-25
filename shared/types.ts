@@ -294,6 +294,22 @@ export interface AgentSelectionContext {
   sectionTitle?: string
 }
 
+export interface AgentReviewComment {
+  id: string
+  /** 来源：画布直改行 / 表单模块或条目 */
+  source: 'canvas' | 'form'
+  /** 1-based 源码行号（画布直改可精确定位） */
+  line?: number
+  /** 模块标题 */
+  sectionTitle?: string
+  /** 被批注的原文摘录 */
+  excerpt: string
+  /** 用户的审阅批注/修改要求 */
+  comment: string
+  status: 'pending' | 'applied'
+  createdAt: number
+}
+
 export interface AgentWorkspaceContext {
   md: string
   templateId: string
@@ -306,6 +322,8 @@ export interface AgentWorkspaceContext {
   hasPhoto?: boolean
   resumeId?: string
   masterId?: string | null
+  scenarioId?: string
+  personas?: string[]
   pageMetrics?: AgentPageMetrics | null
   selection?: AgentSelectionContext | null
 }

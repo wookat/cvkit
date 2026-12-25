@@ -419,6 +419,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
       translate_inline: `你是专业双语简历译者。请把下面这一行/这一段简历经历翻译为地道专业的${safeJd || '英文'}简历表达（动作动词开头、保持原有数字与 **加粗** 强调，严禁添加解释或多余标题）。\n${inlineRules}\n原文：\n${safeText}`,
       custom_inline: `你是精准简历改写助手。请严格按用户指令改写下面这一段/这一行简历内容。\n${inlineRules}\n修改指令：${safeJd || '使表达更专业清晰'}\n原文：\n${safeText}`,
       tailor_jd_block: `你是岗位匹配专家。请结合目标岗位 JD，优化下面这段经历的表达方式，自然融入候选人真实具备的匹配关键词，严禁凭空捏造候选人未做过的技术或经历。\n${inlineRules}\n目标岗位 JD 与上下文：${safeJd || '突出核心竞争力'}\n原文：\n${safeText}`,
+      draft_from_notes: `你是顶级全行业简历顾问。用户用口语或碎念随手写了一段经历草稿，请把它直接转化为专业、高转化、结构化的单段简历经历。\n严格遵守以下规则：\n1. 只输出严格 JSON（不要 Markdown 代码块、不要多余解释）：{"cols":["机构/公司/学校/项目名","岗位/角色/专业","起止时间"],"badges":["可选1-3个简短标签如核心栈/985/一作，没有就空数组"],"summary":"可选一句简短背景或负责模块，不需要则留空字符串","bullets":["- **加粗关键动作或结果**：完整专业要点1","- **加粗关键动作或结果**：完整专业要点2"]}\n2. cols 按信息自然拆成 2~4 列（若草稿里没写公司/时间，对应列留空字符串 "" 即可，绝不编造虚假公司名或日期）；\n3. bullets 生成 3~4 条强动作动词开头、符合 STAR/XYZ 逻辑的专业要点，每条用 **加粗** 标出核心指标或技术/方法；\n4. 严禁捏造虚假具体数字！如果口语草稿里缺少具体指标，请保留原事实并在合理位置用 \`[约 X%]\` / \`[约 X 人]\` 显性占位符提示用户补充。\n${safeJd ? `场景与上下文要求：\n${safeJd}\n` : ''}用户口语/简写草稿：\n${safeText}`,
       restructure_cvmd: `你是专业简历排版整理专家。下面是一份从 PDF/DOCX 导入后格式凌乱的简历文本，请在不丢失、不捏造任何事实信息的前提下，重新整理为干净规范的 CVMD 1.0 简历：\n${CVMD_SPEC_BRIEF}\n要求：\n1. 顶部用 \`::: header\` ... \`:::\` 组织姓名与联系方式（带 :phone: / :email: / :github: 等图标）；\n2. 每段教育/工作/实习/项目头部用单行多栏 \`{46L 30C 24R} **机构** || 职位/专业 || 时间\`；\n3. 正文要点用 \`- \` 列表并 \`**加粗**\` 核心数字；\n4. 只返回整理后的完整 CVMD 1.0 全文，不要输出多余说明。\n待整理文本：\n${safeText}`,
       gen: `你是顶级简历写手。根据下面信息生成规范的 CVMD 1.0 简历片段：\n${CVMD_SPEC_BRIEF}\n信息：\n${safeText}${safeJd ? `\n目标岗位：${safeJd}` : ''}`,
       proof: `你是资深校对编辑。校对下面这份 CVMD 1.0 简历中的错别字、标点、语病与中英文空格规范，严格保留全部 ::: 指令、|| 多栏、:icon: 与图片链接原样不动，只返回修正后的完整文本：\n${safeText}`,
@@ -452,7 +453,42 @@ ${safeText}`,
     }
 
     let outText = llm.text
-    if (INLINE_BLOCK_ACTIONS.has(action)) {
+    if (action === 'draft_from_notes') {
+      const parsed = extractJsonObject<{
+        cols?: unknown[]
+        badges?: unknown[]
+        summary?: unknown
+        bullets?: unknown[]
+      }>(llm.text)
+      if (!parsed || !Array.isArray(parsed.bullets) || !parsed.bullets.length) {
+        await refundAiOptional(c, g)
+        return problem(c, 502, 'llm_upstream_error', 'AI 未生成有效经历结构，本次额度已自动退还，请重试')
+      }
+      const cleanCols = Array.isArray(parsed.cols)
+        ? parsed.cols.slice(0, 6).map(x => String(x ?? '').trim())
+        : []
+      const cleanBadges = Array.isArray(parsed.badges)
+        ? parsed.badges
+            .slice(0, 6)
+            .map(x => String(x ?? '').trim())
+            .filter(Boolean)
+        : []
+      const cleanSummary = typeof parsed.summary === 'string' ? parsed.summary.trim() : ''
+      const cleanBullets = parsed.bullets
+        .slice(0, 8)
+        .map(x => String(x ?? '').replace(/^\s*[-*•]\s*/, '').trim())
+        .filter(Boolean)
+      if (!cleanBullets.length) {
+        await refundAiOptional(c, g)
+        return problem(c, 502, 'llm_upstream_error', 'AI 未返回有效经历要点，本次额度已自动退还，请重试')
+      }
+      outText = JSON.stringify({
+        cols: cleanCols,
+        badges: cleanBadges,
+        summary: cleanSummary,
+        bullets: cleanBullets,
+      })
+    } else if (INLINE_BLOCK_ACTIONS.has(action)) {
       outText = sanitizeInlineBlockReply(llm.text)
     } else if (FULL_CVMD_ACTIONS.has(action)) {
       outText = migrateLegacyCodeCvMd(stripOuterFence(llm.text))

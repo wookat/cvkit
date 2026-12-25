@@ -205,12 +205,13 @@ export function applyLayoutEdit(
 
   if (params.action === 'set_table_align') {
     if (!params.align) return { ok: false, error: 'set_table_align 必须提供 align（left/center/right）' }
-    const nextMd = setTableColumnAlign(md, lineIdx, colIdx, params.align)
+    const tableAlign = params.align === 'justify' ? 'left' : params.align
+    const nextMd = setTableColumnAlign(md, lineIdx, colIdx, tableAlign)
     return {
       ok: true,
       md: nextMd,
       changedLines: [lineIdx],
-      summary: `设置表格第 ${colIdx + 1} 列对齐方式为 ${params.align}`,
+      summary: `设置表格第 ${colIdx + 1} 列对齐方式为 ${tableAlign}`,
     }
   }
   if (params.action === 'add_table_col') {

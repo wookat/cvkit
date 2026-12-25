@@ -31,7 +31,17 @@ import {
 } from './mth/utils/index'
 
 export type { ColumnAlign } from './columnRatios'
-export type HeaderColLayout = '1col' | '2col' | '3col' | '4col'
+export type HeaderColLayout = '1col' | '2col' | '3col' | '4col' | '5col' | '6col'
+
+export function colLayoutToCount(layout: HeaderColLayout): number {
+  const n = Number.parseInt(layout, 10)
+  return Number.isFinite(n) && n >= 1 && n <= 6 ? n : 1
+}
+
+export function countToColLayout(count: number): HeaderColLayout {
+  const clamped = Math.max(1, Math.min(6, Math.round(count)))
+  return `${clamped}col` as HeaderColLayout
+}
 export type ListDisplayLayout = 'list' | '2col-grid' | 'paragraph'
 export type PageEnvelope = 'standard' | 'main-wrap' | 'sidebar-rows' | 'split-page'
 export type SectionKind = 'entries' | 'list' | 'text' | 'table' | 'raw'
@@ -431,15 +441,14 @@ function buildEntryFromCols(
   extraBullets: string[],
 ): ExperienceEntry {
   const clampedCols =
-    flatCols.length <= 4
+    flatCols.length <= 6
       ? flatCols
-      : [flatCols[0], flatCols[1], flatCols.slice(2, -1).join(' · '), flatCols[flatCols.length - 1]]
+      : [...flatCols.slice(0, 4), flatCols.slice(4, -1).join(' · '), flatCols[flatCols.length - 1]]
 
   const col0 = extractTitleBadgesAndIcon(clampedCols[0] || '')
   const otherCols = clampedCols.slice(1).map(c => cleanSpaces(stripBoldMarkers(stripInlineIcons(c))))
   const allCols = [col0.text, ...otherCols]
-  const layout: HeaderColLayout =
-    allCols.length >= 4 ? '4col' : allCols.length === 3 ? '3col' : allCols.length === 2 ? '2col' : '1col'
+  const layout: HeaderColLayout = countToColLayout(allCols.length)
 
   const specs = parsedSpecs.slice(0, allCols.length)
   const hasCustomWidth = specs.some(s => s.width !== undefined)
@@ -1314,14 +1323,11 @@ function serializeExperienceEntry(e: ExperienceEntry): string {
     text: e.cols[0] ?? '',
     badges: e.badges ?? [],
   })
-  const c1 = (e.cols[1] ?? '').trim()
-  const c2 = (e.cols[2] ?? '').trim()
-  const c3 = (e.cols[3] ?? '').trim()
 
   if (e.layout === '1col') {
     if (c0) lines.push(c0)
   } else {
-    const colCount = e.layout === '2col' ? 2 : e.layout === '3col' ? 3 : 4
+    const colCount = colLayoutToCount(e.layout)
     const widths =
       e.colWidths && e.colWidths.length === colCount
         ? resolveColumnWidths(e.colWidths, colCount)
@@ -1330,13 +1336,11 @@ function serializeExperienceEntry(e: ExperienceEntry): string {
       e.colAligns && e.colAligns.length === colCount
         ? resolveColumnAligns(e.colAligns, colCount)
         : defaultColumnAligns(colCount)
-    const vals = (
-      colCount === 2
-        ? [c0 || '**标题**', c1 || c2 || '']
-        : colCount === 3
-          ? [c0 || '**名称**', c1 || '', c2 || '']
-          : [c0 || '**名称**', c1 || '', c2 || '', c3 || '']
-    ).map(v => v.replace(/\r?\n/g, ' ').replace(/(?<!\\)\|\|/g, '\\||').trim())
+    const vals = Array.from({ length: colCount }, (_, idx) => {
+      if (idx === 0) return c0 || (colCount === 2 ? '**标题**' : '**名称**')
+      if (colCount === 2 && idx === 1) return (e.cols[1] ?? e.cols[2] ?? '').trim()
+      return (e.cols[idx] ?? '').trim()
+    }).map(v => v.replace(/\r?\n/g, ' ').replace(/(?<!\\)\|\|/g, '\\||').trim())
     const specStr = formatCvmdSpecsHeader(widths.map((width, idx) => ({ width, align: aligns[idx] })))
     lines.push(`{${specStr}} ${vals.join(' || ')}`)
   }

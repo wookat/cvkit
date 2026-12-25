@@ -1,15 +1,16 @@
 // 编辑器页：Figma UI3 可拖拽四栏工作台（react-resizable-panels + 实时大纲/母库左栏 + CodeMirror + 点阵 A4 画板 + 右侧属性面板）
 import { markdown } from '@codemirror/lang-markdown'
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
-import type { AgentMutation, AgentSelectionContext, ResumeVersion } from '../../../../shared/types'
+import type { AgentMutation, AgentReviewComment, AgentSelectionContext, ResumeVersion } from '../../../../shared/types'
 import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
+import { lazyWithRetry } from '../../core/lazyWithRetry'
 import { dedupeResumeTitle, isLocalId, localStore } from '../../core/localStore'
 import { buildRouteUrl } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
@@ -61,8 +62,8 @@ import type { ContentEditorHandle } from './ContentEditor'
 import { loadTemplateSeed, useTemplateSeed } from './useTemplateSeed'
 import VersionHistoryDrawer from './VersionHistoryDrawer'
 
-const ContentEditor = lazy(() => import('./ContentEditor'))
-const AiAgentPanel = lazy(() => import('./AiAgentPanel'))
+const ContentEditor = lazyWithRetry(() => import('./ContentEditor'))
+const AiAgentPanel = lazyWithRetry(() => import('./AiAgentPanel'))
 
 const CATALOG_ENTRIES = SORTED_CATALOG_ENTRIES
 
@@ -136,6 +137,7 @@ export default function EditorPage({
   const [initSelRefs, setInitSelRefs] = useState<Array<{ itemId: string; variantId: string | null; ord: number }>>([])
   const [pendingRecompose, setPendingRecompose] = useState(false)
   const [editMode, setEditMode] = useState<StudioEditMode>(() => readSavedStudioMode())
+  const lastMdSubModeRef = useRef<'md' | 'source'>(editMode === 'source' ? 'source' : 'md')
   const [splitPreview, setSplitPreview] = useState(true)
   const [leftTab, setLeftTab] = useState<'outline' | 'master'>('outline')
   const [mobilePane, setMobilePane] = useState<'form' | 'preview' | 'canvas-edit' | 'md' | 'source' | 'master'>('form')
@@ -208,6 +210,31 @@ export default function EditorPage({
   aiOpenRef.current = aiOpen
   const [aiMounted, setAiMounted] = useState(() => Boolean(initialOpenAi))
   const [targetJd, setTargetJd] = useState('')
+  const [scenarioId, setScenarioId] = useState(() => {
+    try {
+      return localStorage.getItem(`cvkit_scenario:${initRid || initTpl || 'default'}`) || ''
+    } catch {
+      return ''
+    }
+  })
+  const [personas, setPersonas] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(`cvkit_personas:${initRid || initTpl || 'default'}`)
+      const arr = raw ? (JSON.parse(raw) as unknown) : []
+      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const [reviewComments, setReviewComments] = useState<AgentReviewComment[]>(() => {
+    try {
+      const raw = localStorage.getItem(`cvkit_comments:${initRid || initTpl || 'default'}`)
+      const arr = raw ? (JSON.parse(raw) as unknown) : []
+      return Array.isArray(arr) ? (arr as AgentReviewComment[]) : []
+    } catch {
+      return []
+    }
+  })
   const [agentLaunch, setAgentLaunch] = useState<AgentLaunchPrompt | null>(null)
   const [showImportRescue, setShowImportRescue] = useState(false)
   const [histOpen, setHistOpen] = useState(false)
@@ -256,6 +283,76 @@ export default function EditorPage({
   useEffect(() => {
     if (aiOpen) setAiMounted(true)
   }, [aiOpen])
+
+  const metaStorageKey = rid || `tpl:${tplId}`
+  useEffect(() => {
+    try {
+      if (scenarioId) localStorage.setItem(`cvkit_scenario:${metaStorageKey}`, scenarioId)
+      else localStorage.removeItem(`cvkit_scenario:${metaStorageKey}`)
+    } catch {
+      // ignore
+    }
+  }, [metaStorageKey, scenarioId])
+
+  useEffect(() => {
+    try {
+      if (personas.length) localStorage.setItem(`cvkit_personas:${metaStorageKey}`, JSON.stringify(personas))
+      else localStorage.removeItem(`cvkit_personas:${metaStorageKey}`)
+    } catch {
+      // ignore
+    }
+  }, [metaStorageKey, personas])
+
+  useEffect(() => {
+    try {
+      if (reviewComments.length) localStorage.setItem(`cvkit_comments:${metaStorageKey}`, JSON.stringify(reviewComments.slice(-40)))
+      else localStorage.removeItem(`cvkit_comments:${metaStorageKey}`)
+    } catch {
+      // ignore
+    }
+  }, [metaStorageKey, reviewComments])
+
+  const pendingCommentsCount = useMemo(
+    () => reviewComments.filter(c => c.status === 'pending').length,
+    [reviewComments],
+  )
+
+  const handleAddReviewComment = useCallback(
+    (item: { source: 'canvas' | 'form'; line?: number; sectionTitle?: string; excerpt: string; comment: string }) => {
+      const created: AgentReviewComment = {
+        id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        source: item.source,
+        line: item.line,
+        sectionTitle: item.sectionTitle,
+        excerpt: item.excerpt,
+        comment: item.comment,
+        status: 'pending',
+        createdAt: Date.now(),
+      }
+      setReviewComments(prev => [...prev, created])
+      if (isDesktop) {
+        setInspectorOpen(true)
+        setRightDockTab('ai')
+        setAiMounted(true)
+        setAiOpen(true)
+      }
+      toast('已添加至 Agent 批注队列', 'success')
+    },
+    [isDesktop, toast],
+  )
+
+  const handleDeleteReviewComment = useCallback((id: string) => {
+    setReviewComments(prev => prev.filter(c => c.id !== id))
+  }, [])
+
+  const handleMarkCommentsApplied = useCallback((ids: string[]) => {
+    const idSet = new Set(ids)
+    setReviewComments(prev => prev.map(c => (idSet.has(c.id) ? { ...c, status: 'applied' } : c)))
+  }, [])
+
+  const handleClearAppliedComments = useCallback(() => {
+    setReviewComments(prev => prev.filter(c => c.status === 'pending'))
+  }, [])
 
   useEffect(() => {
     if (!rid) return
@@ -786,10 +883,15 @@ export default function EditorPage({
   )
 
   const handleEditModeChange = useCallback((next: StudioEditMode) => {
-    saveStudioMode(next)
-    setEditMode(next)
-    if (next === 'form') setFormExternalRev(v => v + 1)
-  }, [])
+    const resolved: StudioEditMode =
+      next === 'md' && editMode !== 'md' && editMode !== 'source' ? lastMdSubModeRef.current : next
+    if (resolved === 'md' || resolved === 'source') {
+      lastMdSubModeRef.current = resolved
+    }
+    saveStudioMode(resolved)
+    setEditMode(resolved)
+    if (resolved === 'form') setFormExternalRev(v => v + 1)
+  }, [editMode])
 
   const handleCanvasUndo = useCallback(() => {
     const prev = undoStackRef.current.pop()
@@ -1483,38 +1585,92 @@ export default function EditorPage({
     )
   }, [tplSearch])
 
+  const markdownSubHeader = (
+    <div className="h-9 px-2.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/75 flex items-center justify-between gap-2 shrink-0 text-[11px]">
+      <div
+        role="toolbar"
+        aria-label={locale === 'en' ? 'Markdown view switch' : 'Markdown 预览与源码切换'}
+        className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]"
+      >
+        {(
+          [
+            { id: 'md', label: locale === 'en' ? 'MD Preview' : 'MD 预览', icon: 'edit' },
+            { id: 'source', label: locale === 'en' ? 'Raw Source' : '原始源码', icon: 'code' },
+          ] as const
+        ).map(tab => {
+          const active = editMode === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => handleEditModeChange(tab.id)}
+              className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
+                active
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
+              }`}
+            >
+              <Icon name={tab.icon} size={12} />
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        {editMode === 'source' && (
+          <Button
+            variant="accent"
+            size="sm"
+            icon="sparkles"
+            className="h-6 px-2 text-[11px]"
+            onClick={() => {
+              const view = cmRef.current?.view
+              let selText = ''
+              let selLine: number | undefined
+              if (view) {
+                const range = view.state.selection.main
+                if (!range.empty) {
+                  selText = view.state.doc.sliceString(range.from, range.to).trim().slice(0, 1800)
+                  selLine = view.state.doc.lineAt(range.from).number
+                }
+              }
+              launchAgent({
+                prompt: selText
+                  ? `请针对第 L${selLine ?? 1} 行附近这段选中的 CVMD 源码进行优化润色（严格保留 CVMD 1.0 语法）。`
+                  : '',
+                autoSend: false,
+                selection: selText ? { text: selText, line: selLine } : null,
+              })
+            }}
+          >
+            AI 改选中
+          </Button>
+        )}
+        {isDesktop && (
+          <button
+            type="button"
+            aria-pressed={splitPreview}
+            onClick={() => setSplitPreview(v => !v)}
+            title={splitPreview ? '隐藏右侧实时画布，专注文档编辑' : '开启右侧实时画布分屏预览'}
+            className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border text-[11px] font-medium cursor-pointer transition-colors ${
+              splitPreview
+                ? 'border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            <Icon name="columns" size={12} />
+            <span>{locale === 'en' ? 'Split' : '分屏画布'}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
   const sourceEditorNode = (
     <div className="h-full flex flex-col">
-      <div className="h-8 px-2.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2 shrink-0 text-[11px]">
-        <span className="font-studio-mono text-[var(--ink-muted)] truncate">CVMD 1.0 源码模式</span>
-        <Button
-          variant="accent"
-          size="sm"
-          icon="sparkles"
-          className="h-6 px-2 text-[11px]"
-          onClick={() => {
-            const view = cmRef.current?.view
-            let selText = ''
-            let selLine: number | undefined
-            if (view) {
-              const range = view.state.selection.main
-              if (!range.empty) {
-                selText = view.state.doc.sliceString(range.from, range.to).trim().slice(0, 1800)
-                selLine = view.state.doc.lineAt(range.from).number
-              }
-            }
-            launchAgent({
-              prompt: selText
-                ? `请针对第 L${selLine ?? 1} 行附近这段选中的 CVMD 源码进行优化润色（严格保留 CVMD 1.0 语法）。`
-                : '',
-              autoSend: false,
-              selection: selText ? { text: selText, line: selLine } : null,
-            })
-          }}
-        >
-          AI 改选中 / 唤起 Agent
-        </Button>
-      </div>
+      {markdownSubHeader}
       <div className="flex-1 min-h-0">
         <CodeMirror
           ref={cmRef}
@@ -1534,32 +1690,37 @@ export default function EditorPage({
   )
 
   const mdEditorNode = (
-    <Suspense
-      fallback={
-        <div className="p-5 space-y-3">
-          <Skeleton className="h-6 w-1/3" />
-          <Skeleton lines={6} />
-        </div>
-      }
-    >
-      <ContentEditor
-        ref={contentEditorRef}
-        md={md}
-        fullWidth={isDesktop ? !splitPreview : true}
-        onInsertImage={f => void insertInlineImage(f)}
-        onInsertSnippet={handleInsertSnippet}
-        imageConfigs={opts.images}
-        onUpdateImageConfig={handleUpdateImageConfig}
-        onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
-        onRemoveInlineImage={removeInlineImage}
-        onTriggerAi={req => launchAgent(req)}
-        onMd={v => {
-          dirtyRef.current = true
-          manualEditRef.current = true
-          setMd(v)
-        }}
-      />
-    </Suspense>
+    <div className="h-full flex flex-col">
+      {markdownSubHeader}
+      <div className="flex-1 min-h-0">
+        <Suspense
+          fallback={
+            <div className="p-5 space-y-3">
+              <Skeleton className="h-6 w-1/3" />
+              <Skeleton lines={6} />
+            </div>
+          }
+        >
+          <ContentEditor
+            ref={contentEditorRef}
+            md={md}
+            fullWidth={isDesktop ? !splitPreview : true}
+            onInsertImage={f => void insertInlineImage(f)}
+            onInsertSnippet={handleInsertSnippet}
+            imageConfigs={opts.images}
+            onUpdateImageConfig={handleUpdateImageConfig}
+            onReplaceInlineImage={(img, f) => void replaceInlineImage(img, f)}
+            onRemoveInlineImage={removeInlineImage}
+            onTriggerAi={req => launchAgent(req)}
+            onMd={v => {
+              dirtyRef.current = true
+              manualEditRef.current = true
+              setMd(v)
+            }}
+          />
+        </Suspense>
+      </div>
+    </div>
   )
 
   const formEditorNode = (
@@ -1586,6 +1747,10 @@ export default function EditorPage({
       focusSectionRequest={formFocusSection}
       onFocusPreviewSection={target => preview.current?.focusModule(target)}
       targetJd={targetJd}
+      scenarioId={scenarioId}
+      personas={personas}
+      reviewComments={reviewComments}
+      onAddReviewComment={handleAddReviewComment}
       onAskAi={req => launchAgent(req)}
     />
   )
@@ -1736,6 +1901,8 @@ export default function EditorPage({
               selection: sel,
             })
           }
+          onAddReviewComment={handleAddReviewComment}
+          pendingCommentCount={pendingCommentsCount}
           onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
         />
       </div>
@@ -2041,6 +2208,11 @@ export default function EditorPage({
                             >
                               {tabKey === 'ai' && <Icon name="sparkles" size={12} />}
                               <span className="truncate">{label}</span>
+                              {tabKey === 'ai' && pendingCommentsCount > 0 && (
+                                <span className="px-1 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-studio-mono text-[9.5px] leading-4 shrink-0">
+                                  {pendingCommentsCount}
+                                </span>
+                              )}
                             </button>
                           )
                         })}
@@ -2109,6 +2281,9 @@ export default function EditorPage({
                 <AiAgentPanel
                   resumeKey={rid || `tpl:${tplId}`}
                   resumeId={rid && !isLocalId(rid) ? rid : undefined}
+                  isLocalDraft={Boolean(rid && isLocalId(rid))}
+                  syncingCloud={syncingOne}
+                  onSyncToCloud={rid && isLocalId(rid) ? () => void handleSyncThisResume() : undefined}
                   masterId={activeMasterId || null}
                   md={md}
                   templateId={tplId}
@@ -2121,6 +2296,14 @@ export default function EditorPage({
                   pageMetrics={pageMetrics}
                   targetJd={targetJd}
                   onTargetJdChange={handleTargetJdChange}
+                  scenarioId={scenarioId}
+                  onScenarioChange={setScenarioId}
+                  personas={personas}
+                  onPersonasChange={setPersonas}
+                  reviewComments={reviewComments}
+                  onDeleteReviewComment={handleDeleteReviewComment}
+                  onMarkCommentsApplied={handleMarkCommentsApplied}
+                  onClearAppliedComments={handleClearAppliedComments}
                   onApplyMutation={handleAgentMutation}
                   onRestoreCheckpoint={handleRestoreAgentCheckpoint}
                   onJumpToLine={jumpToLine}
@@ -2363,6 +2546,9 @@ export default function EditorPage({
               <AiAgentPanel
                 resumeKey={rid || `tpl:${tplId}`}
                 resumeId={rid && !isLocalId(rid) ? rid : undefined}
+                isLocalDraft={Boolean(rid && isLocalId(rid))}
+                syncingCloud={syncingOne}
+                onSyncToCloud={rid && isLocalId(rid) ? () => void handleSyncThisResume() : undefined}
                 masterId={activeMasterId || null}
                 md={md}
                 templateId={tplId}
@@ -2375,6 +2561,14 @@ export default function EditorPage({
                 pageMetrics={pageMetrics}
                 targetJd={targetJd}
                 onTargetJdChange={handleTargetJdChange}
+                scenarioId={scenarioId}
+                onScenarioChange={setScenarioId}
+                personas={personas}
+                onPersonasChange={setPersonas}
+                reviewComments={reviewComments}
+                onDeleteReviewComment={handleDeleteReviewComment}
+                onMarkCommentsApplied={handleMarkCommentsApplied}
+                onClearAppliedComments={handleClearAppliedComments}
                 onApplyMutation={handleAgentMutation}
                 onRestoreCheckpoint={handleRestoreAgentCheckpoint}
                 onJumpToLine={jumpToLine}

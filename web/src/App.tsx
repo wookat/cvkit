@@ -1,10 +1,11 @@
 // cvkit 主应用壳：48px Figma Studio UI3 扁平顶栏 + 懒加载 ⌘K 命令面板 + 56px 移动端底部 4-Tab 导航 + SPA History 路由 + 静默 SSO
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
 import LoginPromptModal from './components/LoginPromptModal'
 import { useAuth } from './core/auth'
 import { useI18n, type I18nKey } from './core/i18n'
+import { lazyWithRetry } from './core/lazyWithRetry'
 import { localStore } from './core/localStore'
 import { navigate, useAppRoute, type PageKey } from './core/router'
 import { syncAllLocalToCloud } from './core/sync'
@@ -23,19 +24,19 @@ import {
   type IconName,
 } from './design-system'
 
-const CommandPalette = lazy(() => import('./components/CommandPalette'))
-const Landing = lazy(() => import('./features/landing/Landing'))
-const ResumeList = lazy(() => import('./features/resume/ResumeList'))
-const TemplateGallery = lazy(() => import('./features/templates/TemplateGallery'))
-const EditorPage = lazy(() => import('./features/resume/EditorPage'))
-const LiveWatchPage = lazy(() => import('./features/resume/LiveWatchPage'))
-const MasterManagerPage = lazy(() => import('./features/master/MasterManagerPage'))
-const AccountPage = lazy(() => import('./features/account/AccountPage'))
-const AdminPage = lazy(() => import('./features/admin/AdminPage'))
-const CommunityPage = lazy(() => import('./features/community/CommunityPage'))
-const ProgressPage = lazy(() => import('./features/progress/ProgressPage'))
-const BuilderChat = lazy(() => import('./features/builder/BuilderChat'))
-const DocsPage = lazy(() => import('./features/docs/DocsPage'))
+const CommandPalette = lazyWithRetry(() => import('./components/CommandPalette'))
+const Landing = lazyWithRetry(() => import('./features/landing/Landing'))
+const ResumeList = lazyWithRetry(() => import('./features/resume/ResumeList'))
+const TemplateGallery = lazyWithRetry(() => import('./features/templates/TemplateGallery'))
+const EditorPage = lazyWithRetry(() => import('./features/resume/EditorPage'))
+const LiveWatchPage = lazyWithRetry(() => import('./features/resume/LiveWatchPage'))
+const MasterManagerPage = lazyWithRetry(() => import('./features/master/MasterManagerPage'))
+const AccountPage = lazyWithRetry(() => import('./features/account/AccountPage'))
+const AdminPage = lazyWithRetry(() => import('./features/admin/AdminPage'))
+const CommunityPage = lazyWithRetry(() => import('./features/community/CommunityPage'))
+const ProgressPage = lazyWithRetry(() => import('./features/progress/ProgressPage'))
+const BuilderChat = lazyWithRetry(() => import('./features/builder/BuilderChat'))
+const DocsPage = lazyWithRetry(() => import('./features/docs/DocsPage'))
 
 const PAGE_FALLBACK = (
   <div className="max-w-5xl mx-auto p-6 space-y-4">

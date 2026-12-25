@@ -2,9 +2,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveBrandOrigin } from '../../../../shared/brand'
 import { compactDiffLines, computeSimpleLineDiff } from '../../../../shared/cvmdPrompt'
+import {
+  getPersonaById,
+  getScenarioById,
+  RESUME_SCENARIOS,
+  SCENARIO_GROUPS,
+  SPECIAL_PERSONAS,
+} from '../../../../shared/resumeScenarios'
 import type {
   AgentMutation,
   AgentPageMetrics,
+  AgentReviewComment,
   AgentSelectionContext,
   AgentSseEvent,
   BridgeDevice,
@@ -479,6 +487,9 @@ function ToolGroupCard({
 export interface AiAgentPanelProps {
   resumeKey: string
   resumeId?: string
+  isLocalDraft?: boolean
+  syncingCloud?: boolean
+  onSyncToCloud?: () => void
   masterId?: string | null
   md: string
   templateId: string
@@ -491,6 +502,14 @@ export interface AiAgentPanelProps {
   pageMetrics: AgentPageMetrics | null
   targetJd: string
   onTargetJdChange: (jd: string) => void
+  scenarioId?: string
+  onScenarioChange?: (id: string) => void
+  personas?: string[]
+  onPersonasChange?: (next: string[]) => void
+  reviewComments?: AgentReviewComment[]
+  onDeleteReviewComment?: (id: string) => void
+  onMarkCommentsApplied?: (ids: string[]) => void
+  onClearAppliedComments?: () => void
   onApplyMutation: (mutation: AgentMutation) => void
   onRestoreCheckpoint: (cp: AgentWorkspaceCheckpoint) => void
   onJumpToLine?: (line: number) => void
@@ -505,6 +524,9 @@ export interface AiAgentPanelProps {
 export default function AiAgentPanel({
   resumeKey,
   resumeId,
+  isLocalDraft = false,
+  syncingCloud = false,
+  onSyncToCloud,
   masterId,
   md,
   templateId,
@@ -517,6 +539,14 @@ export default function AiAgentPanel({
   pageMetrics,
   targetJd,
   onTargetJdChange,
+  scenarioId = '',
+  onScenarioChange,
+  personas = [],
+  onPersonasChange,
+  reviewComments = [],
+  onDeleteReviewComment,
+  onMarkCommentsApplied,
+  onClearAppliedComments,
   onApplyMutation,
   onRestoreCheckpoint,
   onJumpToLine,
@@ -546,11 +576,28 @@ export default function AiAgentPanel({
   const [engine, setEngine] = useState<'cloud' | 'local'>('cloud')
   const [bridgeDevices, setBridgeDevices] = useState<BridgeDevice[]>([])
   const [selectedBridgeId, setSelectedBridgeId] = useState('')
-  const [bridgeCopied, setBridgeCopied] = useState(false)
-  const [promptCopied, setPromptCopied] = useState(false)
+  const [personaOpen, setPersonaOpen] = useState(false)
+  const [commentsOpen, setCommentsOpen] = useState(true)
+  const [autoToken, setAutoToken] = useState(() => {
+    try {
+      return sessionStorage.getItem('cvkit_auto_mcp_token_v1') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [mintingToken, setMintingToken] = useState(false)
+  const [copiedAction, setCopiedAction] = useState<'' | 'install' | 'bridge' | 'prompt'>('')
+  const [tokenErr, setTokenErr] = useState('')
   const activeBridgeTaskRef = useRef<string | null>(null)
   const onApplyMutationRef = useRef(onApplyMutation)
   onApplyMutationRef.current = onApplyMutation
+
+  const pendingComments = useMemo(
+    () => reviewComments.filter(c => c.status === 'pending'),
+    [reviewComments],
+  )
+  const appliedCommentsCount = reviewComments.length - pendingComments.length
+  const activeScenario = useMemo(() => getScenarioById(scenarioId), [scenarioId])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
@@ -568,6 +615,8 @@ export default function AiAgentPanel({
     hasPhoto,
     pageMetrics,
     targetJd,
+    scenarioId,
+    personas,
     resumeId,
     masterId,
     locale,
@@ -582,6 +631,8 @@ export default function AiAgentPanel({
     hasPhoto,
     pageMetrics,
     targetJd,
+    scenarioId,
+    personas,
     resumeId,
     masterId,
     locale,
@@ -666,9 +717,78 @@ export default function AiAgentPanel({
   const activeBridgeDevice = bridgeDevices.find(d => d.id === selectedBridgeId) ?? bridgeDevices[0] ?? null
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const isWin = typeof navigator !== 'undefined' && /win/i.test(navigator.platform || navigator.userAgent)
-  const bridgeQuickCmd = isWin
-    ? `irm "${origin}/skills/cvkit/cvkit-bridge.mjs" -OutFile cvkit-bridge.mjs; node cvkit-bridge.mjs --token cvk_你的令牌 --runner claude`
-    : `curl -fsSL "${origin}/skills/cvkit/cvkit-bridge.mjs" -o cvkit-bridge.mjs && node cvkit-bridge.mjs --token cvk_你的令牌 --runner claude`
+
+  const ensureRealToken = useCallback(async (): Promise<string | null> => {
+    if (!isAuthed) {
+      login()
+      return null
+    }
+    if (autoToken && autoToken.startsWith('cvk_')) return autoToken
+    setMintingToken(true)
+    setTokenErr('')
+    try {
+      const created = await api.createMcpToken(`Web 一键接入 (${new Date().toLocaleDateString()})`)
+      setAutoToken(created.token)
+      try {
+        sessionStorage.setItem('cvkit_auto_mcp_token_v1', created.token)
+      } catch {
+        // ignore
+      }
+      return created.token
+    } catch (e: unknown) {
+      setTokenErr(e instanceof Error ? e.message : '自动签发令牌失败，请前往账号页管理旧令牌')
+      return null
+    } finally {
+      setMintingToken(false)
+    }
+  }, [autoToken, isAuthed, login])
+
+  const buildOneSentenceInstallPrompt = (tok: string) =>
+    `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP 与全套简历专家 Skill Playbooks 的自动安装与接入，我的个人访问令牌是 ${tok}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+
+  const buildOneLineBridgeCmd = (tok: string) =>
+    isWin
+      ? `$env:CVKIT_TOKEN='${tok}'; & ([scriptblock]::Create((irm '${origin}/setup.ps1'))) -Bridge`
+      : `CVKIT_TOKEN='${tok}' curl -fsSL '${origin}/setup.sh' | bash -s -- --bridge`
+
+  const buildDirectEditPrompt = () => {
+    const scenarioText = activeScenario ? `${activeScenario.label}（${activeScenario.id}）` : ''
+    const personaText = personas
+      .map(id => getPersonaById(id)?.label)
+      .filter(Boolean)
+      .join('、')
+    const commentLines = pendingComments.map(
+      (c, i) =>
+        `  ${i + 1}. [${c.line ? `L${c.line}` : c.sectionTitle || '全局'}] 原文「${c.excerpt.slice(0, 60)}」→ 修改意见：${c.comment}`,
+    )
+    return [
+      `请用 cvkit MCP 编辑我的简历并遵守四道出厂质量闸（不编造数字，缺指标用 [约 X%] 占位）：`,
+      resumeId ? `- resumeId: ${resumeId}` : `- 当前为本地草稿（模板 ${templateId}，请先点击同步上云获取 resumeId）`,
+      scenarioText ? `- 场景定位: ${scenarioText}` : '',
+      personaText ? `- 特殊人群策略: ${personaText}` : '',
+      targetJd.trim() ? `- 目标岗位 JD:\n${targetJd.slice(0, 800)}` : '',
+      commentLines.length > 0
+        ? `- 请逐条落实以下 ${commentLines.length} 条审阅批注：\n${commentLines.join('\n')}`
+        : input.trim()
+          ? `- 我的指令: ${input.trim()}`
+          : `- 我的指令: 请结合我本地代码仓库/资料，提炼量化经历用 resume_patch 写入这份简历并执行 resume_inspect 自检。`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  const copyWithAutoToken = async (kind: 'install' | 'bridge') => {
+    const tok = await ensureRealToken()
+    if (!tok) return
+    const text = kind === 'install' ? buildOneSentenceInstallPrompt(tok) : buildOneLineBridgeCmd(tok)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedAction(kind)
+      setTimeout(() => setCopiedAction(cur => (cur === kind ? '' : cur)), 2200)
+    } catch {
+      setTokenErr('剪贴板写入被浏览器阻止，请手动复制')
+    }
+  }
 
   const aiInfo = me?.ai ?? publicAi
   const models = aiInfo?.models ?? []
@@ -894,6 +1014,8 @@ export default function AiAgentPanel({
               hasPhoto: snap.hasPhoto,
               resumeId: snap.resumeId,
               masterId: snap.masterId,
+              scenarioId: snap.scenarioId || undefined,
+              personas: snap.personas.length > 0 ? snap.personas : undefined,
               pageMetrics: snap.pageMetrics,
               selection: effectiveSel,
             },
@@ -1097,6 +1219,23 @@ export default function AiAgentPanel({
     return items.slice(0, 4)
   }, [atsBaseline.jdMatch?.percent, pageMetrics, targetJd, targetPages])
 
+  const handleExecuteAllComments = async () => {
+    if (!pendingComments.length || streaming) return
+    const ids = pendingComments.map(c => c.id)
+    const lines = pendingComments.map((c, idx) => {
+      const loc = [c.sectionTitle ? `模块「${c.sectionTitle}」` : '', c.line ? `第 L${c.line} 行` : '']
+        .filter(Boolean)
+        .join(' · ')
+      return `${idx + 1}. 【${loc || '全文'}】针对原文「${c.excerpt.slice(0, 90)}」→ 批注要求：${c.comment}`
+    })
+    const batchPrompt = [
+      `请按 Codex 审阅批注模式，逐条精准落实以下 ${pendingComments.length} 条批注（优先使用 patch_resume 局部修改，保持未提及内容与排版完整，不编造虚假数据；执行完成后用简洁表格汇报每条批注的修改结果）：`,
+      ...lines,
+    ].join('\n')
+    onMarkCommentsApplied?.(ids)
+    await sendMessage(batchPrompt, null)
+  }
+
   const handleRevertTurn = (turn: AgentTurnView) => {
     if (!turn.beforeCheckpoint) return
     onRestoreCheckpoint(turn.beforeCheckpoint)
@@ -1199,9 +1338,26 @@ export default function AiAgentPanel({
           </button>
         </div>
 
-        {/* 本地 Agent 在线状态或引导条 / 云端模型与额度条 */}
+        {/* 本地 Agent 零门槛开箱即用区 / 云端模型与额度条 */}
         {engine === 'local' ? (
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 p-2 space-y-1.5 text-[11px]">
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 p-2 space-y-2 text-[11px]">
+            {/* 本地草稿在面板内直接一键上云（不再让用户去顶部 ··· 找按钮） */}
+            {isLocalDraft && onSyncToCloud && (
+              <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--radius-sm)] border border-[var(--brand-ring)]/60 bg-[var(--accent-soft)]/50 text-[var(--accent-fg)]">
+                <span className="truncate font-medium">本地草稿需同步上云，本机 Agent 才能实时改画布</span>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon="cloud"
+                  loading={syncingCloud}
+                  onClick={onSyncToCloud}
+                  className="h-6 px-2 text-[11px] shrink-0"
+                >
+                  一键上云
+                </Button>
+              </div>
+            )}
+
             {activeBridgeDevice ? (
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -1221,7 +1377,7 @@ export default function AiAgentPanel({
                     </select>
                   ) : (
                     <span className="font-medium text-[var(--ink-primary)] truncate">
-                      {activeBridgeDevice.deviceName} · {activeBridgeDevice.runner}
+                      已连接：{activeBridgeDevice.deviceName} · {activeBridgeDevice.runner}
                     </span>
                   )}
                 </div>
@@ -1231,57 +1387,75 @@ export default function AiAgentPanel({
               </div>
             ) : (
               <div className="space-y-1.5">
-                <div className="text-[var(--ink-secondary)] leading-snug">
-                  在终端运行 1 行命令即可从网页直接指挥本机 Claude Code / Codex 读本地代码写简历：
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-semibold text-[var(--ink-primary)]">一句话零成本接入本机 Agent</span>
+                  {autoToken && (
+                    <span className="font-studio-mono text-[10px] text-[var(--status-success-fg)]">
+                      令牌已就绪 ({autoToken.slice(0, 8)}…)
+                    </span>
+                  )}
                 </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="text-[var(--ink-secondary)] leading-snug">
+                  自动签发真实令牌，无需手动填配置！粘贴到 Codex / Claude Code / Antigravity / Cursor 即可直控画布：
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      void navigator.clipboard
-                        ?.writeText(bridgeQuickCmd)
-                        .then(() => {
-                          setBridgeCopied(true)
-                          setTimeout(() => setBridgeCopied(false), 1800)
-                        })
-                        .catch(() => {})
-                    }}
-                    className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center gap-1 cursor-pointer"
+                    disabled={mintingToken}
+                    onClick={() => void copyWithAutoToken('install')}
+                    className="w-full h-7 px-2.5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-60 font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <Icon name={bridgeCopied ? 'check' : 'terminal'} size={12} />
-                    <span>{bridgeCopied ? '已复制启动命令' : '复制启动命令'}</span>
+                    <Icon name={copiedAction === 'install' ? 'check' : 'sparkles'} size={12} />
+                    <span>
+                      {mintingToken
+                        ? '正在自动签发真实令牌…'
+                        : copiedAction === 'install'
+                          ? '已复制！直接发给 Codex / Claude / Cursor'
+                          : '推荐 · 复制一句话自动安装（免终端）'}
+                    </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const promptCtx = [
-                        `请用 cvkit MCP 编辑我的简历：`,
-                        resumeId ? `- resumeId: ${resumeId}` : `- 当前模板: ${templateId}（本地草稿，建议先同步云端）`,
-                        targetJd.trim() ? `- 目标 JD:\n${targetJd.slice(0, 800)}` : '',
-                        input.trim() ? `- 我的指令: ${input.trim()}` : '- 我的指令: 请读取我本地项目仓库并提炼量化经历写入简历',
-                      ]
-                        .filter(Boolean)
-                        .join('\n')
-                      void navigator.clipboard
-                        ?.writeText(promptCtx)
-                        .then(() => {
-                          setPromptCopied(true)
-                          setTimeout(() => setPromptCopied(false), 1800)
-                        })
-                        .catch(() => {})
-                    }}
-                    className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--accent-fg)] font-medium inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Icon name={promptCopied ? 'check' : 'copy'} size={12} />
-                    <span>{promptCopied ? '已复制提示词' : '零安装复制提示词'}</span>
-                  </button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={mintingToken}
+                      onClick={() => void copyWithAutoToken('bridge')}
+                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                    >
+                      <Icon name={copiedAction === 'bridge' ? 'check' : 'terminal'} size={11.5} />
+                      <span className="truncate">
+                        {copiedAction === 'bridge' ? '已复制命令' : '1 行命令启 Bridge'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard
+                          ?.writeText(buildDirectEditPrompt())
+                          .then(() => {
+                            setCopiedAction('prompt')
+                            setTimeout(() => setCopiedAction(cur => (cur === 'prompt' ? '' : cur)), 2000)
+                          })
+                          .catch(() => {})
+                      }}
+                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--accent-fg)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                    >
+                      <Icon name={copiedAction === 'prompt' ? 'check' : 'copy'} size={11.5} />
+                      <span className="truncate">
+                        {copiedAction === 'prompt' ? '已复制指令' : '一句话改当前简历'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                {tokenErr && <div className="text-[10.5px] text-[var(--status-danger-fg)]">{tokenErr}</div>}
+                <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)] pt-0.5">
+                  <span>支持自动识别 claude / codex / opencode</span>
                   <a
                     href="/account#agent"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[var(--accent-fg)] hover:underline ml-auto"
+                    className="text-[var(--accent-fg)] hover:underline"
                   >
-                    获取令牌 →
+                    令牌管理 →
                   </a>
                 </div>
               </div>
@@ -1342,6 +1516,80 @@ export default function AiAgentPanel({
             </button>
           )}
         </div>
+        )}
+
+        {/* 四轴专业场景 Playbook 选择器（22 大场景 + 8 特殊人群叠加） */}
+        {onScenarioChange && (
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 flex-1 min-w-0">
+                <Icon name="playbook" size={12} className="text-[var(--accent-fg)] shrink-0" />
+                <select
+                  aria-label="选择简历专业场景 Playbook"
+                  value={scenarioId}
+                  onChange={e => onScenarioChange(e.target.value)}
+                  className="h-6 flex-1 min-w-0 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[11px] font-medium text-[var(--ink-primary)] outline-none"
+                >
+                  <option value="">通用场景（22 类专家 Playbook 可选）</option>
+                  {SCENARIO_GROUPS.map(g => (
+                    <optgroup key={g.id} label={g.label}>
+                      {RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => (
+                        <option key={sc.id} value={sc.id}>
+                          {sc.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+              {onPersonasChange && (
+                <button
+                  type="button"
+                  aria-expanded={personaOpen}
+                  onClick={() => setPersonaOpen(v => !v)}
+                  className={`h-6 px-1.5 rounded-[var(--radius-sm)] border text-[11px] font-medium cursor-pointer shrink-0 transition-colors ${
+                    personas.length > 0 || personaOpen
+                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {personas.length > 0 ? `人群 +${personas.length}` : '+ 人群'}
+                </button>
+              )}
+            </div>
+            {activeScenario && (
+              <div className="text-[10.5px] text-[var(--ink-muted)] truncate pl-4" title={activeScenario.shortHint}>
+                {activeScenario.shortHint}
+              </div>
+            )}
+            {personaOpen && onPersonasChange && (
+              <div className="p-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex flex-wrap gap-1">
+                {SPECIAL_PERSONAS.map(p => {
+                  const selected = personas.includes(p.id)
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={selected}
+                      title={p.hint}
+                      onClick={() =>
+                        onPersonasChange(
+                          selected ? personas.filter(x => x !== p.id) : [...personas, p.id].slice(0, 4),
+                        )
+                      }
+                      className={`h-5 px-1.5 rounded-[4px] border text-[10.5px] cursor-pointer transition-colors ${
+                        selected
+                          ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                          : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         )}
 
         {/* 实时工作区感知状态条 */}
@@ -1612,8 +1860,84 @@ export default function AiAgentPanel({
         )}
       </div>
 
-      {/* 底部输入坞：选中焦点芯片 + 输入框 + 发送/停止 */}
+      {/* 底部输入坞：Codex 待处理批注队列 + 选中焦点芯片 + 输入框 + 发送/停止 */}
       <div className="p-2.5 border-t border-[var(--border-default)] bg-[var(--surface-card)] shrink-0 space-y-2">
+        {(pendingComments.length > 0 || appliedCommentsCount > 0) && (
+          <div className="rounded-[var(--radius-md)] border border-[var(--brand-ring)]/60 bg-[var(--accent-soft)]/30 overflow-hidden">
+            <div className="px-2 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(v => !v)}
+                className="flex items-center gap-1.5 font-semibold text-[var(--accent-fg)] cursor-pointer min-w-0"
+              >
+                <Icon name={commentsOpen ? 'chevron-down' : 'chevron-right'} size={12} />
+                <Icon name="comment" size={12} />
+                <span className="truncate">
+                  待处理批注 ({pendingComments.length})
+                  {appliedCommentsCount > 0 ? ` · 已执行 ${appliedCommentsCount}` : ''}
+                </span>
+              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                {appliedCommentsCount > 0 && onClearAppliedComments && (
+                  <button
+                    type="button"
+                    onClick={onClearAppliedComments}
+                    className="text-[10.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1"
+                  >
+                    清除已执行
+                  </button>
+                )}
+                {pendingComments.length > 0 && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon="check-check"
+                    disabled={streaming}
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => void handleExecuteAllComments()}
+                  >
+                    批量执行 ({pendingComments.length})
+                  </Button>
+                )}
+              </div>
+            </div>
+            {commentsOpen && pendingComments.length > 0 && (
+              <div className="border-t border-[var(--brand-ring)]/30 max-h-36 overflow-y-auto divide-y divide-[var(--border-default)]/70 bg-[var(--surface-card)]">
+                {pendingComments.map(c => (
+                  <div key={c.id} className="px-2 py-1.5 flex items-start gap-1.5 text-[11px]">
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1 text-[10px] text-[var(--ink-muted)]">
+                        {c.line && onJumpToLine ? (
+                          <button
+                            type="button"
+                            onClick={() => onJumpToLine(c.line!)}
+                            className="font-studio-mono px-1 rounded bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                          >
+                            L{c.line}
+                          </button>
+                        ) : null}
+                        {c.sectionTitle && <span className="font-medium truncate">{c.sectionTitle}</span>}
+                        <span className="truncate opacity-75">· {c.excerpt.slice(0, 32)}</span>
+                      </div>
+                      <div className="text-[var(--ink-primary)] leading-snug break-words">{c.comment}</div>
+                    </div>
+                    {onDeleteReviewComment && (
+                      <button
+                        type="button"
+                        aria-label="删除批注"
+                        onClick={() => onDeleteReviewComment(c.id)}
+                        className="h-5 w-5 rounded flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer shrink-0"
+                      >
+                        <Icon name="x" size={11} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {selectionCtx && (
           <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[var(--radius-md)] bg-[var(--accent-soft)] border border-[var(--brand-ring)]/40 text-[11px] text-[var(--accent-fg)]">
             <span className="truncate">

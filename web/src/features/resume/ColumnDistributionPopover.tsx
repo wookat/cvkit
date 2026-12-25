@@ -5,6 +5,7 @@ import {
   defaultColumnWidths,
   formatRatioSummary,
   getColumnPresets,
+  MAX_COL_COUNT,
   MAX_COL_WIDTH,
   MIN_COL_WIDTH,
   rebalanceColumnWidths,
@@ -17,13 +18,14 @@ import { Icon, Popover } from '../../design-system'
 
 const ALIGN_OPTIONS: ReadonlyArray<{
   value: ColumnAlign
-  icon: 'align-left' | 'align-center' | 'align-right'
+  icon: 'align-left' | 'align-center' | 'align-right' | 'align-justify'
   zh: string
   en: string
 }> = [
   { value: 'left', icon: 'align-left', zh: '左对齐', en: 'Align left' },
   { value: 'center', icon: 'align-center', zh: '居中', en: 'Align center' },
   { value: 'right', icon: 'align-right', zh: '右对齐', en: 'Align right' },
+  { value: 'justify', icon: 'align-justify', zh: '两端对齐', en: 'Justify' },
 ]
 
 export interface ColumnDistributionPanelProps {
@@ -32,20 +34,24 @@ export interface ColumnDistributionPanelProps {
   aligns?: ReadonlyArray<ColumnAlign | undefined>
   activeColIdx?: number
   onChange: (nextWidths: number[], nextAligns: ColumnAlign[]) => void
+  onAddColumn?: () => void
+  onRemoveColumn?: () => void
   onClose?: () => void
 }
 
-/** 纯净面板体（可独立嵌入 Popover 或浮动容器，如画布直改 / Milkdown 浮层） */
+/** 纯净面板体（可独立嵌入 Popover 或浮动容器，如画布直改 / Milkdown / 填表浮层，支持 2–6 列与四态对齐） */
 export function ColumnDistributionPanel({
   colCount,
   widths,
   aligns,
   activeColIdx,
   onChange,
+  onAddColumn,
+  onRemoveColumn,
   onClose,
 }: ColumnDistributionPanelProps) {
   const { locale } = useI18n()
-  const safeCount = Math.max(2, Math.min(4, colCount))
+  const safeCount = Math.max(2, Math.min(MAX_COL_COUNT, colCount))
   const curWidths = resolveColumnWidths(widths, safeCount)
   const curAligns = resolveColumnAligns(aligns, safeCount)
   const presets = getColumnPresets(safeCount)
@@ -94,26 +100,78 @@ export function ColumnDistributionPanel({
     onChange(defaultColumnWidths(safeCount), defaultColumnAligns(safeCount))
   }
 
+  const handleSpreadEnds = () => {
+    onChange(curWidths, defaultColumnAligns(safeCount))
+  }
+
+  const handleJustifyAll = () => {
+    onChange(
+      curWidths,
+      Array.from({ length: safeCount }, () => 'justify' as const),
+    )
+  }
+
   return (
     <div
-      className="w-[292px] p-2.5 space-y-2.5 text-xs text-[var(--ink-primary)] bg-[var(--surface-card)]"
+      className="w-[316px] p-2.5 space-y-2.5 text-xs text-[var(--ink-primary)] bg-[var(--surface-card)]"
       onMouseDown={e => e.stopPropagation()}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-default)]">
         <span className="text-[11.5px] font-semibold">
-          {locale === 'en' ? 'Column Width & Alignment' : '调整列宽分布与对齐'}
+          {locale === 'en' ? `Columns (${safeCount}) & Alignment` : `多列分布（${safeCount} 列）与对齐`}
         </span>
         <div className="flex items-center gap-1.5">
-          <span className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-            {formatRatioSummary(curWidths)}%
-          </span>
+          {onAddColumn && safeCount < MAX_COL_COUNT && (
+            <button
+              type="button"
+              onClick={onAddColumn}
+              className="h-5 px-1.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium hover:brightness-95 cursor-pointer"
+            >
+              {locale === 'en' ? '+ Col' : '+ 加列'}
+            </button>
+          )}
+          {onRemoveColumn && safeCount > 2 && (
+            <button
+              type="button"
+              onClick={onRemoveColumn}
+              className="h-5 px-1.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--status-danger-fg)] text-[10.5px] font-medium cursor-pointer"
+            >
+              {locale === 'en' ? '- Col' : '- 减列'}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleReset}
             className="text-[10.5px] text-[var(--accent-fg)] hover:underline cursor-pointer"
           >
             {locale === 'en' ? 'Reset' : '默认'}
+          </button>
+        </div>
+      </div>
+
+      {/* 整行快捷对齐：首尾两端分布 / 全部两端对齐 */}
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="text-[10.5px] text-[var(--ink-muted)] shrink-0">
+          {locale === 'en' ? 'Row Align' : '整行对齐'}
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            title="首列左对齐、中间居中、末列右对齐（经典经历首尾撑满）"
+            onClick={handleSpreadEnds}
+            className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium cursor-pointer"
+          >
+            {locale === 'en' ? 'Spread Ends' : '首尾两端分布'}
+          </button>
+          <button
+            type="button"
+            title="每列内容启用两端对齐（text-align: justify）"
+            onClick={handleJustifyAll}
+            className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Icon name="align-justify" size={11} />
+            <span>{locale === 'en' ? 'Justify All' : '每列两端对齐'}</span>
           </button>
         </div>
       </div>

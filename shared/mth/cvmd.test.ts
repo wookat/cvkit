@@ -41,6 +41,17 @@ describe('CVMD 1.0 parser (shared/mth) & legacy migrator', () => {
     expect(four?.cols).toEqual(['A', 'B', 'C', 'D'])
     expect(four?.widths).toBeUndefined()
 
+    // 5 and 6 columns + J (justify) alignment work seamlessly
+    const fiveJustify = parseSingleLineCols('{20J 20J 20J 20J 20J} 政治面貌 || GPA 3.9 || 六级 580 || 上海 || 随时到岗')
+    expect(fiveJustify?.cols).toHaveLength(5)
+    expect(fiveJustify?.aligns).toEqual(['justify', 'justify', 'justify', 'justify', 'justify'])
+    const fiveHtml = markdownToHTML('{20J 20J 20J 20J 20J} 政治面貌 || GPA 3.9 || 六级 580 || 上海 || 随时到岗')
+    expect(fiveHtml).toContain('style="width:20%;text-align:justify"')
+
+    const sixCols = parseSingleLineCols('{18L 18C 16C 16C 16C 16R} C1 || C2 || C3 || C4 || C5 || C6')
+    expect(sixCols?.cols).toHaveLength(6)
+    expect(sixCols?.widths).toEqual([18, 18, 16, 16, 16, 16])
+
     // Escaped \|| renders literal || without splitting
     const escaped = markdownToHTML('熟练掌握 `&&` 与 \\|| 逻辑运算')
     expect(escaped).not.toContain('flex-layout')

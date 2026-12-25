@@ -31,6 +31,7 @@ export const AI_ACTIONS = [
   'translate_inline',
   'custom_inline',
   'tailor_jd_block',
+  'draft_from_notes',
   'restructure_cvmd',
   'gen',
   'proof',
@@ -167,6 +168,8 @@ export const AgentChatSchema = z.object({
     hasPhoto: z.boolean().optional(),
     resumeId: z.string().max(128).optional(),
     masterId: z.string().max(128).nullable().optional(),
+    scenarioId: z.string().max(64).optional(),
+    personas: z.array(z.string().max(40)).max(6).optional(),
     pageMetrics: z
       .object({
         pageCount: z.number().int().min(0).max(20),

@@ -1,58 +1,74 @@
 ---
 name: cvkit
-description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export professional A4/US Letter resumes via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown, Cloudflare R2 /i/ image hosting, master resume libraries, surgical line/text patching, multi-column & table alignment, avatar border/shadow & inline/floating/watermark image controls, ATS keyword audits (29 MCP tools), real-time browser live-watch links, local-agent bridge, and PDF/PNG/Markdown export.
+description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export factory-grade A4/US Letter resumes across 22 scenarios (campus, experienced, executive, Kaoyan, Baoyan, PhD, academic CV, civil service, SOE, licensed pros, creative, blue-collar, US/UK/EU/JP global) and 8 special personas via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown (1-6 dynamic columns + L/C/R/J justify), Cloudflare R2 /i/ image hosting, master resume libraries, surgical line/text patching, avatar border/shadow & inline/floating/watermark controls, ATS keyword audits (29 MCP tools), real-time live-watch links, local-agent bridge, and PDF/PNG/Markdown export.
 ---
 
-# cvkit Agent Skill（CVMD 1.0 · 29 工具通用编排规范）
+# cvkit 专业简历专家 Agent Skill（四轴全场景体系 × 29 工具 × 出厂级四道闸）
 
-当用户希望**从零制作简历、修改已有简历、按目标岗位 JD 定制简历、微调多栏/表格排版、控页适配（如严格 1 页 / 2 页）、替换头像与调节边框/阴影、插入正文插图或底层水印、实时观摩修改过程或导出 PDF/PNG/MD** 时，使用 `cvkit` MCP Server（`https://codecv.zalize.com/api/mcp`）。
+当用户希望**从零制作简历、修改已有简历、按目标岗位 JD 定制简历、口语草稿转专业经历、考研/保研/申博/学术 CV 编写、出海欧美/日企双表定制、多栏（1–6 列 + 两端对齐）排版、严格控页、视觉体检或导出 PDF/PNG/MD** 时，调用 `cvkit` MCP Server（`https://codecv.zalize.com/api/mcp`）。
 
-- **鉴权方式**：`Authorization: Bearer cvk_...`（用户在 `https://codecv.zalize.com/account#agent` 一键签发；同一把密钥同时兼容 MCP `/api/mcp` 与全部简历业务 REST API `/api/resumes/*`、`/api/master/*`、`/api/media`、`/api/export`、`/api/measure`）。
-- **详细语法与排版参考**：编辑正文、编写 CVMD 1.0 多栏或设置插图/水印前，按需阅读 `references/syntax.md`（网页版完整指南与 64 别名图标速查墙见 `https://codecv.zalize.com/docs/cvmd-syntax`）。
-
----
-
-## 核心黄金法则（必读）
-
-1. **第一时间把实时观摩链接交给用户**：
-   - `resume_get` 以及全部简历写/查/导出工具（`resume_create` / `resume_select` / `resume_patch` / `resume_insert_block` / `resume_layout_edit` / `resume_style_set` / `resume_avatar_set` / `resume_image_insert` / `resume_image_style` / `resume_inspect` / `resume_export` 等）都会返回结构化 JSON，包含稳定的 24 小时免登录只读链接 `liveWatchUrl`（`/live/:id?t=lwt_...`）和编辑器接管链接 `editorUrl`（`/editor?r=:id`）；仅 `resume_md_get` 为节省 Token 直接返回纯 CVMD 1.0 Markdown（或带 `L1:` 行号）文本。
-   - **创建或定位到目标简历后，立刻把 `liveWatchUrl` 发给用户**——用户无需登录即可在浏览器打开该链接，实时看到你的每一次修改、蓝光定位改动行与右侧操作轨迹，随时可点「进入编辑器接管」亲自微调。
-2. **局部修改优先用 `resume_patch` / `resume_insert_block` / `resume_layout_edit`**：
-   - 先调用 `resume_md_get({ resumeId, withLineNumbers: true })` 获取带 `L1:` 行号的原文。
-   - **禁止为了改一两句话而整文重写**（既浪费 Token 又容易丢失模板的 `::: header` / `::: cols` / `==高亮==` 结构）；仅在整份简历从零重写时使用 `resume_md_set`。
-   - 每次修改请写清简洁中文 `summary`（如 `"量化字节跳动实习业绩指标"`），该摘要会实时显示在用户的实时观摩时间线上。
-3. **每次大改或控页后必须跑视觉自查闭环（`resume_inspect`）**：
-   - 调用 `resume_inspect({ resumeId })` 获取无水印高清 PNG 与真实 A4 / US Letter 指标（`pageCount`、`contentHeightPx`、`overflowPx`、`fits`）。
-   - 若用户要求严格 1 页（或 N 页）而 `fits === false`：
-     - 轻微溢出（`< 90px`）：先用 `resume_style_set` 微调字号（最低不低于 `12px`）、行距（最低不低于 `1.3`）或上下页边距（`marginY`）。
-     - 较大溢出（`>= 90px`）：用 `resume_patch` 精简低相关描述或删减冗余条目，再次 `resume_inspect` 直至 `fits === true` 且留白均衡。
-4. **所有写操作自动留档可回滚**：
-   - 每次改写正文前服务端自动存进 `resume_version`（保留最近 30 版）；若改坏可随时用 `resume_versions` + `resume_restore_version` 秒级回滚。
+- **鉴权方式**：`Authorization: Bearer cvk_...`（可在 `https://codecv.zalize.com/account#agent` 或编辑器右侧「本地 Agent」面板自动签发；同一把密钥同时兼容 MCP `/api/mcp` 与全部简历 REST API）。
+- **排版语法速查**：编写 CVMD 1.0 源码（含 1–6 列多栏、L/C/R/J 对齐、64 图标短码、插图与水印）前按需阅读 `references/syntax.md`（在线版：`https://codecv.zalize.com/docs/cvmd-syntax`）。
 
 ---
 
-## 两条标准工作流
+## 第一步：四轴精准路由（先按需只读 1–2 份 Playbook，再动手写稿）
 
-### 工作流 A：快速新建 / 修改单份简历（无需母库）
-1. **选皮肤**：调用 `template_list({ query })` 从 **160 套**中英文全行业皮肤中挑选合适 `templateId`（如中文前端常用 `22`、旗舰英文 `fg_01_ivy_classic` / `fg_02_silicon_mono`、带头像模板可搜 `头像`）。
-2. **创建简历**：调用 `resume_create({ templateId, title, targetPages, useTemplateSeed: true })`（或直接传入完整 CVMD 1.0 `contentMd`），**立刻向用户提供 `liveWatchUrl` 以便实时观摩**。
-3. **结构化编辑**：
-   - 读取行号：`resume_md_get({ resumeId, withLineNumbers: true })`
-   - 精准改文：`resume_patch({ resumeId, edits: [...], summary })`
-   - 插入新经历/多栏/表格/分割线：先 `snippet_list()` 查内置模块，再用 `resume_insert_block({ resumeId, snippetId, afterLine, summary })`
-   - 调整单行 `||` / 块级 `::: cols` 多栏列宽对齐或 GFM 表格对齐：`resume_layout_edit({ resumeId, line, action, ... })`
-   - 调整配色/字号/行距/字距/段距/模块距/页边距/纸张/ATS 无照片模式：`resume_style_set`
-   - 设置/移动头像及边框阴影：`resume_avatar_set`（传入 Base64 data URL 会自动转存 R2 短链 `/i/<hex12>.<ext>`）
-   - 插入正文插图并调控对齐/浮动/底层水印：`resume_image_insert` + **`resume_image_style`**
-4. **视觉自查与导出**：
-   - `resume_inspect({ resumeId })` 确认视觉美观与 `fits === true`
-   - `resume_export({ resumeId, format: 'pdf' | 'png' | 'md', filename })` 导出定稿（`md` 导出会自动将 `/i/<key>` 展开为绝对 URL），并返回最终页数、`liveWatchUrl` 与 `editorUrl`（如需公开分享再调 `resume_share_set({ resumeId, enabled: true })`）。
+收到用户需求后，先判定**场景（22 类）+ 特殊人群（8 类）+ 行业（16 类）**，只读取命中的 1–2 份本地手册即可获得行业顶级顾问级规范（切勿把 10 份全读浪费上下文）：
 
-### 工作流 B：维护大简历母库并按 JD 批量定制
-1. 调用 `master_list` 获取 `masterId`；如尚未建库且用户给了旧简历，用 `master_import_structured` 一次性按 `section`（`education` / `internship` / `project` / `award` / `skill` / `selfeval` / `other`）与多版本 `variants` 结构化入库。
-2. 调用 `master_get({ masterId })` 浏览全部经历与写法版本；必要时用 `item_upsert` / `variant_update` 为目标岗位补充定制写法。
-3. 调用 `resume_select({ masterId, templateId, title, targetJd, targetPages, selections })` 拼装成稿并落库，向用户展示 `liveWatchUrl`。
-4. 进入视觉自查与局部精修循环（`resume_inspect` -> `resume_patch` / `resume_style_set` -> `resume_inspect`）直至达标后 `resume_export`。
+| 场景分组 | 涵盖细分场景 | 必读手册（`references/playbooks/`） |
+|---|---|---|
+| **校招与实习** | 暑期/日常实习 · 秋招/春招应届 · 管培生/央国企校招 | `01-campus-intern.md` |
+| **社招与转型** | 社招 1–5 年 · 资深专家/架构师 5+ 年 · 跨行转岗/转型 | `02-social-career-change.md` |
+| **高管/自由/创业** | 总监/VP/CxO · 自由职业/独立顾问 · 创业者/BP 简历 | `03-executive-freelance-founder.md` |
+| **国内升学双轨** | 考研复试（导师面，初试分置顶）· 保研夏令营/预推免（严格区分！） | `04-domestic-grad.md` |
+| **申博与学术 CV** | 申博/读博申请（申请-考核 & 海外 PhD）· 教职/博后/基金学术 CV（不强压 1 页） | `05-phd-academic-cv.md` |
+| **体制与持证专技** | 选调生/公考/事业编 · 央国企/银行 · 医师/律所/CPA/建筑/教师 | `06-public-licensed.md` |
+| **创意与一线技工** | 创意设计/影视传媒/游戏美术 · 蓝领技工/技能工匠/生产运维 | `07-creative-bluecollar.md` |
+| **出海与国际留学** | 欧美澳外企（ATS Blind · US Letter）· 欧新港澳 · 日企双表 · 海外留学 Master | `08-global-overseas.md` |
+| **八大特殊人群叠加** | 大专高职专升本 · 985名校 · 留学生回国 · 退伍军人 · 宝妈空窗重返 · 45+资深 · 跨专业 · 残障友好 | `09-personas-special.md` |
+| **行业 KPI 与动词库** | 16 大行业硬核 KPI 指标 · 14 大学科转换矩阵 · 中英文强动词 & 反 AI 废话对照 | `10-industries-majors.md` |
+
+---
+
+## 第二步：出厂级成品四道质量闸（全部通过才可交付！）
+
+每份简历交付前必须逐项验证以下四道闸：
+
+1. **闸 1 · 内容真实与反废话（Content Integrity & Anti-Slop）**：
+   - **绝不编造**用户未提供的公司名、院校、论文、执业证或虚假绝对数字；缺少具体量化数据时，保留原事实并用 **`[约 X%]` / `[约 X 人]`** 显性占位并在交付汇报中列出待核实清单。
+   - 彻底清除「负责/参与/协助/精通 Office/性格开朗/抗压能力强」等 AI 空话，全部升级为 STAR/XYZ 强动词 + 方法 + 结果表达。
+2. **闸 2 · 场景与人群严格对齐（Domain & Persona Fit）**：
+   - 考研复试 ≠ 保研 ≠ 申博 ≠ 学术 CV；蓝领技工严禁互联网黑话；欧美外企与海外 PhD/留学严格执行 `atsBlind: true`（隐藏照片、删除年龄/性别/婚姻/政治面貌）与 `paperSize: "letter"`（美加）。
+3. **闸 3 · CVMD 1.0 排版与控页精度（Typography & Layout）**：
+   - 顶部规范使用 `::: header` + 图标短码；每段教育/工作/实习/项目头部用单行多栏支持 **1–6 列**与 **`L / C / R / J`（左/中/右/两端对齐）**，如 `{44L 32C 24R} **公司** || 职位 || 2023.06 - 至今`。
+   - 单页简历目标填充率 **82%–96%**（既不超页溢出，也不底部留白半页）；多页简历与学术 CV 严禁出现只剩 2–3 行的半空尾页与页底孤立小节标题。
+4. **闸 4 · 视觉渲染与 ATS 实测闭环（Visual & ATS Gate）**：
+   - 大改或控页完成后**必须调用 `resume_inspect({ resumeId })` 查看真实渲染 PNG 与像素高度**（`fits === true`），并调用 `resume_ats_audit({ resumeId })` 复核 ATS 评分与 JD 关键词覆盖率。
+   - 若轻微溢出（`< 90px`）用 `resume_style_set` 微调字号（最低 `12px`）、行距（最低 `1.3`）或上下边距；较大溢出（`>= 90px`）用 `resume_patch` 精简低相关描述，再次 `resume_inspect` 直到完美。
+
+---
+
+## 核心工程黄金法则
+
+1. **第一时间把实时观摩链接发给用户**：几乎全部简历工具均返回 24 小时免登录只读链接 `liveWatchUrl`（`/live/:id?t=lwt_...`）和编辑器链接 `editorUrl`（`/editor?r=:id`）。创建或定位简历后立刻发给用户，让用户实时看到你的每次蓝光改稿。
+2. **外科手术式局部修改优先**：修改已有简历时，先 `resume_md_get({ resumeId, withLineNumbers: true })` 拿 `L1:` 行号，再用 `resume_patch` / `resume_insert_block` / `resume_layout_edit` 精准修改，**禁止为改几句话而整文重写**。每次调用写清简洁中文 `summary`。
+3. **写前自动快照，随时秒级回滚**：所有正文改写都会自动落档至 `resume_version`（保留 30 版），可用 `resume_versions` + `resume_restore_version` 一键恢复。
+
+---
+
+## 两条标准执行工作流
+
+### 工作流 A：新建 / 精修单份简历
+1. **读手册 + 选皮肤**：按四轴路由读 1–2 份 Playbook → `template_list({ query, lang })` 从 **160 套**皮肤选定 `templateId`。
+2. **创建并分享实时观摩**：`resume_create({ templateId, title, targetPages, useTemplateSeed: true })` → 立刻给用户发 `liveWatchUrl`。
+3. **结构化改稿与精调**：`resume_md_get` → `resume_patch` / `resume_insert_block` / `resume_layout_edit`（支持 1–6 列与 `left/center/right/justify`）→ `resume_style_set`（配色/字号/行距/页边距/纸张/ATS 无照片/正文两端对齐）→ `resume_avatar_set` / `resume_image_insert` / `resume_image_style`。
+4. **四道闸验收与交付**：`resume_ats_audit` + `resume_inspect` 确认视觉与指标全部达标 → `resume_export({ resumeId, format: 'pdf' | 'png' | 'md' })` 交付定稿，汇报改写亮点与 `[约 X%]` 待确认清单。
+
+### 工作流 B：大简历母库维护 + 多 JD 批量定制
+1. `master_list` 获取 `masterId`（空库时用 `master_import_structured` 一次性按 `section` 与多版本 `variants` 入库）。
+2. `master_get({ masterId })` 审视全部经历，按需 `item_upsert` / `variant_update`。
+3. `resume_select({ masterId, templateId, title, targetJd, targetPages, selections })` 拼装成稿 → 发 `liveWatchUrl` → 执行四道闸验收闭环与导出。
 
 ---
 
@@ -60,20 +76,17 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 
 | 分类 | 工具名 | 用途 |
 |---|---|---|
-| 发现与模板（2） | `template_list`、`snippet_list` | 检索 160 套全行业皮肤模板与 10 种内置 CVMD 1.0 结构化模块 |
+| 发现与模板（2） | `template_list`、`snippet_list` | 检索 160 套全行业皮肤与 10 种内置 CVMD 1.0 结构化模块 |
 | 大简历母库（5） | `master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update` | 维护跨岗位经历母库与多版本写法 |
 | 简历生命周期（7） | `resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete` | 创建、查询、按 JD 拼装、改名/换肤/控页与删除 |
-| 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 带行号读取、外科手术 Patch、安全插块、多栏/表格编辑、全量样式、头像边框阴影、正文插图与底层水印调控 |
-| 体检/分享/历史/交付（6） | `resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export` | ATS 评分与 JD 缺词检测、公开链接、30 版快照回滚、PNG 视觉自查、PDF/PNG/MD 导出 |
+| 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 行号读取、局部 Patch、安全插块、1–6 列/表格/两端对齐、样式控页、头像边框阴影、插图与底层水印 |
+| 体检/分享/历史/交付（6） | `resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export` | ATS 评分与 JD 缺词检测、公开分享、30 版快照回滚、高清 PNG 视觉自查、PDF/PNG/MD 导出 |
 
 ---
 
 ## 无 MCP 客户端时的 REST API 兜底
-若运行环境仅支持 HTTP 请求（如脚本/CI），同样使用 `Authorization: Bearer cvk_...`：
-- `POST /api/media`（multipart `file` 上传 PNG/JPEG/WebP/GIF 至 R2，返回 `{ path: "/i/<hex12>.<ext>" }`）
-- `GET /api/resumes` / `POST /api/resumes` / `PATCH /api/resumes/:id` / `DELETE /api/resumes/:id`
-- `POST /api/resumes/:id/live-token`（签发 24h 实时观摩链接）
-- `GET /api/live/:id?t=<watchToken>&since=<rev>`（免登录轻量轮询）
-- `POST /api/measure`（测量页数与溢出像素）
-- `POST /api/export`（导出 PDF / PNG 二进制）
-- 注：令牌管理 `/api/mcp-tokens*` 与管理后台 `/api/admin/*` 严格限制仅允许网页登录 JWT，不可用 `cvk_*` 访问。
+同样使用 `Authorization: Bearer cvk_...`：
+- `POST /api/media`（multipart `file` 上传图片至 R2，返回 `/i/<hex12>.<ext>`）
+- `GET/POST /api/resumes`、`PATCH/DELETE /api/resumes/:id`、`POST /api/resumes/:id/live-token`、`GET /api/live/:id?t=<watchToken>&since=<rev>`
+- `POST /api/measure`（像素测量）、`POST /api/export`（导出 PDF / PNG）
+- 注：`/api/mcp-tokens*` 与 `/api/admin/*` 仅允许网页登录态 JWT 访问。

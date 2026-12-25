@@ -285,6 +285,14 @@ const PreviewPane = forwardRef<
     onMoveModule?: (moduleIdx: number, delta: -1 | 1) => void
     onDeleteModule?: (moduleIdx: number, title: string) => void
     onAskAiForSelection?: (sel: AgentSelectionContext, presetPrompt?: string) => void
+    onAddReviewComment?: (c: {
+      source: 'canvas'
+      line?: number
+      sectionTitle?: string
+      excerpt: string
+      comment: string
+    }) => void
+    pendingCommentCount?: number
     onRequireLogin?: (reason: string) => void
   }
 >(function PreviewPane(
@@ -316,6 +324,8 @@ const PreviewPane = forwardRef<
     onMoveModule,
     onDeleteModule,
     onAskAiForSelection,
+    onAddReviewComment,
+    pendingCommentCount = 0,
     onRequireLogin,
   },
   apiRef,
@@ -416,15 +426,19 @@ const PreviewPane = forwardRef<
   const [aiBarCmd, setAiBarCmd] = useState('')
   const [aiBarPreview, setAiBarPreview] = useState('')
   const [aiBarErr, setAiBarErr] = useState('')
+  const [commentBarOpen, setCommentBarOpen] = useState(false)
+  const [commentBarDraft, setCommentBarDraft] = useState('')
   const aiReqSeqRef = useRef(0)
   const aiTargetRef = useRef<{ line: number; col?: number; flexCol?: number } | null>(null)
   const [hoveredModule, setHoveredModule] = useState<HoveredModuleBox | null>(null)
   const [linkDraft, setLinkDraft] = useState('https://')
   const colDistOpenRef = useRef(false)
   const aiBarOpenRef = useRef(false)
+  const commentBarOpenRef = useRef(false)
   linkPopoverOpenRef.current = linkPopoverOpen
   colDistOpenRef.current = colDistOpen
   aiBarOpenRef.current = aiBarOpen
+  commentBarOpenRef.current = commentBarOpen
 
   const markToolbarPointerActive = useCallback(() => {
     toolbarPointerActiveRef.current = true
@@ -927,6 +941,8 @@ const PreviewPane = forwardRef<
       setAiBarCmd('')
       setAiBarPreview('')
       setAiBarErr('')
+      setCommentBarOpen(false)
+      setCommentBarDraft('')
       setColDistOpen(false)
       savedRangeRef.current = null
       if (rerenderAfter) {
@@ -1673,6 +1689,7 @@ const PreviewPane = forwardRef<
         linkPopoverOpenRef.current ||
         colDistOpenRef.current ||
         aiBarOpenRef.current ||
+        commentBarOpenRef.current ||
         toolbarPointerActiveRef.current ||
         switchingToEditableRef.current
       ) {
@@ -2574,6 +2591,7 @@ const PreviewPane = forwardRef<
                           setColDistOpen(false)
                           setLinkPopoverOpen(false)
                           setInsertMenuOpen(false)
+                          setCommentBarOpen(false)
                           setAiBarErr('')
                           setAiBarPreview('')
                           setAiBarOpen(v => !v)
@@ -2587,6 +2605,34 @@ const PreviewPane = forwardRef<
                         <Icon name="sparkles" size={11.5} />
                         <span>AI 改这行</span>
                       </button>
+                      {onAddReviewComment && (
+                        <button
+                          type="button"
+                          title="Codex 风格批注：标注当前行的修改意见，支持先标多处再让 AI Agent 一键批量执行"
+                          aria-expanded={commentBarOpen}
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => {
+                            setColDistOpen(false)
+                            setLinkPopoverOpen(false)
+                            setInsertMenuOpen(false)
+                            setAiBarOpen(false)
+                            setCommentBarOpen(v => !v)
+                          }}
+                          className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border text-[11px] font-medium cursor-pointer ${
+                            commentBarOpen
+                              ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                              : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
+                          }`}
+                        >
+                          <Icon name="comment-add" size={11.5} />
+                          <span>批注</span>
+                          {pendingCommentCount > 0 && (
+                            <span className="px-1 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-studio-mono text-[9.5px] leading-4">
+                              {pendingCommentCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
                     </>
                   )}
 
@@ -2618,11 +2664,24 @@ const PreviewPane = forwardRef<
                     <span className="px-1.5 font-studio-mono text-[10.5px] text-[var(--accent-fg)] font-semibold">
                       第 {fc.activeColIdx + 1}/{fc.columns.length} 列
                     </span>
-                    {(['left', 'center', 'right'] as const).map(al => {
+                    {(['left', 'center', 'right', 'justify'] as const).map(al => {
                       const active = curCol?.align === al
                       const iconName =
-                        al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'
-                      const label = al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'
+                        al === 'left'
+                          ? 'align-left'
+                          : al === 'center'
+                            ? 'align-center'
+                            : al === 'right'
+                              ? 'align-right'
+                              : 'align-justify'
+                      const label =
+                        al === 'left'
+                          ? '左对齐'
+                          : al === 'center'
+                            ? '居中对齐'
+                            : al === 'right'
+                              ? '右对齐'
+                              : '两端对齐'
                       return (
                         <button
                           key={al}
@@ -2844,6 +2903,100 @@ const PreviewPane = forwardRef<
                       {linkError}
                     </span>
                   )}
+                </div>
+              )}
+
+              {/* Codex 风格画布行内批注输入条（标注当前行 L# 并推入 Agent 待处理队列） */}
+              {commentBarOpen && !activeTextEdit.isHr && onAddReviewComment && (
+                <div
+                  className="px-2.5 py-2 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] flex flex-wrap items-center gap-1.5 text-[11.5px]"
+                  onMouseDown={e => e.stopPropagation()}
+                >
+                  <Icon name="comment" size={12.5} className="text-[var(--accent-fg)] shrink-0" />
+                  <span className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
+                    L{activeTextEdit.line + 1}
+                  </span>
+                  <input
+                    type="text"
+                    autoFocus
+                    aria-label="给当前行添加 Agent 审阅批注"
+                    placeholder="写下批注（如：改成 STAR 量化成果、换成更专业动词），回车加入队列…"
+                    value={commentBarDraft}
+                    onChange={e => setCommentBarDraft(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Escape') {
+                        e.stopPropagation()
+                        setCommentBarOpen(false)
+                        setCommentBarDraft('')
+                        activeEditRef.current?.el.focus()
+                        return
+                      }
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing && commentBarDraft.trim()) {
+                        e.preventDefault()
+                        const cur = activeEditRef.current
+                        if (!cur) return
+                        const rawLine = serializeEditableDomToMd(cur.el).trim()
+                        const enclosingMod = cur.el.closest('.resume-module') as HTMLElement | null
+                        const resolvedSectionTitle =
+                          activeTextEdit.moduleCtx?.title ||
+                          enclosingMod?.getAttribute('data-module-title')?.trim() ||
+                          enclosingMod?.querySelector('h2')?.textContent?.trim() ||
+                          undefined
+                        onAddReviewComment({
+                          source: 'canvas',
+                          line: cur.line + 1,
+                          sectionTitle: resolvedSectionTitle,
+                          excerpt: rawLine.slice(0, 140),
+                          comment: commentBarDraft.trim(),
+                        })
+                        setCommentBarDraft('')
+                        setCommentBarOpen(false)
+                        cur.el.focus()
+                      }
+                    }}
+                    className="h-6 flex-1 min-w-[180px] px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                  />
+                  <button
+                    type="button"
+                    disabled={!commentBarDraft.trim()}
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => {
+                      const cur = activeEditRef.current
+                      if (!cur || !commentBarDraft.trim()) return
+                      const rawLine = serializeEditableDomToMd(cur.el).trim()
+                      const enclosingMod = cur.el.closest('.resume-module') as HTMLElement | null
+                      const resolvedSectionTitle =
+                        activeTextEdit.moduleCtx?.title ||
+                        enclosingMod?.getAttribute('data-module-title')?.trim() ||
+                        enclosingMod?.querySelector('h2')?.textContent?.trim() ||
+                        undefined
+                      onAddReviewComment({
+                        source: 'canvas',
+                        line: cur.line + 1,
+                        sectionTitle: resolvedSectionTitle,
+                        excerpt: rawLine.slice(0, 140),
+                        comment: commentBarDraft.trim(),
+                      })
+                      setCommentBarDraft('')
+                      setCommentBarOpen(false)
+                      cur.el.focus()
+                    }}
+                    className="h-6 px-2.5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-45 text-[11px] font-medium cursor-pointer"
+                  >
+                    加入队列
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="关闭批注输入条"
+                    onClick={() => {
+                      setCommentBarOpen(false)
+                      setCommentBarDraft('')
+                      activeEditRef.current?.el.focus()
+                    }}
+                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  >
+                    <Icon name="x" size={11.5} />
+                  </button>
                 </div>
               )}
 
@@ -3142,6 +3295,8 @@ const PreviewPane = forwardRef<
                 )}
                 activeColIdx={activeTextEdit.flexCtx.activeColIdx}
                 onChange={handleFlexDistribution}
+                onAddColumn={activeTextEdit.flexCtx.columns.length < 6 ? handleAddFlexCol : undefined}
+                onRemoveColumn={activeTextEdit.flexCtx.columns.length > 2 ? handleRemoveFlexCol : undefined}
                 onClose={closeColDistAndRestoreFocus}
               />
             </div>

@@ -576,25 +576,25 @@ function pXml(runsXml: string, pPr = ''): string {
 
 interface ColSpec {
   widthPct: number
-  align: 'left' | 'center' | 'right'
+  align: 'left' | 'center' | 'right' | 'justify'
   lines: string[]
 }
 
 function parseColDirectiveArgs(
   rest: string,
-  defaultAlign: 'left' | 'center' | 'right',
+  defaultAlign: 'left' | 'center' | 'right' | 'justify',
 ): {
   widthPct: number | null
-  align: 'left' | 'center' | 'right'
+  align: 'left' | 'center' | 'right' | 'justify'
 } {
   const parts = rest.trim().split(/\s+/).filter(Boolean)
   let widthPct: number | null = null
-  let align: 'left' | 'center' | 'right' = defaultAlign
+  let align: 'left' | 'center' | 'right' | 'justify' = defaultAlign
   for (const p of parts) {
     if (/^\d{1,3}%?$/.test(p)) {
       const n = Number(p.replace('%', ''))
       if (n >= 5 && n <= 95) widthPct = n
-    } else if (p === 'left' || p === 'center' || p === 'right') {
+    } else if (p === 'left' || p === 'center' || p === 'right' || p === 'justify') {
       align = p
     }
   }
@@ -618,7 +618,14 @@ function buildBorderlessColTableXml(
   const cellsXml = cols
     .map((col, idx) => {
       const cellW = colWidths[idx]
-      const jc = col.align === 'right' ? 'right' : col.align === 'center' ? 'center' : 'left'
+      const jc =
+        col.align === 'right'
+          ? 'right'
+          : col.align === 'center'
+            ? 'center'
+            : col.align === 'justify'
+              ? 'both'
+              : 'left'
       const body = col.lines
         .filter(l => l.trim().length > 0)
         .map(l => {
@@ -923,7 +930,7 @@ function buildDocumentBodyXml(
     // CVMD 1.0 block multi-column: ::: cols [specs] ... ||| ... :::
     if (isCvmdColsOpen(trimmed)) {
       const headerSpecs = parseCvmdColsSpecs(trimmed)
-      const rawCols: Array<{ widthPct: number | null; align: 'left' | 'center' | 'right'; lines: string[] }> = [
+      const rawCols: Array<{ widthPct: number | null; align: 'left' | 'center' | 'right' | 'justify'; lines: string[] }> = [
         { widthPct: headerSpecs[0]?.width ?? null, align: headerSpecs[0]?.align ?? 'left', lines: [] },
       ]
       let depth = 1
@@ -974,7 +981,7 @@ function buildDocumentBodyXml(
     const startMatch = trimmed.match(/^:::\s*start(?:\s+(.*))?$/i)
     if (startMatch) {
       const firstArgs = parseColDirectiveArgs(startMatch[1] || '', 'left')
-      const rawCols: Array<{ widthPct: number | null; align: 'left' | 'center' | 'right'; lines: string[] }> = [
+      const rawCols: Array<{ widthPct: number | null; align: 'left' | 'center' | 'right' | 'justify'; lines: string[] }> = [
         { widthPct: firstArgs.widthPct, align: firstArgs.align, lines: [] },
       ]
       i++

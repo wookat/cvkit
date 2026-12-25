@@ -497,7 +497,7 @@ export function addFlexColumnAfter(
   const newColIdx = ctx.activeColIdx + 1
 
   if (ctx.kind === 'single-line') {
-    if (ctx.columns.length >= 4) return { md, focusLineIdx: lineIdx, focusFlexColIdx: ctx.activeColIdx }
+    if (ctx.columns.length >= 6) return { md, focusLineIdx: lineIdx, focusFlexColIdx: ctx.activeColIdx }
     const parsed = parseSingleLineCols(lines[lineIdx])
     if (!parsed) return { md, focusLineIdx: lineIdx }
     const nextCols = [...parsed.cols]

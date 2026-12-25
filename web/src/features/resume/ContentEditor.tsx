@@ -112,7 +112,7 @@ export function wrapDirectives(md: string): string {
     if (
       single &&
       single.cols.length >= 2 &&
-      single.cols.length <= 4 &&
+      single.cols.length <= 6 &&
       !rawLine.includes('```') &&
       !rawLine.includes('![')
     ) {
@@ -141,7 +141,7 @@ export function wrapDirectives(md: string): string {
         j++
       }
 
-      if (depth === 0 && !hasNested && colCount >= 2 && colCount <= 4) {
+      if (depth === 0 && !hasNested && colCount >= 2 && colCount <= 6) {
         const blockLines = lines.slice(i, j + 1)
         const inner = blockLines.slice(1, -1)
         const hasDisallowed = inner.some(
@@ -177,7 +177,7 @@ export function wrapDirectives(md: string): string {
         j++
       }
 
-      if (depth === 0 && !hasNestedOrEnvelope && colCount >= 2 && colCount <= 4) {
+      if (depth === 0 && !hasNestedOrEnvelope && colCount >= 2 && colCount <= 6) {
         const blockLines = lines.slice(i, j + 1)
         const inner = blockLines.slice(1, -1)
         const hasDisallowed = inner.some(
@@ -762,17 +762,17 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
             })
             actions.appendChild(ratioBtn)
 
-            if (count < 4) {
+            if (count < 6) {
               const addBtn = document.createElement('button')
               addBtn.type = 'button'
               addBtn.className = 'cv-col-btn'
               addBtn.textContent = '+ 加一列'
-              addBtn.title = '在右侧增加一列（最多 4 列）'
+              addBtn.title = '在右侧增加一列（最多 6 列）'
               addBtn.addEventListener('mousedown', e => e.preventDefault())
               addBtn.addEventListener('click', e => {
                 e.stopPropagation()
                 const latest = getLatest()
-                if (latest.contents.length >= 4) return
+                if (latest.contents.length >= 6) return
                 const nextCount = latest.contents.length + 1
                 commitBlock(
                   {
@@ -803,7 +803,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
               cell.className = 'cv-col-cell'
 
               // Left & right insert +
-              if (count < 4) {
+              if (count < 6) {
                 const addLeft = document.createElement('button')
                 addLeft.type = 'button'
                 addLeft.className = 'cv-col-edge cv-col-edge-left'
@@ -813,7 +813,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                 addLeft.addEventListener('click', e => {
                   e.stopPropagation()
                   const latest = getLatest()
-                  if (latest.contents.length >= 4) return
+                  if (latest.contents.length >= 6) return
                   const nextCount = latest.contents.length + 1
                   const nextContents = [...latest.contents]
                   nextContents.splice(idx, 0, '')
@@ -839,7 +839,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
                 addRight.addEventListener('click', e => {
                   e.stopPropagation()
                   const latest = getLatest()
-                  if (latest.contents.length >= 4) return
+                  if (latest.contents.length >= 6) return
                   const nextCount = latest.contents.length + 1
                   const nextContents = [...latest.contents]
                   nextContents.splice(idx + 1, 0, '')
