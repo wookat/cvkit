@@ -528,7 +528,18 @@ export function deleteCanvasEmptyLine(
 
 export function stripCanvasEditorAttrs(paperEl: HTMLElement): string {
   const clone = paperEl.cloneNode(true) as HTMLElement
+  clone.removeAttribute('data-cv-paper-view')
+  clone.removeAttribute('data-cv-dragging')
+  clone.style.removeProperty('height')
   for (const el of Array.from(clone.querySelectorAll('*'))) {
+    const hm = el as HTMLElement
+    if (hm.getAttribute('data-cv-pb-push') === '1') {
+      const origMt = hm.getAttribute('data-cv-pb-orig-mt') || ''
+      if (origMt) hm.style.marginTop = origMt
+      else hm.style.removeProperty('margin-top')
+    }
+    el.removeAttribute('data-cv-pb-push')
+    el.removeAttribute('data-cv-pb-orig-mt')
     el.removeAttribute('data-md-line')
     el.removeAttribute('data-md-col')
     el.removeAttribute('data-md-flex-col')

@@ -3,9 +3,18 @@ import { canonicalImageKey, isAvatarImageRef, normalizeCanonicalImageSrc } from 
 
 export type AvatarShape = 'circle' | 'square' | 'round-square'
 export type PaperSize = 'a4' | 'letter'
+export type PaperViewMode = 'paged' | 'stitched' | 'infinite'
 export type ImageShadow = 'none' | 'soft' | 'strong'
 export type ImageAlign = 'left' | 'center' | 'right'
 export type ImagePlacement = 'inline' | 'floating' | 'watermark'
+
+export function resolvePaperViewMode(opts?: Pick<PaperOptions, 'paperView' | 'showPages'>): PaperViewMode {
+  if (opts?.paperView === 'paged' || opts?.paperView === 'stitched' || opts?.paperView === 'infinite') {
+    return opts.paperView
+  }
+  if (opts?.showPages === false) return 'infinite'
+  return 'paged'
+}
 
 /** 简历纸张内头像与正文图片的可选阴影预设（仅作用于简历纸张内 <img> 内联样式，绝不触碰工作台 UI） */
 export const IMAGE_SHADOW_CSS: Readonly<Record<ImageShadow, string>> = {
@@ -143,6 +152,7 @@ export type PaperOptions = {
   lineHeight?: number
   color?: string
   showPages?: boolean
+  paperView?: PaperViewMode
   fontFamily?: string
   avatar?: AvatarConfig
   images?: Record<string, InlineImageConfig>
@@ -712,12 +722,13 @@ export const PAPER_RESET = `
 export function paperStyle(seed: TemplateSeed, opts: PaperOptions = {}): Record<string, string> {
   const size = resolvePaperSize(opts, seed)
   const dim = PAPER_DIMENSIONS[size]
+  const view = resolvePaperViewMode(opts)
   return {
     '--paper-width': `${dim.widthPx}px`,
     '--paper-height': `${dim.heightPx}px`,
     '--A4_width': `${dim.widthPx}px`,
     '--A4_height': `${dim.heightPx}px`,
-    'min-height': `${dim.heightPx}px`,
+    'min-height': view === 'infinite' ? '520px' : `${dim.heightPx}px`,
     '--markdown-primary-color': seed.primaryColor || '#000',
     '--markdown-primary-bg-color': opts.color || seed.primaryBgColor || '#333',
     'font-family': opts.fontFamily || `"${seed.font || 'Noto Serif SC'}", 'Noto Sans SC', serif`,

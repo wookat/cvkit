@@ -152,6 +152,9 @@ export function sanitizeClientPaperOpts(raw: unknown): PaperOptions {
   if (o.paperSize === 'a4' || o.paperSize === 'letter') {
     out.paperSize = o.paperSize
   }
+  if (o.paperView === 'paged' || o.paperView === 'stitched' || o.paperView === 'infinite') {
+    out.paperView = o.paperView
+  }
   if (o.atsBlind === true) {
     out.atsBlind = true
   }

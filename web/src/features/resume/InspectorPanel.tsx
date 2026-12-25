@@ -16,6 +16,7 @@ import {
   normalizeAvatarUrl,
   PAPER_DIMENSIONS,
   resolvePaperSize,
+  resolvePaperViewMode,
   type AvatarConfig,
   type AvatarShape,
   type ElementStyleKey,
@@ -26,6 +27,7 @@ import {
   type InspectedElementInfo,
   type PaperOptions,
   type PaperSize,
+  type PaperViewMode,
   type TemplateSeed,
 } from './renderContract'
 import CustomCssModal from './CustomCssModal'
@@ -374,6 +376,7 @@ export default function InspectorPanel({
                   onOptsChange({
                     zoom: opts.zoom,
                     showPages: opts.showPages,
+                    paperView: opts.paperView,
                     color: '',
                     avatar: undefined,
                     images: opts.images,
@@ -1284,6 +1287,51 @@ export default function InspectorPanel({
               </button>
             )
           })}
+        </div>
+
+        <div className="space-y-1 pt-0.5">
+          <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)]">
+            <span>{locale === 'en' ? 'Canvas Page Mode' : '画板分页模式'}</span>
+            <span className="font-studio-mono">
+              {PAPER_DIMENSIONS[curPaperSize].label} · {PAPER_DIMENSIONS[curPaperSize].dimLabel}
+            </span>
+          </div>
+          <div
+            role="toolbar"
+            aria-label={locale === 'en' ? 'Canvas Page Mode' : '画板分页模式'}
+            className="grid grid-cols-3 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]"
+          >
+            {(
+              [
+                { id: 'paged', zh: '固定分页', en: 'Paged' },
+                { id: 'stitched', zh: '连续拼接', en: 'Stitched' },
+                { id: 'infinite', zh: '无限高度', en: 'Infinite' },
+              ] as const
+            ).map(item => {
+              const active = resolvePaperViewMode(opts) === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    onOptsChange({
+                      ...opts,
+                      paperView: item.id as PaperViewMode,
+                      showPages: item.id !== 'infinite',
+                    })
+                  }
+                  className={`h-6 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {locale === 'en' ? item.en : item.zh}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         {needsFit && (

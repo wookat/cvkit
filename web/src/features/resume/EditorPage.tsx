@@ -51,6 +51,7 @@ import {
   type AvatarConfig,
   type InlineImageConfig,
   type PaperOptions,
+  type PaperViewMode,
 } from './renderContract'
 import StructuredFormEditor from './StructuredFormEditor'
 import { readSavedStudioMode, saveStudioMode } from './studioMode'
@@ -64,6 +65,16 @@ const ContentEditor = lazy(() => import('./ContentEditor'))
 const AiAgentPanel = lazy(() => import('./AiAgentPanel'))
 
 const CATALOG_ENTRIES = SORTED_CATALOG_ENTRIES
+
+function readSavedPaperView(): PaperViewMode {
+  try {
+    const raw = localStorage.getItem('cvkit_paper_view')
+    if (raw === 'paged' || raw === 'stitched' || raw === 'infinite') return raw
+  } catch {
+    // ignore storage access errors
+  }
+  return 'paged'
+}
 
 const waitFrames = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -165,7 +176,11 @@ export default function EditorPage({
   const [tplDrawerOpen, setTplDrawerOpen] = useState(false)
   const [tplSearch, setTplSearch] = useState('')
 
-  const [opts, setOpts] = useState<PaperOptions>({ zoom: 1, color: '' })
+  const [opts, setOpts] = useState<PaperOptions>(() => ({
+    zoom: 1,
+    color: '',
+    paperView: readSavedPaperView(),
+  }))
   const optsLatestRef = useRef(opts)
   optsLatestRef.current = opts
   const [autoFitZoom, setAutoFitZoom] = useState(true)
@@ -922,6 +937,13 @@ export default function EditorPage({
   }
 
   const handleOptsChange = (next: PaperOptions, label = '调整排版样式') => {
+    if (next.paperView && next.paperView !== optsLatestRef.current.paperView) {
+      try {
+        localStorage.setItem('cvkit_paper_view', next.paperView)
+      } catch {
+        // ignore storage access errors
+      }
+    }
     if (hydratedRef.current && serializePaperOpts(next) !== serializePaperOpts(optsLatestRef.current)) {
       pushHistoryBeforeChange(label, false, 'opts')
       optsDirtyRef.current = true
@@ -929,6 +951,22 @@ export default function EditorPage({
     optsLatestRef.current = next
     setOpts(next)
   }
+
+  const handlePaperViewChange = useCallback((mode: PaperViewMode) => {
+    try {
+      localStorage.setItem('cvkit_paper_view', mode)
+    } catch {
+      // ignore storage access errors
+    }
+    const next: PaperOptions = {
+      ...optsLatestRef.current,
+      paperView: mode,
+      showPages: mode !== 'infinite',
+    }
+    if (hydratedRef.current) optsDirtyRef.current = true
+    optsLatestRef.current = next
+    setOpts(next)
+  }, [])
 
   const handleSelectCanvasModule = useCallback(
     (info: { moduleIdx: number; mdLine: number | null; title: string }) => {
@@ -1663,6 +1701,7 @@ export default function EditorPage({
           onMetrics={setPageMetrics}
           onZoomChange={setLiveZoom}
           onUserZoomChange={handleUserZoomChange}
+          onPaperViewChange={handlePaperViewChange}
           onCanvasMdChange={
             histPreviewVer
               ? undefined

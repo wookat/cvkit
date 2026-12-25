@@ -1,6 +1,6 @@
 import mammoth from 'mammoth'
 import { describe, expect, it } from 'vitest'
-import { buildResumeDocxBytes } from './docxExport'
+import { buildResumeDocxBytes, mapFontFamily } from './docxExport'
 
 const TINY_PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
@@ -109,8 +109,12 @@ alex@cvkit.example | +86 138-0000-1234 | R&D <Lead>
 
     const rawStr = new TextDecoder().decode(bytes)
     expect(rawStr).toContain('w:fill="6E2DEF"')
-    expect(rawStr).toContain('<w:left w:val="single"')
+    // Left-bar H2 renders inside a tight borderless table cell with exact line height so Word/WPS never stretches the bar
+    expect(rawStr).toContain('<w:tcBorders><w:top w:val="none"/><w:left w:val="single"')
+    expect(rawStr).toContain('w:lineRule="exact"')
+    expect(rawStr).toContain('w:lineRule="atLeast"')
     expect(rawStr).toContain('w:fill="F6F2FE"')
+    expect(rawStr).toContain('w:eastAsia="Microsoft YaHei"')
     expect(rawStr).toContain('<w:hyperlink r:id="')
     expect(rawStr).toContain('https://example.com')
     expect(rawStr).toContain('word/media/image1.png')
@@ -138,5 +142,24 @@ alex@cvkit.example | +86 138-0000-1234 | R&D <Lead>
     const parsed = await mammoth.extractRawText({ buffer: Buffer.from(bytes) })
     expect(parsed.value).toContain('Jordan Lee')
     expect(parsed.value).toContain('Distributed systems engineer')
+  })
+
+  it('never misclassifies sans-serif font stacks ending in ", serif" as SimSun', () => {
+    expect(mapFontFamily(`"Noto Sans SC", 'Noto Sans SC', serif`, true)).toEqual({
+      ascii: 'Microsoft YaHei',
+      eastAsia: 'Microsoft YaHei',
+    })
+    expect(mapFontFamily(`'PingFang SC', 'Inter', sans-serif`, true)).toEqual({
+      ascii: 'Microsoft YaHei',
+      eastAsia: 'Microsoft YaHei',
+    })
+    expect(mapFontFamily(`'Inter', -apple-system, sans-serif`, false)).toEqual({
+      ascii: 'Calibri',
+      eastAsia: 'Microsoft YaHei',
+    })
+    expect(mapFontFamily(`'Noto Serif SC', Georgia, serif`, true)).toEqual({
+      ascii: 'Georgia',
+      eastAsia: 'SimSun',
+    })
   })
 })

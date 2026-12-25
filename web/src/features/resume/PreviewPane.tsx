@@ -60,6 +60,7 @@ import {
   PAPER_DIMENSIONS,
   PAPER_RESET,
   resolvePaperSize,
+  resolvePaperViewMode,
   type AvatarConfig,
   type AvatarShape,
   type ElementStyleKey,
@@ -68,11 +69,13 @@ import {
   type InlineImageConfig,
   type InspectedElementInfo,
   type PaperOptions,
+  type PaperViewMode,
   type TemplateSeed,
 } from './renderContract'
 
 export const A4_HEIGHT_PX = 1123
 export const A4_WIDTH_PX = 794
+export const PAGE_GAP_PX = 24
 export const MIN_CANVAS_ZOOM = 0.3
 export const MAX_CANVAS_ZOOM = 2.0
 
@@ -254,6 +257,7 @@ const PreviewPane = forwardRef<
     onMetrics?: (m: PageMetrics) => void
     onZoomChange?: (zoom: number) => void
     onUserZoomChange?: (zoom: number | 'auto') => void
+    onPaperViewChange?: (mode: PaperViewMode) => void
     onCanvasMdChange?: (nextMd: string, forceSnapshot?: boolean) => void
     onAvatarChange?: (next: AvatarConfig | undefined) => void
     onAvatarBoxChange?: (box: AvatarMeasuredBox | null) => void
@@ -284,6 +288,7 @@ const PreviewPane = forwardRef<
     onMetrics,
     onZoomChange,
     onUserZoomChange,
+    onPaperViewChange,
     onCanvasMdChange,
     onAvatarChange,
     onAvatarBoxChange,
@@ -435,6 +440,10 @@ const PreviewPane = forwardRef<
   const paperDim = PAPER_DIMENSIONS[paperSize]
   const paperDimRef = useRef(paperDim)
   paperDimRef.current = paperDim
+  const paperView = resolvePaperViewMode(opts)
+  const paperViewRef = useRef<PaperViewMode>(paperView)
+  paperViewRef.current = paperView
+  const layoutGuardRef = useRef(false)
 
   const [metrics, setMetrics] = useState<PageMetrics>({
     contentHeightPx: paperDim.heightPx,
@@ -632,17 +641,213 @@ const PreviewPane = forwardRef<
     onAvatarBoxChangeRef.current?.(avatarBox)
   }, [])
 
+  const clearPagedBreaks = useCallback((el: HTMLElement) => {
+    const pushed = el.querySelectorAll('[data-cv-pb-push="1"]')
+    for (const node of Array.from(pushed)) {
+      const hm = node as HTMLElement
+      const origMt = hm.getAttribute('data-cv-pb-orig-mt') || ''
+      if (origMt) hm.style.marginTop = origMt
+      else hm.style.removeProperty('margin-top')
+      hm.removeAttribute('data-cv-pb-push')
+      hm.removeAttribute('data-cv-pb-orig-mt')
+    }
+    el.style.removeProperty('height')
+  }, [])
+
+  const measureFlowMaxBottom = useCallback((el: HTMLElement, zoom: number): number => {
+    const paperRect = el.getBoundingClientRect()
+    if (!paperRect || paperRect.height <= 0) return 0
+    let maxBottom = 0
+    const walk = (parent: HTMLElement) => {
+      for (const child of Array.from(parent.children)) {
+        const hm = child as HTMLElement
+        const tag = hm.tagName
+        if (tag === 'STYLE' || tag === 'SCRIPT') continue
+        let pos = hm.style.position
+        if (!pos) {
+          try {
+            pos = window.getComputedStyle(hm).position
+          } catch {
+            pos = ''
+          }
+        }
+        if (pos === 'absolute' || pos === 'fixed') continue
+        const r = hm.getBoundingClientRect()
+        if (r.height > 0) {
+          const b = (r.bottom - paperRect.top) / zoom
+          if (b > maxBottom) maxBottom = b
+        } else if (hm.children.length > 0) {
+          walk(hm)
+        }
+      }
+    }
+    walk(el)
+    return maxBottom
+  }, [])
+
+  const collectAtomicFlowBlocks = useCallback((el: HTMLElement): HTMLElement[] => {
+    const out: HTMLElement[] = []
+    const atomicTags = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'LI', 'PRE', 'BLOCKQUOTE', 'HR', 'TR', 'IMG'])
+    const walk = (parent: HTMLElement, depth: number) => {
+      if (depth > 8) return
+      for (const child of Array.from(parent.children)) {
+        const hm = child as HTMLElement
+        const tag = hm.tagName
+        if (tag === 'STYLE' || tag === 'SCRIPT') continue
+        let pos = hm.style.position
+        if (!pos) {
+          try {
+            pos = window.getComputedStyle(hm).position
+          } catch {
+            pos = ''
+          }
+        }
+        if (pos === 'absolute' || pos === 'fixed') continue
+        if (hm.classList.contains('head-layout') || hm.classList.contains('flex-layout') || atomicTags.has(tag)) {
+          out.push(hm)
+          continue
+        }
+        if (hm.children.length > 0) {
+          walk(hm, depth + 1)
+        } else {
+          out.push(hm)
+        }
+      }
+    }
+    walk(el, 0)
+    return out
+  }, [])
+
   const compute = useCallback((): PageMetrics => {
     const el = paperRef.current
     const tp = targetPagesRef.current ?? null
     const zoom = zoomRef.current > 0 ? zoomRef.current : 1
-    const rawH = el
-      ? Math.ceil(Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height / zoom))
-      : 0
     const pageH = paperDimRef.current.heightPx
-    const h = rawH > 0 ? rawH : pageH
-    const pageCount = Math.max(1, Math.ceil((h - 4) / pageH))
-    const overflowPx = tp ? h - tp * pageH : 0
+    const view = paperViewRef.current
+
+    let naturalH = pageH
+    let pageCount = 1
+
+    if (el) {
+      layoutGuardRef.current = true
+      try {
+        const isEditingNow = Boolean(activeEditRef.current)
+        if (!isEditingNow) {
+          clearPagedBreaks(el)
+        }
+
+        let padTop = 28
+        let padBottom = 28
+        try {
+          const cs = window.getComputedStyle(el)
+          padTop = Math.max(16, Math.min(64, Number.parseFloat(cs.paddingTop) || 28))
+          padBottom = Math.max(16, Math.min(64, Number.parseFloat(cs.paddingBottom) || 28))
+        } catch {
+          // ignore in non-browser tests
+        }
+
+        const flowBottom = measureFlowMaxBottom(el, zoom)
+        if (flowBottom > 0) {
+          naturalH = Math.max(200, Math.ceil(flowBottom + padBottom))
+        } else {
+          const fallbackRaw = Math.ceil(
+            Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height / zoom),
+          )
+          naturalH = fallbackRaw > 0 ? fallbackRaw : pageH
+        }
+
+        if (view === 'paged') {
+          const stride = pageH + PAGE_GAP_PX
+          const safeTop = Math.max(20, Math.min(56, padTop))
+          const safeBottom = Math.max(20, Math.min(56, padBottom))
+          const usablePageH = Math.max(240, pageH - safeTop - safeBottom)
+
+          if (!isEditingNow && flowBottom > 0) {
+            const blocks = collectAtomicFlowBlocks(el)
+            const getRelBox = (node: HTMLElement) => {
+              const pr = el.getBoundingClientRect()
+              const nr = node.getBoundingClientRect()
+              return {
+                top: (nr.top - pr.top) / zoom,
+                bottom: (nr.bottom - pr.top) / zoom,
+              }
+            }
+            const pushToNextSlot = (node: HTMLElement, nextSlotTop: number) => {
+              const before = getRelBox(node)
+              const delta = Math.ceil(nextSlotTop - before.top)
+              if (delta <= 0) return
+              node.setAttribute('data-cv-pb-orig-mt', node.style.marginTop || '')
+              let curMt = 0
+              try {
+                curMt = Number.parseFloat(window.getComputedStyle(node).marginTop) || 0
+              } catch {
+                curMt = 0
+              }
+              let appliedMt = Math.round(curMt + delta)
+              node.style.marginTop = `${appliedMt}px`
+              node.setAttribute('data-cv-pb-push', '1')
+              // 自校正一次 CSS 外边距折叠造成的偏差，确保精准落到下一页顶边距
+              const after = getRelBox(node)
+              if (after.top < nextSlotTop - 1) {
+                appliedMt += Math.ceil(nextSlotTop - after.top)
+                node.style.marginTop = `${appliedMt}px`
+              }
+            }
+
+            for (let i = 0; i < blocks.length; i++) {
+              const node = blocks[i]
+              const box = getRelBox(node)
+              const elH = box.bottom - box.top
+              if (elH <= 0 || elH >= usablePageH) continue
+              const slot = Math.max(0, Math.floor(Math.max(0, box.top) / stride))
+              const slotPrintableBottom = slot * stride + pageH - safeBottom
+              const nextSlotTop = (slot + 1) * stride + safeTop
+
+              if (box.bottom > slotPrintableBottom + 1) {
+                pushToNextSlot(node, nextSlotTop)
+                continue
+              }
+
+              // 章节标题保护（keep-with-next）：避免孤立 H2/H3 留在页底而正文掉到下一页
+              if ((node.tagName === 'H2' || node.tagName === 'H3') && i + 1 < blocks.length) {
+                const nextBox = getRelBox(blocks[i + 1])
+                const combinedH = nextBox.bottom - box.top
+                if (nextBox.bottom > slotPrintableBottom + 1 && combinedH < usablePageH) {
+                  pushToNextSlot(node, nextSlotTop)
+                }
+              }
+            }
+          }
+
+          const pagedBottom = measureFlowMaxBottom(el, zoom)
+          if (pagedBottom > 0) {
+            pageCount = Math.max(1, Math.floor(Math.max(0, pagedBottom + safeBottom - 1) / stride) + 1)
+          } else {
+            pageCount = Math.max(1, Math.ceil((naturalH - 4) / pageH))
+          }
+          const totalPagedH = pageCount * pageH + (pageCount - 1) * PAGE_GAP_PX
+          el.style.minHeight = `${totalPagedH}px`
+          el.style.height = `${totalPagedH}px`
+          el.setAttribute('data-cv-paper-view', 'paged')
+        } else if (view === 'stitched') {
+          pageCount = Math.max(1, Math.ceil((naturalH - 4) / pageH))
+          el.style.minHeight = `${pageCount * pageH}px`
+          el.style.removeProperty('height')
+          el.setAttribute('data-cv-paper-view', 'stitched')
+        } else {
+          pageCount = Math.max(1, Math.ceil((naturalH - 4) / pageH))
+          el.style.minHeight = '520px'
+          el.style.removeProperty('height')
+          el.setAttribute('data-cv-paper-view', 'infinite')
+        }
+      } finally {
+        requestAnimationFrame(() => {
+          layoutGuardRef.current = false
+        })
+      }
+    }
+
+    const overflowPx = tp ? naturalH - tp * pageH : 0
     const sectionHeights: SectionHeight[] = el
       ? Array.from(el.querySelectorAll('.resume-module')).map(mod => {
           const hm = mod as HTMLElement
@@ -654,14 +859,14 @@ const PreviewPane = forwardRef<
         })
       : []
     return {
-      contentHeightPx: h,
+      contentHeightPx: naturalH,
       pageCount,
       targetPages: tp,
       overflowPx,
-      fits: tp ? h <= tp * pageH + 4 : true,
+      fits: tp ? naturalH <= tp * pageH + 4 : true,
       sectionHeights,
     }
-  }, [])
+  }, [clearPagedBreaks, collectAtomicFlowBlocks, measureFlowMaxBottom])
 
   const measureAndEmit = useCallback(() => {
     const m = compute()
@@ -1480,6 +1685,7 @@ const PreviewPane = forwardRef<
 
     let rafId = 0
     const ro = new ResizeObserver(() => {
+      if (layoutGuardRef.current) return
       cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => canvasHandlersRef.current.measureAndEmit())
     })
@@ -1659,7 +1865,7 @@ const PreviewPane = forwardRef<
   useEffect(() => {
     const id = requestAnimationFrame(measureAndEmit)
     return () => cancelAnimationFrame(id)
-  }, [targetPages, cssReady, effectiveZoom, measureAndEmit])
+  }, [targetPages, cssReady, effectiveZoom, paperView, measureAndEmit])
 
   // Agent 实时修改行电光蓝高亮脉冲与自动平滑滚动定位
   useEffect(() => {
@@ -2885,111 +3091,251 @@ const PreviewPane = forwardRef<
           </div>
         )}
 
-        {/* Figma 风格 A4 画板头（画板名 + 所改即所得提示 + 真实 210×297mm 与实时缩放比） */}
-        <div
-          className="mx-auto mb-1.5 flex items-center justify-between gap-3 px-0.5"
-          style={{ width: scaledWidth + 3, maxWidth: '100%' }}
-        >
-          <div
-            className={`flex items-center gap-1.5 text-[11px] font-medium truncate ${
-              overTarget ? 'text-[var(--status-danger-fg)]' : 'text-[var(--accent-fg)]'
-            }`}
-          >
-            <Icon name="maximize" size={11.5} />
-            <span className="truncate">
-              {paperDim.label} 画板 · {templateName || '简历预览'}
-              {targetPages
-                ? metrics.fits
-                  ? ` · ${metrics.pageCount}/${targetPages} 页`
-                  : ` · 超出 ${metrics.overflowPx}px`
-                : ` · ${metrics.pageCount} 页`}
-            </span>
-          </div>
-          <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
-            {canEditCanvas ? (
-              <>
-                <span>点击文字直改</span>
-                <span className="hidden sm:inline"> · Ctrl+滚轮缩放</span>
-                <span> · </span>
-              </>
-            ) : (
-              `${paperDim.dimLabel} · `
-            )}
-            {Math.round(effectiveZoom * 100)}%
-          </span>
-        </div>
+        {/* Figma 风格 A4 画板头（纸张实时高度感知 + 三态分页视图切换：固定分页 / 连续拼接 / 无限高度 + 缩放比） */}
+        {(() => {
+          const pageH = paperDim.heightPx
+          const singleFillPct = Math.round((metrics.contentHeightPx / pageH) * 100)
+          const overSingleMm = Math.max(1, Math.round((metrics.contentHeightPx - pageH) / 3.78))
+          const overTargetMm = Math.max(1, Math.round(metrics.overflowPx / 3.78))
+          const pageStatusTone = overTarget
+            ? 'text-[var(--status-danger-fg)]'
+            : metrics.pageCount > 1
+              ? 'text-[var(--status-warning-fg)]'
+              : 'text-[var(--status-success-fg)]'
+          const pageStatusDot = overTarget
+            ? 'bg-[var(--status-danger-solid)]'
+            : metrics.pageCount > 1
+              ? 'bg-[var(--status-warning-fg)]'
+              : 'bg-[var(--status-success-fg)]'
+          const pageStatusText = targetPages
+            ? metrics.fits
+              ? `${paperDim.label} · ${metrics.pageCount}/${targetPages} 页 · 已用 ${Math.min(100, Math.round((metrics.contentHeightPx / (targetPages * pageH)) * 100))}%`
+              : `${paperDim.label} · 超出 ${targetPages} 页 +${overTargetMm}mm`
+            : metrics.pageCount <= 1
+              ? `${paperDim.label} · 1 页内 · 已用 ${Math.min(100, singleFillPct)}%`
+              : `${paperDim.label} · 共 ${metrics.pageCount} 页 · 超 1 页 +${overSingleMm}mm`
 
-        {/* 零阴影锐利 1.5px 四边统一边框画板 + 1:1 屏幕像素等比直操叠层（外框 1:1 绘边，绝不被内层纸张溢出遮盖右/下边） */}
-        <div
-          className={`mx-auto relative w-fit border-[1.5px] bg-white ${
-            overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
-          }`}
-          onMouseLeave={() => setHoveredModule(null)}
-        >
-          <div
-            className="re-render relative bg-white overflow-hidden"
-            style={{ width: paperDim.widthPx, minHeight: paperDim.heightPx, zoom: effectiveZoom }}
-          >
-            <div
-              ref={host}
-              data-resume-preview
-              className={
-                cssReady ? 'opacity-100 transition-opacity duration-100' : 'opacity-0 pointer-events-none'
-              }
-            />
+          const stridePx = pageH + PAGE_GAP_PX
+          const pagedTotalH = metrics.pageCount * pageH + Math.max(0, metrics.pageCount - 1) * PAGE_GAP_PX
+          const stitchedTotalH = metrics.pageCount * pageH
 
-            {/* 冷加载样式骨架遮罩（确保绝不闪现原始无 CSS 黑白文本） */}
-            {!cssReady && (
+          return (
+            <>
               <div
-                role="status"
-                aria-busy="true"
-                aria-label="正在加载模板样式"
-                className="absolute inset-0 bg-white p-10 space-y-6 pointer-events-none"
+                className="mx-auto mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5"
+                style={{ width: scaledWidth + (paperView === 'paged' ? 0 : 3), maxWidth: '100%' }}
               >
-                <div className="flex items-center justify-between gap-6 pb-5 border-b border-zinc-100">
-                  <div className="space-y-2.5 flex-1">
-                    <Skeleton className="h-7 w-48" />
-                    <Skeleton className="h-4 w-80" />
-                  </div>
-                  <Skeleton className="h-20 w-20 rounded-full shrink-0" />
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium shrink-0 ${pageStatusTone}`}
+                    title={`当前正文自然高度 ${metrics.contentHeightPx}px（单页 ${paperDim.label} 高度 ${pageH}px / ${paperDim.dimLabel}）`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pageStatusDot}`} aria-hidden="true" />
+                    <span>{pageStatusText}</span>
+                  </span>
+                  <span className="hidden md:inline text-[11px] text-[var(--ink-muted)] truncate">
+                    {templateName || '简历预览'}
+                  </span>
                 </div>
-                <div className="space-y-3">
-                  <Skeleton className="h-5 w-28" />
-                  <Skeleton lines={5} />
-                </div>
-                <div className="space-y-3">
-                  <Skeleton className="h-5 w-32" />
-                  <Skeleton lines={6} />
-                </div>
-                <div className="space-y-3">
-                  <Skeleton className="h-5 w-28" />
-                  <Skeleton lines={5} />
-                </div>
-              </div>
-            )}
 
-            {opts.showPages !== false && (
-              <div className="absolute inset-0 pointer-events-none">
-                {[1, 2, 3, 4].map((pageIdx, idx) => {
-                  const y = pageIdx * paperDim.heightPx
-                  const isTarget = targetPages === idx + 1
-                  return (
+                <div className="flex items-center gap-2 shrink-0">
+                  {onPaperViewChange && (
                     <div
-                      key={y}
-                      className={`absolute left-0 right-0 border-t-2 border-dashed ${
-                        isTarget
-                          ? overTarget
-                            ? 'border-[var(--status-danger-solid)]'
-                            : 'border-[var(--status-success-fg)]'
-                          : 'border-[var(--brand-ring)]/40'
-                      }`}
-                      style={{ top: y }}
-                    />
-                  )
-                })}
+                      role="toolbar"
+                      aria-label="画板分页视图"
+                      className="inline-flex items-center p-0.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--surface-card)]"
+                      onPointerDown={e => e.stopPropagation()}
+                    >
+                      {(
+                        [
+                          {
+                            id: 'paged',
+                            label: '固定分页',
+                            tip: `按固定 ${paperDim.label} 纸张尺寸（${paperDim.dimLabel}）分张显示，直观感知每页满溢`,
+                          },
+                          {
+                            id: 'stitched',
+                            label: '连续拼接',
+                            tip: `多页无缝拼接在一起，以虚线标示每页 ${paperDim.label} 真实底线`,
+                          },
+                          {
+                            id: 'infinite',
+                            label: '无限高度',
+                            tip: '画布随内容无限延展，不受分页打断（顶部状态条仍实时显示页高占用）',
+                          },
+                        ] as const
+                      ).map(item => {
+                        const active = paperView === item.id
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={active}
+                            title={item.tip}
+                            onClick={() => onPaperViewChange(item.id)}
+                            className={`h-5 px-2 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">
+                    {Math.round(effectiveZoom * 100)}%
+                  </span>
+                </div>
               </div>
-            )}
-          </div>
+
+              {/* 画板本体：支持「固定分页（独立 A4 纸张）/ 连续拼接（无缝纸带 + 底线）/ 无限高度（自由延展）」三态视图 */}
+              <div
+                data-paper-view={paperView}
+                className={
+                  paperView === 'paged'
+                    ? 'mx-auto relative w-fit bg-transparent'
+                    : `mx-auto relative w-fit border-[1.5px] bg-white ${
+                        overTarget ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
+                      }`
+                }
+                onMouseLeave={() => setHoveredModule(null)}
+              >
+                <div
+                  className="re-render relative bg-white overflow-hidden"
+                  style={
+                    paperView === 'paged'
+                      ? { width: paperDim.widthPx, height: pagedTotalH, zoom: effectiveZoom }
+                      : paperView === 'stitched'
+                        ? { width: paperDim.widthPx, minHeight: stitchedTotalH, zoom: effectiveZoom }
+                        : { width: paperDim.widthPx, minHeight: 520, zoom: effectiveZoom }
+                  }
+                >
+                  <div
+                    ref={host}
+                    data-resume-preview
+                    className={
+                      cssReady ? 'opacity-100 transition-opacity duration-100' : 'opacity-0 pointer-events-none'
+                    }
+                  />
+
+                  {/* 冷加载样式骨架遮罩（确保绝不闪现原始无 CSS 黑白文本） */}
+                  {!cssReady && (
+                    <div
+                      role="status"
+                      aria-busy="true"
+                      aria-label="正在加载模板样式"
+                      className="absolute inset-0 bg-white p-10 space-y-6 pointer-events-none"
+                    >
+                      <div className="flex items-center justify-between gap-6 pb-5 border-b border-zinc-100">
+                        <div className="space-y-2.5 flex-1">
+                          <Skeleton className="h-7 w-48" />
+                          <Skeleton className="h-4 w-80" />
+                        </div>
+                        <Skeleton className="h-20 w-20 rounded-full shrink-0" />
+                      </div>
+                      <div className="space-y-3">
+                        <Skeleton className="h-5 w-28" />
+                        <Skeleton lines={5} />
+                      </div>
+                      <div className="space-y-3">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton lines={6} />
+                      </div>
+                      <div className="space-y-3">
+                        <Skeleton className="h-5 w-28" />
+                        <Skeleton lines={5} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 模式 A「固定分页」1:1 物理纸张外框 + 不透明点阵页间断层桥接 */}
+                {paperView === 'paged' && cssReady && (
+                  <div className="absolute inset-0 pointer-events-none z-10">
+                    {Array.from({ length: metrics.pageCount }, (_, pIdx) => {
+                      const topPx = Math.round(pIdx * stridePx * effectiveZoom)
+                      const hPx = Math.round(pageH * effectiveZoom)
+                      const pageOver = Boolean(targetPages && pIdx + 1 > targetPages)
+                      return (
+                        <div
+                          key={`sheet-${pIdx}`}
+                          data-cv-page-sheet={pIdx + 1}
+                          className={`absolute left-0 right-0 border-[1.5px] pointer-events-none ${
+                            pageOver ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
+                          }`}
+                          style={{ top: topPx, height: hPx }}
+                        >
+                          <span
+                            className={`absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded-[4px] font-studio-mono text-[9.5px] select-none ${
+                              pageOver
+                                ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'
+                                : 'bg-[var(--surface-subtle)]/90 text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            第 {pIdx + 1} / {metrics.pageCount} 页 · {paperDim.label}
+                          </span>
+                        </div>
+                      )
+                    })}
+
+                    {Array.from({ length: Math.max(0, metrics.pageCount - 1) }, (_, gIdx) => {
+                      const gapTopPx = Math.round((gIdx * stridePx + pageH) * effectiveZoom)
+                      const gapHPx = Math.max(14, Math.round(PAGE_GAP_PX * effectiveZoom))
+                      return (
+                        <div
+                          key={`gap-${gIdx}`}
+                          data-cv-page-gap={gIdx + 1}
+                          className="absolute -left-[2px] -right-[2px] bg-[var(--bg-canvas)] canvas-stage flex items-center justify-center pointer-events-none"
+                          style={{ top: gapTopPx, height: gapHPx }}
+                        >
+                          <span className="px-2 py-0.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] font-studio-mono text-[9.5px] text-[var(--ink-muted)] leading-none">
+                            第 {gIdx + 1} 页结束 · 第 {gIdx + 2} 页
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* 模式 B「连续拼接」1:1 锐利 A4 分页底线与页码标尺 */}
+                {paperView === 'stitched' && cssReady && (
+                  <div className="absolute inset-0 pointer-events-none z-10">
+                    {Array.from({ length: Math.max(metrics.pageCount - 1, targetPages ?? 0) }, (_, idx) => {
+                      const pageNum = idx + 1
+                      if (pageNum >= metrics.pageCount && (!targetPages || pageNum > targetPages)) return null
+                      const yPx = Math.round(pageNum * pageH * effectiveZoom)
+                      const isTarget = targetPages === pageNum
+                      const isDanger = isTarget && overTarget
+                      return (
+                        <div
+                          key={`seam-${pageNum}`}
+                          data-cv-page-seam={pageNum}
+                          className={`absolute left-0 right-0 border-t-2 border-dashed flex items-center justify-center ${
+                            isDanger
+                              ? 'border-[var(--status-danger-solid)]'
+                              : isTarget
+                                ? 'border-[var(--status-success-fg)]'
+                                : 'border-[var(--brand-ring)]/65'
+                          }`}
+                          style={{ top: yPx }}
+                        >
+                          <span
+                            className={`-translate-y-1/2 px-2 py-0.5 rounded-full border font-studio-mono text-[9.5px] leading-none ${
+                              isDanger
+                                ? 'bg-[var(--status-danger-bg)] border-[var(--status-danger-border)] text-[var(--status-danger-fg)]'
+                                : 'bg-[var(--surface-card)] border-[var(--border-default)] text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            第 {pageNum} 页底线（{paperDim.label === 'A4' ? '297mm' : '11in'}）· 第 {pageNum + 1} 页起
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
 
           {/* 填表预览模式右侧模块悬停虚线框 + 快捷「定位编辑 / 上移 / 下移 / 删除」浮条 */}
           {showModuleHover && cssReady && hoveredModule && !drag && !activeTextEdit && (() => {
@@ -3492,6 +3838,9 @@ const PreviewPane = forwardRef<
             </div>
           )}
         </div>
+            </>
+          )
+        })()}
       </div>
 
       {/* 全视口拖拽隔离盾：移动/缩放头像或图片期间彻底阻断鼠标穿透到底层文字标签与工具栏 */}
