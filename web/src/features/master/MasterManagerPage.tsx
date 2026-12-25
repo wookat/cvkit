@@ -1,30 +1,47 @@
-// 独立大简历母库主控台：母库切换/AI建库/共享文件导入 + 正确序位新增表单 + 右侧宽敞 Drawer 多版本编辑
+// Figma Studio UI3 个人「大简历母库」三态一体工作台：分块与分支 / 完整大简历预览与下载 / 人生修改时间线 + 口语 AI 补充 + 按 JD 自选模板派生
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ItemVariant, MasterItem, MasterSummary, SectionKey } from '../../../../shared/types'
+import type {
+  ItemVariant,
+  MasterActivityActor,
+  MasterActivityItem,
+  MasterDerivedResumeRef,
+  MasterItem,
+  MasterSummary,
+  SectionKey,
+  VariantKind,
+} from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { navigate } from '../../core/router'
+import { isLocalId, localStore } from '../../core/localStore'
+import { navigate, type MasterViewTab } from '../../core/router'
 import { useMasterImport } from '../../core/useMasterImport'
 import { useRepo } from '../../core/useRepo'
 import {
   Badge,
   Button,
-  Card,
+  Dialog,
   Drawer,
   DropdownMenu,
   EmptyState,
   FilterBar,
   Icon,
   Input,
-  PageHeader,
-  PageShell,
   SearchInput,
   Select,
   Skeleton,
+  Switch,
+  Tabs,
   Textarea,
 } from '../../design-system'
+import { templateMeta } from '../resume/composer'
 import JdTailorPanel from './JdTailorPanel'
 import MasterItemCard, { SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
+import MasterPreviewPane from './MasterPreviewPane'
+import MasterSpokenCapture from './MasterSpokenCapture'
+import MasterTimelinePane from './MasterTimelinePane'
+
+const DERIVE_PRESETS = ['后端高并发版', '前端大厂版', '算法科研版', '架构管理版', '一页精简版', '英文专业版'] as const
 
 export default function MasterManagerPage({
   masterId,
@@ -40,7 +57,7 @@ export default function MasterManagerPage({
 }: {
   masterId: string
   masters: MasterSummary[]
-  initialTab?: 'blocks' | 'preview' | 'history'
+  initialTab?: MasterViewTab
   initialOpenCapture?: boolean
   initialOpenJd?: boolean
   initialOpenAi?: boolean
@@ -49,39 +66,76 @@ export default function MasterManagerPage({
   onRequireLogin?: (reason: string) => void
   onGoTemplates?: () => void
 }) {
-  void initialTab
-  void initialOpenCapture
-  void initialOpenJd
-  void initialOpenAi
   const { isAuthed } = useAuth()
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const [viewTab, setViewTab] = useState<MasterViewTab>(initialTab ?? 'blocks')
+  const [splitPreview, setSplitPreview] = useState(false)
+  const [agentDockOpen, setAgentDockOpen] = useState(Boolean(initialOpenAi))
+  const [bundleMaster, setBundleMaster] = useState<MasterSummary | null>(null)
   const [items, setItems] = useState<MasterItem[]>([])
   const [variants, setVariants] = useState<Record<string, ItemVariant[]>>({})
+  const [derivedResumes, setDerivedResumes] = useState<MasterDerivedResumeRef[]>([])
   const [loading, setLoading] = useState(false)
   const [secFilter, setSecFilter] = useState<string>('all')
   const [q, setQ] = useState('')
 
-  // 快速添加条目状态
-  const [newSec, setNewSec] = useState<SectionKey>('project')
+  // 个人名片头（通用块）折叠编辑
+  const [headerOpen, setHeaderOpen] = useState(false)
+  const [headerDraft, setHeaderDraft] = useState('')
+  const [savingHeader, setSavingHeader] = useState(false)
+
+  // 修改时间线状态
+  const [activities, setActivities] = useState<MasterActivityItem[]>([])
+  const [activitiesLoading, setActivitiesLoading] = useState(false)
+  const [timelineOrder, setTimelineOrder] = useState<'desc' | 'asc'>('desc')
+  const [timelineActor, setTimelineActor] = useState<MasterActivityActor | 'all'>('all')
+
+  // 手动新增弹窗
+  const [manualAddOpen, setManualAddOpen] = useState(false)
+  const [newSec, setNewSec] = useState<SectionKey>('work')
   const [newTitle, setNewTitle] = useState('')
+  const [newPeriod, setNewPeriod] = useState('')
+  const [newUnified, setNewUnified] = useState(false)
   const [newMd, setNewMd] = useState('')
   const [adding, setAdding] = useState(false)
 
-  // 右侧多版本编辑 Drawer & JD 定制 Drawer 状态
+  // 右侧多版本编辑 + AI 派生 Drawer
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [jdDrawerOpen, setJdDrawerOpen] = useState(false)
-  const [jdTargetPages, setJdTargetPages] = useState<number | null>(1)
   const [editTitle, setEditTitle] = useState('')
   const [editSec, setEditSec] = useState<SectionKey>('project')
+  const [editPeriod, setEditPeriod] = useState('')
+  const [editUnified, setEditUnified] = useState(false)
   const [newVarLabel, setNewVarLabel] = useState('')
   const [newVarMd, setNewVarMd] = useState('')
+  const [deriveRole, setDeriveRole] = useState('')
+  const [deriveHint, setDeriveHint] = useState('')
+  const [deriving, setDeriving] = useState(false)
+  const [focusDerive, setFocusDerive] = useState(false)
 
-  const effectiveMasterId =
-    masters.some(m => m.id === masterId) ? masterId : masters[0]?.id ?? masterId
-  const currentMaster = masters.find(m => m.id === effectiveMasterId) ?? null
+  // JD 派生 Drawer
+  const [jdDrawerOpen, setJdDrawerOpen] = useState(Boolean(initialOpenJd))
+  const [jdTargetPages, setJdTargetPages] = useState<number | null>(1)
+
+  useEffect(() => {
+    if (initialTab) setViewTab(initialTab)
+  }, [initialTab])
+
+  useEffect(() => {
+    if (initialOpenJd) setJdDrawerOpen(true)
+  }, [initialOpenJd])
+
+  useEffect(() => {
+    if (initialOpenAi) setAgentDockOpen(true)
+  }, [initialOpenAi])
+
+  const effectiveMasterId = masters.some(m => m.id === masterId) ? masterId : (masters[0]?.id ?? masterId)
+  const currentMaster = useMemo(
+    () => bundleMaster ?? masters.find(m => m.id === effectiveMasterId) ?? null,
+    [bundleMaster, masters, effectiveMasterId],
+  )
   const editingItem = items.find(i => i.id === editingId) ?? null
 
   useEffect(() => {
@@ -96,16 +150,21 @@ export default function MasterManagerPage({
     async (mid: string) => {
       const seq = ++bundleReqSeqRef.current
       if (!mid) {
+        setBundleMaster(null)
         setItems([])
         setVariants({})
+        setDerivedResumes([])
         return
       }
       setLoading(true)
       try {
         const b = await repo.masterBundle(mid)
         if (bundleReqSeqRef.current !== seq) return
+        setBundleMaster(b.master ?? null)
+        setHeaderDraft(b.master?.headerMd ?? '')
         setItems(b.items ?? [])
         setVariants(b.variantsByItem ?? {})
+        setDerivedResumes(b.derivedResumes ?? [])
       } catch (e: unknown) {
         if (bundleReqSeqRef.current !== seq) return
         toast(`加载母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -116,9 +175,44 @@ export default function MasterManagerPage({
     [repo, toast],
   )
 
+  const loadActivities = useCallback(
+    async (mid: string) => {
+      if (!mid) {
+        setActivities([])
+        return
+      }
+      setActivitiesLoading(true)
+      try {
+        const rows = await repo.masterActivities(mid, {
+          order: timelineOrder,
+          actor: timelineActor,
+          limit: 60,
+        })
+        setActivities(rows)
+      } catch {
+        setActivities([])
+      } finally {
+        setActivitiesLoading(false)
+      }
+    },
+    [repo, timelineOrder, timelineActor],
+  )
+
   useEffect(() => {
     void loadBundle(effectiveMasterId)
   }, [effectiveMasterId, loadBundle])
+
+  useEffect(() => {
+    if (viewTab === 'history') {
+      void loadActivities(effectiveMasterId)
+    }
+  }, [viewTab, effectiveMasterId, loadActivities])
+
+  const refreshAll = useCallback(() => {
+    void loadBundle(effectiveMasterId)
+    if (viewTab === 'history') void loadActivities(effectiveMasterId)
+    onMastersChanged(effectiveMasterId)
+  }, [effectiveMasterId, loadBundle, loadActivities, viewTab, onMastersChanged])
 
   const { importing, importFile } = useMasterImport({
     onImported: newMid => {
@@ -128,12 +222,17 @@ export default function MasterManagerPage({
     onRequireLogin,
   })
 
-  const openItemDrawer = (it: MasterItem) => {
+  const openItemDrawer = (it: MasterItem, focusAiDerive = false) => {
     setEditingId(it.id)
     setEditTitle(it.title)
     setEditSec((it.section as SectionKey) || 'other')
+    setEditPeriod(it.period || '')
+    setEditUnified(Boolean(it.unified))
     setNewVarLabel('')
     setNewVarMd('')
+    setDeriveRole('')
+    setDeriveHint('')
+    setFocusDerive(focusAiDerive)
   }
 
   const countsBySec = useMemo(() => {
@@ -147,7 +246,7 @@ export default function MasterManagerPage({
     return items.filter(it => {
       if (secFilter !== 'all' && it.section !== secFilter) return false
       if (!kw) return true
-      if (it.title.toLowerCase().includes(kw)) return true
+      if (it.title.toLowerCase().includes(kw) || (it.period || '').toLowerCase().includes(kw)) return true
       return (variants[it.id] ?? []).some(
         v => v.label.toLowerCase().includes(kw) || v.contentMd.toLowerCase().includes(kw),
       )
@@ -155,7 +254,7 @@ export default function MasterManagerPage({
   }, [items, variants, secFilter, q])
 
   const handleCreateMaster = async () => {
-    const name = await prompt('新建大简历母库名称', `大简历 ${masters.length + 1}`, '如 2026 秋招主库 / 前端方向')
+    const name = await prompt('新建大简历母库名称', `大简历 ${masters.length + 1}`, '如 2026 秋招主库 / 第二成员大简历')
     if (!name?.trim()) return
     try {
       const m = await repo.createMaster(name.trim())
@@ -166,13 +265,26 @@ export default function MasterManagerPage({
     }
   }
 
+  const handleCloneMaster = async () => {
+    if (!currentMaster) return
+    const name = await prompt('复制整库为新母库', `${currentMaster.name} 副本`, '输入新母库名称')
+    if (!name?.trim()) return
+    try {
+      const copy = await repo.cloneMaster(currentMaster.id, name.trim())
+      onMastersChanged(copy.id)
+      toast(`已复制整库为「${copy.name}」`, 'success')
+    } catch (e: unknown) {
+      toast(`复制母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
+
   const handleRenameMaster = async () => {
     if (!currentMaster) return
     const name = await prompt('重命名母库', currentMaster.name)
     if (!name?.trim() || name.trim() === currentMaster.name) return
     try {
       await repo.renameMaster(currentMaster.id, name.trim())
-      onMastersChanged(currentMaster.id)
+      refreshAll()
       toast('母库名称已更新', 'success')
     } catch (e: unknown) {
       toast(`重命名失败：${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -200,20 +312,58 @@ export default function MasterManagerPage({
     }
   }
 
+  const handleSaveHeader = async () => {
+    if (!effectiveMasterId) return
+    setSavingHeader(true)
+    try {
+      await repo.updateMaster(effectiveMasterId, { headerMd: headerDraft })
+      setBundleMaster(prev => (prev ? { ...prev, headerMd: headerDraft } : prev))
+      onMastersChanged(effectiveMasterId)
+      toast('个人名片头已保存（派生简历将自动继承）', 'success')
+    } catch (e: unknown) {
+      toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    } finally {
+      setSavingHeader(false)
+    }
+  }
+
+  const handleSaveDefaultTemplate = async (templateId: string) => {
+    if (!effectiveMasterId) return
+    await repo.updateMaster(effectiveMasterId, { defaultTemplateId: templateId })
+    setBundleMaster(prev => (prev ? { ...prev, defaultTemplateId: templateId } : prev))
+    onMastersChanged(effectiveMasterId)
+  }
+
+  const handleSavePaperOpts = async (optsJson: string) => {
+    if (!effectiveMasterId) return
+    await repo.updateMaster(effectiveMasterId, { defaultPaperOptsJson: optsJson })
+    setBundleMaster(prev => (prev ? { ...prev, defaultPaperOptsJson: optsJson } : prev))
+  }
+
   const handleAddItem = async () => {
     if (!effectiveMasterId || !newTitle.trim()) return
     setAdding(true)
     try {
-      const it = await repo.createItem(effectiveMasterId, { section: newSec, title: newTitle.trim() })
+      const it = await repo.createItem(effectiveMasterId, {
+        section: newSec,
+        title: newTitle.trim(),
+        period: newPeriod.trim(),
+        unified: newUnified,
+      })
       const v = await repo.createVariant(it.id, {
-        label: '默认',
+        label: '原始母本',
+        kind: 'origin',
         contentMd: newMd.trim() || '- 核心职责与量化成果…',
       })
       setItems(prev => [...prev, it])
       setVariants(prev => ({ ...prev, [it.id]: [v] }))
       setNewTitle('')
+      setNewPeriod('')
+      setNewUnified(false)
       setNewMd('')
-      toast('已添加到母库', 'success')
+      setManualAddOpen(false)
+      onMastersChanged(effectiveMasterId)
+      toast('已添加到大简历母库', 'success')
     } catch (e: unknown) {
       toast(`添加失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     } finally {
@@ -221,10 +371,33 @@ export default function MasterManagerPage({
     }
   }
 
-  const handleSaveItem = async (itemId: string, title: string, section: SectionKey) => {
+  const handleSaveItem = async (
+    itemId: string,
+    title: string,
+    section: SectionKey,
+    period?: string,
+    unified?: boolean,
+  ) => {
     try {
-      await repo.updateItem(itemId, { title, section })
-      setItems(prev => prev.map(x => (x.id === itemId ? { ...x, title, section } : x)))
+      await repo.updateItem(itemId, {
+        title,
+        section,
+        ...(period !== undefined ? { period } : {}),
+        ...(unified !== undefined ? { unified } : {}),
+      })
+      setItems(prev =>
+        prev.map(x =>
+          x.id === itemId
+            ? {
+                ...x,
+                title,
+                section,
+                ...(period !== undefined ? { period } : {}),
+                ...(unified !== undefined ? { unified } : {}),
+              }
+            : x,
+        ),
+      )
       toast('已保存条目信息', 'success')
     } catch (e: unknown) {
       toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -241,28 +414,38 @@ export default function MasterManagerPage({
       await repo.deleteItem(it.id)
       setItems(prev => prev.filter(x => x.id !== it.id))
       if (editingId === it.id) setEditingId(null)
+      onMastersChanged(effectiveMasterId)
       toast('已删除条目')
     } catch (e: unknown) {
       toast(`删除失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
-  const handleAddVariant = async (itemId: string, label: string, contentMd: string) => {
+  const handleAddVariant = async (itemId: string, label: string, contentMd: string, kind: VariantKind = 'branch') => {
     try {
-      const v = await repo.createVariant(itemId, { label, contentMd })
+      const v = await repo.createVariant(itemId, { label, kind, contentMd })
       setVariants(prev => ({ ...prev, [itemId]: [...(prev[itemId] ?? []), v] }))
-      toast('已添加写法版本', 'success')
+      onMastersChanged(effectiveMasterId)
+      toast('已添加写法分支', 'success')
     } catch (e: unknown) {
-      toast(`添加版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`添加分支失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
-  const handleSaveVariant = async (itemId: string, v: ItemVariant, label: string, contentMd: string) => {
+  const handleSaveVariant = async (
+    itemId: string,
+    v: ItemVariant,
+    label: string,
+    contentMd: string,
+    kind?: VariantKind,
+  ) => {
     try {
-      await repo.updateVariant(v.id, { label, contentMd })
+      await repo.updateVariant(v.id, { label, contentMd, ...(kind ? { kind } : {}) })
       setVariants(prev => ({
         ...prev,
-        [itemId]: (prev[itemId] ?? []).map(x => (x.id === v.id ? { ...x, label, contentMd } : x)),
+        [itemId]: (prev[itemId] ?? []).map(x =>
+          x.id === v.id ? { ...x, label, contentMd, ...(kind ? { kind } : {}) } : x,
+        ),
       }))
       toast('版本已保存', 'success')
     } catch (e: unknown) {
@@ -277,194 +460,152 @@ export default function MasterManagerPage({
         ...prev,
         [itemId]: (prev[itemId] ?? []).filter(x => x.id !== vid),
       }))
-      toast('已删除写法版本')
+      onMastersChanged(effectiveMasterId)
+      toast('已删除写法分支')
     } catch (e: unknown) {
-      toast(`删除版本失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`删除分支失败：${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
-  return (
-    <PageShell tier="workspace" className="space-y-5">
-      {/* 隐藏文件导入框 */}
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".md,.txt,.pdf,.docx"
-        className="hidden"
-        onChange={async e => {
-          const f = e.target.files?.[0]
-          if (f) await importFile(f)
-          e.target.value = ''
-        }}
+  const handleAiDeriveVariant = async (roleOverride?: string) => {
+    if (!editingItem || deriving) return
+    const targetRole = (roleOverride ?? deriveRole).trim()
+    if (!targetRole) return
+    setDeriving(true)
+    try {
+      const itemVars = variants[editingItem.id] ?? []
+      const originVar = itemVars.find(v => v.kind === 'origin') ?? itemVars[0]
+      const local = !isAuthed || isLocalId(editingItem.id)
+      const res = await api.deriveMasterVariant({
+        ...(local
+          ? {
+              itemSnapshot: {
+                section: editingItem.section,
+                title: editingItem.title,
+                period: editingItem.period,
+                sourceLabel: originVar?.label,
+                sourceContentMd: originVar?.contentMd || editingItem.title,
+              },
+            }
+          : {
+              itemId: editingItem.id,
+              sourceVariantId: originVar?.id,
+            }),
+        targetRole,
+        styleHint: deriveHint.trim() || undefined,
+        dryRun: false,
+      })
+      if (res.mode === 'cloud' && res.variant) {
+        setVariants(prev => ({ ...prev, [editingItem.id]: [...(prev[editingItem.id] ?? []), res.variant!] }))
+      } else {
+        const created = localStore.createVariant(
+          editingItem.id,
+          { label: res.label, kind: 'branch', contentMd: res.contentMd },
+          'web_agent',
+          'derive_variant',
+        )
+        setVariants(prev => ({ ...prev, [editingItem.id]: [...(prev[editingItem.id] ?? []), created] }))
+      }
+      setDeriveRole('')
+      setDeriveHint('')
+      onMastersChanged(effectiveMasterId)
+      toast(`已 AI 派生新分支「${res.label}」`, 'success')
+    } catch (e: unknown) {
+      toast(`派生分支失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    } finally {
+      setDeriving(false)
+    }
+  }
+
+  const totalVariants = useMemo(
+    () => Object.values(variants).reduce((sum, list) => sum + list.length, 0),
+    [variants],
+  )
+
+  const blocksContent = (
+    <div className="space-y-4">
+      {/* 口语 AI 补充条 */}
+      <MasterSpokenCapture
+        masterId={effectiveMasterId}
+        master={currentMaster}
+        items={items}
+        variants={variants}
+        autoFocus={Boolean(initialOpenCapture)}
+        onCommitted={refreshAll}
+        onOpenManualAdd={() => setManualAddOpen(true)}
       />
 
-      {/* 统一页头：母库切换、AI 建库、文件导入与管理操作 */}
-      <PageHeader
-        title="大简历母库"
-        badge={
-          <Badge tone="neutral" size="md" className="font-studio-mono">
-            {items.length} 条经历
-          </Badge>
-        }
-        subtitle="一次沉淀全部经历与多岗位写法版本（前端版 / 后端版 / 精简版），选好模板即可一键拼装。"
-        actions={
-          <>
-            <Select
-              aria-label="当前管理的母库"
-              wrapperClassName="min-w-[160px]"
-              value={effectiveMasterId}
-              onChange={e => onSelectMaster(e.target.value)}
-            >
-              {masters.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                  {m.storage === 'local' && isAuthed ? ' (本地)' : ''}
-                </option>
-              ))}
-            </Select>
-
-            <Button
-              variant="secondary"
-              size="md"
-              icon="wand"
-              disabled={!items.length}
-              onClick={() => {
-                if (!isAuthed) {
-                  onRequireLogin?.('按 JD 一键成稿与差距分析需要登录 Zalize 账号。')
-                  return
-                }
-                setJdDrawerOpen(true)
-              }}
-            >
-              按 JD 定制简历
-            </Button>
-
-            <Button
-              variant="accent"
-              size="md"
-              icon="sparkles"
-              onClick={() => {
-                if (!isAuthed) {
-                  onRequireLogin?.('AI 访谈建库需要调用云端大模型，登录 Zalize 账号即可免费使用。')
-                  return
-                }
-                navigate({ page: 'builder' })
-              }}
-            >
-              AI 建库
-            </Button>
-
-            <Button
-              variant="primary"
-              size="md"
-              icon="upload"
-              loading={importing}
-              onClick={() => fileRef.current?.click()}
-            >
-              导入简历
-            </Button>
-
-            <DropdownMenu
-              align="right"
-              trigger={({ open, toggle }) => (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  icon="more-horizontal"
-                  aria-label="更多母库操作"
-                  aria-expanded={open}
-                  aria-haspopup="menu"
-                  onClick={toggle}
-                />
-              )}
-              items={[
-                { id: 'new', label: '新建母库', icon: 'plus', onSelect: () => void handleCreateMaster() },
-                {
-                  id: 'rename',
-                  label: '重命名当前母库',
-                  icon: 'edit',
-                  disabled: !currentMaster,
-                  onSelect: () => void handleRenameMaster(),
-                },
-                ...(onGoTemplates
-                  ? [
-                      {
-                        id: 'templates',
-                        label: '去模板中心拼装',
-                        icon: 'layout-grid' as const,
-                        onSelect: onGoTemplates,
-                      },
-                    ]
-                  : []),
-                {
-                  id: 'delete',
-                  label: '删除当前母库',
-                  icon: 'trash',
-                  danger: true,
-                  dividerBefore: true,
-                  disabled: !currentMaster || masters.length <= 1,
-                  onSelect: () => void handleDeleteMaster(),
-                },
-              ]}
+      {/* 个人名片头（通用统一块，所有派生简历自动继承） */}
+      <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setHeaderOpen(v => !v)}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Badge tone="success">通用名片头</Badge>
+            <span className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
+              {(currentMaster?.headerMd || '').trim()
+                ? (currentMaster?.headerMd || '').trim().split('\n')[0].replace(/^#+\s*/, '')
+                : '点击补充个人姓名、联系方式与求职意向（大简历预览与派生简历自动带入）'}
+            </span>
+          </div>
+          <Icon name={headerOpen ? 'chevron-up' : 'chevron-down'} size={14} className="text-[var(--ink-muted)] shrink-0" />
+        </button>
+        {headerOpen && (
+          <div className="p-3.5 pt-2 border-t border-[var(--border-default)] space-y-2.5 bg-[var(--surface-canvas)]/50">
+            <Textarea
+              label="个人名片头 Markdown（支持 :phone: / :email: / :github: 图标短码）"
+              className="h-24 font-studio-mono text-xs"
+              placeholder={'# 林见微\n:phone: 138-0000-0000 | :email: lin@example.com | :github: github.com/lin'}
+              value={headerDraft}
+              onChange={e => setHeaderDraft(e.target.value)}
             />
-          </>
-        }
-      />
+            <div className="flex justify-end">
+              <Button variant="primary" size="sm" loading={savingHeader} onClick={() => void handleSaveHeader()}>
+                保存通用名片头
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
-      {/* 快速新增经历条目（桌面与移动端均遵循 分类+标题 -> Markdown要点 -> 底部提交按钮 的自然阅读流） */}
-      <Card padding="md" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold text-[var(--ink-primary)]">快速添加经历条目</h2>
-          <span className="text-[11px] text-[var(--ink-muted)]">支持 .md / .txt 免登录导入或手动录入</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2.5">
-          <Select
-            label="所属模块"
-            value={newSec}
-            onChange={e => setNewSec(e.target.value as SectionKey)}
-          >
-            {SECTIONS.map(s => (
-              <option key={s} value={s}>
-                {SEC_LABEL[s]}
-              </option>
+      {/* 已从该大简历派生的岗位简历谱系 */}
+      {derivedResumes.length > 0 && (
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/55 px-3.5 py-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-primary)]">
+              <Icon name="file-text" size={13} className="text-[var(--comp-fg)]" />
+              <span>已由此大简历派生的岗位简历（{derivedResumes.length}）</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate({ page: 'resumes' })}
+              className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
+            >
+              在「我的简历」查看全部 →
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {derivedResumes.slice(0, 8).map(r => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => navigate({ page: 'editor', resumeId: r.id })}
+                className="h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] inline-flex items-center gap-1.5 text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
+              >
+                <span className="truncate max-w-[160px] font-medium">{r.title || '定制简历'}</span>
+                <span className="text-[10.5px] text-[var(--ink-muted)]">
+                  {templateMeta(r.templateId)?.name ?? r.templateId}
+                </span>
+              </button>
             ))}
-          </Select>
-          <Input
-            label="条目标题"
-            placeholder="如：字节跳动 · 前端实习生 / 分布式 KV 存储引擎"
-            value={newTitle}
-            onChange={e => setNewTitle(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && newTitle.trim()) void handleAddItem()
-            }}
-          />
+          </div>
         </div>
+      )}
 
-        <Textarea
-          label="默认版本 Markdown 要点（可选）"
-          className="h-20 font-studio-mono text-xs"
-          placeholder="- 核心职责与量化成果（支持 **加粗** 与列表）…"
-          value={newMd}
-          onChange={e => setNewMd(e.target.value)}
-        />
-
-        <div className="flex items-center justify-end">
-          <Button
-            variant="primary"
-            size="md"
-            icon="plus"
-            loading={adding}
-            disabled={!effectiveMasterId || !newTitle.trim()}
-            onClick={() => void handleAddItem()}
-          >
-            添加到母库
-          </Button>
-        </div>
-      </Card>
-
-      {/* 分类筛选 + 关键词搜索（统一现代无边框扁平筛选条） */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+      {/* 9 大分区筛选 + 搜索 */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
         <FilterBar className="flex-1">
           <button
             type="button"
@@ -497,14 +638,14 @@ export default function MasterManagerPage({
           value={q}
           onChange={setQ}
           ariaLabel="搜索母库条目"
-          placeholder="搜索标题 / 版本 / 正文…"
-          className="sm:w-60 shrink-0"
+          placeholder="搜索标题 / 时间 / 分支 / 正文…"
+          className="sm:w-56 shrink-0"
         />
       </div>
 
-      {/* 条目列表 */}
+      {/* 经历卡片区 */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
@@ -513,11 +654,11 @@ export default function MasterManagerPage({
       ) : !filtered.length ? (
         <EmptyState
           icon="layers"
-          title={items.length ? '没有匹配的经历条目' : '当前母库还是空的'}
+          title={items.length ? '没有匹配的经历条目' : '当前大简历母库还是空的'}
           description={
             items.length
-              ? '试试切换分类筛选或清空搜索关键词。'
-              : '你可以在上方录入第一段经历，或免登录导入 .md / .txt 文件自动拆分建库。'
+              ? '试试切换分区筛选或清空搜索关键词。'
+              : '你可以在上方用口语直接说一段经历让 AI 自动拆解入库，也可以手动录入或导入已有 PDF / Word / Markdown 简历。'
           }
           action={
             items.length ? (
@@ -532,38 +673,296 @@ export default function MasterManagerPage({
                 清空筛选
               </Button>
             ) : (
-              <Button variant="primary" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
-                导入 .md / .txt / PDF 简历
-              </Button>
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                <Button variant="primary" size="sm" icon="plus" onClick={() => setManualAddOpen(true)}>
+                  手动添加第一段经历
+                </Button>
+                <Button variant="secondary" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
+                  导入旧简历建库
+                </Button>
+              </div>
             )
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className={`grid grid-cols-1 ${splitPreview ? '' : 'md:grid-cols-2'} gap-3`}>
           {filtered.map(it => (
             <MasterItemCard
               key={it.id}
               item={it}
               variants={variants[it.id] ?? []}
-              onOpenDrawer={() => openItemDrawer(it)}
-              onSaveItem={(title, section) => handleSaveItem(it.id, title, section)}
+              onOpenDrawer={() => openItemDrawer(it, false)}
+              onOpenDerive={() => openItemDrawer(it, true)}
+              onSaveItem={(title, section, period, unified) => handleSaveItem(it.id, title, section, period, unified)}
               onDeleteItem={() => handleDeleteItem(it)}
-              onAddVariant={(label, contentMd) => handleAddVariant(it.id, label, contentMd)}
-              onSaveVariant={(v, label, contentMd) => handleSaveVariant(it.id, v, label, contentMd)}
+              onAddVariant={(label, contentMd, kind) => handleAddVariant(it.id, label, contentMd, kind)}
+              onSaveVariant={(v, label, contentMd, kind) => handleSaveVariant(it.id, v, label, contentMd, kind)}
               onDeleteVariant={vid => handleDeleteVariant(it.id, vid)}
             />
           ))}
         </div>
       )}
+    </div>
+  )
 
-      {/* 右侧 560px 宽敞多版本编辑 Drawer */}
+  return (
+    <div className="max-w-[1360px] mx-auto px-3.5 sm:px-5 py-4 space-y-4">
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".md,.txt,.pdf,.docx"
+        className="hidden"
+        onChange={async e => {
+          const f = e.target.files?.[0]
+          if (f) await importFile(f)
+          e.target.value = ''
+        }}
+      />
+
+      {/* 顶部扁平工作室工具栏 */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3.5 border-b border-[var(--border-default)]">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ink-primary)]">
+            <Icon name="layers" size={16} className="text-[var(--comp-fg)]" />
+            <span>大简历母库</span>
+          </span>
+
+          <Select
+            aria-label="当前管理的大简历母库"
+            controlSize="sm"
+            wrapperClassName="min-w-[156px]"
+            value={effectiveMasterId}
+            onChange={e => onSelectMaster(e.target.value)}
+          >
+            {masters.map(m => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+                {m.storage === 'local' && isAuthed ? ' (本地)' : ''}
+              </option>
+            ))}
+          </Select>
+
+          <Badge tone="neutral" className="font-studio-mono">
+            {items.length} 经历 · {totalVariants} 分支
+          </Badge>
+
+          <DropdownMenu
+            align="left"
+            trigger={({ open, toggle }) => (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="more-horizontal"
+                aria-label="母库管理菜单"
+                aria-expanded={open}
+                aria-haspopup="menu"
+                onClick={toggle}
+              >
+                管理
+              </Button>
+            )}
+            items={[
+              { id: 'new', label: '新建独立母库（如为他人建库）', icon: 'plus', onSelect: () => void handleCreateMaster() },
+              {
+                id: 'clone',
+                label: '复制整库为新母库',
+                icon: 'copy',
+                disabled: !currentMaster,
+                onSelect: () => void handleCloneMaster(),
+              },
+              {
+                id: 'rename',
+                label: '重命名当前母库',
+                icon: 'edit',
+                disabled: !currentMaster,
+                onSelect: () => void handleRenameMaster(),
+              },
+              {
+                id: 'import',
+                label: importing ? '导入解析中…' : '导入旧简历（PDF/Word/MD）',
+                icon: 'upload',
+                dividerBefore: true,
+                onSelect: () => fileRef.current?.click(),
+              },
+              {
+                id: 'builder',
+                label: 'AI 多轮访谈建库',
+                icon: 'sparkles',
+                onSelect: () => {
+                  if (!isAuthed) {
+                    onRequireLogin?.('AI 多轮访谈建库需要登录 Zalize 账号。')
+                    return
+                  }
+                  navigate({ page: 'builder' })
+                },
+              },
+              ...(onGoTemplates
+                ? [{ id: 'tpls', label: '去模板中心挑选皮肤', icon: 'layout-grid' as const, onSelect: onGoTemplates }]
+                : []),
+              {
+                id: 'delete',
+                label: '删除当前母库',
+                icon: 'trash',
+                danger: true,
+                dividerBefore: true,
+                disabled: !currentMaster || masters.length <= 1,
+                onSelect: () => void handleDeleteMaster(),
+              },
+            ]}
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Tabs
+            size="sm"
+            ariaLabel="大简历工作台视图"
+            value={viewTab}
+            onChange={next => {
+              setViewTab(next)
+              if (next !== 'blocks') setSplitPreview(false)
+            }}
+            options={[
+              { value: 'blocks', label: '分块与分支', icon: 'layers' },
+              { value: 'preview', label: '大简历预览', icon: 'eye' },
+              { value: 'history', label: '修改时间线', icon: 'history' },
+            ]}
+          />
+
+          {viewTab === 'blocks' && (
+            <Button
+              variant={splitPreview ? 'accent' : 'secondary'}
+              size="sm"
+              icon="columns"
+              className="hidden xl:inline-flex"
+              onClick={() => setSplitPreview(v => !v)}
+            >
+              分屏预览
+            </Button>
+          )}
+
+          <Button
+            variant="primary"
+            size="sm"
+            icon="wand"
+            disabled={!items.length}
+            onClick={() => setJdDrawerOpen(true)}
+          >
+            按 JD 派生简历
+          </Button>
+
+          <Button
+            variant={agentDockOpen ? 'accent' : 'secondary'}
+            size="sm"
+            icon="sparkles"
+            onClick={() => setAgentDockOpen(v => !v)}
+          >
+            AI Agent
+          </Button>
+        </div>
+      </div>
+
+      {/* 主工作区（支持三态切换 / 宽屏分块+预览分屏 / Task 8 右侧 Agent 坞） */}
+      <div className={`grid grid-cols-1 ${splitPreview && viewTab === 'blocks' ? 'xl:grid-cols-2 gap-4 items-start' : ''}`}>
+        {viewTab === 'blocks' && blocksContent}
+        {(viewTab === 'preview' || (viewTab === 'blocks' && splitPreview)) && (
+          <div className={viewTab === 'preview' ? 'h-[calc(100vh-190px)] min-h-[600px]' : 'sticky top-16 h-[calc(100vh-96px)]'}>
+            <MasterPreviewPane
+              master={currentMaster}
+              items={items}
+              variants={variants}
+              compact={splitPreview}
+              onSaveDefaultTemplate={handleSaveDefaultTemplate}
+              onSavePaperOpts={handleSavePaperOpts}
+            />
+          </div>
+        )}
+        {viewTab === 'history' && (
+          <MasterTimelinePane
+            activities={activities}
+            loading={activitiesLoading}
+            order={timelineOrder}
+            actorFilter={timelineActor}
+            onOrderChange={setTimelineOrder}
+            onActorFilterChange={setTimelineActor}
+            onRefresh={() => void loadActivities(effectiveMasterId)}
+            onJumpItem={itemId => {
+              const target = items.find(i => i.id === itemId)
+              setViewTab('blocks')
+              if (target) openItemDrawer(target, false)
+            }}
+          />
+        )}
+      </div>
+
+      {/* 手动添加经历弹窗 */}
+      <Dialog
+        open={manualAddOpen}
+        onClose={() => setManualAddOpen(false)}
+        title="手动新增经历条目"
+        description="按模块沉淀原始素材，保存后可随时为不同岗位派生专业表达分支。"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setManualAddOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon="plus"
+              loading={adding}
+              disabled={!effectiveMasterId || !newTitle.trim()}
+              onClick={() => void handleAddItem()}
+            >
+              添加到母库
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2.5">
+            <Select label="所属分区" value={newSec} onChange={e => setNewSec(e.target.value as SectionKey)}>
+              {SECTIONS.map(s => (
+                <option key={s} value={s}>
+                  {SEC_LABEL[s]}
+                </option>
+              ))}
+            </Select>
+            <Input
+              label="条目标题"
+              placeholder="如：字节跳动 · 高级前端工程师 / 多模态论文研究"
+              value={newTitle}
+              onChange={e => setNewTitle(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+            <Input
+              label="起止时间（可选）"
+              placeholder="如：2023.07 - 至今"
+              value={newPeriod}
+              onChange={e => setNewPeriod(e.target.value)}
+            />
+            <div className="pt-4">
+              <Switch checked={newUnified} onCheckedChange={setNewUnified} label="标记为「通用必带」（如教育/技能）" />
+            </div>
+          </div>
+          <Textarea
+            label="原始母本内容（Markdown / 详述均可）"
+            className="h-32 font-studio-mono text-xs"
+            placeholder="- 核心职责、方法与真实量化成果…"
+            value={newMd}
+            onChange={e => setNewMd(e.target.value)}
+          />
+        </div>
+      </Dialog>
+
+      {/* 右侧宽敞多版本编辑 + AI 派生分支 Drawer */}
       <Drawer
         open={Boolean(editingItem)}
         onClose={() => setEditingId(null)}
-        title={editingItem?.title || '编辑条目'}
-        description="为同一段经历维护多套岗位写法，去编辑器勾选时可自由切换版本。"
+        title={editingItem?.title || '编辑条目与分支'}
+        description="维护原始母本，并用 AI 一键派生面向不同岗位的专业表达分支。"
         side="right"
-        widthClass="w-full max-w-[560px]"
+        widthClass="w-full max-w-[580px]"
         footer={
           editingItem ? (
             <>
@@ -588,41 +987,98 @@ export default function MasterManagerPage({
             {/* 基本信息 */}
             <div className="space-y-3 pb-4 border-b border-[var(--border-default)]">
               <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2.5">
-                <Select
-                  label="所属模块"
-                  value={editSec}
-                  onChange={e => setEditSec(e.target.value as SectionKey)}
-                >
+                <Select label="所属分区" value={editSec} onChange={e => setEditSec(e.target.value as SectionKey)}>
                   {SECTIONS.map(s => (
                     <option key={s} value={s}>
                       {SEC_LABEL[s]}
                     </option>
                   ))}
                 </Select>
+                <Input label="条目标题" value={editTitle} onChange={e => setEditTitle(e.target.value)} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
                 <Input
-                  label="条目标题"
-                  value={editTitle}
-                  onChange={e => setEditTitle(e.target.value)}
+                  label="起止时间"
+                  placeholder="如：2023.07 - 至今"
+                  value={editPeriod}
+                  onChange={e => setEditPeriod(e.target.value)}
                 />
+                <div className="pt-4">
+                  <Switch checked={editUnified} onCheckedChange={setEditUnified} label="通用必带（派生简历优先纳入）" />
+                </div>
               </div>
               <div className="flex justify-end">
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => void handleSaveItem(editingItem.id, editTitle.trim() || editingItem.title, editSec)}
+                  onClick={() =>
+                    void handleSaveItem(
+                      editingItem.id,
+                      editTitle.trim() || editingItem.title,
+                      editSec,
+                      editPeriod.trim(),
+                      editUnified,
+                    )
+                  }
                 >
                   保存基础信息
                 </Button>
               </div>
             </div>
 
-            {/* 全部写法版本 */}
+            {/* AI 基于母本一键派生岗位表达分支 */}
+            <div
+              className={`rounded-[var(--radius-lg)] border p-3 space-y-2.5 ${
+                focusDerive
+                  ? 'border-[var(--comp-fg)] bg-[var(--comp-soft)]/45'
+                  : 'border-[var(--border-default)] bg-[var(--surface-subtle)]/60'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                <Icon name="sparkles" size={14} className="text-[var(--comp-fg)]" />
+                <h3 className="text-xs font-semibold text-[var(--ink-primary)]">AI 一键派生岗位专业表达分支</h3>
+              </div>
+              <div className="flex items-center gap-1 flex-wrap">
+                {DERIVE_PRESETS.map(p => (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={deriving}
+                    onClick={() => void handleAiDeriveVariant(p)}
+                    className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+                  >
+                    + {p}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label="自定义派生目标岗位"
+                  wrapperClassName="flex-1"
+                  placeholder="或输入目标岗位/侧重（如：金融风控后端 / 申博套磁突出研究深度）"
+                  value={deriveRole}
+                  onChange={e => setDeriveRole(e.target.value)}
+                />
+                <Button
+                  variant="accent"
+                  size="sm"
+                  icon="sparkles"
+                  loading={deriving}
+                  disabled={!deriveRole.trim()}
+                  onClick={() => void handleAiDeriveVariant()}
+                >
+                  AI 派生
+                </Button>
+              </div>
+            </div>
+
+            {/* 全部写法版本（母本 + 派生分支） */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-                  已有写法版本（{(variants[editingItem.id] ?? []).length}）
+                  母本与表达分支（{(variants[editingItem.id] ?? []).length}）
                 </h3>
-                <span className="text-[11px] text-[var(--ink-muted)]">支持 Markdown 与加粗指标</span>
+                <span className="text-[11px] text-[var(--ink-muted)]">点标签可切换「母本 / 分支」</span>
               </div>
               {(variants[editingItem.id] ?? []).map(v => (
                 <VariantInlineEditor
@@ -630,17 +1086,17 @@ export default function MasterManagerPage({
                   variant={v}
                   tall
                   canDelete={(variants[editingItem.id] ?? []).length > 1}
-                  onSave={(l, m) => handleSaveVariant(editingItem.id, v, l, m)}
+                  onSave={(l, m, k) => handleSaveVariant(editingItem.id, v, l, m, k)}
                   onDelete={() => handleDeleteVariant(editingItem.id, v.id)}
                 />
               ))}
             </div>
 
-            {/* 新增版本 */}
+            {/* 手动新增分支 */}
             <div className="space-y-2.5 pt-4 border-t border-[var(--border-default)]">
-              <h3 className="text-xs font-semibold text-[var(--ink-primary)]">新增岗位写法版本</h3>
+              <h3 className="text-xs font-semibold text-[var(--ink-primary)]">手动新增表达分支</h3>
               <Input
-                label="版本名称"
+                label="分支名称"
                 placeholder="如：前端大厂版 / 后端高并发版 / 一页精简版"
                 value={newVarLabel}
                 onChange={e => setNewVarLabel(e.target.value)}
@@ -660,12 +1116,12 @@ export default function MasterManagerPage({
                   disabled={!newVarLabel.trim() || !newVarMd.trim()}
                   onClick={async () => {
                     if (!newVarLabel.trim() || !newVarMd.trim()) return
-                    await handleAddVariant(editingItem.id, newVarLabel.trim(), newVarMd.trim())
+                    await handleAddVariant(editingItem.id, newVarLabel.trim(), newVarMd.trim(), 'branch')
                     setNewVarLabel('')
                     setNewVarMd('')
                   }}
                 >
-                  添加此版本
+                  添加此分支
                 </Button>
               </div>
             </div>
@@ -673,13 +1129,13 @@ export default function MasterManagerPage({
         )}
       </Drawer>
 
-      {/* AI 按 JD 定制成稿 / 批量海投 / 差距分析宽敞抽屉 */}
+      {/* 按 JD + 自选 160 套模板派生简历抽屉 */}
       <Drawer
         open={jdDrawerOpen}
         onClose={() => setJdDrawerOpen(false)}
-        title="按目标岗位 JD 智能定制与差距分析"
-        description="基于当前母库全部经历与多版本写法，一键生成针对性简历或输出岗位差距报告"
-        widthClass="w-full max-w-[540px]"
+        title="按目标岗位 JD 派生专属简历"
+        description="基于当前大简历全部经历与多分支，任选 160 套皮肤一键生成贴合 JD 的岗位简历。"
+        widthClass="w-full max-w-[560px]"
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -703,15 +1159,35 @@ export default function MasterManagerPage({
           </div>
           <JdTailorPanel
             masterId={effectiveMasterId}
+            master={currentMaster}
             items={items}
             variants={variants}
-            templateId="fg_26_cn_tech_senior"
+            allowTemplatePick
             targetPages={jdTargetPages}
             onFetchVariants={async itemId => variants[itemId] ?? []}
+            onGenerated={() => {
+              onMastersChanged(effectiveMasterId)
+              void loadBundle(effectiveMasterId)
+            }}
             onClose={() => setJdDrawerOpen(false)}
           />
         </div>
       </Drawer>
-    </PageShell>
+
+      {/* Task 8 将此处抽屉升级为完整流式云端 Agent + 本地 Bridge 双引擎工作坞 */}
+      {agentDockOpen && (
+        <Drawer
+          open={agentDockOpen}
+          onClose={() => setAgentDockOpen(false)}
+          title="大简历 AI Agent 工作坞"
+          description="正在载入云端与本地双引擎母库 Agent…"
+          widthClass="w-full max-w-[480px]"
+        >
+          <div className="p-4 text-xs text-[var(--ink-secondary)]">
+            Agent 工作坞即将于 M2（Task 8）装配完成。
+          </div>
+        </Drawer>
+      )}
+    </div>
   )
 }

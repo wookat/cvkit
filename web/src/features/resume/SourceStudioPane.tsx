@@ -41,6 +41,7 @@ export interface SourceStudioPaneProps {
   onChange: (nextMd: string) => void
   onInsertSnippet?: (snippet: InsertSnippet) => void
   onQuoteToAgent?: (quote: Omit<AgentQuoteItem, 'id'>) => void
+  onSaveToMaster?: (sel: { text: string; sectionTitle?: string }) => void
   onAddReviewComment?: (c: {
     source: 'source'
     line?: number
@@ -51,7 +52,7 @@ export interface SourceStudioPaneProps {
 }
 
 const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(function SourceStudioPane(
-  { md, baselineMd, previousMd, dark, onChange, onInsertSnippet, onQuoteToAgent, onAddReviewComment },
+  { md, baselineMd, previousMd, dark, onChange, onInsertSnippet, onQuoteToAgent, onSaveToMaster, onAddReviewComment },
   ref,
 ) {
   const innerRef = useRef<ReactCodeMirrorRef>(null)
@@ -423,6 +424,13 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
                     line: selBubble.line,
                     endLine: selBubble.endLine,
                   })
+                }
+              : undefined
+          }
+          onSaveToMaster={
+            onSaveToMaster
+              ? () => {
+                  onSaveToMaster({ text: selBubble.text })
                 }
               : undefined
           }

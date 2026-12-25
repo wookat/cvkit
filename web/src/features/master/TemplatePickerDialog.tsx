@@ -1,0 +1,165 @@
+// 160 套简历模板可视化选择弹窗（支持搜索、旗舰/通用筛选，以及母库专属「极简无模板纯文档」选项）
+import { useMemo, useState } from 'react'
+import ResumeThumb from '../../components/ResumeThumb'
+import { Badge, Button, Dialog, Icon, SearchInput } from '../../design-system'
+import { coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
+
+const QUICK_TAGS = ['全部', '旗舰', '通用', '校招', '社招', '科研', '英文', '极简'] as const
+
+export default function TemplatePickerDialog({
+  open,
+  onClose,
+  selectedTemplateId,
+  includePlain = false,
+  title = '选择简历模板',
+  description = '从全部官方皮肤中任选一套；预览效果所见即所得。',
+  onSelect,
+}: {
+  open: boolean
+  onClose: () => void
+  selectedTemplateId: string
+  includePlain?: boolean
+  title?: string
+  description?: string
+  onSelect: (templateId: string) => void
+}) {
+  const [q, setQ] = useState('')
+  const [tag, setTag] = useState<string>('全部')
+
+  const filtered = useMemo(() => {
+    const kw = q.trim().toLowerCase()
+    return SORTED_CATALOG_ENTRIES.filter(([id, meta]) => {
+      if (tag === '旗舰' && meta.tier !== 'flagship') return false
+      if (tag === '英文' && meta.lang !== 'en') return false
+      if (tag !== '全部' && tag !== '旗舰' && tag !== '英文') {
+        const hitTag =
+          (meta.tags ?? []).some(t => t.includes(tag)) ||
+          meta.name.includes(tag) ||
+          (meta.category ?? '').includes(tag)
+        if (!hitTag) return false
+      }
+      if (!kw) return true
+      return (
+        id.toLowerCase().includes(kw) ||
+        meta.name.toLowerCase().includes(kw) ||
+        (meta.tags ?? []).some(t => t.toLowerCase().includes(kw))
+      )
+    })
+  }, [q, tag])
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      size="xl"
+      footer={
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          关闭
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <SearchInput
+            value={q}
+            onChange={setQ}
+            ariaLabel="搜索模板名称或行业标签"
+            placeholder="搜索行业、风格或编号（如 极简 / 前端 / 科研 / 英文）…"
+            className="sm:w-72"
+          />
+          <div className="flex items-center gap-1 flex-wrap">
+            {QUICK_TAGS.map(t => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTag(t)}
+                className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
+                  tag === t
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[58vh] overflow-y-auto pr-1">
+          {includePlain && (!q.trim() || '极简纯文档无模板plain'.includes(q.trim().toLowerCase())) && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect('plain')
+                onClose()
+              }}
+              className={`group text-left rounded-[var(--radius-lg)] border p-2.5 flex flex-col gap-2 cursor-pointer transition-colors ${
+                selectedTemplateId === 'plain'
+                  ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/45'
+                  : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <div className="aspect-[210/297] w-full rounded-[6px] border border-[var(--border-default)] bg-white p-3 flex flex-col justify-between text-[#18181B]">
+                <div className="space-y-1.5">
+                  <div className="h-2.5 w-1/2 rounded-[2px] bg-[#18181B]" />
+                  <div className="h-1.5 w-3/4 rounded-[2px] bg-[#a1a1aa]" />
+                  <div className="h-px w-full bg-[#e4e4e7] my-2" />
+                  <div className="h-1.5 w-1/3 rounded-[2px] bg-[#3f3f46]" />
+                  <div className="h-1.5 w-full rounded-[2px] bg-[#e4e4e7]" />
+                  <div className="h-1.5 w-5/6 rounded-[2px] bg-[#e4e4e7]" />
+                  <div className="h-1.5 w-1/3 rounded-[2px] bg-[#3f3f46] mt-2" />
+                  <div className="h-1.5 w-full rounded-[2px] bg-[#e4e4e7]" />
+                  <div className="h-1.5 w-4/5 rounded-[2px] bg-[#e4e4e7]" />
+                </div>
+                <span className="text-[10px] font-medium text-[#52525B]">纯白档案文档</span>
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[12px] font-semibold text-[var(--ink-primary)] truncate">极简无模板（纯文档）</span>
+                {selectedTemplateId === 'plain' && <Icon name="check" size={13} className="text-[var(--accent-fg)] shrink-0" />}
+              </div>
+              <Badge tone="component">大简历推荐默认</Badge>
+            </button>
+          )}
+
+          {filtered.slice(0, 64).map(([id, meta]) => {
+            const active = selectedTemplateId === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  onSelect(id)
+                  onClose()
+                }}
+                className={`group text-left rounded-[var(--radius-lg)] border p-2 flex flex-col gap-1.5 cursor-pointer transition-colors ${
+                  active
+                    ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/45'
+                    : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <div className="rounded-[6px] p-2 bg-[var(--stage-neutral)]">
+                  <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={meta.name} />
+                </div>
+                <div className="flex items-center justify-between gap-1 px-0.5">
+                  <span className="text-[12px] font-medium text-[var(--ink-primary)] truncate">{meta.name}</span>
+                  {active && <Icon name="check" size={13} className="text-[var(--accent-fg)] shrink-0" />}
+                </div>
+                <div className="flex items-center gap-1 flex-wrap px-0.5">
+                  {meta.tier === 'flagship' && <Badge tone="accent">旗舰</Badge>}
+                  {meta.lang === 'en' && <Badge tone="neutral">EN</Badge>}
+                  {(meta.tags ?? []).slice(0, 1).map(t => (
+                    <Badge key={t} tone="neutral">
+                      {t}
+                    </Badge>
+                  ))}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </Dialog>
+  )
+}

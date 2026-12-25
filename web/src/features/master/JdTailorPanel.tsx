@@ -1,39 +1,60 @@
-// 按 JD 智能定制面板：单 JD 选取/一键成稿、批量海投、差距分析（SPA 无刷新跳转）
-import { useState } from 'react'
-import type { ItemVariant, MasterItem, SelItem } from '../../../../shared/types'
+// 按 JD 智能定制面板：支持自选 160 套模板、云端 & 访客/本地母库双模一键成稿、通用块优先、批量海投与差距分析
+import { useEffect, useState } from 'react'
+import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, SelItem } from '../../../../shared/types'
 import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type JdBatchItemResult } from '../../core/api/client'
+import { useAuth } from '../../core/auth'
+import { isLocalId, localStore } from '../../core/localStore'
 import { navigate } from '../../core/router'
-import { Alert, Badge, Button, Tabs, Textarea } from '../../design-system'
+import { Alert, Badge, Button, Switch, Tabs, Textarea } from '../../design-system'
+import { templateMeta } from '../resume/composer'
+import TemplatePickerDialog from './TemplatePickerDialog'
 
 function formatAiErr(e: unknown, prefix: string): string {
   if (e instanceof ApiError) {
-    if (e.code === 'llm_not_configured') return '服务端尚未配置 AI 密钥（LLM_API_KEY），请联系管理员'
+    if (e.code === 'llm_not_configured') return '服务端尚未配置默认模型，可在「账号设置」接入自己的模型（BYOK）'
     if (e.code === 'quota' || e.code === 'quota_exceeded') return e.message || '云端简历额度已达上限'
   }
   const msg = e instanceof Error ? e.message : String(e)
-  return `${prefix}：${msg.slice(0, 80)}`
+  return `${prefix}：${msg.slice(0, 100)}`
 }
 
 export default function JdTailorPanel({
   masterId,
+  master,
   items,
   variants,
-  templateId,
+  templateId: propTemplateId,
+  allowTemplatePick = false,
   targetPages,
   onApplySelections,
   onFetchVariants,
+  onGenerated,
   onClose,
 }: {
   masterId: string
+  master?: MasterSummary | null
   items: MasterItem[]
   variants: Record<string, ItemVariant[]>
   templateId?: string
+  allowTemplatePick?: boolean
   targetPages?: number | null
   onApplySelections?: (next: SelItem[]) => void
   onFetchVariants: (itemId: string) => Promise<ItemVariant[]>
+  onGenerated?: () => void
   onClose: () => void
 }) {
+  const { isAuthed } = useAuth()
+  const initialTpl =
+    propTemplateId && propTemplateId !== 'plain'
+      ? propTemplateId
+      : master?.defaultTemplateId && master.defaultTemplateId !== 'plain'
+        ? master.defaultTemplateId
+        : 'fg_26_cn_tech_senior'
+
+  const [pickedTemplateId, setPickedTemplateId] = useState(initialTpl)
+  const [tplPickerOpen, setTplPickerOpen] = useState(false)
+  const [includeUnified, setIncludeUnified] = useState(true)
   const [jd, setJd] = useState('')
   const [jdBusy, setJdBusy] = useState(false)
   const [jdMsg, setJdMsg] = useState('')
@@ -41,13 +62,50 @@ export default function JdTailorPanel({
   const [mode, setMode] = useState<'single' | 'batch'>('single')
   const [batchOut, setBatchOut] = useState<JdBatchItemResult[] | null>(null)
 
+  useEffect(() => {
+    setPickedTemplateId(initialTpl)
+  }, [initialTpl])
+
+  const isLocalMaster = !isAuthed || !masterId || isLocalId(masterId)
+  const unifiedCount = items.filter(it => it.unified).length
+  const effectiveTplId = allowTemplatePick ? pickedTemplateId : (propTemplateId || pickedTemplateId)
+  const effectiveTplName = templateMeta(effectiveTplId)?.name ?? effectiveTplId
+
+  const buildSnapshot = (): MasterSnapshotPayload => ({
+    name: master?.name || '我的大简历',
+    defaultTemplateId: master?.defaultTemplateId || 'plain',
+    headerMd: master?.headerMd || '',
+    defaultPaperOptsJson: master?.defaultPaperOptsJson || '{}',
+    items: items.map(it => ({
+      id: it.id,
+      section: it.section,
+      title: it.title,
+      period: it.period || '',
+      unified: Boolean(it.unified),
+      sort: it.sort,
+      variants: (variants[it.id] ?? []).map(v => ({
+        id: v.id,
+        label: v.label,
+        kind: v.kind,
+        contentMd: v.contentMd,
+      })),
+    })),
+  })
+
   const applyJd = async () => {
     if (!jd.trim()) return
     setJdBusy(true)
     setJdMsg('')
     try {
-      const { selections } = await api.jdSelect(masterId, jd, targetPages)
-      if (!selections?.length) {
+      const res = await api.jdTailorMaster({
+        mode: 'select',
+        ...(isLocalMaster ? { snapshot: buildSnapshot() } : { masterId }),
+        jd,
+        targetPages,
+        includeUnified,
+      })
+      const selections = res.selections ?? []
+      if (!selections.length) {
         setJdMsg('AI 没选出条目，请补充 JD 或先充实大简历')
         return
       }
@@ -82,26 +140,92 @@ export default function JdTailorPanel({
     }
   }
 
+  const handleSingleGenerate = async () => {
+    if (!jd.trim()) return
+    setJdBusy(true)
+    setJdMsg('')
+    try {
+      const res = await api.jdTailorMaster({
+        mode: 'generate',
+        ...(isLocalMaster ? { snapshot: buildSnapshot() } : { masterId }),
+        jd,
+        templateId: effectiveTplId,
+        targetPages,
+        includeUnified,
+      })
+      if (res.mode === 'cloud' && res.resume?.id) {
+        onGenerated?.()
+        navigate({ page: 'editor', resumeId: res.resume.id })
+        return
+      }
+      if (res.localResumeDraft) {
+        const d = res.localResumeDraft
+        const created = localStore.createResume({
+          masterId: masterId || null,
+          originKind: 'master_derived',
+          templateId: d.templateId,
+          title: d.title,
+          targetJd: d.targetJd,
+          contentMd: d.contentMd,
+          targetPages: d.targetPages,
+        })
+        if (d.selections.length) localStore.saveSelections(created.id, d.selections)
+        if (d.neutralPaperOpts && Object.keys(d.neutralPaperOpts).length > 0) {
+          localStore.saveExtras(created.id, { paper_opts: JSON.stringify(d.neutralPaperOpts) })
+        }
+        onGenerated?.()
+        navigate({ page: 'editor', resumeId: created.id })
+      }
+    } catch (e: unknown) {
+      setJdMsg(formatAiErr(e, '成稿失败'))
+    } finally {
+      setJdBusy(false)
+    }
+  }
+
   return (
     <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <Tabs
           size="sm"
           ariaLabel="JD 定制模式"
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'single', label: '单 JD' },
-            { value: 'batch', label: '批量海投' },
+            { value: 'single', label: '单 JD 派生' },
+            ...(!isLocalMaster ? [{ value: 'batch' as const, label: '批量海投' }] : []),
           ]}
         />
-        {targetPages && <Badge tone="accent">目标 {targetPages} 页</Badge>}
+        <div className="flex items-center gap-1.5">
+          {targetPages && <Badge tone="accent">目标 {targetPages} 页</Badge>}
+          {isLocalMaster && <Badge tone="neutral">本地直出</Badge>}
+        </div>
       </div>
+
+      {allowTemplatePick && (
+        <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-2">
+          <div className="min-w-0">
+            <div className="text-[11px] text-[var(--ink-muted)]">目标简历模板（160 套任选）</div>
+            <div className="text-[12.5px] font-semibold text-[var(--ink-primary)] truncate">{effectiveTplName}</div>
+          </div>
+          <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
+            更换模板
+          </Button>
+        </div>
+      )}
+
+      {unifiedCount > 0 && (
+        <Switch
+          checked={includeUnified}
+          onCheckedChange={setIncludeUnified}
+          label={`优先带入已标记「通用必带」的 ${unifiedCount} 条基础经历`}
+        />
+      )}
 
       <Textarea
         aria-label="目标岗位 JD"
-        className="h-24 text-xs"
-        placeholder={mode === 'batch' ? '每段 JD 之间用单独一行 --- 分隔（最多 5 个）' : '粘贴目标岗位 JD…'}
+        className="h-28 text-xs"
+        placeholder={mode === 'batch' ? '每段 JD 之间用单独一行 --- 分隔（最多 5 个）' : '粘贴目标岗位 JD（职位描述、任职要求与加分项）…'}
         value={jd}
         onChange={e => setJd(e.target.value)}
       />
@@ -112,30 +236,19 @@ export default function JdTailorPanel({
             AI 推荐替换
           </Button>
         )}
-        {templateId && mode === 'single' && (
+        {effectiveTplId && mode === 'single' && (
           <Button
             variant={onApplySelections ? 'accent' : 'primary'}
             size="sm"
+            icon="wand"
             loading={!onApplySelections && jdBusy}
             disabled={jdBusy || !jd.trim()}
-            onClick={async () => {
-              if (!jd.trim()) return
-              setJdBusy(true)
-              setJdMsg('')
-              try {
-                const r = await api.jdGenerate(masterId, jd, templateId, targetPages)
-                navigate({ page: 'editor', resumeId: r.id })
-              } catch (e: unknown) {
-                setJdMsg(formatAiErr(e, '成稿失败'))
-              } finally {
-                setJdBusy(false)
-              }
-            }}
+            onClick={() => void handleSingleGenerate()}
           >
-            一键成稿
+            一键派生简历
           </Button>
         )}
-        {templateId && mode === 'batch' && (
+        {effectiveTplId && mode === 'batch' && !isLocalMaster && (
           <Button
             variant="accent"
             size="sm"
@@ -150,7 +263,8 @@ export default function JdTailorPanel({
               setJdMsg('')
               setBatchOut(null)
               try {
-                setBatchOut((await api.jdBatch(masterId, templateId, jds, targetPages)).results)
+                setBatchOut((await api.jdBatch(masterId, effectiveTplId, jds, targetPages)).results)
+                onGenerated?.()
               } catch (e: unknown) {
                 setJdMsg(formatAiErr(e, '批量失败'))
               } finally {
@@ -171,7 +285,12 @@ export default function JdTailorPanel({
             setGap('')
             setJdMsg('')
             try {
-              setGap((await api.jdGap(masterId, jd)).report)
+              const res = await api.jdTailorMaster({
+                mode: 'gap',
+                ...(isLocalMaster ? { snapshot: buildSnapshot() } : { masterId }),
+                jd,
+              })
+              setGap(res.report || '')
             } catch (e: unknown) {
               setJdMsg(formatAiErr(e, '分析失败'))
             } finally {
@@ -222,6 +341,18 @@ export default function JdTailorPanel({
             ),
           )}
         </div>
+      )}
+
+      {allowTemplatePick && (
+        <TemplatePickerDialog
+          open={tplPickerOpen}
+          onClose={() => setTplPickerOpen(false)}
+          selectedTemplateId={pickedTemplateId}
+          includePlain={false}
+          title="选择派生简历的目标模板"
+          description="从 160 套官方简历皮肤中任选一套，AI 会自动把母库经历与该模板版式结合成稿。"
+          onSelect={setPickedTemplateId}
+        />
       )}
     </div>
   )

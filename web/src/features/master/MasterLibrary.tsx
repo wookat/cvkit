@@ -149,7 +149,7 @@ export default function MasterLibrary({
     const key = `${masterId}:${initSig}`
     if (hydratedKey === key) return
     const restored = hydrateSelections(initialSelections, items, variants)
-    if (!restored || !restored.length) return
+    if (!restored?.length) return
     setHydratedKey(key)
     setSels(restored)
     onSelect(restored, false)

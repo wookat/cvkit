@@ -35,6 +35,7 @@ import {
   type getDb,
 } from './_ctx'
 import { buildResumeLinks, getOrCreateLiveWatchToken, upsertResumeExtra } from './_live'
+import type { ErrorCode } from './_errors'
 
 const VALID_SECTIONS = new Set<string>(SECTION_KEYS)
 
@@ -42,7 +43,7 @@ export class MasterServiceError extends Error {
   constructor(
     message: string,
     readonly status: 400 | 403 | 404 | 502 | 503 | 504 = 400,
-    readonly code = 'validation_error',
+    readonly code: ErrorCode = 'validation_error',
   ) {
     super(message)
     this.name = 'MasterServiceError'
@@ -813,7 +814,7 @@ export async function buildCloudMasterPreview(
   mode: 'primary' | 'all_branches' = 'primary',
 ) {
   const bundle = await getMasterFullBundle(db, d1, userId, masterId)
-  if (!bundle || !bundle.master) return null
+  if (!bundle?.master) return null
   const md = composeMasterResumeMd({
     masterName: bundle.master.name,
     headerMd: bundle.master.headerMd,
@@ -898,7 +899,7 @@ ${params.notes.slice(0, 6_000)}`
   if (!llm.ok) return llm
 
   const parsed = extractJsonObject<Partial<SpokenNotesDraft>>(llm.text)
-  if (!parsed || !parsed.proContentMd?.trim()) {
+  if (!parsed?.proContentMd?.trim()) {
     return { ok: false, status: 502, code: 'llm_upstream_error', error: 'AI 未能解析出有效经历要点，请补充描述后重试' }
   }
 
@@ -976,7 +977,7 @@ ${params.sourceContentMd.slice(0, 10_000)}`
   if (!llm.ok) return llm
 
   const parsed = extractJsonObject<{ label?: string; contentMd?: string }>(llm.text)
-  if (!parsed || !parsed.contentMd?.trim()) {
+  if (!parsed?.contentMd?.trim()) {
     return { ok: false, status: 502, code: 'llm_upstream_error', error: 'AI 未返回有效改写分支，请稍后重试' }
   }
   return {
@@ -1268,7 +1269,7 @@ export async function generateResumeFromCloudMaster(
   actor: MasterActivityActor = 'user',
 ): Promise<
   | { ok: true; id: string; title: string; count: number; editorUrl: string; liveWatchUrl: string }
-  | { ok: false; status: 400 | 403 | 404 | 502 | 503 | 504; code: string; error: string }
+  | { ok: false; status: 400 | 403 | 404 | 502 | 503 | 504; code: ErrorCode; error: string }
 > {
   const normTpl = params.templateId.replace(/^cv-/, '')
   if (!isValidTemplateId(normTpl)) {
@@ -1290,7 +1291,7 @@ export async function generateResumeFromCloudMaster(
     }
   }
   const bundle = await getMasterFullBundle(db, c.env.DB, userId, params.masterId)
-  if (!bundle || !bundle.master) {
+  if (!bundle?.master) {
     return { ok: false, status: 404, code: 'not_found', error: '大简历母库不存在' }
   }
   const poolItems: PoolItemForTailor[] = bundle.items.map(it => ({
@@ -1329,7 +1330,15 @@ export async function generateResumeFromCloudMaster(
   if (!synth.ok) {
     const st: 400 | 502 | 503 | 504 =
       synth.status === 400 ? 400 : synth.status === 503 ? 503 : synth.status === 504 ? 504 : 502
-    return { ok: false, status: st, code: synth.code, error: synth.error }
+    const code: ErrorCode =
+      synth.code === 'validation_error' ||
+      synth.code === 'llm_not_configured' ||
+      synth.code === 'timeout' ||
+      synth.code === 'quota_exceeded' ||
+      synth.code === 'not_found'
+        ? synth.code
+        : 'llm_upstream_error'
+    return { ok: false, status: st, code, error: synth.error }
   }
 
   const rid = uid()

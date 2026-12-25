@@ -362,21 +362,9 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       ),
     ]
     await execBatch(c.env.DB, stmts)
-    let linkedMasterId: string | undefined
-    if (list.length > 0) {
-      const [firstItem] = await dbOf(c)
-        .select({ masterId: s.resumeItem.masterId })
-        .from(s.resumeItem)
-        .where(eq(s.resumeItem.id, list[0].itemId))
-        .limit(1)
-      linkedMasterId = firstItem?.masterId
-    }
     await dbOf(c)
       .update(s.resume)
-      .set({
-        updatedAt: now(),
-        ...(linkedMasterId ? { masterId: linkedMasterId, originKind: 'master_derived' } : {}),
-      })
+      .set({ updatedAt: now() })
       .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
     const afterState = await captureLiveStepState(c.env.DB, rid)
     await recordResumeActivity(c.env.DB, {

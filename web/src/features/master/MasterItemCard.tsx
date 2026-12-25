@@ -1,13 +1,15 @@
-// 可复用母库条目卡片与多版本行内编辑器：服务编辑器侧栏（compact）与母库管理页（卡片概览 + 抽屉编辑）
+// 可复用母库条目卡片与多版本行内编辑器：支持 9 大分区、起止时间、通用必带标记、母本/派生分支区分与 AI 一键润色/派生
 import { useState } from 'react'
-import type { ItemVariant, MasterItem, SectionKey } from '../../../../shared/types'
+import type { ItemVariant, MasterItem, SectionKey, VariantKind } from '../../../../shared/types'
 import { stripMarkdownForPreview } from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
 import { Badge, Button, Card, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
 
 export const SECTIONS: ReadonlyArray<SectionKey> = [
   'education',
+  'work',
   'internship',
+  'research',
   'project',
   'award',
   'skill',
@@ -16,13 +18,15 @@ export const SECTIONS: ReadonlyArray<SectionKey> = [
 ]
 
 export const SEC_LABEL: Readonly<Record<string, string>> = {
-  education: '教育背景',
+  education: '教育背景与成绩',
+  work: '工作经历',
   internship: '实习经历',
+  research: '科研与学术',
   project: '项目经历',
   award: '荣誉奖项',
   skill: '专业技能',
-  selfeval: '自我评价',
-  other: '其他模块',
+  selfeval: '个人总结',
+  other: '其他经历',
 }
 
 export function VariantInlineEditor({
@@ -34,11 +38,12 @@ export function VariantInlineEditor({
 }: {
   variant: ItemVariant
   canDelete: boolean
-  onSave: (label: string, contentMd: string) => Promise<void>
+  onSave: (label: string, contentMd: string, kind?: VariantKind) => Promise<void>
   onDelete: () => Promise<void>
   tall?: boolean
 }) {
   const [label, setLabel] = useState(variant.label)
+  const [kind, setKind] = useState<VariantKind>(variant.kind === 'origin' ? 'origin' : 'branch')
   const [contentMd, setContentMd] = useState(variant.contentMd)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -49,7 +54,7 @@ export function VariantInlineEditor({
   const handleSave = async () => {
     setSaving(true)
     try {
-      await onSave(label.trim() || variant.label, contentMd)
+      await onSave(label.trim() || variant.label, contentMd, kind)
       setPrevBeforePolish(null)
       setSaved(true)
       setTimeout(() => setSaved(false), 1400)
@@ -79,6 +84,18 @@ export function VariantInlineEditor({
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-2.5 space-y-2">
       <div className="flex items-center gap-1.5 flex-wrap">
+        <button
+          type="button"
+          title="切换为原始母本或岗位派生分支"
+          onClick={() => setKind(cur => (cur === 'origin' ? 'branch' : 'origin'))}
+          className={`h-7 px-2 rounded-[var(--radius-sm)] text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
+            kind === 'origin'
+              ? 'bg-[var(--comp-soft)] text-[var(--comp-fg)] border border-[var(--comp-fg)]/35'
+              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]'
+          }`}
+        >
+          {kind === 'origin' ? '母本' : '分支'}
+        </button>
         <Input
           aria-label="版本名称"
           wrapperClassName="flex-1 min-w-[110px]"
@@ -146,6 +163,7 @@ export default function MasterItemCard({
   checked,
   onToggle,
   onOpenDrawer,
+  onOpenDerive,
   onSaveItem,
   onDeleteItem,
   onAddVariant,
@@ -158,10 +176,11 @@ export default function MasterItemCard({
   checked?: boolean
   onToggle?: (on: boolean) => void
   onOpenDrawer?: () => void
-  onSaveItem: (title: string, section: SectionKey) => Promise<void>
+  onOpenDerive?: () => void
+  onSaveItem: (title: string, section: SectionKey, period?: string, unified?: boolean) => Promise<void>
   onDeleteItem: () => Promise<void>
-  onAddVariant: (label: string, contentMd: string) => Promise<void>
-  onSaveVariant: (v: ItemVariant, label: string, contentMd: string) => Promise<void>
+  onAddVariant: (label: string, contentMd: string, kind?: VariantKind) => Promise<void>
+  onSaveVariant: (v: ItemVariant, label: string, contentMd: string, kind?: VariantKind) => Promise<void>
   onDeleteVariant: (variantId: string) => Promise<void>
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -170,39 +189,55 @@ export default function MasterItemCard({
   const [newVarLabel, setNewVarLabel] = useState('')
   const [newVarMd, setNewVarMd] = useState('')
 
-  // 母库管理页：清爽概览卡，点击滑出宽敞右侧 Drawer 编辑多版本
+  // 母库工作台：清爽扁平卡片，展示时间段、通用必带、原始母本与全部表达分支 + 一键 AI 派生
   if (!compact && onOpenDrawer) {
+    const primaryVar = variants.find(v => v.kind === 'origin') ?? variants[0]
     return (
       <Card interactive padding="md" className="flex flex-col gap-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               <Badge tone="neutral">{SEC_LABEL[item.section] || item.section}</Badge>
-              <Badge tone="accent">{variants.length} 个写法版本</Badge>
+              {item.period && (
+                <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">{item.period}</span>
+              )}
+              {item.unified && <Badge tone="success">通用必带</Badge>}
+              <Badge tone="component">{variants.length} 个版本</Badge>
             </div>
-            <h3 className="text-sm font-semibold text-[var(--ink-primary)] truncate">{item.title}</h3>
+            <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{item.title}</h3>
           </div>
-          <Button variant="secondary" size="sm" icon="edit" onClick={onOpenDrawer}>
-            编辑版本
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            {onOpenDerive && (
+              <Button variant="accent" size="sm" icon="sparkles" onClick={onOpenDerive}>
+                派生分支
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" icon="edit" onClick={onOpenDrawer}>
+              编辑
+            </Button>
+          </div>
         </div>
 
         {variants.length > 0 && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            {variants.slice(0, 4).map(v => (
+            {variants.slice(0, 6).map(v => (
               <span
                 key={v.id}
-                className="text-[11px] px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate max-w-[120px]"
+                className={`text-[11px] px-2 py-0.5 rounded-[var(--radius-sm)] truncate max-w-[140px] ${
+                  v.kind === 'origin'
+                    ? 'bg-[var(--comp-soft)] text-[var(--comp-fg)] font-medium'
+                    : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
+                }`}
               >
-                {v.label}
+                {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
               </span>
             ))}
           </div>
         )}
 
-        {variants[0]?.contentMd && (
+        {primaryVar?.contentMd && (
           <p className="text-[12px] text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">
-            {stripMarkdownForPreview(variants[0].contentMd)}
+            {stripMarkdownForPreview(primaryVar.contentMd)}
           </p>
         )}
       </Card>
@@ -297,7 +332,7 @@ export default function MasterItemCard({
                 key={v.id}
                 variant={v}
                 canDelete={variants.length > 1}
-                onSave={(l, m) => onSaveVariant(v, l, m)}
+                onSave={(l, m, k) => onSaveVariant(v, l, m, k)}
                 onDelete={() => onDeleteVariant(v.id)}
               />
             ))}
@@ -323,7 +358,7 @@ export default function MasterItemCard({
                 disabled={!newVarLabel.trim() || !newVarMd.trim()}
                 onClick={async () => {
                   if (!newVarLabel.trim() || !newVarMd.trim()) return
-                  await onAddVariant(newVarLabel.trim(), newVarMd.trim())
+                  await onAddVariant(newVarLabel.trim(), newVarMd.trim(), 'branch')
                   setNewVarLabel('')
                   setNewVarMd('')
                 }}

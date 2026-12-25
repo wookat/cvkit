@@ -1,0 +1,327 @@
+// 完整大简历实时预览与下载窗格：支持极简无模板纯文档 / 160 套皮肤试看与设为默认、版面设置气泡、主本/全分支双视图与 PDF/PNG/MD 下载
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { composeMasterResumeMd } from '../../../../shared/compose'
+import type { ItemVariant, MasterItem, MasterSummary } from '../../../../shared/types'
+import { useFeedback } from '../../components/Feedback'
+import { useAuth } from '../../core/auth'
+import { Badge, Button, DropdownMenu, Icon, Popover, Switch, Tabs } from '../../design-system'
+import { skinHref, templateMeta } from '../resume/composer'
+import { getCachedSkinBundle, loadSkinBundle } from '../resume/cssCache'
+import { parseStoredPaperOpts, serializePaperOpts } from '../resume/paperOpts'
+import PreviewPane, { type PreviewHandle } from '../resume/PreviewPane'
+import type { PaperOptions, TemplateSeed } from '../resume/renderContract'
+import { useResumeExport } from '../resume/useResumeExport'
+import TemplatePickerDialog from './TemplatePickerDialog'
+
+const PLAIN_SEED: TemplateSeed = {
+  primaryColor: '#18181B',
+  font: 'Noto Sans SC',
+  defaultPaper: 'a4',
+}
+
+export default function MasterPreviewPane({
+  master,
+  items,
+  variants,
+  onSaveDefaultTemplate,
+  onSavePaperOpts,
+  compact = false,
+}: {
+  master: MasterSummary | null
+  items: MasterItem[]
+  variants: Record<string, ItemVariant[]>
+  onSaveDefaultTemplate: (templateId: string) => Promise<void>
+  onSavePaperOpts: (optsJson: string) => Promise<void>
+  compact?: boolean
+}) {
+  const { toast } = useFeedback()
+  const { isAuthed, me } = useAuth()
+  const previewRef = useRef<PreviewHandle>(null)
+
+  const savedDefaultTpl = master?.defaultTemplateId || 'plain'
+  const [previewTpl, setPreviewTpl] = useState<string>(savedDefaultTpl)
+  const [branchMode, setBranchMode] = useState<'primary' | 'all_branches'>('primary')
+  const [tplPickerOpen, setTplPickerOpen] = useState(false)
+  const [skinCss, setSkinCss] = useState<string>(() => getCachedSkinBundle(skinHref(savedDefaultTpl)) ?? '')
+  const [opts, setOpts] = useState<PaperOptions>(() => parseStoredPaperOpts(master?.defaultPaperOptsJson))
+  const [savingTpl, setSavingTpl] = useState(false)
+  const [savingOpts, setSavingOpts] = useState(false)
+
+  useEffect(() => {
+    setPreviewTpl(savedDefaultTpl)
+  }, [master?.id, savedDefaultTpl])
+
+  useEffect(() => {
+    setOpts(parseStoredPaperOpts(master?.defaultPaperOptsJson))
+  }, [master?.id, master?.defaultPaperOptsJson])
+
+  useEffect(() => {
+    const href = skinHref(previewTpl)
+    const hit = getCachedSkinBundle(href)
+    if (hit !== null) {
+      setSkinCss(hit)
+      return
+    }
+    let active = true
+    loadSkinBundle(href)
+      .then(css => {
+        if (active) setSkinCss(css)
+      })
+      .catch(() => {
+        if (active) setSkinCss('')
+      })
+    return () => {
+      active = false
+    }
+  }, [previewTpl])
+
+  const masterMd = useMemo(
+    () =>
+      composeMasterResumeMd({
+        masterName: master?.name || '我的大简历',
+        headerMd: master?.headerMd || '',
+        items,
+        variantsByItem: variants,
+        mode: branchMode,
+      }),
+    [master?.name, master?.headerMd, items, variants, branchMode],
+  )
+
+  const tplMetaObj = previewTpl === 'plain' ? null : templateMeta(previewTpl)
+  const tplLabel = previewTpl === 'plain' ? '极简无模板（纯文档）' : (tplMetaObj?.name ?? previewTpl)
+  const isDirtyDefault = previewTpl !== savedDefaultTpl
+  const seed: TemplateSeed = useMemo(() => {
+    if (previewTpl === 'plain') return PLAIN_SEED
+    return {
+      primaryColor: tplMetaObj?.primaryColor,
+      primaryBgColor: tplMetaObj?.primaryBgColor,
+      font: tplMetaObj?.font,
+      lineHeight: tplMetaObj?.lineHeight,
+      defaultPaper: tplMetaObj?.defaultPaper,
+    }
+  }, [previewTpl, tplMetaObj])
+
+  const { exporting, exportCloud, printPdf, exportMarkdown } = useResumeExport({
+    previewRef,
+    tplId: previewTpl,
+    meta: tplMetaObj,
+    seed,
+    title: master?.name || '我的大简历',
+    md: masterMd,
+    opts,
+    photo: '',
+    targetPages: null,
+    isPro: Boolean(isAuthed && me?.isPro),
+  })
+
+  const handleSetDefault = async () => {
+    setSavingTpl(true)
+    try {
+      await onSaveDefaultTemplate(previewTpl)
+      toast(`已将「${tplLabel}」设为该母库默认版式`, 'success')
+    } finally {
+      setSavingTpl(false)
+    }
+  }
+
+  const updatePaperOpts = async (next: PaperOptions) => {
+    setOpts(next)
+    setSavingOpts(true)
+    try {
+      await onSavePaperOpts(serializePaperOpts(next))
+    } finally {
+      setSavingOpts(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full min-h-[560px] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+      {/* 预览控制条 */}
+      <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
+            <span className="max-w-[140px] truncate">{tplLabel}</span>
+          </Button>
+          {isDirtyDefault ? (
+            <Button variant="accent" size="sm" loading={savingTpl} onClick={() => void handleSetDefault()}>
+              设为默认模板
+            </Button>
+          ) : (
+            <Badge tone="component">当前默认</Badge>
+          )}
+
+          <Popover
+            align="left"
+            trigger={({ open, toggle }) => (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="sliders"
+                aria-expanded={open}
+                loading={savingOpts}
+                onClick={toggle}
+              >
+                版面设置
+              </Button>
+            )}
+          >
+            {() => (
+              <div className="w-64 p-3 space-y-3 text-xs">
+                <div className="font-semibold text-[var(--ink-primary)]">大简历默认版面参数</div>
+                <div className="space-y-1">
+                  <span className="text-[11px] text-[var(--ink-secondary)]">纸张规格（派生简历自动继承）</span>
+                  <div className="flex gap-1">
+                    {(['a4', 'letter'] as const).map(sz => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => void updatePaperOpts({ ...opts, paperSize: sz })}
+                        className={`flex-1 h-7 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer ${
+                          (opts.paperSize || 'a4') === sz
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                            : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
+                        }`}
+                      >
+                        {sz === 'a4' ? 'A4 标准' : 'US Letter'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[var(--ink-secondary)]">正文字号</span>
+                    <span className="font-studio-mono text-[11px] text-[var(--ink-primary)]">{opts.fontSize ?? 13.5}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={11.5}
+                    max={16}
+                    step={0.5}
+                    value={opts.fontSize ?? 13.5}
+                    onChange={e => void updatePaperOpts({ ...opts, fontSize: Number(e.target.value) })}
+                    className="w-full accent-[var(--action-primary-bg)]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[var(--ink-secondary)]">行距</span>
+                    <span className="font-studio-mono text-[11px] text-[var(--ink-primary)]">{opts.lineHeight ?? 1.6}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1.25}
+                    max={1.9}
+                    step={0.05}
+                    value={opts.lineHeight ?? 1.6}
+                    onChange={e => void updatePaperOpts({ ...opts, lineHeight: Number(e.target.value) })}
+                    className="w-full accent-[var(--action-primary-bg)]"
+                  />
+                </div>
+                <Switch
+                  checked={Boolean(opts.atsBlind)}
+                  onCheckedChange={v => void updatePaperOpts({ ...opts, atsBlind: v })}
+                  label="欧美无照片模式（派生继承）"
+                />
+                <Switch
+                  checked={Boolean(opts.justify)}
+                  onCheckedChange={v => void updatePaperOpts({ ...opts, justify: v })}
+                  label="正文两端对齐（派生继承）"
+                />
+              </div>
+            )}
+          </Popover>
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Tabs
+            size="sm"
+            ariaLabel="大简历分支展示模式"
+            value={branchMode}
+            onChange={setBranchMode}
+            options={[
+              { value: 'primary', label: compact ? '主本' : '主本阅读版' },
+              { value: 'all_branches', label: compact ? '全分支' : '全分支盘点' },
+            ]}
+          />
+
+          <DropdownMenu
+            align="right"
+            trigger={({ open, toggle }) => (
+              <Button
+                variant="primary"
+                size="sm"
+                icon="download"
+                loading={Boolean(exporting)}
+                aria-expanded={open}
+                aria-haspopup="menu"
+                onClick={toggle}
+              >
+                下载大简历
+              </Button>
+            )}
+            items={[
+              {
+                id: 'pdf-print',
+                label: '矢量 PDF（浏览器打印 · 免费无水印）',
+                icon: 'printer',
+                onSelect: () => void printPdf(),
+              },
+              {
+                id: 'pdf-cloud',
+                label: '云端高清 PDF',
+                icon: 'file-text',
+                onSelect: () => void exportCloud('pdf'),
+              },
+              {
+                id: 'png-cloud',
+                label: '云端高清 PNG 长图',
+                icon: 'image',
+                onSelect: () => void exportCloud('png'),
+              },
+              {
+                id: 'md',
+                label: '下载 Markdown 源码（.md）',
+                icon: 'code',
+                dividerBefore: true,
+                onSelect: () => exportMarkdown(),
+              },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* 点阵画板只读预览 */}
+      <div className="flex-1 min-h-0 overflow-hidden bg-[var(--surface-canvas)]">
+        {items.length === 0 && !(master?.headerMd || '').trim() ? (
+          <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-2 text-[var(--ink-secondary)]">
+            <Icon name="file-text" size={28} className="text-[var(--ink-muted)]" />
+            <div className="text-sm font-medium text-[var(--ink-primary)]">大简历还没有内容</div>
+            <p className="text-xs max-w-sm">
+              先在上方口语补充几段经历，或编辑个人名片头、导入已有简历，这里会即时排版渲染你的完整“大简历”。
+            </p>
+          </div>
+        ) : (
+          <PreviewPane
+            ref={previewRef}
+            md={masterMd}
+            skinCss={skinCss}
+            seed={seed}
+            opts={opts}
+            autoFit
+            templateName={tplLabel}
+          />
+        )}
+      </div>
+
+      <TemplatePickerDialog
+        open={tplPickerOpen}
+        onClose={() => setTplPickerOpen(false)}
+        selectedTemplateId={previewTpl}
+        includePlain
+        title="切换大简历预览 / 默认版式"
+        description="默认采用极简无模板纯文档，你也可以随时试看 160 套官方皮肤并设为当前母库默认模板。"
+        onSelect={setPreviewTpl}
+      />
+    </div>
+  )
+}
