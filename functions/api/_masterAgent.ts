@@ -800,6 +800,7 @@ async function executeMasterTool(
           styleHint,
           label,
           model: opts?.model,
+          override: guard.byok,
           fetchFn: opts?.fetchFn,
         },
         'web_agent',
@@ -835,6 +836,7 @@ async function executeMasterTool(
       {
         model: opts?.model,
         userId: guard.isGuest ? 'guest' : userId,
+        override: guard.byok,
         waitUntil: p => safeWaitUntil(c, p),
         fetchFn: opts?.fetchFn,
       },
@@ -935,6 +937,7 @@ async function executeMasterTool(
           targetPages,
           includeUnified,
           model: opts?.model,
+          override: guard.byok,
           checkQuota: true,
           fetchFn: opts?.fetchFn,
         },
@@ -987,6 +990,7 @@ async function executeMasterTool(
       {
         model: opts?.model,
         userId: guard.isGuest ? 'guest' : userId,
+        override: guard.byok,
         waitUntil: p => safeWaitUntil(c, p),
         fetchFn: opts?.fetchFn,
       },
@@ -1162,6 +1166,7 @@ export function runMasterAgentStream(
             signal: streamAc.signal,
             tag: `master_agent:r${round + 1}`,
             userId: guard.isGuest ? 'guest' : guard.userId,
+            override: guard.byok,
             fetchFn: opts?.fetchFn,
             onReasoning: async chunk => {
               await emit({ type: 'thinking', text: chunk })
@@ -1186,6 +1191,7 @@ export function runMasterAgentStream(
               type: 'meta',
               model: usedModel,
               isGuest: guard.isGuest,
+              usingByok: Boolean(guard.usingByok),
               creditsRemaining: guard.isGuest ? null : guard.creditsRemaining,
               ...(guard.isGuest ? { guestRemaining: guard.guestRemaining } : {}),
             })
@@ -1243,6 +1249,7 @@ export function runMasterAgentStream(
             model: usedModel,
             mutationCount: state.mutationCount,
             isGuest: guard.isGuest,
+            usingByok: Boolean(guard.usingByok),
             creditsRemaining: guard.isGuest ? null : guard.creditsRemaining,
             ...(guard.isGuest ? { guestRemaining: guard.guestRemaining } : {}),
             followUps: buildMasterFollowUps(state),

@@ -1571,6 +1571,7 @@ async function executeAgentTool(
         styleHint: typeof args.styleHint === 'string' ? args.styleHint.trim().slice(0, 400) : undefined,
         label: typeof args.label === 'string' ? args.label.trim().slice(0, 60) : undefined,
         model: toolOpts?.model,
+        override: guard.byok,
         fetchFn: toolOpts?.fetchFn,
       },
       'web_agent',
@@ -1761,6 +1762,7 @@ export function runResumeAgentStream(
             signal: streamAc.signal,
             tag: `agent:r${round + 1}`,
             userId: guard.isGuest ? 'guest' : guard.userId,
+            override: guard.byok,
             fetchFn: opts?.fetchFn,
             onReasoning: async chunk => {
               await emit({ type: 'thinking', text: chunk })

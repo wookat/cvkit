@@ -15,7 +15,7 @@ import type {
   VariantKind,
 } from '../../shared/types'
 import { resolveEffectiveEntitlements } from '../_auth'
-import { callLlm, extractJsonObject, type LlmEnv } from '../_llm'
+import { callLlm, extractJsonObject, type ByokOverride, type LlmEnv } from '../_llm'
 import { sanitizePaperOptions } from '../_paper'
 import { enforceResumeQuota } from '../_quota'
 import * as s from '../schema'
@@ -854,6 +854,7 @@ export interface SpokenNotesDraft {
 export interface SynthesisCallOpts {
   model?: string
   userId?: string
+  override?: ByokOverride | null
   waitUntil?: (p: Promise<unknown>) => void
   fetchFn?: typeof fetch
 }
@@ -893,6 +894,7 @@ ${params.notes.slice(0, 6_000)}`
     temperature: 0.25,
     tag: 'master_notes',
     userId: opts?.userId,
+    override: opts?.override,
     waitUntil: opts?.waitUntil,
     fetchFn: opts?.fetchFn,
   })
@@ -971,6 +973,7 @@ ${params.sourceContentMd.slice(0, 10_000)}`
     temperature: 0.3,
     tag: 'master_derive',
     userId: opts?.userId,
+    override: opts?.override,
     waitUntil: opts?.waitUntil,
     fetchFn: opts?.fetchFn,
   })
@@ -1054,6 +1057,7 @@ JD：${params.jd.slice(0, 2000)}
     temperature: 0.2,
     tag: 'jdselect',
     userId: opts?.userId,
+    override: opts?.override,
     waitUntil: opts?.waitUntil,
     fetchFn: opts?.fetchFn,
   })
@@ -1104,6 +1108,7 @@ export async function synthesizeJdGapFromPool(
     temperature: 0.3,
     tag: 'jdgap',
     userId: opts?.userId,
+    override: opts?.override,
     waitUntil: opts?.waitUntil,
     fetchFn: opts?.fetchFn,
   })
@@ -1191,6 +1196,7 @@ JD：${params.jd.slice(0, 2000)}
     temperature: 0.3,
     tag: 'jdgen',
     userId: opts?.userId,
+    override: opts?.override,
     waitUntil: opts?.waitUntil,
     fetchFn: opts?.fetchFn,
   })
@@ -1264,6 +1270,7 @@ export async function generateResumeFromCloudMaster(
     targetPages?: number | null
     includeUnified?: boolean
     model?: string
+    override?: ByokOverride | null
     checkQuota?: boolean
     fetchFn?: typeof fetch
   },
@@ -1325,6 +1332,7 @@ export async function generateResumeFromCloudMaster(
     {
       model: params.model,
       userId,
+      override: params.override,
       waitUntil: p => safeWaitUntil(c, p),
       fetchFn: params.fetchFn,
     },
@@ -1410,6 +1418,7 @@ export async function deriveVariantOnCloudItem(
     styleHint?: string
     label?: string
     model?: string
+    override?: ByokOverride | null
     fetchFn?: typeof fetch
   },
   actor: MasterActivityActor = 'web_agent',
@@ -1445,6 +1454,7 @@ export async function deriveVariantOnCloudItem(
     {
       model: params.model,
       userId,
+      override: params.override,
       waitUntil: p => safeWaitUntil(c, p),
       fetchFn: params.fetchFn,
     },

@@ -14,6 +14,90 @@ export interface LlmConfig {
   apiKey: string
 }
 
+export interface ByokOverride {
+  baseUrl: string
+  apiKey: string
+  model: string
+}
+
+const BYOK_HEADER_URL = 'x-cvkit-llm-base-url'
+const BYOK_HEADER_KEY = 'x-cvkit-llm-api-key'
+const BYOK_HEADER_MODEL = 'x-cvkit-llm-model'
+const FORBIDDEN_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.arpa', '.home', '.lan', '.corp', '.intranet']
+
+export function validateByokBaseUrl(raw: string): { ok: true; baseUrl: string } | { ok: false; error: string } {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return { ok: false, error: '请填写自定义模型 Base URL' }
+  if (trimmed.length > 256) return { ok: false, error: 'Base URL 长度不能超过 256 字符' }
+  let u: URL
+  try {
+    u = new URL(trimmed)
+  } catch {
+    return { ok: false, error: 'Base URL 格式无效，请输入完整 HTTPS 地址' }
+  }
+  if (u.protocol !== 'https:') {
+    return { ok: false, error: '出于安全策略，自接模型 Base URL 仅允许 HTTPS 协议' }
+  }
+  if (u.username || u.password) {
+    return { ok: false, error: 'Base URL 不允许包含用户名或密码' }
+  }
+  if (u.port && u.port !== '443') {
+    return { ok: false, error: '出于安全策略，仅允许标准 HTTPS (443) 端口' }
+  }
+  if (u.search || u.hash) {
+    return { ok: false, error: 'Base URL 不允许包含查询参数或锚点' }
+  }
+  const host = u.hostname.toLowerCase().replace(/\.+$/, '')
+  if (!host?.includes('.')) {
+    return { ok: false, error: 'Base URL 必须使用合法的公网域名' }
+  }
+  if (host === 'localhost' || FORBIDDEN_HOST_SUFFIXES.some(sfx => host.endsWith(sfx))) {
+    return { ok: false, error: '不允许指向本地或内网域名' }
+  }
+  // 拒绝任何裸 IPv4 / 点分数字 / IPv6 字面量（含 127.0.0.1、10.x、169.254.169.254、[::1] 等）
+  if (host.includes(':') || host.startsWith('[') || /^[\d.]+$/.test(host)) {
+    return { ok: false, error: '不允许直接使用 IP 地址，请使用公网 HTTPS 域名' }
+  }
+  const cleanPath = u.pathname.replace(/\/chat\/completions\/?$/i, '').replace(/\/+$/, '')
+  const baseUrl = `${u.origin}${cleanPath}`.replace(/\/+$/, '')
+  return { ok: true, baseUrl }
+}
+
+export function extractByokOverride(
+  req: Request,
+): { ok: true; override: ByokOverride | null } | { ok: false; error: string } {
+  const rawUrl = (req.headers.get(BYOK_HEADER_URL) || '').trim()
+  const rawKey = (req.headers.get(BYOK_HEADER_KEY) || '').trim()
+  const rawModel = (req.headers.get(BYOK_HEADER_MODEL) || '').trim()
+  if (!rawUrl && !rawKey && !rawModel) {
+    return { ok: true, override: null }
+  }
+  if (!rawUrl || !rawKey || !rawModel) {
+    return { ok: false, error: '自接模型配置不完整，请同时提供 Base URL、API Key 与模型名称' }
+  }
+  if (rawKey.length > 512 || /[\r\n]/.test(rawKey)) {
+    return { ok: false, error: 'API Key 格式无效或超出长度限制' }
+  }
+  if (rawModel.length > 128 || /[\r\n]/.test(rawModel)) {
+    return { ok: false, error: '模型名称格式无效或超出长度限制' }
+  }
+  const validated = validateByokBaseUrl(rawUrl)
+  if (!validated.ok) return validated
+  return {
+    ok: true,
+    override: {
+      baseUrl: validated.baseUrl,
+      apiKey: rawKey,
+      model: rawModel,
+    },
+  }
+}
+
+function redactSecret(text: string, secret?: string): string {
+  if (!text || !secret || secret.length < 4) return text
+  return text.split(secret).join('[REDACTED]')
+}
+
 export interface LlmToolCall {
   id: string
   type: 'function'
@@ -138,14 +222,19 @@ export async function callLlm(
     messages: LlmMessage[]
     model?: string
     temperature?: number
+    maxTokens?: number
     timeoutMs?: number
     tag?: string
     userId?: string
+    override?: ByokOverride | null
     waitUntil?: (p: Promise<unknown>) => void
     fetchFn?: typeof fetch
   },
 ): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number; code: string; error: string }> {
-  const cfg = resolveLlmConfig(env)
+  const byok = opts.override ?? null
+  const cfg: LlmConfig | null = byok
+    ? { baseUrl: byok.baseUrl, model: byok.model, apiKey: byok.apiKey }
+    : resolveLlmConfig(env)
   if (!cfg) {
     return {
       ok: false,
@@ -154,24 +243,41 @@ export async function callLlm(
       error: 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY',
     }
   }
-  const activeModel = resolveRequestedModel(env, opts.model) ?? cfg.model
+  const activeModel = byok ? byok.model : (resolveRequestedModel(env, opts.model) ?? cfg.model)
   const fetchFn = opts.fetchFn ?? fetch
+  const payload: Record<string, unknown> = {
+    model: activeModel,
+    temperature: opts.temperature ?? 0.3,
+    messages: opts.messages,
+  }
+  if (opts.maxTokens) payload.max_tokens = opts.maxTokens
   try {
     const r = await fetchFn(`${cfg.baseUrl}/chat/completions`, {
       method: 'POST',
+      ...(byok ? { redirect: 'manual' as const } : {}),
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${cfg.apiKey}`,
       },
       signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
-      body: JSON.stringify({
-        model: activeModel,
-        temperature: opts.temperature ?? 0.3,
-        messages: opts.messages,
-      }),
+      body: JSON.stringify(payload),
     })
+    if (byok && r.status >= 300 && r.status < 400) {
+      logAiFail(env, `${opts.tag || 'llm'}:byok redirect ${r.status}`, opts.userId, opts.waitUntil)
+      return {
+        ok: false,
+        status: 502,
+        code: 'llm_upstream',
+        error: '出于安全策略，自接模型端点不允许 HTTP 重定向 (3xx)',
+      }
+    }
     if (!r.ok) {
-      logAiFail(env, `${opts.tag || 'llm'} HTTP ${r.status}`, opts.userId, opts.waitUntil)
+      logAiFail(
+        env,
+        redactSecret(`${opts.tag || 'llm'}${byok ? ':byok' : ''} HTTP ${r.status}`, cfg.apiKey),
+        opts.userId,
+        opts.waitUntil,
+      )
       return { ok: false, status: 502, code: 'llm_upstream', error: `AI 服务请求失败 (${r.status})` }
     }
     const data = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> }
@@ -179,9 +285,10 @@ export async function callLlm(
     return { ok: true, text, model: activeModel }
   } catch (e: unknown) {
     const err = e instanceof Error ? e : null
-    const msg = err?.message || String(e)
-    const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(msg)
-    logAiFail(env, `${opts.tag || 'llm'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
+    const rawMsg = err?.message || String(e)
+    const msg = redactSecret(rawMsg, cfg.apiKey)
+    const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(rawMsg)
+    logAiFail(env, `${opts.tag || 'llm'}${byok ? ':byok' : ''} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
     return {
       ok: false,
       status: timeout ? 504 : 502,
@@ -259,13 +366,17 @@ export async function callLlmStream(
     signal?: AbortSignal
     tag?: string
     userId?: string
+    override?: ByokOverride | null
     waitUntil?: (p: Promise<unknown>) => void
     fetchFn?: typeof fetch
     onDelta?: (chunk: string) => void | Promise<void>
     onReasoning?: (chunk: string) => void | Promise<void>
   },
 ): Promise<StreamTurnSuccess | StreamTurnFailure> {
-  const cfg = resolveLlmConfig(env)
+  const byok = opts.override ?? null
+  const cfg: LlmConfig | null = byok
+    ? { baseUrl: byok.baseUrl, model: byok.model, apiKey: byok.apiKey }
+    : resolveLlmConfig(env)
   if (!cfg) {
     return {
       ok: false,
@@ -274,7 +385,7 @@ export async function callLlmStream(
       error: 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY',
     }
   }
-  const activeModel = resolveRequestedModel(env, opts.model) ?? cfg.model
+  const activeModel = byok ? byok.model : (resolveRequestedModel(env, opts.model) ?? cfg.model)
   const fetchFn = opts.fetchFn ?? fetch
   const payload: Record<string, unknown> = {
     model: activeModel,
@@ -299,6 +410,7 @@ export async function callLlmStream(
     const doFetch = (msgs: LlmMessage[]) =>
       fetchFn(`${cfg.baseUrl}/chat/completions`, {
         method: 'POST',
+        ...(byok ? { redirect: 'manual' as const } : {}),
         headers: {
           'content-type': 'application/json',
           accept: 'text/event-stream, application/json',
@@ -309,6 +421,16 @@ export async function callLlmStream(
       })
 
     let r = await doFetch(opts.messages)
+    if (byok && r.status >= 300 && r.status < 400) {
+      await r.body?.cancel().catch(() => {})
+      logAiFail(env, `${opts.tag || 'agent'}:byok redirect ${r.status}`, opts.userId, opts.waitUntil)
+      return {
+        ok: false,
+        status: 502,
+        code: 'llm_upstream',
+        error: '出于安全策略，自接模型端点不允许 HTTP 重定向 (3xx)',
+      }
+    }
     // 若上游模型节点拒收 image_url（HTTP 400/422），自动降级为纯文本上下文无感重试一次，保障对话永不崩溃
     if (!r.ok && (r.status === 400 || r.status === 422) && hasMultimodalImages(opts.messages) && !combinedSignal.aborted) {
       await r.body?.cancel().catch(() => {})
@@ -320,9 +442,25 @@ export async function callLlmStream(
       if (!combinedSignal.aborted) r = await doFetch(opts.messages)
     }
 
+    if (byok && r.status >= 300 && r.status < 400) {
+      await r.body?.cancel().catch(() => {})
+      logAiFail(env, `${opts.tag || 'agent'}:byok redirect ${r.status}`, opts.userId, opts.waitUntil)
+      return {
+        ok: false,
+        status: 502,
+        code: 'llm_upstream',
+        error: '出于安全策略，自接模型端点不允许 HTTP 重定向 (3xx)',
+      }
+    }
+
     if (!r.ok) {
-      const errSnippet = (await r.text().catch(() => '')).slice(0, 140)
-      logAiFail(env, `${opts.tag || 'agent'} HTTP ${r.status} ${errSnippet}`, opts.userId, opts.waitUntil)
+      const errSnippet = redactSecret((await r.text().catch(() => '')).slice(0, 140), cfg.apiKey)
+      logAiFail(
+        env,
+        `${opts.tag || 'agent'}${byok ? ':byok' : ''} HTTP ${r.status} ${errSnippet}`,
+        opts.userId,
+        opts.waitUntil,
+      )
       return { ok: false, status: 502, code: 'llm_upstream', error: `AI 服务请求失败 (${r.status})` }
     }
 
@@ -477,10 +615,11 @@ export async function callLlmStream(
     }
   } catch (e: unknown) {
     const err = e instanceof Error ? e : null
-    const msg = err?.message || String(e)
-    const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(msg)
+    const rawMsg = err?.message || String(e)
+    const msg = redactSecret(rawMsg, cfg.apiKey)
+    const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(rawMsg)
     if (!opts.signal?.aborted) {
-      logAiFail(env, `${opts.tag || 'agent'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
+      logAiFail(env, `${opts.tag || 'agent'}${byok ? ':byok' : ''} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
     }
     return {
       ok: false,

@@ -17,7 +17,7 @@ import {
   MasterJdTailorSchema,
 } from '../../../shared/schemas'
 import { resolveEffectiveEntitlements } from '../../_auth'
-import { callLlm, extractJsonObject } from '../../_llm'
+import { callLlm, extractByokOverride, extractJsonObject } from '../../_llm'
 import { enforceResumeQuota, refundAiCredit } from '../../_quota'
 import * as s from '../../schema'
 import { runResumeAgentStream } from '../_agent'
@@ -31,7 +31,9 @@ import {
   ownItemBy,
   ownMaster,
   ownMasterBy,
+  rateLimit,
   refundAiOptional,
+  rl429,
   safeWaitUntil,
   type ApiContext,
   type ApiEnv,
@@ -101,10 +103,11 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
       temperature: 0.4,
       tag: 'chat',
       userId: c.get('userId'),
+      override: g.byok,
       waitUntil: p => safeWaitUntil(c, p),
     })
     if (!llm.ok) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      if (!g.usingByok) await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return llmFailureResponse(c, llm)
     }
     let items: unknown[] | null = null
@@ -127,10 +130,10 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
     const res = await synthesizeJdSelectionFromPool(
       c.env,
       { items: bundleToPool(bundle), jd, targetPages },
-      { userId: c.get('userId'), waitUntil: p => safeWaitUntil(c, p) },
+      { userId: c.get('userId'), override: g.byok, waitUntil: p => safeWaitUntil(c, p) },
     )
     if (!res.ok) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      if (!g.usingByok) await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return llmFailureResponse(c, res)
     }
     return c.json({ selections: res.selections })
@@ -151,11 +154,11 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
       c,
       dbOf(c),
       c.get('userId'),
-      { masterId, jd, templateId, title, targetPages: targetPages ?? null, checkQuota: false },
+      { masterId, jd, templateId, title, targetPages: targetPages ?? null, override: g.byok, checkQuota: false },
       c.get('principal').authKind === 'mcp_token' ? 'mcp_agent' : 'user',
     )
     if (!out.ok) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      if (!g.usingByok) await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return problem(c, out.status, out.code, out.error)
     }
     return c.json(out, 201)
@@ -182,7 +185,7 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
         c,
         dbOf(c),
         c.get('userId'),
-        { masterId, jd, templateId, targetPages: targetPages ?? null, checkQuota: true },
+        { masterId, jd, templateId, targetPages: targetPages ?? null, override: g.byok, checkQuota: true },
         c.get('principal').authKind === 'mcp_token' ? 'mcp_agent' : 'user',
       )
       if (out.ok) {
@@ -191,7 +194,7 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
         results.push({ jd: jd.slice(0, 40), ok: false, error: out.code === 'quota_exceeded' ? '份数达上限' : out.error })
       }
     }
-    if (results.length && results.every(r => !r.ok)) {
+    if (results.length && results.every(r => !r.ok) && !g.usingByok) {
       await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
     }
     return c.json({ results })
@@ -206,10 +209,10 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
     const res = await synthesizeJdGapFromPool(
       c.env,
       { items: bundle ? bundleToPool(bundle) : [], jd },
-      { userId: c.get('userId'), waitUntil: p => safeWaitUntil(c, p) },
+      { userId: c.get('userId'), override: g.byok, waitUntil: p => safeWaitUntil(c, p) },
     )
     if (!res.ok) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      if (!g.usingByok) await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return llmFailureResponse(c, res)
     }
     return c.json({ report: res.report })
@@ -267,6 +270,29 @@ const FULL_CVMD_ACTIONS = new Set(['perf', 'gen', 'proof', 'translate', 'edit', 
  */
 export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
   // 双模免登录母库口语 AI 补充（云端 masterId 直写 D1，访客/本地 local_* 通过 snapshot 无状态合成）
+  app.post('/ai/test-byok', async c => {
+    if (!(await rateLimit(c, 'byok_test', 10, 60))) return rl429(c)
+    const parsed = extractByokOverride(c.req.raw)
+    if (!parsed.ok) return problem(c, 400, 'validation_error', parsed.error)
+    if (!parsed.override) {
+      return problem(c, 400, 'validation_error', '请提供完整的 Base URL、API Key 与模型名称')
+    }
+    const t0 = Date.now()
+    const llm = await callLlm(c.env, {
+      messages: [{ role: 'user', content: 'Reply with OK' }],
+      temperature: 0,
+      maxTokens: 8,
+      timeoutMs: 20_000,
+      tag: 'byok_test',
+      override: parsed.override,
+      waitUntil: p => safeWaitUntil(c, p),
+    })
+    if (!llm.ok) {
+      return llmFailureResponse(c, llm)
+    }
+    return c.json({ ok: true, model: llm.model, latencyMs: Math.max(1, Date.now() - t0) })
+  })
+
   app.post('/ai/master/ingest-notes', async c => {
     const body = MasterIngestNotesSchema.parse(await c.req.json())
     const g = await guardAiOptional(c, 'master_notes', 15)
@@ -302,6 +328,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
       {
         model: g.isGuest ? undefined : body.model,
         userId: g.isGuest ? 'guest' : g.userId,
+        override: g.byok,
         waitUntil: p => safeWaitUntil(c, p),
       },
     )
@@ -439,6 +466,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
       {
         model: g.isGuest ? undefined : body.model,
         userId: g.isGuest ? 'guest' : g.userId,
+        override: g.byok,
         waitUntil: p => safeWaitUntil(c, p),
       },
     )
@@ -509,6 +537,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
     const callOpts = {
       model: g.isGuest ? undefined : body.model,
       userId: g.isGuest ? 'guest' : g.userId,
+      override: g.byok,
       waitUntil: (p: Promise<unknown>) => safeWaitUntil(c, p),
     }
 
@@ -548,6 +577,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
           targetPages: body.targetPages ?? null,
           includeUnified: body.includeUnified,
           model: body.model,
+          override: g.byok,
           checkQuota: true,
         },
         'web_agent',
@@ -643,6 +673,7 @@ ${safeText}`,
       temperature: 0.3,
       tag: `ai:${action}`,
       userId: g.isGuest ? 'guest' : g.userId,
+      override: g.byok,
       waitUntil: p => safeWaitUntil(c, p),
     })
     if (!llm.ok) {

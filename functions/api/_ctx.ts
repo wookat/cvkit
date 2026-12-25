@@ -10,7 +10,7 @@ import {
   type AuthPrincipal,
 } from '../_auth'
 import { consumeAiCredit, refundAiCredit } from '../_quota'
-import { resolveLlmConfig, type LlmEnv } from '../_llm'
+import { extractByokOverride, resolveLlmConfig, type ByokOverride, type LlmEnv } from '../_llm'
 import { sanitizePaperOptions } from '../_paper'
 import { TPL_SET } from '../_catalog'
 import * as s from '../schema'
@@ -201,7 +201,18 @@ export async function guardAi(
   c: ApiContext,
   bucket: string,
   limit: number,
-): Promise<{ ok: true; tier: MembershipTier } | { ok: false; res: Response }> {
+): Promise<{ ok: true; tier: MembershipTier; usingByok?: boolean; byok?: ByokOverride | null } | { ok: false; res: Response }> {
+  const byokParsed = extractByokOverride(c.req.raw)
+  if (!byokParsed.ok) {
+    return { ok: false, res: problem(c, 400, 'validation_error', byokParsed.error) }
+  }
+  const byok = byokParsed.override
+  if (byok) {
+    if (!(await rateLimit(c, `${bucket}:byok`, 30, 60))) return { ok: false, res: rl429(c) }
+    const p = c.get('principal')
+    return { ok: true, tier: (p?.tier as MembershipTier | undefined) ?? 'free', usingByok: true, byok }
+  }
+
   if (!resolveLlmConfig(c.env)) {
     return {
       ok: false,
@@ -219,14 +230,30 @@ export async function guardAi(
       res: problem(c, 403, 'quota_exceeded', '免费 AI 次数已用完，每日签到可领 +3 次或升级 Pro 无限使用'),
     }
   }
-  return { ok: true, tier: ent.tier }
+  return { ok: true, tier: ent.tier, usingByok: false, byok: null }
 }
 
 export const GUEST_AI_DAILY_LIMIT = 5
 
 export type OptionalAiGuardOk =
-  | { ok: true; isGuest: false; userId: string; tier: MembershipTier; creditsRemaining: number | null }
-  | { ok: true; isGuest: true; guestDay: string; guestIpHash: string; guestRemaining: number }
+  | {
+      ok: true
+      isGuest: false
+      userId: string
+      tier: MembershipTier
+      creditsRemaining: number | null
+      usingByok?: boolean
+      byok?: ByokOverride | null
+    }
+  | {
+      ok: true
+      isGuest: true
+      guestDay: string
+      guestIpHash: string
+      guestRemaining: number
+      usingByok?: boolean
+      byok?: ByokOverride | null
+    }
 
 async function hashGuestIp(rawIp: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawIp))
@@ -256,7 +283,13 @@ export async function guardAiOptional(
   userLimit = 20,
   guestDailyLimit = GUEST_AI_DAILY_LIMIT,
 ): Promise<OptionalAiGuardOk | { ok: false; res: Response }> {
-  if (!resolveLlmConfig(c.env)) {
+  const byokParsed = extractByokOverride(c.req.raw)
+  if (!byokParsed.ok) {
+    return { ok: false, res: problem(c, 400, 'validation_error', byokParsed.error) }
+  }
+  const byok = byokParsed.override
+
+  if (!byok && !resolveLlmConfig(c.env)) {
     return {
       ok: false,
       res: problem(c, 503, 'llm_not_configured', 'AI 服务尚未配置密钥，请联系管理员设置 LLM_API_KEY'),
@@ -277,6 +310,34 @@ export async function guardAiOptional(
     return {
       ok: false,
       res: problem(c, 401, 'unauthorized', '登录会话已过期或令牌无效，请刷新页面或重新登录'),
+    }
+  }
+
+  if (byok) {
+    if (principal) {
+      c.set('principal', principal)
+      c.set('userId', principal.userId)
+    }
+    if (!(await rateLimit(c, `${bucket}:byok`, 30, 60))) return { ok: false, res: rl429(c) }
+    if (principal) {
+      return {
+        ok: true,
+        isGuest: false,
+        userId: principal.userId,
+        tier: (principal.tier as MembershipTier | undefined) ?? 'free',
+        creditsRemaining: null,
+        usingByok: true,
+        byok,
+      }
+    }
+    return {
+      ok: true,
+      isGuest: true,
+      guestDay: new Date().toISOString().slice(0, 10),
+      guestIpHash: 'byok',
+      guestRemaining: guestDailyLimit,
+      usingByok: true,
+      byok,
     }
   }
 
@@ -373,6 +434,7 @@ export async function guardAiOptional(
 }
 
 export async function refundAiOptional(c: ApiContext, guard: OptionalAiGuardOk): Promise<void> {
+  if (guard.usingByok) return
   if (!guard.isGuest) {
     await refundAiCredit(c.env.DB, guard.userId, guard.tier)
     return

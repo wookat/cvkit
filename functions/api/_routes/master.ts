@@ -1,5 +1,5 @@
 // 大简历母库 CRUD、复制、预览、人生修改时间线、条目与多版本分支 CRUD、边缘原子解析导入（100% 复用 _masterService.ts）
-import { Hono } from 'hono'
+import type { Hono } from 'hono'
 import { extractText as extractPdfText } from 'unpdf'
 import mammoth from 'mammoth'
 import {
@@ -191,10 +191,11 @@ export function registerMasterRoutes(app: Hono<ApiEnv>) {
       temperature: 0.2,
       tag: 'import',
       userId: c.get('userId'),
+      override: g.byok,
       waitUntil: p => safeWaitUntil(c, p),
     })
     if (!llm.ok) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      if (!g.usingByok) await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       const st = llm.status === 504 ? 504 : llm.status === 503 ? 503 : 502
       const code = llm.code === 'llm_not_configured' ? 'llm_not_configured' : st === 504 ? 'timeout' : 'llm_upstream_error'
       return problem(c, st, code, llm.error)
@@ -202,7 +203,7 @@ export function registerMasterRoutes(app: Hono<ApiEnv>) {
     const parsed = extractJsonObject<{ headerMd?: string; items?: ParsedLlmItem[] }>(llm.text)
     const items = parsed?.items
     if (!Array.isArray(items) || !items.length) {
-      await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
+      if (!g.usingByok) await refundAiCredit(c.env.DB, c.get('userId'), g.tier)
       return problem(c, 502, 'llm_upstream_error', 'AI 未返回有效结构化内容，请稍后重试')
     }
 
