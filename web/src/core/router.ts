@@ -15,6 +15,8 @@ export type PageKey =
   | 'builder'
   | 'docs'
 
+export type MasterViewTab = 'blocks' | 'preview' | 'history'
+
 export interface AppRoute {
   page: PageKey
   templateId: string
@@ -24,6 +26,10 @@ export interface AppRoute {
   watchToken?: string
   docSlug?: string
   openAi?: boolean
+  masterTab?: MasterViewTab
+  masterId?: string
+  openCapture?: boolean
+  openJd?: boolean
 }
 
 const ROUTE_EVENT = 'cvkit:route'
@@ -99,6 +105,22 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 
   const staticPage = STATIC_PATHS[cleanPath]
   if (staticPage) {
+    if (staticPage === 'master') {
+      const rawTab = qs.get('tab')
+      const masterTab: MasterViewTab | undefined =
+        rawTab === 'blocks' || rawTab === 'preview' || rawTab === 'history' ? rawTab : undefined
+      const masterId = qs.get('m') || undefined
+      return {
+        page: 'master',
+        templateId: '',
+        exampleId: '',
+        ...(masterTab ? { masterTab } : {}),
+        ...(masterId ? { masterId } : {}),
+        ...(qs.get('capture') === '1' ? { openCapture: true } : {}),
+        ...(qs.get('jd') === '1' ? { openJd: true } : {}),
+        ...(qs.get('ai') === '1' ? { openAi: true } : {}),
+      }
+    }
     return { page: staticPage, templateId: '', exampleId: '' }
   }
 
@@ -130,6 +152,16 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
     if (route.openAi) qs.set('ai', '1')
     const str = qs.toString()
     return str ? `/editor?${str}` : '/templates'
+  }
+  if (route.page === 'master') {
+    const qs = new URLSearchParams()
+    if (route.masterTab && route.masterTab !== 'blocks') qs.set('tab', route.masterTab)
+    if (route.masterId) qs.set('m', route.masterId)
+    if (route.openCapture) qs.set('capture', '1')
+    if (route.openJd) qs.set('jd', '1')
+    if (route.openAi) qs.set('ai', '1')
+    const str = qs.toString()
+    return str ? `/master?${str}` : '/master'
   }
   return `/${route.page}`
 }

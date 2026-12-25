@@ -29,17 +29,25 @@ function makeFakeCloudApi(opts: { resumeQuota?: number } = {}) {
   const cloud: CloudSyncApi & Record<string, any> = {
     _state: state,
     async masters() { return state.masters },
-    async createMaster(name: string) {
-      const row = { id: nextId('m'), name }
+    async createMaster(
+      nameOrOpts:
+        | string
+        | { name: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+    ) {
+      const opts = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts
+      const row = { id: nextId('m'), ...opts }
       state.masters.push(row)
       return row
     },
-    async createItem(masterId: string, b: { section: string; title: string; sort?: number }) {
+    async createItem(
+      masterId: string,
+      b: { section: string; title: string; period?: string; unified?: boolean; sort?: number },
+    ) {
       const row = { id: nextId('i'), masterId, ...b }
       state.items.push(row)
       return row
     },
-    async createVariant(itemId: string, b: { label: string; contentMd: string }) {
+    async createVariant(itemId: string, b: { label: string; kind?: 'origin' | 'branch'; contentMd: string }) {
       const row = { id: nextId('v'), itemId, ...b }
       state.variants.push(row)
       return row
@@ -212,5 +220,39 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     // R1 was already synced and removed so retry won't duplicate it; R2 and favorite remain
     expect(store.resumes().map(x => x.id)).toEqual([r2.id])
     expect(store.favorites()).toEqual(['22'])
+  })
+
+  it('syncs master workbench settings (defaultTemplateId, headerMd), item period/unified, variant kind, and resume originKind', async () => {
+    const store = createLocalStore(makeMemoryStorage())
+    const m = store.masters()[0]
+    store.updateMaster(m.id, {
+      name: '我的主库',
+      defaultTemplateId: 'fg_06_london_minimal',
+      headerMd: '# 林见微',
+    })
+    const it = store.createItem(m.id, { section: 'research', title: '顶会论文', period: '2024.01 - 2024.12', unified: true })
+    store.createVariant(it.id, { label: '原始母本', kind: 'origin', contentMd: '- 详细实验' })
+    store.createVariant(it.id, { label: '工程版', kind: 'branch', contentMd: '- 落地指标' })
+    store.createResume({
+      masterId: m.id,
+      originKind: 'master_derived',
+      templateId: '22',
+      title: '派生简历',
+    })
+
+    const cloud = makeFakeCloudApi()
+    await syncAllLocalToCloud(cloud, store)
+    expect(cloud._state.masters[0]).toMatchObject({
+      name: '我的主库',
+      defaultTemplateId: 'fg_06_london_minimal',
+      headerMd: '# 林见微',
+    })
+    expect(cloud._state.items[0]).toMatchObject({
+      section: 'research',
+      period: '2024.01 - 2024.12',
+      unified: true,
+    })
+    expect(cloud._state.variants.map((v: { kind?: string }) => v.kind)).toEqual(['origin', 'branch'])
+    expect(cloud._state.resumes[0].originKind).toBe('master_derived')
   })
 })

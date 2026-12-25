@@ -13,8 +13,12 @@ import type {
   ItemVariant,
   LiveGuidanceRect,
   LiveTokenResponse,
+  MasterActivityActor,
+  MasterActivityItem,
+  MasterAgentSseEvent,
   MasterBundle,
   MasterItem,
+  MasterSnapshotPayload,
   MasterSummary,
   McpTokenMeta,
   MeProfile,
@@ -28,10 +32,12 @@ import type {
   ResumeDetail,
   ResumeLiveGuidanceItem,
   ResumeLivePayload,
+  ResumeOriginKind,
   ResumeSummary,
   ResumeVersion,
   RevertActivityResult,
   SelectionRef,
+  VariantKind,
 } from '../../../../shared/types'
 import { zalizeAuth } from '../zalize'
 import type { PaperOptions } from '../../features/resume/renderContract'
@@ -119,6 +125,11 @@ export interface JdBatchItemResult {
 export const api = {
   me: (refresh = false) => req<MeProfile>(refresh ? '/me?refresh=1' : '/me'),
   checkin: () => req<{ ok: true; first: boolean; aiCredits: number; streak: number }>('/checkin', { method: 'POST', body: '{}' }),
+  claimBetaGift: (tier: 'pro' | 'max') =>
+    req<{ ok: true; tier: 'free' | 'pro' | 'max'; isPro: boolean; betaGiftTier: 'pro' | 'max' | null; cvQuota: number }>(
+      '/beta-gift',
+      { method: 'POST', body: JSON.stringify({ tier }) },
+    ),
 
   // MCP 个人长期令牌
   mcpTokens: () => req<McpTokenMeta[]>('/mcp-tokens'),
@@ -162,7 +173,7 @@ export const api = {
   // Admin（Z Account Staff RBAC）
   adminStats: () => req<AdminStats>('/admin/stats'),
   adminUsers: () => req<AdminUser[]>('/admin/users'),
-  adminUpdateUser: (userId: string, b: { aiCredits: number }) =>
+  adminUpdateUser: (userId: string, b: { aiCredits?: number; betaGiftTier?: 'free' | 'pro' | 'max' | null }) =>
     req<{ ok: true }>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify(b) }),
   adminEvents: () => req<AdminEvent[]>('/admin/events'),
   adminTemplateSubmissions: () => req<CommunityTemplateItem[]>('/admin/template-submissions'),
@@ -203,11 +214,50 @@ export const api = {
 
   // 大简历母库 & AI
   masters: () => req<MasterSummary[]>('/master'),
-  createMaster: (name: string) => req<MasterSummary>('/master', { method: 'POST', body: JSON.stringify({ name }) }),
+  createMaster: (
+    nameOrOpts:
+      | string
+      | { name: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+  ) =>
+    req<MasterSummary>('/master', {
+      method: 'POST',
+      body: JSON.stringify(typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts),
+    }),
   renameMaster: (id: string, name: string) =>
     req<{ ok: true }>(`/master/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  updateMaster: (
+    id: string,
+    patch: { name?: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+  ) => req<{ ok: true }>(`/master/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  cloneMaster: (id: string, name?: string) =>
+    req<MasterSummary>(`/master/${id}/clone`, {
+      method: 'POST',
+      body: JSON.stringify(name ? { name } : {}),
+    }),
   deleteMaster: (id: string) => req<{ ok: true }>(`/master/${id}`, { method: 'DELETE' }),
   masterBundle: (masterId: string) => req<MasterBundle>(`/master/${masterId}/bundle`),
+  masterPreview: (masterId: string, mode: 'primary' | 'all_branches' = 'primary') =>
+    req<{
+      masterId: string
+      name: string
+      defaultTemplateId: string
+      defaultPaperOptsJson: string
+      md: string
+      itemCount: number
+      variantCount: number
+    }>(`/master/${masterId}/preview?mode=${mode}`),
+  masterActivities: (
+    masterId: string,
+    opts?: { order?: 'asc' | 'desc'; actor?: MasterActivityActor | 'all'; limit?: number; beforeId?: number },
+  ) => {
+    const qs = new URLSearchParams()
+    if (opts?.order) qs.set('order', opts.order)
+    if (opts?.actor && opts.actor !== 'all') qs.set('actor', opts.actor)
+    if (opts?.limit) qs.set('limit', String(opts.limit))
+    if (opts?.beforeId) qs.set('beforeId', String(opts.beforeId))
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return req<MasterActivityItem[]>(`/master/${masterId}/activities${suffix}`)
+  },
   importMaster: (b: { name?: string; filename: string; data: string }) =>
     req<{ id: string; name: string; items: number }>('/master/import', { method: 'POST', body: JSON.stringify(b) }),
   masterChat: (messages: ChatTurn[]) =>
@@ -216,17 +266,172 @@ export const api = {
       body: JSON.stringify({ messages }),
     }),
   items: (masterId: string) => req<MasterItem[]>(`/master/${masterId}/items`),
-  createItem: (masterId: string, b: { section: string; title: string; sort?: number }) =>
-    req<MasterItem>(`/master/${masterId}/items`, { method: 'POST', body: JSON.stringify(b) }),
-  updateItem: (itemId: string, b: { section?: string; title?: string; sort?: number }) =>
-    req<{ ok: true }>(`/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  createItem: (
+    masterId: string,
+    b: { section: string; title: string; period?: string; unified?: boolean; sort?: number },
+  ) => req<MasterItem>(`/master/${masterId}/items`, { method: 'POST', body: JSON.stringify(b) }),
+  updateItem: (
+    itemId: string,
+    b: { section?: string; title?: string; period?: string; unified?: boolean; sort?: number },
+  ) => req<{ ok: true }>(`/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(b) }),
   deleteItem: (itemId: string) => req<{ ok: true }>(`/items/${itemId}`, { method: 'DELETE' }),
   variants: (itemId: string) => req<ItemVariant[]>(`/items/${itemId}/variants`),
-  createVariant: (itemId: string, b: { label: string; contentMd: string }) =>
+  createVariant: (itemId: string, b: { label: string; kind?: VariantKind; contentMd: string }) =>
     req<ItemVariant>(`/items/${itemId}/variants`, { method: 'POST', body: JSON.stringify(b) }),
-  updateVariant: (variantId: string, b: { label?: string; contentMd?: string }) =>
+  updateVariant: (variantId: string, b: { label?: string; kind?: VariantKind; contentMd?: string }) =>
     req<{ ok: true }>(`/variants/${variantId}`, { method: 'PATCH', body: JSON.stringify(b) }),
   deleteVariant: (variantId: string) => req<{ ok: true }>(`/variants/${variantId}`, { method: 'DELETE' }),
+
+  // 双模免登录母库 AI 合成（云端直写 D1，本地/访客通过 snapshot 返回结构化载荷写 localStore）
+  ingestMasterNotes: (b: {
+    masterId?: string
+    snapshot?: MasterSnapshotPayload
+    notes: string
+    targetItemId?: string
+    keepOriginNotes?: boolean
+    dryRun?: boolean
+    model?: string
+  }) =>
+    req<{
+      mode: 'cloud' | 'local'
+      dryRun: boolean
+      draft: {
+        action: 'new_item' | 'append_branch'
+        targetItemId?: string
+        section: string
+        title: string
+        period: string
+        unified: boolean
+        originLabel: string
+        originContentMd: string
+        proLabel: string
+        proContentMd: string
+        summary: string
+      }
+      committed?: { itemId: string; variantIds: string[] }
+    }>('/ai/master/ingest-notes', { method: 'POST', body: JSON.stringify(b) }),
+
+  deriveMasterVariant: (b: {
+    itemId?: string
+    sourceVariantId?: string
+    itemSnapshot?: {
+      section: string
+      title: string
+      period?: string
+      sourceLabel?: string
+      sourceContentMd: string
+    }
+    targetRole: string
+    styleHint?: string
+    label?: string
+    dryRun?: boolean
+    model?: string
+  }) =>
+    req<{
+      mode: 'cloud' | 'local'
+      dryRun: boolean
+      label: string
+      contentMd: string
+      variant?: ItemVariant
+    }>('/ai/master/derive-variant', { method: 'POST', body: JSON.stringify(b) }),
+
+  jdTailorMaster: (b: {
+    mode: 'select' | 'generate' | 'gap'
+    masterId?: string
+    snapshot?: MasterSnapshotPayload
+    jd: string
+    templateId?: string
+    title?: string
+    targetPages?: number | null
+    includeUnified?: boolean
+    model?: string
+  }) =>
+    req<{
+      mode: 'cloud' | 'local'
+      selections?: Array<{ itemId: string; variantId: string; ord: number; reason: string }>
+      report?: string
+      resume?: {
+        id: string
+        title: string
+        count: number
+        editorUrl?: string
+        liveWatchUrl?: string
+      }
+      localResumeDraft?: {
+        title: string
+        templateId: string
+        targetJd: string
+        targetPages: number | null
+        contentMd: string
+        selections: SelectionRef[]
+        neutralPaperOpts: Record<string, unknown>
+        count: number
+      }
+    }>('/ai/master/jd-tailor', { method: 'POST', body: JSON.stringify(b) }),
+
+  streamMasterAgent: async (
+    body: {
+      messages: ChatTurn[]
+      model?: string
+      masterId?: string
+      snapshot?: MasterSnapshotPayload
+      locale?: 'zh' | 'en'
+    },
+    opts: {
+      signal?: AbortSignal
+      onEvent: (ev: MasterAgentSseEvent) => void
+    },
+  ): Promise<void> => {
+    const init: RequestInit = {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: opts.signal,
+    }
+    let res = await doFetch('/agent/master-chat', init, false)
+    if (res.status === 401) {
+      res = await doFetch('/agent/master-chat', init, true)
+    }
+    if (!res.ok) throw await parseError(res, '母库 AI Agent 请求失败')
+    if (!res.body) throw new ApiError('浏览器不支持流式响应', 500, 'stream_unsupported')
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buf = ''
+    const dispatchBlock = (rawBlock: string) => {
+      for (const rawLine of rawBlock.split(/\r?\n/)) {
+        const line = rawLine.trim()
+        if (!line.startsWith('data:')) continue
+        const payload = line.slice(5).trim()
+        if (!payload || payload === '[DONE]') continue
+        try {
+          opts.onEvent(JSON.parse(payload) as MasterAgentSseEvent)
+        } catch {
+          // ignore malformed keepalive
+        }
+      }
+    }
+    try {
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        const blocks = buf.split(/\r?\n\r?\n/)
+        buf = blocks.pop() ?? ''
+        for (const block of blocks) dispatchBlock(block)
+      }
+      buf += decoder.decode()
+      if (buf.trim()) dispatchBlock(buf)
+    } finally {
+      reader.releaseLock()
+    }
+  },
+
+  testByok: (overrideHeaders: Record<string, string>) =>
+    req<{ ok: true; model: string; latencyMs: number }>('/ai/test-byok', {
+      method: 'POST',
+      body: '{}',
+      headers: overrideHeaders,
+    }),
 
   // JD 智能选取 / 成稿 / 批量 / 差距 / AI 助手
   jdBatch: (masterId: string, templateId: string, jds: string[], targetPages?: number | null) =>
@@ -318,6 +523,7 @@ export const api = {
   resume: (id: string) => req<ResumeDetail>(`/resumes/${id}`),
   createResume: (b: {
     masterId?: string | null
+    originKind?: ResumeOriginKind
     templateId: string
     title?: string
     targetJd?: string
@@ -461,6 +667,9 @@ export const api = {
     bridgeId?: string
     resumeId?: string
     context?: {
+      targetKind?: 'resume' | 'master'
+      masterId?: string
+      masterName?: string
       title?: string
       templateId?: string
       targetPages?: number | null

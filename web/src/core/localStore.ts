@@ -1,5 +1,13 @@
 // 免登录本地优先存储（localStorage['cvkit:guest:v1']），所有本地资源统一带 local_* 前缀
 import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
+import type {
+  MasterActivityAction,
+  MasterActivityActor,
+  MasterActivityItem,
+  MasterDerivedResumeRef,
+  ResumeOriginKind,
+  VariantKind,
+} from '../../../shared/types'
 import { STORAGE_KEYS } from './storage'
 
 export interface StorageLike {
@@ -11,6 +19,12 @@ export interface StorageLike {
 export interface LocalMaster {
   id: string
   name: string
+  defaultTemplateId: string
+  headerMd: string
+  defaultPaperOptsJson: string
+  itemCount?: number
+  variantCount?: number
+  derivedResumeCount?: number
   createdAt: number
   updatedAt: number
   storage: 'local'
@@ -22,6 +36,8 @@ export interface LocalItem {
   masterId: string
   section: string
   title: string
+  period: string
+  unified: boolean
   sort: number
   metaJson: string
   createdAt: number
@@ -33,9 +49,24 @@ export interface LocalVariant {
   id: string
   itemId: string
   label: string
+  kind: VariantKind
   contentMd: string
   createdAt: number
+  updatedAt: number
   syncedCloudId?: string
+}
+
+export interface LocalMasterActivity {
+  id: string
+  masterId: string
+  actor: MasterActivityActor
+  action: MasterActivityAction | string
+  targetItemId?: string | null
+  targetVariantId?: string | null
+  targetResumeId?: string | null
+  summary: string
+  detail?: Record<string, unknown>
+  createdAt: number
 }
 
 export interface LocalSelection {
@@ -54,6 +85,7 @@ export interface LocalVersion {
 export interface LocalResume {
   id: string
   masterId: string | null
+  originKind: ResumeOriginKind
   templateId: string
   title: string
   targetJd: string
@@ -94,6 +126,7 @@ export interface GuestStoreData {
   masters: LocalMaster[]
   items: LocalItem[]
   variants: LocalVariant[]
+  masterActivities?: LocalMasterActivity[]
   resumes: LocalResume[]
   favorites: string[]
   progress: LocalProgress[]
@@ -101,12 +134,13 @@ export interface GuestStoreData {
 
 const KEY = STORAGE_KEYS.guest
 const MAX_VERSIONS = 20
+const MAX_MASTER_ACTIVITIES = 200
 
 export function isLocalId(id?: string | null): boolean {
   return Boolean(id && id.startsWith('local_'))
 }
 
-function genId(prefix: 'm' | 'i' | 'v' | 'r' | 'p' | 'ver'): string {
+function genId(prefix: 'm' | 'i' | 'v' | 'r' | 'p' | 'ver' | 'act'): string {
   const rand = typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
     : Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -123,14 +157,28 @@ function defaultStorage(): StorageLike {
   }
 }
 
+function makeDefaultMaster(ts = Date.now(), name = '我的大简历'): LocalMaster {
+  return {
+    id: genId('m'),
+    name,
+    defaultTemplateId: 'plain',
+    headerMd: '',
+    defaultPaperOptsJson: '{}',
+    createdAt: ts,
+    updatedAt: ts,
+    storage: 'local',
+  }
+}
+
 function emptyStore(): GuestStoreData {
   const ts = Date.now()
   return {
     version: 1,
     dirty: false,
-    masters: [{ id: genId('m'), name: '我的大简历', createdAt: ts, updatedAt: ts, storage: 'local' }],
+    masters: [makeDefaultMaster(ts)],
     items: [],
     variants: [],
+    masterActivities: [],
     resumes: [],
     favorites: [],
     progress: [],
@@ -160,12 +208,67 @@ export function createLocalStore(backing?: StorageLike) {
     })
   }
 
+  function normalizeMaster(m: Partial<LocalMaster> & { id: string; name: string }): LocalMaster {
+    const ts = Date.now()
+    return {
+      id: m.id,
+      name: m.name,
+      defaultTemplateId: typeof m.defaultTemplateId === 'string' && m.defaultTemplateId.trim() ? m.defaultTemplateId.trim() : 'plain',
+      headerMd: typeof m.headerMd === 'string' ? m.headerMd : '',
+      defaultPaperOptsJson: typeof m.defaultPaperOptsJson === 'string' && m.defaultPaperOptsJson ? m.defaultPaperOptsJson : '{}',
+      createdAt: typeof m.createdAt === 'number' && Number.isFinite(m.createdAt) ? m.createdAt : ts,
+      updatedAt: typeof m.updatedAt === 'number' && Number.isFinite(m.updatedAt) ? m.updatedAt : ts,
+      storage: 'local',
+      ...(typeof m.syncedCloudId === 'string' ? { syncedCloudId: m.syncedCloudId } : {}),
+    }
+  }
+
+  function normalizeItem(it: Partial<LocalItem> & { id: string; masterId: string; section: string; title: string }): LocalItem {
+    const ts = Date.now()
+    return {
+      id: it.id,
+      masterId: it.masterId,
+      section: it.section,
+      title: it.title,
+      period: typeof it.period === 'string' ? it.period : '',
+      unified: Boolean(it.unified),
+      sort: typeof it.sort === 'number' && Number.isFinite(it.sort) ? it.sort : 0,
+      metaJson: typeof it.metaJson === 'string' ? it.metaJson : '{}',
+      createdAt: typeof it.createdAt === 'number' && Number.isFinite(it.createdAt) ? it.createdAt : ts,
+      updatedAt: typeof it.updatedAt === 'number' && Number.isFinite(it.updatedAt) ? it.updatedAt : ts,
+      ...(typeof it.syncedCloudId === 'string' ? { syncedCloudId: it.syncedCloudId } : {}),
+    }
+  }
+
+  function normalizeVariant(v: Partial<LocalVariant> & { id: string; itemId: string; label: string; contentMd: string }, isFirstForItem = false): LocalVariant {
+    const ts = typeof v.createdAt === 'number' && Number.isFinite(v.createdAt) ? v.createdAt : Date.now()
+    const kind: VariantKind = v.kind === 'origin' || v.kind === 'branch' ? v.kind : isFirstForItem ? 'origin' : 'branch'
+    return {
+      id: v.id,
+      itemId: v.itemId,
+      label: v.label,
+      kind,
+      contentMd: v.contentMd,
+      createdAt: ts,
+      updatedAt: typeof v.updatedAt === 'number' && Number.isFinite(v.updatedAt) ? v.updatedAt : ts,
+      ...(typeof v.syncedCloudId === 'string' ? { syncedCloudId: v.syncedCloudId } : {}),
+    }
+  }
+
   function cloneResume(r: LocalResume): LocalResume {
     const rawVersions = Array.isArray(r.versions) ? r.versions : []
+    const sels = Array.isArray(r.selections) ? r.selections.map(s => ({ ...s })) : []
+    const inferredOrigin: ResumeOriginKind =
+      r.originKind === 'master_derived' || r.originKind === 'standalone'
+        ? r.originKind
+        : r.masterId && (sels.length > 0 || (r.targetJd || '').trim())
+          ? 'master_derived'
+          : 'standalone'
     return {
       ...r,
+      originKind: inferredOrigin,
       contentMd: migrateLegacyCodeCvMd(r.contentMd ?? ''),
-      selections: Array.isArray(r.selections) ? r.selections.map(s => ({ ...s })) : [],
+      selections: sels,
       extras: r.extras && typeof r.extras === 'object' ? { ...r.extras } : {},
       versions: rawVersions.map(v => {
         const leg = v as unknown as { created_at?: number; createdAt?: number }
@@ -202,6 +305,7 @@ export function createLocalStore(backing?: StorageLike) {
       masters: d.masters.map(m => ({ ...m })),
       items: d.items.map(i => ({ ...i })),
       variants: d.variants.map(v => ({ ...v })),
+      masterActivities: (d.masterActivities ?? []).map(a => ({ ...a, ...(a.detail ? { detail: { ...a.detail } } : {}) })),
       resumes: d.resumes.map(cloneResume),
       favorites: [...d.favorites],
       progress: d.progress.map(normalizeProgress),
@@ -230,14 +334,7 @@ export function createLocalStore(backing?: StorageLike) {
       if (!isPlainObj(m) || typeof m.id !== 'string' || !isLocalId(m.id) || typeof m.name !== 'string') {
         throw new Error('备份文件中的母库记录无效（ID 必须为本地 local_* 格式）')
       }
-      return {
-        id: m.id,
-        name: m.name,
-        createdAt: typeof m.createdAt === 'number' && Number.isFinite(m.createdAt) ? m.createdAt : ts,
-        updatedAt: typeof m.updatedAt === 'number' && Number.isFinite(m.updatedAt) ? m.updatedAt : ts,
-        storage: 'local',
-        ...(typeof m.syncedCloudId === 'string' ? { syncedCloudId: m.syncedCloudId } : {}),
-      }
+      return normalizeMaster(m as unknown as Partial<LocalMaster> & { id: string; name: string })
     })
     const items: LocalItem[] = payload.items.map((it: unknown) => {
       if (
@@ -247,18 +344,9 @@ export function createLocalStore(backing?: StorageLike) {
       ) {
         throw new Error('备份文件中的母库条目记录无效')
       }
-      return {
-        id: it.id,
-        masterId: it.masterId,
-        section: it.section,
-        title: it.title,
-        sort: typeof it.sort === 'number' && Number.isFinite(it.sort) ? it.sort : 0,
-        metaJson: typeof it.metaJson === 'string' ? it.metaJson : '{}',
-        createdAt: typeof it.createdAt === 'number' && Number.isFinite(it.createdAt) ? it.createdAt : ts,
-        updatedAt: typeof it.updatedAt === 'number' && Number.isFinite(it.updatedAt) ? it.updatedAt : ts,
-        ...(typeof it.syncedCloudId === 'string' ? { syncedCloudId: it.syncedCloudId } : {}),
-      }
+      return normalizeItem(it as unknown as Partial<LocalItem> & { id: string; masterId: string; section: string; title: string })
     })
+    const seenVariantItems = new Set<string>()
     const variants: LocalVariant[] = payload.variants.map((v: unknown) => {
       if (
         !isPlainObj(v) || typeof v.id !== 'string' || !isLocalId(v.id) ||
@@ -267,15 +355,23 @@ export function createLocalStore(backing?: StorageLike) {
       ) {
         throw new Error('备份文件中的条目版本记录无效')
       }
-      return {
-        id: v.id,
-        itemId: v.itemId,
-        label: v.label,
-        contentMd: v.contentMd,
-        createdAt: typeof v.createdAt === 'number' && Number.isFinite(v.createdAt) ? v.createdAt : ts,
-        ...(typeof v.syncedCloudId === 'string' ? { syncedCloudId: v.syncedCloudId } : {}),
-      }
+      const isFirst = !seenVariantItems.has(v.itemId)
+      seenVariantItems.add(v.itemId)
+      return normalizeVariant(v as unknown as Partial<LocalVariant> & { id: string; itemId: string; label: string; contentMd: string }, isFirst)
     })
+    const masterActivities: LocalMasterActivity[] = Array.isArray(payload.masterActivities)
+      ? payload.masterActivities
+          .filter(
+            (a: unknown): a is LocalMasterActivity =>
+              isPlainObj(a) &&
+              typeof a.id === 'string' &&
+              typeof a.masterId === 'string' &&
+              typeof a.action === 'string' &&
+              typeof a.summary === 'string' &&
+              typeof a.createdAt === 'number',
+          )
+          .slice(-MAX_MASTER_ACTIVITIES * 5)
+      : []
     const resumes: LocalResume[] = payload.resumes.map((r: unknown) => {
       if (
         !isPlainObj(r) || typeof r.id !== 'string' || !isLocalId(r.id) ||
@@ -291,12 +387,18 @@ export function createLocalStore(backing?: StorageLike) {
           if (typeof v === 'string') extras[k] = v
         }
       }
+      const rawOrigin = r.originKind === 'master_derived' || r.originKind === 'standalone' ? r.originKind : undefined
+      const masterId = typeof r.masterId === 'string' && isLocalId(r.masterId) ? r.masterId : null
+      const targetJd = typeof r.targetJd === 'string' ? r.targetJd : ''
+      const originKind: ResumeOriginKind =
+        rawOrigin ?? (masterId && (r.selections.length > 0 || targetJd.trim()) ? 'master_derived' : 'standalone')
       return {
         id: r.id,
-        masterId: typeof r.masterId === 'string' && isLocalId(r.masterId) ? r.masterId : null,
+        masterId,
+        originKind,
         templateId: r.templateId,
         title: typeof r.title === 'string' ? r.title : '',
-        targetJd: typeof r.targetJd === 'string' ? r.targetJd : '',
+        targetJd,
         contentMd: typeof r.contentMd === 'string' ? r.contentMd : '',
         targetPages: typeof r.targetPages === 'number' && r.targetPages >= 1 && r.targetPages <= 10 ? r.targetPages : null,
         selections: r.selections.map((s: unknown, idx: number) => {
@@ -370,6 +472,7 @@ export function createLocalStore(backing?: StorageLike) {
       masters: masters.length ? masters : emptyStore().masters,
       items,
       variants,
+      masterActivities,
       resumes,
       favorites,
       progress,
@@ -388,12 +491,25 @@ export function createLocalStore(backing?: StorageLike) {
       }
       const parsed = JSON.parse(raw) as Partial<GuestStoreData>
       if (parsed && parsed.version === 1 && Array.isArray(parsed.masters)) {
+        const rawMasters = parsed.masters.filter(isPlainObj) as Array<Partial<LocalMaster> & { id: string; name: string }>
+        const rawItems = Array.isArray(parsed.items)
+          ? (parsed.items.filter(isPlainObj) as Array<Partial<LocalItem> & { id: string; masterId: string; section: string; title: string }>)
+          : []
+        const seenItemVar = new Set<string>()
+        const rawVariants = Array.isArray(parsed.variants)
+          ? (parsed.variants.filter(isPlainObj) as Array<Partial<LocalVariant> & { id: string; itemId: string; label: string; contentMd: string }>).map(v => {
+              const isFirst = !seenItemVar.has(v.itemId)
+              seenItemVar.add(v.itemId)
+              return normalizeVariant(v, isFirst)
+            })
+          : []
         const data: GuestStoreData = {
           version: 1,
           dirty: Boolean(parsed.dirty),
-          masters: parsed.masters.filter(isPlainObj).length ? (parsed.masters.filter(isPlainObj) as LocalMaster[]) : emptyStore().masters,
-          items: Array.isArray(parsed.items) ? (parsed.items.filter(isPlainObj) as LocalItem[]) : [],
-          variants: Array.isArray(parsed.variants) ? (parsed.variants.filter(isPlainObj) as LocalVariant[]) : [],
+          masters: rawMasters.length ? rawMasters.map(normalizeMaster) : emptyStore().masters,
+          items: rawItems.map(normalizeItem),
+          variants: rawVariants,
+          masterActivities: Array.isArray(parsed.masterActivities) ? (parsed.masterActivities.filter(isPlainObj) as unknown as LocalMasterActivity[]) : [],
           resumes: Array.isArray(parsed.resumes) ? (parsed.resumes.filter(isPlainObj) as LocalResume[]).map(cloneResume) : [],
           favorites: Array.isArray(parsed.favorites) ? parsed.favorites.filter((x): x is string => typeof x === 'string') : [],
           progress: Array.isArray(parsed.progress) ? (parsed.progress.filter(isPlainObj) as unknown as LocalProgress[]).map(normalizeProgress) : [],
@@ -426,6 +542,43 @@ export function createLocalStore(backing?: StorageLike) {
     if (markDirty) data.dirty = true
     write(data)
     return result
+  }
+
+  function pushActivity(
+    d: GuestStoreData,
+    entry: Omit<LocalMasterActivity, 'id' | 'createdAt'> & { createdAt?: number },
+  ): void {
+    const list = d.masterActivities ?? []
+    list.push({
+      ...entry,
+      id: genId('act'),
+      createdAt: entry.createdAt ?? Date.now(),
+    })
+    const counts = new Map<string, number>()
+    const kept: LocalMasterActivity[] = []
+    for (let i = list.length - 1; i >= 0; i--) {
+      const a = list[i]
+      const c = counts.get(a.masterId) ?? 0
+      if (c < MAX_MASTER_ACTIVITIES) {
+        kept.push(a)
+        counts.set(a.masterId, c + 1)
+      }
+    }
+    kept.reverse()
+    d.masterActivities = kept
+  }
+
+  function enrichMaster(d: GuestStoreData, m: LocalMaster): LocalMaster {
+    const items = d.items.filter(i => i.masterId === m.id)
+    const itemIdSet = new Set(items.map(i => i.id))
+    const variantCount = d.variants.filter(v => itemIdSet.has(v.itemId)).length
+    const derivedResumeCount = d.resumes.filter(r => r.masterId === m.id && r.originKind === 'master_derived').length
+    return {
+      ...m,
+      itemCount: items.length,
+      variantCount,
+      derivedResumeCount,
+    }
   }
 
   return {
@@ -533,6 +686,7 @@ export function createLocalStore(backing?: StorageLike) {
         const removedItems = new Set(data.items.filter(i => mSet.has(i.masterId)).map(i => i.id))
         data.items = data.items.filter(i => !mSet.has(i.masterId))
         data.variants = data.variants.filter(v => !removedItems.has(v.itemId))
+        data.masterActivities = (data.masterActivities ?? []).filter(a => !mSet.has(a.masterId))
       }
       if (rSet.size) {
         data.resumes = data.resumes.filter(r => !rSet.has(r.id))
@@ -547,8 +701,7 @@ export function createLocalStore(backing?: StorageLike) {
         data.favorites = []
       }
       if (!data.masters.length) {
-        const ts = Date.now()
-        data.masters = [{ id: genId('m'), name: '我的大简历', createdAt: ts, updatedAt: ts, storage: 'local' }]
+        data.masters = [makeDefaultMaster(Date.now())]
       }
       data.dirty = data.resumes.length > 0 || data.items.length > 0 || data.favorites.length > 0 || data.progress.length > 0 || data.masters.length > 1
       write(data)
@@ -556,20 +709,135 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Masters ----
     masters(): LocalMaster[] {
-      return read().masters.map(m => ({ ...m }))
+      const d = read()
+      return d.masters.map(m => enrichMaster(d, m))
     },
-    createMaster(name: string): LocalMaster {
+    createMaster(
+      nameOrOpts:
+        | string
+        | { name?: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+    ): LocalMaster {
       return mutate(d => {
         const ts = Date.now()
-        const row: LocalMaster = { id: genId('m'), name: name || '我的大简历', createdAt: ts, updatedAt: ts, storage: 'local' }
+        const opts = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts
+        const row: LocalMaster = {
+          id: genId('m'),
+          name: opts.name?.trim() || '我的大简历',
+          defaultTemplateId: opts.defaultTemplateId?.trim() || 'plain',
+          headerMd: opts.headerMd ?? '',
+          defaultPaperOptsJson: opts.defaultPaperOptsJson ?? '{}',
+          createdAt: ts,
+          updatedAt: ts,
+          storage: 'local',
+        }
         d.masters.push(row)
-        return row
+        pushActivity(d, {
+          masterId: row.id,
+          actor: 'user',
+          action: 'create_master',
+          summary: `创建母库「${row.name}」`,
+          createdAt: ts,
+        })
+        return enrichMaster(d, row)
       })
     },
     renameMaster(id: string, name: string): void {
       mutate(d => {
         const m = d.masters.find(x => x.id === id)
-        if (m) { m.name = name; m.updatedAt = Date.now() }
+        if (!m) return
+        const prev = m.name
+        m.name = name
+        m.updatedAt = Date.now()
+        pushActivity(d, {
+          masterId: id,
+          actor: 'user',
+          action: 'update_settings',
+          summary: `重命名母库「${prev}」→「${name}」`,
+        })
+      })
+    },
+    updateMaster(
+      id: string,
+      patch: { name?: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+      actor: MasterActivityActor = 'user',
+    ): void {
+      mutate(d => {
+        const m = d.masters.find(x => x.id === id)
+        if (!m) return
+        const changed: string[] = []
+        if (patch.name !== undefined && patch.name !== m.name) {
+          m.name = patch.name
+          changed.push('名称')
+        }
+        if (patch.defaultTemplateId !== undefined && patch.defaultTemplateId !== m.defaultTemplateId) {
+          m.defaultTemplateId = patch.defaultTemplateId
+          changed.push(`默认模板(${patch.defaultTemplateId})`)
+        }
+        if (patch.headerMd !== undefined && patch.headerMd !== m.headerMd) {
+          m.headerMd = patch.headerMd
+          changed.push('个人名片头')
+        }
+        if (patch.defaultPaperOptsJson !== undefined && patch.defaultPaperOptsJson !== m.defaultPaperOptsJson) {
+          m.defaultPaperOptsJson = patch.defaultPaperOptsJson
+          changed.push('版面设置')
+        }
+        m.updatedAt = Date.now()
+        if (changed.length) {
+          pushActivity(d, {
+            masterId: id,
+            actor,
+            action: 'update_settings',
+            summary: `更新母库设置：${changed.join('、')}`,
+          })
+        }
+      })
+    },
+    cloneMaster(id: string, newName?: string): LocalMaster {
+      return mutate(d => {
+        const src = d.masters.find(x => x.id === id)
+        if (!src) throw new Error('大简历母库不存在')
+        const ts = Date.now()
+        const copy: LocalMaster = {
+          id: genId('m'),
+          name: newName?.trim() || `${src.name} 副本`,
+          defaultTemplateId: src.defaultTemplateId,
+          headerMd: src.headerMd,
+          defaultPaperOptsJson: src.defaultPaperOptsJson,
+          createdAt: ts,
+          updatedAt: ts,
+          storage: 'local',
+        }
+        d.masters.push(copy)
+        const srcItems = d.items.filter(i => i.masterId === id).sort((a, b) => a.sort - b.sort)
+        for (const it of srcItems) {
+          const nextItemId = genId('i')
+          d.items.push({
+            ...it,
+            id: nextItemId,
+            masterId: copy.id,
+            syncedCloudId: undefined,
+            createdAt: ts,
+            updatedAt: ts,
+          })
+          for (const v of d.variants.filter(x => x.itemId === it.id)) {
+            d.variants.push({
+              ...v,
+              id: genId('v'),
+              itemId: nextItemId,
+              syncedCloudId: undefined,
+              createdAt: ts,
+              updatedAt: ts,
+            })
+          }
+        }
+        pushActivity(d, {
+          masterId: copy.id,
+          actor: 'user',
+          action: 'clone_master',
+          summary: `从「${src.name}」复制整库（共 ${srcItems.length} 条经历）`,
+          createdAt: ts,
+        })
+        return enrichMaster(d, copy)
       })
     },
     deleteMaster(id: string): void {
@@ -578,59 +846,155 @@ export function createLocalStore(backing?: StorageLike) {
         const removedItems = new Set(d.items.filter(i => i.masterId === id).map(i => i.id))
         d.items = d.items.filter(i => i.masterId !== id)
         d.variants = d.variants.filter(v => !removedItems.has(v.itemId))
+        d.masterActivities = (d.masterActivities ?? []).filter(a => a.masterId !== id)
         for (const r of d.resumes) {
           if (r.masterId === id) r.masterId = null
           r.selections = r.selections.filter(s => !removedItems.has(s.itemId))
         }
         if (!d.masters.length) {
-          const ts = Date.now()
-          d.masters = [{ id: genId('m'), name: '我的大简历', createdAt: ts, updatedAt: ts, storage: 'local' }]
+          d.masters = [makeDefaultMaster(Date.now())]
         }
       })
     },
-    masterBundle(masterId: string): { items: LocalItem[]; variantsByItem: Record<string, LocalVariant[]> } {
+    masterBundle(masterId: string): {
+      master?: LocalMaster
+      items: LocalItem[]
+      variantsByItem: Record<string, LocalVariant[]>
+      derivedResumes: MasterDerivedResumeRef[]
+    } {
       const d = read()
+      const found = d.masters.find(m => m.id === masterId)
       const items = d.items.filter(i => i.masterId === masterId).map(i => ({ ...i })).sort((a, b) => a.sort - b.sort)
       const variantsByItem: Record<string, LocalVariant[]> = {}
       for (const it of items) variantsByItem[it.id] = []
       for (const v of d.variants) {
         if (v.itemId in variantsByItem) variantsByItem[v.itemId].push({ ...v })
       }
-      return { items, variantsByItem }
+      const derivedResumes: MasterDerivedResumeRef[] = d.resumes
+        .filter(r => r.masterId === masterId && r.originKind === 'master_derived')
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map(r => ({
+          id: r.id,
+          title: r.title,
+          templateId: r.templateId,
+          targetJd: r.targetJd,
+          updatedAt: r.updatedAt,
+        }))
+      return {
+        ...(found ? { master: enrichMaster(d, found) } : {}),
+        items,
+        variantsByItem,
+        derivedResumes,
+      }
+    },
+    masterActivities(
+      masterId: string,
+      opts?: { order?: 'asc' | 'desc'; actor?: MasterActivityActor | 'all'; limit?: number },
+    ): MasterActivityItem[] {
+      const d = read()
+      let rows = (d.masterActivities ?? []).filter(a => a.masterId === masterId)
+      if (opts?.actor && opts.actor !== 'all') {
+        rows = rows.filter(a => a.actor === opts.actor)
+      }
+      rows = [...rows].sort((a, b) => (opts?.order === 'asc' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt))
+      if (opts?.limit && opts.limit > 0) rows = rows.slice(0, opts.limit)
+      return rows.map(a => ({ ...a }))
+    },
+    recordMasterActivity(
+      entry: Omit<LocalMasterActivity, 'id' | 'createdAt'> & { createdAt?: number },
+    ): void {
+      mutate(d => {
+        pushActivity(d, entry)
+      })
     },
 
     // ---- Items & Variants ----
     items(masterId: string): LocalItem[] {
       return read().items.filter(i => i.masterId === masterId).map(i => ({ ...i })).sort((a, b) => a.sort - b.sort)
     },
-    createItem(masterId: string, b: { section: string; title: string; sort?: number }): LocalItem {
+    createItem(
+      masterId: string,
+      b: { section: string; title: string; period?: string; unified?: boolean; sort?: number },
+      actor: MasterActivityActor = 'user',
+    ): LocalItem {
       return mutate(d => {
         const ts = Date.now()
         const row: LocalItem = {
-          id: genId('i'), masterId, section: b.section, title: b.title,
+          id: genId('i'),
+          masterId,
+          section: b.section,
+          title: b.title,
+          period: b.period ?? '',
+          unified: Boolean(b.unified),
           sort: b.sort ?? d.items.filter(x => x.masterId === masterId).length,
-          metaJson: '{}', createdAt: ts, updatedAt: ts,
+          metaJson: '{}',
+          createdAt: ts,
+          updatedAt: ts,
         }
         d.items.push(row)
+        const m = d.masters.find(x => x.id === masterId)
+        if (m) m.updatedAt = ts
+        pushActivity(d, {
+          masterId,
+          actor,
+          action: 'add_item',
+          targetItemId: row.id,
+          summary: `新增经历「${row.title}」`,
+          detail: { section: row.section, period: row.period },
+          createdAt: ts,
+        })
         return row
       })
     },
-    updateItem(itemId: string, b: { section?: string; title?: string; sort?: number }): void {
+    updateItem(
+      itemId: string,
+      b: { section?: string; title?: string; period?: string; unified?: boolean; sort?: number },
+      actor: MasterActivityActor = 'user',
+    ): void {
       mutate(d => {
         const it = d.items.find(x => x.id === itemId)
         if (!it) return
+        const prevTitle = it.title
         if (b.section !== undefined) it.section = b.section
         if (b.title !== undefined) it.title = b.title
+        if (b.period !== undefined) it.period = b.period
+        if (b.unified !== undefined) it.unified = b.unified
         if (b.sort !== undefined) it.sort = b.sort
         it.updatedAt = Date.now()
+        const m = d.masters.find(x => x.id === it.masterId)
+        if (m) m.updatedAt = it.updatedAt
+        pushActivity(d, {
+          masterId: it.masterId,
+          actor,
+          action: 'update_item',
+          targetItemId: it.id,
+          summary: `更新经历「${it.title}」`,
+          detail: { prevTitle, section: it.section, period: it.period, unified: it.unified },
+          createdAt: it.updatedAt,
+        })
       })
     },
-    deleteItem(itemId: string): void {
+    deleteItem(itemId: string, actor: MasterActivityActor = 'user'): void {
       mutate(d => {
+        const it = d.items.find(x => x.id === itemId)
         d.items = d.items.filter(x => x.id !== itemId)
         d.variants = d.variants.filter(v => v.itemId !== itemId)
         for (const r of d.resumes) {
           r.selections = r.selections.filter(s => s.itemId !== itemId)
+        }
+        if (it) {
+          const ts = Date.now()
+          const m = d.masters.find(x => x.id === it.masterId)
+          if (m) m.updatedAt = ts
+          pushActivity(d, {
+            masterId: it.masterId,
+            actor,
+            action: 'delete_item',
+            targetItemId: it.id,
+            summary: `删除经历「${it.title}」`,
+            detail: { section: it.section },
+            createdAt: ts,
+          })
         }
       })
     },
@@ -638,31 +1002,107 @@ export function createLocalStore(backing?: StorageLike) {
     variants(itemId: string): LocalVariant[] {
       return read().variants.filter(v => v.itemId === itemId).map(v => ({ ...v }))
     },
-    createVariant(itemId: string, b: { label: string; contentMd: string }): LocalVariant {
+    createVariant(
+      itemId: string,
+      b: { label: string; kind?: VariantKind; contentMd: string },
+      actor: MasterActivityActor = 'user',
+      action: MasterActivityAction = 'add_variant',
+    ): LocalVariant {
       return mutate(d => {
-        const row: LocalVariant = { id: genId('v'), itemId, label: b.label || '默认', contentMd: b.contentMd, createdAt: Date.now() }
+        const ts = Date.now()
+        const existingCount = d.variants.filter(v => v.itemId === itemId).length
+        const kind: VariantKind = b.kind ?? (existingCount === 0 ? 'origin' : 'branch')
+        const row: LocalVariant = {
+          id: genId('v'),
+          itemId,
+          label: b.label || '默认',
+          kind,
+          contentMd: b.contentMd,
+          createdAt: ts,
+          updatedAt: ts,
+        }
         d.variants.push(row)
+        const it = d.items.find(x => x.id === itemId)
+        if (it) {
+          it.updatedAt = ts
+          const m = d.masters.find(x => x.id === it.masterId)
+          if (m) m.updatedAt = ts
+          pushActivity(d, {
+            masterId: it.masterId,
+            actor,
+            action,
+            targetItemId: it.id,
+            targetVariantId: row.id,
+            summary: `${action === 'derive_variant' ? '派生分支' : '新增版本'}「${it.title} · ${row.label}」`,
+            detail: { label: row.label, kind: row.kind, after: row.contentMd.slice(0, 600) },
+            createdAt: ts,
+          })
+        }
         return row
       })
     },
-    updateVariant(variantId: string, b: { label?: string; contentMd?: string }): void {
+    updateVariant(
+      variantId: string,
+      b: { label?: string; kind?: VariantKind; contentMd?: string },
+      actor: MasterActivityActor = 'user',
+    ): void {
       mutate(d => {
         const v = d.variants.find(x => x.id === variantId)
         if (!v) return
+        const before = v.contentMd
+        const ts = Date.now()
         if (b.label !== undefined) v.label = b.label
+        if (b.kind !== undefined) v.kind = b.kind
         if (b.contentMd !== undefined) v.contentMd = b.contentMd
+        v.updatedAt = ts
+        const it = d.items.find(x => x.id === v.itemId)
+        if (it) {
+          it.updatedAt = ts
+          const m = d.masters.find(x => x.id === it.masterId)
+          if (m) m.updatedAt = ts
+          pushActivity(d, {
+            masterId: it.masterId,
+            actor,
+            action: 'update_variant',
+            targetItemId: it.id,
+            targetVariantId: v.id,
+            summary: `修改版本「${it.title} · ${v.label}」`,
+            detail: { label: v.label, before: before.slice(0, 500), after: v.contentMd.slice(0, 500) },
+            createdAt: ts,
+          })
+        }
       })
     },
-    deleteVariant(variantId: string): void {
+    deleteVariant(variantId: string, actor: MasterActivityActor = 'user'): void {
       mutate(d => {
         const target = d.variants.find(v => v.id === variantId)
-        d.variants = d.variants.filter(v => v.id !== variantId)
         if (!target) return
+        const siblings = d.variants.filter(v => v.itemId === target.itemId)
+        if (siblings.length <= 1) {
+          throw new Error('每条经历至少保留一个表达版本')
+        }
+        d.variants = d.variants.filter(v => v.id !== variantId)
         const fallback = d.variants.find(v => v.itemId === target.itemId)?.id ?? null
         for (const r of d.resumes) {
           for (const sel of r.selections) {
             if (sel.variantId === variantId) sel.variantId = fallback
           }
+        }
+        const it = d.items.find(x => x.id === target.itemId)
+        if (it) {
+          const ts = Date.now()
+          it.updatedAt = ts
+          const m = d.masters.find(x => x.id === it.masterId)
+          if (m) m.updatedAt = ts
+          pushActivity(d, {
+            masterId: it.masterId,
+            actor,
+            action: 'delete_variant',
+            targetItemId: it.id,
+            targetVariantId: target.id,
+            summary: `删除版本「${it.title} · ${target.label}」`,
+            createdAt: ts,
+          })
         }
       })
     },
@@ -682,6 +1122,7 @@ export function createLocalStore(backing?: StorageLike) {
     },
     createResume(b: {
       masterId?: string | null
+      originKind?: ResumeOriginKind
       templateId: string
       title?: string
       targetJd?: string
@@ -690,9 +1131,12 @@ export function createLocalStore(backing?: StorageLike) {
     }): LocalResume {
       return mutate(d => {
         const ts = Date.now()
+        const masterId = b.masterId || null
+        const originKind: ResumeOriginKind = b.originKind ?? (masterId && (b.targetJd || '').trim() ? 'master_derived' : 'standalone')
         const row: LocalResume = {
           id: genId('r'),
-          masterId: b.masterId || null,
+          masterId,
+          originKind,
           templateId: b.templateId,
           title: b.title ?? '',
           targetJd: b.targetJd ?? '',
@@ -706,6 +1150,17 @@ export function createLocalStore(backing?: StorageLike) {
           storage: 'local',
         }
         d.resumes.push(row)
+        if (masterId && originKind === 'master_derived') {
+          pushActivity(d, {
+            masterId,
+            actor: 'user',
+            action: 'generate_resume',
+            targetResumeId: row.id,
+            summary: `派生简历「${row.title || row.templateId}」`,
+            detail: { templateId: row.templateId, jd: (row.targetJd || '').slice(0, 200) },
+            createdAt: ts,
+          })
+        }
         return row
       })
     },
@@ -777,6 +1232,13 @@ export function createLocalStore(backing?: StorageLike) {
         const r = d.resumes.find(x => x.id === id)
         if (!r) return
         r.selections = list.map(x => ({ itemId: x.itemId, variantId: x.variantId ?? null, ord: x.ord }))
+        if (r.selections.length > 0) {
+          const firstItem = d.items.find(i => i.id === r.selections[0].itemId)
+          if (firstItem) {
+            r.masterId = firstItem.masterId
+            r.originKind = 'master_derived'
+          }
+        }
         r.updatedAt = Date.now()
       })
     },

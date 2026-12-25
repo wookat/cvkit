@@ -3,10 +3,28 @@ import { api as defaultApi } from './api/client'
 import { isLocalId, localStore as defaultLocalStore, type GuestStoreData, type LocalMaster, type LocalStore } from './localStore'
 
 export interface CloudSyncApi {
-  createMaster: (name: string) => Promise<{ id: string }>
-  createItem: (masterId: string, b: { section: string; title: string; sort?: number }) => Promise<{ id: string }>
-  createVariant: (itemId: string, b: { label: string; contentMd: string }) => Promise<{ id: string }>
-  createResume: (b: { masterId?: string | null; templateId: string; title?: string; targetJd?: string; contentMd?: string; targetPages?: number | null }) => Promise<{ id: string }>
+  createMaster: (
+    nameOrOpts:
+      | string
+      | { name: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+  ) => Promise<{ id: string }>
+  createItem: (
+    masterId: string,
+    b: { section: string; title: string; period?: string; unified?: boolean; sort?: number },
+  ) => Promise<{ id: string }>
+  createVariant: (
+    itemId: string,
+    b: { label: string; kind?: 'origin' | 'branch'; contentMd: string },
+  ) => Promise<{ id: string }>
+  createResume: (b: {
+    masterId?: string | null
+    originKind?: 'standalone' | 'master_derived'
+    templateId: string
+    title?: string
+    targetJd?: string
+    contentMd?: string
+    targetPages?: number | null
+  }) => Promise<{ id: string }>
   updateResume: (id: string, b: { contentMd?: string; targetPages?: number | null }) => Promise<unknown>
   saveSelections: (id: string, list: Array<{ itemId: string; variantId: string | null; ord: number }>) => Promise<unknown>
   saveExtras: (id: string, map: Record<string, string>) => Promise<unknown>
@@ -55,7 +73,12 @@ async function ensureMasterSynced(
   let cloudMasterId = m.syncedCloudId || idMap[m.id]
   let createdMaster = false
   if (!cloudMasterId) {
-    const cm = await cloudApi.createMaster(m.name)
+    const cm = await cloudApi.createMaster({
+      name: m.name,
+      defaultTemplateId: m.defaultTemplateId,
+      headerMd: m.headerMd,
+      defaultPaperOptsJson: m.defaultPaperOptsJson,
+    })
     cloudMasterId = cm.id
     createdMaster = true
     idMap[m.id] = cloudMasterId
@@ -68,7 +91,13 @@ async function ensureMasterSynced(
   for (const it of items) {
     let cloudItemId = it.syncedCloudId || idMap[it.id]
     if (!cloudItemId) {
-      const ci = await cloudApi.createItem(cloudMasterId, { section: it.section, title: it.title, sort: it.sort })
+      const ci = await cloudApi.createItem(cloudMasterId, {
+        section: it.section,
+        title: it.title,
+        period: it.period,
+        unified: it.unified,
+        sort: it.sort,
+      })
       cloudItemId = ci.id
       idMap[it.id] = cloudItemId
       store.markSyncedCloudIds({ [it.id]: cloudItemId })
@@ -79,7 +108,11 @@ async function ensureMasterSynced(
     for (const v of vars) {
       let cloudVarId = v.syncedCloudId || idMap[v.id]
       if (!cloudVarId) {
-        const cv = await cloudApi.createVariant(cloudItemId, { label: v.label, contentMd: v.contentMd })
+        const cv = await cloudApi.createVariant(cloudItemId, {
+          label: v.label,
+          kind: v.kind,
+          contentMd: v.contentMd,
+        })
         cloudVarId = cv.id
         idMap[v.id] = cloudVarId
         store.markSyncedCloudIds({ [v.id]: cloudVarId })
@@ -141,6 +174,7 @@ export async function syncAllLocalToCloud(
       const cloudMasterId = r.masterId ? (idMap[r.masterId] ?? null) : null
       const cr = await cloudApi.createResume({
         masterId: cloudMasterId,
+        originKind: r.originKind,
         templateId: r.templateId,
         title: r.title,
         targetJd: r.targetJd,
@@ -246,6 +280,7 @@ export async function syncSingleResumeToCloud(
 
   const cr = await cloudApi.createResume({
     masterId: cloudMasterId,
+    originKind: r.originKind,
     templateId: r.templateId,
     title: r.title,
     targetJd: r.targetJd,

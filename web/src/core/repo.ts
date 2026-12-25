@@ -1,15 +1,19 @@
 // 混合双源仓库层：强类型零 any；local_* ID 一律走 localStore，已登录时合并云端与未同步本地草稿
 import type {
   ItemVariant,
+  MasterActivityActor,
+  MasterActivityItem,
   MasterBundle,
   MasterItem,
   MasterSummary,
   ProgressEvent,
   ProgressRecord,
   ResumeDetail,
+  ResumeOriginKind,
   ResumeSummary,
   ResumeVersion,
   SelectionRef,
+  VariantKind,
 } from '../../../shared/types'
 import { api as defaultApi } from './api/client'
 import { isLocalId, localStore as defaultLocalStore, type LocalStore } from './localStore'
@@ -25,20 +29,44 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
       const localsWithItems = store.masters().filter(m => store.items(m.id).length > 0 || cloud.length === 0)
       return [...cloud, ...localsWithItems]
     },
-    async createMaster(name: string): Promise<MasterSummary> {
-      if (!isAuthed) return store.createMaster(name)
-      const m = await cloudApi.createMaster(name)
+    async createMaster(
+      nameOrOpts:
+        | string
+        | { name: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+    ): Promise<MasterSummary> {
+      if (!isAuthed) return store.createMaster(nameOrOpts)
+      const m = await cloudApi.createMaster(nameOrOpts)
       return { ...m, storage: 'cloud' as const }
     },
     async renameMaster(id: string, name: string): Promise<{ ok: true }> {
       return isLocalId(id) || !isAuthed ? (store.renameMaster(id, name), { ok: true }) : cloudApi.renameMaster(id, name)
     },
+    async updateMaster(
+      id: string,
+      patch: { name?: string; defaultTemplateId?: string; headerMd?: string; defaultPaperOptsJson?: string },
+    ): Promise<{ ok: true }> {
+      return isLocalId(id) || !isAuthed ? (store.updateMaster(id, patch), { ok: true }) : cloudApi.updateMaster(id, patch)
+    },
+    async cloneMaster(id: string, name?: string): Promise<MasterSummary> {
+      if (isLocalId(id) || !isAuthed) return store.cloneMaster(id, name)
+      const m = await cloudApi.cloneMaster(id, name)
+      return { ...m, storage: 'cloud' as const }
+    },
     async deleteMaster(id: string): Promise<{ ok: true }> {
       return isLocalId(id) || !isAuthed ? (store.deleteMaster(id), { ok: true }) : cloudApi.deleteMaster(id)
     },
     async masterBundle(masterId: string): Promise<MasterBundle> {
-      if (!masterId) return { items: [], variantsByItem: {} }
+      if (!masterId) return { items: [], variantsByItem: {}, derivedResumes: [] }
       return isLocalId(masterId) || !isAuthed ? store.masterBundle(masterId) : cloudApi.masterBundle(masterId)
+    },
+    async masterActivities(
+      masterId: string,
+      opts?: { order?: 'asc' | 'desc'; actor?: MasterActivityActor | 'all'; limit?: number; beforeId?: number },
+    ): Promise<MasterActivityItem[]> {
+      if (!masterId) return []
+      return isLocalId(masterId) || !isAuthed
+        ? store.masterActivities(masterId, opts)
+        : cloudApi.masterActivities(masterId, opts)
     },
 
     // ---- Items & Variants ----
@@ -46,10 +74,16 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
       if (!masterId) return []
       return isLocalId(masterId) || !isAuthed ? store.items(masterId) : cloudApi.items(masterId)
     },
-    async createItem(masterId: string, b: { section: string; title: string; sort?: number }): Promise<MasterItem> {
+    async createItem(
+      masterId: string,
+      b: { section: string; title: string; period?: string; unified?: boolean; sort?: number },
+    ): Promise<MasterItem> {
       return isLocalId(masterId) || !isAuthed ? store.createItem(masterId, b) : cloudApi.createItem(masterId, b)
     },
-    async updateItem(itemId: string, b: { section?: string; title?: string; sort?: number }): Promise<{ ok: true }> {
+    async updateItem(
+      itemId: string,
+      b: { section?: string; title?: string; period?: string; unified?: boolean; sort?: number },
+    ): Promise<{ ok: true }> {
       return isLocalId(itemId) || !isAuthed ? (store.updateItem(itemId, b), { ok: true }) : cloudApi.updateItem(itemId, b)
     },
     async deleteItem(itemId: string): Promise<{ ok: true }> {
@@ -59,10 +93,13 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
     async variants(itemId: string): Promise<ItemVariant[]> {
       return isLocalId(itemId) || !isAuthed ? store.variants(itemId) : cloudApi.variants(itemId)
     },
-    async createVariant(itemId: string, b: { label: string; contentMd: string }): Promise<ItemVariant> {
+    async createVariant(itemId: string, b: { label: string; kind?: VariantKind; contentMd: string }): Promise<ItemVariant> {
       return isLocalId(itemId) || !isAuthed ? store.createVariant(itemId, b) : cloudApi.createVariant(itemId, b)
     },
-    async updateVariant(variantId: string, b: { label?: string; contentMd?: string }): Promise<{ ok: true }> {
+    async updateVariant(
+      variantId: string,
+      b: { label?: string; kind?: VariantKind; contentMd?: string },
+    ): Promise<{ ok: true }> {
       return isLocalId(variantId) || !isAuthed
         ? (store.updateVariant(variantId, b), { ok: true })
         : cloudApi.updateVariant(variantId, b)
@@ -89,6 +126,7 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
     },
     async createResume(b: {
       masterId?: string | null
+      originKind?: ResumeOriginKind
       templateId: string
       title?: string
       targetJd?: string

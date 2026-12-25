@@ -66,4 +66,32 @@ describe('History SPA router', () => {
     })
     expect(buildRouteUrl({ page: 'editor', communityTemplateId: 'ctpl_abc123' })).toBe('/editor?ctpl=ctpl_abc123')
   })
+
+  it('parses and builds /master deep-link query parameters (tab, m, capture, jd, ai)', () => {
+    expect(parseRoute('/master', '?tab=preview&m=m_1&capture=1&jd=1&ai=1')).toEqual({
+      page: 'master',
+      templateId: '',
+      exampleId: '',
+      masterTab: 'preview',
+      masterId: 'm_1',
+      openCapture: true,
+      openJd: true,
+      openAi: true,
+    })
+    expect(parseRoute('/master', '?tab=history')).toMatchObject({
+      page: 'master',
+      masterTab: 'history',
+    })
+    expect(
+      buildRouteUrl({
+        page: 'master',
+        masterTab: 'preview',
+        masterId: 'm_1',
+        openCapture: true,
+        openJd: true,
+        openAi: true,
+      }),
+    ).toBe('/master?tab=preview&m=m_1&capture=1&jd=1&ai=1')
+    expect(buildRouteUrl({ page: 'master' })).toBe('/master')
+  })
 })

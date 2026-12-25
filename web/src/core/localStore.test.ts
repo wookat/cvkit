@@ -198,4 +198,70 @@ describe('web/src/core/localStore', () => {
     expect(dedupeResumeTitle('社招前端', ['社招前端'])).toBe('社招前端 #2')
     expect(dedupeResumeTitle('社招前端', ['社招前端', '社招前端 #2'])).toBe('社招前端 #3')
   })
+
+  it('supports master workbench settings, clone, period/unified/kind, last-variant guard, activities cap, and resume originKind', () => {
+    const m = store.masters()[0]
+    expect(m.defaultTemplateId).toBe('plain')
+    expect(m.headerMd).toBe('')
+
+    store.updateMaster(m.id, {
+      name: '林见微的大简历',
+      defaultTemplateId: 'fg_06_london_minimal',
+      headerMd: '# 林见微\n:email: lin@example.com',
+      defaultPaperOptsJson: JSON.stringify({ paperSize: 'letter', atsBlind: true }),
+    })
+    const updated = store.masters()[0]
+    expect(updated.defaultTemplateId).toBe('fg_06_london_minimal')
+    expect(updated.headerMd).toContain('# 林见微')
+
+    const it = store.createItem(m.id, {
+      section: 'work',
+      title: '字节跳动 · 后端研发',
+      period: '2023.07 - 至今',
+      unified: true,
+    })
+    expect(it.period).toBe('2023.07 - 至今')
+    expect(it.unified).toBe(true)
+
+    const vOrigin = store.createVariant(it.id, { label: '原始母本', contentMd: '- 完整细节' })
+    expect(vOrigin.kind).toBe('origin')
+    expect(() => store.deleteVariant(vOrigin.id)).toThrow(/至少保留/)
+
+    const vBranch = store.createVariant(it.id, { label: '架构师版', kind: 'branch', contentMd: '- 架构视角' })
+    expect(vBranch.kind).toBe('branch')
+    store.deleteVariant(vBranch.id)
+    expect(store.variants(it.id)).toHaveLength(1)
+
+    // Clone copies settings, items, and variants into a new local master
+    const cloned = store.cloneMaster(m.id, '算法方向副本')
+    expect(cloned.name).toBe('算法方向副本')
+    expect(cloned.defaultTemplateId).toBe('fg_06_london_minimal')
+    expect(cloned.headerMd).toContain('# 林见微')
+    const clonedBundle = store.masterBundle(cloned.id)
+    expect(clonedBundle.items).toHaveLength(1)
+    expect(clonedBundle.items[0].period).toBe('2023.07 - 至今')
+    expect(clonedBundle.items[0].unified).toBe(true)
+    expect(clonedBundle.variantsByItem[clonedBundle.items[0].id][0].kind).toBe('origin')
+
+    // Activities recorded chronologically (desc default, asc supported) and capped at 200
+    const actsDesc = store.masterActivities(m.id)
+    expect(actsDesc.length).toBeGreaterThanOrEqual(3)
+    expect(actsDesc[0].createdAt).toBeGreaterThanOrEqual(actsDesc[actsDesc.length - 1].createdAt)
+    const actsAsc = store.masterActivities(m.id, { order: 'asc' })
+    expect(actsAsc[0].createdAt).toBeLessThanOrEqual(actsAsc[actsAsc.length - 1].createdAt)
+
+    // Explicit originKind separation on derived vs standalone resumes
+    const standalone = store.createResume({ templateId: '22', title: '模板独立简历' })
+    expect(standalone.originKind).toBe('standalone')
+    const derived = store.createResume({
+      masterId: m.id,
+      originKind: 'master_derived',
+      templateId: '22',
+      title: '字节定制简历',
+      targetJd: '高级后端',
+    })
+    expect(derived.originKind).toBe('master_derived')
+    const bundle = store.masterBundle(m.id)
+    expect(bundle.derivedResumes?.map(x => x.id)).toEqual([derived.id])
+  })
 })
