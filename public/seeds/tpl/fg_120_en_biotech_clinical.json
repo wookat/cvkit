@@ -1,0 +1,29 @@
+{
+  "name": "跨国药企临床研究与生信英文版",
+  "nameEn": "EN Biotech Clinical Trials & Pharma",
+  "slug": "cv-fg_120_en_biotech_clinical",
+  "archetype": "medical-clinical",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "medical-edu-law",
+  "style": "academic",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F766E",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Biotech / Pharma",
+    "Phase I-III",
+    "US Letter",
+    "FDA/GCP"
+  ],
+  "description": "US Letter English resume for pharmaceutical clinical operations, regulatory affairs and biostatistics roles.",
+  "content": "::: header\n# Natalie Alvarez\nSenior Clinical Trial Manager · Phase I–III Oncology & Immunology Operations\n:location: Cambridge, MA · :phone: +1 (617) 555-0120 · :email: natalie.alvarez@example.com · :linkedin: [linkedin.com/in/natalie-alvarez-ctm](https://linkedin.com/in/natalie-alvarez-ctm)\n:::\n\n## Regulatory Credentials & Clinical Systems\n- **Compliance & Credentials:** `ACRP-CP` `ICH-GCP E6(R2/R3)` `FDA 21 CFR 11/312` `BIMO Inspection Readiness` `CDISC SDTM/ADaM`\n- **Clinical Systems & Analytics:** `Medidata Rave EDC` `Veeva Vault eTMF/CTMS` `IXRS/RTSM` `SAS` `R` `SQL` `RBQM/RACT`\n\n## Professional Experience\n\n{54L 28C 18R} **Veridian Biotherapeutics** || Senior Clinical Trial Manager || May 2022 – Present\n- **Global Phase II/III Execution:** Directed a **240-patient**, 38-site US/EU oncology pivotal trial, completing enrollment **5 weeks early** within **1.8%** of an **$18.4M** budget.\n- **Site Startup & CRO Governance:** Oversaw two Tier-1 CROs, central biomarker labs, and BICR imaging vendors across 68 milestones, cutting median site activation from **112 to 67 days (-40%)** via central IRB workflows.\n- **Database Lock & FDA BIMO Readiness:** Led Biometrics SDTM sprints cutting EDC query aging from **14.2 to 4.1 days**; directed mock-BIMO audits across 9 sites, lifting eTMF completeness from **84% to 99.3%** for BLA filing.\n\n{54L 28C 18R} **Helixia Biosciences** || Clinical Research Associate II → Lead CRA || Jun 2019 – Apr 2022\n- **Risk-Based Monitoring:** Oversaw **14** Phase Ib/II autoimmune sites on the US East Coast, executing **110+** on-site and remote RBM visits with **100%** on-time report sign-off and zero overdue CAPAs.\n- **Protocol Training & Eligibility Optimization:** Authored Monitoring Plans and Amendment training for **190+** site staff, cutting screen-failure rates from **34% to 21%** with **100%** on-time FDA 7/15-day IND SUSAR reporting.\n\n{54L 28C 18R} **Charles River Clinical Analytics** || Clinical Data & Study Coordinator || Jul 2017 – May 2019\n- **Automated PK/PD Reconciliation:** Built R and SQL discrepancy checks comparing Medidata Rave clinical records against central lab PK/PD biomarker feeds across 4 Phase I studies, cutting manual cleaning effort by **55% (18 hrs/wk)**.\n- **Regulatory Startup & Essential Documents:** Maintained TMF startup binders and IRB regulatory packets across 22 investigative sites, achieving **98.5%** first-pass QA approval ahead of initial site activation.\n\n## Clinical Quality Initiatives & Publications\n- **DIA Global Annual Meeting (2024, Co-Author Poster):** *Centralized Key Risk Indicators (KRIs) to Reduce Major Protocol Deviations in Multi-Regional Phase II Oncology Trials*.\n- **Enterprise RBQM Rollout:** Co-designed sponsor Risk Assessment Categorization Tool (RACT) across **5** clinical programs, eliminating unnecessary 100% source-data verification spend by **$620K** annually.\n\n## Education\n{74L 26R} **Northeastern University** — M.S. in Regulatory Affairs (Drugs, Biologics & Devices), GPA 3.92/4.0 || Boston, MA · May 2019\n{74L 26R} **University of Massachusetts Amherst** — B.S. in Biochemistry & Molecular Biology, *Cum Laude* || Amherst, MA · May 2017\n"
+}

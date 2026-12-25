@@ -1,0 +1,29 @@
+{
+  "name": "亚太区大客户商务拓展英文版",
+  "nameEn": "EN APAC Enterprise Sales & BD",
+  "slug": "cv-fg_114_en_apac_bd_lead",
+  "archetype": "split-header-card",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "global",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "general-ops",
+  "style": "executive",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0284C7",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "APAC Enterprise BD",
+    "Quota 140%",
+    "A4 国际",
+    "SaaS 出海"
+  ],
+  "description": "International A4 English resume for APAC enterprise sales and strategic partnerships leads.",
+  "content": "::: header\n# Benjamin Crawford\nHead of Enterprise Sales & Strategic Partnerships, APAC · B2B Cloud & Data Infrastructure\n:location: Singapore · :phone: +65 6000 0114 · :email: benjamin.crawford@example.com · :linkedin: [linkedin.com/in/bencrawford-apac](https://linkedin.com/in/bencrawford-apac)\nWork Authorization: Singapore Permanent Resident & Australian Citizen · APAC Regional Mobility\n:::\n\n## Profile Summary\nAPAC Enterprise Sales and Partnerships Lead with 9+ years scaling B2B SaaS and GSI alliances across **Singapore, Australia, Japan, Hong Kong, and ASEAN**—generating **$24.5M+ net-new ARR** at **138% three-year average quota attainment**.\n\n## Professional Experience\n{50L 28C 22R} **Meridian Cloud Data Systems** || Regional Director, Enterprise BD (APAC) || Apr 2022 – Present\n- Directed enterprise new-logo acquisition and alliances across **5 APAC markets**, scaling regional ARR from **$4.8M to $14.2M (2.96x)** at **141% FY24** and **137% FY23** quota attainment.\n- Instituted `MEDDPICC` rigor and executive value workshops across 7 AEs and partner managers, lifting average ACV from **$115K to $265K (+130%)** and competitive win rate from **27% to 44%**.\n- Negotiated AWS APAC marketplace co-sell agreements with 4 Tier-1 GSIs, generating **$19.4M partner pipeline** and closing **$5.6M co-sold ARR** with **32%** shorter procurement cycles.\n- Closed the region's flagship **$1.45M multi-year ACV** pan-Asian banking deployment by aligning InfoSec, data-residency compliance, and C-suite sponsorship across Singapore and Tokyo.\n\n{50L 28C 22R} **Kestrel Analytics Software** || Senior Enterprise AE, ANZ & SEA || Jul 2019 – Mar 2022\n- Beat new-business quota for 10 consecutive quarters (**129% FY20**, **144% FY21**, **134% FY22**), closing **$8.9M ARR** across telecom, logistics, and retail accounts in Sydney, Melbourne, and Singapore.\n- Built a land-and-expand cadence with Solutions Engineering and CS, lifting enterprise Net Dollar Retention (NDR) to **126%** with **96% multi-year renewal compliance**.\n- Spearheaded C-level roundtables and joint cloud summits in Singapore and Sydney, sourcing **68 enterprise opportunities** at **39% lower CAC** than paid outbound campaigns.\n\n{50L 28C 22R} **Harborview Enterprise Solutions** || Business Development Manager, SEA || Jun 2017 – Jun 2019\n- Built Singapore and Malaysia commercial coverage from zero, signing **34 corporate logos** (**$2.4M ARR**) at **121% Year-2 quota**; earned fast-track promotion to Senior Enterprise AE.\n\n## Education\n{74L 26R} **University of New South Wales (UNSW Sydney)** — B.Com. (Finance & International Business) || Sydney · May 2017\n\n## Sales Methodology, Tools & Languages\n- **Frameworks & Stack:** `MEDDPICC`, `Command of the Message`, `AWS/Azure Co-Sell`, `Salesforce`, `Clari`, `Gong`, `Sales Navigator`, Enterprise MSA/DPA Negotiation.\n- **Languages:** English (Native), Mandarin Chinese (Working Proficiency — HSK 5), Bahasa Indonesia (Conversational).\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "国际私募股权 PE/VC 英文版",
+  "nameEn": "EN Private Equity & VC Associate",
+  "slug": "cv-fg_95_en_pe_vc_associate",
+  "archetype": "ivy-classic",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "finance-biz",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E293B",
+  "font": "Noto Serif SC",
+  "lineHeight": 21,
+  "tags": [
+    "PE / VC",
+    "Deal Sheet",
+    "US Letter",
+    "ATS 无照"
+  ],
+  "description": "US Letter Wall Street standard English resume for Private Equity and Venture Capital associates.",
+  "content": "::: header\n# William Sterling\nPrivate Equity Associate · Middle-Market Buyouts, Healthcare Services & Industrial Tech\n:location: Boston, MA · :phone: +1 (617) 555-0139 · :email: william.sterling@example.com · :linkedin: [linkedin.com/in/wsterling-pe](https://linkedin.com/in/wsterling-pe)\n:::\n\n## Private Equity & Investment Banking Experience\n{50L 28C 22R} **Harborview Equity Partners ($4.2B AUM)** || Private Equity Associate || Aug 2023 – Present\n- Screened 60+ middle-market opportunities, authored 11 IC memos, and closed **3 buyout acquisitions** totaling **$940M EV** ($355M equity deployed) across industrial automation and multi-site healthcare services.\n- Built dynamic operating LBO, debt-tranche waterfall, and cohort unit-economics models in Excel; led commercial, quality-of-earnings, and legal diligence workstreams alongside Big Four advisors and unitranche lenders.\n- Partnered with portfolio CFOs on 100-day pricing, SKU rationalization, and working-capital programs that expanded blended portfolio EBITDA margins by **+340 bps** and reduced cash conversion cycle by **16 days**.\n- *Selected Deal — ColdStream Logistics ($410M LBO):* Led underwriting and buyer model for a 19-facility temperature-controlled freight platform at **11.2x LTM EBITDA**; structured $245M senior unitranche and identified **$14M** in route-density synergies targeting **2.8x MOIC / 26% gross IRR**.\n- *Selected Deal — ClearPath Diagnostics ($285M Growth Buyout):* Built clinic-level ramp cohorts across 42 outpatient imaging centers; modeled bolt-on roll-up pipeline adding **$21M run-rate EBITDA** within 18 months post-close.\n- *Selected Deal — Kestrel Industrial Sensors ($145M Add-On & Refinancing):* Negotiated seller earn-out protections and executed a **$190M dividend recapitalization** returning 0.45x invested capital to Fund IV while cutting cash interest by **85 bps**.\n\n{50L 28C 22R} **Meridian Advisory Partners** || Investment Banking Analyst, Industrials & Healthcare M&A || Jul 2021 – Jul 2023\n- Executed **6 sell-side and sponsor-to-sponsor M&A transactions** representing **$2.9B** in aggregate enterprise value; ranked **Top Decile** among 36 analysts in both annual performance cycles.\n- Constructed 3-statement forecasts, DCF, LBO, and merger consequences models; authored CIMs, management presentations, and buyer Q&A trackers across processes with 20+ institutional bidders.\n- *Sell-Side Mandate — Precision MedTech Contract Mfg. ($720M Exit):* Built backlog-to-revenue bridge and customer-concentration analysis supporting a competitive auction clearing at **13.8x LTM EBITDA**, 1.6x above initial sponsor indications.\n- *Buy-Side Mandate — Summit HVAC Distribution ($460M Acquisition):* Modeled branch density across 64 sites, quantifying **$18M** in Year-2 purchasing synergies for a strategic acquirer.\n\n## Education\n{74L 26R} **University of Pennsylvania, The Wharton School** — B.S. in Economics, *Summa Cum Laude* || Philadelphia, PA · May 2021\n- **Concentrations:** Finance & Accounting · **GPA:** 3.93 / 4.00 · **Honors:** Joseph Wharton Scholar, Dean's List (All Semesters).\n- **Leadership & Coursework:** Vice President, Wharton Restructuring & Distressed Investing Group; Coursework in Corporate Valuation, Leveraged Buyouts, Financial Accounting, and Credit Markets.\n\n## Certifications, Technical Skills & Interests\n- **Credentials & Platforms:** CFA Level III Passed (2024); FINRA Series 79 & SIE · `Excel LBO/3-Statement Modeling`, `Capital IQ`, `PitchBook`, `Preqin`, `Bloomberg`, `FactSet`, `SQL`, `Python` (`pandas`), `Tableau`.\n- **Community & Interests:** Volunteer Mentor, Boston Youth Financial Literacy Initiative; Marathon running (3:08 PR), alpine skiing, mechanical horology.\n"
+}

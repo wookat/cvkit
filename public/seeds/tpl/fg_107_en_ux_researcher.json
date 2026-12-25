@@ -1,0 +1,29 @@
+{
+  "name": "跨国用户研究与体验策略英文版",
+  "nameEn": "EN UX Researcher & Product Strategist",
+  "slug": "cv-fg_107_en_ux_researcher",
+  "archetype": "metro-ribbon",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "global",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "ribbon",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#7C3AED",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "UX Research",
+    "Design Strategy",
+    "A4 国际",
+    "Global SaaS"
+  ],
+  "description": "English A4 resume for UX researchers and service designers combining qualitative studies with product metrics.",
+  "content": "::: header\n# Chloe Gallagher\nLead UX Researcher & Product Experience Strategist · Mixed-Methods Research & Global SaaS\n:location: Dublin, Ireland · :phone: +353 1 555 0107 · :email: chloe.gallagher@example.com · :globe: [chloegallagher.example.com](https://chloegallagher.example.com) · :linkedin: [linkedin.com/in/chloegallagher-uxr](https://linkedin.com/in/chloegallagher-uxr)\nWork Authorization: Irish / EU Citizen · UK Right to Work · Hybrid or Remote across EMEA & APAC\n:::\n\n## Profile Summary\nMixed-methods Lead UX Researcher with 7 years translating ethnographic discovery, usability benchmarking, and behavioral telemetry into product decisions across B2B fintech and SaaS—lifting core workflow completion above **91%** and cutting enterprise onboarding time in half.\n\n## Professional Experience\n{50L 28C 22R} **VerveFlow Cloud Software** || Lead UX Researcher, Growth & Enterprise || May 2022 – Present\n- Directed mixed-methods research across **9 product squads** serving **420K weekly active teams** in EMEA, North America, and APAC; mentored 3 researchers on study rigor and executive synthesis.\n- Executed **48 moderated usability sessions** and `Maze` benchmarks on billing and permissions, driving redesigns that raised Week-1 activation from **46.2% to 63.8% (+17.6pp)** and cut task time from **6m 40s to 3m 15s (-51%)**.\n- Partnered with Data Science on diary studies and `Amplitude` funnel diagnostics, resolving 4 silent friction triggers to reduce 90-day SMB churn by **22%** (**EUR 3.4M** retained ARR).\n- Built a `Dovetail` insight taxonomy and ResearchOps democratization playbook, lifting PRD evidence citation from **34% to 86%** and cutting participant recruiting from **11 days to 3 days**.\n\n{50L 28C 22R} **CelticPay Financial Technologies** || Senior User Researcher, Merchant UX || Aug 2019 – Apr 2022\n- Led field interviews, card sorting, and Kano prioritization across **6 European markets** (UK, Ireland, Germany, France, Spain, Netherlands) to shape localized merchant settlement dashboards.\n- Validated biometric KYC and dispute flows with **110 participants**, lifting identity verification completion from **71.0% to 91.4% (+20.4pp)** and cutting onboarding support tickets by **37%**.\n- Launched quarterly Voice-of-Customer (VoC) scorecards merging `Qualtrics` surveys (n=4,800) with support logs, reprioritizing the H2 roadmap and raising SUS score from **64 to 82**.\n\n{50L 28C 22R} **Harbourline Digital Consultancy** || UX Researcher & Service Designer || Jul 2018 – Jul 2019\n- Delivered contextual inquiry, service blueprints, and prototype validation for 5 telecom and healthcare clients, accelerating self-service portal adoption by **+29%** within 6 months.\n\n## Education\n{74L 26R} **Trinity College Dublin** — M.Sc. in Interactive Digital Media (First Class Honours) || Dublin · Jun 2018\n{74L 26R} **University College Cork** — B.A. (Hons) in Applied Psychology || Cork · Jun 2017\n\n## Methods, Tools & Languages\n- **Methods:** Ethnography, Moderated/Unmoderated Usability Testing, Diary Studies, JTBD, Tree Testing, Card Sorting, Kano/MaxDiff, SUS/UMUX-Lite, Survey Design & Telemetry Analysis.\n- **Tools & Languages:** `Dovetail`, `Maze`, `UserTesting`, `Qualtrics`, `Figma`, `Miro`, `Amplitude`, `SQL`, `R`; English (Native), French (CEFR B2), German (CEFR A2).\n"
+}

@@ -1,0 +1,29 @@
+{
+  "name": "平面与商业广告设计师",
+  "nameEn": "CN Graphic & Commercial Designer",
+  "slug": "cv-fg_103_cn_graphic_design",
+  "archetype": "creative-accent",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "creative-portfolio",
+  "scenarioGroup": "social",
+  "industry": "design-media",
+  "style": "editorial",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0284C7",
+  "font": "Noto Sans SC",
+  "lineHeight": 22,
+  "tags": [
+    "平面设计",
+    "电商视觉",
+    "创意撞色",
+    "高点击率"
+  ],
+  "description": "面向大促主视觉、KV 海报与线下展陈设计，突出点击率 CTR 与高产高效交付。",
+  "content": "::: header\n::: cols 82L 18R\n# 纪洛溪\n**资深平面与商业广告设计师** · 5 年大促主视觉 KV、高转化电商视觉与 AIGC 提效经验\n:phone: 138-0013-8103 · :email: luoxi.ji@example.cn · :location: 广州市天河区\n:globe: [zcool.com.cn/u/jiluoxi-ad](https://zcool.com.cn/u/jiluoxi-ad) · :link: [behance.net/jiluoxi-kv](https://behance.net/jiluoxi-kv) · :star: 作品集含 12 场 S 级商业全案\n|||\n![个人头像](/images/avatars/creative-f.webp)\n:::\n:::\n\n## 商业视觉价值与核心战绩\n5 年大促主视觉 KV、高转化投放素材及展陈操盘经验，主导 **12 场** S 级大促与 **2,400+ 张**付费素材；通过数据化 A/B 测试使平均点击率（CTR）升 **+34%**、AIGC 延展产能提速 **2.6 倍**。\n\n## 核心代表商业项目\n{72L 28R} **618 / 双十一全渠道 S 级主视觉 KV 与 3D 场景矩阵**（主视觉负责人） || 2023.05 - 2024.11\n- 用 `C4D + Redshift` 打造光影主视觉，打通会场、直播间、开屏与梯媒 6 大触点，72 小时交付 **180+ 尺寸**多端高精延展零差错。\n- 大促核心坑位点击率由 **4.1% 升至 5.8%（+41%）**，直播引流图单日最高消耗破 **¥120 万**、ROI 升 **+0.7**，助旗舰店单日 GMV 破 **¥5,400 万**。\n\n{72L 28R} **信息流高转化素材方法论与 AIGC 商业渲染提效**（视觉组长） || 2023.09 - 2024.08\n- 复盘千川与小红书跑量数据，沉淀「3 秒痛点 + 卖点放大 + 场景背书」6 套母版，素材跑量通过率由 **18% 升至 39%**。\n- 搭建 `Midjourney` + `ControlNet` 与 `Photoshop` 精修管线生成商业场景底图，单套制作周期由 **3 天缩至 4 小时**，年省棚拍预算 **¥62 万**。\n\n## 工作经历\n{46L 30C 24R} **耀星新零售科技有限公司 · 品牌创意视觉部** || 资深商业平面设计师 || 2022.05 - 至今\n- **电商与投放增长：** 主导 3 个核心品类（年销 ¥3.2 亿）首页、商详页及千川创意图升级，多版本测试使加购率升 **+4.6pp**、CPC 降 **22%**。\n- **线下展陈物料统筹：** 独立交付 4 场全国博览会（360㎡ 特装展台）主背板、折页及户外大屏视觉，保障打样与现场灯光色准 100% 还原。\n\n{46L 30C 24R} **视界引力数字广告有限公司** || 商业平面与合成设计师 || 2020.07 - 2022.04\n- **整合营销执行：** 服务 9 个快消与 3C 品牌，交付节日海报、社媒长图、灯箱及产品精修 **400+ 件**，连续两季获评「最佳商业交付奖」。\n\n## 工具链、奖项与教育背景\n- **工具与奖项：** 精通 `Photoshop`（合成精修） `Illustrator` `Cinema 4D / Redshift` `InDesign` `Figma` `Midjourney / ComfyUI`；站酷首页推荐 **9 组**（人气 **65 万+**）、**2024 金投赏商业创意视觉铜奖**。\n{46L 30C 24R} **广州美术学院** || 广告与视觉传达设计 · 艺术学学士 || 2016.09 - 2020.06\n"
+}
