@@ -28,7 +28,6 @@ import {
   execBatch,
   getDb,
   isValidTemplateId,
-  loadMasterBundle,
   now,
   ownResumeBy,
   rateLimit,
@@ -47,6 +46,14 @@ import {
   upsertResumeExtra,
 } from './_live'
 import { applyLayoutEdit, applyResumePatches, formatNumberedLines, type ResumePatchOp } from './_mcpPatch'
+import {
+  createMaster,
+  deriveVariantOnCloudItem,
+  getMasterFullBundle,
+  listMasterActivities,
+  listMastersWithStats,
+  upsertMasterItem,
+} from './_masterService'
 
 interface CatalogMeta {
   name: string
@@ -113,6 +120,9 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   log_job_progress: '记录投递进度看板',
   get_master_library: '读取大简历母库',
   save_to_master: '保存经历至大简历母库',
+  master_list: '列出全部大简历母库',
+  master_derive_variant: '在母库中派生岗位新分支',
+  master_get_history: '查阅大简历修改时间线',
 }
 
 export const AGENT_TOOLS: LlmToolDef[] = [
@@ -458,22 +468,72 @@ export const AGENT_TOOLS: LlmToolDef[] = [
     function: {
       name: 'get_master_library',
       description: '读取已登录用户的「大简历母库」全部经历与多版本写法，便于挑选最匹配目标岗位的真实经历写入当前简历。',
-      parameters: { type: 'object', properties: {} },
+      parameters: {
+        type: 'object',
+        properties: {
+          masterId: { type: 'string', description: '可选母库 ID，省略则取当前关联母库或主母库' },
+        },
+      },
     },
   },
   {
     type: 'function',
     function: {
       name: 'save_to_master',
-      description: '将刚打磨好的优质经历保存到已登录用户的「大简历母库」，以便今后投递其他岗位复用。',
+      description: '将刚打磨好的优质经历保存到已登录用户的「大简历母库」，以便今后投递其他岗位复用（自动记入时间线）。',
       parameters: {
         type: 'object',
         required: ['section', 'title', 'contentMd'],
         properties: {
+          masterId: { type: 'string', description: '可选目标母库 ID' },
           section: { type: 'string', enum: [...SECTION_KEYS] },
           title: { type: 'string', description: '条目标题，如 字节跳动 · 前端实习生' },
+          period: { type: 'string', description: '可选时间段，如 2024.06 - 2024.09' },
+          unified: { type: 'boolean', description: '是否为所有岗位通用必带项' },
           variantLabel: { type: 'string', description: '版本标签，如 高并发侧重 / AI 优化版' },
+          variantKind: { type: 'string', enum: ['origin', 'branch'] },
           contentMd: { type: 'string', description: '要点内容 Markdown' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'master_list',
+      description: '列出已登录用户拥有的全部大简历母库及其条目、分支、派生简历统计。',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'master_derive_variant',
+      description: '基于大简历母库中某条已有经历的母本，调用 AI 为指定岗位/方向派生并保存一条新的专业表达分支。',
+      parameters: {
+        type: 'object',
+        required: ['itemId', 'targetRole'],
+        properties: {
+          itemId: { type: 'string', description: '母库条目 ID' },
+          sourceVariantId: { type: 'string', description: '可选源分支 ID' },
+          targetRole: { type: 'string', description: '目标岗位或风格侧重' },
+          styleHint: { type: 'string', description: '可选额外写法要求' },
+          label: { type: 'string', description: '可选新分支名称' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'master_get_history',
+      description: '按时间顺序查询指定大简历母库的修改历史时间线（可用于结合成长记录润色简历）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          masterId: { type: 'string', description: '可选母库 ID' },
+          order: { type: 'string', enum: ['desc', 'asc'] },
+          limit: { type: 'integer', minimum: 1, maximum: 50 },
         },
       },
     },
@@ -659,6 +719,7 @@ async function executeAgentTool(
   state: AgentLiveState,
   tc: LlmToolCall,
   emit: (ev: AgentSseEvent) => Promise<void>,
+  toolOpts?: { fetchFn?: typeof fetch; model?: string },
 ): Promise<{ ok: boolean; summary: string; output: unknown }> {
   const name = tc.function.name
   const args = parseArgs(tc.function.arguments)
@@ -1155,7 +1216,7 @@ async function executeAgentTool(
       brand: false,
       targetPages: state.targetPages,
     }).catch(() => null)
-    if (!rendered || !rendered.bytes.length) {
+    if (!rendered?.bytes.length) {
       return {
         ok: false,
         summary: '视觉渲染服务暂不可用（已降级为文本高度分析）',
@@ -1373,6 +1434,22 @@ async function executeAgentTool(
     return { ok: true, summary, output: { ok: true, progressId: id, company, post, stage, resumeId: verifiedResumeId } }
   }
 
+  if (name === 'master_list') {
+    if (guard.isGuest) {
+      return {
+        ok: false,
+        summary: '访客态暂未关联云端大简历母库',
+        output: { note: '当前为免登录访客态，无法读取云端母库列表。' },
+      }
+    }
+    const masters = await listMastersWithStats(getDb(c.env.DB), c.env.DB, guard.userId)
+    return {
+      ok: true,
+      summary: `已列出 ${masters.length} 个大简历母库`,
+      output: { masters },
+    }
+  }
+
   if (name === 'get_master_library') {
     if (guard.isGuest) {
       return {
@@ -1386,21 +1463,35 @@ async function executeAgentTool(
     if (!masters.length) {
       return { ok: true, summary: '大简历母库暂无条目', output: { masters: [], items: [] } }
     }
-    const targetMaster = (state.masterId && masters.find(m => m.id === state.masterId)) || masters[0]
-    const bundle = await loadMasterBundle(db, targetMaster.id)
-    const items = bundle.items.slice(0, 30).map(it => ({
+    const reqMid = typeof args.masterId === 'string' && args.masterId.trim() ? args.masterId.trim() : ''
+    const targetMaster =
+      (reqMid && masters.find(m => m.id === reqMid)) ||
+      (state.masterId && masters.find(m => m.id === state.masterId)) ||
+      masters[0]
+    const bundle = await getMasterFullBundle(db, c.env.DB, guard.userId, targetMaster.id)
+    const items = (bundle?.items ?? []).slice(0, 40).map(it => ({
       itemId: it.id,
       section: it.section,
       title: it.title,
-      variants: (bundle.variantsByItem[it.id] ?? []).slice(0, 4).map(v => ({
+      period: it.period,
+      unified: it.unified,
+      variants: (bundle?.variantsByItem[it.id] ?? []).slice(0, 6).map(v => ({
+        variantId: v.id,
         label: v.label,
+        kind: v.kind,
         contentMd: v.contentMd.slice(0, 600),
       })),
     }))
     return {
       ok: true,
       summary: `已读取「${targetMaster.name}」（${items.length} 条经历）`,
-      output: { masterId: targetMaster.id, name: targetMaster.name, items },
+      output: {
+        masterId: targetMaster.id,
+        name: targetMaster.name,
+        defaultTemplateId: bundle?.master?.defaultTemplateId || 'plain',
+        headerMd: bundle?.master?.headerMd || '',
+        items,
+      },
     }
   }
 
@@ -1416,38 +1507,109 @@ async function executeAgentTool(
       ? String(args.section)
       : 'other'
     const title = String(args.title || '').trim().slice(0, 120)
+    const period = typeof args.period === 'string' ? args.period.trim().slice(0, 80) : ''
+    const unified = Boolean(args.unified)
     const contentMd = String(args.contentMd || '').trim().slice(0, 20_000)
     const variantLabel = String(args.variantLabel || 'AI 优化版').trim().slice(0, 60)
+    const variantKind = args.variantKind === 'origin' ? 'origin' : 'branch'
     if (!title || !contentMd) {
       return { ok: false, summary: '缺少标题或内容', output: { error: 'title 和 contentMd 不能为空' } }
     }
     const db = getDb(c.env.DB)
     const masters = await db.select().from(s.masterResume).where(eq(s.masterResume.userId, guard.userId))
-    let masterId = (state.masterId && masters.find(m => m.id === state.masterId)?.id) || masters[0]?.id
-    const ts = now()
+    const reqMid = typeof args.masterId === 'string' && args.masterId.trim() ? args.masterId.trim() : ''
+    let masterId =
+      (reqMid && masters.find(m => m.id === reqMid)?.id) ||
+      (state.masterId && masters.find(m => m.id === state.masterId)?.id) ||
+      masters[0]?.id
     if (!masterId) {
-      masterId = uid()
-      await db.insert(s.masterResume).values({
-        id: masterId,
-        userId: guard.userId,
-        name: '我的大简历',
-        createdAt: ts,
-        updatedAt: ts,
-      })
+      const createdMaster = await createMaster(db, c.env.DB, guard.userId, { name: '我的大简历' }, 'web_agent')
+      masterId = createdMaster.id
     }
-    const itemId = uid()
-    const variantId = uid()
-    await execBatch(c.env.DB, [
-      c.env.DB.prepare(
-        'INSERT INTO resume_item(id, master_id, section, title, sort, meta_json, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)',
-      ).bind(itemId, masterId, section, title, 0, '{}', ts, ts),
-      c.env.DB.prepare(
-        'INSERT INTO item_variant(id, item_id, label, content_md, created_at) VALUES(?,?,?,?,?)',
-      ).bind(variantId, itemId, variantLabel, contentMd, ts),
-    ])
+    const up = await upsertMasterItem(
+      db,
+      c.env.DB,
+      guard.userId,
+      {
+        masterId,
+        section,
+        title,
+        period,
+        unified,
+        variantLabel,
+        variantKind,
+        contentMd,
+      },
+      'web_agent',
+    )
     state.mutationCount += 1
     const summary = `已将「${title}」存入大简历母库`
-    return { ok: true, summary, output: { ok: true, masterId, itemId, variantId } }
+    return { ok: true, summary, output: { ok: true, masterId, itemId: up.itemId, variantId: up.variantId } }
+  }
+
+  if (name === 'master_derive_variant') {
+    if (guard.isGuest) {
+      return {
+        ok: false,
+        summary: '派生云端母库分支需先登录账号',
+        output: { error: '访客态请前往「经历复用母库」工作台使用本地派生功能。' },
+      }
+    }
+    const itemId = String(args.itemId || '').trim()
+    const targetRole = String(args.targetRole || '').trim().slice(0, 120)
+    if (!itemId || !targetRole) {
+      return { ok: false, summary: '缺少 itemId 或 targetRole', output: { error: 'itemId 与 targetRole 必填' } }
+    }
+    const derived = await deriveVariantOnCloudItem(
+      c,
+      getDb(c.env.DB),
+      guard.userId,
+      {
+        itemId,
+        sourceVariantId: typeof args.sourceVariantId === 'string' ? args.sourceVariantId.trim() : undefined,
+        targetRole,
+        styleHint: typeof args.styleHint === 'string' ? args.styleHint.trim().slice(0, 400) : undefined,
+        label: typeof args.label === 'string' ? args.label.trim().slice(0, 60) : undefined,
+        model: toolOpts?.model,
+        fetchFn: toolOpts?.fetchFn,
+      },
+      'web_agent',
+    )
+    if (!derived.ok) return { ok: false, summary: derived.error, output: { error: derived.error } }
+    state.mutationCount += 1
+    return {
+      ok: true,
+      summary: `已为母库条目派生分支「${derived.variant.label}」`,
+      output: { ok: true, itemId: derived.itemId, variant: derived.variant },
+    }
+  }
+
+  if (name === 'master_get_history') {
+    if (guard.isGuest) {
+      return {
+        ok: false,
+        summary: '访客态暂未关联云端修改时间线',
+        output: { note: '请登录后查阅云端大简历修改时间线。' },
+      }
+    }
+    const db = getDb(c.env.DB)
+    const masters = await db.select().from(s.masterResume).where(eq(s.masterResume.userId, guard.userId))
+    const reqMid = typeof args.masterId === 'string' && args.masterId.trim() ? args.masterId.trim() : ''
+    const targetMaster =
+      (reqMid && masters.find(m => m.id === reqMid)) ||
+      (state.masterId && masters.find(m => m.id === state.masterId)) ||
+      masters[0]
+    if (!targetMaster) {
+      return { ok: true, summary: '暂无大简历母库历史', output: { activities: [] } }
+    }
+    const order = args.order === 'asc' ? 'asc' : 'desc'
+    const limit = Math.min(50, Math.max(1, Number(args.limit) || 20))
+    const items = await listMasterActivities(c.env.DB, guard.userId, targetMaster.id, { order, limit })
+    return {
+      ok: true,
+      summary: `已读取 ${items.length} 条大简历修改历史`,
+      output: { masterId: targetMaster.id, order, activities: items },
+    }
   }
 
   return { ok: false, summary: `未知工具 ${name}`, output: { error: `不支持的工具：${name}` } }
@@ -1665,7 +1827,10 @@ export function runResumeAgentStream(
             }
             let toolRes: { ok: boolean; summary: string; output: unknown }
             try {
-              toolRes = await executeAgentTool(c, guard, state, tc, emit)
+              toolRes = await executeAgentTool(c, guard, state, tc, emit, {
+                fetchFn: opts?.fetchFn,
+                model: effectiveModel,
+              })
             } catch (toolErr: unknown) {
               const msg = toolErr instanceof Error ? toolErr.message : String(toolErr)
               toolRes = { ok: false, summary: `工具执行失败：${msg.slice(0, 80)}`, output: { error: msg.slice(0, 160) } }

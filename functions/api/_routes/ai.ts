@@ -1,5 +1,5 @@
 // AI 建库访谈、按 JD 智能选取/原子成稿/批量海投/差距分析、双模母库口语/派生、原生流式 Agent 与 CVMD 1.0 就地改稿（100% Zod + RFC 9457）
-import { Hono } from 'hono'
+import type { Hono } from 'hono'
 import { eq } from 'drizzle-orm'
 import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
 import { CVMD_SPEC_BRIEF } from '../../../shared/cvmdPrompt'
@@ -10,6 +10,7 @@ import {
   JdGapSchema,
   JdGenerateSchema,
   JdSelectSchema,
+  MasterAgentChatSchema,
   MasterChatSchema,
   MasterDeriveVariantSchema,
   MasterIngestNotesSchema,
@@ -20,6 +21,7 @@ import { callLlm, extractJsonObject } from '../../_llm'
 import { enforceResumeQuota, refundAiCredit } from '../../_quota'
 import * as s from '../../schema'
 import { runResumeAgentStream } from '../_agent'
+import { runMasterAgentStream } from '../_masterAgent'
 import {
   dbOf,
   guardAi,
@@ -485,7 +487,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
 
     if (isCloud) {
       const bundle = await getMasterFullBundle(dbOf(c), c.env.DB, g.userId, body.masterId!)
-      if (!bundle || !bundle.master) {
+      if (!bundle?.master) {
         await refundAiOptional(c, g)
         return notFound(c, '大简历母库不存在')
       }
@@ -584,6 +586,15 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
     const g = await guardAiOptional(c, 'agent_chat', 20)
     if (!g.ok) return g.res
     return runResumeAgentStream(c, g, body, {
+      onRefund: () => refundAiOptional(c, g),
+    })
+  })
+
+  app.post('/agent/master-chat', async c => {
+    const body = MasterAgentChatSchema.parse(await c.req.json())
+    const g = await guardAiOptional(c, 'master_agent_chat', 20)
+    if (!g.ok) return g.res
+    return runMasterAgentStream(c, g, body, {
       onRefund: () => refundAiOptional(c, g),
     })
   })

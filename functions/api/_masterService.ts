@@ -1265,6 +1265,7 @@ export async function generateResumeFromCloudMaster(
     includeUnified?: boolean
     model?: string
     checkQuota?: boolean
+    fetchFn?: typeof fetch
   },
   actor: MasterActivityActor = 'user',
 ): Promise<
@@ -1325,6 +1326,7 @@ export async function generateResumeFromCloudMaster(
       model: params.model,
       userId,
       waitUntil: p => safeWaitUntil(c, p),
+      fetchFn: params.fetchFn,
     },
   )
   if (!synth.ok) {
@@ -1395,6 +1397,81 @@ export async function generateResumeFromCloudMaster(
     editorUrl: links.editorUrl,
     liveWatchUrl: links.liveWatchUrl,
   }
+}
+
+export async function deriveVariantOnCloudItem(
+  c: ApiContext,
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  params: {
+    itemId: string
+    sourceVariantId?: string
+    targetRole: string
+    styleHint?: string
+    label?: string
+    model?: string
+    fetchFn?: typeof fetch
+  },
+  actor: MasterActivityActor = 'web_agent',
+): Promise<
+  | { ok: true; itemId: string; masterId: string; variant: ItemVariant; model: string }
+  | { ok: false; status: 400 | 404 | 502 | 503 | 504; code: ErrorCode; error: string }
+> {
+  if (!(await ownItemBy(db, userId, params.itemId))) {
+    return { ok: false, status: 404, code: 'not_found', error: '母库条目不存在' }
+  }
+  const [it] = await db.select().from(s.resumeItem).where(eq(s.resumeItem.id, params.itemId)).limit(1)
+  if (!it) return { ok: false, status: 404, code: 'not_found', error: '母库条目不存在' }
+  const variants = await db.select().from(s.itemVariant).where(eq(s.itemVariant.itemId, params.itemId))
+  const source =
+    (params.sourceVariantId ? variants.find(v => v.id === params.sourceVariantId) : null) ??
+    variants.find(v => v.kind === 'origin') ??
+    variants[0]
+  if (!source) {
+    return { ok: false, status: 400, code: 'validation_error', error: '该条目下暂无可改写的源内容' }
+  }
+  const synth = await synthesizeDerivedVariant(
+    c.env,
+    {
+      section: it.section,
+      title: it.title,
+      period: it.period || '',
+      sourceLabel: source.label,
+      sourceContentMd: source.contentMd,
+      targetRole: params.targetRole,
+      styleHint: params.styleHint,
+      label: params.label,
+    },
+    {
+      model: params.model,
+      userId,
+      waitUntil: p => safeWaitUntil(c, p),
+      fetchFn: params.fetchFn,
+    },
+  )
+  if (!synth.ok) {
+    const st: 400 | 502 | 503 | 504 =
+      synth.status === 400 ? 400 : synth.status === 503 ? 503 : synth.status === 504 ? 504 : 502
+    const code: ErrorCode =
+      synth.code === 'validation_error' || synth.code === 'llm_not_configured' || synth.code === 'timeout'
+        ? synth.code
+        : 'llm_upstream_error'
+    return { ok: false, status: st, code, error: synth.error }
+  }
+  const created = await createMasterVariant(
+    db,
+    c.env.DB,
+    userId,
+    {
+      itemId: it.id,
+      label: synth.label,
+      kind: 'branch',
+      contentMd: synth.contentMd,
+    },
+    actor,
+    'derive_variant',
+  )
+  return { ok: true, itemId: it.id, masterId: it.masterId, variant: created, model: synth.model }
 }
 
 export async function listMasterItemsOnly(db: ReturnType<typeof getDb>, masterId: string): Promise<MasterItem[]> {
