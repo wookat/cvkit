@@ -298,6 +298,7 @@ const PreviewPane = forwardRef<
     onDeleteModule?: (moduleIdx: number, title: string) => void
     onAskAiForSelection?: (sel: AgentSelectionContext, presetPrompt?: string) => void
     onQuoteToAgent?: (quote: Omit<AgentQuoteItem, 'id'>) => void
+    onSaveToMaster?: (sel: { text: string; sectionTitle?: string }) => void
     boxSelectLabel?: string
     guidancePins?: CanvasGuidancePin[]
     onSelectGuidancePin?: (id: string) => void
@@ -341,6 +342,7 @@ const PreviewPane = forwardRef<
     onDeleteModule,
     onAskAiForSelection,
     onQuoteToAgent,
+    onSaveToMaster,
     boxSelectLabel,
     guidancePins,
     onSelectGuidancePin,
@@ -4424,6 +4426,16 @@ const PreviewPane = forwardRef<
                     )
                   }
                 : undefined
+          }
+          onSaveToMaster={
+            onSaveToMaster
+              ? () => {
+                  onSaveToMaster({
+                    text: canvasSelBubble.text,
+                    sectionTitle: canvasSelBubble.sectionTitle,
+                  })
+                }
+              : undefined
           }
           onSubmitComment={
             onAddReviewComment

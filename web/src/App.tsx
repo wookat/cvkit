@@ -1,5 +1,5 @@
 // cvkit 主应用壳：48px Figma Studio UI3 扁平顶栏 + 懒加载 ⌘K 命令面板 + 56px 移动端底部 4-Tab 导航 + SPA History 路由 + 静默 SSO
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
 import LoginPromptModal from './components/LoginPromptModal'
@@ -52,6 +52,7 @@ const PAGE_FALLBACK = (
 const CORE_TABS: ReadonlyArray<{ key: PageKey; labelKey: I18nKey; mobileKey: I18nKey; icon: IconName }> = [
   { key: 'templates', labelKey: 'nav.templates', mobileKey: 'nav.templatesShort', icon: 'layout-grid' },
   { key: 'resumes', labelKey: 'nav.resumes', mobileKey: 'nav.resumesShort', icon: 'file-text' },
+  { key: 'master', labelKey: 'nav.master', mobileKey: 'nav.masterShort', icon: 'layers' },
   { key: 'progress', labelKey: 'nav.progress', mobileKey: 'nav.progressShort', icon: 'briefcase' },
 ]
 
@@ -90,13 +91,22 @@ export default function App() {
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
   const [syncTick, setSyncTick] = useState(0)
+  const [syncFailed, setSyncFailed] = useState(false)
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
+  const autoSyncBusyRef = useRef(false)
+  const autoSyncDoneUserRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (route.page === 'editor' && (route.resumeId || route.templateId)) {
       setLastEditor({ templateId: route.templateId, resumeId: route.resumeId })
     }
   }, [route.page, route.resumeId, route.templateId])
+
+  useEffect(() => {
+    if (route.page === 'master' && route.masterId && masters.some(m => m.id === route.masterId)) {
+      setMasterId(route.masterId)
+    }
+  }, [route.page, route.masterId, masters])
 
   useEffect(() => {
     if (cmdOpen) setCmdMounted(true)
@@ -148,6 +158,48 @@ export default function App() {
     if (status === 'loading') return
     loadMasters()
   }, [status, isAuthed, syncTick, loadMasters])
+
+  // 登录后自动将浏览器中的未同步简历、母库、收藏与投递记录全量同步到云端，不再滞留本地
+  useEffect(() => {
+    if (status === 'loading') return
+    if (!isAuthed) {
+      autoSyncDoneUserRef.current = null
+      setSyncFailed(false)
+      return
+    }
+    const uidKey = me?.userId || 'authed'
+    if (!localStore.hasSyncableData()) {
+      setSyncFailed(false)
+      return
+    }
+    if (autoSyncBusyRef.current || autoSyncDoneUserRef.current === uidKey) return
+    autoSyncBusyRef.current = true
+    setSyncing(true)
+    setSyncFailed(false)
+    syncAllLocalToCloud()
+      .then(async res => {
+        autoSyncDoneUserRef.current = uidKey
+        const parts = [
+          res.syncedResumes ? `${res.syncedResumes} 份简历` : '',
+          res.syncedMasters ? `${res.syncedMasters} 份母库` : '',
+          res.syncedProgress ? `${res.syncedProgress} 条投递` : '',
+        ].filter(Boolean)
+        setSyncTick(t => t + 1)
+        await refreshMe()
+        if (parts.length > 0) {
+          toast(`已自动将 ${parts.join('、')} 同步到云端`, 'success')
+        }
+      })
+      .catch((e: unknown) => {
+        autoSyncDoneUserRef.current = uidKey
+        setSyncFailed(true)
+        setErr(`自动云端同步遇到网络异常：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`)
+      })
+      .finally(() => {
+        autoSyncBusyRef.current = false
+        setSyncing(false)
+      })
+  }, [status, isAuthed, me?.userId, refreshMe, toast])
 
   const paletteNode = cmdMounted ? (
     <Suspense fallback={null}>
@@ -219,6 +271,9 @@ export default function App() {
             communityTemplateId={route.communityTemplateId}
             exampleId={route.exampleId}
             masterId={masterId}
+            masters={masters}
+            onSelectMaster={setMasterId}
+            onMastersChanged={pref => loadMasters(pref)}
             resumeId={route.resumeId}
             initialOpenAi={route.openAi}
             onDraftCreated={newId => {
@@ -239,11 +294,12 @@ export default function App() {
     )
   }
 
-  const hasLocalToSync = isAuthed && localStore.hasSyncableData()
+  const hasLocalToSync = isAuthed && localStore.hasSyncableData() && (syncFailed || syncing)
   const localSum = hasLocalToSync ? localStore.summary() : null
 
   const runSyncAll = async () => {
     setSyncing(true)
+    setSyncFailed(false)
     setErr('')
     setSyncMsg('')
     try {
@@ -253,15 +309,13 @@ export default function App() {
         res.syncedMasters ? `${res.syncedMasters} 份母库` : '',
         res.syncedProgress ? `${res.syncedProgress} 条投递` : '',
       ].filter(Boolean)
-      const tail = res.quotaReached
-        ? `（剩余 ${res.skippedResumes} 份超出免费云端额度，已继续保留在本地草稿中）`
-        : ''
-      const msg = `同步完成：已上传 ${parts.join('、') || '本地收藏'}${tail}`
+      const msg = `同步完成：已上传 ${parts.join('、') || '本地数据'} 至云端`
       setSyncMsg(msg)
       toast(msg, 'success')
       setSyncTick(t => t + 1)
       await refreshMe()
     } catch (e: unknown) {
+      setSyncFailed(true)
       setErr(`同步失败：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`)
     } finally {
       setSyncing(false)
@@ -321,7 +375,7 @@ export default function App() {
                   aria-haspopup="menu"
                   onClick={toggle}
                   className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                    route.page === 'master' || route.page === 'community'
+                    route.page === 'community'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
@@ -331,12 +385,6 @@ export default function App() {
                 </button>
               )}
               items={[
-                {
-                  id: 'master',
-                  label: t('nav.master'),
-                  icon: 'layers',
-                  onSelect: () => navigate({ page: 'master' }),
-                },
                 {
                   id: 'community',
                   label: t('nav.community'),
@@ -582,6 +630,9 @@ export default function App() {
             ) : route.page === 'resumes' ? (
               <ResumeList
                 key={syncTick}
+                masters={masters}
+                masterId={masterId}
+                onSelectMaster={setMasterId}
                 onEdit={id => navigate({ page: 'editor', resumeId: id })}
                 onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
                 onSynced={() => {
@@ -591,8 +642,12 @@ export default function App() {
               />
             ) : route.page === 'master' ? (
               <MasterManagerPage
-                masterId={masterId}
+                masterId={route.masterId || masterId}
                 masters={masters}
+                initialTab={route.masterTab}
+                initialOpenCapture={route.openCapture}
+                initialOpenJd={route.openJd}
+                initialOpenAi={route.openAi}
                 onSelectMaster={setMasterId}
                 onMastersChanged={pref => loadMasters(pref)}
                 onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
@@ -696,12 +751,12 @@ export default function App() {
         </div>
       )}
 
-      {/* 移动端/平板（<1024px）扁平 56px 底部 4-Tab 导航（模板 / 简历 / 投递 / 更多） */}
+      {/* 移动端/平板（<1024px）扁平 56px 底部 5-Tab 导航（模板 / 简历 / 母库 / 投递 / 更多） */}
       <nav
         aria-label="移动端主导航"
         className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4 h-14">
+        <div className="grid grid-cols-5 h-14">
           {CORE_TABS.map(tab => {
             const active = route.page === tab.key && !mobileMoreOpen
             return (
@@ -728,7 +783,6 @@ export default function App() {
             onClick={() => setMobileMoreOpen(v => !v)}
             className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium cursor-pointer transition-colors ${
               mobileMoreOpen ||
-              route.page === 'master' ||
               route.page === 'community' ||
               route.page === 'account' ||
               route.page === 'docs'

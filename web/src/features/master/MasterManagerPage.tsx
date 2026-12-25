@@ -29,6 +29,10 @@ import MasterItemCard, { SEC_LABEL, SECTIONS, VariantInlineEditor } from './Mast
 export default function MasterManagerPage({
   masterId,
   masters,
+  initialTab,
+  initialOpenCapture,
+  initialOpenJd,
+  initialOpenAi,
   onSelectMaster,
   onMastersChanged,
   onRequireLogin,
@@ -36,11 +40,19 @@ export default function MasterManagerPage({
 }: {
   masterId: string
   masters: MasterSummary[]
+  initialTab?: 'blocks' | 'preview' | 'history'
+  initialOpenCapture?: boolean
+  initialOpenJd?: boolean
+  initialOpenAi?: boolean
   onSelectMaster: (id: string) => void
   onMastersChanged: (preferredId?: string) => void
   onRequireLogin?: (reason: string) => void
   onGoTemplates?: () => void
 }) {
+  void initialTab
+  void initialOpenCapture
+  void initialOpenJd
+  void initialOpenAi
   const { isAuthed } = useAuth()
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()

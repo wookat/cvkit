@@ -7,7 +7,9 @@ import type {
   AgentQuoteItem,
   AgentReviewComment,
   AgentSelectionContext,
+  MasterSummary,
   ResumeVersion,
+  SectionKey,
 } from '../../../../shared/types'
 import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
@@ -23,6 +25,7 @@ import { useTheme } from '../../core/theme'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Drawer, DropdownMenu, Icon, IconButton, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
+import SaveToMasterDialog from '../master/SaveToMasterDialog'
 import { composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import CustomCssTabPane from './CustomCssTabPane'
@@ -109,6 +112,9 @@ export default function EditorPage({
   communityTemplateId,
   exampleId,
   masterId: initMasterId,
+  masters = [],
+  onSelectMaster,
+  onMastersChanged,
   resumeId: initRid,
   initialOpenAi = false,
   onDraftCreated,
@@ -119,6 +125,9 @@ export default function EditorPage({
   communityTemplateId?: string
   exampleId?: string
   masterId: string
+  masters?: MasterSummary[]
+  onSelectMaster?: (id: string) => void
+  onMastersChanged?: (pref?: string) => void
   resumeId?: string
   initialOpenAi?: boolean
   onDraftCreated?: (id: string) => void
@@ -149,6 +158,12 @@ export default function EditorPage({
   const lastMdSubModeRef = useRef<'md' | 'source'>(editMode === 'source' ? 'source' : 'md')
   const [showCssPane, setShowCssPane] = useState(false)
   const [submitTplOpen, setSubmitTplOpen] = useState(false)
+  const [saveBackDlg, setSaveBackDlg] = useState<{
+    open: boolean
+    section: SectionKey
+    title: string
+    contentMd: string
+  }>({ open: false, section: 'project', title: '', contentMd: '' })
   const [quotedItems, setQuotedItems] = useState<AgentQuoteItem[]>([])
   const [baselineMd, setBaselineMd] = useState('')
   const baselineCapturedRef = useRef(false)
@@ -529,10 +544,35 @@ export default function EditorPage({
       if (hydratedIdRef.current === initRid) return
       let cancelled = false
       hydratedRef.current = false
-      repo
-        .resume(initRid)
+      const resolveAndLoad = async () => {
+        let targetId = initRid
+        // 已登录打开历史本地草稿时，自动直接升格同步至云端，避免滞留本地
+        if (isAuthed && isLocalId(initRid)) {
+          try {
+            const { cloudResumeId } = await syncSingleResumeToCloud(initRid)
+            if (cancelled) return
+            targetId = cloudResumeId
+            onResumeIdChange?.(cloudResumeId)
+            toast(
+              locale === 'en'
+                ? 'Automatically synced this resume to your cloud library'
+                : '已自动将该简历同步至云端存储',
+              'success',
+            )
+            try {
+              history.replaceState({}, '', buildRouteUrl({ page: 'editor', resumeId: cloudResumeId, exampleId }))
+            } catch {
+              // ignore
+            }
+          } catch {
+            // 网络异常时兜底先打开本地副本，不阻断用户编辑
+          }
+        }
+        return repo.resume(targetId)
+      }
+      resolveAndLoad()
         .then(r => {
-          if (cancelled) return
+          if (cancelled || !r) return
           setRid(r.id)
           setMd(r.contentMd ?? '')
           setFormExternalRev(v => v + 1)
@@ -585,14 +625,14 @@ export default function EditorPage({
           return createDraftWithQuotaFallback({
             createCloudOrPrimary: () =>
               repo.createResume({
-                ...(initMasterId ? { masterId: initMasterId } : {}),
+                originKind: 'standalone',
                 templateId: tplId,
                 title: initTitle,
                 ...(mdLatestRef.current ? { contentMd: mdLatestRef.current } : {}),
               }),
             createLocalFallback: () =>
               localStore.createResume({
-                ...(initMasterId ? { masterId: initMasterId } : {}),
+                originKind: 'standalone',
                 templateId: tplId,
                 title: initTitle,
                 contentMd: mdLatestRef.current,
@@ -608,8 +648,8 @@ export default function EditorPage({
           if (fellBackToLocal) {
             toast(
               locale === 'en'
-                ? 'Cloud quota reached — opened as a local draft so you can keep editing & exporting.'
-                : '云端简历已满上限，已自动以本地草稿打开（可正常编辑、预览与导出）',
+                ? 'Network unavailable — opened temporarily as a local draft and will auto-sync to cloud when back online.'
+                : '云端连接波动，已暂存为本地草稿，恢复连接后将自动同步至云端',
               'info',
             )
           }
@@ -1821,6 +1861,7 @@ export default function EditorPage({
           onChange={v => handleCanvasMdChange(v)}
           onInsertSnippet={handleInsertSnippet}
           onQuoteToAgent={handleAddQuote}
+          onSaveToMaster={sel => openSaveBackModal(sel.text, sel.sectionTitle)}
           onAddReviewComment={handleAddReviewComment}
         />
       </div>
@@ -1919,9 +1960,37 @@ export default function EditorPage({
           ? sourceEditorNode
           : mdEditorNode
 
+  const inferSectionFromTitle = (secTitle?: string): SectionKey => {
+    const s = (secTitle || '').toLowerCase()
+    if (/教育|学历|edu/.test(s)) return 'education'
+    if (/工作|职业|work|experience/.test(s)) return 'work'
+    if (/实习|intern/.test(s)) return 'internship'
+    if (/科研|学术|论文|research|pub/.test(s)) return 'research'
+    if (/项目|project/.test(s)) return 'project'
+    if (/奖项|荣誉|award/.test(s)) return 'award'
+    if (/技能|skill/.test(s)) return 'skill'
+    if (/评价|总结|summary/.test(s)) return 'selfeval'
+    return 'project'
+  }
+
+  const openSaveBackModal = (seedContent?: string, secTitle?: string) => {
+    setSaveBackDlg({
+      open: true,
+      section: inferSectionFromTitle(secTitle),
+      title: secTitle?.trim() || title.trim() || '简历精选经历',
+      contentMd: (seedContent ?? mdLatestRef.current ?? '').trim(),
+    })
+  }
+
   const masterNode = (
     <MasterLibrary
       masterId={activeMasterId}
+      masters={masters}
+      onSelectMaster={nextId => {
+        setActiveMasterId(nextId)
+        onSelectMaster?.(nextId)
+      }}
+      onOpenSaveBack={() => openSaveBackModal(mdLatestRef.current)}
       initialSelections={initSelRefs}
       pendingRecompose={pendingRecompose}
       onRecompose={handleRecompose}
@@ -2064,6 +2133,7 @@ export default function EditorPage({
             })
           }
           onQuoteToAgent={handleAddQuote}
+          onSaveToMaster={sel => openSaveBackModal(sel.text, sel.sectionTitle)}
           onAddReviewComment={handleAddReviewComment}
           pendingCommentCount={pendingCommentsCount}
           onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
@@ -2760,6 +2830,19 @@ export default function EditorPage({
         md={md}
         opts={opts}
         primaryColor={colorInputVal}
+      />
+
+      <SaveToMasterDialog
+        open={saveBackDlg.open}
+        onClose={() => setSaveBackDlg(prev => ({ ...prev, open: false }))}
+        masters={masters}
+        defaultMasterId={activeMasterId}
+        initialSection={saveBackDlg.section}
+        initialTitle={saveBackDlg.title}
+        initialContentMd={saveBackDlg.contentMd}
+        onSaved={({ masterId: savedMid }) => {
+          onMastersChanged?.(savedMid)
+        }}
       />
 
       <LoginPromptModal

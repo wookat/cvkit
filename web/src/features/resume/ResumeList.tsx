@@ -1,6 +1,6 @@
 // 我的简历：Figma File Browser 风格（扁平列表/柔和色块缩略双视图 + 实时搜索 + 行内快捷操作 + 批量管理）
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ProgressRecord, ResumeSummary } from '../../../../shared/types'
+import type { MasterSummary, ProgressRecord, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
@@ -22,6 +22,7 @@ import {
   Tabs,
 } from '../../design-system'
 import { coverImgSrc, templateMeta } from './composer'
+import { filterResumesByOrigin, resolveMasterLabel, type ResumeOriginFilter } from './resumeLineage'
 
 async function copyTextSafe(text: string): Promise<boolean> {
   try {
@@ -33,10 +34,16 @@ async function copyTextSafe(text: string): Promise<boolean> {
 }
 
 export default function ResumeList({
+  masters = [],
+  masterId = '',
+  onSelectMaster,
   onEdit,
   onRequireLogin,
   onSynced,
 }: {
+  masters?: MasterSummary[]
+  masterId?: string
+  onSelectMaster?: (id: string) => void
   onEdit: (resumeId: string) => void
   onRequireLogin?: (reason: string) => void
   onSynced?: () => void
@@ -51,9 +58,15 @@ export default function ResumeList({
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [q, setQ] = useState('')
+  const [originFilter, setOriginFilter] = useState<ResumeOriginFilter>('all')
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [syncingId, setSyncingId] = useState('')
+
+  const activeMaster = useMemo(
+    () => masters.find(m => m.id === masterId) ?? masters[0] ?? null,
+    [masters, masterId],
+  )
 
   const tog = (id: string) => {
     setSel(prev => {
@@ -88,14 +101,23 @@ export default function ResumeList({
     return map
   }, [progress])
 
+  const derivedCount = useMemo(() => filterResumesByOrigin(list, 'derived').length, [list])
+  const standaloneCount = list.length - derivedCount
+
   const filtered = useMemo(() => {
+    const byOrigin = filterResumesByOrigin(list, originFilter)
     const kw = q.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter(r => {
+    if (!kw) return byOrigin
+    return byOrigin.filter(r => {
       const tpl = templateMeta(r.templateId)?.name ?? r.templateId
-      return (r.title || '').toLowerCase().includes(kw) || tpl.toLowerCase().includes(kw)
+      const masterName = resolveMasterLabel(r, masters) ?? ''
+      return (
+        (r.title || '').toLowerCase().includes(kw) ||
+        tpl.toLowerCase().includes(kw) ||
+        masterName.toLowerCase().includes(kw)
+      )
     })
-  }, [list, q])
+  }, [list, originFilter, q, masters])
 
   const pickAllowedExtras = (extras?: Array<{ fieldKey: string; valueMd: string }>): Record<string, string> => {
     const out: Record<string, string> = {}
@@ -281,6 +303,18 @@ export default function ResumeList({
 
           <Tabs
             size="sm"
+            ariaLabel="简历来源筛选"
+            value={originFilter}
+            onChange={setOriginFilter}
+            options={[
+              { value: 'all', label: `全部 (${list.length})` },
+              { value: 'derived', label: `母库派生 (${derivedCount})` },
+              { value: 'standalone', label: `独立简历 (${standaloneCount})` },
+            ]}
+          />
+
+          <Tabs
+            size="sm"
             ariaLabel="简历列表视图"
             value={viewMode}
             onChange={setViewMode}
@@ -297,6 +331,92 @@ export default function ResumeList({
           </Button>
         </div>
       </div>
+
+      {/* 醒目的「经历复用母库 · 个人大简历」枢纽横幅卡片（零阴影 · 组件紫语义标识 · 四大高频直达动作） */}
+      <section
+        aria-label="经历复用母库入口"
+        className="rounded-[var(--radius-lg)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)]/55 px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+      >
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-fg)] text-white text-[11px] font-semibold">
+              <Icon name="layers" size={12} />
+              <span>经历复用母库 · 个人大简历</span>
+            </span>
+            {masters.length > 1 && onSelectMaster ? (
+              <select
+                aria-label="切换当前大简历母库"
+                value={activeMaster?.id ?? ''}
+                onChange={e => onSelectMaster(e.target.value)}
+                className="h-7 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] px-2 text-[12.5px] font-semibold text-[var(--ink-primary)] cursor-pointer"
+              >
+                {masters.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
+                {activeMaster?.name || '我的大简历'}
+              </span>
+            )}
+            <Badge tone="neutral" className="font-studio-mono">
+              {activeMaster?.itemCount ?? 0} 条经历
+            </Badge>
+            <Badge tone="neutral" className="font-studio-mono">
+              {activeMaster?.variantCount ?? 0} 个分支
+            </Badge>
+            <Badge tone="component" className="font-studio-mono">
+              派生 {activeMaster?.derivedResumeCount ?? derivedCount} 份简历
+            </Badge>
+            <Badge tone="neutral">
+              默认版式：
+              {!activeMaster?.defaultTemplateId || activeMaster.defaultTemplateId === 'plain'
+                ? '极简纯文档'
+                : (templateMeta(activeMaster.defaultTemplateId)?.name ?? activeMaster.defaultTemplateId)}
+            </Badge>
+          </div>
+          <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">
+            一处沉淀全部学习、工作、科研与项目经历及多岗位表达分支；随时预览下载完整大简历、回看修改时间线，或结合目标 JD + 模板一键派生定制简历。
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          <Button
+            variant="primary"
+            size="sm"
+            icon="layers"
+            onClick={() => navigate({ page: 'master', masterId: activeMaster?.id })}
+          >
+            打开大简历母库
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="eye"
+            onClick={() => navigate({ page: 'master', masterTab: 'preview', masterId: activeMaster?.id })}
+          >
+            预览与下载
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="sparkles"
+            onClick={() => navigate({ page: 'master', openCapture: true, masterId: activeMaster?.id })}
+          >
+            口语记一笔
+          </Button>
+          <Button
+            variant="accent"
+            size="sm"
+            icon="wand"
+            onClick={() => navigate({ page: 'master', openJd: true, masterId: activeMaster?.id })}
+          >
+            按 JD 派生简历
+          </Button>
+        </div>
+      </section>
 
       {/* 批量操作栏 */}
       {sel.size > 0 && (
@@ -429,6 +549,7 @@ export default function ResumeList({
             const tpl = templateMeta(r.templateId)
             const tplDisplay = tpl?.name ?? `模板 ${r.templateId}`
             const boundJobs = progressCountByResume.get(r.id) ?? 0
+            const sourceMasterName = resolveMasterLabel(r, masters)
             return (
               <div
                 key={r.id}
@@ -473,7 +594,12 @@ export default function ResumeList({
                   ) : (
                     <Badge tone="accent">{t('resumes.statusCloud')}</Badge>
                   )}
-                  {boundJobs > 0 && <Badge tone="component">{boundJobs}</Badge>}
+                  {sourceMasterName && (
+                    <Badge tone="component" title={r.targetJd ? `关联 JD：${r.targetJd.slice(0, 100)}` : undefined}>
+                      母库·{sourceMasterName}
+                    </Badge>
+                  )}
+                  {boundJobs > 0 && <Badge tone="neutral">{boundJobs} 投递</Badge>}
                 </div>
 
                 <div className="sm:col-span-2 flex items-center justify-end gap-1.5 pl-7 sm:pl-0">
@@ -521,6 +647,7 @@ export default function ResumeList({
             const shared = Boolean(r.shared) && !local
             const tpl = templateMeta(r.templateId)
             const tplDisplay = tpl?.name ?? `模板 ${r.templateId}`
+            const sourceMasterName = resolveMasterLabel(r, masters)
             return (
               <div key={r.id} className="group">
                 <div className="relative rounded-[10px] p-3.5 pb-2.5 bg-[var(--stage-neutral)] border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors">
@@ -551,6 +678,7 @@ export default function ResumeList({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {local && <Badge tone="neutral">本地</Badge>}
                       {shared && <Badge tone="success">已公开</Badge>}
+                      {sourceMasterName && <Badge tone="component">母库·{sourceMasterName}</Badge>}
                       {r.targetPages && <Badge tone="accent">{r.targetPages}P</Badge>}
                       <span className="text-[11px] text-[var(--ink-muted)] truncate">
                         {new Date(r.updatedAt || 0).toLocaleDateString()}

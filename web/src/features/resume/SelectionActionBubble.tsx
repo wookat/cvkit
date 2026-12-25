@@ -15,6 +15,7 @@ export default function SelectionActionBubble({
   showFormat = true,
   onFormat,
   onQuote,
+  onSaveToMaster,
   onSubmitComment,
   onClose,
 }: {
@@ -23,6 +24,7 @@ export default function SelectionActionBubble({
   showFormat?: boolean
   onFormat?: (kind: Exclude<InlineFormatKind, 'link'>) => void
   onQuote?: () => void
+  onSaveToMaster?: () => void
   onSubmitComment?: (comment: string) => void
   onClose?: () => void
 }) {
@@ -144,6 +146,21 @@ export default function SelectionActionBubble({
           >
             <Icon name="comment-add" size={11.5} />
             <span>批注</span>
+          </button>
+        )}
+
+        {onSaveToMaster && (
+          <button
+            type="button"
+            title="将这段优质经历回存到经历复用母库（支持新建或追加分支）"
+            onClick={() => {
+              onSaveToMaster()
+              onClose?.()
+            }}
+            className="h-6 px-2 rounded-[4px] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)] text-[var(--comp-fg)] hover:bg-[var(--comp-fg)] hover:text-white inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
+          >
+            <Icon name="layers" size={11.5} />
+            <span>存母库</span>
           </button>
         )}
       </div>

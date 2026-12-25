@@ -17,9 +17,9 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useEffect, useState } from 'react'
-import type { ItemVariant, MasterItem, SectionKey, SelectionRef, SelItem } from '../../../../shared/types'
+import type { ItemVariant, MasterItem, MasterSummary, SectionKey, SelectionRef, SelItem } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
-import { useAuth } from '../../core/auth'
+import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Icon, IconButton, Input, Select } from '../../design-system'
 import { hydrateSelections } from '../resume/editorSelection'
@@ -79,6 +79,9 @@ function SortableRow({
 
 export default function MasterLibrary({
   masterId,
+  masters = [],
+  onSelectMaster,
+  onOpenSaveBack,
   initialSelections,
   pendingRecompose,
   onRecompose,
@@ -88,6 +91,9 @@ export default function MasterLibrary({
   targetPages,
 }: {
   masterId: string
+  masters?: MasterSummary[]
+  onSelectMaster?: (id: string) => void
+  onOpenSaveBack?: () => void
   initialSelections?: SelectionRef[]
   pendingRecompose?: boolean
   onRecompose?: () => void
@@ -96,9 +102,9 @@ export default function MasterLibrary({
   templateId?: string
   targetPages?: number | null
 }) {
-  const { isAuthed } = useAuth()
   const repo = useRepo()
   const { confirm, toast } = useFeedback()
+  void onRequireLogin
 
   const [items, setItems] = useState<MasterItem[]>([])
   const [variants, setVariants] = useState<Record<string, ItemVariant[]>>({})
@@ -268,16 +274,55 @@ export default function MasterLibrary({
 
   return (
     <div className="h-full overflow-auto p-3 space-y-3.5 text-sm bg-[var(--surface-card)]">
+      {/* 母库切换 + 跳转大简历工作台 + 成品回存母库 */}
+      <div className="space-y-1.5 pb-2.5 border-b border-[var(--border-default)]">
+        <div className="flex items-center gap-1.5">
+          {masters.length > 0 && onSelectMaster ? (
+            <Select
+              aria-label="切换复用母库"
+              controlSize="sm"
+              wrapperClassName="flex-1 min-w-0"
+              value={masterId}
+              onChange={e => onSelectMaster(e.target.value)}
+            >
+              {masters.map(m => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <span className="text-xs font-semibold text-[var(--comp-fg)] flex-1 truncate">经历复用母库</span>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="external-link"
+            title="打开大简历母库工作台（预览/时间线/多分支）"
+            onClick={() => navigate({ page: 'master', masterId })}
+          >
+            工作台
+          </Button>
+        </div>
+        {onOpenSaveBack && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="layers"
+            className="w-full"
+            onClick={onOpenSaveBack}
+          >
+            将当前简历经历回存母库
+          </Button>
+        )}
+      </div>
+
       <Button
         variant="accent"
         size="sm"
         icon="sparkles"
         className="w-full"
         onClick={() => {
-          if (!isAuthed) {
-            onRequireLogin?.('「按 JD 智能定制」需要调用云端 AI 能力，登录 Zalize 账号即可使用。')
-            return
-          }
           setJdOpen(v => !v)
         }}
       >
