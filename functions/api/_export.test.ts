@@ -186,6 +186,7 @@ describe('functions/api/_export security & server-side rendering', () => {
     expect(rPro.headers.get('content-disposition')).toContain(`filename*=UTF-8''${encodeURIComponent('前端简历')}.pdf`)
     expect(capturedHtml[capturedHtml.length - 1]).not.toContain('由 cvkit 制作')
     expect(capturedHtml[capturedHtml.length - 1]).toContain('print-color-adjust:exact')
+    expect(capturedHtml[capturedHtml.length - 1]).toContain('@page{size:A4 portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}')
   })
 
   it('renderer asset sandbox allows /common.css (rejecting deleted /iconfont.colors.css) and serves assets directly from env.ASSETS with CORS header', async () => {
