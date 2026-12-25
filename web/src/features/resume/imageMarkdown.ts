@@ -26,6 +26,7 @@ export function isAvatarImageRef(alt: string, src: string): boolean {
     a.includes('头像') ||
     /avatar/i.test(a) ||
     /\/images\/avatar-placeholder\.svg$/i.test(s) ||
+    /^\/images\/avatars\/[a-z0-9_-]+\.(?:webp|png|jpe?g|svg)$/i.test(s) ||
     s === 'avatar.jpg'
   )
 }

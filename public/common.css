@@ -64,12 +64,14 @@
   margin: 0 auto;
 }
 
-/* 头像大小（纯像素刻度，兼容 A4 与 US Letter 双纸幅） */
-.markdown-transform-html img[alt*="个人头像"] {
-  width: 98px;
-  height: 121px;
+/* 头像大小（纯像素刻度，兼容 A4 与 US Letter 双纸幅；优先保留人像头部构图） */
+.markdown-transform-html img[alt*="个人头像"],
+.markdown-transform-html img[data-cv-avatar="1"] {
+  width: 96px;
+  height: 120px;
   position: relative;
   object-fit: cover;
+  object-position: center 20%;
 }
 
 .markdown-transform-html a {

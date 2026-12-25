@@ -20,7 +20,7 @@ const IMAGE_SHADOWS = new Set<ImageShadow>(['none', 'soft', 'strong'])
 const IMAGE_ALIGNS = new Set<ImageAlign>(['left', 'center', 'right'])
 const IMAGE_PLACEMENTS = new Set<ImagePlacement>(['inline', 'floating', 'watermark'])
 const SAFE_IMAGE_KEY_RE =
-  /^(?:\/i\/[0-9a-f]{12,20}\.(?:webp|jpg|png|gif)|\/images\/[A-Za-z0-9_.-]+\.(?:svg|png|jpe?g|webp|gif)|data:[0-9a-f]{12}|https:\/\/[^\s"'<>]{4,240})#\d{1,3}$/i
+  /^(?:\/i\/[0-9a-f]{12,20}\.(?:webp|jpg|png|gif)|\/images\/(?:avatars\/)?[A-Za-z0-9_.-]+\.(?:svg|png|jpe?g|webp|gif)|data:[0-9a-f]{12}|https:\/\/[^\s"'<>]{4,240})#\d{1,3}$/i
 const MAX_INLINE_IMAGE_CONFIGS = 24
 
 function sanitizeBorderColor(raw: unknown): string | undefined {

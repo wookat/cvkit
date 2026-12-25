@@ -1,4 +1,7 @@
 // cvkit 前后端共享领域类型（100% 统一 camelCase 单一事实源）
+import type { TemplateLang, TemplateRegion } from './templateCatalogMeta'
+
+export type { TemplateLang, TemplateRegion }
 export type SectionKey =
   | 'education'
   | 'work'
@@ -527,6 +530,12 @@ export interface AgentWorkspaceContext {
   quotes?: AgentQuoteItem[]
 }
 
+export interface TemplateStatEntry {
+  uses: number
+  favs: number
+  hot: number
+}
+
 export interface CommunityTemplateItem {
   id: string
   name: string
@@ -536,7 +545,10 @@ export interface CommunityTemplateItem {
   authorName: string
   category: string
   tags: string[]
-  lang: 'zh' | 'en' | 'bilingual'
+  lang: TemplateLang
+  region?: TemplateRegion
+  scenarioGroup?: string
+  style?: string
   paperSize: 'a4' | 'letter'
   primaryColor: string
   customCss: string
