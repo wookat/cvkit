@@ -809,9 +809,9 @@ export default function AiAgentPanel({
   )
 
   const sendMessage = useCallback(
-    async (rawText: string, overrideSelection?: AgentSelectionContext | null, overrideJd?: string) => {
+    async (rawText: string, overrideSelection?: AgentSelectionContext | null, overrideJd?: string): Promise<boolean> => {
       const text = rawText.trim()
-      if (!text || streaming) return
+      if (!text || streaming) return false
 
       const snap = liveRef.current
       const effectiveJd = overrideJd !== undefined ? overrideJd : snap.targetJd
@@ -860,6 +860,7 @@ export default function AiAgentPanel({
       let latestMutatedMd = snap.md
       let mutationCounter = 0
       let receivedTerminal = false
+      let succeeded = false
 
       const patchAssistant = (updater: (cur: AgentTurnView) => AgentTurnView) => {
         setTurns(prev => prev.map(t => (t.id === assistantId ? updater(t) : t)))
@@ -873,21 +874,21 @@ export default function AiAgentPanel({
               error: '调用本机 Agent 桥接需要先登录 Zalize 账号并将简历同步上云。',
               requireLogin: true,
             }))
-            return
+            return false
           }
           if (!snap.resumeId) {
             patchAssistant(cur => ({
               ...cur,
-              error: '当前是本地未同步草稿，请先点击顶栏「··· → 同步到云端」，本地 Agent 才能通过 MCP 实时修改你的画布。',
+              error: '当前是本地未同步草稿，请先点击上方「一键上云」，本地 Agent 才能通过 MCP 实时修改你的画布。',
             }))
-            return
+            return false
           }
           if (!activeBridgeDevice) {
             patchAssistant(cur => ({
               ...cur,
-              error: '当前没有检测到在线的本地 Agent 桥接设备，请先在终端运行 cvkit-bridge 启动命令，或切换回「云端 Agent」。',
+              error: '当前没有检测到在线的本地 Agent 桥接设备，请先在终端运行 1 行命令启动 Bridge，或切换回「云端 Agent」。',
             }))
-            return
+            return false
           }
 
           const created = await api.bridgeCreateTask({
@@ -948,6 +949,7 @@ export default function AiAgentPanel({
             }
             if (task.status === 'done') {
               receivedTerminal = true
+              succeeded = true
               patchAssistant(cur => {
                 const baseSegs = finishToolInSegments(
                   cur.segments ?? [],
@@ -995,7 +997,7 @@ export default function AiAgentPanel({
               segments: finalizeSegmentsOnEnd(cur.segments ?? [], '已手动停止'),
             }))
           }
-          return
+          return succeeded
         }
 
         await api.agentChatStream(
@@ -1080,6 +1082,7 @@ export default function AiAgentPanel({
               }
               if (ev.type === 'done') {
                 receivedTerminal = true
+                succeeded = true
                 if (ev.isGuest && typeof ev.guestRemaining === 'number') setGuestRemaining(ev.guestRemaining)
                 patchAssistant(cur => {
                   const nextSegs = finalizeSegmentsOnEnd(cur.segments ?? [])
@@ -1151,6 +1154,7 @@ export default function AiAgentPanel({
         abortRef.current = null
         setStreaming(false)
       }
+      return succeeded
     },
     [activeBridgeDevice, activeModel, engine, isAuthed, onApplyMutation, refreshMe, selectionCtx, streaming, turns],
   )
@@ -1232,8 +1236,10 @@ export default function AiAgentPanel({
       `请按 Codex 审阅批注模式，逐条精准落实以下 ${pendingComments.length} 条批注（优先使用 patch_resume 局部修改，保持未提及内容与排版完整，不编造虚假数据；执行完成后用简洁表格汇报每条批注的修改结果）：`,
       ...lines,
     ].join('\n')
-    onMarkCommentsApplied?.(ids)
-    await sendMessage(batchPrompt, null)
+    const ok = await sendMessage(batchPrompt, null)
+    if (ok) {
+      onMarkCommentsApplied?.(ids)
+    }
   }
 
   const handleRevertTurn = (turn: AgentTurnView) => {

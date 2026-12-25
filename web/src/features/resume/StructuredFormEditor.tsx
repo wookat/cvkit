@@ -157,6 +157,7 @@ export default function StructuredFormEditor({
   const [notesInput, setNotesInput] = useState('')
   const [notesScenario, setNotesScenario] = useState(scenarioId || '')
   const [notesLoadingKey, setNotesLoadingKey] = useState('')
+  const [notesErr, setNotesErr] = useState('')
   const [notesPreview, setNotesPreview] = useState<NotesDraftPreview | null>(null)
   const [commentTargetKey, setCommentTargetKey] = useState<string | null>(null)
   const [commentDraft, setCommentDraft] = useState('')
@@ -349,6 +350,7 @@ export default function StructuredFormEditor({
       return
     }
     setNotesLoadingKey(targetKey)
+    setNotesErr('')
     setNotesPreview(null)
     try {
       const scenarioGuidance = buildScenarioPromptGuidance(notesScenario || scenarioId, personas)
@@ -365,7 +367,9 @@ export default function StructuredFormEditor({
         bullets?: string[]
       }
       if (!Array.isArray(parsed.bullets) || !parsed.bullets.length) {
-        toast('AI 未生成有效要点，请重试', 'error')
+        const msg = 'AI 未生成有效要点，请重试'
+        setNotesErr(msg)
+        toast(msg, 'error')
         return
       }
       setNotesPreview({
@@ -378,11 +382,16 @@ export default function StructuredFormEditor({
       if (isAuthed) void refreshMe()
     } catch (e: unknown) {
       if (e instanceof ApiError && e.code === 'guest_quota_exceeded') {
+        setNotesErr(e.message)
         onRequireLogin?.(e.message)
       } else if (e instanceof ApiError && e.code === 'llm_not_configured') {
-        toast('站点暂未配置 AI 密钥', 'error')
+        const msg = '站点暂未配置 AI 密钥'
+        setNotesErr(msg)
+        toast(msg, 'error')
       } else {
-        toast(`口语生成失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+        const msg = e instanceof Error ? e.message : String(e)
+        setNotesErr(msg)
+        toast(`口语生成失败：${msg}`, 'error')
       }
     } finally {
       setNotesLoadingKey('')
@@ -857,9 +866,11 @@ export default function StructuredFormEditor({
                     if (notesOpenKey === entryKey) {
                       setNotesOpenKey(null)
                       setNotesPreview(null)
+                      setNotesErr('')
                     } else {
                       setNotesOpenKey(entryKey)
                       setNotesPreview(null)
+                      setNotesErr('')
                       setNotesInput(
                         [entry.cols.filter(Boolean).join(' '), entry.summary, ...entry.bullets.filter(Boolean)]
                           .filter(Boolean)
@@ -1030,6 +1041,15 @@ export default function StructuredFormEditor({
                   </Button>
                 </div>
 
+                {notesErr && (
+                  <div
+                    role="alert"
+                    className="px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[11px] text-[var(--status-danger-fg)]"
+                  >
+                    {notesErr}
+                  </div>
+                )}
+
                 {notesPreview?.targetKey === entryKey && (
                   <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--surface-card)] space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -1193,9 +1213,11 @@ export default function StructuredFormEditor({
                     if (notesOpenKey === key) {
                       setNotesOpenKey(null)
                       setNotesPreview(null)
+                      setNotesErr('')
                     } else {
                       setNotesOpenKey(key)
                       setNotesPreview(null)
+                      setNotesErr('')
                       setNotesInput('')
                     }
                   }}
@@ -1400,6 +1422,15 @@ export default function StructuredFormEditor({
                   一键生成专业经历
                 </Button>
               </div>
+
+              {notesErr && (
+                <div
+                  role="alert"
+                  className="px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[11px] text-[var(--status-danger-fg)]"
+                >
+                  {notesErr}
+                </div>
+              )}
 
               {notesPreview?.targetKey === `new:${sec.id}` && (
                 <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--surface-card)] space-y-2">
