@@ -69,7 +69,30 @@ export const resumeActivity = sqliteTable('resume_activity', {
   action: text('action').notNull(),
   summary: text('summary').notNull().default(''),
   changedLinesJson: text('changed_lines_json').notNull().default('[]'),
+  beforeStateJson: text('before_state_json').notNull().default(''),
+  afterStateJson: text('after_state_json').notNull().default(''),
+  revertedAt: integer('reverted_at'),
+  revertedByActivityId: integer('reverted_by_activity_id'),
   createdAt: integer('created_at').notNull(),
+})
+
+export const resumeLiveGuidance = sqliteTable('resume_live_guidance', {
+  id: text('id').primaryKey(),
+  resumeId: text('resume_id').notNull(),
+  userId: text('user_id').notNull(),
+  kind: text('kind').notNull().default('region'),
+  rectJson: text('rect_json').notNull().default(''),
+  lineStart: integer('line_start'),
+  lineEnd: integer('line_end'),
+  sectionTitle: text('section_title').notNull().default(''),
+  excerpt: text('excerpt').notNull().default(''),
+  cssHint: text('css_hint').notNull().default(''),
+  imageDataUrl: text('image_data_url').notNull().default(''),
+  comment: text('comment').notNull(),
+  status: text('status').notNull().default('open'),
+  resolutionNote: text('resolution_note').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  resolvedAt: integer('resolved_at'),
 })
 
 export const userState = sqliteTable('user_state', {

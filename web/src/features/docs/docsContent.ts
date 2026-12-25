@@ -388,7 +388,7 @@ code {
       title: '一句话零成本接入 MCP、全场景 Skill 与 Open API',
       shortTitle: 'MCP 与 Skill 接入',
       summary:
-        '零学习成本：把一句话指令发给 Codex / Claude Code / Antigravity / Cursor，自动安装 10 份全场景简历专家 Playbook（22 场景 × 8 人群 × 16 行业）并完成 29 个 MCP 工具接入与连通性校验。',
+        '零学习成本：把一句话指令发给 Codex / Claude Code / Antigravity / Cursor，自动安装 10 份全场景简历专家 Playbook（22 场景 × 8 人群 × 16 行业）并完成 32 个 MCP 工具接入与连通性校验。',
       readTime: '约 4 分钟',
       sections: [
         {
@@ -500,7 +500,7 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
         },
         {
           id: 'mcp-tools-reference',
-          heading: '第 3 步：全部 29 个 MCP 工具完整速查',
+          heading: '第 3 步：全部 32 个 MCP 工具完整速查',
           table: {
             headers: ['工具分类', '工具名称', '核心能力说明'],
             rows: [
@@ -509,6 +509,7 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
               ['简历生命周期（7）', '`resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete`', '创建单份或按 JD 从母库拼装简历、改名/换肤/目标页数与生命周期管理'],
               ['正文与 1–6 列排版（5）', '`resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`', '带 1-based 行号读取、局部文本/行级外科手术 Patch、安全插块及 1–6 列 `L/C/R/J` 与表格列对齐增删'],
               ['样式、CSS、头像与水印（4）', '`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style`', '调配色/字号/行距/页边距/元素矩阵/`customCss`/纸张/ATS；头像 R2 转存与边框阴影；正文插图与自由浮动/底层水印控制'],
+              ['实时导演台与交互指导（3）', '`resume_live_status`、`resume_guidance_list`、`resume_guidance_resolve`', '向 `/live/:id` 广播实时「正在执行」进度条、拉取用户在画布框选的局部截图/行号/样式意见，并在改完后一键标记解决'],
               ['体检、分享、回滚与交付（6）', '`resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export`', '真实 ATS 评分与 JD 缺词检测、开关公开页 `/r/:id`、30 版历史快照秒级回滚、无水印高清 PNG 视觉自查（含 `pageCount`/`overflowPx`/`fits`）、导出 PDF / PNG / 绝对链接 MD'],
             ],
           },
@@ -519,44 +520,45 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
       slug: 'agent-records',
       order: 5,
       category: 'AI 与 Agent',
-      title: 'Agent 轨迹、实时观摩、Diff 对比与版本回滚',
-      shortTitle: '记录、观摩与回滚',
+      title: 'Agent 实时协作导演台：轨迹回放、效果对比、单步撤回与交互指导',
+      shortTitle: '导演台、对比与回滚',
       summary:
-        '透明追踪 Agent 的每一次修改摘要、变动行号与 Diff 差异，在免登录实时观摩页看蓝光脉冲同步，随时一键撤回或秒级回滚到任意历史快照。',
-      readTime: '约 3 分钟',
+        '不再只看冰冷的最终结果：在 `/live/:id` 实时看到 Agent 正在做什么、像电影一样逐步回放轨迹、任意阶段并排/卷帘对比改前改后、精准单步撤回任意修改，并直接在画布框选打钉指导 Agent 现场改稿。',
+      readTime: '约 4 分钟',
       sections: [
         {
           id: 'activity-timeline',
-          heading: '1. 操作审计轨迹（Activity Log）',
+          heading: '1. 过程可视化与每步前后快照（Activity Snapshots）',
           paragraphs: [
-            '每一次通过 MCP 或 REST API 对简历发起的写操作（创建、局部 Patch、插块、多栏排版、样式与自定义 CSS 微调、头像/水印调整、恢复历史版本），服务端都会自动写入一条结构化活动记录：',
+            '每一次通过 MCP、网页 AI 或手工对简历发起写操作（创建、局部 Patch、插块、多栏排版、样式与自定义 CSS 微调、头像/水印调整、恢复历史版本），服务端都会同步写入实时执行心跳与该步「改前 / 改后」双状态快照：',
           ],
           bullets: [
-            '操作者标识（`actor`）：明确区分 `agent`（AI 助手远程执行）与 `user`（网页端手工操作）。',
-            '中文改动摘要（`summary`）：例如「量化字节跳动实习业绩指标」「美化 H2 标题自定义 CSS」，一目了然每一步做了什么。',
-            '精准变动行号（`changedLines`）：服务端自动对比前后文本差异并记录精确行号，实时观摩页与编辑器收到更新后自动高亮脉冲提示。',
+            '实时进行中状态条：当外部 MCP Agent 或网页 AI 正在分析、写稿或视觉自查时，观摩页顶部自动亮起脉冲进度条（如「正在局部修改正文…」「正在执行多模态视觉自查…」），外部 Agent 也可调用 `resume_live_status` 主动汇报阶段。',
+            '每步完整快照与改动统计：每张操作卡片清晰标注操作者（`Agent` / `用户`）、中文摘要、`+新增 / -删除` 统计、样式/换肤标签与精准行号芯片，点开即可就地展开红绿 Diff。',
+            '电影式时间轴回放条：画布底部常驻「上一步 / 播放轨迹 (1x / 2x) / 下一步 / 拖动进度条 / 回到 LIVE」，点击任意历史步骤即可让 A4 画板瞬间穿越到那一刻，蓝光高亮当步改动行。',
           ],
         },
         {
           id: 'live-watch',
-          heading: '2. 24 小时免登录实时观摩页（`/live/:id?t=...`）',
+          heading: '2. 任意阶段视觉前后对比 + 画布框选交互指导（`/live/:id?t=...`）',
           paragraphs: [
-            'Agent 调用 `resume_create`、`resume_get`、`resume_patch` 等工具时，返回 JSON 中均附带 24 小时免登录只读观摩链接 `liveWatchUrl` 与编辑器接管链接 `editorUrl`。',
+            'Agent 调用 `resume_create`、`resume_get`、`resume_patch` 等工具时，返回 JSON 均附带 24 小时免登录只读观摩链接 `liveWatchUrl` 与编辑器接管链接 `editorUrl`。登录简历所有者打开同一链接时自动解锁全部导演交互权限：',
           ],
           bullets: [
-            '零登录实时观看：把 `liveWatchUrl` 直接在浏览器打开即可实时看到 A4 画板随 Agent 每步调用同步刷新。',
-            '轻量短路轮询：前端通过 `GET /api/live/:id?t=<watchToken>&since=<rev>` 极速检查版本号，无变动时零开销短路返回 `{ changed: false }`。',
-            '随时接管微调：看到满意或想手动润色时，点击「进入编辑器接管」即可切入正式工作台；也可在编辑器顶栏 `···` 菜单随时复制观摩链接。',
+            '三种视觉前后对比模式：点击顶栏「效果对比」或任意步骤的「对比前后」，支持自由选择任意「改前阶段 vs 改后阶段」（含一键「全程对比：初稿 → 最新」），并在「并排对比」「卷帘滑块拖拽对比」「行级代码与样式 Diff」三种视图间毫秒切换。',
+            '画布框选打钉交互指导：点击「框选指导」在 A4 画布上拖拽拉框指出任意文字、留白或样式问题，系统自动截取局部视觉图 + `L#` 行号 + DOM 计算样式并钉出编号徽标（① ②）；每条指导既可一键交给内置多模态 AI 现场执行，也会通过 `pendingUserGuidance` 与 `resume_guidance_list` 自动送达外部 Codex / Claude / Antigravity Agent。',
+            '零登录轻量分享与权限隔离：携带 `?t=lwt_...` 的匿名分享链接只读开放实时观摩、轨迹回放与前后对比，不会暴露撤回或指导写权限；简历所有者登录后自动解锁全部控制能力。',
           ],
         },
         {
           id: 'diff-and-rollback',
-          heading: '3. 实时「对比 Diff」、Word 风格撤回与 30 版云端快照',
+          heading: '3. 精准单步撤回（Cherry-Pick）、编辑态撤回与 30 版云端快照',
           paragraphs: [
-            '担心改偏或误删段落？cvkit 提供三层安全保障：',
+            '担心 Agent 某一步改偏，又不想丢掉后面已经满意的 5 步改动？cvkit 提供四层安全保障：',
           ],
           bullets: [
-            '一键撤回 / 回放 + 轮次撤销：顶栏常驻 Word 风格「撤回 / 回放」按钮，同时 AI Agent 每轮改稿卡片下方自带「查看改写对比（+N/-M）」与「撤销本轮改动」。',
+            '导演台「单步精准撤回」：在 `/live/:id` 时间轴任意一步点击「撤回此步」，服务端优先用三方锚点反向 Patch 仅撤销该步自身改动，完整保留后续不冲突的修改；若该区域已被后续步骤覆盖（HTTP 409），会清晰提示并支持一键「回退至该步之前」。',
+            '一键撤回 / 回放 + 轮次撤销：编辑器顶栏常驻 Word 风格「撤回 / 回放」按钮，同时 AI Agent 每轮改稿卡片下方自带「查看改写对比（+N/-M）」与「撤销本轮改动」。',
             '原始源码「对比 Diff」视图：切到「Markdown → 原始源码」点击「对比 Diff」，随时把当前正文与「初始打开版本」或「上一步改动前」逐行红绿对照。',
             '自动 30 版云端历史快照：服务端每次写入前自动归档历史快照（每份保留最近 30 版）；在顶栏历史抽屉可先画布回放预览再确认恢复，或直接让 Agent 调用 `resume_versions` + `resume_restore_version` 秒级复原。',
           ],

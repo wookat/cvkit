@@ -1,9 +1,9 @@
 ---
 name: cvkit
-description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export factory-grade A4/US Letter resumes across 22 scenarios (campus, experienced, executive, Kaoyan, Baoyan, PhD, academic CV, civil service, SOE, licensed pros, creative, blue-collar, US/UK/EU/JP global) and 8 special personas via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown (1-6 dynamic columns + L/C/R/J justify), Cloudflare R2 /i/ image hosting, master resume libraries, surgical line/text patching, avatar border/shadow & inline/floating/watermark controls, ATS keyword audits (29 MCP tools), real-time live-watch links, local-agent bridge, and PDF/PNG/Markdown export.
+description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export factory-grade A4/US Letter resumes across 22 scenarios (campus, experienced, executive, Kaoyan, Baoyan, PhD, academic CV, civil service, SOE, licensed pros, creative, blue-collar, US/UK/EU/JP global) and 8 special personas via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown (1-6 dynamic columns + L/C/R/J justify), Cloudflare R2 /i/ image hosting, master resume libraries, surgical line/text patching, avatar border/shadow & inline/floating/watermark controls, ATS keyword audits (32 MCP tools), live director studio with trajectory playback/visual stage compare/single-step undo/interactive canvas guidance pins, local-agent bridge, and PDF/PNG/Markdown export.
 ---
 
-# cvkit 专业简历专家 Agent Skill（四轴全场景体系 × 29 工具 × 出厂级四道闸）
+# cvkit 专业简历专家 Agent Skill（四轴全场景体系 × 32 工具 × 出厂级四道闸）
 
 当用户希望**从零制作简历、修改已有简历、按目标岗位 JD 定制简历、口语草稿转专业经历、考研/保研/申博/学术 CV 编写、出海欧美/日企双表定制、多栏（1–6 列 + 两端对齐）排版、严格控页、视觉体检或导出 PDF/PNG/MD** 时，调用 `cvkit` MCP Server（`https://codecv.zalize.com/api/mcp`）。
 
@@ -51,9 +51,11 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 
 ## 核心工程黄金法则
 
-1. **第一时间把实时观摩链接发给用户**：几乎全部简历工具均返回 24 小时免登录只读链接 `liveWatchUrl`（`/live/:id?t=lwt_...`）和编辑器链接 `editorUrl`（`/editor?r=:id`）。创建或定位简历后立刻发给用户，让用户实时看到你的每次蓝光改稿。
+1. **第一时间把实时观摩导演台链接发给用户，并响应画布交互指导**：几乎全部简历工具均返回 24 小时免登录观摩链接 `liveWatchUrl`（`/live/:id?t=lwt_...`）和编辑器链接 `editorUrl`（`/editor?r=:id`）。创建或定位简历后立刻发给用户，让用户实时看到每步修改轨迹、进行前后视觉对比或直接在画布框选指出问题。
+   - **主动推进过程可视化**：进行长耗时分析或连续多步改稿前，可调用 `resume_live_status({ resumeId, phase, label, detail })` 向观摩页广播实时进度条（结束后传 `clear: true` 清除）。
+   - **闭环响应用户框选指导**：当任意工具返回 `pendingUserGuidance` 或用户提醒已在观摩页打钉留言时，立即调用 `resume_guidance_list({ resumeId })` 查看局部截图、行号与样式上下文，完成修改后逐条调用 `resume_guidance_resolve({ resumeId, guidanceId, resolutionNote })` 销项。
 2. **外科手术式局部修改优先**：修改已有简历时，先 `resume_md_get({ resumeId, withLineNumbers: true })` 拿 `L1:` 行号，再用 `resume_patch` / `resume_insert_block` / `resume_layout_edit` 精准修改，**禁止为改几句话而整文重写**。每次调用写清简洁中文 `summary`。
-3. **写前自动快照，随时秒级回滚**：所有正文改写都会自动落档至 `resume_version`（保留 30 版），可用 `resume_versions` + `resume_restore_version` 一键恢复。
+3. **每步自动留存前后快照，随时单步撤回或版本回滚**：每次写入都会自动保存该步改前/改后快照（支持 `/live/:id` 单步撤回、轨迹回放与并排/卷帘对比）及 `resume_version` 历史版（保留 30 版），可用 `resume_versions` + `resume_restore_version` 一键恢复。
 
 ---
 
@@ -72,7 +74,7 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 
 ---
 
-## 29 个 MCP 工具速查
+## 32 个 MCP 工具速查
 
 | 分类 | 工具名 | 用途 |
 |---|---|---|
@@ -80,6 +82,7 @@ description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and 
 | 大简历母库（5） | `master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update` | 维护跨岗位经历母库与多版本写法 |
 | 简历生命周期（7） | `resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete` | 创建、查询、按 JD 拼装、改名/换肤/控页与删除 |
 | 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 行号读取、局部 Patch、安全插块、1–6 列/表格/两端对齐、样式控页与 `customCss`、头像边框阴影、插图与底层水印 |
+| 实时导演台与交互指导（3） | `resume_live_status`、`resume_guidance_list`、`resume_guidance_resolve` | 向 `/live/:id` 推送实时执行状态进度条、拉取用户画布框选截图与指导意见、改完后逐条标记已解决 |
 | 体检/分享/历史/交付（6） | `resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export` | ATS 评分与 JD 缺词检测、公开分享、30 版快照回滚、高清 PNG 视觉自查、PDF/PNG/MD 导出 |
 
 ---

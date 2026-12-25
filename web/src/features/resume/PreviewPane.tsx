@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { formatRatioSummary, resolveColumnAligns, resolveColumnWidths } from '../../../../shared/columnRatios'
 import { convertResumeDOM } from '../../../../shared/mth/render'
-import type { AgentQuoteItem, AgentSelectionContext } from '../../../../shared/types'
+import type { AgentQuoteItem, AgentSelectionContext, LiveGuidanceRect } from '../../../../shared/types'
 import { api, ApiError } from '../../core/api/client'
 import { Icon, Skeleton } from '../../design-system'
 import {
@@ -223,6 +223,15 @@ export interface FocusModuleTarget {
   pulse?: boolean
 }
 
+export interface CanvasGuidancePin {
+  id: string
+  num: number
+  rect: LiveGuidanceRect
+  comment: string
+  status: 'open' | 'resolved'
+  active?: boolean
+}
+
 export type PreviewHandle = {
   paperHTML: () => string
   paperElement: () => HTMLElement | null
@@ -231,6 +240,7 @@ export type PreviewHandle = {
   focusLine: (line: number, col?: number) => void
   focusModule: (target: FocusModuleTarget) => void
   inspectElements: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
+  setBoxSelectMode: (on: boolean) => void
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -288,6 +298,9 @@ const PreviewPane = forwardRef<
     onDeleteModule?: (moduleIdx: number, title: string) => void
     onAskAiForSelection?: (sel: AgentSelectionContext, presetPrompt?: string) => void
     onQuoteToAgent?: (quote: Omit<AgentQuoteItem, 'id'>) => void
+    boxSelectLabel?: string
+    guidancePins?: CanvasGuidancePin[]
+    onSelectGuidancePin?: (id: string) => void
     onAddReviewComment?: (c: {
       source: 'canvas'
       line?: number
@@ -328,6 +341,9 @@ const PreviewPane = forwardRef<
     onDeleteModule,
     onAskAiForSelection,
     onQuoteToAgent,
+    boxSelectLabel,
+    guidancePins,
+    onSelectGuidancePin,
     onAddReviewComment,
     pendingCommentCount = 0,
     onRequireLogin,
@@ -1529,8 +1545,13 @@ const PreviewPane = forwardRef<
         }
         return out
       },
+      setBoxSelectMode: (on: boolean) => {
+        if (on && activeEditRef.current) finishTextEdit(true)
+        setBoxDraft(null)
+        setBoxSelectMode(on)
+      },
     }),
-    [activateTextEdit, compute],
+    [activateTextEdit, compute, finishTextEdit],
   )
 
   // 零闪烁 Shadow DOM 初始化 + 可选画布直改事件代理
@@ -3489,7 +3510,7 @@ const PreviewPane = forwardRef<
                       }`}
                     >
                       <Icon name="box-select" size={12} />
-                      <span>{boxSelectMode ? '拖拽框选中 (Esc 退出)' : '框选指给 Agent'}</span>
+                      <span>{boxSelectMode ? '拖拽框选中 (Esc 退出)' : boxSelectLabel || '框选指给 Agent'}</span>
                     </button>
                   )}
                   {onPaperViewChange && (
@@ -3745,6 +3766,16 @@ const PreviewPane = forwardRef<
                             height: heightScaled / zoomNow,
                           },
                         })
+                        const boxRect = paperBoxRef.current?.getBoundingClientRect()
+                        const rectPct: LiveGuidanceRect | undefined =
+                          boxRect && boxRect.width > 0 && boxRect.height > 0
+                            ? {
+                                leftPct: Number(((leftScaled / boxRect.width) * 100).toFixed(2)),
+                                topPct: Number(((topScaled / boxRect.height) * 100).toFixed(2)),
+                                widthPct: Number(((widthScaled / boxRect.width) * 100).toFixed(2)),
+                                heightPct: Number(((heightScaled / boxRect.height) * 100).toFixed(2)),
+                              }
+                            : undefined
                         onQuoteToAgent({
                           kind: 'region',
                           source: 'canvas',
@@ -3754,6 +3785,7 @@ const PreviewPane = forwardRef<
                           sectionTitle: captured.sectionTitle,
                           cssHint: captured.cssHint,
                           imageDataUrl: captured.imageDataUrl,
+                          rectPct,
                         })
                         setBoxSelectMode(false)
                       } finally {
@@ -3763,7 +3795,11 @@ const PreviewPane = forwardRef<
                   >
                     {!boxDraft && (
                       <div className="sticky top-2 mx-auto w-fit px-2.5 py-1 rounded-full border border-[var(--brand-ring)] bg-[var(--surface-card)] text-[11px] font-medium text-[var(--accent-fg)] pointer-events-none">
-                        {boxCapturing ? '正在截取所选区域与样式…' : '按住鼠标拖拽框选任意文字或排版区域，松手即引用给 AI Agent'}
+                        {boxCapturing
+                          ? '正在截取所选区域与样式…'
+                          : boxSelectLabel
+                            ? '按住鼠标拖拽框选任意问题区域，松手即可打上交互指导钉'
+                            : '按住鼠标拖拽框选任意文字或排版区域，松手即引用给 AI Agent'}
                       </div>
                     )}
                     {boxDraft && (() => {
@@ -3782,6 +3818,55 @@ const PreviewPane = forwardRef<
                         </div>
                       )
                     })()}
+                  </div>
+                )}
+
+                {/* 交互指导画布标记钉：按 A4 纸百分比精确锚定，任意缩放下 100% 跟随不漂移 */}
+                {guidancePins && guidancePins.length > 0 && cssReady && !boxSelectMode && (
+                  <div className="absolute inset-0 z-20 pointer-events-none">
+                    {guidancePins.map(pin => {
+                      const isResolved = pin.status === 'resolved'
+                      const isActive = Boolean(pin.active)
+                      return (
+                        <div
+                          key={pin.id}
+                          data-cv-guidance-pin={pin.id}
+                          className={`absolute rounded-[3px] transition-colors pointer-events-none ${
+                            isResolved
+                              ? 'border border-dashed border-[var(--status-success-fg)]/60 bg-[var(--status-success-bg)]/15'
+                              : isActive
+                                ? 'border-2 border-[#0072E5] bg-[#0072E5]/12'
+                                : 'border-[1.5px] border-dashed border-[#0072E5]/75 bg-[#0072E5]/[0.05]'
+                          }`}
+                          style={{
+                            left: `${pin.rect.leftPct}%`,
+                            top: `${pin.rect.topPct}%`,
+                            width: `${pin.rect.widthPct}%`,
+                            height: `${pin.rect.heightPct}%`,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            title={`#${pin.num} ${pin.comment}`}
+                            aria-label={`查看第 ${pin.num} 条交互指导：${pin.comment}`}
+                            onPointerDown={e => e.stopPropagation()}
+                            onClick={e => {
+                              e.stopPropagation()
+                              onSelectGuidancePin?.(pin.id)
+                            }}
+                            className={`pointer-events-auto absolute -top-3 -left-3 w-5 h-5 rounded-full font-studio-mono text-[10px] font-bold flex items-center justify-center border cursor-pointer transition-transform ${
+                              isActive ? 'scale-115' : 'hover:scale-110'
+                            } ${
+                              isResolved
+                                ? 'bg-[var(--status-success-fg)] text-white border-white'
+                                : 'bg-[#0072E5] text-white border-white'
+                            }`}
+                          >
+                            {pin.num}
+                          </button>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
 

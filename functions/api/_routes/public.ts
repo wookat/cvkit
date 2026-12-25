@@ -162,7 +162,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     return c.json(r.results ?? [])
   })
 
-  // 实时观摩流（支持免登录 24h 签名 watchToken ?t=lwt_... 或已登录简历所有者 JWT/cvk_*）
+  // 实时观摩流（支持免登录 24h 签名 watchToken ?t=lwt_... 或已登录简历所有者 JWT/cvk_*；所有者登录态自动开启导演台控制权 canControl）
   app.get('/live/:id', async c => {
     c.header('Cache-Control', 'no-store')
     const id = c.req.param('id')
@@ -172,25 +172,28 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     const sinceRev = sinceRaw !== undefined && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : undefined
     const sinceUpdatedAt = uRaw !== undefined && /^\d+$/.test(uRaw) ? Number(uRaw) : undefined
 
-    const tokenValid = watchToken ? await verifyLiveWatchToken(c.env.UPSTASH_KV, watchToken, id) : false
-    let authedUserId = ''
-    if (!tokenValid) {
-      const principal = await resolvePrincipal(c.req.raw, c.env, {
+    const [tokenValid, principal] = await Promise.all([
+      watchToken ? verifyLiveWatchToken(c.env.UPSTASH_KV, watchToken, id) : Promise.resolve(false),
+      resolvePrincipal(c.req.raw, c.env, {
         allowMcpToken: true,
         waitUntil: p => safeWaitUntil(c, p),
-      })
-      if (!principal) {
-        return problem(c, 401, 'unauthorized', '实时观摩链接无效或已过期，请让 Agent 重新生成或登录账号查看')
-      }
-      authedUserId = principal.userId
+      }).catch(() => null),
+    ])
+
+    if (!tokenValid && !principal) {
+      return problem(c, 401, 'unauthorized', '实时观摩链接无效或已过期，请让 Agent 重新生成或登录账号查看')
     }
 
     const state = await getResumeLiveState(c.env, id, { sinceRev, sinceUpdatedAt })
     if (!state) return notFound(c, '简历不存在或已被删除')
-    if (!tokenValid && state.userId !== authedUserId) {
+    const isOwner = Boolean(principal && principal.userId === state.userId)
+    if (!tokenValid && !isOwner) {
       return notFound(c, '简历不存在')
     }
-    return c.json(state.payload)
+    return c.json({
+      ...state.payload,
+      canControl: isOwner,
+    })
   })
 
   // POST /import-draft — 免登录 5 秒旧简历解析导入（IP 限流 + 6MB 限制 + 确定性结构化，零 AI 额度消耗）

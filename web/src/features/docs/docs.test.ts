@@ -29,7 +29,10 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(mcpSerialized).toContain('https://example.cvkit.test/api/mcp')
     expect(mcpSerialized).toContain('resume_image_style')
     expect(mcpSerialized).toContain('resume_ats_audit')
-    expect(mcpSerialized).toContain('29')
+    expect(mcpSerialized).toContain('resume_live_status')
+    expect(mcpSerialized).toContain('resume_guidance_list')
+    expect(mcpSerialized).toContain('resume_guidance_resolve')
+    expect(mcpSerialized).toContain('32')
 
     const ctrlCh = getDocChapter('agent-control', 'https://example.cvkit.test')
     const totalPrompts = ctrlCh.sections.reduce((acc, s) => acc + (s.prompts?.length ?? 0), 0)
@@ -63,7 +66,7 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(buildRouteUrl({ page: 'docs', docSlug: 'mcp-setup' })).toBe('/docs/mcp-setup')
   })
 
-  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 29 tools + 160 templates', () => {
+  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 32 tools + 160 templates', () => {
     const root = process.cwd()
     const agentSkill = readFileSync(resolve(root, '.agents/skills/cvkit/SKILL.md'), 'utf8')
     const publicSkill = readFileSync(resolve(root, 'public/skills/cvkit/SKILL.md'), 'utf8')
@@ -77,9 +80,12 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(pkgBridge).toBe(publicBridge)
 
     expect(agentSkill).toContain('160')
-    expect(agentSkill).toContain('29')
+    expect(agentSkill).toContain('32')
     expect(agentSkill).toContain('resume_image_style')
     expect(agentSkill).toContain('resume_ats_audit')
+    expect(agentSkill).toContain('resume_live_status')
+    expect(agentSkill).toContain('resume_guidance_list')
+    expect(agentSkill).toContain('resume_guidance_resolve')
     expect(agentSkill).toContain('CVMD 1.0')
     expect(agentSkill).not.toContain('114')
 

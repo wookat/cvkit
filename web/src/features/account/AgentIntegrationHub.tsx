@@ -1,4 +1,4 @@
-// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 29 工具 + 本机 Agent Bridge 桥接
+// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 32 工具 + 本机 Agent Bridge 桥接
 import { useEffect, useState } from 'react'
 import { resolveBrandOrigin } from '../../../../shared/brand'
 import type { BridgeDevice, McpTokenMeta } from '../../../../shared/types'
@@ -22,7 +22,7 @@ const CAPABILITY_PILLS = [
   { icon: 'layout-grid' as const, title: '160 套皮肤 · 22 场景 Playbook', desc: 'template_list / snippet_list / 10 份专家指南' },
   { icon: 'columns' as const, title: 'CVMD 1.0 Patch · 1–6 列两端对齐', desc: 'resume_patch / resume_insert_block / resume_layout_edit' },
   { icon: 'palette' as const, title: '自定义 CSS · 头像水印 · 视觉控页', desc: 'resume_style_set (customCss) / resume_image_style / resume_inspect' },
-  { icon: 'eye' as const, title: '免登录实时观摩 · PDF / Word 交付', desc: '/live/:id 蓝光实时同步 · resume_export (PDF/PNG/MD)' },
+  { icon: 'eye' as const, title: '实时协作导演台 · 对比与单步撤回', desc: '/live/:id 轨迹回放 · 并排/卷帘对比 · 框选指导钉' },
 ] as const
 
 export default function AgentIntegrationHub({
@@ -86,7 +86,7 @@ export default function AgentIntegrationHub({
       ),
     },
     codex: {
-      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 29 个简历工具）',
+      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 32 个简历工具）',
       code: `[mcp_servers.cvkit]
 url = "${mcpUrl}"
 http_headers = { Authorization = "Bearer ${tokenVal}" }`,
@@ -215,7 +215,7 @@ curl -sS -X POST "${origin}/api/export" \\
           <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
             AI Agent 接入中心（MCP v3 + Skill + 本地 Bridge）
           </h2>
-          <Badge tone="accent">29 个 MCP 工具</Badge>
+          <Badge tone="accent">32 个 MCP 工具</Badge>
           <Badge tone="success">实时观摩 /live</Badge>
           <a
             href="/docs/mcp-setup"
@@ -485,7 +485,7 @@ curl -sS -X POST "${origin}/api/export" \\
               第 3 步 · 安装 cvkit Agent Skill（强烈推荐）
             </h3>
             <p className="text-[11px] text-[var(--ink-muted)]">
-              安装后 Agent 会自动掌握 29 个工具编排、CVMD 1.0 多栏/图标语法、插图水印与 1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
+              安装后 Agent 会自动掌握 32 个工具编排、CVMD 1.0 多栏/图标语法、插图水印、实时协作导演台交互指导与 1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
             </p>
           </div>
           <Tabs

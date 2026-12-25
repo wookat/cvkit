@@ -81,7 +81,7 @@ const ZH = {
   'landing.featured.subtitle': '覆盖应届校招、技术开发、机械电气、考研复试、财会金融、传媒运营、医护与海外英文，更有创作者社区原创皮肤',
   'landing.featured.all': '查看全部 {total} 套模板',
   'landing.featured.use': '使用',
-  'landing.devbar.text': '开发者与 AI 效率玩家？支持一句话全自动接入 Codex、Claude Code、Antigravity、Cursor（29 工具 + 10 份专家 Playbook）',
+  'landing.devbar.text': '开发者与 AI 效率玩家？支持一句话全自动接入 Codex、Claude Code、Antigravity、Cursor（32 工具 + 10 份专家 Playbook）',
   'landing.devbar.cta': '前往接入配置',
   'landing.footer.byRole': '按职业找简历',
 
@@ -328,7 +328,7 @@ const EN: Record<I18nKey, string> = {
   'landing.featured.subtitle': 'Campus recruiting, tech, mechanical & EE, grad school, finance, media, healthcare, English & community originals',
   'landing.featured.all': 'Browse All {total} Templates',
   'landing.featured.use': 'Use',
-  'landing.devbar.text': 'Developer or AI power user? One-sentence setup for Codex, Claude Code, Antigravity & Cursor (29 MCP tools + 10 Playbooks)',
+  'landing.devbar.text': 'Developer or AI power user? One-sentence setup for Codex, Claude Code, Antigravity & Cursor (32 MCP tools + 10 Playbooks)',
   'landing.devbar.cta': 'Setup AI Assistant',
   'landing.footer.byRole': 'Browse by Role',
 

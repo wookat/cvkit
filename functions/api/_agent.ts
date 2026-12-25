@@ -42,6 +42,7 @@ import {
   computeChangedLines,
   getOrCreateLiveWatchToken,
   loadResumeExtras,
+  setLiveAgentStatus,
   snapshotResumeVersion,
   upsertResumeExtra,
 } from './_live'
@@ -1646,6 +1647,22 @@ export function runResumeAgentStream(
             const stepId = `r${round}_${tc.id}`
             const label = TOOL_LABELS[tc.function.name] || tc.function.name
             await emit({ type: 'tool_start', id: stepId, name: tc.function.name, label })
+            if (state.resumeId) {
+              const phase =
+                tc.function.name === 'inspect_visual' || tc.function.name === 'measure_layout'
+                  ? 'inspecting'
+                  : tc.function.name === 'update_design' || tc.function.name === 'switch_template'
+                    ? 'styling'
+                    : tc.function.name === 'trigger_export'
+                      ? 'exporting'
+                      : 'editing'
+              await setLiveAgentStatus(c.env.UPSTASH_KV, state.resumeId, {
+                phase,
+                tool: tc.function.name,
+                label,
+                detail: `内置多模态 Agent 正在执行「${label}」…`,
+              })
+            }
             let toolRes: { ok: boolean; summary: string; output: unknown }
             try {
               toolRes = await executeAgentTool(c, guard, state, tc, emit)
@@ -1711,6 +1728,9 @@ export function runResumeAgentStream(
         const msg = e instanceof Error ? e.message : String(e)
         await emit({ type: 'error', code: 'agent_error', message: `AI Agent 执行异常：${msg.slice(0, 120)}` })
       } finally {
+        if (state.resumeId) {
+          await setLiveAgentStatus(c.env.UPSTASH_KV, state.resumeId, null)
+        }
         safeClose()
       }
     },

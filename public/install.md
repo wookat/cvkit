@@ -76,7 +76,7 @@ MCP Endpoint：`https://codecv.zalize.com/api/mcp`（Streamable HTTP，Header：
 
 1. 若当前会话已立即加载 MCP 工具，直接调用 `template_list({ limit: 3 })` 验证返回 160 套模板成功；
 2. 若当前客户端需要重启会话才能加载新写入的 MCP 配置，可先用 HTTP 请求验证令牌有效：
-   `GET https://codecv.zalize.com/api/resumes`（携带 `Authorization: Bearer <USER_TOKEN>`，返回 `200` 即认证成功），并提醒用户「**新开一轮对话或重启客户端即可自动启用全部 29 个 cvkit MCP 工具**」。
+   `GET https://codecv.zalize.com/api/resumes`（携带 `Authorization: Bearer <USER_TOKEN>`，返回 `200` 即认证成功），并提醒用户「**新开一轮对话或重启客户端即可自动启用全部 32 个 cvkit MCP 工具**」。
 3. 安装成功后，用简洁中文告诉用户：
    - ✅ 已安装 cvkit Skill + 10 份全场景 Playbook（覆盖 22 种求职/升学/学术/出海场景 + 8 类人群 + 16 行业 KPI）；
    - ✅ 已完成 MCP Server 接入并校验令牌有效；

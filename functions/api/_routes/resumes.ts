@@ -3,7 +3,13 @@ import { Hono } from 'hono'
 import { and, asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
-import { ResumeExtrasSchema, SelectionSaveListSchema } from '../../../shared/schemas'
+import {
+  ActivityRevertSchema,
+  LiveGuidanceCreateSchema,
+  LiveGuidanceUpdateSchema,
+  ResumeExtrasSchema,
+  SelectionSaveListSchema,
+} from '../../../shared/schemas'
 import type { ResumeVersion } from '../../../shared/types'
 import { resolveEffectiveEntitlements } from '../../_auth'
 import { sanitizePaperOptions, sanitizePhotoDataUrl } from '../../_paper'
@@ -25,10 +31,16 @@ import { problem } from '../_errors'
 import {
   LIVE_WATCH_TTL_SEC,
   buildResumeLinks,
+  captureLiveStepState,
   computeChangedLines,
+  createLiveGuidance,
+  deleteLiveGuidance,
   getOrCreateLiveWatchToken,
+  listLiveGuidance,
   recordResumeActivity,
+  revertResumeActivityStep,
   snapshotResumeVersion,
+  updateLiveGuidance,
 } from '../_live'
 
 const ResumeBody = z.object({
@@ -160,6 +172,7 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
       .limit(1)
     if (!cur.length) return notFound(c, '简历不存在')
+    const beforeState = await captureLiveStepState(c.env.DB, rid)
     if (b.contentMd !== undefined && cur[0].contentMd && cur[0].contentMd !== b.contentMd) {
       await snapshotResumeVersion(c.env.DB, rid, cur[0].contentMd)
     }
@@ -179,12 +192,23 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       summaryParts.push(b.targetPages ? `目标 ${b.targetPages} 页` : '页数自适应')
     }
     if (summaryParts.length > 0) {
+      const afterState = beforeState
+        ? {
+            ...beforeState,
+            contentMd: b.contentMd !== undefined ? b.contentMd : beforeState.contentMd,
+            templateId: b.templateId !== undefined ? b.templateId : beforeState.templateId,
+            title: b.title !== undefined ? b.title : beforeState.title,
+            targetPages: b.targetPages !== undefined ? b.targetPages : beforeState.targetPages,
+          }
+        : null
       await recordResumeActivity(c.env.DB, {
         resumeId: rid,
         actor,
         action: b.contentMd !== undefined ? 'update_md' : 'update_meta',
         summary: summaryParts.join(' · '),
         changedLines,
+        beforeState,
+        afterState,
       })
     }
     return c.json({ ok: true })
@@ -244,6 +268,7 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .bind(c.req.param('vid'), rid)
       .first<{ content_md: string }>()
     if (!v) return notFound(c, '历史版本不存在')
+    const beforeState = await captureLiveStepState(c.env.DB, rid)
     const upgradedMd = migrateLegacyCodeCvMd(v.content_md || '')
     if (cur.contentMd && cur.contentMd !== upgradedMd) {
       await snapshotResumeVersion(c.env.DB, rid, cur.contentMd)
@@ -257,6 +282,9 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       actor: c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user',
       action: 'restore',
       summary: '恢复历史版本快照',
+      changedLines: computeChangedLines(cur.contentMd || '', upgradedMd),
+      beforeState,
+      afterState: beforeState ? { ...beforeState, contentMd: upgradedMd } : null,
     })
     return c.json({ ok: true, contentMd: upgradedMd })
   })
@@ -305,6 +333,7 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
   app.put('/resumes/:id/extras', async c => {
     const rid = c.req.param('id')
     if (!(await ownResume(c, rid))) return notFound(c, '简历不存在')
+    const beforeState = await captureLiveStepState(c.env.DB, rid)
     const map = ResumeExtrasSchema.parse(await c.req.json())
     const entries = Object.entries(map).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     const stmts = [
@@ -318,12 +347,89 @@ export function registerResumeRoutes(app: Hono<ApiEnv>) {
       .update(s.resume)
       .set({ updatedAt: now() })
       .where(and(eq(s.resume.id, rid), eq(s.resume.userId, c.get('userId'))))
+    const afterState = await captureLiveStepState(c.env.DB, rid)
     await recordResumeActivity(c.env.DB, {
       resumeId: rid,
       actor: c.get('principal').authKind === 'mcp_token' ? 'agent' : 'user',
       action: 'update_extras',
       summary: '更新排版样式 / 头像 / 分享设置',
+      beforeState,
+      afterState,
     })
+    return c.json({ ok: true })
+  })
+
+  // 单步精准撤回（支持 cherry-pick 仅撤回该步或 rollback-to-before 回退至该步之前）
+  app.post('/resumes/:id/activities/:aid/revert', async c => {
+    const rid = c.req.param('id')
+    const aid = Number(c.req.param('aid'))
+    if (!Number.isInteger(aid) || aid <= 0) {
+      return problem(c, 400, 'validation_error', '无效的步骤编号')
+    }
+    const body = ActivityRevertSchema.parse(await c.req.json().catch(() => ({})))
+    const res = await revertResumeActivityStep(c.env.DB, {
+      resumeId: rid,
+      userId: c.get('userId'),
+      activityId: aid,
+      mode: body.mode,
+    })
+    if (!res.ok) {
+      return c.json(res, res.conflict ? 409 : 400)
+    }
+    return c.json(res)
+  })
+
+  // 实时观摩页交互指导（画布框选定位钉 + 问题意见 CRUD）
+  app.get('/resumes/:id/guidance', async c => {
+    const rid = c.req.param('id')
+    if (!(await ownResume(c, rid))) return notFound(c, '简历不存在')
+    const onlyOpen = c.req.query('status') === 'open'
+    return c.json(await listLiveGuidance(c.env.DB, rid, { onlyOpen }))
+  })
+
+  app.post('/resumes/:id/guidance', async c => {
+    const rid = c.req.param('id')
+    if (!(await ownResume(c, rid))) return notFound(c, '简历不存在')
+    const b = LiveGuidanceCreateSchema.parse(await c.req.json())
+    const created = await createLiveGuidance(c.env.DB, {
+      resumeId: rid,
+      userId: c.get('userId'),
+      kind: b.kind,
+      rect: b.rect ?? null,
+      lineStart: b.lineStart ?? null,
+      lineEnd: b.lineEnd ?? null,
+      sectionTitle: b.sectionTitle,
+      excerpt: b.excerpt,
+      cssHint: b.cssHint,
+      imageDataUrl: b.imageDataUrl,
+      comment: b.comment,
+    })
+    return c.json(created, 201)
+  })
+
+  app.patch('/resumes/:id/guidance/:gid', async c => {
+    const rid = c.req.param('id')
+    const gid = c.req.param('gid')
+    if (!(await ownResume(c, rid))) return notFound(c, '简历不存在')
+    const b = LiveGuidanceUpdateSchema.parse(await c.req.json())
+    const updated = await updateLiveGuidance(c.env.DB, {
+      resumeId: rid,
+      userId: c.get('userId'),
+      guidanceId: gid,
+      status: b.status,
+      resolutionNote: b.resolutionNote,
+      comment: b.comment,
+    })
+    if (!updated) return notFound(c, '指导批注不存在')
+    return c.json(updated)
+  })
+
+  app.delete('/resumes/:id/guidance/:gid', async c => {
+    const rid = c.req.param('id')
+    const gid = c.req.param('gid')
+    if (!(await ownResume(c, rid))) return notFound(c, '简历不存在')
+    const deleted = await deleteLiveGuidance(c.env.DB, rid, c.get('userId'), gid)
+    if (!deleted) return notFound(c, '指导批注不存在')
     return c.json({ ok: true })
   })
 }

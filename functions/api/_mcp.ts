@@ -44,13 +44,18 @@ import { problem } from './_errors'
 import { measureResume, renderResume, type RenderOutput } from './_export'
 import {
   buildResumeLinks,
+  captureLiveStepState,
   computeChangedLines,
   deleteResumeExtra,
   getOrCreateLiveWatchToken,
+  listLiveGuidance,
+  listOpenGuidanceForMcp,
   listResumeActivities,
   loadResumeExtras,
   recordResumeActivity,
+  setLiveAgentStatus,
   snapshotResumeVersion,
+  updateLiveGuidance,
   upsertResumeExtra,
 } from './_live'
 import {
@@ -404,6 +409,13 @@ export default function mcpRoute() {
           action: 'create',
           summary: `Agent 创建简历「${finalTitle}」（模板 ${normTpl}）`,
           changedLines: finalMd ? [0, 1, 2] : [],
+          afterState: {
+            contentMd: finalMd,
+            templateId: normTpl,
+            title: finalTitle,
+            targetPages: row.targetPages,
+            opts: {},
+          },
         })
         const links = await linksFor(row.id)
         return jsonText({
@@ -427,9 +439,10 @@ export default function mcpRoute() {
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
-        const [extras, activities] = await Promise.all([
+        const [extras, activities, pendingGuidance] = await Promise.all([
           loadResumeExtras(c.env.DB, resumeId),
           listResumeActivities(c.env.DB, resumeId, 10),
+          listOpenGuidanceForMcp(c.env.DB, resumeId),
         ])
         const rawMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
         const md = migrateLegacyCodeCvMd(rawMd)
@@ -447,7 +460,15 @@ export default function mcpRoute() {
           updatedAt: r.updatedAt,
           ...links,
           md: withLineNumbers ? formatNumberedLines(md) : md,
-          activities,
+          activities: activities.map(a => ({
+            id: a.id,
+            actor: a.actor,
+            action: a.action,
+            summary: a.summary,
+            changedLines: a.changedLines,
+            createdAt: a.createdAt,
+          })),
+          ...(pendingGuidance.length ? { pendingUserGuidance: pendingGuidance } : {}),
         })
       },
     )
@@ -526,6 +547,7 @@ export default function mcpRoute() {
       },
       async ({ resumeId, title, templateId, targetPages, targetJd }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const beforeState = await captureLiveStepState(c.env.DB, resumeId)
         const patch: Partial<typeof s.resume.$inferInsert> = { updatedAt: now() }
         const desc: string[] = []
         if (title !== undefined) {
@@ -550,14 +572,32 @@ export default function mcpRoute() {
           .update(s.resume)
           .set(patch)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+        const afterState = beforeState
+          ? {
+              ...beforeState,
+              ...(title !== undefined ? { title } : {}),
+              ...(patch.templateId !== undefined ? { templateId: patch.templateId } : {}),
+              ...(targetPages !== undefined ? { targetPages } : {}),
+            }
+          : null
         await recordResumeActivity(c.env.DB, {
           resumeId,
           actor: 'agent',
           action: 'update_meta',
           summary: desc.join(' · ') || '更新简历元信息',
+          beforeState,
+          afterState,
         })
-        const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, ...links })
+        const [links, pendingGuidance] = await Promise.all([
+          linksFor(resumeId),
+          listOpenGuidanceForMcp(c.env.DB, resumeId),
+        ])
+        return jsonText({
+          ok: true,
+          resumeId,
+          ...links,
+          ...(pendingGuidance.length ? { pendingUserGuidance: pendingGuidance } : {}),
+        })
       },
     )
 
@@ -567,6 +607,7 @@ export default function mcpRoute() {
       { resumeId: z.string(), targetPages: z.number().int().min(1).max(10).nullable() },
       async ({ resumeId, targetPages }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const beforeState = await captureLiveStepState(c.env.DB, resumeId)
         await db
           .update(s.resume)
           .set({ targetPages, updatedAt: now() })
@@ -576,6 +617,8 @@ export default function mcpRoute() {
           actor: 'agent',
           action: 'set_pages',
           summary: targetPages ? `设置目标页数为 ${targetPages} 页` : '取消页数限制（自适应）',
+          beforeState,
+          afterState: beforeState ? { ...beforeState, targetPages } : null,
         })
         const links = await linksFor(resumeId)
         return jsonText({ ok: true, resumeId, targetPages, ...links })
@@ -621,22 +664,44 @@ export default function mcpRoute() {
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
-        const prevMd = r.contentMd || ''
-        if (prevMd && prevMd !== md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
-        const changedLines = computeChangedLines(prevMd, md)
-        await db
-          .update(s.resume)
-          .set({ contentMd: md, updatedAt: now() })
-          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-        await recordResumeActivity(c.env.DB, {
-          resumeId,
-          actor: 'agent',
-          action: 'md_set',
-          summary: summary?.trim() || `更新简历正文（变动 ${changedLines.length} 行）`,
-          changedLines,
+        await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, {
+          phase: 'editing',
+          tool: 'resume_md_set',
+          label: '整文改写简历正文',
+          detail: summary?.trim() || '正在写入新版 CVMD 1.0 正文',
         })
-        const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, changedLines: changedLines.map(n => n + 1), ...links })
+        try {
+          const beforeState = await captureLiveStepState(c.env.DB, resumeId)
+          const prevMd = r.contentMd || ''
+          if (prevMd && prevMd !== md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+          const changedLines = computeChangedLines(prevMd, md)
+          await db
+            .update(s.resume)
+            .set({ contentMd: md, updatedAt: now() })
+            .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+          await recordResumeActivity(c.env.DB, {
+            resumeId,
+            actor: 'agent',
+            action: 'md_set',
+            summary: summary?.trim() || `更新简历正文（变动 ${changedLines.length} 行）`,
+            changedLines,
+            beforeState,
+            afterState: beforeState ? { ...beforeState, contentMd: md } : null,
+          })
+          const [links, pendingGuidance] = await Promise.all([
+            linksFor(resumeId),
+            listOpenGuidanceForMcp(c.env.DB, resumeId),
+          ])
+          return jsonText({
+            ok: true,
+            resumeId,
+            changedLines: changedLines.map(n => n + 1),
+            ...links,
+            ...(pendingGuidance.length ? { pendingUserGuidance: pendingGuidance } : {}),
+          })
+        } finally {
+          await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, null)
+        }
       },
     )
 
@@ -654,30 +719,47 @@ export default function mcpRoute() {
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
-        const prevMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
-        const patched = applyResumePatches(prevMd, edits as ResumePatchOp[])
-        if (!patched.ok) return toolErr('patch_failed', patched.error)
-        if (prevMd && prevMd !== patched.md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
-        await db
-          .update(s.resume)
-          .set({ contentMd: patched.md, updatedAt: now() })
-          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-        await recordResumeActivity(c.env.DB, {
-          resumeId,
-          actor: 'agent',
-          action: 'patch',
-          summary: summary?.trim() || `精准修改 ${patched.appliedCount} 处内容`,
-          changedLines: patched.changedLines,
+        await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, {
+          phase: 'editing',
+          tool: 'resume_patch',
+          label: '精准修改简历内容',
+          detail: summary?.trim() || `正在应用 ${edits.length} 处局部修改`,
         })
-        const links = await linksFor(resumeId)
-        return jsonText({
-          ok: true,
-          resumeId,
-          appliedCount: patched.appliedCount,
-          changedLines: patched.changedLines.map(n => n + 1),
-          lineCount: patched.md.split('\n').length,
-          ...links,
-        })
+        try {
+          const beforeState = await captureLiveStepState(c.env.DB, resumeId)
+          const prevMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+          const patched = applyResumePatches(prevMd, edits as ResumePatchOp[])
+          if (!patched.ok) return toolErr('patch_failed', patched.error)
+          if (prevMd && prevMd !== patched.md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
+          await db
+            .update(s.resume)
+            .set({ contentMd: patched.md, updatedAt: now() })
+            .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+          await recordResumeActivity(c.env.DB, {
+            resumeId,
+            actor: 'agent',
+            action: 'patch',
+            summary: summary?.trim() || `精准修改 ${patched.appliedCount} 处内容`,
+            changedLines: patched.changedLines,
+            beforeState,
+            afterState: beforeState ? { ...beforeState, contentMd: patched.md } : null,
+          })
+          const [links, pendingGuidance] = await Promise.all([
+            linksFor(resumeId),
+            listOpenGuidanceForMcp(c.env.DB, resumeId),
+          ])
+          return jsonText({
+            ok: true,
+            resumeId,
+            appliedCount: patched.appliedCount,
+            changedLines: patched.changedLines.map(n => n + 1),
+            lineCount: patched.md.split('\n').length,
+            ...links,
+            ...(pendingGuidance.length ? { pendingUserGuidance: pendingGuidance } : {}),
+          })
+        } finally {
+          await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, null)
+        }
       },
     )
 
@@ -715,6 +797,7 @@ export default function mcpRoute() {
             firstEditableOffset: 0,
           }
         }
+        const beforeState = await captureLiveStepState(c.env.DB, resumeId)
         const prevMd = r.contentMd || ''
         const res = insertSnippetIntoMd(prevMd, snippet, afterLine !== undefined ? afterLine - 1 : undefined)
         if (prevMd && prevMd !== res.md) await snapshotResumeVersion(c.env.DB, resumeId, prevMd)
@@ -729,6 +812,8 @@ export default function mcpRoute() {
           action: 'insert_block',
           summary: summary?.trim() || `插入模块「${snippet.label}」`,
           changedLines: changedLines.length ? changedLines : [res.focusLineIdx],
+          beforeState,
+          afterState: beforeState ? { ...beforeState, contentMd: res.md } : null,
         })
         const links = await linksFor(resumeId)
         return jsonText({
@@ -774,6 +859,7 @@ export default function mcpRoute() {
           .from(s.resume)
           .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
         if (!r) return toolErr('not_found', '简历不存在')
+        const beforeState = await captureLiveStepState(c.env.DB, resumeId)
         const prevMd = r.contentMd || ''
         const res = applyLayoutEdit(prevMd, { line, action, col, align, width, placeholder })
         if (!res.ok) return toolErr('layout_edit_failed', res.error)
@@ -788,6 +874,8 @@ export default function mcpRoute() {
           action: 'layout_edit',
           summary: summary?.trim() || res.summary,
           changedLines: res.changedLines,
+          beforeState,
+          afterState: beforeState ? { ...beforeState, contentMd: res.md } : null,
         })
         const links = await linksFor(resumeId)
         return jsonText({ ok: true, resumeId, changedLines: res.changedLines.map(n => n + 1), ...links })
@@ -836,54 +924,79 @@ export default function mcpRoute() {
         summary,
       }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
-        const cur = await loadResumeExtras(c.env.DB, resumeId)
-        const base: PaperOptions = reset ? { avatar: cur.opts.avatar, images: cur.opts.images } : { ...cur.opts }
-        if (color !== undefined) base.color = color
-        if (fontSize !== undefined) base.fontSize = fontSize
-        if (lineHeight !== undefined) base.lineHeight = lineHeight
-        if (fontFamily !== undefined) base.fontFamily = fontFamily
-        if (paperSize !== undefined) base.paperSize = paperSize
-        if (atsBlind !== undefined) base.atsBlind = atsBlind || undefined
-        if (marginY !== undefined) base.marginY = marginY
-        if (marginX !== undefined) base.marginX = marginX
-        if (letterSpacing !== undefined) base.letterSpacing = letterSpacing
-        if (paragraphGap !== undefined) base.paragraphGap = paragraphGap
-        if (moduleGap !== undefined) base.moduleGap = moduleGap
-        if (justify !== undefined) base.justify = justify || undefined
-        if (elementStyles !== undefined) {
-          base.elementStyles = elementStyles as PaperOptions['elementStyles']
-        }
-        if (customCss !== undefined) base.customCss = customCss || undefined
-        const safeOpts = sanitizePaperOptions(base)
-        await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(safeOpts))
-        await db
-          .update(s.resume)
-          .set({ updatedAt: now() })
-          .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
-        await recordResumeActivity(c.env.DB, {
-          resumeId,
-          actor: 'agent',
-          action: 'style_set',
-          summary:
-            summary?.trim() ||
-            (reset
-              ? '重置排版样式为模板默认'
-              : `调整排版样式（${[
-                  color ? `配色 ${color}` : '',
-                  fontSize ? `字号 ${fontSize}px` : '',
-                  lineHeight ? `行距 ${lineHeight}` : '',
-                  letterSpacing !== undefined ? `字距 ${letterSpacing}px` : '',
-                  paragraphGap !== undefined ? `段距 ${paragraphGap}px` : '',
-                  moduleGap !== undefined ? `模块距 ${moduleGap}px` : '',
-                  fontFamily ? `字体 ${fontFamily}` : '',
-                  paperSize ? `纸张 ${paperSize.toUpperCase()}` : '',
-                  atsBlind !== undefined ? (atsBlind ? '开启无照片ATS模式' : '关闭无照片ATS模式') : '',
-                ]
-                  .filter(Boolean)
-                  .join(' / ') || '样式微调'}）`),
+        await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, {
+          phase: 'styling',
+          tool: 'resume_style_set',
+          label: '调整排版与自定义 CSS 样式',
+          detail: summary?.trim() || (customCss ? '正在应用自定义 CSS 视觉美化' : '正在微调排版密度与配色'),
         })
-        const links = await linksFor(resumeId, cur.shared)
-        return jsonText({ ok: true, resumeId, opts: safeOpts, ...links })
+        try {
+          const [beforeState, cur] = await Promise.all([
+            captureLiveStepState(c.env.DB, resumeId),
+            loadResumeExtras(c.env.DB, resumeId),
+          ])
+          const base: PaperOptions = reset ? { avatar: cur.opts.avatar, images: cur.opts.images } : { ...cur.opts }
+          if (color !== undefined) base.color = color
+          if (fontSize !== undefined) base.fontSize = fontSize
+          if (lineHeight !== undefined) base.lineHeight = lineHeight
+          if (fontFamily !== undefined) base.fontFamily = fontFamily
+          if (paperSize !== undefined) base.paperSize = paperSize
+          if (atsBlind !== undefined) base.atsBlind = atsBlind || undefined
+          if (marginY !== undefined) base.marginY = marginY
+          if (marginX !== undefined) base.marginX = marginX
+          if (letterSpacing !== undefined) base.letterSpacing = letterSpacing
+          if (paragraphGap !== undefined) base.paragraphGap = paragraphGap
+          if (moduleGap !== undefined) base.moduleGap = moduleGap
+          if (justify !== undefined) base.justify = justify || undefined
+          if (elementStyles !== undefined) {
+            base.elementStyles = elementStyles as PaperOptions['elementStyles']
+          }
+          if (customCss !== undefined) base.customCss = customCss || undefined
+          const safeOpts = sanitizePaperOptions(base)
+          await upsertResumeExtra(c.env.DB, resumeId, 'paper_opts', JSON.stringify(safeOpts))
+          await db
+            .update(s.resume)
+            .set({ updatedAt: now() })
+            .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+          await recordResumeActivity(c.env.DB, {
+            resumeId,
+            actor: 'agent',
+            action: 'style_set',
+            summary:
+              summary?.trim() ||
+              (reset
+                ? '重置排版样式为模板默认'
+                : `调整排版样式（${[
+                    color ? `配色 ${color}` : '',
+                    fontSize ? `字号 ${fontSize}px` : '',
+                    lineHeight ? `行距 ${lineHeight}` : '',
+                    letterSpacing !== undefined ? `字距 ${letterSpacing}px` : '',
+                    paragraphGap !== undefined ? `段距 ${paragraphGap}px` : '',
+                    moduleGap !== undefined ? `模块距 ${moduleGap}px` : '',
+                    fontFamily ? `字体 ${fontFamily}` : '',
+                    paperSize ? `纸张 ${paperSize.toUpperCase()}` : '',
+                    customCss !== undefined ? '自定义 CSS' : '',
+                    atsBlind !== undefined ? (atsBlind ? '开启无照片ATS模式' : '关闭无照片ATS模式') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' / ') || '样式微调'}）`),
+            beforeState,
+            afterState: beforeState ? { ...beforeState, opts: safeOpts as Record<string, unknown> } : null,
+          })
+          const [links, pendingGuidance] = await Promise.all([
+            linksFor(resumeId, cur.shared),
+            listOpenGuidanceForMcp(c.env.DB, resumeId),
+          ])
+          return jsonText({
+            ok: true,
+            resumeId,
+            opts: safeOpts,
+            ...links,
+            ...(pendingGuidance.length ? { pendingUserGuidance: pendingGuidance } : {}),
+          })
+        } finally {
+          await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, null)
+        }
       },
     )
 
@@ -927,7 +1040,10 @@ export default function mcpRoute() {
         summary,
       }) => {
         if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
-        const cur = await loadResumeExtras(c.env.DB, resumeId)
+        const [beforeState, cur] = await Promise.all([
+          captureLiveStepState(c.env.DB, resumeId),
+          loadResumeExtras(c.env.DB, resumeId),
+        ])
         let savedPhotoPath: string | undefined
         if (clearPhoto) {
           await deleteResumeExtra(c.env.DB, resumeId, 'photo')
@@ -987,6 +1103,14 @@ export default function mcpRoute() {
           actor: 'agent',
           action: 'avatar_set',
           summary: summary?.trim() || (clearPhoto ? '移除自定义头像' : photoDataUrl ? '更新简历头像并定位' : '调整头像样式与质感'),
+          beforeState,
+          afterState: beforeState
+            ? {
+                ...beforeState,
+                opts: nextOpts as Record<string, unknown>,
+                ...(clearPhoto ? { photo: undefined } : savedPhotoPath ? { photo: savedPhotoPath } : {}),
+              }
+            : null,
         })
         const links = await linksFor(resumeId, cur.shared)
         return jsonText({ ok: true, resumeId, ...(savedPhotoPath ? { photo: savedPhotoPath } : {}), opts: nextOpts, ...links })
@@ -1053,6 +1177,7 @@ export default function mcpRoute() {
           }
         }
 
+        const beforeState = await captureLiveStepState(c.env.DB, resumeId)
         const prevMd = r.contentMd || ''
         let cursorOffset: number | undefined
         if (afterLine !== undefined) {
@@ -1101,6 +1226,10 @@ export default function mcpRoute() {
           action: 'image_insert',
           summary: summary?.trim() || `插入正文图片「${alt}」`,
           changedLines,
+          beforeState,
+          afterState: beforeState
+            ? { ...beforeState, contentMd: nextMd, opts: nextOpts as Record<string, unknown> }
+            : null,
         })
         const links = await linksFor(resumeId, cur.shared)
         return jsonText({
@@ -1161,7 +1290,10 @@ export default function mcpRoute() {
         if (!safeSrc || (safeSrc.startsWith('https://') && safeSrc.length > 240)) {
           return toolErr('validation_error', 'imageSrc 必须是合法的 /i/<key>、/images/... 短链或不超过 240 字符的 https:// 链接')
         }
-        const cur = await loadResumeExtras(c.env.DB, resumeId)
+        const [beforeState, cur] = await Promise.all([
+          captureLiveStepState(c.env.DB, resumeId),
+          loadResumeExtras(c.env.DB, resumeId),
+        ])
         const key = canonicalImageKey(safeSrc, occurrence)
 
         if (remove) {
@@ -1184,6 +1316,10 @@ export default function mcpRoute() {
             action: 'image_style',
             summary: summary?.trim() || '移除正文图片',
             changedLines: computeChangedLines(prevMd, nextMd),
+            beforeState,
+            afterState: beforeState
+              ? { ...beforeState, contentMd: nextMd, opts: nextOpts as Record<string, unknown> }
+              : null,
           })
           const links = await linksFor(resumeId, cur.shared)
           return jsonText({ ok: true, resumeId, removedKey: key, opts: nextOpts, ...links })
@@ -1283,6 +1419,7 @@ export default function mcpRoute() {
           .bind(versionId, resumeId)
           .first<{ content_md: string }>()
         if (!v) return toolErr('not_found', '历史版本不存在')
+        const beforeState = await captureLiveStepState(c.env.DB, resumeId)
         const restoredMd = migrateLegacyCodeCvMd(v.content_md)
         if (r.contentMd && r.contentMd !== restoredMd) {
           await snapshotResumeVersion(c.env.DB, resumeId, r.contentMd)
@@ -1298,6 +1435,8 @@ export default function mcpRoute() {
           action: 'restore',
           summary: '回滚至历史版本快照',
           changedLines,
+          beforeState,
+          afterState: beforeState ? { ...beforeState, contentMd: restoredMd } : null,
         })
         const links = await linksFor(resumeId)
         return jsonText({ ok: true, resumeId, versionId, changedLines: changedLines.map(n => n + 1), ...links })
@@ -1335,7 +1474,20 @@ export default function mcpRoute() {
           shared = extras.shared
         }
         if (!isValidTemplateId(tpl)) return toolErr('validation_error', 'templateId 不在有效模板列表中')
-        const out = await renderKind(c, contentMd, tpl, 'png', false, tp, savedOpts, savedPhoto)
+        if (resumeId) {
+          await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, {
+            phase: 'inspecting',
+            tool: 'resume_inspect',
+            label: '正在视觉渲染自查',
+            detail: '正在渲染高清 A4 成图并测量页数与版面留白…',
+          })
+        }
+        let out: RenderOutput | null = null
+        try {
+          out = await renderKind(c, contentMd, tpl, 'png', false, tp, savedOpts, savedPhoto)
+        } finally {
+          if (resumeId) await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, null)
+        }
         if (!out) return toolErr('render_failed', '渲染服务暂不可用')
 
         // 超页时自动附带各小节像素高度，便于 Agent 精准决定裁切哪一节
@@ -1363,6 +1515,7 @@ export default function mcpRoute() {
           })
           links = await linksFor(resumeId, shared)
         }
+        const pendingGuidance = resumeId ? await listOpenGuidanceForMcp(c.env.DB, resumeId) : []
         return {
           content: [
             { type: 'image' as const, data: b64(out.bytes), mimeType: 'image/png' },
@@ -1372,6 +1525,7 @@ export default function mcpRoute() {
                 ...out.metrics,
                 ...(sectionHeights ? { sectionHeights } : {}),
                 ...links,
+                ...(pendingGuidance.length ? { pendingUserGuidance: pendingGuidance } : {}),
               }),
             },
           ],
@@ -1507,6 +1661,104 @@ export default function mcpRoute() {
             .map(x => ({ status: x.status, label: x.labelZh, detail: x.detailZh })),
           jdMatch: report.jdMatch ?? null,
         })
+      },
+    )
+
+    // =========================================================================
+    // 6. 实时观摩导演台协同工具（3 工具：过程状态播报 + 读取/解决用户框选指导）
+    // =========================================================================
+    server.tool(
+      'resume_live_status',
+      '向 /live/:id 实时观摩页播报 Agent 当前正在执行的思考/步骤（如「正在精简项目经历第 2 条以控回 1 页」），传 clear=true 可立即清除状态条。',
+      {
+        resumeId: z.string(),
+        phase: z.enum(['thinking', 'editing', 'styling', 'inspecting', 'exporting']).optional().default('thinking'),
+        label: z.string().max(80).optional().default('Agent 正在分析与规划'),
+        detail: z.string().max(180).optional(),
+        sectionTitle: z.string().max(80).optional(),
+        clear: z.boolean().optional().default(false),
+      },
+      async ({ resumeId, phase, label, detail, sectionTitle, clear }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        if (clear) {
+          await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, null)
+          return jsonText({ ok: true, resumeId, cleared: true })
+        }
+        await setLiveAgentStatus(c.env.UPSTASH_KV, resumeId, {
+          phase,
+          tool: 'resume_live_status',
+          label,
+          detail,
+          sectionTitle,
+        })
+        return jsonText({ ok: true, resumeId, phase, label, detail: detail || '' })
+      },
+    )
+
+    server.tool(
+      'resume_guidance_list',
+      '读取用户在 /live/:id 实时观摩页画布上框选或提交的交互指导（含 L# 行号范围、模块名、DOM 计算样式与问题意见），便于 Agent 逐条精准修复。',
+      {
+        resumeId: z.string(),
+        onlyOpen: z.boolean().optional().default(true),
+      },
+      async ({ resumeId, onlyOpen }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const items = await listLiveGuidance(c.env.DB, resumeId, { onlyOpen })
+        const content: Array<
+          | { type: 'text'; text: string }
+          | { type: 'image'; data: string; mimeType: string }
+        > = [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              resumeId,
+              count: items.length,
+              items: items.map(g => ({
+                id: g.id,
+                status: g.status,
+                kind: g.kind,
+                lineStart: g.lineStart,
+                lineEnd: g.lineEnd,
+                sectionTitle: g.sectionTitle,
+                excerpt: g.excerpt,
+                cssHint: g.cssHint,
+                comment: g.comment,
+                resolutionNote: g.resolutionNote,
+                hasScreenshot: Boolean(g.imageDataUrl),
+                createdAt: g.createdAt,
+              })),
+            }),
+          },
+        ]
+        for (const g of items.filter(x => x.status === 'open' && x.imageDataUrl).slice(0, 3)) {
+          const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(g.imageDataUrl || '')
+          if (m) content.push({ type: 'image', data: m[2], mimeType: m[1] })
+        }
+        return { content }
+      },
+    )
+
+    server.tool(
+      'resume_guidance_resolve',
+      '将用户在 /live/:id 提交的指定交互指导标记为已解决（或重新打开），实时同步到观摩页画布钉子。',
+      {
+        resumeId: z.string(),
+        guidanceId: z.string(),
+        resolutionNote: z.string().max(400).optional().default('已按指导意见完成修改'),
+        status: z.enum(['resolved', 'open']).optional().default('resolved'),
+      },
+      async ({ resumeId, guidanceId, resolutionNote, status }) => {
+        if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
+        const updated = await updateLiveGuidance(c.env.DB, {
+          resumeId,
+          userId,
+          guidanceId,
+          status,
+          resolutionNote,
+        })
+        if (!updated) return toolErr('not_found', '未找到对应的指导意见')
+        return jsonText({ ok: true, guidance: updated })
       },
     )
 

@@ -88,6 +88,23 @@ export interface ResumeVersion {
   createdAt: number
 }
 
+export interface LiveStepState {
+  contentMd: string
+  templateId: string
+  title: string
+  targetPages: number | null
+  opts: Record<string, unknown>
+  photo?: string
+}
+
+export interface LiveStepDiffStats {
+  addedLines: number
+  removedLines: number
+  styleChanges: string[]
+  templateChanged: boolean
+  titleChanged: boolean
+}
+
 export interface ResumeActivityItem {
   id: number
   resumeId: string
@@ -95,7 +112,58 @@ export interface ResumeActivityItem {
   action: string
   summary: string
   changedLines: number[]
+  beforeState?: LiveStepState | null
+  afterState?: LiveStepState | null
+  diffStats?: LiveStepDiffStats | null
+  revertedAt?: number | null
+  revertedByActivityId?: number | null
   createdAt: number
+}
+
+export interface LiveAgentStatus {
+  phase: 'thinking' | 'editing' | 'styling' | 'inspecting' | 'exporting'
+  tool: string
+  label: string
+  detail?: string
+  sectionTitle?: string
+  startedAt: number
+  updatedAt: number
+}
+
+export interface LiveGuidanceRect {
+  leftPct: number
+  topPct: number
+  widthPct: number
+  heightPct: number
+}
+
+export interface ResumeLiveGuidanceItem {
+  id: string
+  resumeId: string
+  kind: 'region' | 'general'
+  rect?: LiveGuidanceRect | null
+  lineStart?: number | null
+  lineEnd?: number | null
+  sectionTitle: string
+  excerpt: string
+  cssHint: string
+  imageDataUrl?: string
+  comment: string
+  status: 'open' | 'resolved'
+  resolutionNote: string
+  createdAt: number
+  resolvedAt?: number | null
+}
+
+export interface RevertActivityResult {
+  ok: boolean
+  conflict?: boolean
+  reason?: string
+  subsequentCount?: number
+  mode?: 'cherry-pick' | 'rollback-to-before'
+  activityId?: number
+  newActivityId?: number
+  summary?: string
 }
 
 export interface ResumeLiveSnapshot {
@@ -113,8 +181,11 @@ export interface ResumeLivePayload {
   changed: boolean
   rev: number
   updatedAt: number
+  canControl?: boolean
+  liveStatus?: LiveAgentStatus | null
   resume?: ResumeLiveSnapshot
   activities?: ResumeActivityItem[]
+  guidance?: ResumeLiveGuidanceItem[]
 }
 
 export interface LiveTokenResponse {
@@ -305,6 +376,8 @@ export interface AgentQuoteItem {
   sectionTitle?: string
   /** 框选区域内涉及的 DOM 选择器与计算样式摘要（供 Agent 精准写 customCss 或改版式） */
   cssHint?: string
+  /** 可选：框选区域在 A4 纸张中的百分比矩形坐标（用于观摩页渲染编号定位钉） */
+  rectPct?: LiveGuidanceRect
   /** 可选：框选区域或局部画布的 PNG/JPEG Data URL（多模态模型直接看图） */
   imageDataUrl?: string
 }

@@ -11,6 +11,7 @@ import type {
   CommunityTemplateItem,
   GalleryResumeSummary,
   ItemVariant,
+  LiveGuidanceRect,
   LiveTokenResponse,
   MasterBundle,
   MasterItem,
@@ -25,9 +26,11 @@ import type {
   ProgressRecord,
   PublicAiInfo,
   ResumeDetail,
+  ResumeLiveGuidanceItem,
   ResumeLivePayload,
   ResumeSummary,
   ResumeVersion,
+  RevertActivityResult,
   SelectionRef,
 } from '../../../../shared/types'
 import { zalizeAuth } from '../zalize'
@@ -350,12 +353,62 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : ''
     const path = `/live/${encodeURIComponent(id)}${suffix}`
     if (params?.token) {
-      const res = await fetch(BASE + path, { signal: params.signal, cache: 'no-store' })
+      // 携带可选登录态 JWT：已登录的简历所有者自动激活导演台控制权（单步撤回/框选指导/现场派单），未登录访客保持只读观摩
+      const res = await doFetch(path, { signal: params.signal, cache: 'no-store' }, false)
       if (!res.ok) throw await parseError(res)
       return (await res.json()) as ResumeLivePayload
     }
     return req<ResumeLivePayload>(path, { signal: params?.signal, cache: 'no-store' })
   },
+  revertResumeActivity: async (
+    resumeId: string,
+    activityId: number,
+    mode: 'cherry-pick' | 'rollback-to-before' = 'cherry-pick',
+  ): Promise<RevertActivityResult> => {
+    const path = `/resumes/${encodeURIComponent(resumeId)}/activities/${activityId}/revert`
+    const init: RequestInit = { method: 'POST', body: JSON.stringify({ mode }) }
+    let r = await doFetch(path, init, false)
+    if (r.status === 401) r = await doFetch(path, init, true)
+    const body = (await r.json().catch(() => null)) as RevertActivityResult | null
+    if (r.status === 409 && body?.conflict) return body
+    if (!r.ok) throw new ApiError(body?.reason || `撤回失败 (${r.status})`, r.status, 'revert_failed')
+    return body ?? { ok: true }
+  },
+  listLiveGuidance: (resumeId: string, onlyOpen = false) =>
+    req<ResumeLiveGuidanceItem[]>(
+      `/resumes/${encodeURIComponent(resumeId)}/guidance${onlyOpen ? '?status=open' : ''}`,
+    ),
+  createLiveGuidance: (
+    resumeId: string,
+    b: {
+      kind: 'region' | 'general'
+      rect?: LiveGuidanceRect | null
+      lineStart?: number | null
+      lineEnd?: number | null
+      sectionTitle?: string
+      excerpt?: string
+      cssHint?: string
+      imageDataUrl?: string
+      comment: string
+    },
+  ) =>
+    req<ResumeLiveGuidanceItem>(`/resumes/${encodeURIComponent(resumeId)}/guidance`, {
+      method: 'POST',
+      body: JSON.stringify(b),
+    }),
+  updateLiveGuidance: (
+    resumeId: string,
+    guidanceId: string,
+    b: { status?: 'open' | 'resolved'; resolutionNote?: string; comment?: string },
+  ) =>
+    req<ResumeLiveGuidanceItem>(
+      `/resumes/${encodeURIComponent(resumeId)}/guidance/${encodeURIComponent(guidanceId)}`,
+      { method: 'PATCH', body: JSON.stringify(b) },
+    ),
+  deleteLiveGuidance: (resumeId: string, guidanceId: string) =>
+    req<{ ok: true }>(`/resumes/${encodeURIComponent(resumeId)}/guidance/${encodeURIComponent(guidanceId)}`, {
+      method: 'DELETE',
+    }),
 
   // 免登录 5 秒旧简历解析导入
   importDraft: (b: { filename: string; data: string }) =>

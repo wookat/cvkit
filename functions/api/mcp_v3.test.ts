@@ -34,6 +34,7 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
     resume_extra: [],
     resume_version: [],
     resume_activity: [],
+    resume_live_guidance: [],
     ops_events: [],
   }
 
@@ -74,6 +75,14 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
           const hit = tables.user_state.filter(u => u.user_id === args[0])
           return { cols: ['user_id', 'email', 'name', 'ai_credits', 'cached_tier', 'cached_tier_expires_at'], rows: hit }
         }
+        if (/FROM resume_live_guidance/i.test(norm)) {
+          let hit = tables.resume_live_guidance.filter(g => g.resume_id === args[0])
+          if (/status = 'open'/i.test(norm)) hit = hit.filter(g => g.status === 'open')
+          return {
+            cols: ['id', 'resume_id', 'user_id', 'kind', 'rect_json', 'line_start', 'line_end', 'section_title', 'excerpt', 'css_hint', 'image_data_url', 'comment', 'status', 'resolution_note', 'created_at', 'resolved_at'],
+            rows: hit,
+          }
+        }
         if (/FROM resume_activity/i.test(norm)) {
           const hit = tables.resume_activity
             .filter(a => a.resume_id === args[0])
@@ -81,7 +90,7 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
             .slice(0, typeof args[1] === 'number' ? args[1] : 30)
           if (/SELECT id FROM/i.test(norm)) return { cols: ['id'], rows: hit.map(x => ({ id: x.id })) }
           return {
-            cols: ['id', 'resume_id', 'actor', 'action', 'summary', 'changed_lines_json', 'created_at'],
+            cols: ['id', 'resume_id', 'actor', 'action', 'summary', 'changed_lines_json', 'before_state_json', 'after_state_json', 'reverted_at', 'reverted_by_activity_id', 'created_at'],
             rows: hit,
           }
         }
@@ -188,9 +197,41 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
             return { meta: { changes: 1 } }
           }
           if (/^INSERT INTO resume_activity/i.test(norm)) {
+            const hasSnap = /before_state_json/i.test(norm)
+            if (hasSnap) {
+              const [resume_id, actor, action, summary, changed_lines_json, before_state_json, after_state_json, created_at] = args
+              const id = actSeq++
+              tables.resume_activity.push({
+                id,
+                resume_id,
+                actor,
+                action,
+                summary,
+                changed_lines_json,
+                before_state_json,
+                after_state_json,
+                reverted_at: null,
+                reverted_by_activity_id: null,
+                created_at,
+              })
+              return { meta: { changes: 1, last_row_id: id } }
+            }
             const [resume_id, actor, action, summary, changed_lines_json, created_at] = args
-            tables.resume_activity.push({ id: actSeq++, resume_id, actor, action, summary, changed_lines_json, created_at })
-            return { meta: { changes: 1 } }
+            const id = actSeq++
+            tables.resume_activity.push({
+              id,
+              resume_id,
+              actor,
+              action,
+              summary,
+              changed_lines_json,
+              before_state_json: '',
+              after_state_json: '',
+              reverted_at: null,
+              reverted_by_activity_id: null,
+              created_at,
+            })
+            return { meta: { changes: 1, last_row_id: id } }
           }
           if (/^DELETE FROM resume_extra WHERE resume_id = \? AND field_key = \?/i.test(norm)) {
             tables.resume_extra = tables.resume_extra.filter(e => !(e.resume_id === args[0] && e.field_key === args[1]))
@@ -447,11 +488,17 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     expect(live1.resume.title).toBe('林见微-前端简历')
     expect(live1.activities[0].action).toBe('create')
 
-    // Fast poll with since=<rev>&u=<updatedAt> short-circuits with changed=false
-    const liveSame = await (
+    // Fast poll with since=<rev>&u=<updatedAt> short-circuits with changed=false (and liveStatus / canControl)
+    const liveSame = (await (
       await app.fetch(new Request(`https://codecv.zalize.com/api/live/${rid}?t=${watchToken}&since=${live1.rev}&u=${live1.updatedAt}`), env)
-    ).json() as any
-    expect(liveSame).toEqual({ changed: false, rev: live1.rev, updatedAt: live1.updatedAt })
+    ).json()) as any
+    expect(liveSame).toEqual({
+      changed: false,
+      rev: live1.rev,
+      updatedAt: live1.updatedAt,
+      liveStatus: null,
+      canControl: false,
+    })
 
     // 4. Surgical patch + insert_block + layout_edit + style_set + avatar_set + image_insert
     const patched = await callTool('resume_patch', {

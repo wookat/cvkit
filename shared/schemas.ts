@@ -303,6 +303,43 @@ export const TemplateSubmissionReviewSchema = z.object({
   reviewNote: z.string().trim().max(300).default(''),
 })
 
+export const LiveGuidanceCreateSchema = z.object({
+  kind: z.enum(['region', 'general']).default('region'),
+  rect: z
+    .object({
+      leftPct: z.number().min(0).max(100),
+      topPct: z.number().min(0).max(100),
+      widthPct: z.number().min(0.5).max(100),
+      heightPct: z.number().min(0.5).max(100),
+    })
+    .nullable()
+    .optional(),
+  lineStart: z.number().int().min(1).max(5_000).nullable().optional(),
+  lineEnd: z.number().int().min(1).max(5_000).nullable().optional(),
+  sectionTitle: z.string().trim().max(120).default(''),
+  excerpt: z.string().trim().max(1_600).default(''),
+  cssHint: z.string().trim().max(1_200).default(''),
+  imageDataUrl: z
+    .string()
+    .max(220_000)
+    .refine(
+      v => v === '' || /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(v),
+      '无效的图片数据格式',
+    )
+    .default(''),
+  comment: z.string().trim().min(1, '请填写具体问题或修改建议').max(1_500),
+})
+
+export const LiveGuidanceUpdateSchema = z.object({
+  status: z.enum(['open', 'resolved']).optional(),
+  resolutionNote: z.string().trim().max(400).optional(),
+  comment: z.string().trim().min(1).max(1_500).optional(),
+})
+
+export const ActivityRevertSchema = z.object({
+  mode: z.enum(['cherry-pick', 'rollback-to-before']).default('cherry-pick'),
+})
+
 export const MeasureBodySchema = z.object({
   md: z.string().max(120_000),
   templateId: z.string().min(1).max(64),
