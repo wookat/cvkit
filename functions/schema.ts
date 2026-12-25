@@ -5,6 +5,9 @@ export const masterResume = sqliteTable('master_resume', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
   name: text('name').notNull().default('我的大简历'),
+  defaultTemplateId: text('default_template_id').notNull().default('plain'),
+  headerMd: text('header_md').notNull().default(''),
+  defaultPaperOptsJson: text('default_paper_opts_json').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })
@@ -14,6 +17,8 @@ export const resumeItem = sqliteTable('resume_item', {
   masterId: text('master_id').notNull(),
   section: text('section').notNull(),
   title: text('title').notNull(),
+  period: text('period').notNull().default(''),
+  unified: integer('unified').notNull().default(0),
   sort: integer('sort').notNull().default(0),
   metaJson: text('meta_json').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),
@@ -24,7 +29,23 @@ export const itemVariant = sqliteTable('item_variant', {
   id: text('id').primaryKey(),
   itemId: text('item_id').notNull(),
   label: text('label').notNull().default('默认'),
+  kind: text('kind').notNull().default('branch'),
   contentMd: text('content_md').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull().default(0),
+})
+
+export const masterActivity = sqliteTable('master_activity', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  masterId: text('master_id').notNull(),
+  userId: text('user_id').notNull(),
+  actor: text('actor').notNull().default('user'),
+  action: text('action').notNull(),
+  targetItemId: text('target_item_id'),
+  targetVariantId: text('target_variant_id'),
+  targetResumeId: text('target_resume_id'),
+  summary: text('summary').notNull().default(''),
+  detailJson: text('detail_json').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),
 })
 
@@ -32,6 +53,7 @@ export const resume = sqliteTable('resume', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
   masterId: text('master_id'),
+  originKind: text('origin_kind').notNull().default('standalone'),
   templateId: text('template_id').notNull(),
   title: text('title').notNull().default(''),
   targetJd: text('target_jd').notNull().default(''),
@@ -102,6 +124,8 @@ export const userState = sqliteTable('user_state', {
   aiCredits: integer('ai_credits').notNull().default(10),
   cachedTier: text('cached_tier').notNull().default('free'),
   cachedTierExpiresAt: integer('cached_tier_expires_at'),
+  betaGiftTier: text('beta_gift_tier'),
+  betaGiftExpiresAt: integer('beta_gift_expires_at'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })

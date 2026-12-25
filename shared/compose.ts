@@ -1,9 +1,13 @@
 // 同构简历 Markdown 合成与皮肤路径工具（前后端 / MCP 共用，原生输出 CVMD 1.0）
 import { migrateLegacyCodeCvMd } from './cvmdMigrate'
+import { SECTION_KEYS } from './schemas'
+import type { VariantKind } from './types'
 
 export const SECTION_TITLE: Record<string, string> = {
   education: '教育背景',
+  work: '工作经历',
   internship: '实习经历',
+  research: '科研与学术',
   project: '项目经历',
   award: '奖项荣誉',
   skill: '专业技能',
@@ -14,8 +18,18 @@ export const SECTION_TITLE: Record<string, string> = {
 export interface ComposeItem {
   section: string
   title: string
+  period?: string
   contentMd: string
   ord?: number
+}
+
+const SINGLE_COL_SECTIONS = new Set(['skill', 'award', 'selfeval', 'other'])
+
+function formatHeaderBlock(headerMd: string, fallbackTitle: string): string {
+  const clean = migrateLegacyCodeCvMd(headerMd.trim())
+  if (!clean) return `# ${fallbackTitle.trim() || '我的大简历'}`
+  if (/^:::\s*header\b/i.test(clean)) return clean
+  return `::: header\n${clean}\n:::`
 }
 
 export function composeResumeMd(opts: {
@@ -33,14 +47,20 @@ export function composeResumeMd(opts: {
     arr.push(it)
     sections.set(it.section, arr)
   }
-  const SINGLE_COL_SECTIONS = new Set(['skill', 'award', 'selfeval', 'other'])
-  const parts: string[] = [`## ${title}`]
-  if (headLine.trim()) parts.push(migrateLegacyCodeCvMd(headLine.trim()))
+  const cleanHead = migrateLegacyCodeCvMd(headLine.trim())
+  const parts: string[] = []
+  if (cleanHead && /^:::\s*header\b/i.test(cleanHead)) {
+    parts.push(cleanHead)
+  } else {
+    parts.push(`## ${title}`)
+    if (cleanHead) parts.push(cleanHead)
+  }
   for (const [sec, arr] of sections) {
     const secHeading = SECTION_TITLE[sec] ?? sec
     parts.push(`\n## ${secHeading}`)
     for (const it of arr) {
       const body = migrateLegacyCodeCvMd(it.contentMd.trim())
+      const period = (it.period ?? '').trim()
       if (body.includes(':::') || body.includes('||')) {
         parts.push(body)
       } else if (SINGLE_COL_SECTIONS.has(sec)) {
@@ -50,6 +70,9 @@ export function composeResumeMd(opts: {
         } else {
           parts.push(body)
         }
+      } else if (period) {
+        parts.push(`{72L 28R} **${it.title.trim()}** || ${period}`)
+        if (body) parts.push(body)
       } else {
         const isSinglePlainLine =
           body.length > 0 &&
@@ -65,6 +88,102 @@ export function composeResumeMd(opts: {
     }
   }
   return parts.join('\n')
+}
+
+export interface ComposeMasterItemInput {
+  id: string
+  section: string
+  title: string
+  period?: string
+  unified?: boolean
+  sort?: number
+}
+
+export interface ComposeMasterVariantInput {
+  id: string
+  label: string
+  kind?: VariantKind
+  contentMd: string
+}
+
+export function composeMasterResumeMd(opts: {
+  masterName: string
+  headerMd?: string
+  items: ComposeMasterItemInput[]
+  variantsByItem: Record<string, ComposeMasterVariantInput[]>
+  mode: 'primary' | 'all_branches'
+  selectedVariantByItem?: Record<string, string>
+}): string {
+  const { masterName, headerMd = '', items, variantsByItem, mode, selectedVariantByItem } = opts
+  const parts: string[] = [formatHeaderBlock(headerMd, masterName)]
+
+  const grouped = new Map<string, ComposeMasterItemInput[]>()
+  for (const sec of SECTION_KEYS) grouped.set(sec, [])
+  for (const it of items) {
+    const key = grouped.has(it.section) ? it.section : 'other'
+    grouped.get(key)!.push(it)
+  }
+
+  for (const [sec, list] of grouped) {
+    if (!list.length) continue
+    const sorted = [...list].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+    const secHeading = SECTION_TITLE[sec] ?? sec
+    parts.push(`\n## ${secHeading}`)
+
+    for (const it of sorted) {
+      const vs = variantsByItem[it.id] ?? []
+      const period = (it.period ?? '').trim()
+      const title = it.title.trim()
+
+      if (mode === 'all_branches' && vs.length > 0) {
+        if (period) {
+          parts.push(`\n{72L 28R} **${title}** || ${period}`)
+        } else if (title && (!SINGLE_COL_SECTIONS.has(sec) || title !== secHeading)) {
+          parts.push(`\n**${title}**`)
+        }
+        for (const v of vs) {
+          const tag = v.kind === 'origin' ? `[母本 · ${v.label}]` : `[分支 · ${v.label}]`
+          const body = migrateLegacyCodeCvMd(v.contentMd.trim())
+          parts.push(`> **${tag}**`)
+          if (body) parts.push(body)
+        }
+        continue
+      }
+
+      const preferredId = selectedVariantByItem?.[it.id]
+      const chosen =
+        (preferredId ? vs.find(v => v.id === preferredId) : undefined) ??
+        vs.find(v => v.kind === 'origin') ??
+        vs[0]
+      const body = migrateLegacyCodeCvMd((chosen?.contentMd ?? '').trim())
+
+      if (body && (body.includes(':::') || body.includes('||'))) {
+        parts.push(body)
+      } else if (period) {
+        parts.push(`{72L 28R} **${title}** || ${period}`)
+        if (body) parts.push(body)
+      } else if (SINGLE_COL_SECTIONS.has(sec)) {
+        if (title && title !== secHeading && !body.startsWith('-')) {
+          parts.push(`**${title}**`)
+        }
+        if (body) parts.push(body)
+      } else {
+        if (title) parts.push(`**${title}**`)
+        if (body) parts.push(body)
+      }
+    }
+  }
+
+  return parts.join('\n')
+}
+
+export function pickNeutralPaperOpts(raw?: Record<string, unknown> | null): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: Record<string, unknown> = {}
+  if (raw.paperSize === 'a4' || raw.paperSize === 'letter') out.paperSize = raw.paperSize
+  if (typeof raw.atsBlind === 'boolean') out.atsBlind = raw.atsBlind
+  if (typeof raw.justify === 'boolean') out.justify = raw.justify
+  return out
 }
 
 export function skinHref(templateId: string): string {

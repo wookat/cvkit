@@ -1,5 +1,47 @@
 // cvkit 前后端共享领域类型（100% 统一 camelCase 单一事实源）
-export type SectionKey = 'education' | 'internship' | 'project' | 'award' | 'skill' | 'selfeval' | 'other'
+export type SectionKey =
+  | 'education'
+  | 'work'
+  | 'internship'
+  | 'research'
+  | 'project'
+  | 'award'
+  | 'skill'
+  | 'selfeval'
+  | 'other'
+
+export type VariantKind = 'origin' | 'branch'
+
+export type ResumeOriginKind = 'standalone' | 'master_derived'
+
+export type MasterActivityActor = 'user' | 'web_agent' | 'mcp_agent'
+
+export type MasterActivityAction =
+  | 'create_master'
+  | 'clone_master'
+  | 'update_settings'
+  | 'add_item'
+  | 'update_item'
+  | 'delete_item'
+  | 'add_variant'
+  | 'update_variant'
+  | 'delete_variant'
+  | 'derive_variant'
+  | 'notes_ingest'
+  | 'import_file'
+  | 'generate_resume'
+  | 'save_from_resume'
+
+export type ByokPresetId = 'openai' | 'deepseek' | 'openrouter' | 'gemini' | 'siliconflow' | 'custom'
+
+export interface ByokConfig {
+  enabled: boolean
+  preset: ByokPresetId
+  baseUrl: string
+  apiKey: string
+  model: string
+  label?: string
+}
 
 export type ProgressStage =
   | '已投递'
@@ -26,6 +68,12 @@ export interface SelItem extends SelectionRef {
 export interface MasterSummary {
   id: string
   name: string
+  defaultTemplateId?: string
+  headerMd?: string
+  defaultPaperOptsJson?: string
+  itemCount?: number
+  variantCount?: number
+  derivedResumeCount?: number
   createdAt: number
   updatedAt: number
   storage?: 'local' | 'cloud'
@@ -36,6 +84,8 @@ export interface MasterItem {
   masterId: string
   section: string
   title: string
+  period?: string
+  unified?: boolean
   sort: number
   metaJson?: string
   createdAt?: number
@@ -46,13 +96,59 @@ export interface ItemVariant {
   id: string
   itemId: string
   label: string
+  kind?: VariantKind
   contentMd: string
   createdAt?: number
+  updatedAt?: number
+}
+
+export interface MasterActivityItem {
+  id: number | string
+  masterId: string
+  actor: MasterActivityActor
+  action: MasterActivityAction | string
+  targetItemId?: string | null
+  targetVariantId?: string | null
+  targetResumeId?: string | null
+  summary: string
+  detail?: Record<string, unknown>
+  createdAt: number
+}
+
+export interface MasterDerivedResumeRef {
+  id: string
+  title: string
+  templateId: string
+  targetJd?: string
+  updatedAt: number
 }
 
 export interface MasterBundle {
+  master?: MasterSummary
   items: MasterItem[]
   variantsByItem: Record<string, ItemVariant[]>
+  derivedResumes?: MasterDerivedResumeRef[]
+}
+
+export interface MasterSnapshotPayload {
+  name: string
+  defaultTemplateId?: string
+  headerMd?: string
+  defaultPaperOptsJson?: string
+  items: Array<{
+    id: string
+    section: string
+    title: string
+    period?: string
+    unified?: boolean
+    sort?: number
+    variants: Array<{
+      id: string
+      label: string
+      kind?: VariantKind
+      contentMd: string
+    }>
+  }>
 }
 
 export interface ResumeExtraItem {
@@ -63,6 +159,7 @@ export interface ResumeExtraItem {
 export interface ResumeSummary {
   id: string
   masterId: string | null
+  originKind?: ResumeOriginKind
   templateId: string
   title: string
   targetJd?: string
@@ -300,6 +397,10 @@ export interface MeProfile {
   plan: string | null
   expiresAt: string | null
   isLifetime: boolean
+  betaMode?: boolean
+  betaGiftTier?: 'pro' | 'max' | null
+  betaGiftExpiresAt?: string | null
+  entitlementSource?: 'zaccount' | 'beta_gift' | 'free'
   resumeCount: number
   cvQuota: number
   aiCredits: number
@@ -326,6 +427,7 @@ export interface AdminUser {
   name: string
   aiCredits: number
   cachedTier: string
+  betaGiftTier?: 'pro' | 'max' | null
   createdAt: number
   updatedAt: number
 }
@@ -468,6 +570,87 @@ export type AgentSseEvent =
       model: string
       mutationCount: number
       isGuest: boolean
+      creditsRemaining: number | null
+      guestRemaining?: number
+      followUps?: string[]
+    }
+  | { type: 'error'; code: string; message: string }
+
+export type MasterAgentMutation =
+  | {
+      kind: 'settings'
+      name?: string
+      defaultTemplateId?: string
+      headerMd?: string
+      defaultPaperOptsJson?: string
+      summary: string
+    }
+  | {
+      kind: 'add_item'
+      item: {
+        id?: string
+        section: SectionKey
+        title: string
+        period?: string
+        unified?: boolean
+        variants: Array<{ id?: string; label: string; kind?: VariantKind; contentMd: string }>
+      }
+      summary: string
+    }
+  | {
+      kind: 'update_item'
+      itemId: string
+      patch: { section?: SectionKey; title?: string; period?: string; unified?: boolean }
+      summary: string
+    }
+  | { kind: 'delete_item'; itemId: string; summary: string }
+  | {
+      kind: 'add_variant'
+      itemId: string
+      variant: { id?: string; label: string; kind?: VariantKind; contentMd: string }
+      summary: string
+    }
+  | {
+      kind: 'update_variant'
+      itemId: string
+      variantId: string
+      patch: { label?: string; kind?: VariantKind; contentMd?: string }
+      summary: string
+    }
+  | { kind: 'delete_variant'; itemId: string; variantId: string; summary: string }
+  | {
+      kind: 'create_local_resume'
+      resume: {
+        masterId: string
+        templateId: string
+        title: string
+        targetJd: string
+        contentMd: string
+        targetPages: number | null
+        selections: SelectionRef[]
+        neutralPaperOpts?: Record<string, unknown>
+      }
+      summary: string
+    }
+  | {
+      kind: 'refresh_cloud'
+      resumeCreated?: { id: string; title: string; editorUrl: string; liveWatchUrl: string }
+      summary: string
+    }
+
+export type MasterAgentSseEvent =
+  | { type: 'meta'; model: string; isGuest: boolean; usingByok?: boolean; creditsRemaining: number | null; guestRemaining?: number }
+  | { type: 'thinking'; text: string }
+  | { type: 'delta'; text: string }
+  | { type: 'tool_start'; id: string; name: string; label: string }
+  | { type: 'tool_end'; id: string; name: string; ok: boolean; summary: string }
+  | { type: 'master_mutation'; mutation: MasterAgentMutation }
+  | {
+      type: 'done'
+      model: string
+      mutationCount: number
+      isGuest: boolean
+      usingByok?: boolean
       creditsRemaining: number | null
       guestRemaining?: number
       followUps?: string[]

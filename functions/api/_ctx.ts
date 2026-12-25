@@ -108,6 +108,11 @@ export function isValidTemplateId(id: string): boolean {
   return TPL_SET.has(norm)
 }
 
+export function isValidMasterTemplateId(id: string): boolean {
+  const norm = String(id || '').replace(/^cv-/, '')
+  return norm === 'plain' || TPL_SET.has(norm)
+}
+
 export function chunkIds(ids: string[], size = 90): string[][] {
   const out: string[][] = []
   for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))

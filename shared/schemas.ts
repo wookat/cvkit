@@ -1,15 +1,22 @@
 // cvkit 前后端共享 Zod 校验契约（100% 覆盖全部 API 写入口与枚举边界）
 import { z } from 'zod'
+import { DEFAULT_TEMPLATE_ID, TEMPLATE_LANG_CODES, TEMPLATE_REGION_CODES } from './templateCatalogMeta'
 
 export const SECTION_KEYS = [
   'education',
+  'work',
   'internship',
+  'research',
   'project',
   'award',
   'skill',
   'selfeval',
   'other',
 ] as const
+
+export const VARIANT_KINDS = ['origin', 'branch'] as const
+export const RESUME_ORIGIN_KINDS = ['standalone', 'master_derived'] as const
+export const MASTER_ACTIVITY_ACTORS = ['user', 'web_agent', 'mcp_agent'] as const
 
 export const PROGRESS_STAGES = [
   '已投递',
@@ -46,6 +53,9 @@ export const AI_ACTIONS = [
 export const MAX_PHOTO_CHARS = 512_000
 
 export const SectionEnum = z.enum(SECTION_KEYS)
+export const VariantKindEnum = z.enum(VARIANT_KINDS)
+export const ResumeOriginKindEnum = z.enum(RESUME_ORIGIN_KINDS)
+export const MasterActivityActorEnum = z.enum(MASTER_ACTIVITY_ACTORS)
 export const ProgressStageEnum = z.enum(PROGRESS_STAGES)
 export const AiActionEnum = z.enum(AI_ACTIONS)
 
@@ -58,6 +68,29 @@ const SafeLinkSchema = z
 // ---- Master & Items & Variants ----
 export const MasterNameSchema = z.object({
   name: z.string().trim().min(1, '请输入母库名称').max(80).default('我的大简历'),
+  defaultTemplateId: z.string().trim().max(64).optional(),
+  headerMd: z.string().max(4_000).optional(),
+  defaultPaperOptsJson: z.string().max(12_000).optional(),
+})
+
+export const MasterPatchSchema = z
+  .object({
+    name: z.string().trim().min(1, '请输入母库名称').max(80).optional(),
+    defaultTemplateId: z.string().trim().min(1).max(64).optional(),
+    headerMd: z.string().max(4_000).optional(),
+    defaultPaperOptsJson: z.string().max(12_000).optional(),
+  })
+  .refine(
+    v =>
+      v.name !== undefined ||
+      v.defaultTemplateId !== undefined ||
+      v.headerMd !== undefined ||
+      v.defaultPaperOptsJson !== undefined,
+    '请至少提供一个需要更新的母库字段',
+  )
+
+export const MasterCloneSchema = z.object({
+  name: z.string().trim().min(1, '请输入新母库名称').max(80).optional(),
 })
 
 export const MasterImportSchema = z.object({
@@ -69,6 +102,8 @@ export const MasterImportSchema = z.object({
 export const ItemCreateSchema = z.object({
   section: SectionEnum.default('other'),
   title: z.string().trim().min(1, '请输入条目标题').max(120),
+  period: z.string().trim().max(80).default(''),
+  unified: z.boolean().default(false),
   sort: z.number().int().min(0).max(10_000).optional(),
   meta: z.record(z.string(), z.unknown()).optional(),
 })
@@ -77,10 +112,97 @@ export const ItemPatchSchema = ItemCreateSchema.partial()
 
 export const VariantCreateSchema = z.object({
   label: z.string().trim().min(1).max(60).default('默认'),
+  kind: VariantKindEnum.optional(),
   contentMd: z.string().max(40_000),
 })
 
 export const VariantPatchSchema = VariantCreateSchema.partial()
+
+export const MasterSnapshotSchema = z.object({
+  name: z.string().trim().max(80).default('我的大简历'),
+  defaultTemplateId: z.string().trim().max(64).optional(),
+  headerMd: z.string().max(4_000).optional(),
+  defaultPaperOptsJson: z.string().max(12_000).optional(),
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(128),
+        section: SectionEnum.catch('other'),
+        title: z.string().max(120),
+        period: z.string().max(80).optional(),
+        unified: z.boolean().optional(),
+        sort: z.number().int().min(0).max(10_000).optional(),
+        variants: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(128),
+              label: z.string().max(60),
+              kind: VariantKindEnum.optional(),
+              contentMd: z.string().max(40_000),
+            }),
+          )
+          .max(16),
+      }),
+    )
+    .max(100),
+})
+
+export const MasterIngestNotesSchema = z.object({
+  masterId: z.string().trim().max(128).optional(),
+  snapshot: MasterSnapshotSchema.optional(),
+  notes: z.string().trim().min(4, '请至少输入一段经历描述').max(8_000),
+  targetItemId: z.string().trim().max(128).optional(),
+  keepOriginNotes: z.boolean().default(true),
+  dryRun: z.boolean().default(true),
+  model: z.string().trim().max(64).optional(),
+})
+
+export const MasterDeriveVariantSchema = z.object({
+  itemId: z.string().trim().max(128).optional(),
+  sourceVariantId: z.string().trim().max(128).optional(),
+  itemSnapshot: z
+    .object({
+      section: SectionEnum.catch('other'),
+      title: z.string().trim().min(1).max(120),
+      period: z.string().max(80).optional(),
+      sourceLabel: z.string().max(60).optional(),
+      sourceContentMd: z.string().min(1).max(40_000),
+    })
+    .optional(),
+  targetRole: z.string().trim().min(1, '请输入目标岗位或风格侧重').max(120),
+  styleHint: z.string().trim().max(400).optional(),
+  label: z.string().trim().max(60).optional(),
+  dryRun: z.boolean().default(false),
+  model: z.string().trim().max(64).optional(),
+})
+
+export const MasterJdTailorSchema = z.object({
+  mode: z.enum(['select', 'generate', 'gap']),
+  masterId: z.string().trim().max(128).optional(),
+  snapshot: MasterSnapshotSchema.optional(),
+  jd: z.string().trim().min(1, '请填写目标岗位 JD').max(6_000),
+  templateId: z.string().trim().max(64).optional(),
+  title: z.string().trim().max(120).optional(),
+  targetPages: z.number().int().min(1).max(10).nullable().optional(),
+  includeUnified: z.boolean().default(true),
+  model: z.string().trim().max(64).optional(),
+})
+
+export const MasterAgentChatSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(8_000),
+      }),
+    )
+    .min(1)
+    .max(30),
+  model: z.string().trim().max(64).optional(),
+  masterId: z.string().trim().max(128).optional(),
+  snapshot: MasterSnapshotSchema.optional(),
+  locale: z.enum(['zh', 'en']).optional(),
+})
 
 // ---- Resumes ----
 export const SelectionSaveListSchema = z.array(
@@ -158,7 +280,7 @@ export const AgentChatSchema = z.object({
   model: z.string().trim().max(64).optional(),
   context: z.object({
     md: z.string().max(60_000).default(''),
-    templateId: z.string().max(64).default('22'),
+    templateId: z.string().max(64).default(DEFAULT_TEMPLATE_ID),
     templateName: z.string().max(120).optional(),
     title: z.string().max(120).default('我的简历'),
     targetPages: z.number().int().min(1).max(10).nullable().optional(),
@@ -280,17 +402,27 @@ export const McpTokenCreateSchema = z.object({
   name: z.string().trim().min(1).max(60).default('默认令牌'),
 })
 
-export const AdminUpdateUserSchema = z.object({
-  aiCredits: z.number().int().min(0).max(100_000),
+export const BetaGiftClaimSchema = z.object({
+  tier: z.enum(['pro', 'max']).default('max'),
 })
+
+export const AdminUpdateUserSchema = z
+  .object({
+    aiCredits: z.number().int().min(0).max(100_000).optional(),
+    betaGiftTier: z.enum(['free', 'pro', 'max']).nullable().optional(),
+  })
+  .refine(v => v.aiCredits !== undefined || v.betaGiftTier !== undefined, '请至少提供一项待修改字段')
 
 export const TemplateSubmissionCreateSchema = z.object({
   name: z.string().trim().min(2, '模板名称至少 2 个字').max(48, '模板名称不能超过 48 字'),
   description: z.string().trim().max(300).default(''),
-  baseTemplateId: z.string().trim().min(1).max(64).default('22'),
+  baseTemplateId: z.string().trim().min(1).max(64).default(DEFAULT_TEMPLATE_ID),
   category: z.string().trim().max(40).default('通用'),
   tags: z.array(z.string().trim().min(1).max(20)).max(6).default([]),
-  lang: z.enum(['zh', 'en', 'bilingual']).default('zh'),
+  lang: z.enum(TEMPLATE_LANG_CODES).default('zh'),
+  region: z.enum(TEMPLATE_REGION_CODES).default('cn'),
+  scenarioGroup: z.string().trim().max(40).default(''),
+  style: z.string().trim().max(40).default(''),
   paperSize: z.enum(['a4', 'letter']).default('a4'),
   primaryColor: z.string().trim().max(16).default('#0072E5'),
   customCss: z.string().max(3_000).default(''),
