@@ -56,9 +56,9 @@ export function Dialog({
             aria-modal="true"
             style={{
               backgroundColor: 'var(--surface-card)',
-              animation: 'studioPopIn var(--dur-base) var(--ease-out)',
+              animation: 'studioPopIn var(--dur-fast) var(--ease-out)',
             }}
-            className={`pointer-events-auto relative flex flex-col max-h-[92vh] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] ${SIZE_CLS[size]}`}
+            className={`pointer-events-auto relative flex flex-col max-h-[92vh] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] ${SIZE_CLS[size]}`}
           >
             {hideHeader ? (
               <BaseDialog.Title className="sr-only">{title}</BaseDialog.Title>

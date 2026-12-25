@@ -1,0 +1,13 @@
+{
+  "name": "@zalize/cvkit-bridge",
+  "version": "1.0.0",
+  "description": "Zero-dependency local agent bridge connecting Claude Code / Codex CLI / OpenCode / custom local agents to the cvkit web studio over outbound HTTPS.",
+  "type": "module",
+  "bin": {
+    "cvkit-bridge": "./bin/cvkit-bridge.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

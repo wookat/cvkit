@@ -217,11 +217,13 @@ function countWordsAndCjk(text: string): number {
 }
 
 function extractJdKeywords(jd: string): string[] {
-  const raw = String(jd || '').trim()
+  const raw = String(jd || '').trim().slice(0, 6_000)
   if (!raw) return []
 
   const seen = new Map<string, string>()
+  const MAX_COLLECTED = 48
   const add = (kw: string) => {
+    if (seen.size >= MAX_COLLECTED) return
     const clean = kw.trim().replace(/^[,.;:()[\]]+|[,.;:()[\]]+$/g, '')
     if (!clean || clean.length < 2) return
     const key = clean.toLowerCase()
@@ -231,17 +233,20 @@ function extractJdKeywords(jd: string): string[] {
   // 1. Known high-signal EN phrases
   const lowerRaw = raw.toLowerCase()
   for (const phrase of KNOWN_EN_PHRASES) {
+    if (seen.size >= MAX_COLLECTED) break
     if (lowerRaw.includes(phrase.toLowerCase())) add(phrase)
   }
 
   // 2. Known high-signal ZH tech/domain terms
   for (const term of KNOWN_ZH_TERMS) {
+    if (seen.size >= MAX_COLLECTED) break
     if (raw.includes(term)) add(term)
   }
 
   // 3. English/tech single tokens (split slash-joined skills like React/TypeScript while preserving CI/CD via KNOWN_EN_PHRASES)
   const enTokens = raw.match(/[A-Za-z][A-Za-z0-9.+#-]{1,24}/g) ?? []
   for (const tok of enTokens) {
+    if (seen.size >= MAX_COLLECTED) break
     const lower = tok.toLowerCase().replace(/\.$/, '')
     if (lower.length < 2 || EN_STOP_WORDS.has(lower)) continue
     if (/^\d+$/.test(lower)) continue
@@ -255,6 +260,7 @@ function extractJdKeywords(jd: string): string[] {
   // 4. Additional Chinese 2-4 char chunks separated by particles/punctuation
   const zhChunks = raw.split(/[^\u4e00-\u9fff]+|[的与和及等或在为对把将被从由以用熟悉精通了解掌握负责参与具备]/g)
   for (const ch of zhChunks) {
+    if (seen.size >= MAX_COLLECTED) break
     const t = ch.trim()
     if (t.length >= 2 && t.length <= 5 && !ZH_STOP_RE.test(t)) {
       const covered = Array.from(seen.values()).some(v => v.includes(t) || t.includes(v))

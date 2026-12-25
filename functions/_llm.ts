@@ -35,6 +35,7 @@ export interface LlmToolDef {
 export interface LlmMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
   content: string | null
+  reasoning_content?: string | null
   tool_calls?: LlmToolCall[]
   tool_call_id?: string
   name?: string
@@ -170,6 +171,12 @@ export async function callLlm(
   }
 }
 
+export interface LlmUsage {
+  promptTokens?: number
+  completionTokens?: number
+  cacheHitTokens?: number
+}
+
 export interface StreamTurnSuccess {
   ok: true
   text: string
@@ -177,6 +184,7 @@ export interface StreamTurnSuccess {
   toolCalls: LlmToolCall[]
   finishReason: string
   model: string
+  usage?: LlmUsage
 }
 
 export interface StreamTurnFailure {
@@ -187,6 +195,11 @@ export interface StreamTurnFailure {
 }
 
 interface RawStreamChunk {
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    prompt_cache_hit_tokens?: number
+  }
   choices?: Array<{
     finish_reason?: string | null
     message?: {
@@ -248,6 +261,7 @@ export async function callLlmStream(
     temperature: opts.temperature ?? 0.3,
     messages: opts.messages,
     stream: true,
+    stream_options: { include_usage: true },
   }
   if (opts.tools?.length) {
     payload.tools = opts.tools
@@ -262,16 +276,24 @@ export async function callLlmStream(
       : opts.signal ?? timeoutSig
 
   try {
-    const r = await fetchFn(`${cfg.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'text/event-stream, application/json',
-        authorization: `Bearer ${cfg.apiKey}`,
-      },
-      signal: combinedSignal,
-      body: JSON.stringify(payload),
-    })
+    const doFetch = () =>
+      fetchFn(`${cfg.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'text/event-stream, application/json',
+          authorization: `Bearer ${cfg.apiKey}`,
+        },
+        signal: combinedSignal,
+        body: JSON.stringify(payload),
+      })
+
+    let r = await doFetch()
+    if (!r.ok && (r.status === 429 || r.status === 502 || r.status === 503) && !combinedSignal.aborted) {
+      await r.body?.cancel().catch(() => {})
+      await new Promise(resolve => setTimeout(resolve, 650))
+      if (!combinedSignal.aborted) r = await doFetch()
+    }
 
     if (!r.ok) {
       const errSnippet = (await r.text().catch(() => '')).slice(0, 140)
@@ -306,6 +328,7 @@ export async function callLlmStream(
     let text = ''
     let reasoning = ''
     let finishReason = ''
+    let usage: LlmUsage | undefined
     let dsmlSuppressed = false
     let pendingContent = ''
     const toolMap = new Map<number, { id: string; name: string; args: string }>()
@@ -352,6 +375,13 @@ export async function callLlmStream(
         parsed = JSON.parse(dataStr) as RawStreamChunk
       } catch {
         return
+      }
+      if (parsed?.usage) {
+        usage = {
+          promptTokens: parsed.usage.prompt_tokens,
+          completionTokens: parsed.usage.completion_tokens,
+          cacheHitTokens: parsed.usage.prompt_cache_hit_tokens,
+        }
       }
       const choice = parsed?.choices?.[0]
       if (!choice) return
@@ -418,12 +448,15 @@ export async function callLlmStream(
       toolCalls,
       finishReason: finishReason || (toolCalls.length ? 'tool_calls' : 'stop'),
       model: activeModel,
+      ...(usage ? { usage } : {}),
     }
   } catch (e: unknown) {
     const err = e instanceof Error ? e : null
     const msg = err?.message || String(e)
     const timeout = err?.name === 'TimeoutError' || /abort|timeout/i.test(msg)
-    logAiFail(env, `${opts.tag || 'agent'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
+    if (!opts.signal?.aborted) {
+      logAiFail(env, `${opts.tag || 'agent'} ${msg.slice(0, 120)}`, opts.userId, opts.waitUntil)
+    }
     return {
       ok: false,
       status: timeout ? 504 : 502,

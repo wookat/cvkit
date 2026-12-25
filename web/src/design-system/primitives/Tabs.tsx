@@ -46,12 +46,12 @@ export function Tabs<T extends string>({
             <BaseTabs.Tab
               key={opt.value}
               value={opt.value}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-medium border-b-2 -mb-px cursor-pointer transition-colors border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:border-[var(--brand-ring)] data-[active]:text-[var(--ink-primary)]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 -mb-px cursor-pointer transition-colors border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:border-[var(--brand-ring)] data-[active]:text-[var(--ink-primary)]"
             >
-              {opt.icon && <Icon name={opt.icon} size={13.5} />}
+              {opt.icon && <Icon name={opt.icon} size={14} />}
               <span>{opt.label}</span>
               {opt.badge !== undefined && (
-                <span className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+                <span className="font-studio-mono text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
                   {opt.badge}
                 </span>
               )}
@@ -62,13 +62,13 @@ export function Tabs<T extends string>({
     )
   }
 
-  const pad = size === 'sm' ? 'h-6 px-2 text-[11.5px]' : 'h-7 px-2.5 text-xs'
+  const pad = size === 'sm' ? 'h-6 px-2 text-[12px]' : 'h-7 px-2.5 text-[12px]'
   return (
     <BaseTabs.Root value={value} onValueChange={handleChange} className={`${fullWidth ? 'w-full' : 'inline-flex'} ${className}`}>
       <BaseTabs.List
         aria-label={ariaLabel}
         activateOnFocus
-        className={`inline-flex items-center gap-0.5 rounded-[7px] bg-[var(--surface-subtle)] p-0.5 ${
+        className={`inline-flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] p-0.5 ${
           fullWidth ? 'w-full' : ''
         }`}
       >
@@ -76,14 +76,14 @@ export function Tabs<T extends string>({
           <BaseTabs.Tab
             key={opt.value}
             value={opt.value}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-[5px] font-medium cursor-pointer transition-colors whitespace-nowrap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:bg-[var(--surface-card)] data-[active]:text-[var(--ink-primary)] data-[active]:border data-[active]:border-[var(--border-default)] border border-transparent ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] font-medium cursor-pointer transition-colors whitespace-nowrap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:bg-[var(--surface-card)] data-[active]:text-[var(--ink-primary)] data-[active]:border data-[active]:border-[var(--border-default)] border border-transparent ${
               fullWidth ? 'flex-1' : ''
             } ${pad}`}
           >
-            {opt.icon && <Icon name={opt.icon} size={13} />}
+            {opt.icon && <Icon name={opt.icon} size={14} />}
             <span>{opt.label}</span>
             {opt.badge !== undefined && (
-              <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">{opt.badge}</span>
+              <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">{opt.badge}</span>
             )}
           </BaseTabs.Tab>
         ))}

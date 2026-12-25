@@ -22,15 +22,15 @@ const VARIANT_CLS: Record<ButtonVariant, string> = {
   ghost:
     'bg-transparent text-[var(--ink-secondary)] border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
   danger:
-    'bg-[var(--status-danger-solid)] text-[#FFFFFF] border-transparent hover:bg-[var(--status-danger-solid-hover)]',
+    'bg-[var(--status-danger-solid)] text-[var(--action-primary-fg)] border-transparent hover:bg-[var(--status-danger-solid-hover)]',
   accent:
     'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-transparent hover:bg-[var(--accent-soft)] hover:border-[var(--brand-ring)]',
 }
 
 const SIZE_CLS: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-xs gap-1.5 rounded-[var(--radius-md)]',
+  sm: 'h-7 px-2.5 text-[12px] gap-1.5 rounded-[var(--radius-md)]',
   md: 'h-8 px-3 text-[13px] gap-1.5 rounded-[var(--radius-md)]',
-  lg: 'h-[38px] px-4 text-[13.5px] gap-2 rounded-[var(--radius-lg)]',
+  lg: 'h-10 px-4 text-[13px] gap-2 rounded-[var(--radius-lg)]',
 }
 
 export function Button({
@@ -68,11 +68,11 @@ export function Button({
           <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       ) : icon ? (
-        <Icon name={icon} size={size === 'sm' ? 13.5 : size === 'lg' ? 16 : 14.5} />
+        <Icon name={icon} size={size === 'lg' ? 16 : 14} />
       ) : null}
       {children}
       {!loading && iconRight ? (
-        <Icon name={iconRight} size={size === 'sm' ? 13.5 : size === 'lg' ? 16 : 14.5} />
+        <Icon name={iconRight} size={size === 'lg' ? 16 : 14} />
       ) : null}
     </button>
   )
@@ -113,7 +113,7 @@ export function IconButton({
       className={`${displayCls} items-center justify-center border shrink-0 cursor-pointer transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLS[variant]} ${ICON_BTN_SIZE[size]} ${className}`}
       {...rest}
     >
-      <Icon name={icon} size={iconSize ?? (size === 'sm' ? 14 : size === 'lg' ? 18 : 15)} />
+      <Icon name={icon} size={iconSize ?? (size === 'sm' ? 14 : size === 'lg' ? 20 : 16)} />
     </button>
   )
 }

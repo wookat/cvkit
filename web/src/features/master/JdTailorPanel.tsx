@@ -1,6 +1,7 @@
 // 按 JD 智能定制面板：单 JD 选取/一键成稿、批量海投、差距分析（SPA 无刷新跳转）
 import { useState } from 'react'
 import type { ItemVariant, MasterItem, SelItem } from '../../../../shared/types'
+import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type JdBatchItemResult } from '../../core/api/client'
 import { navigate } from '../../core/router'
 import { Alert, Badge, Button, Tabs, Textarea } from '../../design-system'
@@ -29,7 +30,7 @@ export default function JdTailorPanel({
   variants: Record<string, ItemVariant[]>
   templateId?: string
   targetPages?: number | null
-  onApplySelections: (next: SelItem[]) => void
+  onApplySelections?: (next: SelItem[]) => void
   onFetchVariants: (itemId: string) => Promise<ItemVariant[]>
   onClose: () => void
 }) {
@@ -66,8 +67,14 @@ export default function JdTailorPanel({
           title: it.title,
         })
       }
-      onApplySelections(next)
-      onClose()
+      const reasons = selections
+        .map(p => (p.reason ? `• ${items.find(x => x.id === p.itemId)?.title || ''}: ${p.reason}` : ''))
+        .filter(Boolean)
+      if (reasons.length) {
+        setGap(`### AI 选品理由\n${reasons.join('\n')}`)
+      }
+      onApplySelections?.(next)
+      if (!reasons.length) onClose()
     } catch (e: unknown) {
       setJdMsg(formatAiErr(e, '选取失败'))
     } finally {
@@ -100,13 +107,16 @@ export default function JdTailorPanel({
       />
 
       <div className="flex gap-1.5 items-center flex-wrap">
-        <Button variant="primary" size="sm" loading={jdBusy} disabled={!jd.trim()} onClick={() => void applyJd()}>
-          AI 推荐替换
-        </Button>
+        {onApplySelections && (
+          <Button variant="primary" size="sm" loading={jdBusy} disabled={!jd.trim()} onClick={() => void applyJd()}>
+            AI 推荐替换
+          </Button>
+        )}
         {templateId && mode === 'single' && (
           <Button
-            variant="accent"
+            variant={onApplySelections ? 'accent' : 'primary'}
             size="sm"
+            loading={!onApplySelections && jdBusy}
             disabled={jdBusy || !jd.trim()}
             onClick={async () => {
               if (!jd.trim()) return
@@ -186,9 +196,9 @@ export default function JdTailorPanel({
       {jdMsg && <Alert tone="danger">{jdMsg}</Alert>}
 
       {gap && (
-        <pre className="text-xs whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-52 overflow-auto font-studio-mono">
-          {gap}
-        </pre>
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-60 overflow-auto">
+          <RichMarkdown text={gap} compact />
+        </div>
       )}
 
       {batchOut && (

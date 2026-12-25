@@ -59,7 +59,7 @@ export function Drawer({
               backgroundColor: 'var(--surface-card)',
               animation: `${side === 'right' ? 'studioSlideRight' : 'studioSlideLeft'} var(--dur-base) var(--ease-out)`,
             }}
-            className={`pointer-events-auto relative h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-default)] ${
+            className={`pointer-events-auto relative h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-floating)] ${
               side === 'right' ? 'border-l' : 'border-r'
             } ${widthClass}`}
           >

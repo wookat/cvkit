@@ -18,9 +18,9 @@ export function Switch({ checked, onCheckedChange, label, disabled = false, clas
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       aria-label={label}
-      className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border-0 p-0.5 cursor-pointer transition-colors duration-100 bg-[var(--surface-hover)] data-[checked]:bg-[var(--action-primary-bg)] disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border border-[var(--border-control)] p-[1px] cursor-pointer transition-colors duration-100 bg-[var(--surface-hover)] data-[checked]:bg-[var(--action-primary-bg)] data-[checked]:border-transparent disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
     >
-      <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-white transition-transform duration-100 translate-x-0 data-[checked]:translate-x-3.5" />
+      <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-[var(--action-primary-fg)] transition-transform duration-100 translate-x-0 data-[checked]:translate-x-3.5" />
     </BaseSwitch.Root>
   )
 }
@@ -92,7 +92,7 @@ export function SwatchPicker({ value, options, onChange, columns, className = ''
             aria-pressed={active}
             title={opt.label}
             onClick={() => onChange(opt.hex)}
-            className={`w-5 h-5 rounded-[5px] cursor-pointer transition-transform ${
+            className={`w-5 h-5 rounded-[var(--radius-sm)] cursor-pointer transition-transform ${
               active ? 'outline-2 outline-[var(--brand-ring)] outline-offset-2' : 'hover:scale-105'
             }`}
             style={{

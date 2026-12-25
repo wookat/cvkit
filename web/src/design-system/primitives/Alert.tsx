@@ -14,7 +14,7 @@ export interface AlertProps {
 
 const TONE_STYLE: Record<AlertTone, { box: string; icon: IconName }> = {
   info: {
-    box: 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-transparent',
+    box: 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-[var(--accent-border)]',
     icon: 'alert-circle',
   },
   success: {
@@ -38,7 +38,7 @@ export function Alert({ tone = 'info', title, children, action, className = '' }
       role={tone === 'danger' ? 'alert' : 'status'}
       className={`flex items-start gap-2.5 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-xs leading-relaxed ${cfg.box} ${className}`}
     >
-      <Icon name={cfg.icon} size={14.5} className="mt-0.5" />
+      <Icon name={cfg.icon} size={16} className="mt-0.5" />
       <div className="flex-1 min-w-0">
         {title && <div className="font-semibold mb-0.5">{title}</div>}
         <div>{children}</div>

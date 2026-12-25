@@ -11,9 +11,13 @@ import {
   Button,
   Card,
   EmptyState,
+  FilterBar,
   Icon,
   IconButton,
   Input,
+  PageHeader,
+  PageShell,
+  SearchInput,
   Select,
   Skeleton,
   Tabs,
@@ -32,7 +36,7 @@ const STAGES: ReadonlyArray<ProgressStage> = [
   '流程终止',
 ]
 
-const AVATAR_COLORS = ['#0072E5', '#7B2CBF', '#0D7A40', '#D93818', '#0F766E', '#18181B'] as const
+const AVATAR_COLORS = ['#0072E5', '#7B2CBF', '#0D7A40', '#D93818', '#0F766E', '#4F46E5'] as const
 
 function companyColor(name: string): string {
   let hash = 0
@@ -398,37 +402,26 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   }
 
   return (
-    <div className="max-w-[1260px] mx-auto px-4 sm:px-6 py-6 space-y-5">
-      {/* 顶栏 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)]">
-            投递进度追踪
-          </h1>
-          <Badge tone="neutral" size="md" className="font-studio-mono">
-            {list.length} 条
-          </Badge>
-          {!isAuthed && <Badge tone="accent">本地模式</Badge>}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <div className="relative flex-1 sm:flex-none sm:w-56">
-            <Icon
-              name="search"
-              size={13.5}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
-            />
-            <input
-              type="text"
-              aria-label="搜索投递记录"
-              placeholder="搜索公司 / 岗位 / 地点…"
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors"
-            />
+    <PageShell tier="workspace" className="space-y-5">
+      <PageHeader
+        title="投递进度追踪"
+        badge={
+          <div className="flex items-center gap-1.5">
+            <Badge tone="neutral" size="md" className="font-studio-mono">
+              {list.length} 条
+            </Badge>
+            {!isAuthed && <Badge tone="accent">本地模式</Badge>}
           </div>
-
-          <div className="hidden md:block">
+        }
+        actions={
+          <>
+            <SearchInput
+              value={q}
+              onChange={setQ}
+              ariaLabel="搜索投递记录"
+              placeholder="搜索公司 / 岗位 / 地点…"
+              className="w-full sm:w-56"
+            />
             <Tabs
               size="sm"
               ariaLabel="视图切换"
@@ -439,41 +432,40 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 { value: 'cards', label: '卡片', icon: 'layout-grid' },
               ]}
             />
-          </div>
-
-          <Button
-            variant={showAddForm ? 'secondary' : 'primary'}
-            size="md"
-            icon={showAddForm ? 'chevron-up' : 'plus'}
-            onClick={() => setShowAddForm(v => !v)}
-          >
-            {showAddForm ? '收起录入' : '记录投递'}
-          </Button>
-        </div>
-      </div>
+            <Button
+              variant={showAddForm ? 'secondary' : 'primary'}
+              size="md"
+              icon={showAddForm ? 'chevron-up' : 'plus'}
+              onClick={() => setShowAddForm(v => !v)}
+            >
+              {showAddForm ? '收起录入' : '记录投递'}
+            </Button>
+          </>
+        }
+      />
 
       {/* 3-KPI 扁平漏斗汇总条（柔和色块，零阴影） */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between gap-1">
-          <span className="text-xs text-[var(--ink-secondary)] whitespace-nowrap">总投递</span>
-          <span className="font-studio-mono text-lg font-bold text-[var(--ink-primary)]">{list.length}</span>
+        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
+          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">总投递</span>
+          <span className="font-studio-mono text-[16px] font-bold text-[var(--ink-primary)]">{list.length}</span>
         </div>
-        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between gap-1">
-          <span className="text-xs text-[var(--ink-secondary)] whitespace-nowrap">面试中</span>
-          <span className="font-studio-mono text-lg font-bold text-[var(--accent-fg)]">{interviewingCount}</span>
+        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
+          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">面试中</span>
+          <span className="font-studio-mono text-[16px] font-bold text-[var(--accent-fg)]">{interviewingCount}</span>
         </div>
-        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] flex items-center justify-between gap-1">
-          <span className="text-xs text-[var(--ink-secondary)] whitespace-nowrap">Offer</span>
-          <span className="font-studio-mono text-lg font-bold text-[var(--status-success-fg)]">{offerCount}</span>
+        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
+          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">Offer</span>
+          <span className="font-studio-mono text-[16px] font-bold text-[var(--status-success-fg)]">{offerCount}</span>
         </div>
       </div>
 
       {/* 无边框 8 阶段扁平筛选条 */}
-      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap py-0.5">
+      <FilterBar>
         <button
           type="button"
           onClick={() => setStageFilter('全部')}
-          className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+          className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
             stageFilter === '全部'
               ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
               : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -489,7 +481,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               key={st}
               type="button"
               onClick={() => setStageFilter(st)}
-              className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+              className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                   : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -499,7 +491,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             </button>
           )
         })}
-      </div>
+      </FilterBar>
 
       {/* 可折叠新建投递表单 */}
       {showAddForm && (
@@ -737,11 +729,11 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             </div>
           )}
 
-          <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 ${view === 'table' ? 'md:hidden' : ''}`}>
+          <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 ${view === 'table' ? 'md:hidden' : ''}`}>
             {filtered.map(renderCard)}
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

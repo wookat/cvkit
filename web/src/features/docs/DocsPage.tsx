@@ -9,24 +9,85 @@ import {
   type GlyphKey,
 } from '../../../../shared/mth/icons'
 import { useFeedback } from '../../components/Feedback'
+import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
 import { Badge, Button, Icon, Input } from '../../design-system'
 import { getDocChapter, getDocsChapters, type DocSlug } from './docsContent'
 
+function renderDocTokens(tokens: InlineToken[], keyPrefix: string): ReactNode[] {
+  return tokens.map((tok, idx) => {
+    const k = `${keyPrefix}_${idx}`
+    switch (tok.type) {
+      case 'text':
+        return <Fragment key={k}>{tok.value}</Fragment>
+      case 'code':
+        return (
+          <code
+            key={k}
+            className="px-1.5 py-[1px] rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] border border-[var(--border-default)] font-studio-mono text-[0.9em] text-[var(--ink-primary)]"
+          >
+            {tok.value}
+          </code>
+        )
+      case 'bold_italic':
+        return (
+          <strong key={k} className="font-semibold italic text-[var(--ink-primary)]">
+            {renderDocTokens(tok.children, k)}
+          </strong>
+        )
+      case 'bold':
+        return (
+          <strong key={k} className="font-semibold text-[var(--ink-primary)]">
+            {renderDocTokens(tok.children, k)}
+          </strong>
+        )
+      case 'italic':
+        return (
+          <em key={k} className="italic">
+            {renderDocTokens(tok.children, k)}
+          </em>
+        )
+      case 'strike':
+        return (
+          <del key={k} className="line-through text-[var(--ink-muted)]">
+            {renderDocTokens(tok.children, k)}
+          </del>
+        )
+      case 'highlight':
+        return (
+          <mark key={k} className="px-1 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)]">
+            {renderDocTokens(tok.children, k)}
+          </mark>
+        )
+      case 'cvmd_icon':
+        return (
+          <code
+            key={k}
+            className="px-1.5 py-[1px] rounded-[var(--radius-sm)] bg-[var(--accent-soft)] font-studio-mono text-[0.9em] text-[var(--accent-fg)]"
+          >
+            :{tok.name}:
+          </code>
+        )
+      case 'link':
+        return (
+          <a
+            key={k}
+            href={tok.href}
+            target={tok.external ? '_blank' : undefined}
+            rel={tok.external ? 'noopener noreferrer' : undefined}
+            className="text-[var(--accent-fg)] underline underline-offset-2"
+          >
+            {renderDocTokens(tok.label, k)}
+          </a>
+        )
+      default:
+        return null
+    }
+  })
+}
+
 function renderInlineCode(text: string): ReactNode {
-  if (!text.includes('`')) return text
-  const parts = text.split(/`([^`]+)`/g)
-  return parts.map((part, idx) =>
-    idx % 2 === 1 ? (
-      <code
-        key={idx}
-        className="px-1.5 py-[1px] rounded-[4px] bg-[var(--surface-subtle)] border border-[var(--border-default)] font-studio-mono text-[0.9em] text-[var(--ink-primary)]"
-      >
-        {part}
-      </code>
-    ) : (
-      <Fragment key={idx}>{part}</Fragment>
-    ),
-  )
+  if (!/[`*_~=[\\:]/.test(text)) return text
+  return renderDocTokens(parseInlineTokens(text), 'doc')
 }
 
 function CvGlyphSvg({ glyph }: { glyph: GlyphKey }) {
@@ -239,7 +300,7 @@ export default function DocsPage({
   }
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 py-5 sm:py-7">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
       {/* 移动端紧凑章节切换条 */}
       <div className="lg:hidden mb-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -344,7 +405,7 @@ export default function DocsPage({
         </aside>
 
         {/* 右侧文档主内容区 */}
-        <article className="flex-1 min-w-0 max-w-[820px] space-y-6">
+        <article className="flex-1 min-w-0 max-w-[800px] space-y-6">
           {/* 章节头部 */}
           <header className="pb-5 border-b border-[var(--border-default)] space-y-2.5">
             <div className="flex items-center gap-2 flex-wrap text-xs">
@@ -366,7 +427,7 @@ export default function DocsPage({
                   href={`#${sec.id}`}
                   className="inline-flex items-center h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/60 hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] transition-colors"
                 >
-                  {sec.heading}
+                  {sec.heading.replace(/`/g, '')}
                 </a>
               ))}
             </div>
@@ -376,8 +437,8 @@ export default function DocsPage({
           <div className="space-y-8">
             {active.sections.map(sec => (
               <section key={sec.id} id={sec.id} className="scroll-mt-16 space-y-3.5">
-                <h2 className="text-[16.5px] font-bold tracking-tight text-[var(--ink-primary)] pb-1.5 border-b border-[var(--border-default)]">
-                  {sec.heading}
+                <h2 className="text-[16px] font-semibold tracking-tight text-[var(--ink-primary)] pb-1.5 border-b border-[var(--border-default)]">
+                  {renderInlineCode(sec.heading)}
                 </h2>
 
                 {sec.paragraphs?.map((p, idx) => (

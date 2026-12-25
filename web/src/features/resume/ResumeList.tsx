@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ProgressRecord, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
+import ResumeThumb from '../../components/ResumeThumb'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
@@ -16,6 +17,7 @@ import {
   DropdownMenu,
   EmptyState,
   Icon,
+  SearchInput,
   Skeleton,
   Tabs,
 } from '../../design-system'
@@ -248,12 +250,12 @@ export default function ResumeList({
   ]
 
   return (
-    <div className="max-w-[1260px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
       {/* Figma File Browser 顶栏 */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)]">
+            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
               {t('resumes.title')}
             </h1>
             <Badge tone="neutral" size="md" className="font-studio-mono">
@@ -262,28 +264,20 @@ export default function ResumeList({
             {!isAuthed && <Badge tone="accent">{t('resumes.localBadge')}</Badge>}
           </div>
           {!isAuthed && (
-            <p className="text-xs text-[var(--ink-secondary)]">
+            <p className="text-[12px] text-[var(--ink-secondary)]">
               {t('resumes.localDesc')}
             </p>
           )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 sm:flex-none sm:w-56">
-            <Icon
-              name="search"
-              size={13.5}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
-            />
-            <input
-              type="text"
-              aria-label="搜索简历标题或模板"
-              placeholder={t('resumes.searchPlaceholder')}
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors"
-            />
-          </div>
+          <SearchInput
+            value={q}
+            onChange={setQ}
+            ariaLabel="搜索简历标题或模板"
+            placeholder={t('resumes.searchPlaceholder')}
+            className="w-full sm:w-56"
+          />
 
           <Tabs
             size="sm"
@@ -521,7 +515,7 @@ export default function ResumeList({
         </div>
       ) : (
         /* Figma File Browser 扁平柔和色块缩略图视图（零阴影） */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-7">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
           {filtered.map(r => {
             const local = isLocalId(r.id) || r.storage === 'local'
             const shared = Boolean(r.shared) && !local
@@ -536,21 +530,9 @@ export default function ResumeList({
                     onClick={() => onEdit(r.id)}
                     className="w-full block cursor-pointer"
                   >
-                    <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
-                      <img
-                        src={coverImgSrc(r.templateId, tpl?.slug)}
-                        alt={tplDisplay}
-                        loading="lazy"
-                        className="w-full h-full object-contain object-top"
-                      />
-                    </div>
+                    <ResumeThumb src={coverImgSrc(r.templateId, tpl?.slug)} alt={tplDisplay} />
                   </button>
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1">
-                    {local && <Badge tone="neutral">本地</Badge>}
-                    {shared && <Badge tone="success">已公开</Badge>}
-                    {r.targetPages && <Badge tone="accent">{r.targetPages}P</Badge>}
-                  </div>
-                  <label className="absolute top-2.5 right-2.5 h-6 w-6 rounded-[6px] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center cursor-pointer">
+                  <label className="absolute top-2 right-2 h-6 w-6 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center cursor-pointer">
                     <input
                       type="checkbox"
                       aria-label={`选择简历 ${r.title || tplDisplay}`}
@@ -561,13 +543,18 @@ export default function ResumeList({
                   </label>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="mt-2.5 flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
                     <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
                       {r.title || tplDisplay}
                     </div>
-                    <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                      {tplDisplay} · {new Date(r.updatedAt || 0).toLocaleDateString()}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {local && <Badge tone="neutral">本地</Badge>}
+                      {shared && <Badge tone="success">已公开</Badge>}
+                      {r.targetPages && <Badge tone="accent">{r.targetPages}P</Badge>}
+                      <span className="text-[11px] text-[var(--ink-muted)] truncate">
+                        {new Date(r.updatedAt || 0).toLocaleDateString()}
+                      </span>
                     </div>
                   </div>
                   <DropdownMenu

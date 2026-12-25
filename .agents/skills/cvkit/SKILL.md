@@ -1,9 +1,9 @@
 ---
 name: cvkit
-description: Create, edit, layout, visually inspect, live-watch, and export professional A4/US Letter resumes via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown, Cloudflare R2 /i/ image hosting, master resume libraries, surgical line/text patching, multi-column & table alignment, avatar border/shadow & inline/floating/watermark image controls (28 MCP tools), real-time browser live-watch links, and PDF/PNG/Markdown export.
+description: Create, edit, layout, visually inspect, live-watch, ATS-audit, and export professional A4/US Letter resumes via cvkit MCP v3 (/api/mcp) or REST API (/api/*) using a cvk_* token. Supports 160 templates, CVMD 1.0 Markdown, Cloudflare R2 /i/ image hosting, master resume libraries, surgical line/text patching, multi-column & table alignment, avatar border/shadow & inline/floating/watermark image controls, ATS keyword audits (29 MCP tools), real-time browser live-watch links, local-agent bridge, and PDF/PNG/Markdown export.
 ---
 
-# cvkit Agent Skill（CVMD 1.0 · 28 工具通用编排规范）
+# cvkit Agent Skill（CVMD 1.0 · 29 工具通用编排规范）
 
 当用户希望**从零制作简历、修改已有简历、按目标岗位 JD 定制简历、微调多栏/表格排版、控页适配（如严格 1 页 / 2 页）、替换头像与调节边框/阴影、插入正文插图或底层水印、实时观摩修改过程或导出 PDF/PNG/MD** 时，使用 `cvkit` MCP Server（`https://codecv.zalize.com/api/mcp`）。
 
@@ -56,7 +56,7 @@ description: Create, edit, layout, visually inspect, live-watch, and export prof
 
 ---
 
-## 28 个 MCP 工具速查
+## 29 个 MCP 工具速查
 
 | 分类 | 工具名 | 用途 |
 |---|---|---|
@@ -64,7 +64,7 @@ description: Create, edit, layout, visually inspect, live-watch, and export prof
 | 大简历母库（5） | `master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update` | 维护跨岗位经历母库与多版本写法 |
 | 简历生命周期（7） | `resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete` | 创建、查询、按 JD 拼装、改名/换肤/控页与删除 |
 | 精准编辑与排版（9） | `resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`、`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style` | 带行号读取、外科手术 Patch、安全插块、多栏/表格编辑、全量样式、头像边框阴影、正文插图与底层水印调控 |
-| 分享/历史/交付（5） | `resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export` | 公开链接、30 版快照回滚、PNG 视觉自查、PDF/PNG/MD 导出 |
+| 体检/分享/历史/交付（6） | `resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export` | ATS 评分与 JD 缺词检测、公开链接、30 版快照回滚、PNG 视觉自查、PDF/PNG/MD 导出 |
 
 ---
 

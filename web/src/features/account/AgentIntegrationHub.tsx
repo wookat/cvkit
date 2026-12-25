@@ -1,7 +1,7 @@
-// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 28 工具能力速览
-import { useState } from 'react'
+// AI Agent 接入中心：个人 cvk_* API / MCP 令牌管理 + 5 大客户端一键配置 + Skill 安装脚本 + 29 工具 + 本机 Agent Bridge 桥接
+import { useEffect, useState } from 'react'
 import { resolveBrandOrigin } from '../../../../shared/brand'
-import type { McpTokenMeta } from '../../../../shared/types'
+import type { BridgeDevice, McpTokenMeta } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { Alert, Badge, Button, Card, Icon, Input, Tabs } from '../../design-system'
@@ -44,6 +44,15 @@ export default function AgentIntegrationHub({
   const [copied, setCopied] = useState('')
   const [clientTab, setClientTab] = useState<ClientTab>('antigravity')
   const [shellTab, setShellTab] = useState<ShellTab>('unix')
+  const [devices, setDevices] = useState<BridgeDevice[]>([])
+
+  useEffect(() => {
+    if (!isAuthed) {
+      setDevices([])
+      return
+    }
+    api.bridgeDevices().then(setDevices).catch(() => {})
+  }, [isAuthed, tokens.length])
 
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const mcpUrl = `${origin}/api/mcp`
@@ -68,7 +77,7 @@ export default function AgentIntegrationHub({
       ),
     },
     codex: {
-      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 28 个简历工具）',
+      pathHint: 'Codex CLI · ~/.codex/config.toml（重启 Codex 即可自动发现全部 29 个简历工具）',
       code: `[mcp_servers.cvkit]
 url = "${mcpUrl}"
 http_headers = { Authorization = "Bearer ${tokenVal}" }`,
@@ -151,10 +160,10 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
       <div className="space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
           <Icon name="wand" size={16} className="text-[var(--accent-fg)]" />
-          <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
-            AI Agent 接入中心（MCP v3 + Skill + Open API）
+          <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+            AI Agent 接入中心（MCP v3 + Skill + 本地 Bridge）
           </h2>
-          <Badge tone="accent">28 个 MCP 工具</Badge>
+          <Badge tone="accent">29 个 MCP 工具</Badge>
           <Badge tone="success">实时观摩 /live</Badge>
           <a
             href="/docs/mcp-setup"
@@ -364,7 +373,7 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
               第 3 步 · 安装 cvkit Agent Skill（强烈推荐）
             </h3>
             <p className="text-[11px] text-[var(--ink-muted)]">
-              安装后 Agent 会自动掌握 28 个工具编排、CVMD 1.0 多栏/图标语法、插图水印与 1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
+              安装后 Agent 会自动掌握 29 个工具编排、CVMD 1.0 多栏/图标语法、插图水印与 1 页视觉控页闭环，并第一时间把实时观摩链接发给你。
             </p>
           </div>
           <Tabs
@@ -405,8 +414,94 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
             download="syntax.md"
             className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
-            <Icon name="book-open" size={13} />
+            <Icon name="book-open" size={14} />
             <span>下载排版语法手册</span>
+          </a>
+        </div>
+      </div>
+
+      {/* 第 4 步：本机 Agent Bridge（在网页编辑器里直接调度本机 Claude Code / Codex / OpenCode） */}
+      <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Icon name="laptop" size={14} className="text-[var(--accent-fg)]" />
+              <h3 className="text-[12px] font-semibold text-[var(--ink-primary)]">
+                第 4 步 · 本机 Agent 桥接（网页端一键调度本地 Agent）
+              </h3>
+              <Badge tone={devices.length > 0 ? 'success' : 'neutral'}>
+                {devices.length > 0 ? `${devices.length} 台在线` : '未连接'}
+              </Badge>
+            </div>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              出站 HTTPS 云中继（绕过 Chrome Local Network Access 拦截），默认仅放行 cvkit MCP 工具，绝不开放本地 Shell；吊销令牌即刻断连。
+            </p>
+          </div>
+        </div>
+
+        {devices.length > 0 && (
+          <div className="space-y-1.5">
+            {devices.map(d => (
+              <div
+                key={d.id}
+                className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/60 px-3 py-2 flex items-center justify-between gap-2 flex-wrap"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[var(--status-success-fg)] shrink-0" />
+                  <span className="text-[12px] font-semibold text-[var(--ink-primary)] truncate">
+                    {d.deviceName}
+                  </span>
+                  <Badge tone="accent">{d.runner}</Badge>
+                  <Badge tone={d.mode === 'workspace-ro' ? 'warning' : 'success'}>
+                    {d.mode === 'workspace-ro' ? `只读目录 ${d.workspaceLabel || ''}` : 'MCP 最小权限沙箱'}
+                  </Badge>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-[var(--status-danger-fg)]"
+                  onClick={async () => {
+                    await api.bridgeDeleteDevice(d.id).catch(() => {})
+                    setDevices(prev => prev.filter(x => x.id !== d.id))
+                    toast(`已断开本机桥接「${d.deviceName}」`)
+                  }}
+                >
+                  断开连接
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <pre className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 overflow-x-auto font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
+          {shellTab === 'unix'
+            ? `curl -fsSL "${origin}/skills/cvkit/cvkit-bridge.mjs" -o cvkit-bridge.mjs && \\\n  node cvkit-bridge.mjs --token "${tokenVal}" --runner claude`
+            : `Invoke-WebRequest "${origin}/skills/cvkit/cvkit-bridge.mjs" -OutFile cvkit-bridge.mjs\nnode cvkit-bridge.mjs --token "${tokenVal}" --runner claude`}
+        </pre>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={copied === 'bridge:cmd' ? 'check' : 'terminal'}
+            onClick={() =>
+              void doCopy(
+                'bridge:cmd',
+                shellTab === 'unix'
+                  ? `curl -fsSL "${origin}/skills/cvkit/cvkit-bridge.mjs" -o cvkit-bridge.mjs && node cvkit-bridge.mjs --token "${tokenVal}" --runner claude`
+                  : `Invoke-WebRequest "${origin}/skills/cvkit/cvkit-bridge.mjs" -OutFile cvkit-bridge.mjs; node cvkit-bridge.mjs --token "${tokenVal}" --runner claude`,
+                '本地桥接启动命令',
+              )
+            }
+          >
+            {copied === 'bridge:cmd' ? '已复制命令' : '复制桥接启动命令'}
+          </Button>
+          <a
+            href="/skills/cvkit/cvkit-bridge.mjs"
+            download="cvkit-bridge.mjs"
+            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+          >
+            <Icon name="download" size={14} />
+            <span>下载 cvkit-bridge.mjs</span>
           </a>
         </div>
       </div>

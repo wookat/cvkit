@@ -2,9 +2,10 @@
 import { useState } from 'react'
 import { BRAND, brandHostOf } from '../../../../shared/brand'
 import QuickImportButton from '../../components/QuickImportButton'
+import ResumeThumb from '../../components/ResumeThumb'
 import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
-import { Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
+import { Badge, BrandMark, Button, DropdownMenu, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
 import { CATALOG_MAP, coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
 import { cleanCardTags } from '../templates/taxonomy'
 
@@ -107,16 +108,16 @@ export default function Landing({
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
       {/* 48px 极简官网顶栏 */}
       <header className="sticky top-0 z-[var(--z-header)] h-12 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1160px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="max-w-[1200px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <a
               href="/"
-              className="flex items-center gap-2 font-semibold text-[14.5px] tracking-tight text-[var(--ink-primary)] shrink-0"
+              className="flex items-center gap-2 font-semibold text-[14px] tracking-tight text-[var(--ink-primary)] shrink-0"
             >
               <BrandMark size={18} />
               <span>cvkit</span>
             </a>
-            <nav aria-label="官网导航" className="hidden md:flex items-center gap-1 text-xs font-medium">
+            <nav aria-label="官网导航" className="hidden md:flex items-center gap-1 text-[12px] font-medium">
               <button
                 type="button"
                 onClick={onEnter}
@@ -143,12 +144,42 @@ export default function Landing({
                 className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
                 <span>{t('landing.nav.gallery')}</span>
-                <Icon name="external-link" size={11.5} />
+                <Icon name="external-link" size={12} />
               </a>
             </nav>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="md:hidden">
+              <DropdownMenu
+                align="right"
+                widthClass="min-w-[168px]"
+                trigger={({ open, toggle }) => (
+                  <IconButton
+                    icon="menu"
+                    label={locale === 'en' ? 'Navigation menu' : '打开导航菜单'}
+                    size="sm"
+                    aria-expanded={open}
+                    onClick={toggle}
+                  />
+                )}
+                items={[
+                  { id: 'nav-tpl', label: t('nav.templates'), icon: 'layout-grid', onSelect: onEnter },
+                  { id: 'nav-res', label: t('nav.resumes'), icon: 'file-text', onSelect: onGoResumes },
+                  ...(onGoDocs
+                    ? [{ id: 'nav-docs', label: t('nav.docs'), icon: 'book-open' as const, onSelect: onGoDocs }]
+                    : []),
+                  {
+                    id: 'nav-gallery',
+                    label: t('landing.nav.gallery'),
+                    icon: 'external-link',
+                    onSelect: () => {
+                      window.location.href = '/gallery'
+                    },
+                  },
+                ]}
+              />
+            </div>
             <button
               type="button"
               onClick={toggleLocale}
@@ -200,48 +231,61 @@ export default function Landing({
             </Badge>
           </div>
 
-          <h1 className="text-[28px] sm:text-[46px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink-primary)]">
+          <h1 className="text-[28px] sm:text-[36px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink-primary)]">
             {t('landing.hero.h1')}
           </h1>
 
-          <p className="mt-5 text-[14.5px] sm:text-[15.5px] text-[var(--ink-secondary)] max-w-[640px] mx-auto leading-[1.75]">
+          <p className="mt-4 text-[14px] sm:text-[16px] text-[var(--ink-secondary)] max-w-[640px] mx-auto leading-[1.7]">
             {t('landing.hero.subtitle')}
           </p>
 
-          <div className="mt-7 flex items-center justify-center gap-2.5 flex-wrap">
-            <Button variant="primary" size="lg" iconRight="arrow-right" onClick={onEnter}>
+          <div className="mt-7 grid grid-cols-1 sm:flex sm:items-center sm:justify-center gap-2.5 max-w-[520px] sm:max-w-none mx-auto">
+            <Button variant="primary" size="lg" iconRight="arrow-right" className="w-full sm:w-auto" onClick={onEnter}>
               {t('landing.hero.ctaStart')}
             </Button>
             {onStartWithAi && (
-              <Button variant="accent" size="lg" icon="sparkles" onClick={onStartWithAi}>
+              <Button variant="accent" size="lg" icon="sparkles" className="w-full sm:w-auto" onClick={onStartWithAi}>
                 {locale === 'en' ? 'Build with AI Agent' : 'AI Agent 对话做简历'}
               </Button>
             )}
-            {onOpenResume && <QuickImportButton variant="secondary" size="lg" onImported={onOpenResume} />}
-            {(isAuthed || hasDrafts) && (
-              <Button variant="ghost" size="lg" icon="file-text" onClick={onGoResumes}>
-                {t('landing.hero.ctaResumes')}
-              </Button>
+            {onOpenResume && (
+              <QuickImportButton
+                variant="secondary"
+                size="lg"
+                className="w-full sm:w-auto"
+                onImported={onOpenResume}
+              />
             )}
           </div>
+          {(isAuthed || hasDrafts) && (
+            <div className="mt-3 flex justify-center">
+              <Button variant="ghost" size="sm" icon="file-text" onClick={onGoResumes}>
+                {t('landing.hero.ctaResumes')}
+              </Button>
+            </div>
+          )}
         </section>
 
         {/* 2. 核心互动展示：左边填表加减段/切列数/换色 → 右边实时成稿 A4 */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-14">
-          <div className="rounded-[12px] border border-[var(--border-default)] canvas-stage p-4 sm:p-6 space-y-4">
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-14">
+          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] canvas-stage p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-[var(--border-default)]/70">
-              <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
-                <span className="font-semibold text-[var(--ink-primary)]">{t('landing.demo.title')}</span>
+              <div className="flex items-center gap-2 text-[12px] text-[var(--ink-secondary)]">
+                <span className="font-semibold text-[var(--ink-primary)] hidden lg:inline">{t('landing.demo.title')}</span>
+                <span className="font-semibold text-[var(--ink-primary)] lg:hidden">
+                  {locale === 'en' ? 'Interactive Form & Live A4 Preview' : '交互式填表 · 实时成稿体验'}
+                </span>
                 <span className="hidden sm:inline text-[var(--ink-muted)]">· {t('landing.demo.hint')}</span>
               </div>
               <Badge tone="success">{t('landing.demo.fitBadge')}</Badge>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               {/* 左：交互式迷你填表卡片 */}
-              <div className="lg:col-span-5 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-4 space-y-4">
+              <div className="lg:col-span-5 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-4 flex flex-col justify-between gap-4">
+                <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('landing.demo.cardLabel')}</span>
+                  <span className="text-[12px] font-semibold text-[var(--ink-primary)]">{t('landing.demo.cardLabel')}</span>
                   <span className="text-[11px] text-[var(--ink-muted)]">
                     {locale === 'en' ? 'Zero syntax' : '所填即所得'}
                   </span>
@@ -319,6 +363,7 @@ export default function Landing({
                   <div className="text-[11px] font-medium text-[var(--ink-muted)]">{t('landing.demo.colorLabel')}</div>
                   <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
                 </div>
+                </div>
 
                 <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={onEnter}>
                   {t('landing.demo.enter')}
@@ -326,15 +371,18 @@ export default function Landing({
               </div>
 
               {/* 右：实时同步的 210:297 A4 零阴影成稿画板 */}
-              <div className="lg:col-span-7 flex flex-col items-center">
+              <div className="lg:col-span-7 flex flex-col items-center justify-center">
                 <div className="w-full max-w-[400px]">
                   <div className="flex items-center justify-between mb-1.5 text-[11px]">
-                    <span className="font-medium text-[var(--accent-fg)]">
+                    <span className="font-medium" style={{ color: heroAccent }}>
                       {locale === 'en' ? 'Live A4 Resume Preview' : '实时简历预览 · A4 一页版'}
                     </span>
                     <span className="font-studio-mono text-[var(--ink-muted)]">210 × 297 mm</span>
                   </div>
-                  <div className="aspect-[210/297] w-full bg-white text-[#18181B] border-[1.5px] border-[var(--brand-ring)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.58]">
+                  <div
+                    className="aspect-[210/297] w-full bg-[var(--paper-bg,#FFFFFF)] text-[#18181B] border-[1.5px] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.58] transition-colors"
+                    style={{ borderColor: heroAccent }}
+                  >
                     <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
                       <div className="text-[17px] font-bold tracking-tight text-[#111114]">
                         {locale === 'en' ? 'Lin Zhiyuan' : '林知远'}
@@ -508,8 +556,8 @@ export default function Landing({
         </section>
 
         {/* 3. 3 类用户群体价值卡片 */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-14 space-y-5">
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] text-center">
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-14 space-y-5">
+          <h2 className="text-[16px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)] text-center">
             {t('landing.persona.title')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -520,34 +568,34 @@ export default function Landing({
               >
                 <div className="flex items-center gap-2">
                   <div className={`w-7 h-7 rounded-[var(--radius-md)] flex items-center justify-center ${card.tone}`}>
-                    <Icon name={card.icon} size={15} />
+                    <Icon name={card.icon} size={16} />
                   </div>
-                  <span className="text-[11.5px] font-semibold text-[var(--ink-secondary)]">{t(card.tagKey)}</span>
+                  <span className="text-[12px] font-semibold text-[var(--ink-secondary)]">{t(card.tagKey)}</span>
                 </div>
-                <h3 className="text-[14.5px] font-semibold text-[var(--ink-primary)] leading-snug">
+                <h3 className="text-[14px] font-semibold text-[var(--ink-primary)] leading-snug">
                   {t(card.titleKey)}
                 </h3>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{t(card.descKey)}</p>
+                <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">{t(card.descKey)}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 4. 跨行业 8 套精选模板 */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-14">
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-14">
           <div className="flex items-end justify-between gap-4 mb-5 flex-wrap">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+              <h2 className="text-[16px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
                 {t('landing.featured.title')}
               </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-1">{t('landing.featured.subtitle')}</p>
+              <p className="text-[12px] text-[var(--ink-secondary)] mt-1">{t('landing.featured.subtitle')}</p>
             </div>
             <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter}>
               {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-7">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
             {CROSS_INDUSTRY_FEATURED.map((id, idx) => {
               const tpl = CATALOG_MAP[id]
               const tags = cleanCardTags(tpl.tags ?? [], 2)
@@ -559,18 +607,10 @@ export default function Landing({
                   className="group text-left cursor-pointer"
                 >
                   <div
-                    className="rounded-[10px] p-3.5 pb-2.5 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
+                    className="rounded-[var(--radius-xl)] p-3.5 pb-2.5 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
                     style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
                   >
-                    <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
-                      <img
-                        src={coverImgSrc(id, tpl.slug)}
-                        alt={tpl.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-contain object-top"
-                      />
-                    </div>
+                    <ResumeThumb src={coverImgSrc(id, tpl.slug)} alt={tpl.name} />
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -579,7 +619,7 @@ export default function Landing({
                         {tags.join(' · ') || '全行业通用'}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[11.5px] font-medium px-2 py-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent-fg)] transition-colors">
+                    <span className="shrink-0 text-[12px] font-medium px-2 py-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent-fg)] transition-colors">
                       {t('landing.featured.use')}
                     </span>
                   </div>
@@ -590,7 +630,7 @@ export default function Landing({
         </section>
 
         {/* 底部极简 1 行开发者入口条（不喧宾夺主，直达账号中心 AI 助手接入） */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-12">
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-12">
           <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] min-w-0">
               <Icon name="code" size={14} className="text-[var(--accent-fg)] shrink-0" />
@@ -608,8 +648,8 @@ export default function Landing({
         </section>
       </main>
 
-      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-6 px-4 text-xs text-[var(--ink-muted)]">
-        <div className="max-w-[1120px] mx-auto space-y-3">
+      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-6 px-4 text-[12px] text-[var(--ink-muted)]">
+        <div className="max-w-[1200px] mx-auto space-y-3">
           <nav aria-label="按职业找简历" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
             <a href="/docs" className="hover:text-[var(--ink-primary)] hover:underline">
               {t('nav.docs')}

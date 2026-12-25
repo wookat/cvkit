@@ -1,6 +1,8 @@
 // 可复用母库条目卡片与多版本行内编辑器：服务编辑器侧栏（compact）与母库管理页（卡片概览 + 抽屉编辑）
 import { useState } from 'react'
 import type { ItemVariant, MasterItem, SectionKey } from '../../../../shared/types'
+import { stripMarkdownForPreview } from '../../components/RichMarkdown'
+import { api } from '../../core/api/client'
 import { Badge, Button, Card, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
 
 export const SECTIONS: ReadonlyArray<SectionKey> = [
@@ -40,11 +42,15 @@ export function VariantInlineEditor({
   const [contentMd, setContentMd] = useState(variant.contentMd)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [polishing, setPolishing] = useState(false)
+  const [prevBeforePolish, setPrevBeforePolish] = useState<string | null>(null)
+  const [polishErr, setPolishErr] = useState('')
 
   const handleSave = async () => {
     setSaving(true)
     try {
       await onSave(label.trim() || variant.label, contentMd)
+      setPrevBeforePolish(null)
       setSaved(true)
       setTimeout(() => setSaved(false), 1400)
     } finally {
@@ -52,16 +58,56 @@ export function VariantInlineEditor({
     }
   }
 
+  const handleAiPolish = async () => {
+    if (!contentMd.trim() || polishing) return
+    setPolishing(true)
+    setPolishErr('')
+    const before = contentMd
+    try {
+      const res = await api.ai('polish_block', contentMd, `版本标签：${label || variant.label}`)
+      if (res.text.trim()) {
+        setPrevBeforePolish(before)
+        setContentMd(res.text.trim())
+      }
+    } catch (e: unknown) {
+      setPolishErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPolishing(false)
+    }
+  }
+
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-2.5 space-y-2">
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 flex-wrap">
         <Input
           aria-label="版本名称"
-          wrapperClassName="flex-1"
-          className="h-8 py-1 text-xs"
+          wrapperClassName="flex-1 min-w-[110px]"
+          className="h-8 py-1 text-[12px]"
           value={label}
           onChange={e => setLabel(e.target.value)}
         />
+        <Button
+          variant="accent"
+          size="sm"
+          icon="sparkles"
+          loading={polishing}
+          disabled={!contentMd.trim()}
+          onClick={() => void handleAiPolish()}
+        >
+          AI 润色
+        </Button>
+        {prevBeforePolish !== null && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setContentMd(prevBeforePolish)
+              setPrevBeforePolish(null)
+            }}
+          >
+            撤销润色
+          </Button>
+        )}
         <Button
           variant={saved ? 'accent' : 'secondary'}
           size="sm"
@@ -82,6 +128,7 @@ export function VariantInlineEditor({
           />
         )}
       </div>
+      {polishErr && <div className="text-[11px] text-[var(--status-danger-fg)]">{polishErr}</div>}
       <Textarea
         aria-label="版本 Markdown 正文"
         className={`font-studio-mono text-xs ${tall ? 'h-32' : 'h-20'}`}
@@ -154,8 +201,8 @@ export default function MasterItemCard({
         )}
 
         {variants[0]?.contentMd && (
-          <p className="text-xs text-[var(--ink-secondary)] line-clamp-2 leading-relaxed whitespace-pre-wrap">
-            {variants[0].contentMd}
+          <p className="text-[12px] text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">
+            {stripMarkdownForPreview(variants[0].contentMd)}
           </p>
         )}
       </Card>

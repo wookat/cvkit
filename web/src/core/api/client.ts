@@ -6,6 +6,8 @@ import type {
   AgentSseEvent,
   AgentWorkspaceContext,
   ApiProblem,
+  BridgeDevice,
+  BridgeTaskView,
   GalleryResumeSummary,
   ItemVariant,
   LiveTokenResponse,
@@ -360,4 +362,37 @@ export const api = {
     if (!r.ok) throw await parseError(r, '导出失败')
     return r.blob()
   },
+
+  // 本地 Agent Bridge（仅网页登录态 JWT 可查询在线设备与派单）
+  bridgeDevices: () => req<BridgeDevice[]>('/bridge/devices'),
+  bridgeDeleteDevice: (id: string) =>
+    req<{ ok: true }>(`/bridge/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  bridgeCreateTask: (b: {
+    prompt: string
+    bridgeId?: string
+    resumeId?: string
+    context?: {
+      title?: string
+      templateId?: string
+      targetPages?: number | null
+      jd?: string
+      selectionText?: string
+      selectionLine?: number
+      sectionTitle?: string
+    }
+  }) =>
+    req<{ taskId: string; bridgeId: string; status: 'queued'; expiresAt: number }>('/bridge/tasks', {
+      method: 'POST',
+      body: JSON.stringify(b),
+    }),
+  bridgeGetTask: (taskId: string, afterId = 0, signal?: AbortSignal) =>
+    req<BridgeTaskView>(`/bridge/tasks/${encodeURIComponent(taskId)}?afterId=${afterId}`, {
+      signal,
+      cache: 'no-store',
+    }),
+  bridgeCancelTask: (taskId: string) =>
+    req<{ ok: true }>(`/bridge/tasks/${encodeURIComponent(taskId)}/cancel`, {
+      method: 'POST',
+      body: '{}',
+    }),
 }

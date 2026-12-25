@@ -315,6 +315,8 @@ export type AgentMutation =
   | { kind: 'template'; templateId: string; templateName: string; summary: string }
   | { kind: 'title'; title: string; summary: string }
   | { kind: 'targetPages'; targetPages: number | null; summary: string }
+  | { kind: 'export'; format: 'pdf' | 'png' | 'docx' | 'md'; summary: string }
+  | { kind: 'share'; shared: boolean; summary: string }
 
 export type AgentSseEvent =
   | { type: 'meta'; model: string; isGuest: boolean; creditsRemaining: number | null; guestRemaining?: number }
@@ -333,3 +335,41 @@ export type AgentSseEvent =
       followUps?: string[]
     }
   | { type: 'error'; code: string; message: string }
+
+// ---- 本地 Agent Bridge（网页端安全调度用户本机 Coding Agent） ----
+export type BridgeRunner = 'claude' | 'codex' | 'opencode' | 'antigravity' | 'custom'
+export type BridgeSandboxMode = 'cvkit-only' | 'workspace-ro'
+export type BridgeTaskStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled' | 'expired'
+
+export interface BridgeDevice {
+  id: string
+  deviceName: string
+  runner: BridgeRunner
+  mode: BridgeSandboxMode
+  workspaceLabel: string
+  platform: string
+  lastSeenAt: number
+  createdAt: number
+  online: boolean
+}
+
+export interface BridgeTaskEvent {
+  id: number
+  kind: 'status' | 'thinking' | 'tool_start' | 'tool_end' | 'delta' | 'done' | 'error'
+  payload: Record<string, unknown>
+  createdAt: number
+}
+
+export interface BridgeTaskView {
+  id: string
+  status: BridgeTaskStatus
+  bridgeId: string | null
+  claimedBy: string | null
+  resumeId: string | null
+  resultMd: string
+  error: string
+  createdAt: number
+  updatedAt: number
+  expiresAt: number
+  events: BridgeTaskEvent[]
+}

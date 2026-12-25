@@ -28,6 +28,7 @@ export const AI_ACTIONS = [
   'expand_star',
   'quantify',
   'shorten',
+  'translate_inline',
   'custom_inline',
   'tailor_jd_block',
   'restructure_cvmd',

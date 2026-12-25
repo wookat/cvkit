@@ -43,6 +43,25 @@ function parseBlockTokens(css: string, selectorRegex: RegExp): Record<string, st
   return out
 }
 
+function resolveTokens(
+  tokens: Record<string, string>,
+  fallback: Record<string, string> = {},
+): Record<string, string> {
+  const merged = { ...fallback, ...tokens }
+  const out: Record<string, string> = {}
+  const resolveVal = (raw: string, depth = 0): string => {
+    if (depth > 5) return raw
+    const m = raw.match(/^var\((--[a-z0-9-]+)\)$/i)
+    if (!m) return raw
+    const next = merged[m[1]]
+    return next ? resolveVal(next, depth + 1) : raw
+  }
+  for (const [k, v] of Object.entries(tokens)) {
+    out[k] = resolveVal(v)
+  }
+  return out
+}
+
 describe('Figma Studio UI3 design system tokens & primitives', () => {
   it('enforces zero !important, zero drop-shadows, :focus-visible, prefers-reduced-motion, and WCAG 2.2 AA contrast in light & dark themes', () => {
     const tokensCss = readFileSync(resolve(process.cwd(), 'web/src/design-system/tokens.css'), 'utf8')
@@ -54,8 +73,10 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     expect(tokensCss).toContain('prefers-reduced-motion')
     expect(tokensCss).toContain('.canvas-stage')
 
-    const light = parseBlockTokens(tokensCss, /:root\s*\{([^}]+)\}/)
-    const dark = parseBlockTokens(tokensCss, /html\.cv-dark\s*\{([^}]+)\}/)
+    const lightRaw = parseBlockTokens(tokensCss, /:root\s*\{([^}]+)\}/)
+    const darkRaw = parseBlockTokens(tokensCss, /html\.cv-dark\s*\{([^}]+)\}/)
+    const light = resolveTokens(lightRaw)
+    const dark = resolveTokens(darkRaw, lightRaw)
 
     // Strict zero-shadow rule
     expect(light['--shadow-sm']).toBe('none')
@@ -65,16 +86,21 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     expect(dark['--shadow-md']).toBe('none')
     expect(dark['--shadow-lg']).toBe('none')
 
-    // Figma Studio UI3 Light & Dark signature anchors
+    // Figma Studio UI3 Light & Dark signature anchors (resolved through 3-layer var() chain)
     expect(light['--surface-card']?.toUpperCase()).toBe('#FFFFFF')
     expect(light['--surface-canvas']?.toUpperCase()).toBe('#EEF0F3')
     expect(light['--action-primary-bg']?.toUpperCase()).toBe('#0072E5')
     expect(light['--border-strong']?.toUpperCase()).toBe('#8E929E')
     expect(dark['--surface-card']?.toUpperCase()).toBe('#262629')
     expect(dark['--surface-canvas']?.toUpperCase()).toBe('#1A1A1D')
-    expect(dark['--border-strong']?.toUpperCase()).toBe('#767682')
+    expect(dark['--border-strong']?.toUpperCase()).toBe('#7C7C8A')
     expect(light['--swatch-ring']).toBeTruthy()
     expect(dark['--swatch-ring']).toBeTruthy()
+    expect(light['--border-control']).toBeTruthy()
+    expect(light['--border-floating']).toBeTruthy()
+    expect(dark['--border-control']).toBeTruthy()
+    expect(dark['--border-floating']).toBeTruthy()
+    expect(Number(light['--z-toast'])).toBeGreaterThan(Number(light['--z-popover']))
 
     // Light theme WCAG 2.2 AA verification
     expect(contrastRatio(light['--ink-primary'], light['--surface-canvas'])).toBeGreaterThanOrEqual(4.5)

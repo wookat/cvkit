@@ -5,7 +5,7 @@ import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { localStore } from '../../core/localStore'
-import { Alert, Badge, Button, Card, Icon, Input } from '../../design-system'
+import { Alert, Badge, Button, Card, Icon, Input, PageHeader, PageShell } from '../../design-system'
 import AgentIntegrationHub from './AgentIntegrationHub'
 
 const TIER_LABEL: Readonly<Record<string, string>> = {
@@ -21,7 +21,7 @@ const TIERS = [
     tagline: '免登录即写 · 长期可用',
     highlight: false,
     items: [
-      '免登录本地无限草稿 + 160 套全行业模板全免费',
+      '免登录本地无限草稿，160 套全行业模板免费用',
       '登录后云端同步最多 3 份简历',
       '初始 10 次 AI + 每日签到再领 +3 次',
       'PDF / PNG / Markdown 导出（带轻水印）',
@@ -196,10 +196,8 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
   if (!isAuthed || !me) {
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
-        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
-          账号与会员方案
-        </h1>
+      <PageShell tier="workspace">
+        <PageHeader title="账号与会员方案" subtitle="免登录本地无限草稿，登录 Zalize 账号解锁云端同步、Agent 令牌与会员权益。" />
 
         <Card padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -230,37 +228,37 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
         </div>
         <LocalBackupCard onLocalChanged={onLocalChanged} />
         <TierMatrix currentTier="free" />
-      </div>
+      </PageShell>
     )
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
-          账号与会员
-        </h1>
-        <div className="flex items-center gap-2">
-          <a
-            href="https://account.zalize.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-          >
-            <span>Z Account 中心</span>
-            <Icon name="external-link" size={12} />
-          </a>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="log-out"
-            className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-            onClick={() => logout()}
-          >
-            退出登录
-          </Button>
-        </div>
-      </div>
+    <PageShell tier="workspace">
+      <PageHeader
+        title="账号与会员"
+        actions={
+          <>
+            <a
+              href="https://account.zalize.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-colors"
+            >
+              <span>Z Account 中心</span>
+              <Icon name="external-link" size={12} />
+            </a>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="log-out"
+              className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+              onClick={() => logout()}
+            >
+              退出登录
+            </Button>
+          </>
+        }
+      />
 
       {/* 身份与实时权益卡片 */}
       <Card padding="lg" className="space-y-4">
@@ -406,6 +404,6 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           onError={setErr}
         />
       </div>
-    </div>
+    </PageShell>
   )
 }

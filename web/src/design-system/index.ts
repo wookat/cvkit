@@ -16,13 +16,24 @@ export { EmptyState, type EmptyStateProps } from './primitives/EmptyState'
 export { ErrorBoundary } from './primitives/ErrorBoundary'
 export {
   Input,
+  SearchInput,
   Select,
   Textarea,
   type InputProps,
+  type SearchInputProps,
   type SelectProps,
   type TextareaProps,
 } from './primitives/Field'
 export { Icon, type IconName, type IconProps } from './primitives/Icon'
+export {
+  FilterBar,
+  PageHeader,
+  PageShell,
+  type ContainerTier,
+  type FilterBarProps,
+  type PageHeaderProps,
+  type PageShellProps,
+} from './primitives/Layout'
 export {
   DropdownMenu,
   Popover,

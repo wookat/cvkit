@@ -178,15 +178,15 @@ export default function EditorToolbar({
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
         onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-40 px-2 rounded-[var(--radius-md)] border-[1.5px] border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[12.5px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
+        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-44 px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
       />
 
       {!saveErr && rid && (
         <span
-          className="hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[10.5px] font-medium shrink-0"
+          className="hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-medium shrink-0"
           title="按 Ctrl/Cmd + S 立即保存"
         >
-          <Icon name="check" size={11} />
+          <Icon name="check" size={12} />
           {isLocalId(rid) ? t('editor.savedLocal') : t('editor.savedCloud')}
         </span>
       )}
@@ -195,7 +195,7 @@ export default function EditorToolbar({
       <div className="hidden lg:flex flex-1 items-center justify-center gap-1.5">
         <fieldset
           aria-label={locale === 'en' ? 'Primary resume editing mode' : '简历编辑模式'}
-          className="inline-flex items-center gap-0.5 rounded-[7px] bg-[var(--surface-subtle)] p-0.5 border-0 m-0"
+          className="inline-flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] p-0.5 border-0 m-0"
         >
           {(
             [
@@ -210,13 +210,13 @@ export default function EditorToolbar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onEditModeChange(opt.value)}
-                className={`inline-flex items-center justify-center gap-1.5 h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
+                className={`inline-flex items-center justify-center gap-1.5 h-6 px-2.5 rounded-[var(--radius-sm)] text-[12px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
                   active
                     ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-default)]'
                     : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <Icon name={opt.icon} size={12.5} />
+                <Icon name={opt.icon} size={14} />
                 <span>{opt.label}</span>
               </button>
             )
@@ -450,38 +450,7 @@ export default function EditorToolbar({
         </Popover>
       </div>
 
-      {/* 桌面右区：诚实页数/缩放指示 + 历史 + AI + 深浅 + 同步 + 右侧属性栏开关 + 唯一主导出菜单 */}
-      <div className="hidden 2xl:flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] font-studio-mono text-[11px] text-[var(--ink-secondary)] whitespace-nowrap shrink-0">
-        <span
-          className="w-1.5 h-1.5 rounded-full"
-          style={{ backgroundColor: needsFit ? 'var(--status-danger-solid)' : 'var(--status-success-fg)' }}
-        />
-        <span>
-          {paperLabel} · {pageMetrics?.pageCount ?? 1}
-          {targetPages ? `/${targetPages}` : ''} {t('editor.pagesUnit')} · {Math.round(liveZoom * 100)}%
-        </span>
-      </div>
-
-      {rid && !isLocalId(rid) && onCopyLiveLink && (
-        <IconButton
-          icon="eye"
-          label="复制 Agent 实时观摩链接（免登录实时看 Agent 改简历）"
-          size="sm"
-          className="hidden sm:inline-flex"
-          onClick={onCopyLiveLink}
-        />
-      )}
-
-      {rid && (
-        <IconButton
-          icon="history"
-          label="版本历史"
-          size="sm"
-          className="hidden sm:inline-flex"
-          onClick={onOpenHistory}
-        />
-      )}
-
+      {/* 桌面右区（精简 9 控件）：AI Agent + 右侧工作坞开关 + ··· 更多工具菜单 + 唯一主导出按钮 */}
       <Button
         variant={aiOpen ? 'primary' : 'accent'}
         size="sm"
@@ -494,61 +463,96 @@ export default function EditorToolbar({
         <span className="hidden lg:inline">AI Agent</span>
       </Button>
 
-      <a
-        href="/docs/cvmd-syntax"
-        target="_blank"
-        rel="noopener noreferrer"
-        title={locale === 'en' ? 'Open CVMD & Agent User Guide' : '查看 CVMD 语法与使用指南（新标签页）'}
-        aria-label={locale === 'en' ? 'User Guide' : '使用指南'}
-        className="hidden sm:inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[11.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] transition-colors shrink-0"
-      >
-        <Icon name="book-open" size={13} />
-        <span className="hidden xl:inline">{locale === 'en' ? 'Guide' : '指南'}</span>
-      </a>
-
-      <button
-        type="button"
-        onClick={toggleLocale}
-        aria-label={t('nav.langSwitch')}
-        title={t('nav.langSwitch')}
-        className="hidden sm:inline-flex items-center justify-center h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] font-studio-mono text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
-      >
-        {t('nav.langBadge')}
-      </button>
-
-      <IconButton
-        icon={dark ? 'sun' : 'moon'}
-        label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
-        size="sm"
-        className="hidden sm:inline-flex"
-        onClick={toggleDark}
-      />
-
-      {!isAuthed && (
-        <Button variant="ghost" size="sm" icon="cloud" className="hidden xl:inline-flex" onClick={onLogin}>
-          {t('editor.loginSync')}
-        </Button>
-      )}
-      {isAuthed && rid && isLocalId(rid) && (
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="cloud"
-          loading={syncingOne}
-          className="hidden xl:inline-flex"
-          onClick={onSyncOne}
-        >
-          {t('editor.syncToCloud')}
-        </Button>
-      )}
-
       <IconButton
         icon="panel-right"
-        label={inspectorOpen ? '收起右侧排版属性栏' : '展开右侧排版属性栏'}
+        label={inspectorOpen ? '收起右侧工作坞（样式 / ATS / AI）' : '展开右侧工作坞（样式 / ATS / AI）'}
         variant={inspectorOpen ? 'accent' : 'ghost'}
         size="sm"
         className="hidden lg:inline-flex"
         onClick={onToggleInspector}
+      />
+
+      <DropdownMenu
+        align="right"
+        widthClass="min-w-[208px]"
+        trigger={({ open, toggle }) => (
+          <IconButton
+            icon="more-horizontal"
+            label={locale === 'en' ? 'More workspace tools' : '更多工作区工具（历史 / 观摩 / 指南 / 主题 / 同步）'}
+            variant={open ? 'secondary' : 'ghost'}
+            size="sm"
+            className="hidden sm:inline-flex"
+            aria-expanded={open}
+            aria-haspopup="menu"
+            onClick={toggle}
+          />
+        )}
+        items={[
+          ...(rid
+            ? [
+                {
+                  id: 'history',
+                  label: locale === 'en' ? 'Version History' : '版本历史快照',
+                  icon: 'history' as const,
+                  onSelect: onOpenHistory,
+                },
+              ]
+            : []),
+          ...(rid && !isLocalId(rid) && onCopyLiveLink
+            ? [
+                {
+                  id: 'live-link',
+                  label: locale === 'en' ? 'Copy Live Watch Link' : '复制 Agent 实时观摩链接',
+                  icon: 'eye' as const,
+                  onSelect: onCopyLiveLink,
+                },
+              ]
+            : []),
+          ...(!isAuthed
+            ? [
+                {
+                  id: 'login-sync',
+                  label: t('editor.loginSync'),
+                  icon: 'cloud' as const,
+                  dividerBefore: Boolean(rid),
+                  onSelect: onLogin,
+                },
+              ]
+            : rid && isLocalId(rid)
+              ? [
+                  {
+                    id: 'sync-cloud',
+                    label: syncingOne ? '正在同步云端…' : t('editor.syncToCloud'),
+                    icon: 'cloud' as const,
+                    disabled: syncingOne,
+                    dividerBefore: true,
+                    onSelect: onSyncOne,
+                  },
+                ]
+              : []),
+          {
+            id: 'theme',
+            label: dark ? t('nav.themeToLight') : t('nav.themeToDark'),
+            icon: dark ? 'sun' : 'moon',
+            dividerBefore: true,
+            onSelect: toggleDark,
+          },
+          {
+            id: 'lang',
+            label: locale === 'en' ? '切换为中文界面' : 'Switch to English UI',
+            hint: t('nav.langBadge'),
+            icon: 'globe',
+            onSelect: toggleLocale,
+          },
+          {
+            id: 'docs',
+            label: locale === 'en' ? 'CVMD & Agent Guide' : 'CVMD 语法与 Agent 指南',
+            icon: 'book-open',
+            href: '/docs/cvmd-syntax',
+            external: true,
+            dividerBefore: true,
+          },
+        ]}
       />
 
       <DropdownMenu

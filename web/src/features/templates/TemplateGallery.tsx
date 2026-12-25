@@ -2,9 +2,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
+import ResumeThumb from '../../components/ResumeThumb'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
-import { Badge, Button, Dialog, EmptyState, Icon, Skeleton, Tabs } from '../../design-system'
+import { Badge, Button, Dialog, EmptyState, FilterBar, Icon, SearchInput, Skeleton, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
@@ -293,34 +294,16 @@ export default function TemplateGallery({
             <span>{tr('tpl.favorites', { count: favs.length })}</span>
           </button>
 
-          <div className="relative flex-1 sm:flex-none sm:w-64">
-            <Icon
-              name="search"
-              size={13.5}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
-            />
-            <input
-              type="text"
-              aria-label="搜索模板名称、标签或编号"
-              placeholder={tr('tpl.searchPlaceholder')}
-              value={q}
-              onChange={e => {
-                setActiveScenario('')
-                setQ(e.target.value)
-              }}
-              className="w-full h-8 pl-8 pr-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs transition-colors"
-            />
-            {q && (
-              <button
-                type="button"
-                aria-label="清空搜索词"
-                onClick={() => setQ('')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-              >
-                <Icon name="x" size={12} />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={q}
+            onChange={val => {
+              setActiveScenario('')
+              setQ(val)
+            }}
+            ariaLabel="搜索模板名称、标签或编号"
+            placeholder={tr('tpl.searchPlaceholder')}
+            className="w-full sm:w-64 min-w-[180px]"
+          />
 
           {hasFilter && (
             <Button variant="ghost" size="sm" onClick={resetFilters}>
@@ -331,12 +314,9 @@ export default function TemplateGallery({
       </div>
 
       {/* 一键「适合我的场景」全行业快速定位 + 无边框扁平多轴筛选 */}
-      <div className="space-y-2.5 pb-1">
-        <div className="flex items-center gap-2 min-w-0 pb-2 border-b border-[var(--border-default)]/70">
-          <span className="text-[11px] font-semibold text-[var(--ink-primary)] w-16 shrink-0">
-            {locale === 'en' ? 'Quick Pick' : '适合我的'}
-          </span>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0">
+      <div className="space-y-2 pb-1">
+        <div className="pb-2 border-b border-[var(--border-default)]/70">
+          <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'}>
             {SCENARIO_PRESETS.map(preset => {
               const selected = activeScenario === preset.id
               return (
@@ -345,7 +325,7 @@ export default function TemplateGallery({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => applyScenario(preset)}
-                  className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                  className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
                     selected
                       ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                       : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
@@ -355,81 +335,73 @@ export default function TemplateGallery({
                 </button>
               )
             })}
-          </div>
+          </FilterBar>
         </div>
 
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-medium text-[var(--ink-muted)] w-16 shrink-0">{tr('tpl.langLabel')}</span>
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
-            {LANG_OPTIONS.map(opt => {
-              const selected = langFilter === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    setActiveScenario('')
-                    setLangFilter(opt.value)
-                  }}
-                  className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
-                    selected
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                      : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {tr(opt.labelKey)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <FilterBar label={tr('tpl.langLabel')}>
+          {LANG_OPTIONS.map(opt => {
+            const selected = langFilter === opt.value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setActiveScenario('')
+                  setLangFilter(opt.value)
+                }}
+                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {tr(opt.labelKey)}
+              </button>
+            )
+          })}
+        </FilterBar>
         {TAXONOMY_GROUPS.map(group => {
           const activeVal = filter[group.key] || ''
           return (
-            <div key={group.key} className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-[var(--ink-muted)] w-16 shrink-0">
-                {locale === 'en' ? group.labelEn : group.label}
-              </span>
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap min-w-0 pr-5 sm:pr-0 [mask-image:linear-gradient(to_right,black_88%,transparent)] sm:[mask-image:none]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveScenario('')
-                    setFilter(prev => ({ ...prev, [group.key]: undefined }))
-                  }}
-                  className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
-                    !activeVal
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                      : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {tr('tpl.all')}
-                </button>
-                {group.options.map(opt => {
-                  const selected = activeVal === opt.value
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setActiveScenario('')
-                        setFilter(prev => ({
-                          ...prev,
-                          [group.key]: selected ? undefined : opt.value,
-                        }))
-                      }}
-                      className={`shrink-0 text-xs font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
-                        selected
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                          : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {locale === 'en' && opt.labelEn ? opt.labelEn : opt.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            <FilterBar key={group.key} label={locale === 'en' ? group.labelEn : group.label}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveScenario('')
+                  setFilter(prev => ({ ...prev, [group.key]: undefined }))
+                }}
+                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                  !activeVal
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {tr('tpl.all')}
+              </button>
+              {group.options.map(opt => {
+                const selected = activeVal === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setActiveScenario('')
+                      setFilter(prev => ({
+                        ...prev,
+                        [group.key]: selected ? undefined : opt.value,
+                      }))
+                    }}
+                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {locale === 'en' && opt.labelEn ? opt.labelEn : opt.label}
+                  </button>
+                )
+              })}
+            </FilterBar>
           )
         })}
       </div>
@@ -447,7 +419,7 @@ export default function TemplateGallery({
           }
         />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
           {shown.map(([id, t], idx) => {
             const isFav = favSet.has(id)
             const tags = cleanCardTags(t.tags ?? [], 2)
@@ -465,15 +437,7 @@ export default function TemplateGallery({
                     onFocus={() => warmTemplate(id, t.slug)}
                     className="w-full block text-left cursor-pointer"
                   >
-                    <div className="aspect-[210/297] w-full overflow-hidden bg-white border border-[var(--border-default)]">
-                      <img
-                        src={coverImgSrc(id, t.slug)}
-                        alt={t.name}
-                        loading={idx < 8 ? 'eager' : 'lazy'}
-                        decoding="async"
-                        className="w-full h-full object-contain object-top"
-                      />
-                    </div>
+                    <ResumeThumb src={coverImgSrc(id, t.slug)} alt={t.name} eager={idx < 8} />
                   </button>
 
                   <button
@@ -501,20 +465,20 @@ export default function TemplateGallery({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {t.tier === 'flagship' ? (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
+                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
                           {tr('tpl.badgeFlagship')}
                         </span>
                       ) : (
-                        <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+                        <span className="font-studio-mono text-[11px] text-[var(--ink-muted)] shrink-0">
                           #{id}
                         </span>
                       )}
                       {t.defaultPaper === 'letter' && (
-                        <span className="font-studio-mono text-[10px] px-1 py-0.5 rounded-[4px] bg-[var(--comp-soft)] text-[var(--comp-fg)] shrink-0">
+                        <span className="font-studio-mono text-[11px] px-1 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-soft)] text-[var(--comp-fg)] shrink-0">
                           Letter
                         </span>
                       )}
-                      <span className="text-[11px] px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
+                      <span className="text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
                         {tags[0] || 'ATS 通用'}
                       </span>
                     </div>

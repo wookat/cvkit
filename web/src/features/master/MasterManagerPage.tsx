@@ -13,12 +13,17 @@ import {
   Drawer,
   DropdownMenu,
   EmptyState,
+  FilterBar,
   Icon,
   Input,
+  PageHeader,
+  PageShell,
+  SearchInput,
   Select,
   Skeleton,
   Textarea,
 } from '../../design-system'
+import JdTailorPanel from './JdTailorPanel'
 import MasterItemCard, { SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
 
 export default function MasterManagerPage({
@@ -53,18 +58,31 @@ export default function MasterManagerPage({
   const [newMd, setNewMd] = useState('')
   const [adding, setAdding] = useState(false)
 
-  // 右侧多版本编辑 Drawer 状态
+  // 右侧多版本编辑 Drawer & JD 定制 Drawer 状态
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [jdDrawerOpen, setJdDrawerOpen] = useState(false)
+  const [jdTargetPages, setJdTargetPages] = useState<number | null>(1)
   const [editTitle, setEditTitle] = useState('')
   const [editSec, setEditSec] = useState<SectionKey>('project')
   const [newVarLabel, setNewVarLabel] = useState('')
   const [newVarMd, setNewVarMd] = useState('')
 
-  const currentMaster = masters.find(m => m.id === masterId) ?? null
+  const effectiveMasterId =
+    masters.some(m => m.id === masterId) ? masterId : masters[0]?.id ?? masterId
+  const currentMaster = masters.find(m => m.id === effectiveMasterId) ?? null
   const editingItem = items.find(i => i.id === editingId) ?? null
+
+  useEffect(() => {
+    if (masters.length > 0 && effectiveMasterId && effectiveMasterId !== masterId) {
+      onSelectMaster(effectiveMasterId)
+    }
+  }, [masters.length, effectiveMasterId, masterId, onSelectMaster])
+
+  const bundleReqSeqRef = useRef(0)
 
   const loadBundle = useCallback(
     async (mid: string) => {
+      const seq = ++bundleReqSeqRef.current
       if (!mid) {
         setItems([])
         setVariants({})
@@ -73,20 +91,22 @@ export default function MasterManagerPage({
       setLoading(true)
       try {
         const b = await repo.masterBundle(mid)
+        if (bundleReqSeqRef.current !== seq) return
         setItems(b.items ?? [])
         setVariants(b.variantsByItem ?? {})
       } catch (e: unknown) {
+        if (bundleReqSeqRef.current !== seq) return
         toast(`加载母库失败：${e instanceof Error ? e.message : String(e)}`, 'error')
       } finally {
-        setLoading(false)
+        if (bundleReqSeqRef.current === seq) setLoading(false)
       }
     },
     [repo, toast],
   )
 
   useEffect(() => {
-    void loadBundle(masterId)
-  }, [masterId, loadBundle])
+    void loadBundle(effectiveMasterId)
+  }, [effectiveMasterId, loadBundle])
 
   const { importing, importFile } = useMasterImport({
     onImported: newMid => {
@@ -169,10 +189,10 @@ export default function MasterManagerPage({
   }
 
   const handleAddItem = async () => {
-    if (!masterId || !newTitle.trim()) return
+    if (!effectiveMasterId || !newTitle.trim()) return
     setAdding(true)
     try {
-      const it = await repo.createItem(masterId, { section: newSec, title: newTitle.trim() })
+      const it = await repo.createItem(effectiveMasterId, { section: newSec, title: newTitle.trim() })
       const v = await repo.createVariant(it.id, {
         label: '默认',
         contentMd: newMd.trim() || '- 核心职责与量化成果…',
@@ -252,7 +272,7 @@ export default function MasterManagerPage({
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+    <PageShell tier="workspace" className="space-y-5">
       {/* 隐藏文件导入框 */}
       <input
         ref={fileRef}
@@ -266,108 +286,118 @@ export default function MasterManagerPage({
         }}
       />
 
-      {/* 顶栏：母库切换、AI 建库、文件导入与管理操作 */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
-              大简历母库
-            </h1>
-            <Badge tone="neutral" size="md">
-              {items.length} 条经历
-            </Badge>
-          </div>
-          <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)]">
-            一次沉淀全部经历与多岗位写法版本（前端版 / 后端版 / 精简版），选好模板即可一键拼装。
-          </p>
-        </div>
+      {/* 统一页头：母库切换、AI 建库、文件导入与管理操作 */}
+      <PageHeader
+        title="大简历母库"
+        badge={
+          <Badge tone="neutral" size="md" className="font-studio-mono">
+            {items.length} 条经历
+          </Badge>
+        }
+        subtitle="一次沉淀全部经历与多岗位写法版本（前端版 / 后端版 / 精简版），选好模板即可一键拼装。"
+        actions={
+          <>
+            <Select
+              aria-label="当前管理的母库"
+              wrapperClassName="min-w-[160px]"
+              value={effectiveMasterId}
+              onChange={e => onSelectMaster(e.target.value)}
+            >
+              {masters.map(m => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                  {m.storage === 'local' && isAuthed ? ' (本地)' : ''}
+                </option>
+              ))}
+            </Select>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Select
-            aria-label="当前管理的母库"
-            wrapperClassName="min-w-[160px]"
-            className="h-9 py-1 text-xs"
-            value={masterId}
-            onChange={e => onSelectMaster(e.target.value)}
-          >
-            {masters.map(m => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-                {m.storage === 'local' && isAuthed ? ' (本地)' : ''}
-              </option>
-            ))}
-          </Select>
+            <Button
+              variant="secondary"
+              size="md"
+              icon="wand"
+              disabled={!items.length}
+              onClick={() => {
+                if (!isAuthed) {
+                  onRequireLogin?.('按 JD 一键成稿与差距分析需要登录 Zalize 账号。')
+                  return
+                }
+                setJdDrawerOpen(true)
+              }}
+            >
+              按 JD 定制简历
+            </Button>
 
-          <Button
-            variant="accent"
-            size="md"
-            icon="sparkles"
-            onClick={() => {
-              if (!isAuthed) {
-                onRequireLogin?.('AI 访谈建库需要调用云端大模型，登录 Zalize 账号即可免费使用。')
-                return
-              }
-              navigate({ page: 'builder' })
-            }}
-          >
-            AI 建库
-          </Button>
+            <Button
+              variant="accent"
+              size="md"
+              icon="sparkles"
+              onClick={() => {
+                if (!isAuthed) {
+                  onRequireLogin?.('AI 访谈建库需要调用云端大模型，登录 Zalize 账号即可免费使用。')
+                  return
+                }
+                navigate({ page: 'builder' })
+              }}
+            >
+              AI 建库
+            </Button>
 
-          <Button
-            variant="primary"
-            size="md"
-            icon="upload"
-            loading={importing}
-            onClick={() => fileRef.current?.click()}
-          >
-            导入简历
-          </Button>
+            <Button
+              variant="primary"
+              size="md"
+              icon="upload"
+              loading={importing}
+              onClick={() => fileRef.current?.click()}
+            >
+              导入简历
+            </Button>
 
-          <DropdownMenu
-            align="right"
-            trigger={({ open, toggle }) => (
-              <Button
-                variant="secondary"
-                size="md"
-                icon="more-horizontal"
-                aria-label="更多母库操作"
-                aria-expanded={open}
-                aria-haspopup="menu"
-                onClick={toggle}
-              />
-            )}
-            items={[
-              { id: 'new', label: '新建母库', icon: 'plus', onSelect: () => void handleCreateMaster() },
-              {
-                id: 'rename',
-                label: '重命名当前母库',
-                icon: 'edit',
-                disabled: !currentMaster,
-                onSelect: () => void handleRenameMaster(),
-              },
-              ...(onGoTemplates
-                ? [
-                    {
-                      id: 'templates',
-                      label: '去模板中心拼装',
-                      icon: 'layout-grid' as const,
-                      onSelect: onGoTemplates,
-                    },
-                  ]
-                : []),
-              {
-                id: 'delete',
-                label: '删除当前母库',
-                icon: 'trash',
-                danger: true,
-                dividerBefore: true,
-                disabled: !currentMaster || masters.length <= 1,
-                onSelect: () => void handleDeleteMaster(),
-              },
-            ]}
-          />
-        </div>
-      </div>
+            <DropdownMenu
+              align="right"
+              trigger={({ open, toggle }) => (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  icon="more-horizontal"
+                  aria-label="更多母库操作"
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  onClick={toggle}
+                />
+              )}
+              items={[
+                { id: 'new', label: '新建母库', icon: 'plus', onSelect: () => void handleCreateMaster() },
+                {
+                  id: 'rename',
+                  label: '重命名当前母库',
+                  icon: 'edit',
+                  disabled: !currentMaster,
+                  onSelect: () => void handleRenameMaster(),
+                },
+                ...(onGoTemplates
+                  ? [
+                      {
+                        id: 'templates',
+                        label: '去模板中心拼装',
+                        icon: 'layout-grid' as const,
+                        onSelect: onGoTemplates,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'delete',
+                  label: '删除当前母库',
+                  icon: 'trash',
+                  danger: true,
+                  dividerBefore: true,
+                  disabled: !currentMaster || masters.length <= 1,
+                  onSelect: () => void handleDeleteMaster(),
+                },
+              ]}
+            />
+          </>
+        }
+      />
 
       {/* 快速新增经历条目（桌面与移动端均遵循 分类+标题 -> Markdown要点 -> 底部提交按钮 的自然阅读流） */}
       <Card padding="md" className="space-y-3">
@@ -413,7 +443,7 @@ export default function MasterManagerPage({
             size="md"
             icon="plus"
             loading={adding}
-            disabled={!masterId || !newTitle.trim()}
+            disabled={!effectiveMasterId || !newTitle.trim()}
             onClick={() => void handleAddItem()}
           >
             添加到母库
@@ -421,16 +451,16 @@ export default function MasterManagerPage({
         </div>
       </Card>
 
-      {/* 分类筛选 + 关键词搜索 */}
+      {/* 分类筛选 + 关键词搜索（统一现代无边框扁平筛选条） */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap py-0.5 min-w-0">
+        <FilterBar className="flex-1">
           <button
             type="button"
             onClick={() => setSecFilter('all')}
-            className={`shrink-0 text-xs font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors ${
+            className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
               secFilter === 'all'
-                ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
-                : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
             }`}
           >
             全部 ({countsBySec.all || 0})
@@ -440,32 +470,24 @@ export default function MasterManagerPage({
               key={s}
               type="button"
               onClick={() => setSecFilter(s)}
-              className={`shrink-0 text-xs font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors ${
+              className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                 secFilter === s
-                  ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent'
-                  : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {SEC_LABEL[s]} ({countsBySec[s] || 0})
             </button>
           ))}
-        </div>
+        </FilterBar>
 
-        <div className="relative sm:ml-auto sm:w-60 shrink-0">
-          <Icon
-            name="search"
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
-          />
-          <input
-            type="search"
-            aria-label="搜索母库条目"
-            placeholder="搜索标题 / 版本 / 正文…"
-            value={q}
-            onChange={e => setQ(e.target.value)}
-            className="w-full h-9 pl-8 pr-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-xs focus:outline-none focus:border-[var(--accent-fg)] focus:ring-2 focus:ring-[var(--accent-soft)]"
-          />
-        </div>
+        <SearchInput
+          value={q}
+          onChange={setQ}
+          ariaLabel="搜索母库条目"
+          placeholder="搜索标题 / 版本 / 正文…"
+          className="sm:w-60 shrink-0"
+        />
       </div>
 
       {/* 条目列表 */}
@@ -638,6 +660,46 @@ export default function MasterManagerPage({
           </div>
         )}
       </Drawer>
-    </div>
+
+      {/* AI 按 JD 定制成稿 / 批量海投 / 差距分析宽敞抽屉 */}
+      <Drawer
+        open={jdDrawerOpen}
+        onClose={() => setJdDrawerOpen(false)}
+        title="按目标岗位 JD 智能定制与差距分析"
+        description="基于当前母库全部经历与多版本写法，一键生成针对性简历或输出岗位差距报告"
+        widthClass="w-full max-w-[540px]"
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">目标成稿页数</span>
+            <div className="flex items-center gap-1">
+              {([null, 1, 2] as const).map(n => (
+                <button
+                  key={String(n)}
+                  type="button"
+                  onClick={() => setJdTargetPages(n)}
+                  className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
+                    jdTargetPages === n
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                  }`}
+                >
+                  {n === null ? '自适应' : `${n} 页`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <JdTailorPanel
+            masterId={effectiveMasterId}
+            items={items}
+            variants={variants}
+            templateId="fg_26_cn_tech_senior"
+            targetPages={jdTargetPages}
+            onFetchVariants={async itemId => variants[itemId] ?? []}
+            onClose={() => setJdDrawerOpen(false)}
+          />
+        </div>
+      </Drawer>
+    </PageShell>
   )
 }

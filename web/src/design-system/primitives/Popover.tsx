@@ -56,7 +56,7 @@ export function Popover({
         >
           <BasePopover.Popup
             style={{ animation: 'studioPopIn var(--dur-fast) var(--ease-out)' }}
-            className={`rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] max-h-[calc(100vh-80px)] overflow-y-auto ${
+            className={`rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] max-h-[calc(100vh-80px)] overflow-y-auto ${
               mobileSheet ? 'w-[calc(100vw-24px)] max-w-[360px]' : ''
             } ${panelClassName}`}
           >
@@ -114,7 +114,7 @@ export function DropdownMenu({
         >
           <BaseMenu.Popup
             style={{ animation: 'studioPopIn var(--dur-fast) var(--ease-out)' }}
-            className={`rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1 ${widthClass}`}
+            className={`rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1 ${widthClass}`}
           >
             {items.map(item => (
               <Fragment key={item.id}>
@@ -124,7 +124,7 @@ export function DropdownMenu({
                     href={item.href}
                     target={item.external ? '_blank' : undefined}
                     rel={item.external ? 'noreferrer' : undefined}
-                    className="flex items-center gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] data-[highlighted]:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                    className="flex items-center gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12px] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] data-[highlighted]:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
                   >
                     {item.icon && <Icon name={item.icon} size={14} className="text-[var(--ink-secondary)]" />}
                     <span className="flex-1 truncate">{item.label}</span>
@@ -134,7 +134,7 @@ export function DropdownMenu({
                   <BaseMenu.Item
                     disabled={item.disabled}
                     onClick={() => item.onSelect?.()}
-                    className={`flex items-center gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12.5px] cursor-pointer transition-colors data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed ${
+                    className={`flex items-center gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12px] cursor-pointer transition-colors data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed ${
                       item.danger
                         ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] data-[highlighted]:bg-[var(--status-danger-bg)]'
                         : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] data-[highlighted]:bg-[var(--surface-subtle)]'

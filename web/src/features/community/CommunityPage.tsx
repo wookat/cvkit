@@ -1,155 +1,18 @@
-// 社区：帖子列表/详情/评论/点赞 + 分类/标签富元数据卡片 + 安全 React Markdown 正文渲染 + 面经浏览/投递
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+// 社区：帖子列表/详情/评论/点赞 + 分类/标签富元数据卡片 + 全站共享 RichMarkdown 渲染 + 面经浏览/投递
+import { useEffect, useMemo, useState } from 'react'
 import type { MianjingEntry, PostDetail, PostSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import RichMarkdown from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { Badge, Button, Card, EmptyState, Icon, Input, Skeleton, Tabs, Textarea } from '../../design-system'
 
-function renderInlineMd(text: string): ReactNode[] {
-  const nodes: ReactNode[] = []
-  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g
-  let last = 0
-  let key = 0
-  let m = re.exec(text)
-  while (m) {
-    if (m.index > last) nodes.push(text.slice(last, m.index))
-    const token = m[0]
-    if (token.startsWith('**') && token.endsWith('**')) {
-      nodes.push(
-        <strong key={key++} className="font-semibold text-[var(--ink-primary)]">
-          {token.slice(2, -2)}
-        </strong>,
-      )
-    } else if (token.startsWith('`') && token.endsWith('`')) {
-      nodes.push(
-        <code
-          key={key++}
-          className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] font-mono text-[12px] text-[var(--ink-primary)]"
-        >
-          {token.slice(1, -1)}
-        </code>,
-      )
-    } else if (m[2] && m[3]) {
-      nodes.push(
-        <a
-          key={key++}
-          href={m[3]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[var(--accent-fg)] underline underline-offset-2"
-        >
-          {m[2]}
-        </a>,
-      )
-    }
-    last = m.index + token.length
-    m = re.exec(text)
-  }
-  if (last < text.length) nodes.push(text.slice(last))
-  return nodes
-}
-
 function ArticleMarkdown({ md }: { md: string }) {
-  const lines = md.replace(/\r\n/g, '\n').split('\n')
-  const blocks: ReactNode[] = []
-  let i = 0
-  let key = 0
-
-  while (i < lines.length) {
-    const line = lines[i].trimEnd()
-    const trimmed = line.trim()
-    if (!trimmed) {
-      i++
-      continue
-    }
-    if (/^---+$/.test(trimmed)) {
-      blocks.push(<hr key={key++} className="my-4 border-t border-[var(--border-default)]" />)
-      i++
-      continue
-    }
-    const h = /^(#{1,4})\s+(.+)$/.exec(trimmed)
-    if (h) {
-      const level = h[1].length
-      const cls =
-        level === 1
-          ? 'text-[18px] font-bold text-[var(--ink-primary)] pt-3 pb-1'
-          : level === 2
-            ? 'text-[16px] font-bold text-[var(--ink-primary)] pt-3 pb-1 border-b border-[var(--border-default)]'
-            : 'text-[14.5px] font-semibold text-[var(--ink-primary)] pt-2'
-      blocks.push(
-        <h3 key={key++} className={cls}>
-          {renderInlineMd(h[2])}
-        </h3>,
-      )
-      i++
-      continue
-    }
-    if (trimmed.startsWith('>')) {
-      const quotes: string[] = []
-      while (i < lines.length && lines[i].trim().startsWith('>')) {
-        quotes.push(lines[i].trim().replace(/^>\s?/, ''))
-        i++
-      }
-      blocks.push(
-        <blockquote
-          key={key++}
-          className="border-l-2 border-[var(--brand-ring)] bg-[var(--surface-subtle)]/60 pl-3.5 pr-3 py-2 rounded-r-[var(--radius-md)] text-[13.5px] text-[var(--ink-secondary)] space-y-1"
-        >
-          {quotes.map((q, qi) => (
-            <p key={qi}>{renderInlineMd(q)}</p>
-          ))}
-        </blockquote>,
-      )
-      continue
-    }
-    if (/^[-*+]\s+/.test(trimmed)) {
-      const items: string[] = []
-      while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^[-*+]\s+/, ''))
-        i++
-      }
-      blocks.push(
-        <ul key={key++} className="list-disc pl-5 space-y-1.5 text-[14px] text-[var(--ink-primary)]">
-          {items.map((it, ii) => (
-            <li key={ii}>{renderInlineMd(it)}</li>
-          ))}
-        </ul>,
-      )
-      continue
-    }
-    if (/^\d+\.\s+/.test(trimmed)) {
-      const items: string[] = []
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''))
-        i++
-      }
-      blocks.push(
-        <ol key={key++} className="list-decimal pl-5 space-y-1.5 text-[14px] text-[var(--ink-primary)]">
-          {items.map((it, ii) => (
-            <li key={ii}>{renderInlineMd(it)}</li>
-          ))}
-        </ol>,
-      )
-      continue
-    }
-    const para: string[] = []
-    while (
-      i < lines.length &&
-      lines[i].trim() &&
-      !/^(#{1,4}\s+|[-*+]\s+|\d+\.\s+|>|---+$)/.test(lines[i].trim())
-    ) {
-      para.push(lines[i].trim())
-      i++
-    }
-    blocks.push(
-      <p key={key++} className="text-[14px] leading-7 text-[var(--ink-primary)]">
-        {renderInlineMd(para.join(' '))}
-      </p>,
-    )
-  }
-
-  return <article className="space-y-3">{blocks}</article>
+  return (
+    <article>
+      <RichMarkdown text={md} />
+    </article>
+  )
 }
 
 function parsePostTags(raw?: string): string[] {
@@ -313,7 +176,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
 
   if (cur) {
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <div className="max-w-[800px] mx-auto px-4 sm:px-6 py-6 space-y-5">
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => setCur(null)}>
           返回社区列表
         </Button>
@@ -371,7 +234,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
               value={cmt}
               onChange={e => setCmt(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter') void comment()
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) void comment()
               }}
             />
             <Button variant="primary" size="md" onClick={() => void comment()}>
@@ -384,9 +247,9 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
+        <h1 className="font-semibold text-[20px] sm:text-[22px] text-[var(--ink-primary)] tracking-tight">
           社区与面经
         </h1>
         <Tabs

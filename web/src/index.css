@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "./design-system/tokens.css";
 
+/* Base UI portal stacking isolation: keeps sticky headers cleanly beneath portals */
+#root {
+  isolation: isolate;
+}
+
 /* Only the physical A4 / US Letter paper preview stays crisp white in dark mode */
 .re-render,
 .markdown-transform-html {

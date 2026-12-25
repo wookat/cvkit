@@ -9,6 +9,7 @@ import { registerAccountRoutes } from './_routes/account'
 import { registerMasterRoutes } from './_routes/master'
 import { registerResumeRoutes } from './_routes/resumes'
 import { registerAiRoutes, registerPublicAiRoutes } from './_routes/ai'
+import { registerBridgeRoutes } from './_routes/bridge'
 import { registerWorkspaceRoutes } from './_routes/workspace'
 import { registerAdminRoutes } from './_routes/admin'
 
@@ -58,6 +59,7 @@ registerAccountRoutes(app)
 registerMasterRoutes(app)
 registerResumeRoutes(app)
 registerAiRoutes(app)
+registerBridgeRoutes(app)
 registerWorkspaceRoutes(app)
 registerAdminRoutes(app)
 

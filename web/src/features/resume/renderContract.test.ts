@@ -168,6 +168,9 @@ describe('all 160 templates use the cvkit rendering contract', () => {
     expect(previewSrc).not.toContain('re-render relative border-[1.5px]')
 
     // 2. All resume cover thumbnail grids must use object-contain (never object-cover) so US Letter covers never crop horizontal margins
+    const thumbSrc = readFileSync(resolve(process.cwd(), 'web/src/components/ResumeThumb.tsx'), 'utf8')
+    expect(thumbSrc).not.toContain('object-cover object-top')
+    expect(thumbSrc).toContain('object-contain object-top')
     for (const rel of [
       'web/src/features/templates/TemplateGallery.tsx',
       'web/src/features/landing/Landing.tsx',
@@ -176,7 +179,10 @@ describe('all 160 templates use the cvkit rendering contract', () => {
     ]) {
       const src = readFileSync(resolve(process.cwd(), rel), 'utf8')
       expect(src, `${rel} must use object-contain for cover thumbnails`).not.toContain('object-cover object-top')
-      expect(src, `${rel} should render cover thumbnails with object-contain object-top`).toContain('object-contain object-top')
+      expect(
+        src.includes('object-contain object-top') || src.includes('<ResumeThumb'),
+        `${rel} should render cover thumbnails with object-contain object-top or <ResumeThumb>`,
+      ).toBe(true)
     }
 
     // 3. All 46 flagship CSS skins must preserve generous horizontal (>= 46px) and vertical (>= 40px) page margins

@@ -2465,7 +2465,7 @@ const PreviewPane = forwardRef<
                         ['expand_star', 'STAR 润色'],
                         ['quantify', '补充量化'],
                         ['shorten', '精简一句'],
-                        ['translate', '译为英文'],
+                        ['translate_inline', '译为英文'],
                       ] as const
                     ).map(([act, label]) => (
                       <button
@@ -2488,7 +2488,11 @@ const PreviewPane = forwardRef<
                           setAiBarErr('')
                           setAiBarPreview('')
                           try {
-                            const res = await api.ai(act, rawLine, act === 'translate' ? '英文' : '仅返回单行精炼文本')
+                            const res = await api.ai(
+                              act,
+                              rawLine,
+                              act === 'translate_inline' ? '英文' : '仅返回单行精炼文本',
+                            )
                             if (aiReqSeqRef.current !== reqSeq) return
                             const nowCur = activeEditRef.current
                             if (
@@ -2591,14 +2595,20 @@ const PreviewPane = forwardRef<
                           const cur = activeEditRef.current
                           if (!cur) return
                           const rawLine = serializeEditableDomToMd(cur.el).trim()
+                          const enclosingMod = cur.el.closest('.resume-module') as HTMLElement | null
+                          const resolvedSectionTitle =
+                            activeTextEdit.moduleCtx?.title ||
+                            enclosingMod?.getAttribute('data-module-title')?.trim() ||
+                            enclosingMod?.querySelector('h2')?.textContent?.trim() ||
+                            undefined
                           setAiBarOpen(false)
                           onAskAiForSelection(
                             {
                               text: rawLine,
                               line: cur.line + 1,
-                              sectionTitle: activeTextEdit.moduleCtx?.title,
+                              sectionTitle: resolvedSectionTitle,
                             },
-                            `请帮我优化第 L${cur.line + 1} 行的表达并强化亮点。`,
+                            `请帮我优化${resolvedSectionTitle ? `「${resolvedSectionTitle}」` : ''}第 L${cur.line + 1} 行的表达并强化亮点。`,
                           )
                         }}
                         className="h-6 px-2 rounded-[4px] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"

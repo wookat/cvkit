@@ -12,6 +12,7 @@ import {
   BookOpen,
   Briefcase,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -28,6 +29,7 @@ import {
   EyeOff,
   FileText,
   Folder,
+  Globe,
   GripVertical,
   Heart,
   Highlighter,
@@ -35,13 +37,17 @@ import {
   Image,
   Italic,
   KeyRound,
+  Laptop,
   Layers,
   LayoutGrid,
   Link2,
   List,
   ListOrdered,
+  Lock,
   LogOut,
   Maximize2,
+  Menu,
+  Minimize2,
   Minus,
   Moon,
   MoreHorizontal,
@@ -61,6 +67,7 @@ import {
   Sparkles,
   Sun,
   Table2,
+  Terminal,
   Trash2,
   Undo2,
   Upload,
@@ -145,6 +152,13 @@ export type IconName =
   | 'align-left'
   | 'align-center'
   | 'align-right'
+  | 'minimize'
+  | 'lock'
+  | 'laptop'
+  | 'terminal'
+  | 'menu'
+  | 'check-circle'
+  | 'globe'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -217,6 +231,13 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   'align-left': AlignLeft,
   'align-center': AlignCenter,
   'align-right': AlignRight,
+  minimize: Minimize2,
+  lock: Lock,
+  laptop: Laptop,
+  terminal: Terminal,
+  menu: Menu,
+  'check-circle': CheckCircle2,
+  globe: Globe,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

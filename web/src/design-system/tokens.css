@@ -1,69 +1,72 @@
 /* ============================================================================
  * cvkit Design System — Figma Studio UI3 (Zero-Shadow High-Density Flat)
- * 3-Layer Token Architecture: Primitive -> Semantic (Light/Dark) -> Component
+ * 3-Layer Token Architecture: Primitive -> Semantic (Light/Dark) -> Tailwind @theme
  * WCAG 2.2 AA verified (>=4.5:1 text, >=3.0:1 control border & UI elements)
- * Zero CSS importance overrides, zero drop-shadows.
+ * Strictly zero drop-shadows on application chrome.
  * ========================================================================== */
 
+@theme inline {
+  --font-sans: var(--font-sans-stack);
+  --font-mono: var(--font-mono-stack);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+}
+
 :root {
-  /* ---- Layer 1: Primitive Neutral & Functional Scale ---- */
+  /* ---- Layer 1: Primitive Neutral Scale ---- */
+  --zinc-0: #FFFFFF;
   --zinc-50: #FAFAFB;
   --zinc-100: #F4F4F6;
   --zinc-150: #EEF0F3;
   --zinc-200: #E5E6EB;
-  --zinc-300: #D3D6DD;
+  --zinc-250: #CFD2DA;
+  --zinc-300: #C8CCD6;
   --zinc-400: #8E929E;
   --zinc-500: #5E5E68;
   --zinc-600: #52525B;
-  --zinc-700: #3A3A40;
-  --zinc-800: #262629;
+  --zinc-650: #4E4E58;
+  --zinc-700: #3F3F46;
+  --zinc-750: #3A3A40;
+  --zinc-800: #323236;
+  --zinc-850: #262629;
   --zinc-900: #18181B;
-  --zinc-950: #1A1A1D;
+  --zinc-950: #111114;
 
   /* Typography — Crisp system UI + self-hosted Noto Sans SC + tabular mono */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans SC', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
+  --font-sans-stack: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans SC', sans-serif;
+  --font-mono-stack: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
 
-  --text-display: 2.75rem;
-  --text-h1: 1.5rem;
-  --text-h2: 1.125rem;
-  --text-h3: 0.9375rem;
-  --text-body: 0.875rem;
-  --text-sm: 0.8125rem;
-  --text-xs: 0.75rem;
-  --text-micro: 0.6875rem;
+  /* 7-Step Typography Scale (strict >= 11px floor) */
+  --text-display: 2.25rem;  /* 36px — Landing Hero */
+  --text-h1: 1.375rem;      /* 22px — All page titles */
+  --text-h2: 1rem;          /* 16px — Section titles */
+  --text-h3: 0.875rem;      /* 14px — Brand, Card, Modal titles */
+  --text-body: 0.8125rem;   /* 13px — Body, standard controls */
+  --text-dense: 0.75rem;    /* 12px — Nav, secondary, dense cells */
+  --text-micro: 0.6875rem;  /* 11px — Badges, labels, timestamps, kbd */
 
-  /* Spacing (4px base) */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-
-  /* Crisp Precision Radii (4/6/8/10px) */
+  /* Precision Radii (4 / 6 / 8 / 10px) */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 10px;
   --radius-full: 9999px;
 
-  /* Unified Global Container Scale & Mobile Safe Area */
+  /* 3-Tier Global Container Scale & Mobile Safe Area */
   --container-reading: 800px;
   --container-workspace: 1200px;
   --container-gallery: 1360px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  /* Z-Index Ladder */
+  /* Strict Z-Index Ladder */
   --z-sticky: 20;
   --z-header: 30;
   --z-drawer: 55;
   --z-modal: 65;
   --z-popover: 70;
-  --z-toast: 75;
+  --z-toast: 80;
 
   /* Snappy Studio Motion */
   --dur-fast: 110ms;
@@ -71,30 +74,35 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* ---- Layer 2: Semantic Tokens (Light — Figma Studio Light) ---- */
-  --surface-canvas: #EEF0F3;
-  --surface-dot: #D3D6DD;
-  --surface-card: #FFFFFF;
-  --surface-subtle: #F4F4F6;
+  --surface-canvas: var(--zinc-150);
+  --surface-dot: var(--zinc-300);
+  --surface-card: var(--zinc-0);
+  --surface-subtle: var(--zinc-100);
   --surface-hover: #E9E9EE;
-  --surface-scrim: rgba(24, 24, 27, 0.42);
+  --surface-scrim: rgba(24, 24, 27, 0.44);
+  --paper-bg: var(--zinc-0);
 
-  --border-default: #E5E6EB;
-  --border-strong: #8E929E;
-  --swatch-ring: rgba(0, 0, 0, 0.14);
+  --border-default: var(--zinc-200);
+  --border-control: var(--zinc-250);
+  --border-floating: var(--zinc-300);
+  --border-strong: var(--zinc-400);
+  --swatch-ring: rgba(0, 0, 0, 0.16);
 
-  --ink-primary: #18181B;
-  --ink-secondary: #52525B;
-  --ink-muted: #5E5E68;
+  --ink-primary: var(--zinc-900);
+  --ink-secondary: var(--zinc-600);
+  --ink-muted: var(--zinc-500);
 
   --action-primary-bg: #0072E5;
   --action-primary-hover: #005EC4;
-  --action-primary-fg: #FFFFFF;
+  --action-primary-fg: var(--zinc-0);
 
   --accent-fg: #005EC4;
   --accent-soft: #E6F3FF;
+  --accent-border: #A8D4FF;
   --brand-ring: #0B8AE6;
+  --canvas-selection: #0072E5;
 
-  /* Figma Functional Semantic Accents */
+  /* Functional Semantic Accents */
   --comp-fg: #7B2CBF;
   --comp-soft: #F3EBFF;
   --comp-border: #DEC9FF;
@@ -118,7 +126,7 @@
   --shadow-md: none;
   --shadow-lg: none;
 
-  /* Template Community Soft Pastel Tonal Stages */
+  /* Template Gallery Soft Pastel Tonal Stages */
   --stage-blue: #EDF4FB;
   --stage-purple: #F3EEFB;
   --stage-green: #EAF6EF;
@@ -128,29 +136,34 @@
 }
 
 html.cv-dark {
-  /* ---- Layer 2: Semantic Tokens (Dark — Figma Studio Dark) ---- */
+  /* ---- Layer 2: Semantic Tokens (Dark — Figma Studio Dark, WCAG 2.2 AA verified) ---- */
   --surface-canvas: #1A1A1D;
-  --surface-dot: #2C2C32;
-  --surface-card: #262629;
-  --surface-subtle: #323236;
-  --surface-hover: #3F3F46;
-  --surface-scrim: rgba(10, 10, 12, 0.68);
+  --surface-dot: #2E2E35;
+  --surface-card: var(--zinc-850);
+  --surface-subtle: var(--zinc-800);
+  --surface-hover: var(--zinc-700);
+  --surface-scrim: rgba(10, 10, 12, 0.72);
+  --paper-bg: #FAFBFD;
 
-  --border-default: #3A3A40;
-  --border-strong: #767682;
-  --swatch-ring: rgba(255, 255, 255, 0.28);
+  --border-default: var(--zinc-750);
+  --border-control: var(--zinc-650);
+  --border-floating: #545460;
+  --border-strong: #7C7C8A;
+  --swatch-ring: rgba(255, 255, 255, 0.3);
 
   --ink-primary: #F8F8FA;
   --ink-secondary: #D4D4D8;
-  --ink-muted: #A1A1AA;
+  --ink-muted: #B0B0BA;
 
   --action-primary-bg: #0072E5;
   --action-primary-hover: #0063CC;
-  --action-primary-fg: #FFFFFF;
+  --action-primary-fg: var(--zinc-0);
 
   --accent-fg: #66C2FF;
   --accent-soft: #163047;
+  --accent-border: #22537D;
   --brand-ring: #249DF7;
+  --canvas-selection: #249DF7;
 
   --comp-fg: #D4A6FF;
   --comp-soft: #2E2040;
@@ -174,19 +187,18 @@ html.cv-dark {
   --shadow-md: none;
   --shadow-lg: none;
 
-  --stage-blue: #202933;
-  --stage-purple: #292235;
-  --stage-green: #1D2D24;
-  --stage-neutral: #26272C;
-  --stage-coral: #34221E;
-  --stage-amber: #2B2922;
+  --stage-blue: #212C38;
+  --stage-purple: #2B2438;
+  --stage-green: #1E3026;
+  --stage-neutral: #2F3037;
+  --stage-coral: #36231F;
+  --stage-amber: #2E2B23;
 }
 
-/* Global base & WCAG 2.2 electric-blue focus ring (layered so Tailwind utilities override cleanly) */
 @layer base {
   html {
     color-scheme: light;
-    font-family: var(--font-sans);
+    font-family: var(--font-sans-stack);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -198,7 +210,7 @@ html.cv-dark {
   body {
     background: var(--surface-card);
     color: var(--ink-primary);
-    font-family: var(--font-sans);
+    font-family: var(--font-sans-stack);
     font-size: var(--text-body);
     line-height: 1.5;
     margin: 0;
@@ -215,7 +227,7 @@ html.cv-dark {
 }
 
 .font-studio-mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono-stack);
   font-variant-numeric: tabular-nums;
 }
 
@@ -251,18 +263,18 @@ html.cv-dark {
 }
 
 @keyframes studioPopIn {
-  from { opacity: 0; transform: translateY(4px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { transform: translateY(3px) scale(0.992); }
+  to { transform: translateY(0) scale(1); }
 }
 
 @keyframes studioSlideRight {
-  from { transform: translateX(20px); opacity: 0.7; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(18px); }
+  to { transform: translateX(0); }
 }
 
 @keyframes studioSlideLeft {
-  from { transform: translateX(-20px); opacity: 0.7; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(-18px); }
+  to { transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -771,7 +771,12 @@ export default function StructuredFormEditor({
                     </Button>
                   </div>
                 </div>
-                <ul className="space-y-1 text-[11.5px] text-[var(--ink-primary)] list-disc pl-4">
+                {activePreview.summary && activePreview.bullets.length > 0 && (
+                  <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed border-l-2 border-[var(--brand-ring)] pl-2">
+                    {activePreview.summary.replace(/\*\*/g, '')}
+                  </p>
+                )}
+                <ul className="space-y-1 text-[12px] text-[var(--ink-primary)] list-disc pl-4">
                   {(activePreview.bullets.length ? activePreview.bullets : [activePreview.summary]).map((line, i) => (
                     <li key={i}>{line.replace(/\*\*/g, '')}</li>
                   ))}

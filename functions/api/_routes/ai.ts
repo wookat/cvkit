@@ -159,7 +159,7 @@ JD：${jd.slice(0, 2000)}
   const stmts: D1PreparedStatement[] = [
     c.env.DB.prepare(
       'INSERT INTO resume (id, user_id, master_id, template_id, title, target_jd, content_md, target_pages, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    ).bind(rid, c.get('userId'), masterId, templateId, resumeTitle, jd.slice(0, 500), contentMd, targetPages ?? null, ts, ts),
+    ).bind(rid, c.get('userId'), masterId, templateId, resumeTitle, jd.slice(0, 6_000), contentMd, targetPages ?? null, ts, ts),
     ...picks.map((p, i) =>
       c.env.DB.prepare(
         'INSERT INTO resume_selection (resume_id, item_id, variant_id, ord, overrides_json) VALUES (?,?,?,?,?)',
@@ -196,7 +196,7 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
       return llmFailureResponse(c, llm)
     }
     let items: unknown[] | null = null
-    if (llm.text.includes('DONE')) {
+    if (/\bDONE\b/i.test(llm.text) || /"items"\s*:\s*\[/.test(llm.text)) {
       const parsed = extractJsonObject<{ items?: unknown[] }>(llm.text)
       if (Array.isArray(parsed?.items)) items = parsed.items
     }
@@ -379,6 +379,7 @@ const INLINE_BLOCK_ACTIONS = new Set([
   'expand_star',
   'quantify',
   'shorten',
+  'translate_inline',
   'custom_inline',
   'tailor_jd_block',
 ])
@@ -415,6 +416,7 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
       expand_star: `你是资深简历面试官。请用 STAR 法则（情境/任务/行动/结果）扩写优化下面这条/这段经历，使其逻辑更紧凑、行动动词更有力、成果更突出。\n${inlineRules}${safeJd ? `\n上下文：${safeJd}` : ''}\n原文：\n${safeText}`,
       quantify: `你是顶级招聘专家。请改写下面这条/这段经历，突出业务规模、性能、效率、转化或成本等可衡量结果（若原文未给出具体数字，可用 \`[约 X%]\` / \`[X 万+]\` 等显眼占位提醒用户填入，严禁编造虚假绝对数字）。\n${inlineRules}${safeJd ? `\n上下文：${safeJd}` : ''}\n原文：\n${safeText}`,
       shorten: `你是简历控页编辑。请把下面这段表达压缩精炼 30%~50%，保留全部核心技术栈、动作与关键数字，去掉废话与重复修饰。\n${inlineRules}${safeJd ? `\n上下文：${safeJd}` : ''}\n原文：\n${safeText}`,
+      translate_inline: `你是专业双语简历译者。请把下面这一行/这一段简历经历翻译为地道专业的${safeJd || '英文'}简历表达（动作动词开头、保持原有数字与 **加粗** 强调，严禁添加解释或多余标题）。\n${inlineRules}\n原文：\n${safeText}`,
       custom_inline: `你是精准简历改写助手。请严格按用户指令改写下面这一段/这一行简历内容。\n${inlineRules}\n修改指令：${safeJd || '使表达更专业清晰'}\n原文：\n${safeText}`,
       tailor_jd_block: `你是岗位匹配专家。请结合目标岗位 JD，优化下面这段经历的表达方式，自然融入候选人真实具备的匹配关键词，严禁凭空捏造候选人未做过的技术或经历。\n${inlineRules}\n目标岗位 JD 与上下文：${safeJd || '突出核心竞争力'}\n原文：\n${safeText}`,
       restructure_cvmd: `你是专业简历排版整理专家。下面是一份从 PDF/DOCX 导入后格式凌乱的简历文本，请在不丢失、不捏造任何事实信息的前提下，重新整理为干净规范的 CVMD 1.0 简历：\n${CVMD_SPEC_BRIEF}\n要求：\n1. 顶部用 \`::: header\` ... \`:::\` 组织姓名与联系方式（带 :phone: / :email: / :github: 等图标）；\n2. 每段教育/工作/实习/项目头部用单行多栏 \`{46L 30C 24R} **机构** || 职位/专业 || 时间\`；\n3. 正文要点用 \`- \` 列表并 \`**加粗**\` 核心数字；\n4. 只返回整理后的完整 CVMD 1.0 全文，不要输出多余说明。\n待整理文本：\n${safeText}`,

@@ -1,5 +1,5 @@
 // 简历导出与照片压缩 Hook（云端 PDF/PNG、CSP-safe 浏览器矢量打印、Markdown 下载、头像压缩）
-import { useState, type RefObject } from 'react'
+import { useCallback, useRef, useState, type RefObject } from 'react'
 import { BRAND, brandWatermarkText } from '../../../../shared/brand'
 import { escapeAttr } from '../../../../shared/mth/utils'
 import { useFeedback } from '../../components/Feedback'
@@ -296,74 +296,99 @@ export function useResumeExport(params: {
 }) {
   const { toast } = useFeedback()
   const [exporting, setExporting] = useState<'' | 'pdf' | 'png'>('')
+  const paramsRef = useRef(params)
+  paramsRef.current = params
 
-  const baseName = params.title.trim() || params.meta?.name || 'resume'
+  type ExportOverrides = {
+    md?: string
+    tplId?: string
+    title?: string
+    opts?: PaperOptions
+    photo?: string
+    targetPages?: number | null
+  }
 
-  const exportCloud = async (kind: 'pdf' | 'png') => {
-    setExporting(kind)
-    try {
-      const blob = await api.exportFile({
-        md: params.md,
-        templateId: params.tplId,
-        opts: params.opts,
-        photo: params.photo || undefined,
-        name: baseName,
-        type: kind,
-        targetPages: params.targetPages,
+  const exportCloud = useCallback(
+    async (kind: 'pdf' | 'png', overrides?: ExportOverrides) => {
+      const p = { ...paramsRef.current, ...overrides }
+      const baseName = p.title.trim() || p.meta?.name || 'resume'
+      setExporting(kind)
+      try {
+        const blob = await api.exportFile({
+          md: p.md,
+          templateId: p.tplId,
+          opts: p.opts,
+          photo: p.photo || undefined,
+          name: baseName,
+          type: kind,
+          targetPages: p.targetPages,
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${baseName}.${kind}`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        toast(`已导出 ${kind.toUpperCase()}`, 'success')
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        toast(`导出失败：${msg}`, 'error')
+      } finally {
+        setExporting('')
+      }
+    },
+    [toast],
+  )
+
+  const exportMarkdown = useCallback(
+    (overrides?: ExportOverrides) => {
+      const p = { ...paramsRef.current, ...overrides }
+      const baseName = p.title.trim() || p.meta?.name || 'resume'
+      const exportedMd = expandMediaUrlsForExport(p.md, window.location.origin)
+      const blob = new Blob([exportedMd], { type: 'text/markdown;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${baseName}.md`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      toast('已下载 Markdown 源文件', 'success')
+    },
+    [toast],
+  )
+
+  const exportDocx = useCallback(
+    (overrides?: ExportOverrides) => {
+      const p = { ...paramsRef.current, ...overrides }
+      const baseName = p.title.trim() || p.meta?.name || 'resume'
+      const bytes = buildResumeDocxBytes(p.md, {
+        title: baseName,
+        color: p.opts.color,
+        fontSize: p.opts.fontSize,
+        paperSize: resolvePaperSize(p.opts, { defaultPaper: p.meta?.defaultPaper }),
+      })
+      const blob = new Blob([bytes.slice().buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${baseName}.${kind}`
+      a.download = `${baseName}.docx`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      toast(`已导出 ${kind.toUpperCase()}`, 'success')
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e)
-      toast(`导出失败：${msg}`, 'error')
-    } finally {
-      setExporting('')
-    }
-  }
+      toast('已导出原生可编辑 Word (.docx)', 'success')
+    },
+    [toast],
+  )
 
-  const exportMarkdown = () => {
-    const exportedMd = expandMediaUrlsForExport(params.md, window.location.origin)
-    const blob = new Blob([exportedMd], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${baseName}.md`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    toast('已下载 Markdown 源文件', 'success')
-  }
-
-  const exportDocx = () => {
-    const bytes = buildResumeDocxBytes(params.md, {
-      title: baseName,
-      color: params.opts.color,
-      fontSize: params.opts.fontSize,
-      paperSize: resolvePaperSize(params.opts, { defaultPaper: params.meta?.defaultPaper }),
-    })
-    const blob = new Blob([bytes.slice().buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${baseName}.docx`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    toast('已导出原生可编辑 Word (.docx)', 'success')
-  }
-
-  const printPdf = () => {
-    const body = params.previewRef.current?.paperHTML()
+  const printPdf = useCallback(() => {
+    const p = paramsRef.current
+    const body = p.previewRef.current?.paperHTML()
     if (!body) {
       toast('预览尚未渲染完成，请稍候再试', 'error')
       return
     }
-    const showBrand = !params.isPro
+    const showBrand = !p.isPro
     const w = window.open('', '_blank')
     if (!w) {
       toast('请允许浏览器弹出窗口以进行打印导出', 'error')
@@ -371,12 +396,12 @@ export function useResumeExport(params: {
     }
     const html = buildPrintHtml({
       origin: window.location.origin,
-      title: params.title.trim() || params.meta?.name || `${BRAND.name} 简历`,
-      skinPath: skinHref(params.meta?.slug ?? params.tplId),
+      title: p.title.trim() || p.meta?.name || `${BRAND.name} 简历`,
+      skinPath: skinHref(p.meta?.slug ?? p.tplId),
       bodyHtml: body,
       showBrand,
-      paperSize: resolvePaperSize(params.opts, { defaultPaper: params.meta?.defaultPaper }),
-      extraCss: buildPaperExtraCss(params.opts),
+      paperSize: resolvePaperSize(p.opts, { defaultPaper: p.meta?.defaultPaper }),
+      extraCss: buildPaperExtraCss(p.opts),
     })
     w.document.open()
     w.document.write(html)
@@ -387,7 +412,7 @@ export function useResumeExport(params: {
       w.focus()
       w.print()
     })
-  }
+  }, [toast])
 
   return { exporting, exportCloud, exportMarkdown, exportDocx, printPdf }
 }

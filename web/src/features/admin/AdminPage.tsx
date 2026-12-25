@@ -4,7 +4,7 @@ import type { AdminEvent, AdminStats, AdminUser } from '../../../../shared/types
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { Alert, Badge, Button, Card, Icon, Skeleton, Tabs } from '../../design-system'
+import { Alert, Badge, Button, Card, Icon, PageHeader, PageShell, Skeleton, Tabs } from '../../design-system'
 
 export default function AdminPage() {
   const { me } = useAuth()
@@ -61,33 +61,35 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-      <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="font-bold text-xl sm:text-2xl text-[var(--ink-primary)] tracking-tight">
-          管理后台
-        </h1>
-        <Tabs
-          size="sm"
-          ariaLabel="后台模块"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'stats', label: '数据看板' },
-            { value: 'users', label: '活跃用户' },
-            { value: 'events', label: '告警事件' },
-          ]}
-        />
-        {!canWrite && <Badge tone="neutral">只读视图</Badge>}
-        <a
-          href="https://account.zalize.com/admin"
-          target="_blank"
-          rel="noreferrer"
-          className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
-        >
-          <span>Z Account 控制台</span>
-          <Icon name="external-link" size={12} />
-        </a>
-      </div>
+    <PageShell tier="workspace" className="space-y-5">
+      <PageHeader
+        title="管理后台"
+        badge={!canWrite ? <Badge tone="neutral">只读视图</Badge> : undefined}
+        actions={
+          <>
+            <Tabs
+              size="sm"
+              ariaLabel="后台模块"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'stats', label: '数据看板' },
+                { value: 'users', label: '活跃用户' },
+                { value: 'events', label: '告警事件' },
+              ]}
+            />
+            <a
+              href="https://account.zalize.com/admin"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]"
+            >
+              <span>Z Account 控制台</span>
+              <Icon name="external-link" size={12} />
+            </a>
+          </>
+        }
+      />
 
       {tab === 'stats' &&
         (stats ? (
@@ -196,6 +198,6 @@ export default function AdminPage() {
           </div>
         </Card>
       )}
-    </div>
+    </PageShell>
   )
 }

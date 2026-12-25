@@ -7,6 +7,10 @@ import type { ApiProblem, ProblemFieldError } from '../../shared/types'
 export type ErrorCode =
   | 'unauthorized'
   | 'forbidden'
+  | 'jwt_required'
+  | 'token_required'
+  | 'bridge_not_registered'
+  | 'bridge_offline'
   | 'not_found'
   | 'validation_error'
   | 'payload_too_large'
@@ -24,6 +28,10 @@ export type ErrorCode =
 const DEFAULT_TITLES: Record<ErrorCode, string> = {
   unauthorized: '未登录或会话已失效',
   forbidden: '无权执行此操作',
+  jwt_required: '需要网页会话登录态',
+  token_required: '需要个人 API 令牌鉴权',
+  bridge_not_registered: '本地桥接设备尚未注册',
+  bridge_offline: '本地桥接设备不在线',
   not_found: '请求的资源不存在',
   validation_error: '请求参数无效',
   payload_too_large: '文件体积超出限制',

@@ -15,7 +15,7 @@ import { buildRouteUrl } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
 import { useTheme } from '../../core/theme'
 import { useRepo } from '../../core/useRepo'
-import { Alert, Button, Drawer, DropdownMenu, Icon, Input, Skeleton, Tabs } from '../../design-system'
+import { Alert, Button, Drawer, DropdownMenu, Icon, IconButton, Input, Skeleton, Tabs } from '../../design-system'
 import MasterLibrary from '../master/MasterLibrary'
 import { createAtelierCmExtensions } from './atelierCmTheme'
 import { composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta, type SelItem } from './composer'
@@ -112,8 +112,12 @@ export default function EditorPage({
   const isDesktop = useIsDesktop()
 
   const [tplId, setTplId] = useState(initTpl || '22')
+  const tplIdLatestRef = useRef(tplId)
+  tplIdLatestRef.current = tplId
   const meta = templateMeta(tplId)
   const [title, setTitle] = useState(() => meta?.name ?? initTpl ?? '我的简历')
+  const titleLatestRef = useRef(title)
+  titleLatestRef.current = title
   const [activeMasterId, setActiveMasterId] = useState(initMasterId)
   const [md, setMd] = useState('')
   const [formExternalRev, setFormExternalRev] = useState(0)
@@ -136,12 +140,18 @@ export default function EditorPage({
     typeof window !== 'undefined' ? readSavedStudioMode() !== 'form' && window.innerWidth >= 1200 : false,
   )
   const [inspectorOpen, setInspectorOpen] = useState(() =>
-    typeof window !== 'undefined'
-      ? initialOpenAi && window.innerWidth < 1440
-        ? false
-        : window.innerWidth >= 1120
-      : true,
+    typeof window !== 'undefined' ? Boolean(initialOpenAi) || window.innerWidth >= 1120 : true,
   )
+  const [rightDockTab, setRightDockTab] = useState<'style' | 'ats' | 'ai'>(() => (initialOpenAi ? 'ai' : 'style'))
+  const rightDockTabRef = useRef(rightDockTab)
+  rightDockTabRef.current = rightDockTab
+  const inspectorOpenRef = useRef(inspectorOpen)
+  inspectorOpenRef.current = inspectorOpen
+  const [aiPopout, setAiPopout] = useState(false)
+  const aiPopoutRef = useRef(aiPopout)
+  aiPopoutRef.current = aiPopout
+  const rightDockAsideRef = useRef<HTMLElement>(null)
+  const [rightDockWidth, setRightDockWidth] = useState(320)
   const [tplDrawerOpen, setTplDrawerOpen] = useState(false)
   const [tplSearch, setTplSearch] = useState('')
 
@@ -151,6 +161,8 @@ export default function EditorPage({
   const [autoFitZoom, setAutoFitZoom] = useState(true)
   const [liveZoom, setLiveZoom] = useState(0.75)
   const [targetPages, setTargetPages] = useState<number | null>(null)
+  const targetPagesLatestRef = useRef(targetPages)
+  targetPagesLatestRef.current = targetPages
   const [pageMetrics, setPageMetrics] = useState<PageMetrics | null>(null)
   const [fitting, setFitting] = useState(false)
   const [fitHint, setFitHint] = useState('')
@@ -245,16 +257,53 @@ export default function EditorPage({
   )
 
   const toggleAiPanel = useCallback((forceOpen?: boolean) => {
-    const next = forceOpen !== undefined ? forceOpen : !aiOpenRef.current
-    setAiOpen(next)
+    const isDesktopNow = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    if (!isDesktopNow) {
+      const next = forceOpen !== undefined ? forceOpen : !aiOpenRef.current
+      setAiOpen(next)
+      if (next) setAiMounted(true)
+      return
+    }
+    const currentlyAiVisible = aiPopoutRef.current || (inspectorOpenRef.current && rightDockTabRef.current === 'ai')
+    const next = forceOpen !== undefined ? forceOpen : !currentlyAiVisible
     if (next) {
       setAiMounted(true)
-      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-        if (window.innerWidth < 1440) setInspectorOpen(false)
-        if (window.innerWidth < 1280) setLibOpen(false)
+      setAiOpen(true)
+      if (!aiPopoutRef.current) {
+        setInspectorOpen(true)
+        setRightDockTab('ai')
+        if (typeof window !== 'undefined' && window.innerWidth < 1280) setLibOpen(false)
       }
+    } else {
+      setAiPopout(false)
+      setAiOpen(false)
+      if (rightDockTabRef.current === 'ai') setRightDockTab('style')
     }
   }, [])
+
+  useEffect(() => {
+    if (!isDesktop || !inspectorOpen) return
+    const el = rightDockAsideRef.current
+    if (!el) return
+    const syncWidth = () => {
+      const w = Math.round(el.getBoundingClientRect().width)
+      if (w >= 200) setRightDockWidth(w)
+    }
+    syncWidth()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(syncWidth)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [isDesktop, inspectorOpen])
+
+  useEffect(() => {
+    if (!aiPopout) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAiPopout(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [aiPopout])
 
   useEffect(() => {
     if (initialOpenAi) toggleAiPanel(true)
@@ -497,9 +546,11 @@ export default function EditorPage({
     liveUpdatedAtRef.current = undefined
     liveSeededRef.current = false
     const ac = new AbortController()
+    let inFlight = false
 
     const poll = async () => {
-      if (document.visibilityState !== 'visible' || !hydratedRef.current) return
+      if (inFlight || document.visibilityState !== 'visible' || !hydratedRef.current) return
+      inFlight = true
       try {
         const res = await api.liveResume(rid, {
           since: liveRevRef.current,
@@ -509,31 +560,56 @@ export default function EditorPage({
         if (ac.signal.aborted) return
         if (!res.changed || !res.resume) return
         const seeded = liveSeededRef.current
-        liveSeededRef.current = true
+        if (!seeded) {
+          liveSeededRef.current = true
+          liveRevRef.current = res.rev
+          liveUpdatedAtRef.current = res.updatedAt
+          return
+        }
+        if (dirtyRef.current || optsDirtyRef.current) return
         liveRevRef.current = res.rev
         liveUpdatedAtRef.current = res.updatedAt
-        if (!seeded) return
-        if (dirtyRef.current || optsDirtyRef.current) return
 
         const latest = res.activities?.[0]
         const remote = res.resume
         const mdChanged = remote.contentMd !== mdLatestRef.current
         const isAgentEdit = latest?.actor === 'agent'
-        if (!mdChanged && !isAgentEdit) return
+        const shareChanged =
+          typeof remote.shared === 'boolean' && (remote.shared ? '1' : '0') !== (extrasRef.current.share_on ?? '0')
+        const remoteOptsStr = JSON.stringify(remote.opts ?? {})
+        const optsChanged = remoteOptsStr !== (extrasRef.current.paper_opts || '{}')
+        if (!mdChanged && !isAgentEdit && !shareChanged && !optsChanged) return
 
         if (mdChanged) {
           mdLatestRef.current = remote.contentMd
           setMd(remote.contentMd)
           setFormExternalRev(v => v + 1)
         }
-        if (remote.title) setTitle(remote.title)
-        if (remote.templateId) setTplId(remote.templateId)
+        if (remote.title) {
+          titleLatestRef.current = remote.title
+          setTitle(remote.title)
+        }
+        if (remote.templateId) {
+          tplIdLatestRef.current = remote.templateId
+          setTplId(remote.templateId)
+        }
+        targetPagesLatestRef.current = remote.targetPages ?? null
         setTargetPages(remote.targetPages ?? null)
         setPhoto(remote.photo || '')
         extrasRef.current.photo = remote.photo || ''
-        if (remote.opts && Object.keys(remote.opts).length > 0) {
-          setOpts(prev => ({ ...prev, ...(remote.opts as PaperOptions) }))
-          extrasRef.current.paper_opts = JSON.stringify(remote.opts)
+        if (typeof remote.shared === 'boolean') {
+          extrasRef.current.share_on = remote.shared ? '1' : '0'
+        }
+        if (remote.opts && typeof remote.opts === 'object') {
+          const curOpts = optsLatestRef.current
+          const nextOpts: PaperOptions = {
+            ...(curOpts.zoom !== undefined ? { zoom: curOpts.zoom } : {}),
+            ...(curOpts.showPages !== undefined ? { showPages: curOpts.showPages } : {}),
+            ...(remote.opts as PaperOptions),
+          }
+          optsLatestRef.current = nextOpts
+          setOpts(nextOpts)
+          extrasRef.current.paper_opts = remoteOptsStr
         }
         if (latest?.changedLines.length) {
           setLiveHighlightLines(latest.changedLines)
@@ -544,6 +620,8 @@ export default function EditorPage({
         }
       } catch {
         // 静默忽略网络抖动
+      } finally {
+        inFlight = false
       }
     }
 
@@ -749,14 +827,18 @@ export default function EditorPage({
   }, [flushSaveNow, handleCanvasRedo, handleCanvasUndo, handleUserZoomChange, liveZoom, toggleAiPanel])
 
   const jumpToLine = (lineNumber: number) => {
+    const needSwitch = isDesktop ? editMode !== 'source' : mobilePane !== 'source'
     if (isDesktop) {
-      if (editMode === 'canvas' || editMode === 'form') setEditMode('source')
+      if (editMode !== 'source') setEditMode('source')
     } else if (mobilePane !== 'source') {
       setMobilePane('source')
     }
-    requestAnimationFrame(() => {
+    const focusLine = (attempt = 0) => {
       const view = cmRef.current?.view
-      if (!view) return
+      if (!view) {
+        if (needSwitch && attempt < 4) requestAnimationFrame(() => focusLine(attempt + 1))
+        return
+      }
       const clamped = Math.min(Math.max(1, lineNumber), view.state.doc.lines)
       const line = view.state.doc.line(clamped)
       view.dispatch({
@@ -764,7 +846,8 @@ export default function EditorPage({
         scrollIntoView: true,
       })
       view.focus()
-    })
+    }
+    requestAnimationFrame(() => focusLine(0))
   }
 
   const handleOptsChange = (next: PaperOptions) => {
@@ -1168,10 +1251,12 @@ export default function EditorPage({
         return
       }
       if (mutation.kind === 'template') {
+        tplIdLatestRef.current = mutation.templateId
         handleTemplateChange(mutation.templateId)
         return
       }
       if (mutation.kind === 'title') {
+        titleLatestRef.current = mutation.title
         setTitle(mutation.title)
         if (rid && hydratedRef.current) {
           repo.updateResume(rid, { title: mutation.title }).catch(() => {})
@@ -1179,14 +1264,34 @@ export default function EditorPage({
         return
       }
       if (mutation.kind === 'targetPages') {
+        targetPagesLatestRef.current = mutation.targetPages
         setTargetPages(mutation.targetPages)
         setFitHint('')
         if (rid && hydratedRef.current) {
           repo.updateResume(rid, { targetPages: mutation.targetPages }).catch(() => {})
         }
+        return
+      }
+      if (mutation.kind === 'share') {
+        extrasRef.current.share_on = mutation.shared ? '1' : '0'
+        return
+      }
+      if (mutation.kind === 'export') {
+        const latestOverrides = {
+          md: mdLatestRef.current,
+          opts: optsLatestRef.current,
+          tplId: tplIdLatestRef.current,
+          title: titleLatestRef.current,
+          targetPages: targetPagesLatestRef.current,
+        }
+        if (mutation.format === 'pdf') void exportCloud('pdf', latestOverrides)
+        else if (mutation.format === 'png') void exportCloud('png', latestOverrides)
+        else if (mutation.format === 'docx') exportDocx(latestOverrides)
+        else exportMarkdown(latestOverrides)
+        toast(`AI Agent 已为你触发导出 ${mutation.format.toUpperCase()}`, 'success')
       }
     },
-    [handleTemplateChange, repo, rid],
+    [exportCloud, exportDocx, exportMarkdown, handleTemplateChange, repo, rid, toast],
   )
 
   const handleRestoreAgentCheckpoint = useCallback(
@@ -1550,6 +1655,9 @@ export default function EditorPage({
       onTargetJdChange={handleTargetJdChange}
       onAskAi={prompt => launchAgent({ prompt, autoSend: true })}
       exporting={exporting}
+      activeTab={rightDockTab === 'ats' ? 'ats' : 'style'}
+      onTabChange={next => setRightDockTab(next)}
+      hideHeaderTabs={isDesktop}
     />
   )
 
@@ -1592,13 +1700,7 @@ export default function EditorPage({
         libOpen={libOpen}
         onToggleLib={() => setLibOpen(v => !v)}
         inspectorOpen={inspectorOpen}
-        onToggleInspector={() => {
-          const next = !inspectorOpen
-          setInspectorOpen(next)
-          if (next && typeof window !== 'undefined' && window.innerWidth >= 1024 && window.innerWidth < 1440) {
-            setAiOpen(false)
-          }
-        }}
+        onToggleInspector={() => setInspectorOpen(v => !v)}
         editMode={editMode}
         onEditModeChange={handleEditModeChange}
         splitPreview={splitPreview}
@@ -1643,7 +1745,7 @@ export default function EditorPage({
           setHist(await repo.resumeVersions(rid).catch(() => []))
           setHistOpen(true)
         }}
-        aiOpen={aiOpen}
+        aiOpen={isDesktop ? (inspectorOpen && rightDockTab === 'ai') || aiPopout : aiOpen}
         onToggleAi={() => toggleAiPanel()}
         saveErr={saveErr}
         isAuthed={isAuthed}
@@ -1728,7 +1830,7 @@ export default function EditorPage({
 
       {/* 单一活跃工作区树：桌面端（>=1024px）拖拽四栏 / 移动端（<1024px）三段切换，确保 preview/cmRef 与 MasterLibrary 不双挂载 */}
       {isDesktop ? (
-        <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="relative flex flex-1 min-h-0 overflow-hidden">
           <Group orientation="horizontal" className="h-full w-full">
             {libOpen && (
               <>
@@ -1770,20 +1872,101 @@ export default function EditorPage({
             {inspectorOpen && (
               <>
                 <Separator className="studio-resize-handle" />
-                <Panel id="studio-inspector" defaultSize={252} minSize={216} maxSize={320}>
-                  <aside aria-label="排版属性面板" className="h-full overflow-hidden">
-                    {inspectorNode}
+                <Panel id="studio-right" defaultSize={320} minSize={280} maxSize={560}>
+                  <aside
+                    ref={rightDockAsideRef}
+                    aria-label="右侧工作室工作坞"
+                    className="h-full flex flex-col bg-[var(--surface-card)] border-l border-[var(--border-default)] overflow-hidden"
+                  >
+                    {/* 统一三合一顶栏：样式 | 体检 ATS | AI Agent */}
+                    <div className="h-10 px-2 border-b border-[var(--border-default)] flex items-center gap-1 shrink-0 bg-[var(--surface-card)]">
+                      <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+                        {(
+                          [
+                            ['style', '样式'],
+                            ['ats', '体检 ATS'],
+                            ['ai', 'AI Agent'],
+                          ] as const
+                        ).map(([tabKey, label]) => {
+                          const active = rightDockTab === tabKey
+                          return (
+                            <button
+                              key={tabKey}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setRightDockTab(tabKey)
+                                if (tabKey === 'ai') {
+                                  setAiMounted(true)
+                                  setAiOpen(true)
+                                }
+                              }}
+                              className={`h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 truncate ${
+                                active
+                                  ? tabKey === 'ai'
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/60 font-semibold'
+                                    : 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)] font-semibold'
+                                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {tabKey === 'ai' && <Icon name="sparkles" size={12} />}
+                              <span className="truncate">{label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <IconButton
+                        icon="x"
+                        label="收起右侧工作坞"
+                        size="sm"
+                        onClick={() => setInspectorOpen(false)}
+                      />
+                    </div>
+
+                    {/* 样式 / ATS 检查器面板 */}
+                    <div className={rightDockTab === 'ai' ? 'hidden' : 'flex-1 min-h-0 overflow-hidden'}>
+                      {inspectorNode}
+                    </div>
+
+                    {/* 浮动宽屏态下，AI 标签内展示简洁停靠提示 */}
+                    {rightDockTab === 'ai' && aiPopout && (
+                      <div className="flex-1 min-h-0 p-4 flex flex-col items-center justify-center text-center gap-3">
+                        <div className="w-10 h-10 rounded-[var(--radius-lg)] bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center">
+                          <Icon name="sparkles" size={20} />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                            AI Agent 已在宽屏浮窗中打开
+                          </div>
+                          <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">
+                            适合浏览复杂表格与代码 Diff，画布仍会实时同步刷新。
+                          </p>
+                        </div>
+                        <Button variant="secondary" size="sm" icon="minimize" onClick={() => setAiPopout(false)}>
+                          停靠回右侧栏
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* 停靠态占位槽：实际单纤维 AiAgentPanel 在 Group 外部覆盖定位，收起右侧工作坞也绝不卸载浮窗流 */}
+                    {rightDockTab === 'ai' && !aiPopout && <div className="flex-1 min-h-0" aria-hidden="true" />}
                   </aside>
                 </Panel>
               </>
             )}
           </Group>
 
-          {/* 桌面常驻 AI Agent 侧栏：首次打开后保持挂载，收起时不中断 SSE 流也不丢失本轮 Diff/撤销快照 */}
+          {/* 单一挂载 AI Agent 纤维（置于 Group 外部）：停靠 / 680px 浮窗 / 收起右侧栏之间切换永不卸载，SSE 与本地轮询零中断 */}
           {aiMounted && (
-            <aside
-              aria-label="AI 简历 Agent 面板"
-              className={aiOpen ? 'w-[348px] xl:w-[372px] shrink-0 h-full overflow-hidden' : 'hidden'}
+            <div
+              className={
+                aiPopout
+                  ? 'fixed right-5 top-14 bottom-5 w-[min(680px,calc(100vw-40px))] z-[var(--z-modal)] rounded-[var(--radius-xl)] border border-[var(--border-floating)] bg-[var(--surface-card)] overflow-hidden flex flex-col'
+                  : inspectorOpen && rightDockTab === 'ai'
+                    ? 'absolute right-0 top-10 bottom-0 z-[var(--z-sticky)] flex flex-col bg-[var(--surface-card)] border-l border-[var(--border-default)] overflow-hidden'
+                    : 'hidden'
+              }
+              style={!aiPopout && inspectorOpen && rightDockTab === 'ai' ? { width: rightDockWidth } : undefined}
             >
               <Suspense
                 fallback={
@@ -1810,12 +1993,25 @@ export default function EditorPage({
                   onTargetJdChange={handleTargetJdChange}
                   onApplyMutation={handleAgentMutation}
                   onRestoreCheckpoint={handleRestoreAgentCheckpoint}
+                  onJumpToLine={jumpToLine}
                   pendingLaunch={agentLaunch}
                   onConsumedLaunch={id => setAgentLaunch(cur => (cur?.id === id ? null : cur))}
-                  onClose={() => setAiOpen(false)}
+                  embedded
+                  isPopout={aiPopout}
+                  onTogglePopout={() => {
+                    setAiPopout(v => {
+                      const next = !v
+                      if (!next) {
+                        setInspectorOpen(true)
+                        setRightDockTab('ai')
+                      }
+                      return next
+                    })
+                  }}
+                  onClose={aiPopout ? () => setAiPopout(false) : undefined}
                 />
               </Suspense>
-            </aside>
+            </div>
           )}
         </div>
       ) : (
@@ -2028,8 +2224,10 @@ export default function EditorPage({
                 onTargetJdChange={handleTargetJdChange}
                 onApplyMutation={handleAgentMutation}
                 onRestoreCheckpoint={handleRestoreAgentCheckpoint}
+                onJumpToLine={jumpToLine}
                 pendingLaunch={agentLaunch}
                 onConsumedLaunch={id => setAgentLaunch(cur => (cur?.id === id ? null : cur))}
+                embedded
                 onClose={() => setAiOpen(false)}
               />
             </Suspense>

@@ -430,7 +430,7 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
         },
         {
           id: 'mcp-tools-reference',
-          heading: '第 4 步：全部 28 个 MCP 工具完整速查',
+          heading: '第 4 步：全部 29 个 MCP 工具完整速查',
           table: {
             headers: ['工具分类', '工具名称', '核心能力说明'],
             rows: [
@@ -438,8 +438,8 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
               ['大简历母库（5）', '`master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update`', '维护跨岗位经历母库，支持单次事务批量导入与一件事多版本写法管理'],
               ['简历生命周期（7）', '`resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete`', '创建单份或按 JD 从母库拼装简历、改名/换肤/目标页数与生命周期管理'],
               ['正文与多栏（5）', '`resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`', '带 1-based 行号读取、局部文本/行级外科手术 Patch、安全插块及单行 `||` / `::: cols` / GFM 表格列对齐增删'],
-              ['样式、头像与插图/水印（4）', '`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style`', '调配色/字号/行距/页边距/元素矩阵/CSS/纸张/ATS；头像 R2 转存与边框阴影；正文插图插入与第 28 工具 `resume_image_style` 调控尺寸、对齐、自由浮动坐标与底层水印'],
-              ['分享、回滚与交付（5）', '`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export`', '开关公开页 `/r/:id`、30 版历史快照秒级回滚、无水印高清 PNG 视觉自查（含 `pageCount`/`overflowPx`/`fits`）、导出 PDF / PNG / 绝对链接 MD'],
+              ['样式、头像与插图/水印（4）', '`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style`', '调配色/字号/行距/页边距/元素矩阵/CSS/纸张/ATS；头像 R2 转存与边框阴影；正文插图插入与 `resume_image_style` 调控尺寸、对齐、自由浮动坐标与底层水印'],
+              ['体检、分享、回滚与交付（6）', '`resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export`', '真实 ATS 评分与 JD 缺词检测、开关公开页 `/r/:id`、30 版历史快照秒级回滚、无水印高清 PNG 视觉自查（含 `pageCount`/`overflowPx`/`fits`）、导出 PDF / PNG / 绝对链接 MD'],
             ],
           },
         },
@@ -514,9 +514,19 @@ Invoke-WebRequest "${origin}/skills/cvkit/references/syntax.md" -OutFile .agents
             '不想折腾外部 MCP？在任意简历编辑器顶栏点击「AI Agent」（或按快捷键 `Ctrl+I`），即可在画布右侧直接展开常驻式 AI 简历 Agent，支持免登录每日 5 次免费体验（登录后赠 10 次 + 每日签到 +3 次，Pro 无限次）。',
           ],
           bullets: [
-            '12 项实时工作区工具直控：支持流式对话中直接检索并切换 160 套皮肤、精准微创修改（`patch_resume`）、多栏列宽与表格调整、字号/行距/页边距控页、头像边框阴影、正文插图与水印、以及实时 ATS 复核。',
-            '四模式就地联动：填表卡片支持「AI 贴合 JD 润色 / 交给 Agent」，画布直改支持行内「AI 改这行」，标准 MD 支持 `/ai` 斜杠命令，源码模式支持「AI 改选中」，ATS 面板支持一键「让 AI 融入缺失关键词」。',
-            '零风险可回滚：每次改写都会在画布上以蓝光脉冲标出改动行，支持展开行级 Diff 对比，并可一键点击「撤销本轮改动」无损回滚。',
+            '18 项实时工作区工具直控：支持流式对话中直接检索并切换 160 套皮肤、精准微创修改（`patch_resume`）、多栏列宽与表格调整、实测真实版面页数（`measure_layout`）、一键触发导出（`trigger_export`）、版本快照与公开分享、求职信/面试题预测（`career_assistant`）、记入投递进度看板（`log_job_progress`）与实时 ATS 复核。',
+            '三合一工作坞 + 浮动宽屏：右侧整合为可拖拽的「样式 | 体检 ATS | AI Agent」工作坞，支持一键弹出宽屏浮窗查看复杂 Markdown 表格与代码 Diff，切换标签永不中断流式回复。',
+            '网页直控本机 Agent（`cvkit-bridge`）：在 AI 面板顶部可一键切换「☁️ 云端 Agent / 💻 本地 Agent」，通过零依赖出站 HTTPS 桥接安全驱动本机 Claude Code / Codex / OpenCode 读取本地代码仓库并写进眼前画布（默认最小权限 `cvkit-only` 沙箱，支持 `--workspace` 显式只读授权）。',
+          ],
+          codeBlocks: [
+            {
+              label: '启动本机 Agent 桥接（macOS / Linux，零依赖 Node 18+）',
+              lang: 'bash',
+              code: `curl -fsSL "${origin}/skills/cvkit/cvkit-bridge.mjs" -o cvkit-bridge.mjs
+node cvkit-bridge.mjs --token cvk_你的个人令牌 --runner claude
+# 如需让本机 Agent 只读本地项目代码提炼经历，显式追加 --workspace：
+# node cvkit-bridge.mjs --token cvk_你的个人令牌 --runner claude --workspace ~/Projects/my-app`,
+            },
           ],
         },
         {

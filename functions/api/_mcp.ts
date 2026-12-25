@@ -1,4 +1,4 @@
-// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（28 工具 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
+// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（29 工具 + ATS 体检 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { and, asc, eq, inArray } from 'drizzle-orm'
@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { composeResumeMd, SECTION_TITLE, skinHref } from '../../shared/compose'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import { SectionEnum } from '../../shared/schemas'
+import { analyzeResumeAts } from '../../web/src/features/resume/atsAnalyzer'
 import {
   canonicalImageKey,
   enumerateInlineImages,
@@ -1308,7 +1309,7 @@ export default function mcpRoute() {
       '把简历套皮肤渲染成高清 PNG 并返回真实页数/溢出像素/适配状态与实时观摩链接（视觉自查闭环，无水印）',
       {
         resumeId: z.string().optional(),
-        md: z.string().optional(),
+        md: z.string().max(120_000).optional(),
         templateId: z.string().optional(),
         targetPages: z.number().int().min(1).max(10).nullable().optional(),
       },
@@ -1454,6 +1455,58 @@ export default function mcpRoute() {
             { type: 'text' as const, text: JSON.stringify({ format, ...out.metrics, ...links }) },
           ],
         }
+      },
+    )
+
+    server.tool(
+      'resume_ats_audit',
+      '对指定云端简历或传入的 CVMD 1.0 Markdown 执行真实 ATS 投递体检打分，返回评分、问题清单、量化指标统计与目标岗位 JD 关键词覆盖率/缺失词。',
+      {
+        resumeId: z.string().optional().describe('可选：已存在的云端简历 ID'),
+        contentMd: z.string().max(120_000).optional().describe('可选：直接传入 CVMD 1.0 源码（省略则从 resumeId 读取）'),
+        jd: z.string().max(6_000).optional().describe('可选：目标岗位 JD（省略则使用简历绑定的 targetJd）'),
+        targetPages: z.number().int().min(1).max(10).nullable().optional(),
+      },
+      async ({ resumeId, contentMd, jd, targetPages }) => {
+        let md = contentMd ?? ''
+        let tplId = '22'
+        let savedJd = jd ?? ''
+        let savedTargetPages = targetPages ?? null
+        let savedOpts: PaperOptions = {}
+        let hasPhoto = false
+        if (resumeId) {
+          const [r] = await db
+            .select()
+            .from(s.resume)
+            .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+          if (!r) return toolErr('not_found', '简历不存在')
+          if (!md) md = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+          tplId = r.templateId
+          if (!savedJd && r.targetJd) savedJd = r.targetJd
+          if (savedTargetPages === null && r.targetPages) savedTargetPages = r.targetPages
+          const extras = await loadResumeExtras(c.env.DB, resumeId)
+          savedOpts = extras.opts
+          hasPhoto = Boolean(extras.photo)
+        }
+        if (!md.trim()) return toolErr('validation_error', '请提供 resumeId 或非空 contentMd')
+        const catalogMeta = (catalogJson as Record<string, { defaultPaper?: 'a4' | 'letter' }>)[tplId]
+        const paperSize = savedOpts.paperSize ?? catalogMeta?.defaultPaper ?? 'a4'
+        const report = analyzeResumeAts(md, {
+          jd: savedJd || undefined,
+          targetPages: savedTargetPages,
+          paperSize,
+          hasPhoto,
+          atsBlind: Boolean(savedOpts.atsBlind),
+        })
+        return jsonText({
+          score: report.score,
+          metricsCount: report.metricsCount,
+          wordCount: report.wordCount,
+          issues: report.checks
+            .filter(x => x.status !== 'pass')
+            .map(x => ({ status: x.status, label: x.labelZh, detail: x.detailZh })),
+          jdMatch: report.jdMatch ?? null,
+        })
       },
     )
 

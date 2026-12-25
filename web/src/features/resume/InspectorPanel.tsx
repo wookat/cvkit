@@ -119,6 +119,9 @@ export interface InspectorPanelProps {
   onAskAi?: (prompt: string) => void
   exporting: '' | 'pdf' | 'png'
   compact?: boolean
+  activeTab?: 'style' | 'ats'
+  onTabChange?: (tab: 'style' | 'ats') => void
+  hideHeaderTabs?: boolean
 }
 
 export default function InspectorPanel({
@@ -158,10 +161,18 @@ export default function InspectorPanel({
   onAskAi,
   exporting,
   compact = false,
+  activeTab,
+  onTabChange,
+  hideHeaderTabs = false,
 }: InspectorPanelProps) {
   const { locale, t } = useI18n()
   const { confirm } = useFeedback()
-  const [panelTab, setPanelTab] = useState<'style' | 'ats'>('style')
+  const [localTab, setLocalTab] = useState<'style' | 'ats'>('style')
+  const panelTab = activeTab ?? localTab
+  const setPanelTab = (next: 'style' | 'ats') => {
+    setLocalTab(next)
+    onTabChange?.(next)
+  }
   const [matrixOpen, setMatrixOpen] = useState(false)
   const [cssModalOpen, setCssModalOpen] = useState(false)
   const [inspectedElements, setInspectedElements] = useState<Partial<Record<ElementStyleKey, InspectedElementInfo>>>({})
@@ -323,70 +334,76 @@ export default function InspectorPanel({
         }}
       />
 
-      <div className="h-9 px-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-          <button
-            type="button"
-            aria-pressed={panelTab === 'style'}
-            onClick={() => setPanelTab('style')}
-            className={`h-6 px-2 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
-              panelTab === 'style'
-                ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            {t('inspector.tabStyle')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={panelTab === 'ats'}
-            onClick={() => setPanelTab('ats')}
-            className={`h-6 px-2 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
-              panelTab === 'ats'
-                ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            {t('inspector.tabAts')}
-          </button>
+      {(!hideHeaderTabs || (!compact && panelTab === 'style')) && (
+        <div className="h-9 px-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2 shrink-0">
+          {!hideHeaderTabs ? (
+            <div className="flex items-center gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
+              <button
+                type="button"
+                aria-pressed={panelTab === 'style'}
+                onClick={() => setPanelTab('style')}
+                className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors ${
+                  panelTab === 'style'
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {t('inspector.tabStyle')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={panelTab === 'ats'}
+                onClick={() => setPanelTab('ats')}
+                className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors ${
+                  panelTab === 'ats'
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {t('inspector.tabAts')}
+              </button>
+            </div>
+          ) : (
+            <span className="text-[11px] font-medium text-[var(--ink-muted)]">版面与样式属性</span>
+          )}
+          {!compact && panelTab === 'style' && (
+            <button
+              type="button"
+              onClick={() => {
+                const doReset = () => {
+                  onOptsChange({
+                    zoom: opts.zoom,
+                    showPages: opts.showPages,
+                    color: '',
+                    avatar: undefined,
+                    images: opts.images,
+                  })
+                  onTargetPagesChange(null)
+                  onAutoFitZoomChange(true)
+                }
+                if (elemOverrideCount > 0 || hasCustomCss) {
+                  void confirm(
+                    locale === 'en'
+                      ? 'This will clear your custom element spacing, font sizes, margins, and custom CSS.'
+                      : '将清空自定义页边距、逐元素间距/字号微调及自定义 CSS，恢复为模板默认样式。',
+                    {
+                      title: locale === 'en' ? 'Reset All Styling?' : '确定重置全部排版样式？',
+                      danger: true,
+                    },
+                  ).then(ok => {
+                    if (ok) doReset()
+                  })
+                } else {
+                  doReset()
+                }
+              }}
+              className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
+            >
+              {t('inspector.reset')}
+            </button>
+          )}
         </div>
-        {!compact && panelTab === 'style' && (
-          <button
-            type="button"
-            onClick={() => {
-              const doReset = () => {
-                onOptsChange({
-                  zoom: opts.zoom,
-                  showPages: opts.showPages,
-                  color: '',
-                  avatar: undefined,
-                  images: opts.images,
-                })
-                onTargetPagesChange(null)
-                onAutoFitZoomChange(true)
-              }
-              if (elemOverrideCount > 0 || hasCustomCss) {
-                void confirm(
-                  locale === 'en'
-                    ? 'This will clear your custom element spacing, font sizes, margins, and custom CSS.'
-                    : '将清空自定义页边距、逐元素间距/字号微调及自定义 CSS，恢复为模板默认样式。',
-                  {
-                    title: locale === 'en' ? 'Reset All Styling?' : '确定重置全部排版样式？',
-                    danger: true,
-                  },
-                ).then(ok => {
-                  if (ok) doReset()
-                })
-              } else {
-                doReset()
-              }
-            }}
-            className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
-          >
-            {t('inspector.reset')}
-          </button>
-        )}
-      </div>
+      )}
 
       {panelTab === 'ats' ? (
         <AtsCheckPanel
@@ -1283,8 +1300,8 @@ export default function InspectorPanel({
         )}
       </div>
 
-      {/* 6. 海外与高级设置（默认折叠，选 Letter 或开启无照片 ATS 时自动展开） */}
-      <div className="p-3 border-b border-[var(--border-default)] space-y-2.5">
+      {/* 6. 海外与高级设置（默认折叠，选 Letter 或开启无照片 ATS 时自动展开；缩放与导出统一归位至画布 HUD 与顶栏主菜单） */}
+      <div className="p-3 space-y-2.5">
         <button
           type="button"
           aria-expanded={intlOpen}
@@ -1357,73 +1374,60 @@ export default function InspectorPanel({
         )}
       </div>
 
-      {/* 7. 画布缩放 + 快捷交付 */}
-      <div className="p-3 space-y-2.5">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold">{t('inspector.canvasZoom')}</span>
-            <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">
-              {Math.round(liveZoom * 100)}%
-            </span>
+      {/* 移动端紧凑 Popover 内保留快捷缩放与次要格式导出；桌面端统一使用画布 HUD 与顶栏导出菜单 */}
+      {compact && (
+        <div className="p-3 border-t border-[var(--border-default)] space-y-2.5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold">{t('inspector.canvasZoom')}</span>
+              <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
+                {Math.round(liveZoom * 100)}%
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {ZOOM_PRESETS.map(z => {
+                const active =
+                  z.value === 'auto'
+                    ? autoFitZoom
+                    : !autoFitZoom && Math.abs((opts.zoom ?? 1) - Number(z.value)) < 0.015
+                return (
+                  <button
+                    key={z.value}
+                    type="button"
+                    onClick={() => onUserZoomChange(z.value === 'auto' ? 'auto' : Number(z.value))}
+                    className={`h-7 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                    }`}
+                  >
+                    {z.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <Slider
-            label="画布缩放比例"
-            min={30}
-            max={200}
-            step={5}
-            value={clamp(Math.round(liveZoom * 100), 30, 200)}
-            onChange={pct => onUserZoomChange(Number((pct / 100).toFixed(2)))}
-          />
-          <div className="grid grid-cols-4 gap-1">
-            {ZOOM_PRESETS.map(z => {
-              const active =
-                z.value === 'auto'
-                  ? autoFitZoom
-                  : !autoFitZoom && Math.abs((opts.zoom ?? 1) - Number(z.value)) < 0.015
-              return (
-                <button
-                  key={z.value}
-                  type="button"
-                  onClick={() => {
-                    if (z.value === 'auto') {
-                      onUserZoomChange('auto')
-                    } else {
-                      onUserZoomChange(Number(z.value))
-                    }
-                  }}
-                  className={`h-7 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                      : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
-                  }`}
-                >
-                  {z.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-1.5 pt-1">
-          {onExportDocx && (
-            <Button variant="secondary" size="sm" icon="file-text" className="col-span-2" onClick={onExportDocx}>
-              {t('inspector.downloadDocx')}
+          <div className="grid grid-cols-2 gap-1.5">
+            {onExportDocx && (
+              <Button variant="secondary" size="sm" icon="file-text" className="col-span-2" onClick={onExportDocx}>
+                {t('inspector.downloadDocx')}
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" icon="file-text" onClick={onExportMd}>
+              {t('inspector.downloadMd')}
             </Button>
-          )}
-          <Button variant="secondary" size="sm" icon="file-text" onClick={onExportMd}>
-            {t('inspector.downloadMd')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="image"
-            disabled={Boolean(exporting)}
-            onClick={onExportPng}
-          >
-            {t('inspector.exportPngShort')}
-          </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="image"
+              disabled={Boolean(exporting)}
+              onClick={onExportPng}
+            >
+              {t('inspector.exportPngShort')}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
         </>
       )}
 

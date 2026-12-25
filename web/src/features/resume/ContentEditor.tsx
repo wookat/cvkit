@@ -4,6 +4,7 @@ import {
   commandsCtx,
   defaultValueCtx,
   Editor,
+  parserCtx,
   prosePluginsCtx,
   rootCtx,
   serializerCtx,
@@ -269,6 +270,13 @@ interface SlashMenuState {
   to: number
   top: number
   left: number
+  inlineOnly?: boolean
+}
+
+interface SelectionAiBubble {
+  text: string
+  top: number
+  left: number
 }
 
 const cvStudioPluginKey = new PluginKey('cvkit-studio-md-visual')
@@ -338,6 +346,7 @@ function moveEnclosingTopBlock(view: EditorView, nodePos: number, delta: -1 | 1)
 function createVisualColumnsAndSlashPlugin(callbacks: {
   onOpenColPopover: (req: ColPopoverRequest) => void
   onSlashChange: (state: SlashMenuState | null) => void
+  onSelectionChange?: (bubble: SelectionAiBubble | null) => void
   onSlashKeyDown: (key: string) => boolean
   getImageConfig: (key: string) => InlineImageConfig | undefined
   onUpdateImageConfig?: (key: string, patch: Partial<InlineImageConfig>) => void
@@ -354,6 +363,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
       handleDOMEvents: {
         blur() {
           callbacks.onSlashChange(null)
+          callbacks.onSelectionChange?.(null)
           return false
         },
       },
@@ -968,16 +978,38 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
         update(view: EditorView) {
           const { state } = view
           const sel = state.selection
-          if (!sel.empty || !view.hasFocus) {
+          if (!view.hasFocus) {
             callbacks.onSlashChange(null)
+            callbacks.onSelectionChange?.(null)
             return
           }
+          if (!sel.empty) {
+            callbacks.onSlashChange(null)
+            const selectedText = state.doc.textBetween(sel.from, sel.to, '\n').trim()
+            if (selectedText.length >= 2) {
+              try {
+                const startCoords = view.coordsAtPos(sel.from)
+                const endCoords = view.coordsAtPos(sel.to)
+                callbacks.onSelectionChange?.({
+                  text: selectedText.slice(0, 1500),
+                  top: Math.max(48, Math.min(startCoords.top, endCoords.top) - 38),
+                  left: (startCoords.left + endCoords.left) / 2,
+                })
+              } catch {
+                callbacks.onSelectionChange?.(null)
+              }
+            } else {
+              callbacks.onSelectionChange?.(null)
+            }
+            return
+          }
+          callbacks.onSelectionChange?.(null)
           const $from = sel.$from
-          // 仅在顶层段落触发块级斜杠菜单，避免列表项内 `- /3col` 生成缩进代码块破坏解包
-          if ($from.depth !== 1 || $from.parent.type.name !== 'paragraph') {
+          if ($from.parent.type.name !== 'paragraph') {
             callbacks.onSlashChange(null)
             return
           }
+          const inlineOnly = $from.depth > 1
           const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\uFFFC', '\uFFFC')
           const match = /(?:^|\s)\/([a-zA-Z0-9\u4e00-\u9fa5_-]{0,16})$/.exec(textBefore)
           if (!match) {
@@ -996,6 +1028,7 @@ function createVisualColumnsAndSlashPlugin(callbacks: {
               to,
               top: coords.bottom + 6,
               left: coords.left,
+              inlineOnly,
             })
           } catch {
             callbacks.onSlashChange(null)
@@ -1044,6 +1077,7 @@ const ContentEditor = forwardRef<
   const editorRef = useRef<Editor | null>(null)
   const pmViewRef = useRef<EditorView | null>(null)
   const buildGenRef = useRef(0)
+  const suppressUntilRef = useRef(0)
   const onMdRef = useRef(onMd)
   onMdRef.current = onMd
   const imageConfigsRef = useRef(imageConfigs)
@@ -1066,13 +1100,19 @@ const ContentEditor = forwardRef<
 
   const [colPopover, setColPopover] = useState<ColPopoverRequest | null>(null)
   const [slashState, setSlashState] = useState<SlashMenuState | null>(null)
+  const [selectionAi, setSelectionAi] = useState<SelectionAiBubble | null>(null)
   const [slashIdx, setSlashIdx] = useState(0)
+  const suppressEmitRef = useRef(false)
   const slashStateRef = useRef<SlashMenuState | null>(null)
   const slashIdxRef = useRef(0)
   slashStateRef.current = slashState
   slashIdxRef.current = slashIdx
 
-  const filteredSlash = useMemo(() => (slashState ? filterSlashCommands(slashState.query) : []), [slashState])
+  const filteredSlash = useMemo(() => {
+    if (!slashState) return []
+    const all = filterSlashCommands(slashState.query)
+    return slashState.inlineOnly ? all.filter(x => x.insertKind === 'ai' || x.insertKind === 'inline') : all
+  }, [slashState])
   const filteredSlashRef = useRef<readonly SlashCommandItem[]>(filteredSlash)
   filteredSlashRef.current = filteredSlash
 
@@ -1216,7 +1256,7 @@ const ContentEditor = forwardRef<
     }
   }, [])
 
-  // 仅在首次挂载或收到外部 md 变化（源码编辑/画布直改/撤销/换模板）时重建实例
+  // 仅在首次挂载时创建 Milkdown；后续外部 md 更新（Agent/画布/填表/撤销）优先通过 ProseMirror 事务免销毁热更新，零闪屏不丢滚动
   useEffect(() => {
     if (editorRef.current && selfEmittedRef.current.has(md)) {
       return
@@ -1225,6 +1265,34 @@ const ContentEditor = forwardRef<
     sourceRef.current = md
     setColPopover(null)
     setSlashState(null)
+    setSelectionAi(null)
+
+    if (editorRef.current && pmViewRef.current) {
+      try {
+        let applied = false
+        editorRef.current.action(ctx => {
+          const parser = ctx.get(parserCtx)
+          const nextDoc = parser(wrapDirectives(md))
+          const view = pmViewRef.current
+          if (nextDoc && view) {
+            suppressEmitRef.current = true
+            suppressUntilRef.current = Date.now() + 320
+            try {
+              const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, nextDoc.content)
+              tr.setMeta('addToHistory', false)
+              view.dispatch(tr)
+              applied = true
+            } finally {
+              suppressEmitRef.current = false
+            }
+          }
+        })
+        if (applied) return
+      } catch {
+        // 回退至重建实例
+      }
+    }
+
     const gen = ++buildGenRef.current
 
     editorRef.current?.destroy()
@@ -1237,6 +1305,7 @@ const ContentEditor = forwardRef<
     const studioPlugin = createVisualColumnsAndSlashPlugin({
       onOpenColPopover: req => setColPopover(req),
       onSlashChange: next => setSlashState(next),
+      onSelectionChange: next => setSelectionAi(next),
       onSlashKeyDown: key => {
         const st = slashStateRef.current
         const items = filteredSlashRef.current
@@ -1288,7 +1357,7 @@ const ContentEditor = forwardRef<
         ctx.set(defaultValueCtx, wrapDirectives(md))
         ctx.update(prosePluginsCtx, prev => [...prev, viewCapturePlugin, studioPlugin])
         ctx.get(listenerCtx).updated((ctx2, doc) => {
-          if (buildGenRef.current !== gen) return
+          if (buildGenRef.current !== gen || suppressEmitRef.current || Date.now() < suppressUntilRef.current) return
           const schema = doc.type.schema
           const ser = (n: PMNode) => ctx2.get(serializerCtx)(schema.topNodeType.create(null, [n]))
           const out = writebackStandardMd(sourceRef.current, doc.children.map(ser).join('\n\n'))
@@ -1524,6 +1593,7 @@ const ContentEditor = forwardRef<
         onScroll={() => {
           if (slashStateRef.current) setSlashState(null)
           if (colPopover) setColPopover(null)
+          if (selectionAi) setSelectionAi(null)
         }}
       >
         <div
@@ -1533,6 +1603,50 @@ const ContentEditor = forwardRef<
           } text-[13.5px] leading-[1.7] [&_.ProseMirror]:outline-none [&_.ProseMirror]:space-y-2.5 [&_h1]:text-[21px] [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-[var(--border-default)] [&_h2]:pb-1 [&_h2]:text-[var(--ink-primary)] [&_h3]:text-[14px] [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--brand-ring)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ink-secondary)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-[4px] [&_code]:bg-[var(--surface-subtle)] [&_code]:font-mono [&_code]:text-[12px] [&_.cv-icon-token]:px-1 [&_.cv-icon-token]:py-[1px] [&_.cv-icon-token]:rounded-[4px] [&_.cv-icon-token]:bg-[var(--accent-soft)] [&_.cv-icon-token]:text-[var(--accent-fg)] [&_.cv-icon-token]:font-mono [&_.cv-icon-token]:text-[11px] [&_.cv-icon-collapsed]:text-[0px] [&_.cv-icon-collapsed]:tracking-tighter [&_.cv-icon-collapsed]:text-transparent [&_.cv-md-icon-glyph]:inline-flex [&_.cv-md-icon-glyph]:items-center [&_.cv-md-icon-glyph]:align-[-2px] [&_.cv-md-icon-glyph]:mr-1 [&_.cv-md-icon-glyph]:text-[var(--accent-fg)] [&_.cv-md-icon-glyph]:cursor-pointer [&_.cv-md-icon-glyph_svg]:w-[13px] [&_.cv-md-icon-glyph_svg]:h-[13px] [&_a]:text-[var(--accent-fg)] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[var(--border-default)] [&_th]:bg-[var(--surface-subtle)] [&_th]:px-2.5 [&_th]:py-1.5 [&_td]:border [&_td]:border-[var(--border-default)] [&_td]:px-2.5 [&_td]:py-1.5 [&_.cv-dir-pill]:my-2 [&_.cv-dir-pill]:flex [&_.cv-dir-pill]:items-center [&_.cv-dir-pill]:gap-2 [&_.cv-dir-pill]:select-none [&_.cv-dir-pill]:before:content-[''] [&_.cv-dir-pill]:before:flex-1 [&_.cv-dir-pill]:before:h-px [&_.cv-dir-pill]:before:bg-[var(--border-default)] [&_.cv-dir-pill]:after:content-[attr(data-cv-dir-label)] [&_.cv-dir-pill]:after:px-1.5 [&_.cv-dir-pill]:after:py-[1px] [&_.cv-dir-pill]:after:rounded-[4px] [&_.cv-dir-pill]:after:border [&_.cv-dir-pill]:after:border-[var(--border-default)] [&_.cv-dir-pill]:after:bg-[var(--surface-subtle)] [&_.cv-dir-pill]:after:text-[var(--ink-muted)] [&_.cv-dir-pill]:after:text-[10px] [&_.cv-dir-pill]:after:font-medium [&_.cv-md-img-wrap]:flex [&_.cv-md-img-wrap]:w-full [&_.cv-md-img-wrap]:my-2 [&_.cv-md-img-wrap]:select-none [&_.cv-md-img-align-left]:justify-start [&_.cv-md-img-align-center]:justify-center [&_.cv-md-img-align-right]:justify-end [&_.cv-md-img-figure]:inline-flex [&_.cv-md-img-figure]:flex-col [&_.cv-md-img-figure]:gap-1.5 [&_.cv-md-img-figure]:max-w-full [&_.cv-md-img-figure]:p-1.5 [&_.cv-md-img-figure]:rounded-[6px] [&_.cv-md-img-figure]:border [&_.cv-md-img-figure]:border-[var(--border-default)] [&_.cv-md-img-figure]:bg-[var(--surface-subtle)]/35 [&_.cv-md-img-bar]:flex [&_.cv-md-img-bar]:flex-wrap [&_.cv-md-img-bar]:items-center [&_.cv-md-img-bar]:gap-1 [&_.cv-md-img-badge]:px-1.5 [&_.cv-md-img-badge]:py-[1px] [&_.cv-md-img-badge]:rounded-[4px] [&_.cv-md-img-badge]:bg-[var(--surface-card)] [&_.cv-md-img-badge]:border [&_.cv-md-img-badge]:border-[var(--border-default)] [&_.cv-md-img-badge]:font-mono [&_.cv-md-img-badge]:text-[10px] [&_.cv-md-img-badge]:text-[var(--ink-muted)] [&_.cv-md-img-btn]:h-5 [&_.cv-md-img-btn]:px-1.5 [&_.cv-md-img-btn]:rounded-[4px] [&_.cv-md-img-btn]:border [&_.cv-md-img-btn]:border-[var(--border-default)] [&_.cv-md-img-btn]:bg-[var(--surface-card)] [&_.cv-md-img-btn]:text-[10.5px] [&_.cv-md-img-btn]:text-[var(--ink-secondary)] [&_.cv-md-img-btn]:cursor-pointer [&_.cv-md-img-btn:hover]:border-[var(--brand-ring)] [&_.cv-md-img-btn:hover]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-active]:bg-[var(--accent-soft)] [&_.cv-md-img-btn.is-active]:border-[var(--brand-ring)] [&_.cv-md-img-btn.is-active]:text-[var(--accent-fg)] [&_.cv-md-img-btn.is-danger]:text-[var(--status-danger-fg)] [&_.cv-md-img-real]:block [&_.cv-md-img-real]:rounded-[4px] [&_.cv-md-avatar-chip]:inline-flex [&_.cv-md-avatar-chip]:items-center [&_.cv-md-avatar-chip]:gap-2 [&_.cv-md-avatar-chip]:p-1.5 [&_.cv-md-avatar-chip]:rounded-[6px] [&_.cv-md-avatar-chip]:border [&_.cv-md-avatar-chip]:border-[var(--border-default)] [&_.cv-md-avatar-chip]:bg-[var(--surface-subtle)]/40 [&_.cv-md-avatar-thumb]:w-12 [&_.cv-md-avatar-thumb]:h-14 [&_.cv-md-avatar-thumb]:object-cover [&_.cv-md-avatar-thumb]:rounded-[4px] [&_.cv-md-avatar-thumb]:border [&_.cv-md-avatar-thumb]:border-[var(--border-default)] [&_.cv-md-avatar-label]:text-[11px] [&_.cv-md-avatar-label]:text-[var(--ink-muted)] [&_.cv-md-jump-highlight]:bg-[var(--accent-soft)] [&_.cv-md-jump-highlight]:outline [&_.cv-md-jump-highlight]:outline-2 [&_.cv-md-jump-highlight]:outline-[var(--brand-ring)] [&_.cv-md-jump-highlight]:rounded-[4px] [&_.cv-col-card]:my-2 [&_.cv-col-card]:p-2 [&_.cv-col-card]:rounded-[8px] [&_.cv-col-card]:border [&_.cv-col-card]:border-[var(--border-default)] [&_.cv-col-card]:bg-[var(--surface-subtle)]/40 [&_.cv-col-bar]:flex [&_.cv-col-bar]:items-center [&_.cv-col-bar]:justify-between [&_.cv-col-bar]:gap-2 [&_.cv-col-bar]:mb-1.5 [&_.cv-col-badge]:font-mono [&_.cv-col-badge]:text-[10.5px] [&_.cv-col-badge]:text-[var(--ink-muted)] [&_.cv-col-actions]:flex [&_.cv-col-actions]:items-center [&_.cv-col-actions]:gap-1 [&_.cv-col-btn]:h-5 [&_.cv-col-btn]:px-1.5 [&_.cv-col-btn]:rounded-[4px] [&_.cv-col-btn]:border [&_.cv-col-btn]:border-[var(--border-default)] [&_.cv-col-btn]:bg-[var(--surface-card)] [&_.cv-col-btn]:text-[10.5px] [&_.cv-col-btn]:font-medium [&_.cv-col-btn]:text-[var(--ink-secondary)] [&_.cv-col-btn]:cursor-pointer [&_.cv-col-btn:hover]:border-[var(--brand-ring)] [&_.cv-col-btn:hover]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:text-[var(--accent-fg)] [&_.cv-col-btn-accent]:border-[var(--brand-ring)]/50 [&_.cv-col-grid]:grid [&_.cv-col-grid]:gap-1.5 [&_.cv-col-cell]:relative [&_.cv-col-cell]:rounded-[6px] [&_.cv-col-cell]:border [&_.cv-col-cell]:border-[var(--border-default)] [&_.cv-col-cell]:bg-[var(--surface-card)] [&_.cv-col-cell]:px-2 [&_.cv-col-cell]:py-1 [&_.cv-col-cell:focus-within]:border-[var(--brand-ring)] [&_.cv-col-input]:w-full [&_.cv-col-input]:bg-transparent [&_.cv-col-input]:text-[12.5px] [&_.cv-col-input]:leading-[1.55] [&_.cv-col-input]:text-[var(--ink-primary)] [&_.cv-col-input]:outline-none [&_.cv-col-input]:resize-none [&_.cv-col-input]:overflow-hidden [&_.cv-col-edge]:opacity-0 [&_.cv-col-cell:hover_.cv-col-edge]:opacity-100 [&_.cv-col-edge]:absolute [&_.cv-col-edge]:top-1/2 [&_.cv-col-edge]:-translate-y-1/2 [&_.cv-col-edge]:w-4 [&_.cv-col-edge]:h-4 [&_.cv-col-edge]:rounded-full [&_.cv-col-edge]:bg-[var(--action-primary-bg)] [&_.cv-col-edge]:text-[var(--action-primary-fg)] [&_.cv-col-edge]:text-[11px] [&_.cv-col-edge]:leading-none [&_.cv-col-edge]:flex [&_.cv-col-edge]:items-center [&_.cv-col-edge]:justify-center [&_.cv-col-edge]:cursor-pointer [&_.cv-col-edge]:z-10 [&_.cv-col-edge-left]:-left-2 [&_.cv-col-edge-right]:-right-2 [&_.cv-col-del]:opacity-0 [&_.cv-col-cell:hover_.cv-col-del]:opacity-100 [&_.cv-col-del]:absolute [&_.cv-col-del]:-top-2 [&_.cv-col-del]:right-1 [&_.cv-col-del]:w-4 [&_.cv-col-del]:h-4 [&_.cv-col-del]:rounded-full [&_.cv-col-del]:bg-[var(--surface-card)] [&_.cv-col-del]:border [&_.cv-col-del]:border-[var(--border-default)] [&_.cv-col-del]:text-[var(--ink-muted)] [&_.cv-col-del:hover]:text-[var(--status-danger-fg)] [&_.cv-col-del]:text-[11px] [&_.cv-col-del]:leading-none [&_.cv-col-del]:flex [&_.cv-col-del]:items-center [&_.cv-col-del]:justify-center [&_.cv-col-del]:cursor-pointer`}
         />
       </div>
+
+      {/* 选区悬浮 AI 气泡：选中任意一段文字即可就地呼出 AI Agent 精修 */}
+      {selectionAi && onTriggerAi && (
+        <div
+          className="fixed z-[var(--z-popover)] -translate-x-1/2 flex items-center gap-1 px-1.5 py-1 rounded-[var(--radius-md)] border border-[var(--border-floating)] bg-[var(--surface-card)]"
+          style={{
+            top: selectionAi.top,
+            left: Math.max(96, Math.min(window.innerWidth - 96, selectionAi.left)),
+          }}
+          onMouseDown={e => e.preventDefault()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const txt = selectionAi.text
+              setSelectionAi(null)
+              onTriggerAi({
+                prompt: '请帮我用 STAR 法则润色并量化这段选中的经历，保留原有事实并突出成果。',
+                autoSend: true,
+                selection: { text: txt },
+              })
+            }}
+            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--action-primary-bg)] hover:text-[var(--action-primary-fg)] text-[11px] font-medium cursor-pointer transition-colors"
+          >
+            <Icon name="sparkles" size={12} />
+            <span>AI 润色量化</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const txt = selectionAi.text
+              setSelectionAi(null)
+              onTriggerAi({
+                prompt: '',
+                autoSend: false,
+                selection: { text: txt },
+              })
+            }}
+            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] text-[11px] font-medium cursor-pointer transition-colors"
+          >
+            <span>交给 Agent</span>
+          </button>
+        </div>
+      )}
 
       {/* 可视化多栏列宽分布浮层（共享 Figma UI3 零阴影组件） */}
       {colPopover && (

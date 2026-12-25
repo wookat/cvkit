@@ -28,7 +28,8 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     const mcpSerialized = JSON.stringify(mcpCh)
     expect(mcpSerialized).toContain('https://example.cvkit.test/api/mcp')
     expect(mcpSerialized).toContain('resume_image_style')
-    expect(mcpSerialized).toContain('28')
+    expect(mcpSerialized).toContain('resume_ats_audit')
+    expect(mcpSerialized).toContain('29')
 
     const ctrlCh = getDocChapter('agent-control', 'https://example.cvkit.test')
     const totalPrompts = ctrlCh.sections.reduce((acc, s) => acc + (s.prompts?.length ?? 0), 0)
@@ -52,19 +53,23 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(buildRouteUrl({ page: 'docs', docSlug: 'mcp-setup' })).toBe('/docs/mcp-setup')
   })
 
-  it('keeps .agents/skills/cvkit and public/skills/cvkit byte-identical and updated to CVMD 1.0 + 28 tools + 160 templates', () => {
+  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 29 tools + 160 templates', () => {
     const root = process.cwd()
     const agentSkill = readFileSync(resolve(root, '.agents/skills/cvkit/SKILL.md'), 'utf8')
     const publicSkill = readFileSync(resolve(root, 'public/skills/cvkit/SKILL.md'), 'utf8')
     const agentSyntax = readFileSync(resolve(root, '.agents/skills/cvkit/references/syntax.md'), 'utf8')
     const publicSyntax = readFileSync(resolve(root, 'public/skills/cvkit/references/syntax.md'), 'utf8')
+    const pkgBridge = readFileSync(resolve(root, 'packages/cvkit-bridge/bin/cvkit-bridge.mjs'), 'utf8')
+    const publicBridge = readFileSync(resolve(root, 'public/skills/cvkit/cvkit-bridge.mjs'), 'utf8')
 
     expect(agentSkill).toBe(publicSkill)
     expect(agentSyntax).toBe(publicSyntax)
+    expect(pkgBridge).toBe(publicBridge)
 
     expect(agentSkill).toContain('160')
-    expect(agentSkill).toContain('28')
+    expect(agentSkill).toContain('29')
     expect(agentSkill).toContain('resume_image_style')
+    expect(agentSkill).toContain('resume_ats_audit')
     expect(agentSkill).toContain('CVMD 1.0')
     expect(agentSkill).not.toContain('114')
 
