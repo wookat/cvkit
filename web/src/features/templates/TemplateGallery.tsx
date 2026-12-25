@@ -1,6 +1,7 @@
-// 模板社区：Figma Community 4 列柔和色块舞台（零投影）+ 零闪烁样式预热缓存 + 点阵画布 Base UI 预览弹窗
+// 旗舰模板社区：官方旗舰 (200) · 社区原创 · 我的收藏 | 四态排序（默认推荐/猜你喜欢/使用最多/最热门）| 正交四轴筛选（6 纯语种 × 8 场景 × 7 行业 × 7 风格）
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CommunityTemplateItem } from '../../../../shared/types'
+import { DEFAULT_TEMPLATE_ID, type TemplateLang } from '../../../../shared/templateCatalogMeta'
+import type { CommunityTemplateItem, TemplateStatEntry } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
@@ -11,26 +12,34 @@ import { Badge, Button, Dialog, EmptyState, FilterBar, Icon, SearchInput, Skelet
 import { CATALOG_MAP, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
+import { buildAffinityProfile, recordTemplateSignal } from './affinity'
 import {
   cleanCardTags,
-  matchTaxonomy,
-  matchTemplateMeta,
+  INDUSTRY_AXES,
+  matchCatalogEntry,
+  SCENARIO_AXES,
   SCENARIO_PRESETS,
-  TAXONOMY_GROUPS,
+  sortTemplates,
+  STYLE_AXES,
+  TEMPLATE_LANGUAGES,
   type ScenarioPreset,
-  type TaxonomyFilter,
+  type TemplateFilterState,
+  type TemplateSortMode,
 } from './taxonomy'
 
 const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 
 const ALL_ENTRIES: ReadonlyArray<readonly [string, CatalogEntry]> = SORTED_CATALOG_ENTRIES
-const FLAGSHIP_COUNT = ALL_ENTRIES.filter(([, t]) => t.tier === 'flagship').length
 
-const LANG_OPTIONS: ReadonlyArray<{ value: 'all' | 'zh' | 'en' | 'bilingual'; labelKey: I18nKey }> = [
-  { value: 'all', labelKey: 'tpl.langAll' },
-  { value: 'zh', labelKey: 'tpl.langZh' },
-  { value: 'en', labelKey: 'tpl.langEn' },
-  { value: 'bilingual', labelKey: 'tpl.langBilingual' },
+const LANG_LABEL_MAP: Readonly<Record<TemplateLang, string>> = Object.fromEntries(
+  TEMPLATE_LANGUAGES.map(l => [l.code, l.nativeLabel]),
+) as Record<TemplateLang, string>
+
+const SORT_OPTIONS: ReadonlyArray<{ value: TemplateSortMode; labelKey: I18nKey }> = [
+  { value: 'recommended', labelKey: 'tpl.sortRecommended' },
+  { value: 'for-you', labelKey: 'tpl.sortForYou' },
+  { value: 'most-used', labelKey: 'tpl.sortMostUsed' },
+  { value: 'hottest', labelKey: 'tpl.sortHottest' },
 ]
 
 const STAGE_VARS = [
@@ -84,12 +93,14 @@ export default function TemplateGallery({
   const { locale, t: tr } = useI18n()
 
   const [favs, setFavs] = useState<string[]>([])
-  const [onlyFav, setOnlyFav] = useState(false)
-  const [tier, setTier] = useState<'all' | 'flagship' | 'community'>('all')
+  const [usedTemplateIds, setUsedTemplateIds] = useState<string[]>([])
+  const [tab, setTab] = useState<'official' | 'community' | 'favorites'>('official')
+  const [sortMode, setSortMode] = useState<TemplateSortMode>('recommended')
+  const [stats, setStats] = useState<Record<string, TemplateStatEntry>>({})
+  const [signalRev, setSignalRev] = useState(0)
   const [communityTpls, setCommunityTpls] = useState<CommunityTemplateItem[]>([])
-  const [langFilter, setLangFilter] = useState<'all' | 'zh' | 'en' | 'bilingual'>('all')
+  const [filter, setFilter] = useState<TemplateFilterState>({ lang: 'all' })
   const [q, setQ] = useState('')
-  const [filter, setFilter] = useState<TaxonomyFilter>({})
   const [activeScenario, setActiveScenario] = useState<string>('')
   const [pvTargetId, setPvTargetId] = useState<string | null>(null)
   const [pv, setPv] = useState<{ id: string; seed: TemplateSeed } | null>(null)
@@ -101,9 +112,17 @@ export default function TemplateGallery({
 
   useEffect(() => {
     repo.favorites().then(setFavs).catch(() => {})
+    repo
+      .resumes()
+      .then(list => setUsedTemplateIds(list.map(r => r.templateId).filter(Boolean)))
+      .catch(() => {})
     api
       .communityTemplates()
       .then(setCommunityTpls)
+      .catch(() => {})
+    api
+      .templateStats()
+      .then(setStats)
       .catch(() => {})
     // 进入模板社区即后台预热共享样式与预览组件分包，消除首次点击白屏与黑白样式闪烁
     void preloadBaseCss()
@@ -112,26 +131,40 @@ export default function TemplateGallery({
 
   const favSet = useMemo(() => new Set(favs), [favs])
 
+  const affinity = useMemo(
+    () => buildAffinityProfile(CATALOG_MAP, { favorites: favs, usedTemplateIds }),
+    // signalRev refreshes localStorage signal reads after preview/use/favorite
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [favs, usedTemplateIds, signalRev],
+  )
+
+  const browserLang: TemplateLang = locale === 'en' ? 'en' : 'zh'
+
   const shown = useMemo(() => {
-    if (tier === 'community') return []
+    if (tab === 'community') return []
     const query = q.trim().toLowerCase()
-    return ALL_ENTRIES.filter(([id, t]) => {
-      if (onlyFav && !favSet.has(id)) return false
-      if (!matchTemplateMeta(t, { tier, lang: langFilter })) return false
-      if (!matchTaxonomy(t.tags ?? [], filter)) return false
+    const filtered = ALL_ENTRIES.filter(([id, t]) => {
+      if (tab === 'favorites' && !favSet.has(id)) return false
+      if (!matchCatalogEntry(t, filter)) return false
       if (!query) return true
       return (
         t.name.toLowerCase().includes(query) ||
+        (t.nameEn ?? '').toLowerCase().includes(query) ||
         id.toLowerCase().includes(query) ||
+        (t.scenarioId ?? '').toLowerCase().includes(query) ||
+        (t.desc ?? '').toLowerCase().includes(query) ||
         (t.tags ?? []).some(x => x.toLowerCase().includes(query))
       )
     })
-  }, [onlyFav, favSet, tier, langFilter, filter, q])
+    return sortTemplates(filtered, sortMode, stats, affinity, browserLang)
+  }, [tab, favSet, filter, q, sortMode, stats, affinity, browserLang])
 
   const shownCommunity = useMemo(() => {
     const query = q.trim().toLowerCase()
+    const langVal = filter.lang ?? 'all'
     return communityTpls.filter(item => {
-      if (langFilter !== 'all' && item.lang !== langFilter) return false
+      if (langVal !== 'all' && item.lang !== langVal) return false
+      if (filter.letterOnly && item.paperSize !== 'letter') return false
       if (!query) return true
       return (
         item.name.toLowerCase().includes(query) ||
@@ -140,16 +173,34 @@ export default function TemplateGallery({
         item.tags.some(x => x.toLowerCase().includes(query))
       )
     })
-  }, [communityTpls, langFilter, q])
+  }, [communityTpls, filter.lang, filter.letterOnly, q])
 
   const hasFilter = Boolean(
-    onlyFav || tier !== 'all' || langFilter !== 'all' || q.trim() || filter.stage || filter.role || filter.style,
+    (filter.lang && filter.lang !== 'all') ||
+      filter.scenarioGroup ||
+      filter.industry ||
+      filter.style ||
+      filter.withPhoto ||
+      filter.multiPage ||
+      filter.letterOnly ||
+      q.trim(),
   )
 
   const warmTemplate = useCallback((id: string, slug?: string) => {
     void loadTemplateSeed(id).catch(() => {})
     preloadSkinBundle(skinHref(slug ?? CATALOG_MAP[id]?.slug ?? id))
   }, [])
+
+  const pickOfficial = useCallback(
+    (id: string) => {
+      warmTemplate(id)
+      recordTemplateSignal(id, 'use')
+      setSignalRev(v => v + 1)
+      void api.trackTemplateUse(id).catch(() => {})
+      onPick(id)
+    },
+    [onPick, warmTemplate],
+  )
 
   const closePreview = useCallback(() => {
     pvReqRef.current += 1
@@ -165,16 +216,16 @@ export default function TemplateGallery({
       const cssUrl = skinHref(metaSlug)
       const isWarm = Boolean(getCachedSkinBundle(cssUrl))
 
+      recordTemplateSignal(id, 'preview')
+      setSignalRev(v => v + 1)
       setPvTargetId(id)
       if (!isWarm) setPvSwitching(true)
 
       try {
-        // 并行拉取模板 seed 与完整合并 CSS 包，两者同时就绪后再挂载预览，彻底杜绝无样式黑白文本闪屏
         const [seed] = await Promise.all([
           loadTemplateSeed(id),
           loadSkinBundle(cssUrl).catch(() => ''),
         ])
-        // 若 seed.slug 与 catalog slug 不同，再确保真实 skinCss 也已就绪
         const actualSkin = skinHref(seed.slug ?? `cv-${id}`)
         if (actualSkin !== cssUrl) {
           await loadSkinBundle(actualSkin).catch(() => '')
@@ -185,17 +236,21 @@ export default function TemplateGallery({
         if (pvReqRef.current !== reqId) return
         setPvTargetId(null)
         toast('预览加载失败，已直接进入编辑器', 'info')
-        onPick(id)
+        pickOfficial(id)
       } finally {
         if (pvReqRef.current === reqId) setPvSwitching(false)
       }
     },
-    [onPick, toast],
+    [pickOfficial, toast],
   )
 
   const toggleFav = async (id: string) => {
     const nextOn = !favSet.has(id)
     setFavs(prev => (nextOn ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter(x => x !== id)))
+    if (nextOn) {
+      recordTemplateSignal(id, 'favorite')
+      setSignalRev(v => v + 1)
+    }
     try {
       await repo.setFavorite(id, nextOn)
     } catch {
@@ -245,11 +300,8 @@ export default function TemplateGallery({
   const pvIsFav = activeId ? favSet.has(activeId) : false
 
   const resetFilters = () => {
-    setOnlyFav(false)
-    setTier('all')
-    setLangFilter('all')
+    setFilter({ lang: 'all' })
     setQ('')
-    setFilter({})
     setActiveScenario('')
   }
 
@@ -258,17 +310,17 @@ export default function TemplateGallery({
       resetFilters()
       return
     }
-    setOnlyFav(false)
+    if (tab === 'community') setTab('official')
     setQ('')
-    setTier(preset.tier ?? 'all')
-    setLangFilter(preset.lang ?? 'all')
-    setFilter({ ...preset.filter })
+    setFilter({ lang: 'all', ...preset.filter })
     setActiveScenario(preset.id)
   }
 
+  const activeLang = filter.lang ?? 'all'
+
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
-      {/* 标题与搜索行（去外框盒子，清爽留白） */}
+      {/* 标题、顶层频道切换（官方旗舰 200 / 社区原创 / 我的收藏）与搜索 */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -276,53 +328,29 @@ export default function TemplateGallery({
               {tr('tpl.title')}
             </h1>
             <Badge tone="neutral" size="md" className="font-studio-mono">
-              {tier === 'community'
+              {tab === 'community'
                 ? `${shownCommunity.length} / ${communityTpls.length}`
                 : tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
             </Badge>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)]">
-            {tr('tpl.subtitle')}
-          </p>
+          <p className="text-xs text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           {onOpenResume && <QuickImportButton variant="secondary" size="sm" onImported={onOpenResume} />}
           <Tabs
-            ariaLabel="模板层级"
-            value={tier}
+            ariaLabel="模板频道"
+            value={tab}
             onChange={v => {
               setActiveScenario('')
-              setTier(v)
+              setTab(v)
             }}
             options={[
-              { value: 'all', label: tr('tpl.tierAll', { count: ALL_ENTRIES.length }) },
-              { value: 'flagship', label: tr('tpl.tierFlagship', { count: FLAGSHIP_COUNT }) },
-              {
-                value: 'community',
-                label: locale === 'en' ? `Community (${communityTpls.length})` : `社区原创 (${communityTpls.length})`,
-              },
+              { value: 'official', label: tr('tpl.tabOfficial', { count: ALL_ENTRIES.length }) },
+              { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
+              { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
             ]}
           />
-          <button
-            type="button"
-            onClick={() => {
-              setActiveScenario('')
-              setOnlyFav(v => !v)
-            }}
-            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
-              onlyFav
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            <Icon
-              name={onlyFav ? 'heart-filled' : 'heart'}
-              size={13.5}
-              className={onlyFav ? '' : 'text-[var(--status-danger-fg)]'}
-            />
-            <span>{tr('tpl.favorites', { count: favs.length })}</span>
-          </button>
 
           <SearchInput
             value={q}
@@ -330,9 +358,9 @@ export default function TemplateGallery({
               setActiveScenario('')
               setQ(val)
             }}
-            ariaLabel="搜索模板名称、标签或编号"
+            ariaLabel="搜索模板名称、行业、风格或语种"
             placeholder={tr('tpl.searchPlaceholder')}
-            className="w-full sm:w-64 min-w-[180px]"
+            className="w-full sm:w-60 min-w-[180px]"
           />
 
           {hasFilter && (
@@ -343,10 +371,10 @@ export default function TemplateGallery({
         </div>
       </div>
 
-      {/* 一键「适合我的场景」全行业快速定位 + 无边框扁平多轴筛选 */}
+      {/* 快捷场景预设 + 四态排序栏 + 正交四轴零重叠筛选器 */}
       <div className="space-y-2 pb-1">
-        {tier !== 'community' && (
-          <div className="pb-2 border-b border-[var(--border-default)]/70">
+        {tab !== 'community' && (
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]/70">
             <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'}>
               {SCENARIO_PRESETS.map(preset => {
                 const selected = activeScenario === preset.id
@@ -367,19 +395,57 @@ export default function TemplateGallery({
                 )
               })}
             </FilterBar>
+
+            {/* 四态排序（默认推荐 / 猜你喜欢 / 使用最多 / 最热门） */}
+            <fieldset className="flex items-center gap-1 shrink-0 border-0 p-0 m-0" aria-label={tr('tpl.sortLabel')}>
+              <span className="text-[11px] font-medium text-[var(--ink-muted)] mr-1">{tr('tpl.sortLabel')}</span>
+              {SORT_OPTIONS.map(opt => {
+                const active = sortMode === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSortMode(opt.value)}
+                    className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--ink-primary)] text-[var(--surface-card)]'
+                        : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {tr(opt.labelKey)}
+                  </button>
+                )
+              })}
+            </fieldset>
           </div>
         )}
 
+        {/* 轴 1：纯语种（6 大语种，零双语） */}
         <FilterBar label={tr('tpl.langLabel')}>
-          {LANG_OPTIONS.map(opt => {
-            const selected = langFilter === opt.value
+          <button
+            type="button"
+            onClick={() => {
+              setActiveScenario('')
+              setFilter(prev => ({ ...prev, lang: 'all' }))
+            }}
+            className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+              activeLang === 'all'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {tr('tpl.langAll')}
+          </button>
+          {TEMPLATE_LANGUAGES.map(l => {
+            const selected = activeLang === l.code
             return (
               <button
-                key={opt.value}
+                key={l.code}
                 type="button"
                 onClick={() => {
                   setActiveScenario('')
-                  setLangFilter(opt.value)
+                  setFilter(prev => ({ ...prev, lang: selected ? 'all' : l.code }))
                 }}
                 className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                   selected
@@ -387,42 +453,39 @@ export default function TemplateGallery({
                     : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                {tr(opt.labelKey)}
+                {l.label}
               </button>
             )
           })}
         </FilterBar>
-        {tier !== 'community' &&
-          TAXONOMY_GROUPS.map(group => {
-          const activeVal = filter[group.key] || ''
-          return (
-            <FilterBar key={group.key} label={locale === 'en' ? group.labelEn : group.label}>
+
+        {tab !== 'community' && (
+          <>
+            {/* 轴 2：求职场景（8 大类，对应 22 类专家 Playbook） */}
+            <FilterBar label={tr('tpl.axisScenario')}>
               <button
                 type="button"
                 onClick={() => {
                   setActiveScenario('')
-                  setFilter(prev => ({ ...prev, [group.key]: undefined }))
+                  setFilter(prev => ({ ...prev, scenarioGroup: undefined }))
                 }}
                 className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
-                  !activeVal
+                  !filter.scenarioGroup
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {tr('tpl.all')}
               </button>
-              {group.options.map(opt => {
-                const selected = activeVal === opt.value
+              {SCENARIO_AXES.map(opt => {
+                const selected = filter.scenarioGroup === opt.id
                 return (
                   <button
-                    key={opt.value}
+                    key={opt.id}
                     type="button"
                     onClick={() => {
                       setActiveScenario('')
-                      setFilter(prev => ({
-                        ...prev,
-                        [group.key]: selected ? undefined : opt.value,
-                      }))
+                      setFilter(prev => ({ ...prev, scenarioGroup: selected ? undefined : opt.id }))
                     }}
                     className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
                       selected
@@ -430,32 +493,132 @@ export default function TemplateGallery({
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
-                    {locale === 'en' && opt.labelEn ? opt.labelEn : opt.label}
+                    {locale === 'en' ? opt.labelEn : opt.label}
                   </button>
                 )
               })}
             </FilterBar>
-          )
-        })}
+
+            {/* 轴 3：纯行业方向（7 大类，与场景零重叠） */}
+            <FilterBar label={tr('tpl.axisIndustry')}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveScenario('')
+                  setFilter(prev => ({ ...prev, industry: undefined }))
+                }}
+                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                  !filter.industry
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {tr('tpl.all')}
+              </button>
+              {INDUSTRY_AXES.map(opt => {
+                const selected = filter.industry === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveScenario('')
+                      setFilter(prev => ({ ...prev, industry: selected ? undefined : opt.id }))
+                    }}
+                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {locale === 'en' ? opt.labelEn : opt.label}
+                  </button>
+                )
+              })}
+            </FilterBar>
+
+            {/* 轴 4：纯视觉风格（7 大类）+ 版式属性切换（带证件照 / 多页 / US Letter） */}
+            <FilterBar label={tr('tpl.axisStyle')}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveScenario('')
+                  setFilter(prev => ({ ...prev, style: undefined }))
+                }}
+                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                  !filter.style
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {tr('tpl.all')}
+              </button>
+              {STYLE_AXES.map(opt => {
+                const selected = filter.style === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveScenario('')
+                      setFilter(prev => ({ ...prev, style: selected ? undefined : opt.id }))
+                    }}
+                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {locale === 'en' ? opt.labelEn : opt.label}
+                  </button>
+                )
+              })}
+              <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
+              {(
+                [
+                  ['withPhoto', 'tpl.togglePhoto'],
+                  ['multiPage', 'tpl.toggleMultiPage'],
+                  ['letterOnly', 'tpl.toggleLetter'],
+                ] as const
+              ).map(([key, labelKey]) => {
+                const active = Boolean(filter[key])
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setActiveScenario('')
+                      setFilter(prev => ({ ...prev, [key]: !prev[key] }))
+                    }}
+                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                      active
+                        ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        : 'border-[var(--border-default)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {tr(labelKey)}
+                  </button>
+                )
+              })}
+            </FilterBar>
+          </>
+        )}
       </div>
 
-      {/* 4 列柔和色块舞台（社区原创 / 官方全库 · 零投影 · 清晰 A4 比例） */}
-      {tier === 'community' ? (
+      {/* 4 列柔和色块舞台（社区原创 / 官方旗舰 / 我的收藏 · 零投影 · 100% 真实 WebP 封面） */}
+      {tab === 'community' ? (
         !shownCommunity.length ? (
           <EmptyState
             icon="palette"
-            title={
-              communityTpls.length
-                ? '没有匹配的社区原创模板'
-                : '还没有已上架的社区原创模板'
-            }
+            title={communityTpls.length ? '没有匹配的社区原创模板' : '还没有已上架的社区原创模板'}
             description={
               communityTpls.length
                 ? '试试清空搜索词或切换语言筛选。'
                 : '在编辑器中写好你的自定义 CSS 皮肤与脱敏示例简历，点击「Markdown → 投稿模板」（或顶栏 ··· → 投稿为官方模板），审核通过后将在这里署名展示！'
             }
             action={
-              <Button variant="primary" size="sm" onClick={() => onPick('fg_25_cn_campus_pro')}>
+              <Button variant="primary" size="sm" onClick={() => pickOfficial(DEFAULT_TEMPLATE_ID)}>
                 去编辑器设计并投稿我的模板
               </Button>
             }
@@ -463,7 +626,8 @@ export default function TemplateGallery({
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
             {shownCommunity.map((item, idx) => {
-              const baseMeta = CATALOG_MAP[item.baseTemplateId]
+              const baseMeta = CATALOG_MAP[item.baseTemplateId] ?? CATALOG_MAP[DEFAULT_TEMPLATE_ID]
+              const baseId = CATALOG_MAP[item.baseTemplateId] ? item.baseTemplateId : DEFAULT_TEMPLATE_ID
               return (
                 <div key={item.id} className="group">
                   <div
@@ -473,19 +637,15 @@ export default function TemplateGallery({
                     <button
                       type="button"
                       aria-label={`使用社区原创模板 ${item.name}`}
-                      onMouseEnter={() => warmTemplate(item.baseTemplateId, baseMeta?.slug)}
+                      onMouseEnter={() => warmTemplate(baseId, baseMeta?.slug)}
                       onClick={() => {
-                        warmTemplate(item.baseTemplateId, baseMeta?.slug)
+                        warmTemplate(baseId, baseMeta?.slug)
                         if (onPickCommunity) onPickCommunity(item.id)
-                        else onPick(item.baseTemplateId)
+                        else pickOfficial(baseId)
                       }}
                       className="w-full block text-left cursor-pointer"
                     >
-                      <ResumeThumb
-                        src={coverImgSrc(item.baseTemplateId, baseMeta?.slug)}
-                        alt={item.name}
-                        eager={idx < 8}
-                      />
+                      <ResumeThumb src={coverImgSrc(baseId, baseMeta?.slug)} alt={item.name} eager={idx < 8} />
                     </button>
                     <div className="absolute top-2.5 left-2.5 flex items-center gap-1 pointer-events-none">
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-default)] text-[10.5px] font-semibold text-[var(--accent-fg)]">
@@ -521,9 +681,9 @@ export default function TemplateGallery({
                         size="sm"
                         className="shrink-0"
                         onClick={() => {
-                          warmTemplate(item.baseTemplateId, baseMeta?.slug)
+                          warmTemplate(baseId, baseMeta?.slug)
                           if (onPickCommunity) onPickCommunity(item.id)
-                          else onPick(item.baseTemplateId)
+                          else pickOfficial(baseId)
                         }}
                       >
                         {tr('tpl.use')}
@@ -538,10 +698,21 @@ export default function TemplateGallery({
       ) : !shown.length ? (
         <EmptyState
           icon="search"
-          title={tr('tpl.emptyTitle')}
-          description={tr('tpl.emptyDesc', { total: ALL_ENTRIES.length })}
+          title={tab === 'favorites' && !favs.length ? '还没有收藏任何模板' : tr('tpl.emptyTitle')}
+          description={
+            tab === 'favorites' && !favs.length
+              ? '浏览 200 套官方旗舰模板，点卡片右上角爱心即可收藏常用皮肤。'
+              : tr('tpl.emptyDesc', { total: ALL_ENTRIES.length })
+          }
           action={
-            <Button variant="primary" size="sm" onClick={resetFilters}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setTab('official')
+                resetFilters()
+              }}
+            >
               {tr('tpl.emptyAction')}
             </Button>
           }
@@ -551,6 +722,7 @@ export default function TemplateGallery({
           {shown.map(([id, t], idx) => {
             const isFav = favSet.has(id)
             const tags = cleanCardTags(t.tags ?? [], 2)
+            const st = stats[id]
             return (
               <div key={id} className="group">
                 <div
@@ -567,6 +739,12 @@ export default function TemplateGallery({
                   >
                     <ResumeThumb src={coverImgSrc(id, t.slug)} alt={t.name} eager={idx < 8} />
                   </button>
+
+                  {(t.pages ?? 1) >= 2 && (
+                    <span className="absolute top-2.5 left-2.5 pointer-events-none px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-default)] font-studio-mono text-[10.5px] font-semibold text-[var(--ink-primary)]">
+                      {t.pages ?? 1} {locale === 'en' ? 'Pages' : '页'}
+                    </span>
+                  )}
 
                   <button
                     type="button"
@@ -588,37 +766,35 @@ export default function TemplateGallery({
 
                 <div className="mt-2.5 space-y-1.5">
                   <div className="font-semibold text-[13px] leading-snug text-[var(--ink-primary)] line-clamp-2 sm:truncate">
-                    {t.name}
+                    {locale === 'en' && t.nameEn ? t.nameEn : t.name}
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      {t.tier === 'flagship' ? (
-                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
-                          {tr('tpl.badgeFlagship')}
-                        </span>
-                      ) : (
-                        <span className="font-studio-mono text-[11px] text-[var(--ink-muted)] shrink-0">
-                          #{id}
+                      {t.lang !== 'zh' && (
+                        <span className="font-studio-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
+                          {LANG_LABEL_MAP[t.lang] ?? t.lang.toUpperCase()}
                         </span>
                       )}
                       {t.defaultPaper === 'letter' && (
-                        <span className="font-studio-mono text-[11px] px-1 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-soft)] text-[var(--comp-fg)] shrink-0">
+                        <span className="font-studio-mono text-[10.5px] px-1 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-soft)] text-[var(--comp-fg)] shrink-0">
                           Letter
                         </span>
                       )}
                       <span className="text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
                         {tags[0] || 'ATS 通用'}
                       </span>
+                      {st && st.uses > 0 && (
+                        <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+                          {st.uses} {locale === 'en' ? 'uses' : '用'}
+                        </span>
+                      )}
                     </div>
                     <Button
                       variant="secondary"
                       size="sm"
                       className="shrink-0"
                       onMouseEnter={() => warmTemplate(id, t.slug)}
-                      onClick={() => {
-                        warmTemplate(id, t.slug)
-                        onPick(id)
-                      }}
+                      onClick={() => pickOfficial(id)}
                     >
                       {tr('tpl.use')}
                     </Button>
@@ -634,8 +810,17 @@ export default function TemplateGallery({
       <Dialog
         open={dialogOpen}
         onClose={closePreview}
-        title={pvMeta?.name ?? activeId ?? '模板预览'}
-        description={pvMeta ? cleanCardTags(pvMeta.tags ?? [], 4).join(' · ') : undefined}
+        title={pvMeta ? (locale === 'en' && pvMeta.nameEn ? pvMeta.nameEn : pvMeta.name) : activeId ?? '模板预览'}
+        description={
+          pvMeta
+            ? [
+                LANG_LABEL_MAP[pvMeta.lang],
+                `${pvMeta.pages ?? 1}${locale === 'en' ? 'P' : ' 页'}`,
+                pvMeta.defaultPaper === 'letter' ? 'US Letter' : 'A4',
+                ...cleanCardTags(pvMeta.tags ?? [], 3),
+              ].join(' · ')
+            : undefined
+        }
         size="xl"
         bodyClassName="p-0 flex min-h-0"
         headerExtra={
@@ -656,7 +841,7 @@ export default function TemplateGallery({
                 onClick={() => {
                   const picked = activeId
                   closePreview()
-                  onPick(picked)
+                  pickOfficial(picked)
                 }}
               >
                 {tr('tpl.useThis')}
@@ -691,7 +876,7 @@ export default function TemplateGallery({
                           : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                       }`}
                     >
-                      <div className="truncate">{t.name}</div>
+                      <div className="truncate">{locale === 'en' && t.nameEn ? t.nameEn : t.name}</div>
                       <div
                         className={`text-[11px] truncate mt-0.5 ${
                           active ? 'text-[var(--accent-fg)]/80' : 'text-[var(--ink-muted)]'

@@ -1,10 +1,10 @@
-// 160 套简历模板可视化选择弹窗（支持搜索、旗舰/通用筛选，以及母库专属「极简无模板纯文档」选项）
+// 200 套官方旗舰简历模板可视化选择弹窗（支持搜索、语种/场景快捷筛选，以及母库专属「极简无模板纯文档」选项）
 import { useMemo, useState } from 'react'
 import ResumeThumb from '../../components/ResumeThumb'
 import { Badge, Button, Dialog, Icon, SearchInput } from '../../design-system'
 import { coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
 
-const QUICK_TAGS = ['全部', '旗舰', '通用', '校招', '社招', '科研', '英文', '极简'] as const
+const QUICK_TAGS = ['全部', '校招', '社招', '科研', '英文', '日本語', '한국어', '极简'] as const
 
 export default function TemplatePickerDialog({
   open,
@@ -29,19 +29,18 @@ export default function TemplatePickerDialog({
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase()
     return SORTED_CATALOG_ENTRIES.filter(([id, meta]) => {
-      if (tag === '旗舰' && meta.tier !== 'flagship') return false
       if (tag === '英文' && meta.lang !== 'en') return false
-      if (tag !== '全部' && tag !== '旗舰' && tag !== '英文') {
-        const hitTag =
-          (meta.tags ?? []).some(t => t.includes(tag)) ||
-          meta.name.includes(tag) ||
-          (meta.category ?? '').includes(tag)
-        if (!hitTag) return false
-      }
+      if (tag === '日本語' && meta.lang !== 'ja') return false
+      if (tag === '한국어' && meta.lang !== 'ko') return false
+      if (tag === '校招' && meta.scenarioGroup !== 'campus-intern') return false
+      if (tag === '社招' && meta.scenarioGroup !== 'social') return false
+      if (tag === '科研' && meta.scenarioGroup !== 'grad-school' && meta.scenarioGroup !== 'phd-academic') return false
+      if (tag === '极简' && meta.style !== 'minimal') return false
       if (!kw) return true
       return (
         id.toLowerCase().includes(kw) ||
         meta.name.toLowerCase().includes(kw) ||
+        (meta.nameEn ?? '').toLowerCase().includes(kw) ||
         (meta.tags ?? []).some(t => t.toLowerCase().includes(kw))
       )
     })
@@ -147,8 +146,8 @@ export default function TemplatePickerDialog({
                   {active && <Icon name="check" size={13} className="text-[var(--accent-fg)] shrink-0" />}
                 </div>
                 <div className="flex items-center gap-1 flex-wrap px-0.5">
-                  {meta.tier === 'flagship' && <Badge tone="accent">旗舰</Badge>}
-                  {meta.lang === 'en' && <Badge tone="neutral">EN</Badge>}
+                  {meta.lang !== 'zh' && <Badge tone="accent">{meta.lang.toUpperCase()}</Badge>}
+                  {(meta.pages ?? 1) >= 2 && <Badge tone="neutral">{meta.pages}P</Badge>}
                   {(meta.tags ?? []).slice(0, 1).map(t => (
                     <Badge key={t} tone="neutral">
                       {t}

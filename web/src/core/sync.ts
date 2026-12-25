@@ -1,6 +1,13 @@
 // 访客本地数据 → Z Account 云端幂等同步（增量落盘、复用 syncedCloudId、配额满完整保留本地母库与投递关联）
+import { DEFAULT_TEMPLATE_ID } from '../../../shared/templateCatalogMeta'
+import { CATALOG_MAP } from '../features/resume/composer'
 import { api as defaultApi } from './api/client'
 import { isLocalId, localStore as defaultLocalStore, type GuestStoreData, type LocalMaster, type LocalStore } from './localStore'
+
+function safeSyncTemplateId(raw: unknown): string {
+  const id = String(raw || '').trim()
+  return id && id in CATALOG_MAP ? id : DEFAULT_TEMPLATE_ID
+}
 
 export interface CloudSyncApi {
   createMaster: (
@@ -180,7 +187,7 @@ export async function syncAllLocalToCloud(
       const cr = await cloudApi.createResume({
         masterId: cloudMasterId,
         originKind: r.originKind,
-        templateId: r.templateId,
+        templateId: safeSyncTemplateId(r.templateId),
         title: r.title,
         targetJd: r.targetJd,
         contentMd: r.contentMd,
@@ -216,6 +223,10 @@ export async function syncAllLocalToCloud(
 
   // 3. 逐条合并收藏：仅移除云端确认成功的收藏，失败项保留待重试
   for (const tplId of snap.favorites) {
+    if (!(tplId in CATALOG_MAP)) {
+      store.removeSynced({ favoriteIds: [tplId] })
+      continue
+    }
     try {
       await cloudApi.setFavorite(tplId, true)
       store.removeSynced({ favoriteIds: [tplId] })
@@ -286,7 +297,7 @@ export async function syncSingleResumeToCloud(
   const cr = await cloudApi.createResume({
     masterId: cloudMasterId,
     originKind: r.originKind,
-    templateId: r.templateId,
+    templateId: safeSyncTemplateId(r.templateId),
     title: r.title,
     targetJd: r.targetJd,
     contentMd: r.contentMd,

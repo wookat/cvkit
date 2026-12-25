@@ -1,77 +1,106 @@
 import { describe, expect, it } from 'vitest'
-import catalog from './catalog.json'
+import {
+  DEFAULT_TEMPLATE_ID,
+  INDUSTRY_AXES,
+  SCENARIO_AXES,
+  STYLE_AXES,
+  TEMPLATE_LANGUAGES,
+  type CatalogEntry,
+} from '../../../../shared/templateCatalogMeta'
+import catalogJson from './catalog.json'
+import { buildAffinityProfile } from './affinity'
 import {
   SCENARIO_PRESETS,
-  TAXONOMY_GROUPS,
-  matchTemplateMeta,
-  matchTaxonomy,
+  cleanCardTags,
+  matchCatalogEntry,
   normalizeTemplateTag,
+  sortTemplates,
 } from './taxonomy'
 
-describe('Template gallery 6-industry taxonomy and quick scenario presets', () => {
+const CATALOG = catalogJson as unknown as Record<string, CatalogEntry>
+const ENTRIES = Object.entries(CATALOG) as Array<readonly [string, CatalogEntry]>
+
+describe('Template gallery 200-flagship orthogonal 4-axis taxonomy & 4-mode sorting', () => {
   it('deduplicates synonym tags cleanly', () => {
     expect(normalizeTemplateTag('应届')).toBe('校招/应届')
     expect(normalizeTemplateTag('应届生')).toBe('校招/应届')
-    expect(normalizeTemplateTag('2026届校招')).toBe('校招/应届')
     expect(normalizeTemplateTag('简洁')).toBe('极简')
-    expect(normalizeTemplateTag('简约')).toBe('极简')
     expect(normalizeTemplateTag('Ai')).toBe('AI')
+    expect(cleanCardTags(['应届', '应届生', '极简', '简洁'], 3)).toEqual(['校招/应届', '极简'])
   })
 
-  it('exposes 6 universal industry tracks under role axis covering all 160 templates', () => {
-    expect(TAXONOMY_GROUPS.map(g => g.key)).toEqual(['stage', 'role', 'style'])
-    const roleGroup = TAXONOMY_GROUPS.find(g => g.key === 'role')!
-    expect(roleGroup.options.map(o => o.value)).toEqual([
-      'tech',
-      'engineering',
-      'academic',
-      'finance-law',
-      'humanities',
-      'medical-general',
-    ])
+  it('covers all 200 100% flagship templates across 6 pure languages and zero-overlap 4 axes', () => {
+    expect(ENTRIES).toHaveLength(200)
+    expect(CATALOG[DEFAULT_TEMPLATE_ID]).toBeDefined()
 
-    const entries = Object.entries(catalog as Record<string, { tags?: string[] }>)
-    expect(entries).toHaveLength(160)
-    for (const opt of roleGroup.options) {
-      const count = entries.filter(([, t]) => matchTaxonomy(t.tags ?? [], { role: opt.value })).length
-      expect(count, `industry ${opt.value} should have >= 5 matching templates`).toBeGreaterThanOrEqual(5)
+    // Zero classic tier and zero bilingual templates
+    for (const [id, meta] of ENTRIES) {
+      expect(meta.tier, `${id} must be flagship`).toBe('flagship')
+      expect(meta.lang as string, `${id} must never be bilingual`).not.toBe('bilingual')
     }
-    const unmatched = entries
-      .filter(([, t]) => !roleGroup.options.some(opt => matchTaxonomy(t.tags ?? [], { role: opt.value })))
-      .map(([id]) => id)
-    expect(unmatched, `orphaned templates with zero matching industry tracks`).toEqual([])
+
+    // All 6 pure languages populated
+    for (const l of TEMPLATE_LANGUAGES) {
+      const count = ENTRIES.filter(([, m]) => matchCatalogEntry(m, { lang: l.code })).length
+      expect(count, `lang ${l.code} must have >= 3 templates`).toBeGreaterThanOrEqual(3)
+    }
+
+    // Every scenarioGroup, industry, and style axis populated with zero orphaned templates
+    const sgIds = new Set(SCENARIO_AXES.map(a => a.id))
+    const indIds = new Set(INDUSTRY_AXES.map(a => a.id))
+    const styIds = new Set(STYLE_AXES.map(a => a.id))
+    for (const [id, meta] of ENTRIES) {
+      expect(Boolean(meta.scenarioGroup && sgIds.has(meta.scenarioGroup)), `${id} scenarioGroup=${meta.scenarioGroup}`).toBe(true)
+      expect(Boolean(meta.industry && indIds.has(meta.industry)), `${id} industry=${meta.industry}`).toBe(true)
+      expect(Boolean(meta.style && styIds.has(meta.style)), `${id} style=${meta.style}`).toBe(true)
+    }
+
+    for (const axis of SCENARIO_AXES) {
+      expect(ENTRIES.filter(([, m]) => matchCatalogEntry(m, { scenarioGroup: axis.id })).length).toBeGreaterThanOrEqual(3)
+    }
+    for (const axis of INDUSTRY_AXES) {
+      expect(ENTRIES.filter(([, m]) => matchCatalogEntry(m, { industry: axis.id })).length).toBeGreaterThanOrEqual(5)
+    }
+    for (const axis of STYLE_AXES) {
+      expect(ENTRIES.filter(([, m]) => matchCatalogEntry(m, { style: axis.id })).length).toBeGreaterThanOrEqual(5)
+    }
+
+    // Quick attribute toggles & presets all match real templates
+    expect(ENTRIES.filter(([, m]) => matchCatalogEntry(m, { withPhoto: true })).length).toBeGreaterThanOrEqual(40)
+    expect(ENTRIES.filter(([, m]) => matchCatalogEntry(m, { multiPage: true })).length).toBeGreaterThanOrEqual(20)
+    expect(ENTRIES.filter(([, m]) => matchCatalogEntry(m, { letterOnly: true })).length).toBeGreaterThanOrEqual(15)
+    for (const preset of SCENARIO_PRESETS) {
+      expect(
+        ENTRIES.filter(([, m]) => matchCatalogEntry(m, preset.filter)).length,
+        `preset ${preset.id} must match templates`,
+      ).toBeGreaterThanOrEqual(3)
+    }
   })
 
-  it('matches templates across all 3 axes and provides 7 quick scenario presets', () => {
-    expect(matchTaxonomy(['应届生', 'React', '简约'], { stage: 'campus', role: 'tech', style: 'minimal' })).toBe(true)
-    expect(matchTaxonomy(['机械', '传统工科', '社招'], { stage: 'social', role: 'engineering' })).toBe(true)
-    expect(matchTaxonomy(['研究生复试', '科研论文'], { role: 'academic' })).toBe(true)
-    expect(matchTaxonomy(['法务', '律师', '社招'], { role: 'finance-law' })).toBe(true)
-    expect(matchTaxonomy(['教师', '新媒体运营'], { role: 'humanities' })).toBe(true)
-    expect(matchTaxonomy(['医疗', '护理'], { role: 'medical-general' })).toBe(true)
-    expect(matchTaxonomy(['应届生', 'React', '简约'], { stage: 'social' })).toBe(false)
+  it('sorts templates accurately across recommended, for-you, most-used, and hottest modes with graceful empty-stats fallback', () => {
+    const emptyMostUsed = sortTemplates(ENTRIES, 'most-used', {})
+    const emptyHottest = sortTemplates(ENTRIES, 'hottest', {})
+    expect(emptyMostUsed).toHaveLength(200)
+    expect(emptyHottest).toHaveLength(200)
+    // Falls back cleanly to recommendWeight desc when stats is empty
+    expect((emptyMostUsed[0][1].recommendWeight ?? 0)).toBeGreaterThanOrEqual(emptyMostUsed[199][1].recommendWeight ?? 0)
 
-    expect(SCENARIO_PRESETS.map(p => p.id)).toEqual([
-      'campus',
-      'social',
-      'engineering',
-      'academic',
-      'finance-law',
-      'humanities',
-      'english',
-    ])
-  })
+    const stats = {
+      fg_181_ja_shokumu_swe: { uses: 999, favs: 12, hot: 18 },
+      fg_189_ko_backend_swe: { uses: 20, favs: 5, hot: 999 },
+    }
+    expect(sortTemplates(ENTRIES, 'most-used', stats)[0][0]).toBe('fg_181_ja_shokumu_swe')
+    expect(sortTemplates(ENTRIES, 'hottest', stats)[0][0]).toBe('fg_189_ko_backend_swe')
 
-  it('supports 160-template flagship tier and language filtering', () => {
-    const all = Object.values(
-      catalog as Record<string, { tags?: string[]; tier?: 'flagship' | 'classic'; lang?: 'zh' | 'en' | 'bilingual' }>,
-    )
-    expect(all).toHaveLength(160)
-    const flagships = all.filter(t => matchTemplateMeta(t, { tier: 'flagship' }))
-    const enOnly = all.filter(t => matchTemplateMeta(t, { lang: 'en' }))
-    const bilingual = all.filter(t => matchTemplateMeta(t, { lang: 'bilingual' }))
-    expect(flagships).toHaveLength(46)
-    expect(enOnly.length).toBeGreaterThanOrEqual(24)
-    expect(bilingual.length).toBeGreaterThanOrEqual(2)
+    // For-you prioritizes matching Japanese + tech-ai + structured affinity over generic defaults
+    const affinity = buildAffinityProfile(CATALOG, {
+      signals: [
+        { templateId: 'fg_181_ja_shokumu_swe', action: 'use', ts: Date.now() },
+        { templateId: 'fg_182_ja_shokumu_pm', action: 'favorite', ts: Date.now() },
+      ],
+    })
+    const forYou = sortTemplates(ENTRIES, 'for-you', {}, affinity, 'zh')
+    const top5Langs = forYou.slice(0, 5).map(([, m]) => m.lang)
+    expect(top5Langs.filter(l => l === 'ja').length).toBeGreaterThanOrEqual(3)
   })
 })

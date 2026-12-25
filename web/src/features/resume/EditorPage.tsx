@@ -15,6 +15,7 @@ import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shar
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import { api, ApiError } from '../../core/api/client'
+import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { lazyWithRetry } from '../../core/lazyWithRetry'
@@ -141,7 +142,7 @@ export default function EditorPage({
   const { locale, t } = useI18n()
   const isDesktop = useIsDesktop()
 
-  const [tplId, setTplId] = useState(initTpl || '22')
+  const [tplId, setTplId] = useState(initTpl || DEFAULT_TEMPLATE_ID)
   const tplIdLatestRef = useRef(tplId)
   tplIdLatestRef.current = tplId
   const meta = templateMeta(tplId)
@@ -710,7 +711,7 @@ export default function EditorPage({
       .then(ctpl => {
         if (cancelled) return
         ctplAppliedRef.current = communityTemplateId
-        const baseTpl = ctpl.baseTemplateId || '22'
+        const baseTpl = ctpl.baseTemplateId || DEFAULT_TEMPLATE_ID
         preloadSkinBundle(skinHref(templateMeta(baseTpl)?.slug ?? baseTpl))
         tplIdLatestRef.current = baseTpl
         setTplId(baseTpl)

@@ -1,4 +1,5 @@
 // Agent 实时观摩「阶段效果对比」画布组件：支持任意两个阶段点选对比（并排 A4 渲染对比 / 卷帘滑块像素对比 / 行级代码与样式 Diff）
+import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compactDiffLines, computeSimpleLineDiff } from '../../../../shared/cvmdPrompt'
 import type { LiveStepState } from '../../../../shared/types'
@@ -36,7 +37,7 @@ function StageCanvasCard({
   autoFit?: boolean
   zoom?: number
 }) {
-  const tplId = state.templateId || '22'
+  const tplId = state.templateId || DEFAULT_TEMPLATE_ID
   const meta = templateMeta(tplId)
   const { seed } = useTemplateSeed(tplId)
 

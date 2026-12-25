@@ -37,8 +37,10 @@ import type {
   ResumeVersion,
   RevertActivityResult,
   SelectionRef,
+  TemplateStatEntry,
   VariantKind,
 } from '../../../../shared/types'
+import type { TemplateLang } from '../../../../shared/templateCatalogMeta'
 import { buildByokHeaders, isAiRequestPath } from '../byok'
 import { zalizeAuth } from '../zalize'
 import type { PaperOptions } from '../../features/resume/renderContract'
@@ -186,6 +188,11 @@ export const api = {
       body: JSON.stringify(b),
     }),
 
+  // 官方旗舰模板统计（使用最多 / 最热门）与使用打点
+  templateStats: () => req<Record<string, TemplateStatEntry>>('/template-stats'),
+  trackTemplateUse: (templateId: string) =>
+    req<{ ok: true }>(`/templates/${encodeURIComponent(templateId)}/use`, { method: 'POST', body: '{}' }),
+
   // 创作者自定义模板社区 & 投稿
   communityTemplates: () => req<CommunityTemplateItem[]>('/community-templates'),
   communityTemplate: (id: string) => req<CommunityTemplateItem>(`/community-templates/${encodeURIComponent(id)}`),
@@ -196,7 +203,7 @@ export const api = {
     baseTemplateId: string
     category?: string
     tags?: string[]
-    lang?: 'zh' | 'en' | 'bilingual'
+    lang?: TemplateLang
     paperSize?: 'a4' | 'letter'
     primaryColor?: string
     customCss?: string

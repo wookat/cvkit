@@ -1,5 +1,6 @@
 // 创作者自定义模板投稿弹窗：一键把当前排版样式 + 自定义 CSS + 示例内容投稿至官方模板库，审核通过后上架并署名
 import { useEffect, useState } from 'react'
+import { TEMPLATE_LANGUAGES, type TemplateLang } from '../../../../shared/templateCatalogMeta'
 import type { CommunityTemplateItem } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
@@ -34,7 +35,7 @@ export default function TemplateSubmitDialog({
   const [desc, setDesc] = useState('')
   const [category, setCategory] = useState<string>('通用')
   const [tagsRaw, setTagsRaw] = useState('原创, 极简')
-  const [lang, setLang] = useState<'zh' | 'en' | 'bilingual'>('zh')
+  const [lang, setLang] = useState<TemplateLang>('zh')
   const [submitting, setSubmitting] = useState(false)
   const [myList, setMyList] = useState<CommunityTemplateItem[]>([])
 
@@ -152,27 +153,21 @@ export default function TemplateSubmitDialog({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-[var(--ink-secondary)]">语言版本</label>
-                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]">
-                  {(
-                    [
-                      ['zh', '中文'],
-                      ['en', '英文'],
-                      ['bilingual', '双语'],
-                    ] as const
-                  ).map(([val, lbl]) => (
+                <label className="text-[11px] font-semibold text-[var(--ink-secondary)]">简历主体语言（单语种）</label>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-0.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]">
+                  {TEMPLATE_LANGUAGES.map(item => (
                     <button
-                      key={val}
+                      key={item.code}
                       type="button"
-                      aria-pressed={lang === val}
-                      onClick={() => setLang(val)}
+                      aria-pressed={lang === item.code}
+                      onClick={() => setLang(item.code)}
                       className={`h-7 rounded-[4px] text-[11px] font-medium cursor-pointer ${
-                        lang === val
+                        lang === item.code
                           ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/60'
                           : 'text-[var(--ink-secondary)]'
                       }`}
                     >
-                      {lbl}
+                      {item.label}
                     </button>
                   ))}
                 </div>

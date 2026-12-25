@@ -38,7 +38,7 @@ describe('web/src/core/localStore', () => {
 
   it('creates local_r_* resumes, caps version history at 20, and restores snapshots', () => {
     const m = store.masters()[0]
-    const r = store.createResume({ masterId: m.id, templateId: '22', title: '前端简历', targetPages: 1 })
+    const r = store.createResume({ masterId: m.id, templateId: 'fg_26_cn_tech_senior', title: '前端简历', targetPages: 1 })
     expect(r.id.startsWith('local_r_')).toBe(true)
     expect(store.hasSyncableData()).toBe(true)
 
@@ -69,13 +69,13 @@ describe('web/src/core/localStore', () => {
 
     // Deleting a selected variant falls back cleanly without leaving dangling variantId
     const v2 = store.createVariant(it.id, { label: '精简版', contentMd: '- React' })
-    const r = store.createResume({ masterId: m.id, templateId: '22', title: 'T' })
+    const r = store.createResume({ masterId: m.id, templateId: 'fg_26_cn_tech_senior', title: 'T' })
     store.saveSelections(r.id, [{ itemId: it.id, variantId: v.id, ord: 0 }])
     store.deleteVariant(v.id)
     expect(store.resume(r.id)?.selections[0].variantId).toBe(v2.id)
 
-    store.setFavorite('22', true)
-    expect(store.favorites()).toEqual(['22'])
+    store.setFavorite('fg_26_cn_tech_senior', true)
+    expect(store.favorites()).toEqual(['fg_26_cn_tech_senior'])
 
     const p = store.addProgress({ name: '字节', post: '前端', status: '一面' })
     expect(p.id.startsWith('local_p_')).toBe(true)
@@ -84,7 +84,7 @@ describe('web/src/core/localStore', () => {
   })
 
   it('throws a friendly Chinese error on QuotaExceededError without corrupting saved state', () => {
-    const r = store.createResume({ templateId: '22', title: '草稿' })
+    const r = store.createResume({ templateId: 'fg_26_cn_tech_senior', title: '草稿' })
     const beforeRaw = mem.map.get('cvkit:guest:v1')
     mem.quotaFail = true
     expect(() => store.updateResume(r.id, { contentMd: 'big' })).toThrow(/本地存储空间已满/)
@@ -101,7 +101,7 @@ describe('web/src/core/localStore', () => {
     const m2 = s2.createMaster('后端母库')
     const it = s2.createItem(m2.id, { section: 'project', title: '高并发网关' })
     const v = s2.createVariant(it.id, { label: '默认', contentMd: '- QPS 10w' })
-    const r = s2.createResume({ masterId: m2.id, templateId: '22', title: '后端简历' })
+    const r = s2.createResume({ masterId: m2.id, templateId: 'fg_26_cn_tech_senior', title: '后端简历' })
     s2.saveSelections(r.id, [{ itemId: it.id, variantId: v.id, ord: 0 }])
 
     // In-memory cache avoids re-reading storage on consecutive reads
@@ -135,8 +135,8 @@ describe('web/src/core/localStore', () => {
   })
 
   it('rejects nested malformed backups / non-local IDs and isolates memCache from external mutations', () => {
-    const r = store.createResume({ templateId: '22', title: '安全草稿' })
-    store.setFavorite('22', true)
+    const r = store.createResume({ templateId: 'fg_26_cn_tech_senior', title: '安全草稿' })
+    store.setFavorite('fg_26_cn_tech_senior', true)
 
     // Nested null & cloud-ID poisoning must be rejected without corrupting state
     expect(() => store.importBackup(JSON.stringify({
@@ -163,11 +163,15 @@ describe('web/src/core/localStore', () => {
     // Mutating returned references must not poison memCache
     const favs = store.favorites()
     favs.push('hacked')
-    expect(store.favorites()).toEqual(['22'])
+    expect(store.favorites()).toEqual(['fg_26_cn_tech_senior'])
 
     const snap = store.snapshot()
     snap.resumes.length = 0
     expect(store.resumes()).toHaveLength(1)
+
+    // Unknown/deleted legacy templateId normalizes defensively to DEFAULT_TEMPLATE_ID
+    const leg = store.createResume({ templateId: '22', title: '旧模板草稿' })
+    expect(leg.templateId).toBe('fg_26_cn_tech_senior')
 
     // Legacy v1 backup with snake_case update_time migrates cleanly to camelCase updatedAt
     const legacyBackup = JSON.stringify({
@@ -251,12 +255,12 @@ describe('web/src/core/localStore', () => {
     expect(actsAsc[0].createdAt).toBeLessThanOrEqual(actsAsc[actsAsc.length - 1].createdAt)
 
     // Explicit originKind separation on derived vs standalone resumes
-    const standalone = store.createResume({ templateId: '22', title: '模板独立简历' })
+    const standalone = store.createResume({ templateId: 'fg_26_cn_tech_senior', title: '模板独立简历' })
     expect(standalone.originKind).toBe('standalone')
     const derived = store.createResume({
       masterId: m.id,
       originKind: 'master_derived',
-      templateId: '22',
+      templateId: 'fg_26_cn_tech_senior',
       title: '字节定制简历',
       targetJd: '高级后端',
     })

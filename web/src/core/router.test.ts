@@ -20,11 +20,11 @@ describe('History SPA router', () => {
       templateId: '',
       exampleId: '',
     })
-    expect(parseRoute('/', '?tpl=22&ex=tpl:22')).toEqual({
+    expect(parseRoute('/', '?tpl=fg_26_cn_tech_senior&ex=tpl:fg_26_cn_tech_senior')).toEqual({
       page: 'editor',
       resumeId: undefined,
-      templateId: '22',
-      exampleId: 'tpl:22',
+      templateId: 'fg_26_cn_tech_senior',
+      exampleId: 'tpl:fg_26_cn_tech_senior',
     })
     expect(parseRoute('/editor', '?r=r_cloud_1')).toEqual({
       page: 'editor',
@@ -45,7 +45,7 @@ describe('History SPA router', () => {
     expect(buildRouteUrl({ page: 'templates' })).toBe('/templates')
     expect(buildRouteUrl({ page: 'progress' })).toBe('/progress')
     expect(buildRouteUrl({ page: 'editor', resumeId: 'r_1' })).toBe('/editor?r=r_1')
-    expect(buildRouteUrl({ page: 'editor', templateId: '22' })).toBe('/editor?tpl=22')
+    expect(buildRouteUrl({ page: 'editor', templateId: 'fg_26_cn_tech_senior' })).toBe('/editor?tpl=fg_26_cn_tech_senior')
     expect(buildRouteUrl({ page: 'live', resumeId: 'r_1', watchToken: 'lwt_abc' })).toBe('/live/r_1?t=lwt_abc')
   })
 

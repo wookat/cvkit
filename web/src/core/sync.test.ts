@@ -102,11 +102,11 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     const m = store.masters()[0]
     const it = store.createItem(m.id, { section: 'project', title: '核心项目' })
     const v = store.createVariant(it.id, { label: '默认', contentMd: '- 提升 50%' })
-    const r = store.createResume({ masterId: m.id, templateId: '22', title: '我的前端', targetPages: 1 })
+    const r = store.createResume({ masterId: m.id, templateId: 'fg_26_cn_tech_senior', title: '我的前端', targetPages: 1 })
     store.updateResume(r.id, { contentMd: '## 我的前端' })
     store.saveSelections(r.id, [{ itemId: it.id, variantId: v.id, ord: 0 }])
     store.saveExtras(r.id, { photo: 'data:image/jpeg;base64,AAAA' })
-    store.setFavorite('22', true)
+    store.setFavorite('fg_26_cn_tech_senior', true)
     store.addProgress({ name: '腾讯', post: '前端', resumeId: r.id })
 
     const cloud = makeFakeCloudApi()
@@ -124,7 +124,7 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
       { itemId: cloud._state.items[0].id, variantId: cloud._state.variants[0].id, ord: 0 },
     ])
     expect(cloud._state.extras.get(cloudR.id)).toEqual({ photo: 'data:image/jpeg;base64,AAAA' })
-    expect(cloud._state.favorites.has('22')).toBe(true)
+    expect(cloud._state.favorites.has('fg_26_cn_tech_senior')).toBe(true)
     expect(cloud._state.progress[0].resumeId).toBe(cloudR.id)
   })
 
@@ -135,7 +135,7 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     const v1 = store.createVariant(it1.id, { label: '默认', contentMd: '- 量化成果' })
     const ids: string[] = []
     for (let i = 0; i < 5; i++) {
-      const r = store.createResume({ masterId: m.id, templateId: '22', title: `本地简历 ${i}` })
+      const r = store.createResume({ masterId: m.id, templateId: 'fg_26_cn_tech_senior', title: `本地简历 ${i}` })
       store.updateResume(r.id, { contentMd: `## 草稿 ${i}` })
       store.saveSelections(r.id, [{ itemId: it1.id, variantId: v1.id, ord: 0 }])
       ids.push(r.id)
@@ -181,8 +181,8 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     const m = store.masters()[0]
     const it1 = store.createItem(m.id, { section: 'project', title: 'P1' })
     const v1 = store.createVariant(it1.id, { label: '默认', contentMd: '- X' })
-    const r1 = store.createResume({ masterId: m.id, templateId: '22', title: 'R1' })
-    const r2 = store.createResume({ masterId: m.id, templateId: '26', title: 'R2' })
+    const r1 = store.createResume({ masterId: m.id, templateId: 'fg_26_cn_tech_senior', title: 'R1' })
+    const r2 = store.createResume({ masterId: m.id, templateId: 'fg_25_cn_campus_pro', title: 'R2' })
     store.updateResume(r1.id, { contentMd: '## R1' })
     store.saveSelections(r1.id, [{ itemId: it1.id, variantId: v1.id, ord: 0 }])
     store.saveSelections(r2.id, [{ itemId: it1.id, variantId: v1.id, ord: 0 }])
@@ -202,9 +202,9 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
 
   it('persists incremental sync on mid-flight error and retains failed favorites', async () => {
     const store = createLocalStore(makeMemoryStorage())
-    const r1 = store.createResume({ templateId: '22', title: 'R1' })
-    const r2 = store.createResume({ templateId: '26', title: 'R2' })
-    store.setFavorite('22', true)
+    const r1 = store.createResume({ templateId: 'fg_26_cn_tech_senior', title: 'R1' })
+    const r2 = store.createResume({ templateId: 'fg_25_cn_campus_pro', title: 'R2' })
+    store.setFavorite('fg_26_cn_tech_senior', true)
 
     let calls = 0
     const cloud = makeFakeCloudApi()
@@ -219,7 +219,7 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     await expect(syncAllLocalToCloud(cloud, store)).rejects.toThrow('transient 500')
     // R1 was already synced and removed so retry won't duplicate it; R2 and favorite remain
     expect(store.resumes().map(x => x.id)).toEqual([r2.id])
-    expect(store.favorites()).toEqual(['22'])
+    expect(store.favorites()).toEqual(['fg_26_cn_tech_senior'])
   })
 
   it('syncs master workbench settings (defaultTemplateId, headerMd), item period/unified, variant kind, and resume originKind', async () => {
@@ -236,7 +236,7 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     store.createResume({
       masterId: m.id,
       originKind: 'master_derived',
-      templateId: '22',
+      templateId: 'fg_26_cn_tech_senior',
       title: '派生简历',
     })
 

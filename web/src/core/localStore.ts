@@ -1,5 +1,6 @@
 // 免登录本地优先存储（localStorage['cvkit:guest:v1']），所有本地资源统一带 local_* 前缀
 import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
+import { DEFAULT_TEMPLATE_ID } from '../../../shared/templateCatalogMeta'
 import type {
   MasterActivityAction,
   MasterActivityActor,
@@ -8,7 +9,19 @@ import type {
   ResumeOriginKind,
   VariantKind,
 } from '../../../shared/types'
+import { CATALOG_MAP } from '../features/resume/composer'
 import { STORAGE_KEYS } from './storage'
+
+function safeLocalTemplateId(raw: unknown): string {
+  const id = String(raw || '').trim()
+  return id && id in CATALOG_MAP ? id : DEFAULT_TEMPLATE_ID
+}
+
+function safeMasterTemplateId(raw: unknown): string {
+  const id = String(raw || '').trim()
+  if (!id || id === 'plain') return 'plain'
+  return id in CATALOG_MAP ? id : 'plain'
+}
 
 export interface StorageLike {
   getItem(key: string): string | null
@@ -213,7 +226,7 @@ export function createLocalStore(backing?: StorageLike) {
     return {
       id: m.id,
       name: m.name,
-      defaultTemplateId: typeof m.defaultTemplateId === 'string' && m.defaultTemplateId.trim() ? m.defaultTemplateId.trim() : 'plain',
+      defaultTemplateId: safeMasterTemplateId(m.defaultTemplateId),
       headerMd: typeof m.headerMd === 'string' ? m.headerMd : '',
       defaultPaperOptsJson: typeof m.defaultPaperOptsJson === 'string' && m.defaultPaperOptsJson ? m.defaultPaperOptsJson : '{}',
       createdAt: typeof m.createdAt === 'number' && Number.isFinite(m.createdAt) ? m.createdAt : ts,
@@ -266,6 +279,7 @@ export function createLocalStore(backing?: StorageLike) {
           : 'standalone'
     return {
       ...r,
+      templateId: safeLocalTemplateId(r.templateId),
       originKind: inferredOrigin,
       contentMd: migrateLegacyCodeCvMd(r.contentMd ?? ''),
       selections: sels,
@@ -1140,7 +1154,7 @@ export function createLocalStore(backing?: StorageLike) {
           id: genId('r'),
           masterId,
           originKind,
-          templateId: b.templateId,
+          templateId: safeLocalTemplateId(b.templateId),
           title: b.title ?? '',
           targetJd: b.targetJd ?? '',
           contentMd: b.contentMd ?? '',
@@ -1178,7 +1192,7 @@ export function createLocalStore(backing?: StorageLike) {
         }
         if (b.title !== undefined) r.title = b.title
         if (b.contentMd !== undefined) r.contentMd = b.contentMd
-        if (b.templateId !== undefined) r.templateId = b.templateId
+        if (b.templateId !== undefined) r.templateId = safeLocalTemplateId(b.templateId)
         if (b.targetJd !== undefined) r.targetJd = b.targetJd
         if (b.targetPages !== undefined) r.targetPages = b.targetPages
         r.updatedAt = ts
@@ -1256,11 +1270,12 @@ export function createLocalStore(backing?: StorageLike) {
 
     // ---- Favorites ----
     favorites(): string[] {
-      return [...read().favorites]
+      return read().favorites.filter(id => id in CATALOG_MAP)
     },
     setFavorite(tplId: string, on: boolean): void {
+      if (on && !(tplId in CATALOG_MAP)) return
       mutate(d => {
-        const set = new Set(d.favorites)
+        const set = new Set(d.favorites.filter(id => id in CATALOG_MAP))
         if (on) set.add(tplId)
         else set.delete(tplId)
         d.favorites = [...set]

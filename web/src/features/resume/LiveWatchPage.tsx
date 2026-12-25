@@ -12,6 +12,7 @@ import type {
   ResumeLiveSnapshot,
 } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { navigate } from '../../core/router'
@@ -312,7 +313,7 @@ export default function LiveWatchPage({
     }
   }, [selectedActivity, selectedStageId, compareStages, snap])
 
-  const tplId = displayedState?.templateId || '22'
+  const tplId = displayedState?.templateId || DEFAULT_TEMPLATE_ID
   const meta = templateMeta(tplId)
   const { seed } = useTemplateSeed(tplId)
 
