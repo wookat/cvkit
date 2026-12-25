@@ -279,7 +279,7 @@ export default function mcpRoute() {
 
     server.tool(
       'master_update_settings',
-      '更新大简历母库名称、默认预览/继承模板（plain 或 160 套官方模板之一）、顶部个人名片 headerMd 或默认版面参数',
+      '更新大简历母库名称、默认预览/继承模板（plain 或 200 套官方旗舰模板之一）、顶部个人名片 headerMd 或默认版面参数',
       {
         masterId: z.string(),
         name: z.string().trim().min(1).max(80).optional(),

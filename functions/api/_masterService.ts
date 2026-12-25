@@ -1182,7 +1182,7 @@ export async function synthesizeJdTailoredResumeFromPool(
       ok: false,
       status: 400,
       code: 'validation_error',
-      error: `生成投递简历需选择 160 套正式模板之一（不可使用 "${params.templateId}"）`,
+      error: `生成投递简历需选择 200 套官方旗舰模板之一（不可使用 "${params.templateId}"）`,
     }
   }
   if (!params.items.length) {
@@ -1316,7 +1316,7 @@ export async function generateResumeFromCloudMaster(
       ok: false,
       status: 400,
       code: 'validation_error',
-      error: `生成投递简历需选择 160 套正式模板之一（不可使用 "${params.templateId}"）`,
+      error: `生成投递简历需选择 200 套官方旗舰模板之一（不可使用 "${params.templateId}"）`,
     }
   }
   if (params.checkQuota !== false) {
