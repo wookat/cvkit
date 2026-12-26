@@ -1,7 +1,10 @@
-// Card 扁平零阴影容器原语（1px 极细边或柔和色块底，零 box-shadow）
+// Card 扁平零阴影容器原语（5 种语义变体：default / tonal / accent / component / danger，严格零 box-shadow）
 import type { HTMLAttributes, ReactNode } from 'react'
 
+export type CardVariant = 'default' | 'tonal' | 'accent' | 'component' | 'danger'
+
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+  variant?: CardVariant
   interactive?: boolean
   tonal?: boolean
   padding?: 'none' | 'sm' | 'md' | 'lg'
@@ -15,7 +18,16 @@ const PAD_CLS: Record<'none' | 'sm' | 'md' | 'lg', string> = {
   lg: 'p-5',
 }
 
+const VARIANT_CLS: Record<CardVariant, string> = {
+  default: 'bg-[var(--surface-card)] border border-[var(--border-default)]',
+  tonal: 'bg-[var(--surface-subtle)] border border-transparent',
+  accent: 'bg-[var(--accent-soft)]/50 border border-[var(--accent-border)]',
+  component: 'bg-[var(--comp-soft)]/55 border border-[var(--comp-border)]',
+  danger: 'bg-[var(--status-danger-bg)]/55 border border-[var(--status-danger-border)]',
+}
+
 export function Card({
+  variant,
   interactive = false,
   tonal = false,
   padding = 'md',
@@ -23,13 +35,10 @@ export function Card({
   children,
   ...rest
 }: CardProps) {
+  const resolvedVariant: CardVariant = variant ?? (tonal ? 'tonal' : 'default')
   return (
     <div
-      className={`${
-        tonal
-          ? 'bg-[var(--surface-subtle)] border border-transparent'
-          : 'bg-[var(--surface-card)] border border-[var(--border-default)]'
-      } rounded-[var(--radius-lg)] ${
+      className={`${VARIANT_CLS[resolvedVariant]} rounded-[var(--radius-lg)] ${
         interactive ? 'transition-colors duration-100 hover:border-[var(--brand-ring)]' : ''
       } ${PAD_CLS[padding]} ${className}`}
       {...rest}

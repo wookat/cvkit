@@ -1,12 +1,15 @@
-// 全站统一布局壳、页头与横向滚动筛选条原语（3 级容器 800/1200/1360px + 统一 px-4 sm:px-6 边距与 22px 页头规范）
+// 全站统一布局壳、页头、二级分区头与横向滚动筛选条原语（4 档容器 800/1200/1360/studio + 统一 px-4 sm:px-6 边距与 22px 页头规范）
 import type { ReactNode } from 'react'
+import { Badge } from './Badge'
+import { Icon, type IconName } from './Icon'
 
-export type ContainerTier = 'reading' | 'workspace' | 'gallery'
+export type ContainerTier = 'reading' | 'workspace' | 'gallery' | 'studio'
 
 const TIER_CLS: Record<ContainerTier, string> = {
-  reading: 'max-w-[800px]',
-  workspace: 'max-w-[1200px]',
-  gallery: 'max-w-[1360px]',
+  reading: 'max-w-[800px] mx-auto px-4 sm:px-6 py-6 space-y-6',
+  workspace: 'max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-6',
+  gallery: 'max-w-[1360px] mx-auto px-4 sm:px-6 py-5 space-y-5',
+  studio: 'w-full h-screen overflow-hidden flex flex-col',
 }
 
 export interface PageShellProps {
@@ -16,11 +19,7 @@ export interface PageShellProps {
 }
 
 export function PageShell({ tier = 'workspace', className = '', children }: PageShellProps) {
-  return (
-    <div className={`${TIER_CLS[tier]} mx-auto px-4 sm:px-6 py-6 space-y-6 ${className}`}>
-      {children}
-    </div>
-  )
+  return <div className={`${TIER_CLS[tier]} ${className}`}>{children}</div>
 }
 
 export interface PageHeaderProps {
@@ -50,6 +49,44 @@ export function PageHeader({ title, subtitle, badge, actions, className = '' }: 
           {actions}
         </div>
       )}
+    </div>
+  )
+}
+
+export interface SectionHeaderProps {
+  title: ReactNode
+  icon?: IconName
+  badge?: string | number
+  description?: ReactNode
+  actions?: ReactNode
+  className?: string
+}
+
+export function SectionHeader({
+  title,
+  icon,
+  badge,
+  description,
+  actions,
+  className = '',
+}: SectionHeaderProps) {
+  return (
+    <div className={`flex items-end justify-between gap-3 flex-wrap ${className}`}>
+      <div className="min-w-0 space-y-0.5">
+        <div className="flex items-center gap-2 flex-wrap">
+          {icon && <Icon name={icon} size={15} className="text-[var(--accent-fg)] shrink-0" />}
+          <h2 className="text-[16px] font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
+            {title}
+          </h2>
+          {badge !== undefined && (
+            <Badge tone="neutral" className="font-studio-mono">
+              {badge}
+            </Badge>
+          )}
+        </div>
+        {description && <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">{description}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-1.5 flex-wrap shrink-0">{actions}</div>}
     </div>
   )
 }

@@ -49,12 +49,24 @@ export interface SliderProps {
   max: number
   step?: number
   label: string
+  showHeader?: boolean
+  valueText?: string
   onChange: (value: number) => void
   className?: string
 }
 
-export function Slider({ value, min, max, step = 1, label, onChange, className = '' }: SliderProps) {
-  return (
+export function Slider({
+  value,
+  min,
+  max,
+  step = 1,
+  label,
+  showHeader = false,
+  valueText,
+  onChange,
+  className = '',
+}: SliderProps) {
+  const sliderEl = (
     <BaseSlider.Root
       value={value}
       min={min}
@@ -65,7 +77,7 @@ export function Slider({ value, min, max, step = 1, label, onChange, className =
         const num = Array.isArray(next) ? next[0] : next
         if (typeof num === 'number') onChange(num)
       }}
-      className={`relative flex items-center select-none touch-none py-1.5 ${className}`}
+      className={`relative flex items-center select-none touch-none py-1.5 ${showHeader ? '' : className}`}
     >
       <BaseSlider.Control className="flex w-full items-center cursor-pointer">
         <BaseSlider.Track className="relative h-1 w-full rounded-full bg-[var(--surface-hover)]">
@@ -74,6 +86,16 @@ export function Slider({ value, min, max, step = 1, label, onChange, className =
         </BaseSlider.Track>
       </BaseSlider.Control>
     </BaseSlider.Root>
+  )
+  if (!showHeader) return sliderEl
+  return (
+    <div className={`space-y-1 ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-[var(--ink-secondary)]">{label}</span>
+        <span className="font-studio-mono text-[11px] text-[var(--ink-primary)]">{valueText ?? value}</span>
+      </div>
+      {sliderEl}
+    </div>
   )
 }
 
