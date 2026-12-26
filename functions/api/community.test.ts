@@ -98,9 +98,10 @@ function makeCommunityEnv(pub: JsonWebKey) {
             const mjKey = `mj:${String(r.id)}`
             const likes = tables.post_reactions.filter(x => x.post_id === mjKey && x.kind === 'like').length
             const commentCount = tables.post_comments.filter(x => x.post_id === mjKey).length
+            const maskAnon = /CASE WHEN m\.anonymous=1 THEN NULL/i.test(norm)
             return {
               ...r,
-              userId: r.user_id ?? '',
+              userId: maskAnon && Number(r.anonymous ?? 1) === 1 ? null : (r.user_id ?? ''),
               companyName: r.company_name ?? '',
               roleName: r.role_name ?? '',
               resumeClaim: r.resume_claim ?? '',
@@ -148,13 +149,20 @@ function makeCommunityEnv(pub: JsonWebKey) {
             const pid = String(r._id)
             const likes = tables.post_reactions.filter(x => x.post_id === pid && x.kind === 'like').length
             const commentCount = tables.post_comments.filter(x => x.post_id === pid).length
+            const guardShared = /EXISTS\s*\(\s*SELECT 1 FROM resume_extra/i.test(norm)
+            const rawResumeId = r.resume_id ? String(r.resume_id) : null
+            const isShared =
+              rawResumeId !== null &&
+              tables.resume_extra.some(
+                e => e.resume_id === rawResumeId && e.field_key === 'share_on' && e.value_md === '1',
+              )
             return {
               ...r,
               id: r._id,
               userId: r.user_id ?? '',
               postType: r.post_type ?? 'experience',
               track: r.track ?? '',
-              resumeId: r.resume_id ?? null,
+              resumeId: guardShared ? (isShared ? rawResumeId : null) : rawResumeId,
               templateId: r.template_id ?? null,
               pinned: Number(r.pinned ?? 0),
               viewCount: Number(r.view_count ?? 0),
@@ -509,12 +517,16 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
     expect(d1.attachedResume?.id).toBe('res_shared')
     expect(d1.templateId).toBe('fg_47_cn_frontend_senior')
 
-    // 5. After Alice disables sharing on res_shared, GET /api/posts/:id omits attachedResume
+    // 5. After Alice disables sharing on res_shared, BOTH GET /api/posts/:id AND GET /api/posts omit resumeId/attachedResume
     const extra = tables.resume_extra.find(e => e.resume_id === 'res_shared' && e.field_key === 'share_on')!
     extra.value_md = '0'
     const detail2 = await app.fetch(new Request(`https://codecv.zalize.com/api/posts/${postId}`), env as any)
     const d2 = (await detail2.json()) as any
     expect(d2.attachedResume).toBeNull()
+    expect(d2.resumeId).toBeNull()
+    const listAfterRevoke = await app.fetch(new Request('https://codecv.zalize.com/api/posts'), env as any)
+    const listData2 = (await listAfterRevoke.json()) as any[]
+    expect(listData2.find(x => x.id === postId)?.resumeId).toBeNull()
 
     // 6. Non-author Bob cannot PATCH or DELETE Alice's post
     const bobPatch = await app.fetch(
@@ -627,7 +639,22 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
     )
     expect(delCmt.status).toBe(200)
 
-    // 3. Submit mianjing with track, roleName, resumeClaim, then read full detail + like/comment via mj:<id>
+    // 3a. Rejects spam hidden in secondary mianjing fields (school/batch/result)
+    const badMj = await app.fetch(
+      new Request('https://codecv.zalize.com/api/mianjing', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${aliceToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          title: '正常标题',
+          school: `codecv${'cv.com'} 笔试代考`,
+          contentMd: '正常复盘内容',
+        }),
+      }),
+      env as any,
+    )
+    expect(badMj.status).toBe(400)
+
+    // 3b. Submit anonymous mianjing with track, roleName, resumeClaim, then verify userId is masked on list & detail while isMine=true for author
     const mjCreate = await app.fetch(
       new Request('https://codecv.zalize.com/api/mianjing', {
         method: 'POST',
@@ -639,6 +666,7 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
           companyName: '字节跳动',
           round: '一面',
           result: '通过',
+          anonymous: true,
           resumeClaim: '10 万行表格首屏渲染从 4.2s 降至 0.6s',
           contentMd: '### 面试问题\n1. 动态高度虚拟滚动怎么计算偏移？\n2. Web Worker 通信序列化瓶颈怎么处理？',
         }),
@@ -652,6 +680,7 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
     expect(mjList.status).toBe(200)
     const listData = (await mjList.json()) as any[]
     expect(listData).toHaveLength(1)
+    expect(listData[0].userId).toBeUndefined()
     expect(listData[0].resumeClaim).toContain('4.2s')
     expect(listData[0].summary).toContain('动态高度虚拟滚动')
 
@@ -662,6 +691,11 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
       }),
       env as any,
     )
+    const mjDetailPublic = await app.fetch(new Request(`https://codecv.zalize.com/api/mianjing/${mjId}`), env as any)
+    const mjPub = (await mjDetailPublic.json()) as any
+    expect(mjPub.userId).toBeUndefined()
+    expect(mjPub.isMine).toBe(false)
+
     const mjDetail = await app.fetch(
       new Request(`https://codecv.zalize.com/api/mianjing/${mjId}`, {
         headers: { authorization: `Bearer ${aliceToken}` },
@@ -673,6 +707,8 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
     expect(mj.contentMd).toContain('Web Worker')
     expect(mj.likes).toBe(1)
     expect(mj.likedByMe).toBe(true)
+    expect(mj.isMine).toBe(true)
+    expect(mj.userId).toBeUndefined()
   })
 
   it('supports deduplicated community reports and enforces Admin RBAC for moderation endpoints', async () => {
@@ -705,7 +741,7 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
       exp,
     })
 
-    // Seed a post
+    // Seed a post with attached shared resume; verify admin can PATCH it without ownership error
     const postRes = await app.fetch(
       new Request('https://codecv.zalize.com/api/posts', {
         method: 'POST',
@@ -714,12 +750,23 @@ describe('Community UGC, Experience Guide Engagement, Mianjing Detail & Admin Mo
           title: '普通讨论帖',
           postType: 'discussion',
           track: 'campus',
+          resumeId: 'res_shared',
           contentMd: '大家暑期实习一般投递多少家能拿到心仪面试？',
         }),
       }),
       env as any,
     )
     const { id: postId } = (await postRes.json()) as { id: string }
+
+    const adminEditPost = await app.fetch(
+      new Request(`https://codecv.zalize.com/api/posts/${postId}`, {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ title: '普通讨论帖（已规范标题）', resumeId: 'res_shared' }),
+      }),
+      env as any,
+    )
+    expect(adminEditPost.status).toBe(200)
 
     // Report twice by same user → second is deduplicated
     const r1 = await app.fetch(

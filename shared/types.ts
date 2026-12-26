@@ -412,6 +412,7 @@ export interface MianjingEntry {
 
 export interface MianjingDetail extends MianjingEntry {
   anonymous: boolean
+  isMine?: boolean
   contentMd: string
   likedByMe: boolean
   comments: PostComment[]

@@ -454,7 +454,7 @@ export default function CommunityPostsView({
                 href={`/r/${encodeURIComponent(detail.attachedResume.id)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-white text-[12px] font-medium hover:bg-[var(--accent-hover)]"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] bg-[var(--action-primary-bg)] text-white text-[12px] font-medium hover:bg-[var(--action-primary-hover)]"
               >
                 <span>{isEn ? 'View Public Resume' : '查看公开简历'}</span>
                 <Icon name="external-link" size={12} />

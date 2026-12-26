@@ -236,10 +236,10 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     if (!(await rateLimit(c, 'community:post_patch', 20, 600))) return rl429(c)
     const pid = c.req.param('id')
     const cur = await c.env.DB.prepare(
-      'SELECT _id AS id, user_id AS userId, title, tags, content_md AS contentMd FROM posts WHERE _id=? AND deleted=0',
+      'SELECT _id AS id, user_id AS userId, title, tags, content_md AS contentMd, resume_id AS resumeId FROM posts WHERE _id=? AND deleted=0',
     )
       .bind(pid)
-      .first<{ id: string; userId: string; title: string; tags: string; contentMd: string }>()
+      .first<{ id: string; userId: string; title: string; tags: string; contentMd: string; resumeId: string | null }>()
     if (!cur) return notFound(c, '帖子不存在')
     const principal = c.get('principal')
     if (cur.userId !== principal.userId && !canWriteAdmin(principal)) {
@@ -276,8 +276,11 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     if (b.resumeId !== undefined) {
       const nextResumeId = b.resumeId ? b.resumeId.trim() : null
       if (nextResumeId) {
-        const err = await verifySharedOwnedResume(c.env.DB, principal.userId, nextResumeId)
-        if (err) return problem(c, 400, 'validation_error', err)
+        const unchangedByAdmin = canWriteAdmin(principal) && nextResumeId === (cur.resumeId || null)
+        if (!unchangedByAdmin) {
+          const err = await verifySharedOwnedResume(c.env.DB, principal.userId, nextResumeId)
+          if (err) return problem(c, 400, 'validation_error', err)
+        }
       }
       sets.push('resume_id=?')
       binds.push(nextResumeId)
@@ -327,7 +330,7 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     await c.env.DB.prepare(
       'INSERT INTO post_comments (id, post_id, user_id, author_name, content, created_at) VALUES (?,?,?,?,?,?)',
     )
-      .bind(cid, pid, p.userId, p.name || p.email.split('@')[0], content, now())
+      .bind(cid, pid, p.userId, p.name || p.email.split('@')[0] || 'cvkit 用户', content, now())
       .run()
     return c.json({ ok: true, id: cid }, 201)
   })
@@ -347,6 +350,7 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
   })
 
   app.post('/posts/:id/like', async c => {
+    if (!(await rateLimit(c, 'community:like', 60, 60))) return rl429(c)
     const pid = c.req.param('id')
     if (!(await verifyEngagementTargetExists(c.env.DB, pid))) {
       return notFound(c, '点赞对象不存在')
@@ -377,7 +381,7 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     if (!(await rateLimit(c, 'community:mianjing', 10, 600))) return rl429(c)
     const b = MianjingCreateSchema.parse(await c.req.json())
     const policy = checkCommunityContentPolicy(
-      `${b.title}\n${b.companyName}\n${b.roleName}\n${b.resumeClaim}\n${b.contentMd}`,
+      `${b.title}\n${b.companyName}\n${b.roleName}\n${b.resumeClaim}\n${b.grade}\n${b.batch}\n${b.round}\n${b.result}\n${b.school}\n${b.major}\n${b.contentMd}`,
     )
     if (!policy.ok) return problem(c, 400, 'validation_error', policy.reason || '面经内容包含违规信息')
 

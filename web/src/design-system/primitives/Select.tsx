@@ -17,6 +17,7 @@ export interface SelectOption {
   value: string
   label: string
   description?: string
+  keywords?: string
   group?: string
   disabled?: boolean
 }

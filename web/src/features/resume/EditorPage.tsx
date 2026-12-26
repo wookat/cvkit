@@ -627,23 +627,31 @@ export default function EditorPage({
     } else if (!createdRef.current) {
       createdRef.current = true
       let cancelled = false
-      const baseTitle = meta?.name ?? tplId
-      setTitle(baseTitle)
+      const defaultBaseTitle = meta?.name ?? tplId
+      if (!communityTemplateId) setTitle(defaultBaseTitle)
       repo
         .resumes()
         .catch(() => localStore.resumes())
         .then(existing => {
+          const ctplReady = Boolean(communityTemplateId && ctplAppliedRef.current === communityTemplateId)
+          const activeTplId = ctplReady ? tplIdLatestRef.current || tplId : tplId
+          const activeBaseTitle = ctplReady ? titleLatestRef.current || defaultBaseTitle : defaultBaseTitle
           const initTitle = dedupeResumeTitle(
-            baseTitle,
+            activeBaseTitle,
             existing.map(x => x.title),
           )
-          if (!cancelled) setTitle(initTitle)
-          const defaultMultiPages = typeof meta?.pages === 'number' && meta.pages >= 2 ? meta.pages : null
+          if (!cancelled) {
+            titleLatestRef.current = initTitle
+            setTitle(initTitle)
+          }
+          const activeMeta = templateMeta(activeTplId)
+          const defaultMultiPages =
+            typeof activeMeta?.pages === 'number' && activeMeta.pages >= 2 ? activeMeta.pages : null
           return createDraftWithQuotaFallback({
             createCloudOrPrimary: () =>
               repo.createResume({
                 originKind: 'standalone',
-                templateId: tplId,
+                templateId: activeTplId,
                 title: initTitle,
                 ...(defaultMultiPages ? { targetPages: defaultMultiPages } : {}),
                 ...(mdLatestRef.current ? { contentMd: mdLatestRef.current } : {}),
@@ -651,7 +659,7 @@ export default function EditorPage({
             createLocalFallback: () =>
               localStore.createResume({
                 originKind: 'standalone',
-                templateId: tplId,
+                templateId: activeTplId,
                 title: initTitle,
                 ...(defaultMultiPages ? { targetPages: defaultMultiPages } : {}),
                 contentMd: mdLatestRef.current,
@@ -661,9 +669,25 @@ export default function EditorPage({
         .then(({ resume: r, fellBackToLocal }) => {
           if (cancelled) return
           setRid(r.id)
+          ridRef.current = r.id
           hydratedIdRef.current = r.id
           hydratedRef.current = true
           onDraftCreated?.(r.id)
+          // 若社区模板在 createResume 期间到达，补发一次权威同步避免默认模板覆盖
+          if (communityTemplateId && ctplAppliedRef.current === communityTemplateId) {
+            const ctplTpl = tplIdLatestRef.current || r.templateId
+            const ctplTitle = titleLatestRef.current || r.title
+            const ctplMd = mdLatestRef.current
+            if (ctplTpl !== r.templateId || ctplTitle !== r.title || (ctplMd && ctplMd !== r.contentMd)) {
+              repo
+                .updateResume(r.id, {
+                  templateId: ctplTpl,
+                  title: ctplTitle,
+                  ...(ctplMd ? { contentMd: ctplMd } : {}),
+                })
+                .catch(() => {})
+            }
+          }
           if (fellBackToLocal) {
             toast(
               locale === 'en'

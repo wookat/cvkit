@@ -39,7 +39,7 @@ export function Card({
   return (
     <div
       className={`${VARIANT_CLS[resolvedVariant]} rounded-[var(--radius-lg)] ${
-        interactive ? 'transition-colors duration-100 hover:border-[var(--brand-ring)]' : ''
+        interactive ? 'cursor-pointer transition-colors duration-100 hover:border-[var(--brand-ring)]' : ''
       } ${PAD_CLS[padding]} ${className}`}
       {...rest}
     >

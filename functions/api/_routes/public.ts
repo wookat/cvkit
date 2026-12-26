@@ -194,7 +194,10 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
 
     const r = await c.env.DB.prepare(
       `SELECT p._id AS id, p.user_id AS userId, p.title, p.post_type AS postType, p.track, p.category, p.tags,
-              p.summary, substr(p.content_md, 1, 420) AS excerptSrc, p.author, p.resume_id AS resumeId,
+              p.summary, substr(p.content_md, 1, 420) AS excerptSrc, p.author,
+              CASE WHEN p.resume_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM resume_extra re WHERE re.resume_id=p.resume_id AND re.field_key='share_on' AND re.value_md='1'
+              ) THEN p.resume_id ELSE NULL END AS resumeId,
               p.template_id AS templateId, p.pinned, p.view_count AS viewCount, p.created_at AS createdAt,
               (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p._id AND r.kind='like') AS likes,
               (SELECT COUNT(*) FROM post_comments cm WHERE cm.post_id=p._id) AS commentCount
@@ -366,7 +369,8 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     binds.push(limit)
 
     const r = await c.env.DB.prepare(
-      `SELECT m.id, m.user_id AS userId, m.title, m.track, m.role_name AS roleName, m.resume_claim AS resumeClaim,
+      `SELECT m.id, CASE WHEN m.anonymous=1 THEN NULL ELSE m.user_id END AS userId, m.title, m.track,
+              m.role_name AS roleName, m.resume_claim AS resumeClaim,
               m.company_name AS companyName, m.grade, m.batch, m.round, m.result, m.school, m.major,
               substr(m.content_md, 1, 420) AS excerptSrc, m.created_at AS createdAt,
               (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=('mj:' || m.id) AND r.kind='like') AS likes,
@@ -377,9 +381,10 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
        LIMIT ?`,
     )
       .bind(...binds)
-      .all<Omit<MianjingEntry, 'track' | 'summary'> & { track?: string; excerptSrc?: string }>()
-    const list: MianjingEntry[] = (r.results ?? []).map(({ excerptSrc, ...rest }) => ({
+      .all<Omit<MianjingEntry, 'track' | 'summary'> & { track?: string; excerptSrc?: string; userId?: string | null }>()
+    const list: MianjingEntry[] = (r.results ?? []).map(({ excerptSrc, userId, ...rest }) => ({
       ...rest,
+      ...(userId ? { userId } : {}),
       track: normalizeTrack(rest.track || 'tech'),
       roleName: rest.roleName || '',
       resumeClaim: rest.resumeClaim || '',
@@ -430,6 +435,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     const detail: MianjingDetail = {
       id: m.id,
       userId: m.anonymous ? undefined : m.userId,
+      isMine: Boolean(principal && principal.userId === m.userId),
       title: m.title,
       track: normalizeTrack(m.track || 'tech'),
       roleName: m.roleName || '',

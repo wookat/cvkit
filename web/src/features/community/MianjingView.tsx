@@ -312,7 +312,9 @@ export default function MianjingView({
     }
     if (!detail) return null
 
-    const canDelete = Boolean(isAuthed && ((detail.userId && me?.userId === detail.userId) || me?.canWriteAdmin))
+    const canDelete = Boolean(
+      isAuthed && (detail.isMine || (detail.userId && me?.userId === detail.userId) || me?.canWriteAdmin),
+    )
 
     return (
       <div className="max-w-[840px] mx-auto space-y-5">

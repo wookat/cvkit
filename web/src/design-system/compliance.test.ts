@@ -97,4 +97,49 @@ describe('Design System v2 Automated Compliance Gate', () => {
     }
     expect(hits, `Found legacy domain strings:\n${hits.join('\n')}`).toEqual([])
   })
+
+  it('ensures every var(--*) CSS custom property used in web/src/**/*.tsx is defined in tokens.css or known runtime vars', () => {
+    const tokenCss =
+      readFileSync(join(ROOT, 'web/src/design-system/tokens.css'), 'utf8') +
+      '\n' +
+      readFileSync(join(ROOT, 'web/src/index.css'), 'utf8')
+    const definedVars = new Set<string>()
+    for (const m of tokenCss.matchAll(/(--[a-z0-9-]+)\s*:/gi)) {
+      definedVars.add(m[1])
+    }
+    // Runtime/Base UI / resume paper CSS custom properties
+    const runtimeAllowed = new Set([
+      '--anchor-width',
+      '--available-height',
+      '--available-width',
+      '--bg',
+      '--fg',
+      '--font',
+      '--lh',
+      '--fs',
+      '--pad',
+      '--accent',
+      '--avatar-w',
+      '--avatar-r',
+      '--avatar-b',
+      '--avatar-x',
+      '--avatar-y',
+      '--markdown-primary-bg-color',
+      '--markdown-primary-color',
+      '--cv-cols',
+    ])
+    const hits: string[] = []
+    for (const f of tsxFiles) {
+      const lines = readFileSync(f, 'utf8').split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        for (const m of line.matchAll(/var\(\s*(--[a-z0-9-]+)\s*[,)]/gi)) {
+          const varName = m[1]
+          if (!definedVars.has(varName) && !runtimeAllowed.has(varName)) {
+            hits.push(`${rel(f)}:${idx + 1}: undefined CSS token ${varName}`)
+          }
+        }
+      })
+    }
+    expect(hits, `Found undefined CSS custom properties:\n${hits.join('\n')}`).toEqual([])
+  })
 })

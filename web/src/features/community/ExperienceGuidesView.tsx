@@ -146,7 +146,7 @@ function ExperienceGuideDetail({
           <ul className="space-y-2.5">
             {guide.sixSecondChecklist.map((item, idx) => (
               <li key={item} className="flex items-start gap-2.5 text-[13px] text-[var(--ink-primary)] leading-relaxed">
-                <Icon name="check-circle" size={16} className="text-[var(--success-fg)] mt-0.5 shrink-0" />
+                <Icon name="check-circle" size={16} className="text-[var(--status-success-fg)] mt-0.5 shrink-0" />
                 <span>
                   <span className="font-studio-mono text-[11px] text-[var(--ink-muted)] mr-1.5">0{idx + 1}</span>
                   {item}
@@ -159,30 +159,30 @@ function ExperienceGuideDetail({
 
       {/* Mandatory vs Banned Comparison */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div className="rounded-[var(--radius-lg)] border border-[var(--success-border)] bg-[var(--success-bg)]/55 p-4 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--success-fg)]">
+        <div className="rounded-[var(--radius-lg)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/55 p-4 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--status-success-fg)]">
             <Icon name="check" size={15} />
             <span>{isEn ? 'Must-Have Fields' : '必含硬核要素'}</span>
           </div>
           <ul className="space-y-1.5 text-[12.5px] text-[var(--ink-primary)]">
             {guide.mandatoryFields.map(f => (
               <li key={f} className="flex items-start gap-2">
-                <span className="text-[var(--success-fg)] font-bold">·</span>
+                <span className="text-[var(--status-success-fg)] font-bold">·</span>
                 <span>{f}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="rounded-[var(--radius-lg)] border border-[var(--danger-border)] bg-[var(--danger-bg)]/55 p-4 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--danger-fg)]">
+        <div className="rounded-[var(--radius-lg)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/55 p-4 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--status-danger-fg)]">
             <Icon name="alert-circle" size={15} />
             <span>{isEn ? 'Common Rejections / Red Flags' : '高频踩坑与雷区'}</span>
           </div>
           <ul className="space-y-1.5 text-[12.5px] text-[var(--ink-primary)]">
             {guide.bannedFields.map(f => (
               <li key={f} className="flex items-start gap-2">
-                <span className="text-[var(--danger-fg)] font-bold">×</span>
+                <span className="text-[var(--status-danger-fg)] font-bold">×</span>
                 <span>{f}</span>
               </li>
             ))}
@@ -201,14 +201,14 @@ function ExperienceGuideDetail({
           {guide.rewrites.map((rw, idx) => (
             <Card key={rw.bad} padding="md" className="space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="rounded-[var(--radius-md)] border border-[var(--danger-border)] bg-[var(--danger-bg)]/50 p-3 space-y-1">
-                  <div className="text-[11px] font-semibold text-[var(--danger-fg)]">
+                <div className="rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50 p-3 space-y-1">
+                  <div className="text-[11px] font-semibold text-[var(--status-danger-fg)]">
                     {isEn ? `Before #${idx + 1}` : `改前 #${idx + 1}`}
                   </div>
                   <p className="text-[13px] text-[var(--ink-primary)] leading-relaxed">{rw.bad}</p>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--success-border)] bg-[var(--success-bg)]/50 p-3 space-y-1">
-                  <div className="text-[11px] font-semibold text-[var(--success-fg)]">
+                <div className="rounded-[var(--radius-md)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/50 p-3 space-y-1">
+                  <div className="text-[11px] font-semibold text-[var(--status-success-fg)]">
                     {isEn ? `After #${idx + 1}` : `改后 #${idx + 1}`}
                   </div>
                   <p className="text-[13px] text-[var(--ink-primary)] leading-relaxed">{rw.good}</p>
@@ -455,7 +455,7 @@ export default function ExperienceGuidesView({
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((guide, idx) => {
+          {filtered.map(guide => {
             const leadTpl = guide.templates[0]
             const entry = CATALOG_MAP[leadTpl]
             return (

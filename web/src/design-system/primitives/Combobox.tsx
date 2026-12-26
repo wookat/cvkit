@@ -53,12 +53,18 @@ export function Combobox({
   const descId = error ? `${fieldId}-err` : hint ? `${fieldId}-hint` : undefined
 
   const matched = useMemo(() => options.find(o => o.value === value) ?? null, [options, value])
-  const [query, setQuery] = useState(() => (matched ? matched.label : value))
+  const displayValue = useMemo(() => {
+    if (!allowCustomValue && value === '') return ''
+    return matched ? matched.label : value
+  }, [allowCustomValue, matched, value])
+  const effectivePlaceholder = !allowCustomValue && value === '' && matched ? matched.label : placeholder
+
+  const [query, setQuery] = useState(() => displayValue)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    setQuery(matched ? matched.label : value)
-  }, [value, matched])
+    setQuery(displayValue)
+  }, [displayValue])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -67,6 +73,7 @@ export function Combobox({
       o =>
         o.label.toLowerCase().includes(q) ||
         o.value.toLowerCase().includes(q) ||
+        (o.keywords || '').toLowerCase().includes(q) ||
         (o.group || '').toLowerCase().includes(q) ||
         (o.description || '').toLowerCase().includes(q),
     )
@@ -95,15 +102,20 @@ export function Combobox({
         onOpenChange={nextOpen => {
           setOpen(nextOpen)
           if (!nextOpen && !allowCustomValue) {
-            setQuery(matched ? matched.label : value)
+            setQuery(displayValue)
           }
         }}
         value={matched ? matched.value : allowCustomValue ? value : null}
+        itemToStringLabel={val => {
+          if (!allowCustomValue && val === '') return ''
+          return options.find(o => o.value === val)?.label ?? String(val ?? '')
+        }}
         inputValue={query}
         disabled={disabled}
         onInputValueChange={(nextInput, details) => {
+          if (details.reason === 'item-press') return
           setQuery(nextInput)
-          if (allowCustomValue && details.reason !== 'item-press') {
+          if (allowCustomValue) {
             onValueChange(nextInput)
           }
         }}
@@ -111,7 +123,7 @@ export function Combobox({
           if (typeof nextVal === 'string') {
             const hit = options.find(o => o.value === nextVal)
             onValueChange(nextVal)
-            setQuery(hit ? hit.label : nextVal)
+            setQuery(!allowCustomValue && nextVal === '' ? '' : hit ? hit.label : nextVal)
             setOpen(false)
           }
         }}
@@ -123,10 +135,10 @@ export function Combobox({
         >
           <BaseCombobox.Input
             id={fieldId}
-            aria-label={!label ? ariaLabel || placeholder : undefined}
+            aria-label={!label ? ariaLabel || effectivePlaceholder : undefined}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={descId}
-            placeholder={placeholder}
+            placeholder={effectivePlaceholder}
             className="w-full h-full bg-transparent pl-2.5 pr-7 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none truncate"
           />
           <BaseCombobox.Trigger

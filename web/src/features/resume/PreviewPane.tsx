@@ -3671,7 +3671,7 @@ const PreviewPane = forwardRef<
                         <div
                           key={`gap-${gIdx}`}
                           data-cv-page-gap={gIdx + 1}
-                          className="absolute -left-[2px] -right-[2px] bg-[var(--bg-canvas)] canvas-stage flex items-center justify-center pointer-events-none"
+                          className="absolute -left-[2px] -right-[2px] bg-[var(--surface-canvas)] canvas-stage flex items-center justify-center pointer-events-none"
                           style={{ top: gapTopPx, height: gapHPx }}
                         >
                           <span className="px-2 py-0.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] font-studio-mono text-[9.5px] text-[var(--ink-muted)] leading-none">

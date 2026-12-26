@@ -283,9 +283,13 @@ export default function AdminPage() {
                           size="sm"
                           icon="check"
                           onClick={async () => {
-                            await api.adminReviewTemplate(item.id, { status: 'approved', reviewNote: '已通过审核上架模板库' })
-                            setTplSubs(await api.adminTemplateSubmissions())
-                            toast(`模板「${item.name}」已审核通过并上架模板广场`, 'success')
+                            try {
+                              await api.adminReviewTemplate(item.id, { status: 'approved', reviewNote: '已通过审核上架模板库' })
+                              setTplSubs(await api.adminTemplateSubmissions())
+                              toast(`模板「${item.name}」已审核通过并上架模板广场`, 'success')
+                            } catch (e: unknown) {
+                              toast(`审核失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                            }
                           }}
                         >
                           通过上架
@@ -296,9 +300,13 @@ export default function AdminPage() {
                           variant="secondary"
                           size="sm"
                           onClick={async () => {
-                            await api.adminReviewTemplate(item.id, { status: 'rejected', reviewNote: '请补充脱敏示例或优化版面样式后重新提交' })
-                            setTplSubs(await api.adminTemplateSubmissions())
-                            toast(`已退回模板「${item.name}」`)
+                            try {
+                              await api.adminReviewTemplate(item.id, { status: 'rejected', reviewNote: '请补充脱敏示例或优化版面样式后重新提交' })
+                              setTplSubs(await api.adminTemplateSubmissions())
+                              toast(`已退回模板「${item.name}」`)
+                            } catch (e: unknown) {
+                              toast(`操作失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                            }
                           }}
                         >
                           退回
@@ -378,15 +386,37 @@ export default function AdminPage() {
                         </td>
                         {canWrite && (
                           <td className="p-2.5 text-right">
-                            <div className="inline-flex items-center gap-1">
+                            <div className="inline-flex items-center gap-1 flex-wrap justify-end">
+                              {r.targetType === 'comment' && r.status === 'open' && (
+                                <Button
+                                  variant="danger"
+                                  size="xs"
+                                  onClick={async () => {
+                                    try {
+                                      await api.adminDeleteComment(r.targetId)
+                                      await api.adminUpdateReport(r.id, { status: 'resolved' })
+                                      setCommunityMod(await api.adminCommunity())
+                                      toast('已删除被举报评论并完结举报', 'success')
+                                    } catch (e: unknown) {
+                                      toast(`删除评论失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                    }
+                                  }}
+                                >
+                                  删除评论
+                                </Button>
+                              )}
                               {r.status !== 'resolved' && (
                                 <Button
                                   variant="primary"
                                   size="xs"
                                   onClick={async () => {
-                                    await api.adminUpdateReport(r.id, { status: 'resolved' })
-                                    setCommunityMod(await api.adminCommunity())
-                                    toast('已标记举报为已处理', 'success')
+                                    try {
+                                      await api.adminUpdateReport(r.id, { status: 'resolved' })
+                                      setCommunityMod(await api.adminCommunity())
+                                      toast('已标记举报为已处理', 'success')
+                                    } catch (e: unknown) {
+                                      toast(`更新举报状态失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                    }
                                   }}
                                 >
                                   已处理
@@ -397,9 +427,13 @@ export default function AdminPage() {
                                   variant="ghost"
                                   size="xs"
                                   onClick={async () => {
-                                    await api.adminUpdateReport(r.id, { status: 'dismissed' })
-                                    setCommunityMod(await api.adminCommunity())
-                                    toast('已忽略该举报')
+                                    try {
+                                      await api.adminUpdateReport(r.id, { status: 'dismissed' })
+                                      setCommunityMod(await api.adminCommunity())
+                                      toast('已忽略该举报')
+                                    } catch (e: unknown) {
+                                      toast(`更新举报状态失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                    }
                                   }}
                                 >
                                   忽略
@@ -450,9 +484,13 @@ export default function AdminPage() {
                                 variant="secondary"
                                 size="xs"
                                 onClick={async () => {
-                                  await api.adminUpdatePost(p.id, { pinned: !p.pinned })
-                                  setCommunityMod(await api.adminCommunity())
-                                  toast(p.pinned ? '已取消置顶' : '已置顶帖子', 'success')
+                                  try {
+                                    await api.adminUpdatePost(p.id, { pinned: !p.pinned })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast(p.pinned ? '已取消置顶' : '已置顶帖子', 'success')
+                                  } catch (e: unknown) {
+                                    toast(`操作失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                  }
                                 }}
                               >
                                 {p.pinned ? '取消置顶' : '置顶'}
@@ -461,10 +499,14 @@ export default function AdminPage() {
                                 variant="secondary"
                                 size="xs"
                                 onClick={async () => {
-                                  const nextStatus = p.status === 'published' ? 'hidden' : 'published'
-                                  await api.adminUpdatePost(p.id, { status: nextStatus })
-                                  setCommunityMod(await api.adminCommunity())
-                                  toast(nextStatus === 'hidden' ? '已隐藏帖子' : '已恢复公开', 'success')
+                                  try {
+                                    const nextStatus = p.status === 'published' ? 'hidden' : 'published'
+                                    await api.adminUpdatePost(p.id, { status: nextStatus })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast(nextStatus === 'hidden' ? '已隐藏帖子' : '已恢复公开', 'success')
+                                  } catch (e: unknown) {
+                                    toast(`操作失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                  }
                                 }}
                               >
                                 {p.status === 'published' ? '隐藏' : '公开'}
@@ -473,9 +515,13 @@ export default function AdminPage() {
                                 variant={p.deleted ? 'secondary' : 'danger'}
                                 size="xs"
                                 onClick={async () => {
-                                  await api.adminUpdatePost(p.id, { deleted: !p.deleted })
-                                  setCommunityMod(await api.adminCommunity())
-                                  toast(p.deleted ? '已恢复帖子' : '已软删除帖子', 'success')
+                                  try {
+                                    await api.adminUpdatePost(p.id, { deleted: !p.deleted })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast(p.deleted ? '已恢复帖子' : '已软删除帖子', 'success')
+                                  } catch (e: unknown) {
+                                    toast(`操作失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                  }
                                 }}
                               >
                                 {p.deleted ? '恢复' : '删除'}
@@ -528,10 +574,14 @@ export default function AdminPage() {
                                 variant="secondary"
                                 size="xs"
                                 onClick={async () => {
-                                  const nextStatus = m.status === 'published' ? 'hidden' : 'published'
-                                  await api.adminUpdateMianjing(m.id, { status: nextStatus })
-                                  setCommunityMod(await api.adminCommunity())
-                                  toast(nextStatus === 'hidden' ? '已隐藏面经' : '已恢复公开', 'success')
+                                  try {
+                                    const nextStatus = m.status === 'published' ? 'hidden' : 'published'
+                                    await api.adminUpdateMianjing(m.id, { status: nextStatus })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast(nextStatus === 'hidden' ? '已隐藏面经' : '已恢复公开', 'success')
+                                  } catch (e: unknown) {
+                                    toast(`操作失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                  }
                                 }}
                               >
                                 {m.status === 'published' ? '隐藏' : '公开'}
@@ -540,9 +590,13 @@ export default function AdminPage() {
                                 variant={m.deleted ? 'secondary' : 'danger'}
                                 size="xs"
                                 onClick={async () => {
-                                  await api.adminUpdateMianjing(m.id, { deleted: !m.deleted })
-                                  setCommunityMod(await api.adminCommunity())
-                                  toast(m.deleted ? '已恢复面经' : '已软删除面经', 'success')
+                                  try {
+                                    await api.adminUpdateMianjing(m.id, { deleted: !m.deleted })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast(m.deleted ? '已恢复面经' : '已软删除面经', 'success')
+                                  } catch (e: unknown) {
+                                    toast(`操作失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                                  }
                                 }}
                               >
                                 {m.deleted ? '恢复' : '删除'}
