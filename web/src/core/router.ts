@@ -16,6 +16,7 @@ export type PageKey =
   | 'docs'
 
 export type MasterViewTab = 'blocks' | 'preview' | 'history'
+export type CommunityTab = 'guides' | 'posts' | 'mianjing' | 'showcase'
 
 export interface AppRoute {
   page: PageKey
@@ -25,6 +26,8 @@ export interface AppRoute {
   exampleId: string
   watchToken?: string
   docSlug?: string
+  communityTab?: CommunityTab
+  communityId?: string
   openAi?: boolean
   masterTab?: MasterViewTab
   masterId?: string
@@ -72,6 +75,21 @@ export function parseRoute(pathname: string, search: string): AppRoute {
       templateId: '',
       exampleId: '',
       docSlug: safeDecodeSegment(docsMatch[1]),
+    }
+  }
+
+  // 社区与简历经验宝典 4 频道深链：/community, /community/guides/:slug, /community/posts(/:id), /community/mianjing(/:id), /community/showcase
+  if (cleanPath === '/community') {
+    return { page: 'community', templateId: '', exampleId: '', communityTab: 'guides', communityId: undefined }
+  }
+  const communityMatch = cleanPath.match(/^\/community\/(guides|posts|mianjing|showcase)(?:\/([^/]+))?$/)
+  if (communityMatch) {
+    return {
+      page: 'community',
+      templateId: '',
+      exampleId: '',
+      communityTab: communityMatch[1] as CommunityTab,
+      communityId: communityMatch[2] ? safeDecodeSegment(communityMatch[2]) : undefined,
     }
   }
 
@@ -138,6 +156,13 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
     return route.docSlug && route.docSlug !== 'quick-start'
       ? `/docs/${encodeURIComponent(route.docSlug)}`
       : '/docs'
+  }
+  if (route.page === 'community') {
+    const tab = route.communityTab ?? 'guides'
+    if (route.communityId) {
+      return `/community/${tab}/${encodeURIComponent(route.communityId)}`
+    }
+    return tab === 'guides' ? '/community' : `/community/${tab}`
   }
   if (route.page === 'live' && route.resumeId) {
     const base = `/live/${encodeURIComponent(route.resumeId)}`

@@ -671,7 +671,11 @@ export default function App() {
             ) : route.page === 'admin' ? (
               <AdminPage />
             ) : route.page === 'community' ? (
-              <CommunityPage onRequireLogin={reason => setLoginPrompt({ open: true, reason })} />
+              <CommunityPage
+                initialTab={route.communityTab}
+                initialId={route.communityId}
+                onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+              />
             ) : route.page === 'progress' ? (
               <ProgressPage
                 key={syncTick}

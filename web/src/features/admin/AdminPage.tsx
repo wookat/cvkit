@@ -1,18 +1,25 @@
 // Admin 后台：Z Account Staff RBAC + Figma Studio UI3 原语与零 any
 import { useEffect, useState } from 'react'
-import type { AdminEvent, AdminStats, AdminUser, CommunityTemplateItem } from '../../../../shared/types'
+import type {
+  AdminCommunityPayload,
+  AdminEvent,
+  AdminStats,
+  AdminUser,
+  CommunityTemplateItem,
+} from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { Alert, Badge, Button, Card, Icon, PageHeader, PageShell, Skeleton, Tabs } from '../../design-system'
+import { Alert, Badge, Button, Card, DataTable, Icon, PageHeader, PageShell, SectionHeader, Skeleton, Tabs } from '../../design-system'
 
 export default function AdminPage() {
   const { me, status } = useAuth()
   const { toast } = useFeedback()
-  const [tab, setTab] = useState<'stats' | 'users' | 'templates' | 'events'>('stats')
+  const [tab, setTab] = useState<'stats' | 'users' | 'templates' | 'community' | 'events'>('stats')
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [users, setUsers] = useState<AdminUser[] | null>(null)
   const [tplSubs, setTplSubs] = useState<CommunityTemplateItem[] | null>(null)
+  const [communityMod, setCommunityMod] = useState<AdminCommunityPayload | null>(null)
   const [expandedSubId, setExpandedSubId] = useState<string | null>(null)
   const [events, setEvents] = useState<AdminEvent[] | null>(null)
   const [denied, setDenied] = useState(false)
@@ -39,13 +46,18 @@ export default function AdminPage() {
         .adminTemplateSubmissions()
         .then(setTplSubs)
         .catch(() => setTplSubs([]))
+    } else if (tab === 'community' && communityMod === null) {
+      api
+        .adminCommunity()
+        .then(setCommunityMod)
+        .catch(() => setCommunityMod({ posts: [], mianjing: [], reports: [] }))
     } else if (tab === 'events' && events === null) {
       api
         .adminEvents()
         .then(setEvents)
         .catch(() => setEvents([]))
     }
-  }, [tab, denied, users, tplSubs, events])
+  }, [tab, denied, users, tplSubs, communityMod, events])
 
   if (status === 'loading') {
     return (
@@ -113,6 +125,7 @@ export default function AdminPage() {
                 { value: 'stats', label: '数据看板' },
                 { value: 'users', label: '活跃用户' },
                 { value: 'templates', label: '模板审核' },
+                { value: 'community', label: '社区治理' },
                 { value: 'events', label: '告警事件' },
               ]}
             />
@@ -131,7 +144,7 @@ export default function AdminPage() {
 
       {tab === 'stats' &&
         (stats ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
             {(
               [
                 ['活跃用户', stats.users],
@@ -141,6 +154,7 @@ export default function AdminPage() {
                 ['MCP 令牌', stats.mcpTokens],
                 ['社区帖子', stats.posts],
                 ['面经投稿', stats.mianjing],
+                ['待处理举报', stats.openReports ?? 0],
               ] as const
             ).map(([label, val]) => (
               <Card key={label} padding="md" className="text-center">
@@ -312,6 +326,236 @@ export default function AdminPage() {
                 </Card>
               )
             })
+          )}
+        </div>
+      )}
+
+      {tab === 'community' && (
+        <div className="space-y-6">
+          {communityMod === null ? (
+            <Skeleton className="h-36" />
+          ) : (
+            <>
+              <section className="space-y-2.5">
+                <SectionHeader
+                  title="内容举报队列"
+                  badge={`待处理 ${communityMod.reports.filter(r => r.status === 'open').length}`}
+                />
+                <DataTable
+                  empty={
+                    communityMod.reports.length === 0 ? (
+                      <Card padding="md" className="text-center text-xs text-[var(--ink-muted)]">
+                        暂无社区举报记录。
+                      </Card>
+                    ) : undefined
+                  }
+                >
+                  <thead>
+                    <tr>
+                      <th className="p-3">类型 / 目标 ID</th>
+                      <th className="p-3">举报原因</th>
+                      <th className="p-3">状态</th>
+                      <th className="p-3">时间</th>
+                      {canWrite && <th className="p-3 text-right">操作</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {communityMod.reports.map(r => (
+                      <tr key={r.id}>
+                        <td className="p-3 font-studio-mono text-[11px]">
+                          <Badge tone="neutral">{r.targetType}</Badge> {r.targetId}
+                        </td>
+                        <td className="p-3 text-[var(--ink-primary)]">{r.reason}</td>
+                        <td className="p-3">
+                          <Badge
+                            tone={r.status === 'open' ? 'warning' : r.status === 'resolved' ? 'success' : 'neutral'}
+                          >
+                            {r.status}
+                          </Badge>
+                        </td>
+                        <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">
+                          {new Date(r.createdAt).toLocaleString()}
+                        </td>
+                        {canWrite && (
+                          <td className="p-2.5 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              {r.status !== 'resolved' && (
+                                <Button
+                                  variant="primary"
+                                  size="xs"
+                                  onClick={async () => {
+                                    await api.adminUpdateReport(r.id, { status: 'resolved' })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast('已标记举报为已处理', 'success')
+                                  }}
+                                >
+                                  已处理
+                                </Button>
+                              )}
+                              {r.status !== 'dismissed' && (
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={async () => {
+                                    await api.adminUpdateReport(r.id, { status: 'dismissed' })
+                                    setCommunityMod(await api.adminCommunity())
+                                    toast('已忽略该举报')
+                                  }}
+                                >
+                                  忽略
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </section>
+
+              <section className="space-y-2.5">
+                <SectionHeader title="实战广场帖子管理" badge={communityMod.posts.length} />
+                <DataTable>
+                  <thead>
+                    <tr>
+                      <th className="p-3">标题 / 作者</th>
+                      <th className="p-3">状态</th>
+                      <th className="p-3">阅读</th>
+                      {canWrite && <th className="p-3 text-right">治理操作</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {communityMod.posts.map(p => (
+                      <tr key={p.id}>
+                        <td className="p-3">
+                          <div className="font-medium text-[var(--ink-primary)]">{p.title}</div>
+                          <div className="text-[11px] text-[var(--ink-muted)]">
+                            {p.author} · {p.postType} · {new Date(p.createdAt).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {p.pinned && <Badge tone="warning">置顶</Badge>}
+                            <Badge tone={p.deleted ? 'danger' : p.status === 'published' ? 'success' : 'neutral'}>
+                              {p.deleted ? '已删除' : p.status}
+                            </Badge>
+                          </div>
+                        </td>
+                        <td className="p-3 font-studio-mono text-[11px]">{p.viewCount}</td>
+                        {canWrite && (
+                          <td className="p-2.5 text-right">
+                            <div className="inline-flex items-center gap-1 flex-wrap justify-end">
+                              <Button
+                                variant="secondary"
+                                size="xs"
+                                onClick={async () => {
+                                  await api.adminUpdatePost(p.id, { pinned: !p.pinned })
+                                  setCommunityMod(await api.adminCommunity())
+                                  toast(p.pinned ? '已取消置顶' : '已置顶帖子', 'success')
+                                }}
+                              >
+                                {p.pinned ? '取消置顶' : '置顶'}
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="xs"
+                                onClick={async () => {
+                                  const nextStatus = p.status === 'published' ? 'hidden' : 'published'
+                                  await api.adminUpdatePost(p.id, { status: nextStatus })
+                                  setCommunityMod(await api.adminCommunity())
+                                  toast(nextStatus === 'hidden' ? '已隐藏帖子' : '已恢复公开', 'success')
+                                }}
+                              >
+                                {p.status === 'published' ? '隐藏' : '公开'}
+                              </Button>
+                              <Button
+                                variant={p.deleted ? 'secondary' : 'danger'}
+                                size="xs"
+                                onClick={async () => {
+                                  await api.adminUpdatePost(p.id, { deleted: !p.deleted })
+                                  setCommunityMod(await api.adminCommunity())
+                                  toast(p.deleted ? '已恢复帖子' : '已软删除帖子', 'success')
+                                }}
+                              >
+                                {p.deleted ? '恢复' : '删除'}
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </section>
+
+              <section className="space-y-2.5">
+                <SectionHeader title="面经反哺库管理" badge={communityMod.mianjing.length} />
+                <DataTable
+                  empty={
+                    communityMod.mianjing.length === 0 ? (
+                      <Card padding="md" className="text-center text-xs text-[var(--ink-muted)]">
+                        暂无面经记录。
+                      </Card>
+                    ) : undefined
+                  }
+                >
+                  <thead>
+                    <tr>
+                      <th className="p-3">标题 / 公司岗位</th>
+                      <th className="p-3">状态</th>
+                      {canWrite && <th className="p-3 text-right">治理操作</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {communityMod.mianjing.map(m => (
+                      <tr key={m.id}>
+                        <td className="p-3">
+                          <div className="font-medium text-[var(--ink-primary)]">{m.title}</div>
+                          <div className="text-[11px] text-[var(--ink-muted)]">
+                            {m.companyName || '—'} · {m.roleName || m.track} · {new Date(m.createdAt).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <Badge tone={m.deleted ? 'danger' : m.status === 'published' ? 'success' : 'neutral'}>
+                            {m.deleted ? '已删除' : m.status}
+                          </Badge>
+                        </td>
+                        {canWrite && (
+                          <td className="p-2.5 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                variant="secondary"
+                                size="xs"
+                                onClick={async () => {
+                                  const nextStatus = m.status === 'published' ? 'hidden' : 'published'
+                                  await api.adminUpdateMianjing(m.id, { status: nextStatus })
+                                  setCommunityMod(await api.adminCommunity())
+                                  toast(nextStatus === 'hidden' ? '已隐藏面经' : '已恢复公开', 'success')
+                                }}
+                              >
+                                {m.status === 'published' ? '隐藏' : '公开'}
+                              </Button>
+                              <Button
+                                variant={m.deleted ? 'secondary' : 'danger'}
+                                size="xs"
+                                onClick={async () => {
+                                  await api.adminUpdateMianjing(m.id, { deleted: !m.deleted })
+                                  setCommunityMod(await api.adminCommunity())
+                                  toast(m.deleted ? '已恢复面经' : '已软删除面经', 'success')
+                                }}
+                              >
+                                {m.deleted ? '恢复' : '删除'}
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </section>
+            </>
           )}
         </div>
       )}

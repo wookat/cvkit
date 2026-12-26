@@ -94,4 +94,49 @@ describe('History SPA router', () => {
     ).toBe('/master?tab=preview&m=m_1&capture=1&jd=1&ai=1')
     expect(buildRouteUrl({ page: 'master' })).toBe('/master')
   })
+
+  it('parses and builds /community/* 4-channel deep-link routes', () => {
+    expect(parseRoute('/community', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'guides',
+      communityId: undefined,
+    })
+    expect(parseRoute('/community/guides/qianduan', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'guides',
+      communityId: 'qianduan',
+    })
+    expect(parseRoute('/community/posts', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'posts',
+      communityId: undefined,
+    })
+    expect(parseRoute('/community/posts/post_123', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'posts',
+      communityId: 'post_123',
+    })
+    expect(parseRoute('/community/mianjing/mj_456', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'mianjing',
+      communityId: 'mj_456',
+    })
+    expect(parseRoute('/community/showcase', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'showcase',
+      communityId: undefined,
+    })
+
+    expect(buildRouteUrl({ page: 'community' })).toBe('/community')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'guides' })).toBe('/community')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'guides', communityId: 'qianduan' })).toBe(
+      '/community/guides/qianduan',
+    )
+    expect(buildRouteUrl({ page: 'community', communityTab: 'posts', communityId: 'p_1' })).toBe('/community/posts/p_1')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'mianjing' })).toBe('/community/mianjing')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'mianjing', communityId: 'm_1' })).toBe(
+      '/community/mianjing/m_1',
+    )
+    expect(buildRouteUrl({ page: 'community', communityTab: 'showcase' })).toBe('/community/showcase')
+  })
 })
