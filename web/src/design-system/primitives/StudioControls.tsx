@@ -7,21 +7,39 @@ export interface SwitchProps {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   label: string
+  /** 仅当外部调用方已在旁侧单独渲染文字标签时传 true，默认渲染可见文字标签避免“盲点开关” */
+  hideLabel?: boolean
   disabled?: boolean
   className?: string
 }
 
-export function Switch({ checked, onCheckedChange, label, disabled = false, className = '' }: SwitchProps) {
-  return (
+export function Switch({
+  checked,
+  onCheckedChange,
+  label,
+  hideLabel = false,
+  disabled = false,
+  className = '',
+}: SwitchProps) {
+  const control = (
     <BaseSwitch.Root
       checked={checked}
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       aria-label={label}
-      className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border border-[var(--border-control)] p-[1px] cursor-pointer transition-colors duration-100 bg-[var(--surface-hover)] data-[checked]:bg-[var(--action-primary-bg)] data-[checked]:border-transparent disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border border-[var(--border-control)] p-[1px] cursor-pointer transition-colors duration-100 bg-[var(--surface-hover)] data-[checked]:bg-[var(--action-primary-bg)] data-[checked]:border-transparent disabled:opacity-50 disabled:cursor-not-allowed ${hideLabel ? className : ''}`}
     >
       <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-[var(--action-primary-fg)] transition-transform duration-100 translate-x-0 data-[checked]:translate-x-3.5" />
     </BaseSwitch.Root>
+  )
+  if (hideLabel) return control
+  return (
+    <label
+      className={`inline-flex items-center gap-2 select-none text-[12px] text-[var(--ink-secondary)] ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:text-[var(--ink-primary)]'} ${className}`}
+    >
+      {control}
+      <span className="leading-snug">{label}</span>
+    </label>
   )
 }
 

@@ -75,7 +75,12 @@ async function doFetch(path: string, init: RequestInit | undefined, forceRefresh
     ...byokHeaders,
     ...(init?.headers as Record<string, string> | undefined),
   }
-  return fetch(BASE + path, { ...init, headers })
+  try {
+    return await fetch(BASE + path, { ...init, headers })
+  } catch (err: unknown) {
+    if ((err as { name?: string })?.name === 'AbortError') throw err
+    throw new ApiError('网络连接中断或服务器暂时不可达，请检查网络后重试', 0, 'network_error')
+  }
 }
 
 async function parseError(res: Response, fallbackPrefix = ''): Promise<ApiError> {

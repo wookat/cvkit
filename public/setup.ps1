@@ -1,7 +1,7 @@
-﻿# cvkit Windows 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
+# cvkit Windows 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
 # 用法：
-#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://codecv.zalize.com/setup.ps1')))
-#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://codecv.zalize.com/setup.ps1'))) -Bridge
+#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://codecv.zalize.com/setup.ps1').TrimStart([char]0xFEFF)))
+#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://codecv.zalize.com/setup.ps1').TrimStart([char]0xFEFF))) -Bridge
 param(
   [string]$Token = $env:CVKIT_TOKEN,
   [string]$Server = $(if ($env:CVKIT_SERVER) { $env:CVKIT_SERVER } else { 'https://codecv.zalize.com' }),
@@ -68,7 +68,7 @@ function Merge-JsonMcpConfig {
   if (Test-Path $ConfigPath) {
     try {
       $raw = Get-Content -Raw -Encoding UTF8 $ConfigPath
-      if ($raw.Trim()) {
+      if ($raw -and $raw.Trim()) {
         $parsed = $raw | ConvertFrom-Json
         if ($parsed) {
           foreach ($p in $parsed.PSObject.Properties) { $obj[$p.Name] = $p.Value }
@@ -95,13 +95,14 @@ function Merge-JsonMcpConfig {
 if ($Token -and $Token.StartsWith('cvk_')) {
   $configured = @()
 
-  # 1. Claude Code CLI
+  # 1. Claude Code CLI（--scope user 全局可用）
   if (Get-Command claude -ErrorAction SilentlyContinue) {
     try {
+      & claude mcp remove --scope user cvkit 2>$null | Out-Null
       & claude mcp remove cvkit 2>$null | Out-Null
     } catch {}
     try {
-      & claude mcp add --transport http cvkit $McpUrl --header "Authorization: Bearer $Token" | Out-Null
+      & claude mcp add --scope user --transport http cvkit $McpUrl --header "Authorization: Bearer $Token" | Out-Null
       if ($LASTEXITCODE -eq 0) { $configured += 'Claude Code' }
     } catch {}
   }
@@ -112,6 +113,7 @@ if ($Token -and $Token.StartsWith('cvk_')) {
     if (-not (Test-Path $codexDir)) { New-Item -ItemType Directory -Force $codexDir | Out-Null }
     $codexCfg = Join-Path $codexDir 'config.toml'
     $content = if (Test-Path $codexCfg) { Get-Content -Raw -Encoding UTF8 $codexCfg } else { '' }
+    if (-not $content) { $content = '' }
     $block = "[mcp_servers.cvkit]`nurl = `"$McpUrl`"`nhttp_headers = { Authorization = `"Bearer $Token`" }`n"
     if ($content -match '(?ms)^\[mcp_servers\.cvkit\].*?(?=^\[|\z)') {
       $content = [regex]::Replace($content, '(?ms)^\[mcp_servers\.cvkit\].*?(?=^\[|\z)', $block)
@@ -136,6 +138,14 @@ if ($Token -and $Token.StartsWith('cvk_')) {
   if (Test-Path $cursorDir) {
     if (Merge-JsonMcpConfig -ConfigPath (Join-Path $cursorDir 'mcp.json') -UrlKey 'url' -McpEndpoint $McpUrl -Tok $Token) {
       $configured += 'Cursor'
+    }
+  }
+
+  # 5. Windsurf (~/.codeium/windsurf/mcp_config.json)
+  $windsurfDir = Join-Path $HOME '.codeium\windsurf'
+  if (Test-Path $windsurfDir) {
+    if (Merge-JsonMcpConfig -ConfigPath (Join-Path $windsurfDir 'mcp_config.json') -UrlKey 'serverUrl' -McpEndpoint $McpUrl -Tok $Token) {
+      $configured += 'Windsurf'
     }
   }
 

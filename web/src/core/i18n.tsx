@@ -93,7 +93,7 @@ const ZH = {
   'tpl.tabCommunity': '社区原创 ({count})',
   'tpl.tabFavorites': '我的收藏 ({count})',
   'tpl.favorites': '收藏 ({count})',
-  'tpl.searchPlaceholder': '搜索岗位、行业、风格或语种…',
+  'tpl.searchPlaceholder': '搜索岗位、行业或风格…',
   'tpl.clearFilter': '清空筛选',
   'tpl.sortLabel': '排序',
   'tpl.sortRecommended': '默认推荐',
@@ -227,7 +227,7 @@ const ZH = {
 
   // Quick Import (Task 9)
   'import.button': '导入简历',
-  'import.buttonHint': 'PDF / DOCX / MD',
+  'import.buttonHint': 'PDF / Word',
   'import.parsing': '正在解析并映射为 CVMD 1.0…',
   'import.success': '已导入「{title}」并自动映射为标准 CVMD 1.0',
   'import.failed': '导入失败：{reason}',
@@ -355,7 +355,7 @@ const EN: Record<I18nKey, string> = {
   'tpl.tabCommunity': 'Community ({count})',
   'tpl.tabFavorites': 'Saved ({count})',
   'tpl.favorites': 'Saved ({count})',
-  'tpl.searchPlaceholder': 'Search role, industry, style, or language…',
+  'tpl.searchPlaceholder': 'Search role, industry, style…',
   'tpl.clearFilter': 'Clear filters',
   'tpl.sortLabel': 'Sort',
   'tpl.sortRecommended': 'Recommended',
@@ -489,7 +489,7 @@ const EN: Record<I18nKey, string> = {
 
   // Quick Import (Task 9)
   'import.button': 'Import Resume',
-  'import.buttonHint': 'PDF / DOCX / MD',
+  'import.buttonHint': 'PDF / Word',
   'import.parsing': 'Parsing resume…',
   'import.success': 'Imported "{title}" into Studio with matched template',
   'import.failed': 'Import failed: {reason}',

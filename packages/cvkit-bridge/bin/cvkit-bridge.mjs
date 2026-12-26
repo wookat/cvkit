@@ -79,9 +79,15 @@ function isCliInstalled(binName) {
   return res.status === 0 && Boolean(res.stdout?.trim())
 }
 
-const VALID_RUNNERS = new Set(['auto', 'claude', 'codex', 'opencode', 'custom'])
+const VALID_RUNNERS = new Set(['auto', 'claude', 'codex', 'opencode', 'antigravity', 'custom'])
 if (!VALID_RUNNERS.has(cfg.runner)) {
-  console.error(`[cvkit-bridge] 错误：不支持的 --runner "${cfg.runner}"，可选 auto | claude | codex | opencode | custom`)
+  console.error(`[cvkit-bridge] 错误：不支持的 --runner "${cfg.runner}"，可选 auto | claude | codex | opencode | antigravity | custom`)
+  process.exit(1)
+}
+if (cfg.runner === 'antigravity') {
+  console.error(
+    '[cvkit-bridge] Antigravity 支持原生 Streamable HTTP MCP，无需通过 Bridge 启动；请前往账号中心复制 mcp_config.json，或使用 --runner claude|codex|opencode|custom。',
+  )
   process.exit(1)
 }
 if (cfg.runner === 'auto') {

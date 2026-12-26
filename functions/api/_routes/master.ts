@@ -122,6 +122,12 @@ export function registerMasterRoutes(app: Hono<ApiEnv>) {
     }
   })
 
+  app.get('/master/:id', async c => {
+    const bundle = await getMasterFullBundle(dbOf(c), c.env.DB, c.get('userId'), c.req.param('id'))
+    if (!bundle) return notFound(c, '大简历母库不存在')
+    return c.json(bundle)
+  })
+
   app.get('/master/:id/bundle', async c => {
     const bundle = await getMasterFullBundle(dbOf(c), c.env.DB, c.get('userId'), c.req.param('id'))
     if (!bundle) return notFound(c, '大简历母库不存在')
@@ -174,13 +180,24 @@ export function registerMasterRoutes(app: Hono<ApiEnv>) {
         text = docxRes.value || ''
       } catch (e: unknown) {
         logJson('warn', 'docx_parse_failed', { requestId: c.get('requestId'), err: String(e).slice(0, 160) })
-        return problem(c, 422, 'validation_error', 'DOCX 文件解析失败，请检查文件是否损坏')
+        return problem(c, 422, 'validation_error', 'Word (.docx) 文件解析失败，请检查文件是否损坏或重新另存为 .docx')
       }
-    } else {
+    } else if (extName === 'doc') {
+      return problem(c, 422, 'validation_error', '暂不支持旧版 Word (.doc)，请在 Word 或 WPS 中「另存为 .docx 或 PDF」后导入')
+    } else if (extName === 'md' || extName === 'markdown' || extName === 'txt') {
       text = new TextDecoder().decode(bytes)
+    } else {
+      return problem(c, 422, 'validation_error', `不支持的文件格式（.${extName || 'unknown'}），请上传 PDF / DOCX / MD / TXT`)
     }
-    if (!text || text.length < 20) {
-      return problem(c, 422, 'validation_error', '未提取到有效简历文本')
+    if (!text || text.trim().length < 20) {
+      return problem(
+        c,
+        422,
+        'validation_error',
+        extName === 'pdf'
+          ? '未从 PDF 中提取到可复制文字（可能是图片扫描版），建议直接复制文字使用「口语 AI 补充」入库'
+          : '未提取到有效简历文本，请检查文件内容',
+      )
     }
 
     const g = await guardAi(c, 'import', 5)

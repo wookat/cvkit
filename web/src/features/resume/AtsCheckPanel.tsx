@@ -8,6 +8,8 @@ import type { PaperSize } from './renderContract'
 export default function AtsCheckPanel({
   md,
   pageCount,
+  contentHeightPx,
+  overflowPx,
   targetPages,
   paperSize,
   hasPhoto,
@@ -19,6 +21,8 @@ export default function AtsCheckPanel({
 }: {
   md: string
   pageCount?: number
+  contentHeightPx?: number
+  overflowPx?: number
   targetPages?: number | null
   paperSize: PaperSize
   hasPhoto: boolean
@@ -42,12 +46,14 @@ export default function AtsCheckPanel({
       analyzeResumeAts(md, {
         jd: jdText,
         pageCount,
+        contentHeightPx,
+        overflowPx,
         targetPages,
         paperSize,
         hasPhoto,
         atsBlind,
       }),
-    [md, jdText, pageCount, targetPages, paperSize, hasPhoto, atsBlind],
+    [md, jdText, pageCount, contentHeightPx, overflowPx, targetPages, paperSize, hasPhoto, atsBlind],
   )
 
   const scoreTone =

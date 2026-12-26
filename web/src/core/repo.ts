@@ -25,9 +25,24 @@ export function createRepo(isAuthed: boolean, cloudApi = defaultApi, store: Loca
     // ---- Masters ----
     async masters(): Promise<MasterSummary[]> {
       if (!isAuthed) return store.masters()
-      const cloud = (await cloudApi.masters()).map(m => ({ ...m, storage: 'cloud' as const }))
-      const localsWithItems = store.masters().filter(m => store.items(m.id).length > 0 || cloud.length === 0)
-      return [...cloud, ...localsWithItems]
+      let cloud = (await cloudApi.masters()).map(m => ({ ...m, storage: 'cloud' as const }))
+      const isCustomLocal = (m: MasterSummary) =>
+        store.items(m.id).length > 0 ||
+        Boolean((m.headerMd || '').trim()) ||
+        Boolean(m.defaultTemplateId && m.defaultTemplateId !== 'plain') ||
+        Boolean(m.defaultPaperOptsJson && m.defaultPaperOptsJson !== '{}') ||
+        Boolean(m.name && m.name !== '我的大简历')
+      const localsWithContent = store.masters().filter(isCustomLocal)
+      // 已登录新用户既无云端母库也无未同步本地草稿时，自动初始化云端默认「我的大简历」，避免卡死在 (本地)
+      if (cloud.length === 0 && localsWithContent.length === 0) {
+        try {
+          const created = await cloudApi.createMaster({ name: '我的大简历', defaultTemplateId: 'plain' })
+          cloud = [{ ...created, storage: 'cloud' as const }]
+        } catch {
+          return store.masters()
+        }
+      }
+      return [...cloud, ...localsWithContent]
     },
     async createMaster(
       nameOrOpts:

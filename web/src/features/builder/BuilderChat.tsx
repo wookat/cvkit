@@ -4,6 +4,7 @@ import { useFeedback } from '../../components/Feedback'
 import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type ChatStructuredItem } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useByokConfig } from '../../core/byok'
 import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Badge, Button, Card, Icon } from '../../design-system'
@@ -23,6 +24,7 @@ export default function BuilderChat({
   onRequireLogin?: (reason: string) => void
 }) {
   const { isAuthed } = useAuth()
+  const { active: byokActive } = useByokConfig()
   const repo = useRepo()
   const { toast } = useFeedback()
 
@@ -47,8 +49,8 @@ export default function BuilderChat({
   }, [msgs, busy])
 
   const send = async () => {
-    if (!isAuthed) {
-      onRequireLogin?.('AI 访谈建库需要调用云端大模型，请先登录 Zalize 账号。')
+    if (!isAuthed && !byokActive) {
+      onRequireLogin?.('AI 访谈建库需要调用大模型，请登录领免费额度，或前往「账号与设置」自接模型（BYOK）。')
       return
     }
     const text = input.trim()
@@ -64,7 +66,7 @@ export default function BuilderChat({
     } catch (e: unknown) {
       const hint =
         e instanceof ApiError && e.code === 'llm_not_configured'
-          ? '服务端尚未配置 AI 密钥（LLM_API_KEY），请联系管理员。'
+          ? '服务端暂未配置默认模型，可在「账号与设置 → 自接模型（BYOK）」接入自己的密钥继续使用。'
           : `出了点问题：${(e instanceof Error ? e.message : String(e)).slice(0, 80)}`
       setMsgs([...next, { role: 'assistant', content: hint }])
     } finally {
@@ -113,6 +115,9 @@ export default function BuilderChat({
           <h1 className="font-semibold text-[20px] sm:text-[22px] tracking-tight text-[var(--ink-primary)]">
             AI 访谈建库
           </h1>
+          <Button variant="ghost" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
+            自接模型
+          </Button>
         </div>
         <Button
           variant="accent"

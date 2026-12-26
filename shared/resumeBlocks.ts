@@ -1289,10 +1289,11 @@ function serializeHeaderBlock(h: HeaderBlock): string {
     body = ['::: cols', meta.badgeMd, '|||', ...textLines, '|||', meta.avatarMd, ':::'].join('\n')
   } else if (meta?.avatarMd) {
     if (meta.outerColArgs && meta.outerColArgs.length >= 2) {
+      const colSpecStr = meta.outerColArgs.join(' ').trim()
       body =
         meta.avatarSide === 'left'
-          ? ['::: cols 24L 76L', meta.avatarMd, '|||', ...textLines, ':::'].join('\n')
-          : ['::: cols 76L 24R', ...textLines, '|||', meta.avatarMd, ':::'].join('\n')
+          ? [`::: cols ${colSpecStr || '24L 76L'}`, meta.avatarMd, '|||', ...textLines, ':::'].join('\n')
+          : [`::: cols ${colSpecStr || '76L 24R'}`, ...textLines, '|||', meta.avatarMd, ':::'].join('\n')
     } else {
       body =
         meta.avatarSide === 'right'

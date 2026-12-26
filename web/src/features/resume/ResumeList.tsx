@@ -48,10 +48,11 @@ export default function ResumeList({
   onRequireLogin?: (reason: string) => void
   onSynced?: () => void
 }) {
-  const { isAuthed } = useAuth()
+  const { isAuthed, status: authStatus } = useAuth()
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const isEn = locale === 'en'
 
   const [list, setList] = useState<ResumeSummary[]>([])
   const [progress, setProgress] = useState<ProgressRecord[]>([])
@@ -78,6 +79,10 @@ export default function ResumeList({
   }
 
   const load = useCallback(() => {
+    if (authStatus === 'loading') {
+      setLoading(true)
+      return
+    }
     setLoading(true)
     Promise.all([repo.resumes(), repo.progressList().catch(() => [] as ProgressRecord[])])
       .then(([rs, ps]) => {
@@ -87,7 +92,7 @@ export default function ResumeList({
       })
       .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false))
-  }, [repo])
+  }, [repo, authStatus])
 
   useEffect(() => {
     load()
@@ -198,6 +203,34 @@ export default function ResumeList({
     }
     try {
       const src = await repo.resume(r.id)
+      if (nextOn) {
+        const md = src.contentMd || ''
+        const detected: string[] = []
+        if (/(?:\+?86[\s-]?)?1[3-9]\d[\s-]?\d{4}[\s-]?\d{4}/.test(md)) detected.push('手机号')
+        if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(md)) detected.push('电子邮箱')
+        if (/家庭地址|家庭住址|联系地址/.test(md)) detected.push('家庭地址')
+        if (/身份证|证件号|\b[1-9]\d{5}(?:19|20)\d{9}[\dXx]\b/.test(md)) detected.push('身份证号')
+        if (/!\[[^\]]*\]\([^)]+\)/.test(md) || src.extras?.some(e => e.fieldKey === 'photo' && e.valueMd)) {
+          detected.push('照片/图片')
+        }
+        const warnLines = isEn
+          ? [
+              `Enabling public sharing will generate a public link (/r/${r.id}) for "${r.title || r.templateId}" and list it in the public gallery.`,
+              detected.length ? `Personal info detected in content: ${detected.join(', ')}. Consider masking sensitive details first.` : '',
+              'Enable public sharing now?',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : [
+              `开启公开分享后，「${r.title || r.templateId}」将生成公开链接（/r/${r.id}）并展示于公开简历广场。`,
+              detected.length ? `系统在正文中检测到以下个人信息：${detected.join('、')}。建议先脱敏或打码后再公开。` : '',
+              '确认立即开启公开分享？',
+            ]
+              .filter(Boolean)
+              .join('\n')
+        const ok = await confirm(warnLines, { title: isEn ? 'Confirm Public Sharing' : '公开分享隐私确认' })
+        if (!ok) return
+      }
       const map = pickAllowedExtras(src.extras)
       map.share_on = nextOn ? '1' : '0'
       await repo.saveExtras(r.id, map)
@@ -237,19 +270,19 @@ export default function ResumeList({
   }
 
   const buildMenuItems = (r: ResumeSummary, shared: boolean) => [
-    { id: 'rename', label: '重命名', icon: 'edit' as const, onSelect: () => void rename(r) },
-    { id: 'copy', label: '复制副本', icon: 'copy' as const, onSelect: () => void copy(r) },
+    { id: 'rename', label: isEn ? 'Rename' : '重命名', icon: 'edit' as const, onSelect: () => void rename(r) },
+    { id: 'copy', label: isEn ? 'Duplicate' : '复制副本', icon: 'copy' as const, onSelect: () => void copy(r) },
     ...(shared
       ? [
           {
             id: 'copy-link',
-            label: '复制公开链接',
+            label: isEn ? 'Copy public link' : '复制公开链接',
             icon: 'link' as const,
             onSelect: () => void copyShareLink(r),
           },
           {
             id: 'unshare',
-            label: '关闭公开分享',
+            label: isEn ? 'Disable sharing' : '关闭公开分享',
             icon: 'share' as const,
             onSelect: () => void setShareState(r, false),
           },
@@ -257,14 +290,14 @@ export default function ResumeList({
       : [
           {
             id: 'share',
-            label: '开启公开分享',
+            label: isEn ? 'Enable public sharing' : '开启公开分享',
             icon: 'share' as const,
             onSelect: () => void setShareState(r, true),
           },
         ]),
     {
       id: 'delete',
-      label: '删除简历',
+      label: isEn ? 'Delete resume' : '删除简历',
       icon: 'trash' as const,
       danger: true,
       dividerBefore: true,
@@ -304,13 +337,13 @@ export default function ResumeList({
 
           <Tabs
             size="sm"
-            ariaLabel="简历来源筛选"
+            ariaLabel={isEn ? 'Filter by resume origin' : '简历来源筛选'}
             value={originFilter}
             onChange={setOriginFilter}
             options={[
-              { value: 'all', label: `全部 (${list.length})` },
-              { value: 'derived', label: `母库派生 (${derivedCount})` },
-              { value: 'standalone', label: `独立简历 (${standaloneCount})` },
+              { value: 'all', label: isEn ? `All (${list.length})` : `全部 (${list.length})` },
+              { value: 'derived', label: isEn ? `From Master (${derivedCount})` : `母库派生 (${derivedCount})` },
+              { value: 'standalone', label: isEn ? `Standalone (${standaloneCount})` : `独立简历 (${standaloneCount})` },
             ]}
           />
 
@@ -335,18 +368,18 @@ export default function ResumeList({
 
       {/* 醒目的「大简历母库 · 个人大简历」枢纽横幅卡片（零阴影 · 组件紫语义标识 · 四大高频直达动作） */}
       <section
-        aria-label="大简历母库入口"
+        aria-label={isEn ? 'Master CV Library hub' : '大简历母库入口'}
         className="rounded-[var(--radius-lg)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)]/55 px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
       >
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-fg)] text-white text-[11px] font-semibold">
               <Icon name="layers" size={12} />
-              <span>大简历母库</span>
+              <span>{isEn ? 'Master CV Library' : '大简历母库'}</span>
             </span>
             {masters.length > 1 && onSelectMaster ? (
               <select
-                aria-label="切换当前大简历母库"
+                aria-label={isEn ? 'Switch active master CV' : '切换当前大简历母库'}
                 value={activeMaster?.id ?? ''}
                 onChange={e => onSelectMaster(e.target.value)}
                 className="h-7 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] px-2 text-[12.5px] font-semibold text-[var(--ink-primary)] cursor-pointer"
@@ -359,27 +392,33 @@ export default function ResumeList({
               </select>
             ) : (
               <span className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
-                {activeMaster?.name || '我的大简历'}
+                {activeMaster?.name || (isEn ? 'My Master CV' : '我的大简历')}
               </span>
             )}
             <Badge tone="neutral" className="font-studio-mono">
-              {activeMaster?.itemCount ?? 0} 条经历
+              {isEn ? `${activeMaster?.itemCount ?? 0} items` : `${activeMaster?.itemCount ?? 0} 条经历`}
             </Badge>
             <Badge tone="neutral" className="font-studio-mono">
-              {activeMaster?.variantCount ?? 0} 个分支
+              {isEn ? `${activeMaster?.variantCount ?? 0} branches` : `${activeMaster?.variantCount ?? 0} 个分支`}
             </Badge>
             <Badge tone="component" className="font-studio-mono">
-              派生 {activeMaster?.derivedResumeCount ?? derivedCount} 份简历
+              {isEn
+                ? `${activeMaster?.derivedResumeCount ?? derivedCount} derived`
+                : `派生 ${activeMaster?.derivedResumeCount ?? derivedCount} 份简历`}
             </Badge>
             <Badge tone="neutral">
-              默认版式：
+              {isEn ? 'Default layout: ' : '默认版式：'}
               {!activeMaster?.defaultTemplateId || activeMaster.defaultTemplateId === 'plain'
-                ? '极简纯文档'
+                ? isEn
+                  ? 'Clean Document'
+                  : '极简纯文档'
                 : (templateMeta(activeMaster.defaultTemplateId)?.name ?? activeMaster.defaultTemplateId)}
             </Badge>
           </div>
           <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">
-            一处沉淀全部学习、工作、科研与项目经历及多岗位表达分支；随时预览下载完整大简历、回看修改时间线，或结合目标 JD + 模板一键派生定制简历。
+            {isEn
+              ? 'Keep all your education, work, research, and project branches in one master CV. Preview or export anytime, track timeline history, or tailor a targeted resume from any JD.'
+              : '一处沉淀全部学习、工作、科研与项目经历及多岗位表达分支；随时预览下载完整大简历、回看修改时间线，或结合目标 JD + 模板一键派生定制简历。'}
           </p>
         </div>
 
@@ -390,7 +429,7 @@ export default function ResumeList({
             icon="layers"
             onClick={() => navigate({ page: 'master', masterId: activeMaster?.id })}
           >
-            打开大简历母库
+            {isEn ? 'Open Master CV' : '打开大简历母库'}
           </Button>
           <Button
             variant="secondary"
@@ -398,7 +437,7 @@ export default function ResumeList({
             icon="eye"
             onClick={() => navigate({ page: 'master', masterTab: 'preview', masterId: activeMaster?.id })}
           >
-            预览与下载
+            {isEn ? 'Preview & Export' : '预览与下载'}
           </Button>
           <Button
             variant="secondary"
@@ -406,7 +445,7 @@ export default function ResumeList({
             icon="sparkles"
             onClick={() => navigate({ page: 'master', openCapture: true, masterId: activeMaster?.id })}
           >
-            口语记一笔
+            {isEn ? 'Quick Capture' : '口语记一笔'}
           </Button>
           <Button
             variant="accent"
@@ -414,7 +453,7 @@ export default function ResumeList({
             icon="wand"
             onClick={() => navigate({ page: 'master', openJd: true, masterId: activeMaster?.id })}
           >
-            按 JD 派生简历
+            {isEn ? 'Tailor by JD' : '按 JD 派生简历'}
           </Button>
         </div>
       </section>
@@ -422,7 +461,9 @@ export default function ResumeList({
       {/* 批量操作栏 */}
       {sel.size > 0 && (
         <div className="px-3.5 py-2 rounded-[var(--radius-lg)] bg-[var(--accent-soft)] flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-xs font-medium text-[var(--accent-fg)]">已选中 {sel.size} 份简历</span>
+          <span className="text-xs font-medium text-[var(--accent-fg)]">
+            {isEn ? `${sel.size} selected` : `已选中 ${sel.size} 份简历`}
+          </span>
           <div className="flex items-center gap-1.5 flex-wrap">
             <Button
               variant="secondary"
@@ -436,7 +477,7 @@ export default function ResumeList({
                 setSel(new Set())
               }}
             >
-              批量复制
+              {isEn ? 'Duplicate' : '批量复制'}
             </Button>
             <Button
               variant="secondary"
@@ -444,7 +485,9 @@ export default function ResumeList({
               icon="share"
               onClick={async () => {
                 if (!isAuthed) {
-                  onRequireLogin?.('批量开启公开分享需先登录 Zalize 账号。')
+                  onRequireLogin?.(
+                    isEn ? 'Sign in to Zalize to batch-enable public sharing.' : '批量开启公开分享需先登录 Zalize 账号。',
+                  )
                   return
                 }
                 let okCount = 0
@@ -462,24 +505,33 @@ export default function ResumeList({
                   }
                 }
                 toast(
-                  failCount ? `已开启 ${okCount} 份公开分享，${failCount} 份失败` : `已开启 ${okCount} 份公开分享`,
+                  isEn
+                    ? failCount
+                      ? `Shared ${okCount}, ${failCount} failed`
+                      : `Enabled public sharing for ${okCount} resumes`
+                    : failCount
+                      ? `已开启 ${okCount} 份公开分享，${failCount} 份失败`
+                      : `已开启 ${okCount} 份公开分享`,
                   failCount ? 'error' : 'success',
                 )
                 setSel(new Set())
                 load()
               }}
             >
-              批量分享
+              {isEn ? 'Share' : '批量分享'}
             </Button>
             <Button
               variant="danger"
               size="sm"
               icon="trash"
               onClick={async () => {
-                const ok = await confirm(`确认删除选中的 ${sel.size} 份简历？`, {
-                  title: '批量删除',
-                  danger: true,
-                })
+                const ok = await confirm(
+                  isEn ? `Delete ${sel.size} selected resumes?` : `确认删除选中的 ${sel.size} 份简历？`,
+                  {
+                    title: isEn ? 'Batch Delete' : '批量删除',
+                    danger: true,
+                  },
+                )
                 if (!ok) return
                 let okCount = 0
                 for (const id of sel) {
@@ -491,14 +543,14 @@ export default function ResumeList({
                   }
                 }
                 setSel(new Set())
-                toast(`已删除 ${okCount} 份简历`, okCount === sel.size ? 'info' : 'error')
+                toast(isEn ? `Deleted ${okCount} resumes` : `已删除 ${okCount} 份简历`, okCount === sel.size ? 'info' : 'error')
                 load()
               }}
             >
-              删除 ({sel.size})
+              {isEn ? `Delete (${sel.size})` : `删除 (${sel.size})`}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setSel(new Set())}>
-              取消
+              {isEn ? 'Cancel' : '取消'}
             </Button>
           </div>
         </div>
@@ -596,11 +648,11 @@ export default function ResumeList({
                     <Badge tone="accent">{t('resumes.statusCloud')}</Badge>
                   )}
                   {sourceMasterName && (
-                    <Badge tone="component" title={r.targetJd ? `关联 JD：${r.targetJd.slice(0, 100)}` : undefined}>
-                      母库·{sourceMasterName}
+                    <Badge tone="component" title={r.targetJd ? `${isEn ? 'Target JD: ' : '关联 JD：'}${r.targetJd.slice(0, 100)}` : undefined}>
+                      {isEn ? `Master·${sourceMasterName}` : `母库·${sourceMasterName}`}
                     </Badge>
                   )}
-                  {boundJobs > 0 && <Badge tone="neutral">{boundJobs} 投递</Badge>}
+                  {boundJobs > 0 && <Badge tone="neutral">{isEn ? `${boundJobs} apps` : `${boundJobs} 投递`}</Badge>}
                 </div>
 
                 <div className="sm:col-span-2 flex items-center justify-end gap-1.5 pl-7 sm:pl-0">
@@ -677,9 +729,9 @@ export default function ResumeList({
                       {r.title || tplDisplay}
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {local && <Badge tone="neutral">本地</Badge>}
-                      {shared && <Badge tone="success">已公开</Badge>}
-                      {sourceMasterName && <Badge tone="component">母库·{sourceMasterName}</Badge>}
+                      {local && <Badge tone="neutral">{t('resumes.statusLocal')}</Badge>}
+                      {shared && <Badge tone="success">{t('resumes.statusShared')}</Badge>}
+                      {sourceMasterName && <Badge tone="component">{isEn ? `Master·${sourceMasterName}` : `母库·${sourceMasterName}`}</Badge>}
                       {r.targetPages && <Badge tone="accent">{r.targetPages}P</Badge>}
                       <span className="text-[11px] text-[var(--ink-muted)] truncate">
                         {new Date(r.updatedAt || 0).toLocaleDateString()}

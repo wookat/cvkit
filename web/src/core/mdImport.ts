@@ -33,9 +33,14 @@ function stripDirectives(lines: string[]): string {
     .trim()
 }
 
-export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
+export interface ParsedMasterDocument {
+  headerMd: string
+  items: ParsedMasterItem[]
+}
+
+export function parseMarkdownToMasterDocument(raw: string): ParsedMasterDocument {
   const text = migrateLegacyCodeCvMd(String(raw || '').replace(/\r\n?/g, '\n')).trim()
-  if (!text) return []
+  if (!text) return { headerMd: '', items: [] }
 
   const lines = text.split('\n')
   const preamble: string[] = []
@@ -55,17 +60,11 @@ export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
   }
   if (current) blocks.push(current)
 
+  let headerMd = ''
   const out: ParsedMasterItem[] = []
   if (blocks.length && preamble.length) {
     const preBody = stripDirectives(preamble)
-    if (preBody) {
-      const h1 = /^#\s+(.+)$/m.exec(preBody)?.[1]?.trim()
-      out.push({
-        section: 'other',
-        title: (h1 ? `${h1} · 基本信息` : '基本信息').slice(0, 60),
-        contentMd: preBody,
-      })
-    }
+    if (preBody) headerMd = preBody
   }
 
   for (const blk of blocks) {
@@ -83,5 +82,19 @@ export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
       out.push({ section: 'other', title: '导入简历正文', contentMd: fallbackBody })
     }
   }
-  return out
+  return { headerMd, items: out }
+}
+
+export function parseMarkdownToMasterItems(raw: string): ParsedMasterItem[] {
+  const doc = parseMarkdownToMasterDocument(raw)
+  if (!doc.headerMd) return doc.items
+  const h1 = /^#\s+(.+)$/m.exec(doc.headerMd)?.[1]?.trim()
+  return [
+    {
+      section: 'other',
+      title: (h1 ? `${h1} · 基本信息` : '基本信息').slice(0, 60),
+      contentMd: doc.headerMd,
+    },
+    ...doc.items,
+  ]
 }

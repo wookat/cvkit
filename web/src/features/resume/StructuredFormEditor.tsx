@@ -422,15 +422,18 @@ export default function StructuredFormEditor({
   ) => {
     const isCollapsed = Boolean(collapsedEntries[entry.id])
     const placeholders = getFieldPlaceholders(sec.title, locale)
-    const phList = [
-      placeholders.c0,
-      placeholders.c1,
-      placeholders.c2,
-      placeholders.c3,
-      locale === 'en' ? 'Col 5 (Location / Tag)' : '第 5 列（地点/补充）',
-      locale === 'en' ? 'Col 6 (Extra)' : '第 6 列（补充信息）',
-    ]
     const colCount = colLayoutToCount(entry.layout)
+    const phList =
+      colCount === 2
+        ? [placeholders.c0, placeholders.c2]
+        : [
+            placeholders.c0,
+            placeholders.c1,
+            placeholders.c2,
+            placeholders.c3,
+            locale === 'en' ? 'Col 5 (Location / Tag)' : '第 5 列（地点/补充）',
+            locale === 'en' ? 'Col 6 (Extra)' : '第 6 列（补充信息）',
+          ]
     const layoutChoices: ReadonlyArray<{ value: HeaderColLayout; label: string }> = [
       { value: '1col', label: locale === 'en' ? '1C' : '1列' },
       { value: '2col', label: locale === 'en' ? '2C' : '2列' },

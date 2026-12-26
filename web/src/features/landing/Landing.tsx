@@ -73,6 +73,7 @@ const SEO_LINKS = [
 
 export default function Landing({
   isAuthed = false,
+  authLoading = false,
   userName = '',
   hasDrafts = false,
   onEnter,
@@ -86,6 +87,7 @@ export default function Landing({
   onLogin,
 }: {
   isAuthed?: boolean
+  authLoading?: boolean
   userName?: string
   hasDrafts?: boolean
   onEnter: () => void
@@ -195,7 +197,9 @@ export default function Landing({
               size="sm"
               onClick={toggleDark}
             />
-            {isAuthed ? (
+            {authLoading ? (
+              <span className="inline-block h-7 w-16 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] animate-pulse" aria-hidden="true" />
+            ) : isAuthed ? (
               <Button variant="ghost" size="sm" icon="user" onClick={onGoAccount}>
                 <span className="hidden sm:inline max-w-[110px] truncate">{userName || t('landing.nav.account')}</span>
                 <span className="sm:hidden">{t('landing.nav.accountShort')}</span>
@@ -333,6 +337,7 @@ export default function Landing({
                         checked={entries.intern1}
                         onCheckedChange={v => setEntries(prev => ({ ...prev, intern1: v }))}
                         label="切换经历 1"
+                        hideLabel
                       />
                     </div>
                     <div className="px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
@@ -343,6 +348,7 @@ export default function Landing({
                         checked={entries.intern2}
                         onCheckedChange={v => setEntries(prev => ({ ...prev, intern2: v }))}
                         label="切换经历 2"
+                        hideLabel
                       />
                     </div>
                     <div className="px-3 py-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
@@ -353,6 +359,7 @@ export default function Landing({
                         checked={entries.research}
                         onCheckedChange={v => setEntries(prev => ({ ...prev, research: v }))}
                         label="切换项目与科研"
+                        hideLabel
                       />
                     </div>
                   </div>

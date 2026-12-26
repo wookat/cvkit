@@ -5,6 +5,7 @@ import ByokSettingsCard from '../../components/ByokSettingsCard'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { localStore } from '../../core/localStore'
 import { Alert, Badge, Button, Card, Icon, Input, PageHeader, PageShell, Tabs } from '../../design-system'
 import AgentIntegrationHub from './AgentIntegrationHub'
@@ -51,7 +52,7 @@ const TIERS = [
     items: [
       '云端简历与大简历母库全不限量，多岗海投无上限',
       '多模态 AI 深度精修、视觉自检与批量 JD 定制全部无限次',
-      '全部导出无水印 + 32 工具 MCP / 本机 Bridge / 交互指导完整闭环',
+      '全部导出无水印 + 39 工具 MCP / 本机 Bridge / 交互指导完整闭环',
       '支持 Zalize 跨产品权益互通与 ZAL-* 官方兑换码',
     ],
   },
@@ -70,7 +71,13 @@ function parseTabFromHash(): AccountTab {
 
 export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const { toast, confirm } = useFeedback()
+  const tierLabel = (tier: string) =>
+    isEn
+      ? ({ free: 'Free Beta', pro: 'Pro Plan', max: 'Max Plan' }[tier] ?? tier)
+      : (TIER_LABEL[tier] ?? tier)
 
   const [tab, setTab] = useState<AccountTab>(parseTabFromHash)
   const [code, setCode] = useState('')
@@ -179,8 +186,12 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title="账号与会员中心"
-        subtitle="测试阶段云端存储不限份数，登录后简历自动同步上云，支持免费一键领取 Pro / Max 会员与全客户端一键接入。"
+        title={isEn ? 'Account & Plans' : '账号与会员中心'}
+        subtitle={
+          isEn
+            ? 'Unlimited cloud resumes during open beta, auto cloud sync, free Pro / Max beta upgrade, and 1-click AI Agent setup.'
+            : '测试阶段云端存储不限份数，登录后简历自动同步上云，支持免费一键领取 Pro / Max 会员与全客户端一键接入。'
+        }
         actions={
           isAuthed && me ? (
             <>
@@ -190,7 +201,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-colors"
               >
-                <span>Z Account 中心</span>
+                <span>{isEn ? 'Z Account' : 'Z Account 中心'}</span>
                 <Icon name="external-link" size={12} />
               </a>
               <Button
@@ -200,12 +211,12 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                 onClick={() => logout()}
               >
-                退出登录
+                {isEn ? 'Sign Out' : '退出登录'}
               </Button>
             </>
           ) : (
             <Button variant="primary" size="sm" iconRight="arrow-right" onClick={() => login()}>
-              登录 Zalize 账号
+              {isEn ? 'Sign In to Zalize' : '登录 Zalize 账号'}
             </Button>
           )
         }
@@ -215,22 +226,24 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
       <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--border-default)] pb-3">
         <Tabs
           size="md"
-          ariaLabel="账号与会员栏目切换"
+          ariaLabel={isEn ? 'Account sections' : '账号与会员栏目切换'}
           value={tab}
           onChange={switchTab}
           options={[
-            { value: 'overview', label: '账号概览', icon: 'user' },
-            { value: 'membership', label: '会员与测试礼包', icon: 'sparkles' },
-            { value: 'agent', label: 'AI Agent 一键接入', icon: 'wand' },
-            { value: 'security', label: '密钥与数据', icon: 'key' },
+            { value: 'overview', label: isEn ? 'Overview' : '账号概览', icon: 'user' },
+            { value: 'membership', label: isEn ? 'Plans & Beta Gift' : '会员与测试礼包', icon: 'sparkles' },
+            { value: 'agent', label: isEn ? 'AI Agent Setup' : 'AI Agent 一键接入', icon: 'wand' },
+            { value: 'security', label: isEn ? 'Keys & Data' : '密钥与数据', icon: 'key' },
           ]}
         />
         {isAuthed && me && (
           <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
             <Badge tone={me.tier === 'max' ? 'accent' : me.isPro ? 'success' : 'neutral'}>
-              {TIER_LABEL[me.tier] || me.tier}
+              {tierLabel(me.tier)}
             </Badge>
-            {me.entitlementSource === 'beta_gift' && <Badge tone="success">公测免费赠送</Badge>}
+            {me.entitlementSource === 'beta_gift' && (
+              <Badge tone="success">{isEn ? 'Beta Gift' : '公测免费赠送'}</Badge>
+            )}
           </div>
         )}
       </div>
@@ -294,23 +307,30 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-default)]">
                 <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">云端简历存储</div>
+                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'Cloud Resumes' : '云端简历存储'}</div>
                   <div className="font-semibold text-lg mt-0.5">
-                    {me.resumeCount} <span className="text-xs font-normal text-[var(--status-success-fg)]">/ 不限量</span>
+                    {me.resumeCount}{' '}
+                    <span className="text-xs font-normal text-[var(--status-success-fg)]">
+                      / {isEn ? 'Unlimited' : '不限量'}
+                    </span>
                   </div>
                 </div>
                 <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">AI 剩余额度</div>
-                  <div className="font-semibold text-lg mt-0.5">{me.isPro ? '无限次' : `${me.aiCredits} 次`}</div>
-                </div>
-                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">导出权益</div>
-                  <div className="font-semibold text-lg mt-0.5">{me.isPro ? '全无水印' : '免费导出'}</div>
-                </div>
-                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">已接入 Agent</div>
+                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'AI Credits' : 'AI 剩余额度'}</div>
                   <div className="font-semibold text-lg mt-0.5">
-                    {tokens.length} 密钥 · {devices.length} 设备
+                    {me.isPro ? (isEn ? 'Unlimited' : '无限次') : isEn ? `${me.aiCredits} left` : `${me.aiCredits} 次`}
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
+                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'Exports' : '导出权益'}</div>
+                  <div className="font-semibold text-lg mt-0.5">
+                    {me.isPro ? (isEn ? 'No Watermark' : '全无水印') : isEn ? 'Free Export' : '免费导出'}
+                  </div>
+                </div>
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
+                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'Connected Agents' : '已接入 Agent'}</div>
+                  <div className="font-semibold text-lg mt-0.5">
+                    {isEn ? `${tokens.length} keys · ${devices.length} dev` : `${tokens.length} 密钥 · ${devices.length} 设备`}
                   </div>
                 </div>
               </div>
@@ -375,7 +395,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                   <span>AI Agent 一键接入</span>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)]">
-                  Cursor / VS Code 一键唤起，Antigravity / Codex / Claude Code 一句话自动接入 32 工具。
+                  Cursor / VS Code 一键唤起，Antigravity / Codex / Claude Code / Windsurf 一句话自动接入 39 工具。
                 </p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('agent')}>
@@ -390,7 +410,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                   <span>密钥与数据管理</span>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)]">
-                  查看与吊销个人 `cvk_*` 密钥，管理云端同步状态与可选本地 JSON 备份。
+                  查看与吊销个人 <code className="font-studio-mono px-1 py-0.5 rounded bg-[var(--surface-subtle)]">cvk_*</code> 密钥，管理云端同步状态与可选本地 JSON 备份。
                 </p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('security')}>
@@ -416,7 +436,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                   <Badge tone="success">测试期免费开放</Badge>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
-                  所有登录用户的简历都会直接实时同步至云端且不限制数量；点击下方按钮即可免费激活测试期 Pro 或 Max 会员，零门槛体验无限多模态 AI 精修、全格式无水印云端导出与 32 工具 MCP 实时导演台。
+                  所有登录用户的简历都会直接实时同步至云端且不限制数量；点击下方按钮即可免费激活测试期 Pro 或 Max 会员，零门槛体验无限多模态 AI 精修、全格式无水印云端导出与 39 工具 MCP 实时导演台。
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -575,14 +595,26 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <Icon name="key" size={15} className="text-[var(--accent-fg)]" />
-                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">个人 API / MCP 密钥管理（cvk_*）</h2>
-                  <Badge tone="neutral">{tokens.length} / 10</Badge>
+                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
+                    {isEn ? 'Personal API / MCP Tokens (cvk_*)' : '个人 API / MCP 密钥管理（cvk_*）'}
+                  </h2>
+                  <Badge tone={tokens.length >= 10 ? 'warning' : 'neutral'}>{tokens.length} / 10</Badge>
                 </div>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  在「AI Agent 一键接入」点击任意按钮时系统会自动签发密钥；你也可以在此自定义备注或一键吊销旧设备的密钥。
+                  {isEn
+                    ? 'Keys are auto-provisioned when you click any client in AI Agent Setup. You can label or revoke keys below anytime.'
+                    : '在「AI Agent 一键接入」点击任意按钮时系统会自动签发密钥；你也可以在此自定义备注或一键吊销旧设备的密钥。'}
                 </p>
               </div>
             </div>
+
+            {isAuthed && tokens.length >= 10 && (
+              <Alert tone="warning" title={isEn ? 'Token limit reached (10 / 10)' : '个人密钥已达上限（10 / 10）'}>
+                {isEn
+                  ? 'Revoke an old or unused token in the table below before issuing a new one, or reuse your existing token in Agent configs.'
+                  : '请先在下方列表中吊销不再使用的旧设备密钥以释放额度，或直接复用已有密钥。'}
+              </Alert>
+            )}
 
             {!isAuthed ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 flex items-center justify-between gap-3 flex-wrap">

@@ -374,8 +374,8 @@ export default function TemplateGallery({
       {/* 快捷场景预设 + 四态排序栏 + 正交四轴零重叠筛选器 */}
       <div className="space-y-2 pb-1">
         {tab !== 'community' && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]/70">
-            <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'}>
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]/70">
+            <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'} className="min-w-0 flex-1">
               {SCENARIO_PRESETS.map(preset => {
                 const selected = activeScenario === preset.id
                 return (
@@ -397,7 +397,7 @@ export default function TemplateGallery({
             </FilterBar>
 
             {/* 四态排序（默认推荐 / 猜你喜欢 / 使用最多 / 最热门） */}
-            <fieldset className="flex items-center gap-1 shrink-0 border-0 p-0 m-0" aria-label={tr('tpl.sortLabel')}>
+            <fieldset className="flex items-center gap-1 flex-wrap shrink-0 border-0 p-0 m-0" aria-label={tr('tpl.sortLabel')}>
               <span className="text-[11px] font-medium text-[var(--ink-muted)] mr-1">{tr('tpl.sortLabel')}</span>
               {SORT_OPTIONS.map(opt => {
                 const active = sortMode === opt.value
@@ -785,7 +785,7 @@ export default function TemplateGallery({
                       </span>
                       {st && st.uses > 0 && (
                         <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
-                          {st.uses} {locale === 'en' ? 'uses' : '用'}
+                          {st.uses} {locale === 'en' ? (st.uses === 1 ? 'use' : 'uses') : '用'}
                         </span>
                       )}
                     </div>
@@ -905,6 +905,7 @@ export default function TemplateGallery({
                     skinCss={skinHref(pv.seed.slug ?? `cv-${pv.id}`)}
                     seed={pv.seed}
                     opts={{ zoom }}
+                    targetPages={CATALOG_MAP[pv.id]?.pages ?? null}
                     templateName={CATALOG_MAP[pv.id]?.name}
                   />
                 </Suspense>

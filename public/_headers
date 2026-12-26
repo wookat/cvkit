@@ -30,6 +30,10 @@
 /skills/*
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=300
+/skills/cvkit/cvkit-bridge.mjs
+  ! Content-Type
+  Content-Type: text/javascript; charset=utf-8
+  Cache-Control: public, max-age=300
 /t/*
   Content-Security-Policy: default-src 'self'; style-src 'unsafe-inline' 'self'; img-src 'self' data:
 /r/*

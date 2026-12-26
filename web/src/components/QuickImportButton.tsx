@@ -5,7 +5,7 @@ import { api } from '../core/api/client'
 import { useI18n } from '../core/i18n'
 import { dedupeResumeTitle, localStore } from '../core/localStore'
 import { useRepo } from '../core/useRepo'
-import { Button, Dialog, Icon, Tabs, Textarea } from '../design-system'
+import { Alert, Button, Dialog, Icon, Tabs, Textarea } from '../design-system'
 import { createDraftWithQuotaFallback } from '../features/resume/editorSelection'
 import { useFeedback } from './Feedback'
 
@@ -38,12 +38,14 @@ export default function QuickImportButton({
   const inputRef = useRef<HTMLInputElement>(null)
   const repo = useRepo()
   const { toast } = useFeedback()
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const isEn = locale === 'en'
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'file' | 'paste'>('file')
   const [pasteText, setPasteText] = useState('')
   const [dragActive, setDragActive] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [importErr, setImportErr] = useState('')
 
   const createDraftFromParsed = async (draft: {
     title: string
@@ -99,13 +101,26 @@ export default function QuickImportButton({
 
   const handleFile = async (file: File) => {
     if (busy) return
+    setImportErr('')
     const ext = file.name.toLowerCase().split('.').pop() || ''
+    if (ext === 'doc') {
+      const msg = isEn
+        ? 'Legacy .doc format is not supported directly. Please save as .docx or PDF in Word/WPS, or switch to Paste Text.'
+        : '暂不支持旧版 Word (.doc)，请在 Word / WPS 中另存为 .docx 或 PDF 后导入，或直接点右侧切换「粘贴文本」'
+      setImportErr(msg)
+      toast(msg, 'error')
+      return
+    }
     if (!['pdf', 'docx', 'md', 'markdown', 'txt'].includes(ext)) {
-      toast(t('import.failed', { reason: 'PDF / DOCX / MD / TXT only' }), 'error')
+      const msg = isEn ? 'Only PDF / Word (.docx) / Markdown (.md) / TXT files are supported.' : '仅支持 PDF / Word (.docx) / Markdown (.md) / 纯文本 (.txt)'
+      setImportErr(msg)
+      toast(msg, 'error')
       return
     }
     if (file.size > MAX_IMPORT_BYTES) {
-      toast(t('import.failed', { reason: 'Max 6MB' }), 'error')
+      const msg = isEn ? 'File exceeds the 6MB limit.' : '文件超过 6MB 上限，请压缩后再导入'
+      setImportErr(msg)
+      toast(msg, 'error')
       return
     }
     setBusy(true)
@@ -114,10 +129,18 @@ export default function QuickImportButton({
         ext === 'md' || ext === 'markdown' || ext === 'txt'
           ? structureRawResumeText(await file.text(), file.name)
           : await api.importDraft({ filename: file.name, data: await fileToBase64(file) })
+      setImportErr('')
       await createDraftFromParsed(draft)
     } catch (e: unknown) {
-      const reason = e instanceof Error ? e.message : String(e)
-      toast(t('import.failed', { reason: reason.slice(0, 120) }), 'error')
+      const raw = e instanceof Error ? e.message : String(e)
+      const reason =
+        ext === 'pdf' && /未提取|扫描|空|empty/i.test(raw)
+          ? isEn
+            ? 'No selectable text detected in this PDF (it may be a scanned image). Switch to Paste Text instead.'
+            : '该 PDF 未识别到可复制文字（可能是图片扫描版），建议直接复制文字使用「粘贴文本」导入'
+          : raw.slice(0, 140)
+      setImportErr(reason)
+      toast(t('import.failed', { reason }), 'error')
     } finally {
       setBusy(false)
     }
@@ -126,12 +149,14 @@ export default function QuickImportButton({
   const handlePasteSubmit = async () => {
     const raw = pasteText.trim()
     if (!raw || busy) return
+    setImportErr('')
     setBusy(true)
     try {
-      const draft = structureRawResumeText(raw, '粘贴简历.txt')
+      const draft = structureRawResumeText(raw, isEn ? 'Pasted Resume.txt' : '粘贴简历.txt')
       await createDraftFromParsed(draft)
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e)
+      setImportErr(reason.slice(0, 140))
       toast(t('import.failed', { reason: reason.slice(0, 120) }), 'error')
     } finally {
       setBusy(false)
@@ -165,23 +190,55 @@ export default function QuickImportButton({
       <Dialog
         open={open}
         onClose={() => {
-          if (!busy) setOpen(false)
+          if (!busy) {
+            setOpen(false)
+            setImportErr('')
+          }
         }}
-        title="导入外部简历并自动映射"
-        description="支持导入 PDF / DOCX / 第三方 Markdown（如 CodeCV、Notion、Typora）/ 纯文本，导入时自动识别结构并映射转换为唯一标准 CVMD 1.0"
+        title={isEn ? 'Import Existing Resume' : '导入已有简历'}
+        description={
+          isEn
+            ? 'Import PDF, Word (.docx), Markdown, or plain text — automatically structured so you can switch across 200 templates immediately.'
+            : '支持导入 PDF / Word (.docx) / Markdown / 纯文本，自动识别章节与联系方式，一键套用 200 套官方模板。'
+        }
         size="md"
       >
         <div className="space-y-4">
           <Tabs
             fullWidth
             value={tab}
-            onChange={setTab}
-            ariaLabel="导入方式"
+            onChange={next => {
+              setTab(next)
+              setImportErr('')
+            }}
+            ariaLabel={isEn ? 'Import method' : '导入方式'}
             options={[
-              { value: 'file', label: '拖拽 / 选择文件', icon: 'upload' },
-              { value: 'paste', label: '直接粘贴文本', icon: 'file-text' },
+              { value: 'file', label: isEn ? 'Upload / Drop File' : '拖拽 / 选择文件', icon: 'upload' },
+              { value: 'paste', label: isEn ? 'Paste Text' : '直接粘贴文本', icon: 'file-text' },
             ]}
           />
+
+          {importErr && (
+            <Alert
+              tone="danger"
+              action={
+                tab === 'file' ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setTab('paste')
+                      setImportErr('')
+                    }}
+                  >
+                    {isEn ? 'Switch to Paste Text' : '切换到粘贴文本'}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {importErr}
+            </Alert>
+          )}
 
           {tab === 'file' ? (
             <div
@@ -207,28 +264,34 @@ export default function QuickImportButton({
               </div>
               <div className="space-y-1">
                 <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                  把外部简历或第三方 Markdown 文件拖到这里，或点击选择
+                  {isEn ? 'Drop your resume file here or click to choose' : '把旧简历文件拖到这里，或点击选择'}
                 </div>
                 <p className="text-[12px] text-[var(--ink-secondary)]">
-                  支持 .pdf / .docx / .md / .txt（最大 6MB），导入时自动映射为标准 CVMD 1.0，随后可一键唤起 AI Agent 深度精修
+                  {isEn
+                    ? 'Supports .pdf / .docx / .md / .txt (up to 6MB). Legacy .doc files can be saved as .docx in Word/WPS.'
+                    : '支持 PDF / Word (.docx) / .md / .txt（最大 6MB）；旧版 .doc 请先用 Word/WPS 另存为 .docx，或直接粘贴文本。'}
                 </p>
               </div>
               <Button variant="primary" size="md" loading={busy} onClick={() => inputRef.current?.click()}>
-                {busy ? t('import.parsing') : '选择简历文件'}
+                {busy ? t('import.parsing') : isEn ? 'Choose Resume File' : '选择简历文件'}
               </Button>
             </div>
           ) : (
             <div className="space-y-3">
               <Textarea
-                aria-label="粘贴旧简历纯文本"
+                aria-label={isEn ? 'Paste resume plain text' : '粘贴旧简历纯文本'}
                 rows={8}
-                placeholder="从 Boss 直聘、Word、飞书文档或拉勾直接全选复制粘贴到这里，系统将自动识别联系方式、教育、经历与技能模块…"
+                placeholder={
+                  isEn
+                    ? 'Copy and paste your existing resume from Word, Google Docs, LinkedIn, or Notion — sections and contact details will be structured automatically…'
+                    : '从 Word、WPS、Boss 直聘、飞书文档或拉勾全选复制粘贴到这里，系统将自动识别联系方式、教育、经历与技能…'
+                }
                 value={pasteText}
                 onChange={e => setPasteText(e.target.value)}
               />
               <div className="flex items-center justify-end gap-2">
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
-                  取消
+                  {isEn ? 'Cancel' : '取消'}
                 </Button>
                 <Button
                   variant="primary"
@@ -238,7 +301,7 @@ export default function QuickImportButton({
                   disabled={!pasteText.trim()}
                   onClick={() => void handlePasteSubmit()}
                 >
-                  智能解析并建稿
+                  {isEn ? 'Parse & Create Draft' : '智能解析并建稿'}
                 </Button>
               </div>
             </div>

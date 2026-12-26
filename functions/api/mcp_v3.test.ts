@@ -1010,12 +1010,13 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
 
     const prevPrimary = await callToolAs(jwtA, 'master_preview', { masterId: mid, mode: 'primary' })
     expect(prevPrimary.isError).toBe(false)
-    expect(prevPrimary.data.markdown).toContain('林深')
-    expect(prevPrimary.data.markdown).toContain('2025.01 - 2025.08')
+    expect(prevPrimary.data.md).toContain('林深')
+    expect(prevPrimary.data.md).toContain('2025.01 - 2025.08')
+    expect(prevPrimary.data.markdown).toBeUndefined()
 
     const prevAll = await callToolAs(jwtA, 'master_preview', { masterId: mid, mode: 'all_branches' })
     expect(prevAll.isError).toBe(false)
-    expect(prevAll.data.markdown).toContain('高并发后端版')
+    expect(prevAll.data.md).toContain('高并发后端版')
 
     // 4. master_clone
     const cloned = await callToolAs(jwtA, 'master_clone', { masterId: mid, name: '林深大简历-英文备份' })

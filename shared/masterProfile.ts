@@ -92,6 +92,14 @@ function stripMdLink(raw: string): string {
   return /\./.test(label) ? label : href
 }
 
+function escapeMdAsterisks(v: string): string {
+  return v.replace(/\\?\*/g, '\\*')
+}
+
+function unescapeMdAsterisks(v: string): string {
+  return v.replace(/\\\*/g, '*')
+}
+
 /** 将结构化个人档案合成为标准 CVMD 1.0 通用名片头 Markdown（自动适配有/无头像与多张附件图，不带求职意向） */
 export function serializeMasterProfileToHeaderMd(profile: MasterProfileData): string {
   const lines: string[] = []
@@ -116,7 +124,7 @@ export function serializeMasterProfileToHeaderMd(profile: MasterProfileData): st
   const locParts: string[] = []
   if (cleanCell(profile.city)) locParts.push(`:location: 现居城市：${cleanCell(profile.city)}`)
   if (cleanCell(profile.address)) locParts.push(`:home: 家庭地址：${cleanCell(profile.address)}`)
-  if (cleanCell(profile.idCard)) locParts.push(`身份证号：${cleanCell(profile.idCard)}`)
+  if (cleanCell(profile.idCard)) locParts.push(`身份证号：${escapeMdAsterisks(cleanCell(profile.idCard))}`)
   if (locParts.length) lines.push(locParts.join(' · '))
 
   const linkParts: string[] = []
@@ -241,8 +249,15 @@ function assignLabeledToken(out: MasterProfileData, token: string): void {
     if (!out.address) out.address = val
     return
   }
-  if (label === '身份证号' || label === '身份证' || label === '证件号') {
-    if (!out.idCard) out.idCard = val
+  if (
+    label === '身份证号' ||
+    label === '身份证' ||
+    label === '身份证号码' ||
+    label === '证件号' ||
+    label === '证件号码' ||
+    /^id\s*card$/i.test(label)
+  ) {
+    if (!out.idCard) out.idCard = unescapeMdAsterisks(val)
     return
   }
 
@@ -327,7 +342,11 @@ export function summarizeMasterProfile(headerMd: string): string {
   return raw.split('\n').find(l => l.trim() && !l.trim().startsWith(':::'))?.replace(/^#+\s*/, '').trim() || ''
 }
 
-/** 从大简历派生外部投递简历时，自动脱敏高敏身份信息（身份证号）与母库附件图片集，保留对外联系名片与头像 */
+const SENSITIVE_ID_LINE_RE = /(?:·\s*)?(?:身份证号码?|身份证|证件号码?|ID\s*Card)[：:]\s*[0-9Xx\\* -]{6,32}/gi
+const SENSITIVE_ADDR_LINE_RE = /(?:·\s*)?(?::home:\s*)?(?:家庭地址|家庭住址|联系地址|详细地址)[：:]\s*[^·\n]+/g
+const RAW_CN_ID_RE = /\b[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx]\b/g
+
+/** 从大简历派生外部投递简历时，自动脱敏高敏身份信息（身份证号、详细家庭住址）与母库附件图片集，保留对外联系名片、现居城市与头像 */
 export function stripSensitiveHeaderForResume(headerMd: string): string {
   const raw = (headerMd || '').trim()
   if (!raw) return ''
@@ -338,20 +357,33 @@ export function stripSensitiveHeaderForResume(headerMd: string): string {
     Boolean(parsed.email) ||
     Boolean(parsed.avatarUrl) ||
     Boolean(parsed.idCard) ||
+    Boolean(parsed.address) ||
     parsed.extraImages.length > 0
 
-  if (hasStructured && (parsed.idCard || parsed.extraImages.length > 0)) {
+  if (hasStructured && (parsed.idCard || parsed.address || parsed.extraImages.length > 0)) {
     return serializeMasterProfileToHeaderMd({
       ...parsed,
       idCard: '',
+      address: '',
       extraImages: [],
+      customFields: parsed.customFields.filter(
+        f => !/身份证|证件号|家庭地址|家庭住址|id\s*card/i.test(f.label),
+      ),
     })
   }
 
-  // 非结构化自定义 headerMd：仅正则兜底去除「身份证号：...」与「### 个人图片与附件」区块
+  // 非结构化自定义 headerMd：正则兜底去除身份证、详细家庭住址与附件图区块
   return raw
     .replace(/\n*###\s*个人图片与附件[\s\S]*$/m, '')
-    .replace(/(?:·\s*)?(?:身份证号?|证件号)[：:]\s*[0-9Xx* -]{6,24}/g, '')
-    .replace(/\s*·\s*$/gm, '')
+    .replace(SENSITIVE_ID_LINE_RE, '')
+    .replace(SENSITIVE_ADDR_LINE_RE, '')
+    .replace(RAW_CN_ID_RE, '[已脱敏]')
+    .replace(/\s*·\s*·\s*/g, ' · ')
+    .replace(/^\s*·\s*|\s*·\s*$/gm, '')
     .trim()
+}
+
+/** 发送至外部 LLM / BYOK 大模型上下文前强制脱敏身份证号与详细家庭住址，遵守「仅存个人大简历」隐私边界 */
+export function redactHeaderForAi(headerMd: string): string {
+  return stripSensitiveHeaderForResume(headerMd)
 }

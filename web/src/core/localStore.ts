@@ -595,6 +595,15 @@ export function createLocalStore(backing?: StorageLike) {
     }
   }
 
+  function isMasterCustomized(m: LocalMaster): boolean {
+    return Boolean(
+      (m.headerMd || '').trim() ||
+        (m.defaultTemplateId && m.defaultTemplateId !== 'plain') ||
+        (m.defaultPaperOptsJson && m.defaultPaperOptsJson !== '{}') ||
+        (m.name && m.name !== '我的大简历'),
+    )
+  }
+
   return {
     snapshot(): GuestStoreData {
       return cloneData(read())
@@ -602,10 +611,24 @@ export function createLocalStore(backing?: StorageLike) {
 
     hasSyncableData(): boolean {
       const d = read()
-      return d.resumes.length > 0 || d.items.length > 0 || d.favorites.length > 0 || d.progress.length > 0 || d.masters.length > 1
+      return (
+        d.resumes.length > 0 ||
+        d.items.length > 0 ||
+        d.favorites.length > 0 ||
+        d.progress.length > 0 ||
+        d.masters.length > 1 ||
+        d.masters.some(isMasterCustomized)
+      )
     },
 
-    summary(): { resumes: number; items: number; favorites: number; progress: number; extraMasters: number } {
+    summary(): {
+      resumes: number
+      items: number
+      favorites: number
+      progress: number
+      extraMasters: number
+      customMasters: number
+    } {
       const d = read()
       return {
         resumes: d.resumes.length,
@@ -613,6 +636,7 @@ export function createLocalStore(backing?: StorageLike) {
         favorites: d.favorites.length,
         progress: d.progress.length,
         extraMasters: Math.max(0, d.masters.length - 1),
+        customMasters: d.masters.filter(isMasterCustomized).length,
       }
     },
 
@@ -717,7 +741,13 @@ export function createLocalStore(backing?: StorageLike) {
       if (!data.masters.length) {
         data.masters = [makeDefaultMaster(Date.now())]
       }
-      data.dirty = data.resumes.length > 0 || data.items.length > 0 || data.favorites.length > 0 || data.progress.length > 0 || data.masters.length > 1
+      data.dirty =
+        data.resumes.length > 0 ||
+        data.items.length > 0 ||
+        data.favorites.length > 0 ||
+        data.progress.length > 0 ||
+        data.masters.length > 1 ||
+        data.masters.some(isMasterCustomized)
       write(data)
     },
 

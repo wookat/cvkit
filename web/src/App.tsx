@@ -76,7 +76,7 @@ export default function App() {
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark, toggleDark } = useTheme()
-  const { toggleLocale, t } = useI18n()
+  const { locale, toggleLocale, t } = useI18n()
 
   const route = useAppRoute()
   const hasDrafts = localStore.hasSyncableData()
@@ -91,7 +91,6 @@ export default function App() {
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
   const [syncTick, setSyncTick] = useState(0)
-  const [syncFailed, setSyncFailed] = useState(false)
   const [loginPrompt, setLoginPrompt] = useState<{ open: boolean; reason?: string }>({ open: false })
   const autoSyncBusyRef = useRef(false)
   const autoSyncDoneUserRef = useRef<string | null>(null)
@@ -164,18 +163,15 @@ export default function App() {
     if (status === 'loading') return
     if (!isAuthed) {
       autoSyncDoneUserRef.current = null
-      setSyncFailed(false)
       return
     }
     const uidKey = me?.userId || 'authed'
     if (!localStore.hasSyncableData()) {
-      setSyncFailed(false)
       return
     }
     if (autoSyncBusyRef.current || autoSyncDoneUserRef.current === uidKey) return
     autoSyncBusyRef.current = true
     setSyncing(true)
-    setSyncFailed(false)
     syncAllLocalToCloud()
       .then(async res => {
         autoSyncDoneUserRef.current = uidKey
@@ -192,7 +188,6 @@ export default function App() {
       })
       .catch((e: unknown) => {
         autoSyncDoneUserRef.current = uidKey
-        setSyncFailed(true)
         setErr(`自动云端同步遇到网络异常：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`)
       })
       .finally(() => {
@@ -213,6 +208,10 @@ export default function App() {
         onPickTemplate={tplId => {
           navigate({ page: 'editor', templateId: tplId })
         }}
+        loadResumes={() => repo.resumes()}
+        onOpenResume={resumeId => {
+          navigate({ page: 'editor', resumeId })
+        }}
         onStartWithAi={() => {
           if (route.page === 'editor') {
             window.dispatchEvent(new CustomEvent('cvkit:open-agent'))
@@ -232,6 +231,7 @@ export default function App() {
         <Suspense fallback={PAGE_FALLBACK}>
           <Landing
             isAuthed={isAuthed}
+            authLoading={status === 'loading'}
             userName={me?.name || me?.email || ''}
             hasDrafts={hasDrafts}
             onEnter={() => navigate({ page: 'templates' })}
@@ -294,12 +294,11 @@ export default function App() {
     )
   }
 
-  const hasLocalToSync = isAuthed && localStore.hasSyncableData() && (syncFailed || syncing)
+  const hasLocalToSync = isAuthed && localStore.hasSyncableData()
   const localSum = hasLocalToSync ? localStore.summary() : null
 
   const runSyncAll = async () => {
     setSyncing(true)
-    setSyncFailed(false)
     setErr('')
     setSyncMsg('')
     try {
@@ -315,7 +314,6 @@ export default function App() {
       setSyncTick(t => t + 1)
       await refreshMe()
     } catch (e: unknown) {
-      setSyncFailed(true)
       setErr(`同步失败：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`)
     } finally {
       setSyncing(false)
@@ -587,15 +585,27 @@ export default function App() {
               }
             >
               {t('nav.localDraftDetected')}
-              {[
-                localSum.resumes ? `${localSum.resumes} 份简历` : '',
-                localSum.items ? `${localSum.items} 条母库经历` : '',
-                localSum.favorites ? `${localSum.favorites} 个模板收藏` : '',
-                localSum.progress ? `${localSum.progress} 条投递记录` : '',
-                localSum.extraMasters ? `${localSum.extraMasters} 个新建母库` : '',
-              ]
-                .filter(Boolean)
-                .join('、') || '未同步内容'}
+              {locale === 'en'
+                ? [
+                    localSum.resumes ? `${localSum.resumes} resume(s)` : '',
+                    localSum.items ? `${localSum.items} master item(s)` : '',
+                    localSum.customMasters ? `${localSum.customMasters} master profile(s)` : '',
+                    localSum.favorites ? `${localSum.favorites} favorite(s)` : '',
+                    localSum.progress ? `${localSum.progress} application(s)` : '',
+                    localSum.extraMasters ? `${localSum.extraMasters} extra master(s)` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || 'unsynced changes'
+                : [
+                    localSum.resumes ? `${localSum.resumes} 份简历` : '',
+                    localSum.items ? `${localSum.items} 条母库经历` : '',
+                    localSum.customMasters ? `${localSum.customMasters} 份母库档案` : '',
+                    localSum.favorites ? `${localSum.favorites} 个模板收藏` : '',
+                    localSum.progress ? `${localSum.progress} 条投递记录` : '',
+                    localSum.extraMasters ? `${localSum.extraMasters} 个新建母库` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('、') || '未同步内容'}
             </Alert>
           )}
           {syncMsg && (
@@ -702,13 +712,26 @@ export default function App() {
               type="button"
               onClick={() => {
                 setMobileMoreOpen(false)
-                navigate({ page: 'master' })
+                setCmdOpen(true)
               }}
               className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
-              <Icon name="layers" size={15} className="text-[var(--accent-fg)]" />
-              <span>{t('nav.master')}</span>
+              <Icon name="search" size={15} className="text-[var(--accent-fg)]" />
+              <span>{t('nav.searchPlaceholder')}</span>
             </button>
+            {lastEditor && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMoreOpen(false)
+                  navigate({ page: 'editor', resumeId: lastEditor.resumeId, templateId: lastEditor.templateId })
+                }}
+                className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+              >
+                <Icon name="edit" size={15} className="text-[var(--accent-fg)]" />
+                <span>{t('nav.continueEdit')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

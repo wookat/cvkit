@@ -388,7 +388,7 @@ code {
       title: '一句话零成本接入 MCP、全场景 Skill 与 Open API',
       shortTitle: 'MCP 与 Skill 接入',
       summary:
-        '零学习成本：把一句话指令发给 Codex / Claude Code / Antigravity / Cursor，自动安装 10 份全场景简历专家 Playbook（22 场景 × 8 人群 × 16 行业）并完成 32 个 MCP 工具接入与连通性校验。',
+        '零学习成本：把一句话指令发给 Codex / Claude Code / Antigravity / Cursor / Windsurf，自动安装 10 份全场景简历专家 Playbook（22 场景 × 8 人群 × 16 行业）并完成 39 个 MCP 工具接入与连通性校验。',
       readTime: '约 4 分钟',
       sections: [
         {
@@ -411,7 +411,7 @@ code {
             {
               label: '方式 C：Windows PowerShell 一行全自动安装（加 -Bridge 可同时启动桥接）',
               lang: 'powershell',
-              code: `$env:CVKIT_TOKEN='cvk_REPLACE_WITH_YOUR_TOKEN'; & ([scriptblock]::Create((irm "${origin}/setup.ps1")))`,
+              code: `$env:CVKIT_TOKEN='cvk_REPLACE_WITH_YOUR_TOKEN'; & ([scriptblock]::Create((irm "${origin}/setup.ps1").TrimStart([char]0xFEFF)))`,
             },
           ],
           callouts: [
@@ -448,9 +448,9 @@ code {
               ),
             },
             {
-              label: 'Claude Code（终端一行命令）',
+              label: 'Claude Code（终端一行命令，--scope user 全局生效）',
               lang: 'bash',
-              code: `claude mcp add --transport http cvkit "${mcpUrl}" \\
+              code: `claude mcp add --scope user --transport http cvkit "${mcpUrl}" \\
   --header "Authorization: Bearer cvk_REPLACE_WITH_YOUR_TOKEN"`,
             },
             {
@@ -461,13 +461,31 @@ url = "${mcpUrl}"
 http_headers = { Authorization = "Bearer cvk_REPLACE_WITH_YOUR_TOKEN" }`,
             },
             {
-              label: 'Cursor / Windsurf / 通用 MCP 客户端（mcp.json）',
+              label: 'Cursor / 通用 MCP 客户端（~/.cursor/mcp.json）',
               lang: 'json',
               code: JSON.stringify(
                 {
                   mcpServers: {
                     cvkit: {
                       url: mcpUrl,
+                      headers: {
+                        Authorization: 'Bearer cvk_REPLACE_WITH_YOUR_TOKEN',
+                      },
+                    },
+                  },
+                },
+                null,
+                2,
+              ),
+            },
+            {
+              label: 'Windsurf（~/.codeium/windsurf/mcp_config.json）',
+              lang: 'json',
+              code: JSON.stringify(
+                {
+                  mcpServers: {
+                    cvkit: {
+                      serverUrl: mcpUrl,
                       headers: {
                         Authorization: 'Bearer cvk_REPLACE_WITH_YOUR_TOKEN',
                       },
@@ -500,12 +518,12 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
         },
         {
           id: 'mcp-tools-reference',
-          heading: '3. 全部 32 个 MCP 工具完整速查',
+          heading: '3. 全部 39 个 MCP 工具完整速查',
           table: {
             headers: ['工具分类', '工具名称', '核心能力说明'],
             rows: [
               ['发现与模板（2）', '`template_list`、`snippet_list`', '检索 200 套全行业 6 语种官方旗舰模板与 10 种内置 CVMD 1.0 结构化模块'],
-              ['大简历母库（5）', '`master_list`、`master_get`、`master_import_structured`、`item_upsert`、`variant_update`', '维护跨岗位经历母库，支持单次事务批量导入与一件事多版本写法管理'],
+              ['大简历母库（12）', '`master_list`、`master_create`、`master_get`、`master_update_settings`、`master_clone`、`master_preview`、`master_history`、`master_import_structured`、`item_upsert`、`item_delete`、`variant_update`、`variant_delete`', '维护个人「大简历母库」：支持多母库创建/整库克隆、默认皮肤与个人档案头配置、主本/全分支预览、人生修改时间线、批量结构化导入及母本/多岗位分支增删改'],
               ['简历生命周期（7）', '`resume_list`、`resume_create`、`resume_get`、`resume_select`、`resume_update_meta`、`resume_set_pages`、`resume_delete`', '创建单份或按 JD 从母库拼装简历、改名/换肤/目标页数与生命周期管理'],
               ['正文与 1–6 列排版（5）', '`resume_md_get`、`resume_md_set`、`resume_patch`、`resume_insert_block`、`resume_layout_edit`', '带 1-based 行号读取、局部文本/行级外科手术 Patch、安全插块及 1–6 列 `L/C/R/J` 与表格列对齐增删'],
               ['样式、CSS、头像与水印（4）', '`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style`', '调配色/字号/行距/页边距/元素矩阵/`customCss`/纸张/ATS；头像 R2 转存与边框阴影；正文插图与自由浮动/底层水印控制'],
@@ -513,6 +531,13 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
               ['体检、分享、回滚与交付（6）', '`resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export`', '真实 ATS 评分与 JD 缺词检测、开关公开页 `/r/:id`、30 版历史快照秒级回滚、无水印高清 PNG 视觉自查（含 `pageCount`/`overflowPx`/`fits`）、导出 PDF / PNG / 绝对链接 MD'],
             ],
           },
+          callouts: [
+            {
+              tone: 'info',
+              title: '老客户端升级刷新提醒',
+              body: '若你此前接入过旧版 MCP，请在客户端执行「刷新/重载 MCP 服务器工具列表」或重启会话，即可发现全部 39 个工具与 200 套官方旗舰模板（v3.2.0）。',
+            },
+          ],
         },
       ],
     },

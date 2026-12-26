@@ -1,5 +1,6 @@
 // 大简历工作台右侧双引擎 Agent 工作坞（云端流式 Agent + 本地 Bridge Agent，支持云端 D1 实时刷新与本地/访客 localStore 同步）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { redactHeaderForAi } from '../../../../shared/masterProfile'
 import type {
   BridgeDevice,
   BridgeTaskEvent,
@@ -15,8 +16,15 @@ import { useFeedback } from '../../components/Feedback'
 import { api, type ChatTurn } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useByokConfig } from '../../core/byok'
+import { useI18n } from '../../core/i18n'
 import { navigate } from '../../core/router'
 import { Badge, Button, Icon, IconButton, Select, Tabs, Textarea } from '../../design-system'
+import {
+  buildTerminalSetupCmd,
+  copyTextReliable,
+  detectDefaultShell,
+  ensureAutoMcpToken,
+} from '../account/agentOneClick'
 
 interface ToolStepView {
   id: string
@@ -107,9 +115,13 @@ export default function MasterAgentDock({
   headerExtra,
 }: MasterAgentDockProps) {
   const { isAuthed } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const { toast } = useFeedback()
   const { config: byokCfg, active: byokActive } = useByokConfig()
   const [byokOpen, setByokOpen] = useState(false)
+  const [copyingBridgeCmd, setCopyingBridgeCmd] = useState(false)
+  const [shell] = useState(() => detectDefaultShell())
   const [engine, setEngine] = useState<'cloud' | 'local'>('cloud')
 
   // ---- 云端流式 Agent 状态 ----
@@ -179,7 +191,7 @@ export default function MasterAgentDock({
     return {
       name: master?.name || '我的大简历',
       defaultTemplateId: master?.defaultTemplateId || 'plain',
-      headerMd: master?.headerMd || '',
+      headerMd: redactHeaderForAi(master?.headerMd || ''),
       defaultPaperOptsJson: master?.defaultPaperOptsJson || '{}',
       items: items.map(it => ({
         id: it.id,
@@ -240,7 +252,7 @@ export default function MasterAgentDock({
           messages: chatTurns,
           masterId: masterId || undefined,
           ...(isLocalMaster ? { snapshot: buildSnapshot() } : {}),
-          locale: 'zh',
+          locale,
         },
         {
           signal: ac.signal,
@@ -297,8 +309,20 @@ export default function MasterAgentDock({
         patchAssistant(m => ({ ...m, error: msg }))
       }
     } finally {
+      const wasAborted = ac.signal.aborted
       abortRef.current = null
       setStreaming(false)
+      if (!wasAborted) {
+        setMessages(prev => {
+          const cleaned = prev.map(m =>
+            m.id === assistantId && !m.content.trim() && !(m.tools && m.tools.length) && !m.error
+              ? { ...m, error: '连接已中断或未收到回复，请重新发送。' }
+              : m,
+          )
+          persistMessages(masterId, cleaned)
+          return cleaned
+        })
+      }
     }
   }
 
@@ -416,12 +440,12 @@ export default function MasterAgentDock({
       <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/40 flex items-center justify-between gap-2 shrink-0">
         <Tabs
           size="sm"
-          ariaLabel="选择大简历 Agent 执行引擎"
+          ariaLabel={isEn ? 'Select Master Agent engine' : '选择大简历 Agent 执行引擎'}
           value={engine}
           onChange={setEngine}
           options={[
-            { value: 'cloud', label: '云端 Agent', icon: 'cloud' },
-            { value: 'local', label: '本地 Agent', icon: 'laptop' },
+            { value: 'cloud', label: isEn ? 'Cloud Agent' : '云端 Agent', icon: 'cloud' },
+            { value: 'local', label: isEn ? 'Local Agent' : '本地 Agent', icon: 'laptop' },
           ]}
         />
         <div className="flex items-center gap-1.5 shrink-0">
@@ -434,14 +458,24 @@ export default function MasterAgentDock({
                   ? 'border-[var(--comp-border)] bg-[var(--comp-soft)] text-[var(--comp-fg)]'
                   : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
-              title={byokActive ? `自接模型：${byokCfg.model}（点击管理）` : '接入自己的 OpenAI 兼容模型'}
+              title={
+                byokActive
+                  ? isEn
+                    ? `BYOK model: ${byokCfg.model}`
+                    : `自接模型：${byokCfg.model}（点击管理）`
+                  : isEn
+                    ? 'Bring your own OpenAI-compatible API key'
+                    : '接入自己的 OpenAI 兼容模型'
+              }
             >
               <Icon name="key" size={11} />
-              <span className="truncate">{byokActive ? `自接：${byokCfg.model}` : '自接模型'}</span>
+              <span className="truncate">
+                {byokActive ? `${isEn ? 'BYOK: ' : '自接：'}${byokCfg.model}` : isEn ? 'BYOK' : '自接模型'}
+              </span>
             </button>
           )}
           <span className="text-[11px] text-[var(--ink-muted)] font-studio-mono">
-            {items.length} 条 · {derivedResumes.length} 派生
+            {isEn ? `${items.length} items · ${derivedResumes.length} derived` : `${items.length} 条 · ${derivedResumes.length} 派生`}
           </span>
         </div>
       </div>
@@ -605,9 +639,13 @@ export default function MasterAgentDock({
 
           <div className="p-2.5 border-t border-[var(--border-default)] bg-[var(--surface-card)] space-y-2 shrink-0">
             <Textarea
-              aria-label="向大简历云端 Agent 下达指令"
+              aria-label={isEn ? 'Send instruction to Master Cloud Agent' : '向大简历云端 Agent 下达指令'}
               className="h-20 text-[12.5px]"
-              placeholder="说一段口语经历入库、让 AI 派生岗位分支，或贴 JD 指定模板一键生成简历…（Ctrl/Cmd + Enter 发送）"
+              placeholder={
+                isEn
+                  ? 'Describe an experience, ask AI to derive role branches, or paste a JD to tailor a resume… (Ctrl/Cmd + Enter)'
+                  : '说一段口语经历入库、让 AI 派生岗位分支，或贴 JD 指定模板一键生成简历…（Ctrl/Cmd + Enter 发送）'
+              }
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => {
@@ -618,7 +656,9 @@ export default function MasterAgentDock({
               }}
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[var(--ink-muted)]">支持 12 项母库实时操作</span>
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                {isEn ? '12 live master CV tools' : '支持 12 项母库实时操作'}
+              </span>
               {streaming ? (
                 <Button
                   variant="secondary"
@@ -629,7 +669,7 @@ export default function MasterAgentDock({
                     setStreaming(false)
                   }}
                 >
-                  停止生成
+                  {isEn ? 'Stop' : '停止生成'}
                 </Button>
               ) : (
                 <Button
@@ -639,7 +679,7 @@ export default function MasterAgentDock({
                   disabled={!input.trim()}
                   onClick={() => void sendCloudMessage()}
                 >
-                  发送指令
+                  {isEn ? 'Send' : '发送指令'}
                 </Button>
               )}
             </div>
@@ -740,11 +780,34 @@ export default function MasterAgentDock({
                 <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/45 p-3 space-y-2">
                   <div className="text-[12px] font-semibold text-[var(--ink-primary)]">暂未检测到在线本机 Bridge</div>
                   <p className="text-[11.5px] text-[var(--ink-secondary)] leading-relaxed">
-                    在终端运行 <code className="font-studio-mono">npx cvkit-bridge</code> 即可在线派发母库任务，或直接复制下方提示词在任意支持 MCP 的本地 Agent 中执行。
+                    复制下方 1 行启动命令在终端运行，即可通过本机 Claude Code / Codex / OpenCode 在线修改大简历母库；也可直接复制下方提示词发给已接入 MCP 的本地 Agent。
                   </p>
-                  <Button variant="secondary" size="sm" icon="terminal" onClick={() => navigate({ page: 'account' })}>
-                    查看一键启动命令
-                  </Button>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon="terminal"
+                      loading={copyingBridgeCmd}
+                      onClick={async () => {
+                        setCopyingBridgeCmd(true)
+                        try {
+                          const { token } = await ensureAutoMcpToken()
+                          const cmd = buildTerminalSetupCmd(window.location.origin, token, shell, true)
+                          const ok = await copyTextReliable(cmd)
+                          toast(ok ? '已复制 1 行本机 Bridge 启动命令（已内置密钥）' : '复制失败，请前往接入中心复制', ok ? 'success' : 'error')
+                        } catch (e: unknown) {
+                          toast(`签发密钥失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                        } finally {
+                          setCopyingBridgeCmd(false)
+                        }
+                      }}
+                    >
+                      一键复制 Bridge 启动命令
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'account' }, { hash: 'agent' })}>
+                      前往接入中心
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

@@ -3452,23 +3452,29 @@ const PreviewPane = forwardRef<
           const singleFillPct = Math.round((metrics.contentHeightPx / pageH) * 100)
           const overSingleMm = Math.max(1, Math.round((metrics.contentHeightPx - pageH) / 3.78))
           const overTargetMm = Math.max(1, Math.round(metrics.overflowPx / 3.78))
-          const pageStatusTone = overTarget
-            ? 'text-[var(--status-danger-fg)]'
-            : metrics.pageCount > 1
-              ? 'text-[var(--status-warning-fg)]'
-              : 'text-[var(--status-success-fg)]'
-          const pageStatusDot = overTarget
-            ? 'bg-[var(--status-danger-solid)]'
-            : metrics.pageCount > 1
-              ? 'bg-[var(--status-warning-fg)]'
-              : 'bg-[var(--status-success-fg)]'
-          const pageStatusText = targetPages
-            ? metrics.fits
-              ? `${paperDim.label} · ${metrics.pageCount}/${targetPages} 页 · 已用 ${Math.min(100, Math.round((metrics.contentHeightPx / (targetPages * pageH)) * 100))}%`
-              : `${paperDim.label} · 超出 ${targetPages} 页 +${overTargetMm}mm`
-            : metrics.pageCount <= 1
-              ? `${paperDim.label} · 1 页内 · 已用 ${Math.min(100, singleFillPct)}%`
-              : `${paperDim.label} · 共 ${metrics.pageCount} 页 · 超 1 页 +${overSingleMm}mm`
+          const pageStatusTone = !cssReady
+            ? 'text-[var(--ink-muted)]'
+            : overTarget
+              ? 'text-[var(--status-danger-fg)]'
+              : metrics.pageCount > 1
+                ? 'text-[var(--status-warning-fg)]'
+                : 'text-[var(--status-success-fg)]'
+          const pageStatusDot = !cssReady
+            ? 'bg-[var(--ink-muted)] animate-pulse'
+            : overTarget
+              ? 'bg-[var(--status-danger-solid)]'
+              : metrics.pageCount > 1
+                ? 'bg-[var(--status-warning-fg)]'
+                : 'bg-[var(--status-success-fg)]'
+          const pageStatusText = !cssReady
+            ? `${paperDim.label} · 测算版面中…`
+            : targetPages
+              ? metrics.fits
+                ? `${paperDim.label} · ${metrics.pageCount}/${targetPages} 页 · 已用 ${Math.min(100, Math.round((metrics.contentHeightPx / (targetPages * pageH)) * 100))}%`
+                : `${paperDim.label} · 超出 ${targetPages} 页 +${overTargetMm}mm`
+              : metrics.pageCount <= 1
+                ? `${paperDim.label} · 1 页内 · 已用 ${Math.min(100, singleFillPct)}%`
+                : `${paperDim.label} · 共 ${metrics.pageCount} 页 · 超 1 页 +${overSingleMm}mm`
 
           const stridePx = pageH + PAGE_GAP_PX
           const pagedTotalH = metrics.pageCount * pageH + Math.max(0, metrics.pageCount - 1) * PAGE_GAP_PX
@@ -3796,7 +3802,7 @@ const PreviewPane = forwardRef<
                     }}
                   >
                     {!boxDraft && (
-                      <div className="sticky top-2 mx-auto w-fit px-2.5 py-1 rounded-full border border-[var(--brand-ring)] bg-[var(--surface-card)] text-[11px] font-medium text-[var(--accent-fg)] pointer-events-none">
+                      <div className="sticky top-12 mx-auto w-fit px-2.5 py-1 rounded-full border border-[var(--brand-ring)] bg-[var(--surface-card)] text-[11px] font-medium text-[var(--accent-fg)] pointer-events-none">
                         {boxCapturing
                           ? '正在截取所选区域与样式…'
                           : boxSelectLabel

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   emptyMasterProfile,
   parseHeaderMdToProfile,
+  redactHeaderForAi,
   serializeMasterProfileToHeaderMd,
   stripSensitiveHeaderForResume,
   summarizeMasterProfile,
@@ -112,8 +113,43 @@ describe('masterProfile bidirectional Markdown serializer & parser', () => {
     expect(safe).toContain('![个人头像](/images/avatars/tech-m.webp)')
     expect(safe).not.toContain('33010619980615001X')
     expect(safe).not.toContain('身份证号')
+    expect(safe).not.toContain('上海市浦东新区科苑路 88 号')
+    expect(safe).not.toContain('家庭地址')
+    expect(safe).toContain('现居城市：上海')
     expect(safe).not.toContain('个人图片与附件')
     expect(safe).not.toContain('/i/cert00112233.webp')
+  })
+
+  it('escapes masked asterisks in idCard so Markdown preview preserves **** and round-trips cleanly', () => {
+    const md = serializeMasterProfileToHeaderMd({
+      ...emptyMasterProfile(),
+      name: '张敏',
+      idCard: '320102199604****1234',
+    })
+    expect(md).toContain('320102199604\\*\\*\\*\\*1234')
+    const parsed = parseHeaderMdToProfile(md)
+    expect(parsed.idCard).toBe('320102199604****1234')
+  })
+
+  it('redacts idCard and detailed street address before sending headerMd to external LLM / BYOK models', () => {
+    const md = serializeMasterProfileToHeaderMd({
+      ...emptyMasterProfile(),
+      name: '张敏',
+      gender: '女',
+      politicalStatus: '中共党员',
+      phone: '138-0000-0000',
+      city: '上海',
+      address: '上海市浦东新区张江路 188 号 3 栋 402',
+      idCard: '320102199604151234',
+      avatarUrl: '/images/avatars/medical-f.webp',
+    })
+    const safeForAi = redactHeaderForAi(md)
+    expect(safeForAi).toContain('张敏')
+    expect(safeForAi).toContain('现居城市：上海')
+    expect(safeForAi).toContain('中共党员')
+    expect(safeForAi).not.toContain('320102199604151234')
+    expect(safeForAi).not.toContain('张江路 188 号')
+    expect(safeForAi).not.toContain('家庭地址')
   })
 
   it('produces concise profile summary with avatar and extra image count', () => {

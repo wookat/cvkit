@@ -51,6 +51,7 @@ function serializeNodes(nodes: NodeListOf<ChildNode> | ChildNode[]): string {
     if ((tag === 'I' || tag === 'SPAN') && el.classList.contains('iconfont')) {
       const m = ICON_CLASS_RE.exec(el.className)
       if (m) {
+        if (out.length > 0 && !/\s$/.test(out)) out += ' '
         out += `:${m[1]}:`
         const next = arr[i + 1]
         const nextStartsSpace =

@@ -255,4 +255,30 @@ describe('Guest -> Cloud sync and hybrid repo', () => {
     expect(cloud._state.variants.map((v: { kind?: string }) => v.kind)).toEqual(['origin', 'branch'])
     expect(cloud._state.resumes[0].originKind).toBe('master_derived')
   })
+
+  it('detects customized header-only local master as syncable, filters unknown extras keys, and auto-creates cloud master for brand-new authed user', async () => {
+    const store = createLocalStore(makeMemoryStorage())
+    const m = store.masters()[0]
+    store.updateMaster(m.id, { headerMd: '# 张敏\n:phone: 138-0000-0000' })
+    expect(store.hasSyncableData()).toBe(true)
+
+    const r = store.createResume({ templateId: 'fg_26_cn_tech_senior', title: '带扩展草稿' })
+    store.saveExtras(r.id, { photo: '/i/abc123def456.webp', unknown_legacy_key: 'bad' })
+
+    const cloud = makeFakeCloudApi()
+    await syncAllLocalToCloud(cloud, store)
+    expect(cloud._state.masters).toHaveLength(1)
+    expect(cloud._state.masters[0].headerMd).toContain('张敏')
+    expect(cloud._state.extras.get(cloud._state.resumes[0].id)).toEqual({ photo: '/i/abc123def456.webp' })
+    expect(store.hasSyncableData()).toBe(false)
+
+    // Brand-new authed user with 0 cloud masters & empty local store auto-initializes a cloud master
+    const freshStore = createLocalStore(makeMemoryStorage())
+    const emptyCloud = makeFakeCloudApi()
+    const repo = createRepo(true, emptyCloud as any, freshStore)
+    const masters = await repo.masters()
+    expect(masters).toHaveLength(1)
+    expect(masters[0].storage).toBe('cloud')
+    expect(emptyCloud._state.masters).toHaveLength(1)
+  })
 })

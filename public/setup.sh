@@ -122,8 +122,9 @@ if [[ "$TOKEN" == cvk_* ]]; then
   CONFIGURED=()
 
   if command -v claude >/dev/null 2>&1; then
+    claude mcp remove --scope user cvkit >/dev/null 2>&1 || true
     claude mcp remove cvkit >/dev/null 2>&1 || true
-    if claude mcp add --transport http cvkit "$MCP_URL" --header "Authorization: Bearer ${TOKEN}" >/dev/null 2>&1; then
+    if claude mcp add --scope user --transport http cvkit "$MCP_URL" --header "Authorization: Bearer ${TOKEN}" >/dev/null 2>&1; then
       CONFIGURED+=("Claude Code")
     fi
   fi
@@ -137,7 +138,6 @@ if [[ "$TOKEN" == cvk_* ]]; then
         const p = process.env.CODEX_CFG;
         let s = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
         const block = `[mcp_servers.cvkit]\nurl = "${process.env.MCP_URL}"\nhttp_headers = { Authorization = "Bearer ${process.env.CVKIT_TOK}" }\n`;
-        const re = /^\[mcp_servers\.cvkit\][\s\S]*?(?=^\[|\Z)/m;
         const idx = s.search(/^\[mcp_servers\.cvkit\]/m);
         if (idx >= 0) {
           const rest = s.slice(idx + 1);
@@ -150,6 +150,20 @@ if [[ "$TOKEN" == cvk_* ]]; then
         }
         fs.writeFileSync(p, s, "utf8");
       ' && CONFIGURED+=("Codex CLI")
+    elif command -v python3 >/dev/null 2>&1; then
+      CODEX_CFG="$CODEX_CFG" MCP_URL="$MCP_URL" CVKIT_TOK="$TOKEN" python3 - <<'PY' && CONFIGURED+=("Codex CLI")
+import os, re
+p = os.environ["CODEX_CFG"]
+s = open(p, "r", encoding="utf-8").read() if os.path.exists(p) else ""
+block = f'[mcp_servers.cvkit]\nurl = "{os.environ["MCP_URL"]}"\nhttp_headers = {{ Authorization = "Bearer {os.environ["CVKIT_TOK"]}" }}\n'
+if re.search(r"(?m)^\[mcp_servers\.cvkit\]", s):
+    s = re.sub(r"(?ms)^\[mcp_servers\.cvkit\].*?(?=^\[|\Z)", block, s)
+else:
+    if s and not s.endswith("\n"):
+        s += "\n"
+    s += ("\n" if s else "") + block
+open(p, "w", encoding="utf-8").write(s)
+PY
     fi
   fi
 
@@ -162,6 +176,12 @@ if [[ "$TOKEN" == cvk_* ]]; then
   if [ -d "${HOME}/.cursor" ]; then
     if merge_json_mcp "${HOME}/.cursor/mcp.json" "url"; then
       CONFIGURED+=("Cursor")
+    fi
+  fi
+
+  if [ -d "${HOME}/.codeium/windsurf" ]; then
+    if merge_json_mcp "${HOME}/.codeium/windsurf/mcp_config.json" "serverUrl"; then
+      CONFIGURED+=("Windsurf")
     fi
   fi
 

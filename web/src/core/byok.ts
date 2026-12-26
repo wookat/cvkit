@@ -10,6 +10,7 @@ export interface ByokPreset {
   label: string
   baseUrl: string
   defaultModel: string
+  suggestedModels: readonly string[]
   hint: string
 }
 
@@ -19,6 +20,7 @@ export const BYOK_PRESETS: readonly ByokPreset[] = [
     label: 'OpenAI',
     baseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4o-mini',
+    suggestedModels: ['gpt-4o-mini', 'gpt-4o', 'o3-mini'],
     hint: '官方 API 或兼容代理（gpt-4o / gpt-4o-mini / o3-mini）',
   },
   {
@@ -26,6 +28,7 @@ export const BYOK_PRESETS: readonly ByokPreset[] = [
     label: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com/v1',
     defaultModel: 'deepseek-chat',
+    suggestedModels: ['deepseek-chat', 'deepseek-reasoner'],
     hint: 'deepseek-chat / deepseek-reasoner',
   },
   {
@@ -33,6 +36,7 @@ export const BYOK_PRESETS: readonly ByokPreset[] = [
     label: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
     defaultModel: 'anthropic/claude-3.5-sonnet',
+    suggestedModels: ['anthropic/claude-3.5-sonnet', 'openai/gpt-4o-mini', 'google/gemini-2.5-flash'],
     hint: '一站式聚合 Claude / GPT / Gemini / DeepSeek',
   },
   {
@@ -40,6 +44,7 @@ export const BYOK_PRESETS: readonly ByokPreset[] = [
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModel: 'gemini-2.5-flash',
+    suggestedModels: ['gemini-2.5-flash', 'gemini-2.5-pro'],
     hint: 'Gemini OpenAI 兼容端点（gemini-2.5-pro / gemini-2.5-flash）',
   },
   {
@@ -47,6 +52,7 @@ export const BYOK_PRESETS: readonly ByokPreset[] = [
     label: '硅基流动',
     baseUrl: 'https://api.siliconflow.cn/v1',
     defaultModel: 'deepseek-ai/DeepSeek-V3',
+    suggestedModels: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct'],
     hint: '国内低延迟托管 DeepSeek / Qwen 开源大模型',
   },
   {
@@ -54,6 +60,7 @@ export const BYOK_PRESETS: readonly ByokPreset[] = [
     label: '自定义 HTTPS',
     baseUrl: '',
     defaultModel: '',
+    suggestedModels: [],
     hint: '任意公网 HTTPS OpenAI-Compatible 端点（需标准 443 端口）',
   },
 ] as const

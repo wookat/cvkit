@@ -79,4 +79,35 @@ john_doe@example.cn
     expect(missingLower).toContain('graphql')
     expect(missingLower).toContain('docker')
   })
+
+  it('does not slice Chinese compound stopwords like 岗位职责/熟练使用 and flags tiny trailing orphan-line page overflow', () => {
+    const md = `# 林小川
+lin@example.com
+
+## 工作经历
+- 负责高并发后端服务研发，使用 Go、Java、Redis、Kafka、PostgreSQL 与 Docker，吞吐提升 60%，延迟降低 45%，成本下降 30%
+
+## 专业技能
+- Go / Java / Redis / Kafka / PostgreSQL / Docker`
+
+    const jd =
+      '岗位职责：负责高并发后端服务研发，熟练使用 Go、Java、Redis、Kafka、PostgreSQL、Docker 与 Kubernetes，具备分布式系统与微服务经验。'
+
+    const report = analyzeResumeAts(md, {
+      jd,
+      paperSize: 'a4',
+      pageCount: 2,
+      targetPages: null,
+      contentHeightPx: 1135, // +12px (~3mm) trailing orphan on page 2
+    })
+
+    const allMissing = report.jdMatch?.missing ?? []
+    expect(allMissing).toContain('Kubernetes')
+    expect(allMissing).not.toContain('岗位职')
+    expect(allMissing).not.toContain('练使')
+
+    const pageCheck = report.checks.find(c => c.id === 'page-fit')
+    expect(pageCheck?.status).toBe('warn')
+    expect(report.score).toBeLessThan(100)
+  })
 })

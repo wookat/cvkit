@@ -1,5 +1,6 @@
 // 按 JD 智能定制面板：支持自选 200 套官方旗舰模板、云端 & 访客/本地母库双模一键成稿、通用块优先、批量海投与差距分析
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { stripSensitiveHeaderForResume } from '../../../../shared/masterProfile'
 import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, SelItem } from '../../../../shared/types'
 import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type JdBatchItemResult } from '../../core/api/client'
@@ -10,13 +11,21 @@ import { Alert, Badge, Button, Switch, Tabs, Textarea } from '../../design-syste
 import { templateMeta } from '../resume/composer'
 import TemplatePickerDialog from './TemplatePickerDialog'
 
-function formatAiErr(e: unknown, prefix: string): string {
+function formatAiErr(e: unknown, prefix: string): { msg: string; code: string } {
   if (e instanceof ApiError) {
-    if (e.code === 'llm_not_configured') return '服务端尚未配置默认模型，可在「账号设置」接入自己的模型（BYOK）'
-    if (e.code === 'quota' || e.code === 'quota_exceeded') return e.message || '云端简历额度已达上限'
+    if (e.code === 'llm_not_configured') {
+      return { msg: '服务端尚未配置默认模型，可在「账号设置」接入自己的模型（BYOK）', code: e.code }
+    }
+    if (e.code === 'guest_quota_exceeded') {
+      return { msg: e.message || '免登录免费体验次数已用完，登录账号立领 10 次免费 AI 额度，或自接模型继续使用', code: e.code }
+    }
+    if (e.code === 'quota' || e.code === 'quota_exceeded') {
+      return { msg: e.message || '云端简历额度已达上限', code: e.code }
+    }
+    return { msg: `${prefix}：${e.message.slice(0, 100)}`, code: e.code }
   }
   const msg = e instanceof Error ? e.message : String(e)
-  return `${prefix}：${msg.slice(0, 100)}`
+  return { msg: `${prefix}：${msg.slice(0, 100)}`, code: '' }
 }
 
 export default function JdTailorPanel({
@@ -44,7 +53,8 @@ export default function JdTailorPanel({
   onGenerated?: () => void
   onClose: () => void
 }) {
-  const { isAuthed } = useAuth()
+  const { isAuthed, login } = useAuth()
+  const gapRef = useRef<HTMLDivElement>(null)
   const initialTpl =
     propTemplateId && propTemplateId !== 'plain'
       ? propTemplateId
@@ -56,8 +66,10 @@ export default function JdTailorPanel({
   const [tplPickerOpen, setTplPickerOpen] = useState(false)
   const [includeUnified, setIncludeUnified] = useState(true)
   const [jd, setJd] = useState('')
-  const [jdBusy, setJdBusy] = useState(false)
+  const [busyAction, setBusyAction] = useState<'' | 'select' | 'generate' | 'gap' | 'batch'>('')
+  const jdBusy = busyAction !== ''
   const [jdMsg, setJdMsg] = useState('')
+  const [jdErrCode, setJdErrCode] = useState('')
   const [gap, setGap] = useState('')
   const [mode, setMode] = useState<'single' | 'batch'>('single')
   const [batchOut, setBatchOut] = useState<JdBatchItemResult[] | null>(null)
@@ -71,10 +83,10 @@ export default function JdTailorPanel({
   const effectiveTplId = allowTemplatePick ? pickedTemplateId : (propTemplateId || pickedTemplateId)
   const effectiveTplName = templateMeta(effectiveTplId)?.name ?? effectiveTplId
 
-  const buildSnapshot = (): MasterSnapshotPayload => ({
+  const buildSnapshot = (includeHeader: boolean): MasterSnapshotPayload => ({
     name: master?.name || '我的大简历',
     defaultTemplateId: master?.defaultTemplateId || 'plain',
-    headerMd: master?.headerMd || '',
+    headerMd: includeHeader ? stripSensitiveHeaderForResume(master?.headerMd || '') : '',
     defaultPaperOptsJson: master?.defaultPaperOptsJson || '{}',
     items: items.map(it => ({
       id: it.id,
@@ -94,12 +106,13 @@ export default function JdTailorPanel({
 
   const applyJd = async () => {
     if (!jd.trim()) return
-    setJdBusy(true)
+    setBusyAction('select')
     setJdMsg('')
+    setJdErrCode('')
     try {
       const res = await api.jdTailorMaster({
         mode: 'select',
-        ...(isLocalMaster ? { snapshot: buildSnapshot() } : { masterId }),
+        ...(isLocalMaster ? { snapshot: buildSnapshot(false) } : { masterId }),
         jd,
         targetPages,
         includeUnified,
@@ -134,20 +147,23 @@ export default function JdTailorPanel({
       onApplySelections?.(next)
       if (!reasons.length) onClose()
     } catch (e: unknown) {
-      setJdMsg(formatAiErr(e, '选取失败'))
+      const info = formatAiErr(e, '选取失败')
+      setJdMsg(info.msg)
+      setJdErrCode(info.code)
     } finally {
-      setJdBusy(false)
+      setBusyAction('')
     }
   }
 
   const handleSingleGenerate = async () => {
     if (!jd.trim()) return
-    setJdBusy(true)
+    setBusyAction('generate')
     setJdMsg('')
+    setJdErrCode('')
     try {
       const res = await api.jdTailorMaster({
         mode: 'generate',
-        ...(isLocalMaster ? { snapshot: buildSnapshot() } : { masterId }),
+        ...(isLocalMaster ? { snapshot: buildSnapshot(true) } : { masterId }),
         jd,
         templateId: effectiveTplId,
         targetPages,
@@ -177,9 +193,11 @@ export default function JdTailorPanel({
         navigate({ page: 'editor', resumeId: created.id })
       }
     } catch (e: unknown) {
-      setJdMsg(formatAiErr(e, '成稿失败'))
+      const info = formatAiErr(e, '成稿失败')
+      setJdMsg(info.msg)
+      setJdErrCode(info.code)
     } finally {
-      setJdBusy(false)
+      setBusyAction('')
     }
   }
 
@@ -232,7 +250,13 @@ export default function JdTailorPanel({
 
       <div className="flex gap-1.5 items-center flex-wrap">
         {onApplySelections && (
-          <Button variant="primary" size="sm" loading={jdBusy} disabled={!jd.trim()} onClick={() => void applyJd()}>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busyAction === 'select'}
+            disabled={jdBusy || !jd.trim()}
+            onClick={() => void applyJd()}
+          >
             AI 推荐替换
           </Button>
         )}
@@ -241,7 +265,7 @@ export default function JdTailorPanel({
             variant={onApplySelections ? 'accent' : 'primary'}
             size="sm"
             icon="wand"
-            loading={!onApplySelections && jdBusy}
+            loading={busyAction === 'generate'}
             disabled={jdBusy || !jd.trim()}
             onClick={() => void handleSingleGenerate()}
           >
@@ -252,6 +276,7 @@ export default function JdTailorPanel({
           <Button
             variant="accent"
             size="sm"
+            loading={busyAction === 'batch'}
             disabled={jdBusy || !jd.trim()}
             onClick={async () => {
               const jds = jd
@@ -259,16 +284,19 @@ export default function JdTailorPanel({
                 .map(x => x.trim())
                 .filter(Boolean)
               if (!jds.length) return
-              setJdBusy(true)
+              setBusyAction('batch')
               setJdMsg('')
+              setJdErrCode('')
               setBatchOut(null)
               try {
                 setBatchOut((await api.jdBatch(masterId, effectiveTplId, jds, targetPages)).results)
                 onGenerated?.()
               } catch (e: unknown) {
-                setJdMsg(formatAiErr(e, '批量失败'))
+                const info = formatAiErr(e, '批量失败')
+                setJdMsg(info.msg)
+                setJdErrCode(info.code)
               } finally {
-                setJdBusy(false)
+                setBusyAction('')
               }
             }}
           >
@@ -278,27 +306,32 @@ export default function JdTailorPanel({
         <Button
           variant="secondary"
           size="sm"
+          loading={busyAction === 'gap'}
           disabled={jdBusy || !jd.trim()}
           onClick={async () => {
             if (!jd.trim()) return
-            setJdBusy(true)
+            setBusyAction('gap')
             setGap('')
             setJdMsg('')
+            setJdErrCode('')
             try {
               const res = await api.jdTailorMaster({
                 mode: 'gap',
-                ...(isLocalMaster ? { snapshot: buildSnapshot() } : { masterId }),
+                ...(isLocalMaster ? { snapshot: buildSnapshot(false) } : { masterId }),
                 jd,
               })
               setGap(res.report || '')
+              requestAnimationFrame(() => gapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
             } catch (e: unknown) {
-              setJdMsg(formatAiErr(e, '分析失败'))
+              const info = formatAiErr(e, '分析失败')
+              setJdMsg(info.msg)
+              setJdErrCode(info.code)
             } finally {
-              setJdBusy(false)
+              setBusyAction('')
             }
           }}
         >
-          差距分析
+          {busyAction === 'gap' ? '分析中…' : '差距分析'}
         </Button>
         <Button
           variant="ghost"
@@ -316,7 +349,16 @@ export default function JdTailorPanel({
         <Alert
           tone="danger"
           action={
-            jdMsg.includes('BYOK') || jdMsg.includes('额度') || jdMsg.includes('体验已用完') ? (
+            jdErrCode === 'guest_quota_exceeded' && !isAuthed ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Button variant="primary" size="sm" onClick={() => login()}>
+                  登录领 10 次免费额度
+                </Button>
+                <Button variant="secondary" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
+                  自接模型
+                </Button>
+              </div>
+            ) : jdErrCode === 'llm_not_configured' || jdMsg.includes('BYOK') || jdMsg.includes('额度') ? (
               <Button variant="secondary" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
                 配置自接模型
               </Button>
@@ -328,7 +370,10 @@ export default function JdTailorPanel({
       )}
 
       {gap && (
-        <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-60 overflow-auto">
+        <div
+          ref={gapRef}
+          className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 max-h-60 overflow-auto"
+        >
           <RichMarkdown text={gap} compact />
         </div>
       )}

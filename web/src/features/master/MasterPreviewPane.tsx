@@ -4,9 +4,9 @@ import { composeMasterResumeMd } from '../../../../shared/compose'
 import type { ItemVariant, MasterItem, MasterSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { Badge, Button, DropdownMenu, Icon, Popover, Switch, Tabs } from '../../design-system'
 import { skinHref, templateMeta } from '../resume/composer'
-import { getCachedSkinBundle, loadSkinBundle } from '../resume/cssCache'
 import { parseStoredPaperOpts, serializePaperOpts } from '../resume/paperOpts'
 import PreviewPane, { type PreviewHandle } from '../resume/PreviewPane'
 import type { PaperOptions, TemplateSeed } from '../resume/renderContract'
@@ -36,16 +36,19 @@ export default function MasterPreviewPane({
 }) {
   const { toast } = useFeedback()
   const { isAuthed, me } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const previewRef = useRef<PreviewHandle>(null)
 
   const savedDefaultTpl = master?.defaultTemplateId || 'plain'
   const [previewTpl, setPreviewTpl] = useState<string>(savedDefaultTpl)
   const [branchMode, setBranchMode] = useState<'primary' | 'all_branches'>('primary')
   const [tplPickerOpen, setTplPickerOpen] = useState(false)
-  const [skinCss, setSkinCss] = useState<string>(() => getCachedSkinBundle(skinHref(savedDefaultTpl)) ?? '')
   const [opts, setOpts] = useState<PaperOptions>(() => parseStoredPaperOpts(master?.defaultPaperOptsJson))
   const [savingTpl, setSavingTpl] = useState(false)
   const [savingOpts, setSavingOpts] = useState(false)
+  const optsSaveTimerRef = useRef<number | null>(null)
+  const pendingOptsRef = useRef<PaperOptions | null>(null)
 
   useEffect(() => {
     setPreviewTpl(savedDefaultTpl)
@@ -56,24 +59,17 @@ export default function MasterPreviewPane({
   }, [master?.id, master?.defaultPaperOptsJson])
 
   useEffect(() => {
-    const href = skinHref(previewTpl)
-    const hit = getCachedSkinBundle(href)
-    if (hit !== null) {
-      setSkinCss(hit)
-      return
-    }
-    let active = true
-    loadSkinBundle(href)
-      .then(css => {
-        if (active) setSkinCss(css)
-      })
-      .catch(() => {
-        if (active) setSkinCss('')
-      })
     return () => {
-      active = false
+      if (optsSaveTimerRef.current !== null) {
+        window.clearTimeout(optsSaveTimerRef.current)
+        optsSaveTimerRef.current = null
+        if (pendingOptsRef.current) {
+          void onSavePaperOpts(serializePaperOpts(pendingOptsRef.current))
+          pendingOptsRef.current = null
+        }
+      }
     }
-  }, [previewTpl])
+  }, [onSavePaperOpts])
 
   const masterMd = useMemo(
     () =>
@@ -88,7 +84,12 @@ export default function MasterPreviewPane({
   )
 
   const tplMetaObj = previewTpl === 'plain' ? null : templateMeta(previewTpl)
-  const tplLabel = previewTpl === 'plain' ? '极简无模板（纯文档）' : (tplMetaObj?.name ?? previewTpl)
+  const tplLabel =
+    previewTpl === 'plain'
+      ? isEn
+        ? 'Clean Document (Plain)'
+        : '极简无模板（纯文档）'
+      : (tplMetaObj?.name ?? previewTpl)
   const isDirtyDefault = previewTpl !== savedDefaultTpl
   const seed: TemplateSeed = useMemo(() => {
     if (previewTpl === 'plain') return PLAIN_SEED
@@ -124,13 +125,33 @@ export default function MasterPreviewPane({
     }
   }
 
-  const updatePaperOpts = async (next: PaperOptions) => {
+  const skinUrl = skinHref(previewTpl)
+
+  const updatePaperOpts = (next: PaperOptions, immediate = false) => {
     setOpts(next)
-    setSavingOpts(true)
-    try {
-      await onSavePaperOpts(serializePaperOpts(next))
-    } finally {
-      setSavingOpts(false)
+    pendingOptsRef.current = next
+    if (optsSaveTimerRef.current !== null) {
+      window.clearTimeout(optsSaveTimerRef.current)
+      optsSaveTimerRef.current = null
+    }
+    const flush = async () => {
+      const target = pendingOptsRef.current
+      pendingOptsRef.current = null
+      if (!target) return
+      setSavingOpts(true)
+      try {
+        await onSavePaperOpts(serializePaperOpts(target))
+      } finally {
+        setSavingOpts(false)
+      }
+    }
+    if (immediate) {
+      void flush()
+    } else {
+      optsSaveTimerRef.current = window.setTimeout(() => {
+        optsSaveTimerRef.current = null
+        void flush()
+      }, 500)
     }
   }
 
@@ -144,10 +165,10 @@ export default function MasterPreviewPane({
           </Button>
           {isDirtyDefault ? (
             <Button variant="accent" size="sm" loading={savingTpl} onClick={() => void handleSetDefault()}>
-              设为默认模板
+              {isEn ? 'Set as Default' : '设为默认模板'}
             </Button>
           ) : (
-            <Badge tone="component">当前默认</Badge>
+            <Badge tone="component">{isEn ? 'Default' : '当前默认'}</Badge>
           )}
 
           <Popover
@@ -161,7 +182,7 @@ export default function MasterPreviewPane({
                 loading={savingOpts}
                 onClick={toggle}
               >
-                版面设置
+                {isEn ? 'Layout' : '版面设置'}
               </Button>
             )}
           >
@@ -175,7 +196,8 @@ export default function MasterPreviewPane({
                       <button
                         key={sz}
                         type="button"
-                        onClick={() => void updatePaperOpts({ ...opts, paperSize: sz })}
+                        onClick={() => updatePaperOpts({ ...opts, paperSize: sz }, true)}
+                        aria-pressed={(opts.paperSize || 'a4') === sz}
                         className={`flex-1 h-7 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer ${
                           (opts.paperSize || 'a4') === sz
                             ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -194,11 +216,12 @@ export default function MasterPreviewPane({
                   </div>
                   <input
                     type="range"
+                    aria-label="正文字号"
                     min={11.5}
                     max={16}
                     step={0.5}
                     value={opts.fontSize ?? 13.5}
-                    onChange={e => void updatePaperOpts({ ...opts, fontSize: Number(e.target.value) })}
+                    onChange={e => updatePaperOpts({ ...opts, fontSize: Number(e.target.value) })}
                     className="w-full accent-[var(--action-primary-bg)]"
                   />
                 </div>
@@ -209,22 +232,23 @@ export default function MasterPreviewPane({
                   </div>
                   <input
                     type="range"
+                    aria-label="正文行距"
                     min={1.25}
                     max={1.9}
                     step={0.05}
                     value={opts.lineHeight ?? 1.6}
-                    onChange={e => void updatePaperOpts({ ...opts, lineHeight: Number(e.target.value) })}
+                    onChange={e => updatePaperOpts({ ...opts, lineHeight: Number(e.target.value) })}
                     className="w-full accent-[var(--action-primary-bg)]"
                   />
                 </div>
                 <Switch
                   checked={Boolean(opts.atsBlind)}
-                  onCheckedChange={v => void updatePaperOpts({ ...opts, atsBlind: v })}
+                  onCheckedChange={v => updatePaperOpts({ ...opts, atsBlind: v }, true)}
                   label="欧美无照片模式（派生继承）"
                 />
                 <Switch
                   checked={Boolean(opts.justify)}
-                  onCheckedChange={v => void updatePaperOpts({ ...opts, justify: v })}
+                  onCheckedChange={v => updatePaperOpts({ ...opts, justify: v }, true)}
                   label="正文两端对齐（派生继承）"
                 />
               </div>
@@ -235,12 +259,15 @@ export default function MasterPreviewPane({
         <div className="flex items-center gap-1.5 flex-wrap">
           <Tabs
             size="sm"
-            ariaLabel="大简历分支展示模式"
+            ariaLabel={isEn ? 'Master CV branch display mode' : '大简历分支展示模式'}
             value={branchMode}
             onChange={setBranchMode}
             options={[
-              { value: 'primary', label: compact ? '主本' : '主本阅读版' },
-              { value: 'all_branches', label: compact ? '全分支' : '全分支盘点' },
+              { value: 'primary', label: compact ? (isEn ? 'Primary' : '主本') : isEn ? 'Primary View' : '主本阅读版' },
+              {
+                value: 'all_branches',
+                label: compact ? (isEn ? 'All' : '全分支') : isEn ? 'All Branches' : '全分支盘点',
+              },
             ]}
           />
 
@@ -256,31 +283,31 @@ export default function MasterPreviewPane({
                 aria-haspopup="menu"
                 onClick={toggle}
               >
-                下载大简历
+                {isEn ? 'Export CV' : '下载大简历'}
               </Button>
             )}
             items={[
               {
                 id: 'pdf-print',
-                label: '矢量 PDF（浏览器打印 · 免费无水印）',
+                label: isEn ? 'Vector PDF (Browser Print)' : '矢量 PDF（浏览器打印）',
                 icon: 'printer',
                 onSelect: () => void printPdf(),
               },
               {
                 id: 'pdf-cloud',
-                label: '云端高清 PDF',
+                label: isEn ? 'Cloud HD PDF' : '云端高清 PDF',
                 icon: 'file-text',
                 onSelect: () => void exportCloud('pdf'),
               },
               {
                 id: 'png-cloud',
-                label: '云端高清 PNG 长图',
+                label: isEn ? 'Cloud HD PNG' : '云端高清 PNG 长图',
                 icon: 'image',
                 onSelect: () => void exportCloud('png'),
               },
               {
                 id: 'md',
-                label: '下载 Markdown 源码（.md）',
+                label: isEn ? 'Download Markdown (.md)' : '下载 Markdown 源码（.md）',
                 icon: 'code',
                 dividerBefore: true,
                 onSelect: () => exportMarkdown(),
@@ -304,7 +331,7 @@ export default function MasterPreviewPane({
           <PreviewPane
             ref={previewRef}
             md={masterMd}
-            skinCss={skinCss}
+            skinCss={skinUrl}
             seed={seed}
             opts={opts}
             autoFit

@@ -32,7 +32,10 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(mcpSerialized).toContain('resume_live_status')
     expect(mcpSerialized).toContain('resume_guidance_list')
     expect(mcpSerialized).toContain('resume_guidance_resolve')
-    expect(mcpSerialized).toContain('32')
+    expect(mcpSerialized).toContain('master_create')
+    expect(mcpSerialized).toContain('master_history')
+    expect(mcpSerialized).toContain('39')
+    expect(mcpSerialized).not.toContain('32 个')
 
     const ctrlCh = getDocChapter('agent-control', 'https://example.cvkit.test')
     const totalPrompts = ctrlCh.sections.reduce((acc, s) => acc + (s.prompts?.length ?? 0), 0)
@@ -106,5 +109,14 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
   it('does not hardcode production hostname in docsContent.ts', () => {
     const src = readFileSync(resolve(process.cwd(), 'web/src/features/docs/docsContent.ts'), 'utf8')
     expect(src).not.toContain('codecv.zalize.com')
+  })
+
+  it('keeps public/setup.ps1 free of UTF-8 BOM and keeps web/index.html aligned to 200 templates', () => {
+    const root = process.cwd()
+    const ps1Buf = readFileSync(resolve(root, 'public/setup.ps1'))
+    expect(ps1Buf[0] === 0xef && ps1Buf[1] === 0xbb && ps1Buf[2] === 0xbf).toBe(false)
+    const indexHtml = readFileSync(resolve(root, 'web/index.html'), 'utf8')
+    expect(indexHtml).toContain('200 套')
+    expect(indexHtml).not.toContain('160 套')
   })
 })

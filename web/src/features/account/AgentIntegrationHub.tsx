@@ -405,7 +405,7 @@ export default function AgentIntegrationHub({
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">VS Code / Copilot</span>
                 <Badge tone="accent">协议唤起</Badge>
               </div>
-              <p className="text-[11px] text-[var(--ink-muted)]">通过官方 `vscode:mcp/install` 协议一键写入工作区。</p>
+              <p className="text-[11px] text-[var(--ink-muted)]">通过官方 <code className="font-studio-mono px-1 rounded bg-[var(--surface-subtle)]">vscode:mcp/install</code> 协议一键写入工作区。</p>
             </div>
             <div className="flex items-center gap-1.5">
               <Button
@@ -471,7 +471,7 @@ export default function AgentIntegrationHub({
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Antigravity</span>
                 <Badge tone="neutral">MCP + Skill</Badge>
               </div>
-              <p className="text-[11px] text-[var(--ink-muted)]">自动写入 `mcp_config.json` 并同步 10 份简历专家 Playbook。</p>
+              <p className="text-[11px] text-[var(--ink-muted)]">自动写入 <code className="font-studio-mono px-1 rounded bg-[var(--surface-subtle)]">mcp_config.json</code> 并同步 10 份简历专家 Playbook。</p>
             </div>
             <div className="flex items-center gap-1.5">
               <Button
@@ -515,7 +515,7 @@ export default function AgentIntegrationHub({
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Codex CLI</span>
                 <Badge tone="neutral">TOML 自动写入</Badge>
               </div>
-              <p className="text-[11px] text-[var(--ink-muted)]">自动合并写入 `~/.codex/config.toml` 与全局 Skill 目录。</p>
+              <p className="text-[11px] text-[var(--ink-muted)]">自动合并写入 <code className="font-studio-mono px-1 rounded bg-[var(--surface-subtle)]">~/.codex/config.toml</code> 与全局 Skill 目录。</p>
             </div>
             <div className="flex items-center gap-1.5">
               <Button

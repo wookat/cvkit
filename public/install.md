@@ -34,7 +34,7 @@
   ```
 - **Windows PowerShell**:
   ```powershell
-  $env:CVKIT_TOKEN="<USER_TOKEN>"; & ([scriptblock]::Create((irm "https://codecv.zalize.com/setup.ps1")))
+  $env:CVKIT_TOKEN="<USER_TOKEN>"; & ([scriptblock]::Create((irm "https://codecv.zalize.com/setup.ps1").TrimStart([char]0xFEFF)))
   ```
 
 ---
@@ -45,9 +45,9 @@ MCP Endpoint：`https://codecv.zalize.com/api/mcp`（Streamable HTTP，Header：
 
 请根据你当前所处的客户端自动执行对应配置（若 Step 1 已运行官方 `setup.sh` / `setup.ps1`，请核对配置文件已包含 `cvkit`）：
 
-1. **Claude Code**：
+1. **Claude Code**（`--scope user` 全局生效）：
    ```bash
-   claude mcp add --transport http cvkit "https://codecv.zalize.com/api/mcp" --header "Authorization: Bearer <USER_TOKEN>"
+   claude mcp add --scope user --transport http cvkit "https://codecv.zalize.com/api/mcp" --header "Authorization: Bearer <USER_TOKEN>"
    ```
 2. **Codex CLI (`~/.codex/config.toml`)**：合并写入以下区块（若已存在 `[mcp_servers.cvkit]` 则原地更新）：
    ```toml
@@ -62,10 +62,17 @@ MCP Endpoint：`https://codecv.zalize.com/api/mcp`（Streamable HTTP，Header：
      "headers": { "Authorization": "Bearer <USER_TOKEN>" }
    }
    ```
-4. **Cursor / Windsurf (`~/.cursor/mcp.json` 或 `.cursor/mcp.json`)**：在 `mcpServers` 下合并写入：
+4. **Cursor (`~/.cursor/mcp.json` 或 `.cursor/mcp.json`)**：在 `mcpServers` 下合并写入：
    ```json
    "cvkit": {
      "url": "https://codecv.zalize.com/api/mcp",
+     "headers": { "Authorization": "Bearer <USER_TOKEN>" }
+   }
+   ```
+5. **Windsurf (`~/.codeium/windsurf/mcp_config.json`)**：在 `mcpServers` 下合并写入：
+   ```json
+   "cvkit": {
+     "serverUrl": "https://codecv.zalize.com/api/mcp",
      "headers": { "Authorization": "Bearer <USER_TOKEN>" }
    }
    ```

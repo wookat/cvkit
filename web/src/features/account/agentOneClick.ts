@@ -64,8 +64,8 @@ export function buildTerminalSetupCmd(
 ): string {
   if (shell === 'powershell') {
     return withBridge
-      ? `$env:CVKIT_TOKEN='${token}'; & ([scriptblock]::Create((irm '${origin}/setup.ps1'))) -Bridge`
-      : `$env:CVKIT_TOKEN='${token}'; & ([scriptblock]::Create((irm '${origin}/setup.ps1')))`
+      ? `$env:CVKIT_TOKEN='${token}'; & ([scriptblock]::Create((irm '${origin}/setup.ps1').TrimStart([char]0xFEFF))) -Bridge`
+      : `$env:CVKIT_TOKEN='${token}'; & ([scriptblock]::Create((irm '${origin}/setup.ps1').TrimStart([char]0xFEFF)))`
   }
   return withBridge
     ? `CVKIT_TOKEN='${token}' curl -fsSL '${origin}/setup.sh' | bash -s -- --bridge`
@@ -73,7 +73,7 @@ export function buildTerminalSetupCmd(
 }
 
 export function buildClaudeCliCmd(origin: string, token: string): string {
-  return `claude mcp add --transport http cvkit "${origin}/api/mcp" --header "Authorization: Bearer ${token}"`
+  return `claude mcp add --scope user --transport http cvkit "${origin}/api/mcp" --header "Authorization: Bearer ${token}"`
 }
 
 export function buildCodexTomlBlock(origin: string, token: string): string {

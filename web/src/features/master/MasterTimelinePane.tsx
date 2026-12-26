@@ -1,6 +1,7 @@
 // 人生经历修改时间线视图：按月分组、正/倒序切换、按操作来源筛选（手动 / 网页 Agent / 本地 Agent）、展开改前/改后快照与一键定位
 import { useMemo, useState } from 'react'
 import type { MasterActivityActor, MasterActivityItem } from '../../../../shared/types'
+import { useI18n } from '../../core/i18n'
 import { navigate } from '../../core/router'
 import { Badge, Button, EmptyState, Skeleton, Tabs } from '../../design-system'
 
@@ -60,6 +61,8 @@ export default function MasterTimelinePane({
   onRefresh: () => void
   onJumpItem?: (itemId: string) => void
 }) {
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const [expandedId, setExpandedId] = useState<string | number | null>(null)
 
   const grouped = useMemo(() => {
@@ -79,30 +82,30 @@ export default function MasterTimelinePane({
         <div className="flex items-center gap-2 flex-wrap">
           <Tabs
             size="sm"
-            ariaLabel="按操作来源筛选修改历史"
+            ariaLabel={isEn ? 'Filter history by source' : '按操作来源筛选修改历史'}
             value={actorFilter}
             onChange={onActorFilterChange}
             options={[
-              { value: 'all', label: '全部来源' },
-              { value: 'user', label: '手动编辑' },
-              { value: 'web_agent', label: '网页 Agent' },
-              { value: 'mcp_agent', label: '本地 Agent' },
+              { value: 'all', label: isEn ? 'All Sources' : '全部来源' },
+              { value: 'user', label: isEn ? 'Manual' : '手动编辑' },
+              { value: 'web_agent', label: isEn ? 'Web Agent' : '网页 Agent' },
+              { value: 'mcp_agent', label: isEn ? 'Local Agent' : '本地 Agent' },
             ]}
           />
           <Tabs
             size="sm"
-            ariaLabel="时间线排序方式"
+            ariaLabel={isEn ? 'Timeline order' : '时间线排序方式'}
             value={order}
             onChange={onOrderChange}
             options={[
-              { value: 'desc', label: '最新优先' },
-              { value: 'asc', label: '从头回顾' },
+              { value: 'desc', label: isEn ? 'Newest First' : '最新优先' },
+              { value: 'asc', label: isEn ? 'Chronological' : '从头回顾' },
             ]}
           />
         </div>
 
         <Button variant="secondary" size="sm" icon="refresh" onClick={onRefresh}>
-          刷新历史
+          {isEn ? 'Refresh' : '刷新历史'}
         </Button>
       </div>
 
@@ -115,8 +118,12 @@ export default function MasterTimelinePane({
       ) : grouped.length === 0 ? (
         <EmptyState
           icon="history"
-          title="暂无修改时间线记录"
-          description="你在大简历母库中新增经历、口语入库、派生分支或生成定制简历时，这里会自动按时间顺序沉淀完整成长轨迹。"
+          title={isEn ? 'No timeline entries yet' : '暂无修改时间线记录'}
+          description={
+            isEn
+              ? 'Every edit, spoken capture, branch derivation, or tailored resume you create is recorded here chronologically.'
+              : '你在大简历母库中新增经历、口语入库、派生分支或生成定制简历时，这里会自动按时间顺序沉淀完整成长轨迹。'
+          }
         />
       ) : (
         <div className="space-y-5">

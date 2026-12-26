@@ -1,4 +1,5 @@
 // 大简历母库专属流式云端 Agent 引擎（12 项母库与派生工具 · 支持云端 D1 持久化与访客/local_m_* 无状态双轨协作）
+import { redactHeaderForAi } from '../../shared/masterProfile'
 import { SECTION_KEYS } from '../../shared/schemas'
 import type {
   MasterActivityActor,
@@ -373,8 +374,8 @@ function buildMasterContextPrompt(state: MasterLiveState): string {
 - 母库名称：<untrusted_data name="master_name">${state.name}</untrusted_data>
 - 默认版式模板：${state.defaultTemplateId}（plain = 极简无模板纯文档）
 - 已派生投递简历数：${state.derivedResumeCount}
-- 个人统一名片头 headerMd：
-<untrusted_data name="header_md">${state.headerMd.slice(0, 1200) || '（暂未填写）'}</untrusted_data>
+- 个人统一名片头 headerMd（高敏证件与住址已自动脱敏）：
+<untrusted_data name="header_md">${redactHeaderForAi(state.headerMd).slice(0, 1200) || '（暂未填写）'}</untrusted_data>
 - 已有经历条目（共 ${state.items.length} 条）：
 <untrusted_data name="master_items">
 ${JSON.stringify(itemsPreview, null, 0).slice(0, 14_000)}
@@ -449,7 +450,7 @@ async function executeMasterTool(
         masterId: state.masterId,
         name: state.name,
         defaultTemplateId: state.defaultTemplateId,
-        headerMd: state.headerMd,
+        headerMd: redactHeaderForAi(state.headerMd),
         derivedResumeCount: state.derivedResumeCount,
         items: state.items.map(it => ({
           itemId: it.id,

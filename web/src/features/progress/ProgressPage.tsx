@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ProgressEvent, ProgressRecord, ProgressStage, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
@@ -25,6 +26,10 @@ import {
   type BadgeTone,
 } from '../../design-system'
 
+type ProgressTrack = 'job' | 'academic'
+
+const TRACK_STORAGE_KEY = 'cvkit_progress_track_v1'
+
 const STAGES: ReadonlyArray<ProgressStage> = [
   '已投递',
   '筛选中',
@@ -35,6 +40,60 @@ const STAGES: ReadonlyArray<ProgressStage> = [
   'Offer',
   '流程终止',
 ]
+
+const STAGE_LABELS: Readonly<
+  Record<ProgressTrack, { zh: Readonly<Record<ProgressStage, string>>; en: Readonly<Record<ProgressStage, string>> }>
+> = {
+  job: {
+    zh: {
+      已投递: '已投递',
+      筛选中: '筛选中',
+      笔试: '笔试',
+      一面: '一面',
+      二面: '二面',
+      三面: '三面',
+      Offer: 'Offer',
+      流程终止: '流程终止',
+    },
+    en: {
+      已投递: 'Applied',
+      筛选中: 'Screening',
+      笔试: 'OA / Test',
+      一面: 'Round 1',
+      二面: 'Round 2',
+      三面: 'Final Round',
+      Offer: 'Offer',
+      流程终止: 'Closed',
+    },
+  },
+  academic: {
+    zh: {
+      已投递: '套磁 / 网申',
+      筛选中: '材料初审',
+      笔试: '科研测试',
+      一面: 'PI 面试',
+      二面: '委员会面试',
+      三面: '终面 / Funding',
+      Offer: 'Offer / Admission',
+      流程终止: '流程终止',
+    },
+    en: {
+      已投递: 'Outreach / Applied',
+      筛选中: 'Committee Review',
+      笔试: 'Research Test',
+      一面: 'PI Interview',
+      二面: 'Panel Interview',
+      三面: 'Final / Funding',
+      Offer: 'Offer / Admission',
+      流程终止: 'Closed',
+    },
+  },
+}
+
+function stageLabel(stage: string, track: ProgressTrack, isEn: boolean): string {
+  const dict = STAGE_LABELS[track][isEn ? 'en' : 'zh'] as Record<string, string>
+  return dict[stage] ?? stage
+}
 
 const AVATAR_COLORS = ['#0072E5', '#7B2CBF', '#0D7A40', '#D93818', '#0F766E', '#4F46E5'] as const
 
@@ -67,8 +126,28 @@ function safeHref(raw?: string): string | null {
 
 export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeId: string) => void }) {
   const { isAuthed } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
+
+  const [track, setTrack] = useState<ProgressTrack>(() => {
+    try {
+      return localStorage.getItem(TRACK_STORAGE_KEY) === 'academic' ? 'academic' : 'job'
+    } catch {
+      return 'job'
+    }
+  })
+  const handleTrackChange = (next: ProgressTrack) => {
+    setTrack(next)
+    try {
+      localStorage.setItem(TRACK_STORAGE_KEY, next)
+    } catch {
+      // ignore storage errors
+    }
+  }
+  const stText = useCallback((stage: string) => stageLabel(stage, track, isEn), [track, isEn])
+  const isAcademic = track === 'academic'
 
   const [list, setList] = useState<ProgressRecord[]>([])
   const [resumes, setResumes] = useState<ResumeSummary[]>([])
@@ -156,30 +235,49 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       await repo.updateProgress(p.id, { status: nextStatus })
       load()
       if (openTimeline[p.id]) await loadTimeline(p.id)
-      toast(`「${p.name || p.post}」已更新为 ${nextStatus}`, 'success')
+      toast(
+        isEn
+          ? `Updated "${p.name || p.post}" to ${stText(nextStatus)}`
+          : `「${p.name || p.post}」已更新为 ${stText(nextStatus)}`,
+        'success',
+      )
     } catch (e: unknown) {
-      toast(`更新阶段失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`${isEn ? 'Failed to update stage: ' : '更新阶段失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
   const handleDelete = async (p: ProgressRecord) => {
-    const ok = await confirm(`确认删除「${p.name || p.post || '该条'}」投递记录？`, {
-      title: '删除投递记录',
-      danger: true,
-    })
+    const ok = await confirm(
+      isEn
+        ? `Delete application record "${p.name || p.post || 'Untitled'}"?`
+        : `确认删除「${p.name || p.post || '该条'}」投递记录？`,
+      {
+        title: isEn ? 'Delete application' : '删除投递记录',
+        danger: true,
+      },
+    )
     if (!ok) return
     try {
       await repo.delProgress(p.id)
-      toast('已删除投递记录')
+      toast(isEn ? 'Application deleted' : '已删除投递记录')
       load()
     } catch (e: unknown) {
-      toast(`删除失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`${isEn ? 'Delete failed: ' : '删除失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
   const handleAdd = async () => {
     if (!f.name.trim() && !f.post.trim()) {
-      toast('请至少填写公司或岗位', 'error')
+      toast(
+        isEn
+          ? isAcademic
+            ? 'Please enter at least a university/lab or program'
+            : 'Please enter at least a company or role'
+          : isAcademic
+            ? '请至少填写院校/课题组或申请项目'
+            : '请至少填写公司或岗位',
+        'error',
+      )
       return
     }
     try {
@@ -203,10 +301,10 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
         status: '已投递',
         resumeId: '',
       })
-      toast('已记录投递', 'success')
+      toast(isEn ? 'Application recorded' : '已记录投递', 'success')
       load()
     } catch (e: unknown) {
-      toast(`添加投递失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      toast(`${isEn ? 'Failed to add record: ' : '添加投递失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
     }
   }
 
@@ -228,9 +326,11 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             </span>
             <div className="min-w-0">
               <div className="font-semibold text-[13px] flex items-center gap-1.5 flex-wrap">
-                <span className="truncate">{p.name || '未填公司'}</span>
-                <Badge tone={stageTone(p.status)}>{p.status}</Badge>
-                {isLocalId(p.id) && <Badge tone="neutral">本地</Badge>}
+                <span className="truncate">
+                  {p.name || (isEn ? (isAcademic ? 'Untitled Institution' : 'Untitled Company') : isAcademic ? '未填院校' : '未填公司')}
+                </span>
+                <Badge tone={stageTone(p.status)}>{stText(p.status)}</Badge>
+                {isLocalId(p.id) && <Badge tone="neutral">{isEn ? 'Local' : '本地'}</Badge>}
               </div>
               <div className="text-xs text-[var(--ink-secondary)] truncate mt-0.5">
                 {[p.post, p.workLocation, p.channel].filter(Boolean).join(' · ') || '—'}
@@ -247,7 +347,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs text-[var(--accent-fg)] hover:underline shrink-0"
             >
-              <span>JD</span>
+              <span>{isAcademic ? (isEn ? 'Portal' : '官网') : 'JD'}</span>
               <Icon name="external-link" size={12} />
             </a>
           )}
@@ -255,7 +355,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
 
         <div className="grid grid-cols-2 gap-2">
           <Select
-            aria-label="投递状态"
+            aria-label={isEn ? 'Application stage' : '投递状态'}
             controlSize="sm"
             className="text-xs"
             value={p.status}
@@ -263,12 +363,12 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
           >
             {STAGES.map(x => (
               <option key={x} value={x}>
-                {x}
+                {stText(x)}
               </option>
             ))}
           </Select>
           <Select
-            aria-label="绑定简历"
+            aria-label={isEn ? 'Linked resume' : '绑定简历'}
             controlSize="sm"
             className="text-xs"
             value={p.resumeId || ''}
@@ -277,11 +377,14 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 await repo.updateProgress(p.id, { resumeId: e.target.value || null })
                 load()
               } catch (err: unknown) {
-                toast(`更新绑定简历失败：${err instanceof Error ? err.message : String(err)}`, 'error')
+                toast(
+                  `${isEn ? 'Failed to link resume: ' : '更新绑定简历失败：'}${err instanceof Error ? err.message : String(err)}`,
+                  'error',
+                )
               }
             }}
           >
-            <option value="">未绑定简历</option>
+            <option value="">{isEn ? 'No resume linked' : '未绑定简历'}</option>
             {resumes.map(r => (
               <option key={r.id} value={r.id}>
                 {r.title || r.templateId}
@@ -293,7 +396,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
         <div className="flex items-center gap-2 flex-wrap">
           {nxt && (
             <Button variant="accent" size="sm" iconRight="arrow-right" onClick={() => void changeStatus(p, nxt)}>
-              推进至 {nxt}
+              {isEn ? `Advance to ${stText(nxt)}` : `推进至 ${stText(nxt)}`}
             </Button>
           )}
           {p.resumeId && (
@@ -317,11 +420,24 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
 
         {isEditing && (
           <div className="space-y-2 border-t border-[var(--border-default)] pt-2.5">
-            <Input label="岗位链接" placeholder="https://…" value={editLink} onChange={e => setEditLink(e.target.value)} />
+            <Input
+              label={isEn ? 'Application / JD URL' : '岗位链接'}
+              placeholder="https://…"
+              value={editLink}
+              onChange={e => setEditLink(e.target.value)}
+            />
             <Textarea
-              label="面试备注"
+              label={isEn ? 'Notes' : '面试备注'}
               className="h-16 text-xs"
-              placeholder="面试官风格 / 薪资区间 / 跟进提醒…"
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'Advisor feedback / funding / deadlines…'
+                    : 'Interviewer notes / salary range / follow-up…'
+                  : isAcademic
+                    ? '导师反馈 / 奖学金情况 / 截止日期提醒…'
+                    : '面试官风格 / 薪资区间 / 跟进提醒…'
+              }
               value={editMark}
               onChange={e => setEditMark(e.target.value)}
             />
@@ -333,17 +449,17 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                   try {
                     await repo.updateProgress(p.id, { link: editLink.trim(), mark: editMark.trim() })
                     setEditingId(null)
-                    toast('已保存备注与链接', 'success')
+                    toast(isEn ? 'Saved notes & link' : '已保存备注与链接', 'success')
                     load()
                   } catch (e: unknown) {
-                    toast(`保存失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+                    toast(`${isEn ? 'Save failed: ' : '保存失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
                   }
                 }}
               >
-                保存
+                {isEn ? 'Save' : '保存'}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setEditingId(null)}>
-                取消
+                {isEn ? 'Cancel' : '取消'}
               </Button>
             </div>
           </div>
@@ -363,32 +479,32 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               setEditMark(p.mark || '')
             }}
           >
-            {isEditing ? '收起编辑' : '备注/链接'}
+            {isEditing ? (isEn ? 'Close' : '收起编辑') : isEn ? 'Notes / Link' : '备注/链接'}
           </button>
           <button
             type="button"
             className="hover:text-[var(--ink-primary)] cursor-pointer"
             onClick={() => void toggleTimeline(p.id)}
           >
-            {showTl ? '收起时间线' : '时间线'}
+            {showTl ? (isEn ? 'Hide timeline' : '收起时间线') : isEn ? 'Timeline' : '时间线'}
           </button>
           <button
             type="button"
             className="text-[var(--status-danger-fg)] hover:underline ml-auto cursor-pointer"
             onClick={() => void handleDelete(p)}
           >
-            删除
+            {isEn ? 'Delete' : '删除'}
           </button>
         </div>
 
         {showTl && (
           <div className="border-t border-[var(--border-default)] pt-2 space-y-1 text-xs">
             {!evs.length ? (
-              <div className="text-[var(--ink-muted)]">暂无历史状态变更</div>
+              <div className="text-[var(--ink-muted)]">{isEn ? 'No status history yet' : '暂无历史状态变更'}</div>
             ) : (
               evs.map((ev, i) => (
                 <div key={ev.id ?? i} className="flex items-center justify-between gap-2">
-                  <Badge tone={stageTone(ev.status)}>{ev.status}</Badge>
+                  <Badge tone={stageTone(ev.status)}>{stText(ev.status)}</Badge>
                   <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
                     {new Date(ev.time).toLocaleString()}
                   </span>
@@ -404,13 +520,23 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title="投递进度追踪"
+        title={isEn ? (isAcademic ? 'Academic / PhD Applications' : 'Application Tracker') : isAcademic ? '海外 · 申博学术追踪' : '投递进度追踪'}
         badge={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <Badge tone="neutral" size="md" className="font-studio-mono">
-              {list.length} 条
+              {isEn ? `${list.length} records` : `${list.length} 条`}
             </Badge>
-            {!isAuthed && <Badge tone="accent">本地模式</Badge>}
+            {!isAuthed && <Badge tone="accent">{isEn ? 'Local Mode' : '本地模式'}</Badge>}
+            <Tabs
+              size="sm"
+              ariaLabel={isEn ? 'Tracking mode' : '投递场景切换'}
+              value={track}
+              onChange={handleTrackChange}
+              options={[
+                { value: 'job', label: isEn ? 'Job Search' : '求职投递' },
+                { value: 'academic', label: isEn ? 'Global / PhD' : '海外·申博学术' },
+              ]}
+            />
           </div>
         }
         actions={
@@ -418,18 +544,26 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             <SearchInput
               value={q}
               onChange={setQ}
-              ariaLabel="搜索投递记录"
-              placeholder="搜索公司 / 岗位 / 地点…"
+              ariaLabel={isEn ? 'Search applications' : '搜索投递记录'}
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'Search university / lab / program…'
+                    : 'Search company / role / city…'
+                  : isAcademic
+                    ? '搜索院校 / 课题组 / 国家…'
+                    : '搜索公司 / 岗位 / 地点…'
+              }
               className="w-full sm:w-56"
             />
             <Tabs
               size="sm"
-              ariaLabel="视图切换"
+              ariaLabel={isEn ? 'View mode' : '视图切换'}
               value={view}
               onChange={setView}
               options={[
-                { value: 'table', label: '表格', icon: 'table' },
-                { value: 'cards', label: '卡片', icon: 'layout-grid' },
+                { value: 'table', label: isEn ? 'Table' : '表格', icon: 'table' },
+                { value: 'cards', label: isEn ? 'Cards' : '卡片', icon: 'layout-grid' },
               ]}
             />
             <Button
@@ -438,7 +572,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               icon={showAddForm ? 'chevron-up' : 'plus'}
               onClick={() => setShowAddForm(v => !v)}
             >
-              {showAddForm ? '收起录入' : '记录投递'}
+              {showAddForm ? (isEn ? 'Hide Form' : '收起录入') : isEn ? 'Add Application' : '记录投递'}
             </Button>
           </>
         }
@@ -447,15 +581,21 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       {/* 3-KPI 扁平漏斗汇总条（柔和色块，零阴影） */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
-          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">总投递</span>
+          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">
+            {isEn ? 'Total' : isAcademic ? '总申请' : '总投递'}
+          </span>
           <span className="font-studio-mono text-[16px] font-bold text-[var(--ink-primary)]">{list.length}</span>
         </div>
         <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
-          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">面试中</span>
+          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">
+            {isEn ? 'Interviewing' : '面试中'}
+          </span>
           <span className="font-studio-mono text-[16px] font-bold text-[var(--accent-fg)]">{interviewingCount}</span>
         </div>
         <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
-          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">Offer</span>
+          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">
+            {isAcademic ? 'Offer / Ad.' : 'Offer'}
+          </span>
           <span className="font-studio-mono text-[16px] font-bold text-[var(--status-success-fg)]">{offerCount}</span>
         </div>
       </div>
@@ -471,7 +611,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          全部 ({counts['全部'] || 0})
+          {isEn ? `All (${counts['全部'] || 0})` : `全部 (${counts['全部'] || 0})`}
         </button>
         {STAGES.map(st => {
           const n = counts[st] || 0
@@ -487,7 +627,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                   : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              {st} ({n})
+              {stText(st)} ({n})
             </button>
           )
         })}
@@ -496,45 +636,89 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       {/* 可折叠新建投递表单 */}
       {showAddForm && (
         <Card padding="md" className="space-y-3">
-          <div className="text-xs font-semibold text-[var(--ink-primary)]">记录新的投递</div>
+          <div className="text-xs font-semibold text-[var(--ink-primary)]">
+            {isEn
+              ? isAcademic
+                ? 'Record New Program / Lab Application'
+                : 'Record New Application'
+              : isAcademic
+                ? '记录新的申博 / 学术申请'
+                : '记录新的投递'}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
             <Input
-              label="公司名称 *"
-              placeholder="如：字节跳动 / Figma"
+              label={isEn ? (isAcademic ? 'University / Lab *' : 'Company *') : isAcademic ? '目标院校 / 课题组 *' : '公司名称 *'}
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'e.g. ETH Zurich / Stanford SAIL'
+                    : 'e.g. Stripe / Figma'
+                  : isAcademic
+                    ? '如：ETH Zurich / 清华 AI 研究院'
+                    : '如：字节跳动 / Figma'
+              }
               value={f.name}
               onChange={e => setF({ ...f, name: e.target.value })}
             />
             <Input
-              label="投递岗位"
-              placeholder="如：前端开发工程师"
+              label={isEn ? (isAcademic ? 'Program / Advisor' : 'Role') : isAcademic ? '申请项目 / 导师方向' : '投递岗位'}
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'e.g. PhD in CS · Prof. Smith'
+                    : 'e.g. Senior Frontend Engineer'
+                  : isAcademic
+                    ? '如：PhD in ML · Prof. Zhang'
+                    : '如：前端开发工程师'
+              }
               value={f.post}
               onChange={e => setF({ ...f, post: e.target.value })}
             />
             <Select
-              label="当前阶段"
+              label={isEn ? 'Current Stage' : '当前阶段'}
               value={f.status}
               onChange={e => setF({ ...f, status: e.target.value as ProgressStage })}
             >
               {STAGES.map(st => (
                 <option key={st} value={st}>
-                  {st}
+                  {stText(st)}
                 </option>
               ))}
             </Select>
             <Input
-              label="工作城市"
-              placeholder="如：上海 / 北京 / 远程"
+              label={isEn ? (isAcademic ? 'Country / City' : 'Location') : isAcademic ? '国家 / 城市' : '工作城市'}
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'e.g. Zurich / Boston'
+                    : 'e.g. London / Remote'
+                  : isAcademic
+                    ? '如：瑞士苏黎世 / 美国波士顿'
+                    : '如：上海 / 北京 / 远程'
+              }
               value={f.workLocation}
               onChange={e => setF({ ...f, workLocation: e.target.value })}
             />
             <Input
-              label="投递渠道"
-              placeholder="官网 / 内推 / Boss"
+              label={isEn ? (isAcademic ? 'Portal / Channel' : 'Channel') : isAcademic ? '申请通道' : '投递渠道'}
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'Portal / Cold Email / Referral'
+                    : 'Careers / Referral / LinkedIn'
+                  : isAcademic
+                    ? '网申系统 / 套磁邮件 / 导师推荐'
+                    : '官网 / 内推 / Boss'
+              }
               value={f.channel}
               onChange={e => setF({ ...f, channel: e.target.value })}
             />
-            <Select label="绑定简历" value={f.resumeId} onChange={e => setF({ ...f, resumeId: e.target.value })}>
-              <option value="">暂不绑定</option>
+            <Select
+              label={isEn ? 'Linked Resume' : '绑定简历'}
+              value={f.resumeId}
+              onChange={e => setF({ ...f, resumeId: e.target.value })}
+            >
+              <option value="">{isEn ? 'None' : '暂不绑定'}</option>
               {resumes.map((r, idx) => (
                 <option key={r.id} value={r.id}>
                   {`${r.title || r.templateId} · ${new Date(r.updatedAt || Date.now()).toLocaleDateString()} #${idx + 1}`}
@@ -544,19 +728,27 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
             <Input
-              label="岗位 JD 链接（可选）"
+              label={isEn ? (isAcademic ? 'Program / Portal URL (optional)' : 'Job JD URL (optional)') : isAcademic ? '网申 / 课题组链接（可选）' : '岗位 JD 链接（可选）'}
               placeholder="https://…"
               value={f.link}
               onChange={e => setF({ ...f, link: e.target.value })}
             />
             <Input
-              label="备注（可选）"
-              placeholder="面试官风格 / 薪资区间 / 跟进提醒"
+              label={isEn ? 'Notes (optional)' : '备注（可选）'}
+              placeholder={
+                isEn
+                  ? isAcademic
+                    ? 'Deadline / GRE & TOEFL / Advisor reply'
+                    : 'Interviewer notes / salary range / follow-up'
+                  : isAcademic
+                    ? '截止日期 / 推荐信状态 / 导师回复要点'
+                    : '面试官风格 / 薪资区间 / 跟进提醒'
+              }
               value={f.mark}
               onChange={e => setF({ ...f, mark: e.target.value })}
             />
             <Button variant="primary" size="md" icon="plus" onClick={() => void handleAdd()}>
-              添加投递
+              {isEn ? 'Add Record' : '添加投递'}
             </Button>
           </div>
         </Card>
@@ -571,11 +763,23 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       ) : !filtered.length ? (
         <EmptyState
           icon="briefcase"
-          title={list.length ? '当前筛选下暂无记录' : '还没有投递记录'}
+          title={
+            list.length
+              ? isEn
+                ? 'No matching records'
+                : '当前筛选下暂无记录'
+              : isEn
+                ? 'No applications tracked yet'
+                : '还没有投递记录'
+          }
           description={
             list.length
-              ? '试试切换到「全部」阶段或清空搜索关键词。'
-              : '在上方录入第一条投递，系统会自动追踪 8 个面试阶段与历史时间线。'
+              ? isEn
+                ? 'Try switching to "All" stages or clearing your search query.'
+                : '试试切换到「全部」阶段或清空搜索关键词。'
+              : isEn
+                ? 'Add your first application above to track 8 funnel stages and full status history.'
+                : '在上方录入第一条投递，系统会自动追踪 8 个面试阶段与历史时间线。'
           }
           action={
             list.length ? (
@@ -587,7 +791,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                   setQ('')
                 }}
               >
-                查看全部记录
+                {isEn ? 'Show All' : '查看全部记录'}
               </Button>
             ) : undefined
           }
@@ -600,12 +804,16 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 <table className="w-full text-xs text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px] text-[var(--ink-muted)]">
-                      <th className="py-2.5 px-4 font-medium">公司与岗位</th>
-                      <th className="py-2.5 px-3 font-medium">地点与渠道</th>
-                      <th className="py-2.5 px-3 font-medium">当前阶段</th>
-                      <th className="py-2.5 px-3 font-medium">绑定简历</th>
-                      <th className="py-2.5 px-3 font-medium">更新</th>
-                      <th className="py-2.5 px-4 font-medium text-right">快捷操作</th>
+                      <th className="py-2.5 px-4 font-medium">
+                        {isEn ? (isAcademic ? 'Institution & Program' : 'Company & Role') : isAcademic ? '院校与项目' : '公司与岗位'}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {isEn ? 'Location & Channel' : '地点与渠道'}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">{isEn ? 'Stage' : '当前阶段'}</th>
+                      <th className="py-2.5 px-3 font-medium">{isEn ? 'Resume' : '绑定简历'}</th>
+                      <th className="py-2.5 px-3 font-medium">{isEn ? 'Updated' : '更新'}</th>
+                      <th className="py-2.5 px-4 font-medium text-right">{isEn ? 'Actions' : '快捷操作'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-default)]">
@@ -626,13 +834,22 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                               </span>
                               <div className="min-w-0">
                                 <div className="font-semibold text-[13px] text-[var(--ink-primary)] flex items-center gap-1.5">
-                                  <span>{p.name || '未填公司'}</span>
+                                  <span>
+                                    {p.name ||
+                                      (isEn
+                                        ? isAcademic
+                                          ? 'Untitled Institution'
+                                          : 'Untitled Company'
+                                        : isAcademic
+                                          ? '未填院校'
+                                          : '未填公司')}
+                                  </span>
                                   {href && (
                                     <a
                                       href={href}
                                       target="_blank"
                                       rel="noreferrer"
-                                      aria-label={`打开 ${p.name} 岗位 JD`}
+                                      aria-label={isEn ? `Open link for ${p.name}` : `打开 ${p.name} 岗位 JD`}
                                       className="text-[var(--accent-fg)] hover:underline"
                                     >
                                       <Icon name="external-link" size={12} />
@@ -648,11 +865,13 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                                 {showTl && (
                                   <div className="mt-2 pt-2 border-t border-[var(--border-default)] space-y-1">
                                     {!evs.length ? (
-                                      <span className="text-[11px] text-[var(--ink-muted)]">暂无历史状态变更</span>
+                                      <span className="text-[11px] text-[var(--ink-muted)]">
+                                        {isEn ? 'No status history yet' : '暂无历史状态变更'}
+                                      </span>
                                     ) : (
                                       evs.map((ev, i) => (
                                         <div key={ev.id ?? i} className="flex items-center gap-2 text-[11px]">
-                                          <Badge tone={stageTone(ev.status)}>{ev.status}</Badge>
+                                          <Badge tone={stageTone(ev.status)}>{stText(ev.status)}</Badge>
                                           <span className="font-studio-mono text-[var(--ink-muted)]">
                                             {new Date(ev.time).toLocaleString()}
                                           </span>
@@ -669,14 +888,14 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                           </td>
                           <td className="py-3 px-3 align-top">
                             <select
-                              aria-label={`修改「${p.name}」投递阶段`}
+                              aria-label={isEn ? `Change stage for ${p.name}` : `修改「${p.name}」投递阶段`}
                               className="h-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] text-xs px-2 cursor-pointer"
                               value={p.status}
                               onChange={e => void changeStatus(p, e.target.value as ProgressStage)}
                             >
                               {STAGES.map(x => (
                                 <option key={x} value={x}>
-                                  {x}
+                                  {stText(x)}
                                 </option>
                               ))}
                             </select>
@@ -692,7 +911,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                                 <span className="truncate">{rTitle(p.resumeId) || p.resumeId.slice(0, 8)}</span>
                               </button>
                             ) : (
-                              <span className="text-[var(--ink-muted)]">未绑定</span>
+                              <span className="text-[var(--ink-muted)]">{isEn ? 'Unlinked' : '未绑定'}</span>
                             )}
                           </td>
                           <td className="py-3 px-3 align-top font-studio-mono text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
@@ -702,18 +921,18 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                             <div className="flex items-center justify-end gap-1">
                               {nxt && (
                                 <Button variant="accent" size="sm" iconRight="arrow-right" onClick={() => void changeStatus(p, nxt)}>
-                                  {nxt}
+                                  {stText(nxt)}
                                 </Button>
                               )}
                               <IconButton
                                 icon="history"
-                                label="查看状态时间线"
+                                label={isEn ? 'Toggle status timeline' : '查看状态时间线'}
                                 size="sm"
                                 onClick={() => void toggleTimeline(p.id)}
                               />
                               <IconButton
                                 icon="trash"
-                                label={`删除「${p.name || p.post}」`}
+                                label={isEn ? `Delete ${p.name || p.post}` : `删除「${p.name || p.post}」`}
                                 size="sm"
                                 className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                                 onClick={() => void handleDelete(p)}

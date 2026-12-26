@@ -163,13 +163,14 @@ export async function syncAllLocalToCloud(
   let syncedProgress = 0
   let quotaReached = false
 
-  // 1. 幂等同步包含条目、已自定义抬头/默认皮肤（或非唯一默认）的本地大简历母库；每条立即记录 syncedCloudId
+  // 1. 幂等同步包含条目、已自定义抬头/默认皮肤/名称（或非唯一默认）的本地大简历母库；每条立即记录 syncedCloudId
   for (const m of snap.masters) {
     const items = snap.items.filter(i => i.masterId === m.id)
     const hasCustomSettings = Boolean(
       (m.headerMd || '').trim() ||
         (m.defaultTemplateId && m.defaultTemplateId !== 'plain') ||
-        (m.defaultPaperOptsJson && m.defaultPaperOptsJson !== '{}'),
+        (m.defaultPaperOptsJson && m.defaultPaperOptsJson !== '{}') ||
+        (m.name && m.name !== '我的大简历'),
     )
     if (!items.length && !hasCustomSettings && snap.masters.length === 1) continue
     const res = await ensureMasterSynced(m, snap, cloudApi, store, idMap)
@@ -204,7 +205,13 @@ export async function syncAllLocalToCloud(
         await cloudApi.saveSelections(cr.id, mappedSels)
       }
       if (r.extras && Object.keys(r.extras).length) {
-        await cloudApi.saveExtras(cr.id, r.extras)
+        const cleanExtras: Record<string, string> = {}
+        for (const k of ['photo', 'paper_opts', 'share_on'] as const) {
+          if (typeof r.extras[k] === 'string') cleanExtras[k] = r.extras[k]
+        }
+        if (Object.keys(cleanExtras).length) {
+          await cloudApi.saveExtras(cr.id, cleanExtras)
+        }
       }
       idMap[r.id] = cr.id
       syncedResumes++

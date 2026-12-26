@@ -151,7 +151,13 @@ export default function mcpRoute() {
       return buildResumeLinks(origin, resumeId, token, shared)
     }
 
-    const server = new McpServer({ name: 'cvkit', version: '3.0.0' })
+    const server = new McpServer(
+      { name: 'cvkit', version: '3.2.0' },
+      {
+        instructions:
+          'cvkit MCP v3.2 (39 tools): 200 pure-language official flagship templates (fg_*), CVMD 1.0 Markdown, full Master Resume Workbench (12 tools), visual inspect PNG, ATS audit, live watch & guidance.',
+      },
+    )
 
     // =========================================================================
     // 1. 模板与结构化片段发现（2 工具）
@@ -325,7 +331,7 @@ export default function mcpRoute() {
       async ({ masterId, mode }) => {
         const preview = await buildCloudMasterPreview(db, c.env.DB, userId, masterId, mode)
         if (!preview) return toolErr('not_found', '大简历母库不存在')
-        return jsonText({ ...preview, markdown: preview.md })
+        return jsonText(preview)
       },
     )
 
@@ -1072,7 +1078,13 @@ export default function mcpRoute() {
           afterState: beforeState ? { ...beforeState, contentMd: res.md } : null,
         })
         const links = await linksFor(resumeId)
-        return jsonText({ ok: true, resumeId, changedLines: res.changedLines.map(n => n + 1), ...links })
+        return jsonText({
+          ok: true,
+          resumeId,
+          changedLines: res.changedLines.map(n => n + 1),
+          ...(res.updatedLine !== undefined ? { updatedLine: res.updatedLine } : {}),
+          ...links,
+        })
       },
     )
 
@@ -1093,7 +1105,10 @@ export default function mcpRoute() {
         paragraphGap: z.number().min(0).max(24).optional(),
         moduleGap: z.number().min(0).max(36).optional(),
         justify: z.boolean().optional(),
-        elementStyles: z.record(z.string(), z.unknown()).optional(),
+        elementStyles: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe('细粒度元素排版覆盖表，键支持 h1/h2/h3/body/li/blockquote/code，值可含 fontSize/marginTop/marginBottom/lineHeight/color'),
         customCss: z.string().max(3000).optional(),
         reset: z.boolean().optional().default(false),
         summary: z.string().max(180).optional(),
@@ -1589,14 +1604,30 @@ export default function mcpRoute() {
       },
     )
 
-    server.tool('resume_versions', '列出简历最近 30 条自动保存的历史快照（可随时回滚）', { resumeId: z.string() }, async ({ resumeId }) => {
+    server.tool('resume_versions', '列出简历最近 30 条自动保存的历史快照（含行数/字数与正文摘要，便于精准回滚）', { resumeId: z.string() }, async ({ resumeId }) => {
       if (!(await ownR(resumeId))) return toolErr('not_found', '简历不存在')
       const res = await c.env.DB.prepare(
-        'SELECT id, substr(content_md,1,80) AS preview, created_at AS createdAt FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30',
+        'SELECT id, content_md AS contentMd, created_at AS createdAt FROM resume_version WHERE resume_id=? ORDER BY created_at DESC LIMIT 30',
       )
         .bind(resumeId)
-        .all<{ id: string; preview: string; createdAt: number }>()
-      return jsonText({ resumeId, versions: res.results ?? [] })
+        .all<{ id: string; contentMd: string; createdAt: number }>()
+      const versions = (res.results ?? []).map(row => {
+        const md = row.contentMd || ''
+        const lines = md ? md.split('\n') : []
+        const bodyLine =
+          lines.find(l => {
+            const t = l.trim()
+            return t && !t.startsWith(':::') && t !== '|||' && !t.startsWith('![') && !t.startsWith('# ')
+          }) || lines[0] || ''
+        return {
+          id: row.id,
+          lineCount: lines.length,
+          charCount: md.length,
+          preview: bodyLine.trim().slice(0, 100),
+          createdAt: row.createdAt,
+        }
+      })
+      return jsonText({ resumeId, versions })
     })
 
     server.tool(

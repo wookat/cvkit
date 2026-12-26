@@ -231,10 +231,10 @@ export function migrateImageConfigKey<T>(
   return Object.keys(next).length > 0 ? next : undefined
 }
 
-/** 导出 .md 时自动将站内相对短链 /i/<hex>.<ext> 补全为绝对 URL，确保外部阅读器/编辑器开箱可见（跳过代码块与行内代码） */
+/** 导出 .md 时自动将站内相对短链 /i/<hex>.<ext> 与内置图片 /images/... 补全为绝对 URL，确保外部阅读器/编辑器开箱可见（跳过代码块与行内代码） */
 export function expandMediaUrlsForExport(md: string, origin: string): string {
   const cleanOrigin = String(origin || '').replace(/\/+$/, '')
-  if (!cleanOrigin || !md.includes('/i/')) return md
+  if (!cleanOrigin || (!md.includes('/i/') && !md.includes('/images/'))) return md
   const lines = md.split('\n')
   let inFence = false
   return lines
@@ -243,7 +243,7 @@ export function expandMediaUrlsForExport(md: string, origin: string): string {
         inFence = !inFence
         return line
       }
-      if (inFence || !line.includes('/i/')) return line
+      if (inFence || (!line.includes('/i/') && !line.includes('/images/'))) return line
       let out = ''
       let i = 0
       const n = line.length
@@ -251,7 +251,7 @@ export function expandMediaUrlsForExport(md: string, origin: string): string {
       const flush = () => {
         if (!plain) return
         out += plain.replace(
-          /!\[([^\]]*)\]\((\/i\/[0-9a-f]{12,20}\.(?:webp|jpg|png|gif))\)/g,
+          /!\[([^\]]*)\]\((\/(?:i\/[0-9a-f]{12,20}|images\/[a-z0-9_./-]+)\.(?:webp|jpg|jpeg|png|gif|svg))\)/gi,
           (_m, alt: string, path: string) => `![${alt}](${cleanOrigin}${path})`,
         )
         plain = ''

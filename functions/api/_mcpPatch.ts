@@ -158,7 +158,7 @@ export function applyResumePatches(
 export function applyLayoutEdit(
   md: string,
   params: LayoutEditParams,
-): { ok: true; md: string; changedLines: number[]; summary: string } | { ok: false; error: string } {
+): { ok: true; md: string; changedLines: number[]; summary: string; updatedLine?: string } | { ok: false; error: string } {
   const lines = md ? md.split('\n') : []
   const lineIdx = params.line - 1
   if (lineIdx < 0 || lineIdx >= lines.length) {
@@ -172,10 +172,13 @@ export function applyLayoutEdit(
     }
     if (params.action === 'set_col_style') {
       const nextMd = setFlexColumnStyle(md, lineIdx, { align: params.align, width: params.width }, params.col)
+      const nextLines = nextMd.split('\n')
+      const targetLineIdx = ctx.kind === 'cvmd-block' ? ctx.blockStartLine : lineIdx
       return {
         ok: true,
         md: nextMd,
-        changedLines: [lineIdx],
+        changedLines: [targetLineIdx],
+        updatedLine: nextLines[targetLineIdx] ?? '',
         summary: `调整多栏列排版（${params.align ?? '保留对齐'}${params.width ? ` / ${params.width}%` : ''}）`,
       }
     }

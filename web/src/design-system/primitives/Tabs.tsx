@@ -36,17 +36,17 @@ export function Tabs<T extends string>({
 
   if (variant === 'underline') {
     return (
-      <BaseTabs.Root value={value} onValueChange={handleChange} className={className}>
+      <BaseTabs.Root value={value} onValueChange={handleChange} className={`max-w-full ${className}`}>
         <BaseTabs.List
           aria-label={ariaLabel}
           activateOnFocus
-          className="flex items-center gap-1 border-b border-[var(--border-default)]"
+          className="flex items-center gap-1 border-b border-[var(--border-default)] overflow-x-auto no-scrollbar max-w-full"
         >
           {options.map(opt => (
             <BaseTabs.Tab
               key={opt.value}
               value={opt.value}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 -mb-px cursor-pointer transition-colors border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:border-[var(--brand-ring)] data-[active]:text-[var(--ink-primary)]"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 -mb-px cursor-pointer transition-colors border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:border-[var(--brand-ring)] data-[active]:text-[var(--ink-primary)]"
             >
               {opt.icon && <Icon name={opt.icon} size={14} />}
               <span>{opt.label}</span>
@@ -64,7 +64,11 @@ export function Tabs<T extends string>({
 
   const pad = size === 'sm' ? 'h-6 px-2 text-[12px]' : 'h-7 px-2.5 text-[12px]'
   return (
-    <BaseTabs.Root value={value} onValueChange={handleChange} className={`${fullWidth ? 'w-full' : 'inline-flex'} ${className}`}>
+    <BaseTabs.Root
+      value={value}
+      onValueChange={handleChange}
+      className={`max-w-full overflow-x-auto no-scrollbar ${fullWidth ? 'w-full' : 'inline-flex'} ${className}`}
+    >
       <BaseTabs.List
         aria-label={ariaLabel}
         activateOnFocus

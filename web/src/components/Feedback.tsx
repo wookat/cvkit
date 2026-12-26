@@ -90,7 +90,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         position="bottom-center"
         offset={24}
         mobileOffset={68}
-        style={{ zIndex: 'var(--z-toast)' }}
+        style={{ zIndex: 9999 }}
         toastOptions={{
           duration: 3200,
           style: {

@@ -108,4 +108,51 @@ describe('CommandPalette (cmdk + Base UI Dialog)', () => {
     })
     host.remove()
   })
+
+  it('loads and opens personal resumes when loadResumes & onOpenResume are provided', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const onOpenResume = vi.fn()
+    const onClose = vi.fn()
+    const loadResumes = vi.fn().mockResolvedValue([
+      {
+        id: 'res_test_01',
+        title: '清华大学申博学术 CV',
+        templateId: 'fg_01_cn_campus',
+        updatedAt: Date.now(),
+      },
+    ])
+
+    await act(async () => {
+      root.render(
+        React.createElement(CommandPalette, {
+          open: true,
+          dark: false,
+          onClose,
+          onNavigate: vi.fn(),
+          onPickTemplate: vi.fn(),
+          loadResumes,
+          onOpenResume,
+          onToggleDark: vi.fn(),
+        }),
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const items = Array.from(document.querySelectorAll<HTMLElement>('[cmdk-item]'))
+    const myResItem = items.find(el => el.textContent?.includes('清华大学申博学术 CV'))
+    expect(myResItem).toBeDefined()
+    await act(async () => {
+      myResItem!.click()
+    })
+    expect(onOpenResume).toHaveBeenCalledWith('res_test_01')
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      root.unmount()
+    })
+    host.remove()
+  })
 })

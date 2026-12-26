@@ -35,7 +35,7 @@ describe('agentOneClick helpers', () => {
     expect(buildOneSentencePrompt(origin, token)).toContain(token)
     expect(buildOneSentencePrompt(origin, token)).toContain('39 工具')
 
-    expect(buildClaudeCliCmd(origin, token)).toContain('claude mcp add --transport http cvkit')
+    expect(buildClaudeCliCmd(origin, token)).toContain('claude mcp add --scope user --transport http cvkit')
     expect(buildClaudeCliCmd(origin, token)).toContain(token)
 
     expect(buildCodexTomlBlock(origin, token)).toContain('[mcp_servers.cvkit]')

@@ -15,6 +15,7 @@ import { useFeedback } from '../../components/Feedback'
 import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { navigate } from '../../core/router'
 import { useTheme } from '../../core/theme'
 import {
@@ -97,6 +98,8 @@ export default function LiveWatchPage({
   watchToken?: string
 }) {
   const { isAuthed, me, login } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const { toast } = useFeedback()
   const { dark, toggleDark } = useTheme()
 
@@ -815,7 +818,7 @@ export default function LiveWatchPage({
         <Badge tone="accent">LIVE</Badge>
 
         <span className="hidden sm:inline text-xs font-medium text-[var(--ink-primary)] truncate max-w-[180px]">
-          {displayedState?.title || '加载简历中…'}
+          {displayedState?.title || (isEn ? 'Loading resume…' : '加载简历中…')}
         </span>
 
         {/* 中心实时状态胶囊：正在执行什么 / 回放态 / 实时监听中 */}
@@ -825,16 +828,22 @@ export default function LiveWatchPage({
               <span className="w-2 h-2 rounded-full bg-[var(--accent-fg)] animate-pulse shrink-0" />
               <span className="truncate">
                 {dispatchingAi
-                  ? aiStreamNote || '内置多模态 AI 正在按指导现场修改…'
-                  : `Agent 正在执行：${liveStatus?.label}${liveStatus?.detail ? ` · ${liveStatus.detail}` : ''} (${liveElapsedSec}s)`}
+                  ? aiStreamNote || (isEn ? 'Built-in AI is applying your feedback…' : '内置多模态 AI 正在按指导现场修改…')
+                  : isEn
+                    ? `Agent running: ${liveStatus?.label}${liveStatus?.detail ? ` · ${liveStatus.detail}` : ''} (${liveElapsedSec}s)`
+                    : `Agent 正在执行：${liveStatus?.label}${liveStatus?.detail ? ` · ${liveStatus.detail}` : ''} (${liveElapsedSec}s)`}
               </span>
             </div>
           ) : isHistoricalView || compareOpen ? (
             <div className="inline-flex items-center gap-2 h-6 px-2.5 rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[11px] font-medium text-[var(--status-warning-fg)]">
               <span className="truncate">
                 {compareOpen
-                  ? '阶段视觉对比模式'
-                  : `正在回看第 ${selectedReplayIndex + 1} / ${playbackTrack.length} 阶段`}
+                  ? isEn
+                    ? 'Visual Compare Mode'
+                    : '阶段视觉对比模式'
+                  : isEn
+                    ? `Viewing step ${selectedReplayIndex + 1} / ${playbackTrack.length}`
+                    : `正在回看第 ${selectedReplayIndex + 1} / ${playbackTrack.length} 阶段`}
               </span>
               <button
                 type="button"
@@ -846,7 +855,7 @@ export default function LiveWatchPage({
                 }}
                 className="underline font-semibold cursor-pointer shrink-0"
               >
-                回到实时 LIVE
+                {isEn ? 'Back to LIVE' : '回到实时 LIVE'}
               </button>
             </div>
           ) : (
@@ -862,12 +871,20 @@ export default function LiveWatchPage({
               />
               <span className="truncate">
                 {status === 'live'
-                  ? `实时监听中 · rev #${rev}`
+                  ? isEn
+                    ? `Live · rev #${rev}`
+                    : `实时监听中 · rev #${rev}`
                   : status === 'paused'
-                    ? '后台已暂停（切回即同步）'
+                    ? isEn
+                      ? 'Paused in background'
+                      : '后台已暂停（切回即同步）'
                     : status === 'error'
-                      ? '连接已断开'
-                      : '连接实时流…'}
+                      ? isEn
+                        ? 'Disconnected'
+                        : '连接已断开'
+                      : isEn
+                        ? 'Syncing live stream…'
+                        : '连接实时流…'}
               </span>
             </div>
           )}
@@ -877,7 +894,7 @@ export default function LiveWatchPage({
           {pageMetrics && !compareOpen && (
             <span className="hidden 2xl:inline-flex items-center h-7 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] font-studio-mono text-[11px] text-[var(--ink-secondary)]">
               {PAPER_DIMENSIONS[resolvePaperSize(paperOpts, seed)].label} · {pageMetrics.pageCount}
-              {displayedState?.targetPages ? `/${displayedState.targetPages}` : ''} 页
+              {displayedState?.targetPages ? `/${displayedState.targetPages}` : ''} {isEn ? 'p' : '页'}
             </span>
           )}
 
@@ -893,7 +910,7 @@ export default function LiveWatchPage({
                 previewRef.current?.setBoxSelectMode?.(true)
               }}
             >
-              <span className="hidden lg:inline">框选指导</span>
+              <span className="hidden lg:inline">{isEn ? 'Pin Feedback' : '框选指导'}</span>
             </Button>
           )}
 
@@ -907,7 +924,7 @@ export default function LiveWatchPage({
                 else openStepCompare(selectedActivity)
               }}
             >
-              <span className="hidden md:inline">效果对比</span>
+              <span className="hidden md:inline">{isEn ? 'Compare' : '效果对比'}</span>
             </Button>
           )}
 
@@ -917,18 +934,23 @@ export default function LiveWatchPage({
             icon="history"
             onClick={() => setSidebarOpen(v => !v)}
           >
-            <span className="hidden sm:inline">导演栏</span>
+            <span className="hidden sm:inline">{isEn ? 'Director' : '导演栏'}</span>
             <span className="font-studio-mono text-[10.5px] opacity-85">
               {activities.length}
-              {openGuidance.length > 0 ? ` · ${openGuidance.length}评` : ''}
+              {openGuidance.length > 0 ? ` · ${openGuidance.length}${isEn ? ' open' : '评'}` : ''}
             </span>
           </Button>
 
-          <IconButton icon="link" label="复制当前实时观摩链接" size="sm" onClick={() => void copyWatchUrl()} />
+          <IconButton
+            icon="link"
+            label={isEn ? 'Copy live watch link' : '复制当前实时观摩链接'}
+            size="sm"
+            onClick={() => void copyWatchUrl()}
+          />
 
           <IconButton
             icon={dark ? 'sun' : 'moon'}
-            label={dark ? '切换浅色画布' : '切换深色画布'}
+            label={dark ? (isEn ? 'Light canvas' : '切换浅色画布') : isEn ? 'Dark canvas' : '切换深色画布'}
             size="sm"
             onClick={toggleDark}
           />
@@ -947,22 +969,22 @@ export default function LiveWatchPage({
                   aria-expanded={open}
                   onClick={toggle}
                 >
-                  <span className="hidden xl:inline">导出</span>
+                  <span className="hidden xl:inline">{isEn ? 'Export' : '导出'}</span>
                 </Button>
               )}
               items={[
-                { id: 'print', label: '矢量打印 / 导出 PDF', icon: 'printer', onSelect: printPdf },
-                { id: 'pdf', label: '云端高清 PDF', icon: 'download', onSelect: () => void exportCloud('pdf') },
-                { id: 'docx', label: '导出可编辑 Word (.docx)', icon: 'file-text', onSelect: () => void exportDocx() },
-                { id: 'png', label: '导出高清 PNG', icon: 'image', onSelect: () => void exportCloud('png') },
-                { id: 'md', label: '下载 Markdown (.md)', icon: 'file-text', dividerBefore: true, onSelect: exportMarkdown },
+                { id: 'print', label: isEn ? 'Print / Vector PDF' : '矢量打印 / 导出 PDF', icon: 'printer', onSelect: printPdf },
+                { id: 'pdf', label: isEn ? 'Cloud HD PDF' : '云端高清 PDF', icon: 'download', onSelect: () => void exportCloud('pdf') },
+                { id: 'docx', label: isEn ? 'Editable Word (.docx)' : '导出可编辑 Word (.docx)', icon: 'file-text', onSelect: () => void exportDocx() },
+                { id: 'png', label: isEn ? 'Cloud HD PNG' : '导出高清 PNG', icon: 'image', onSelect: () => void exportCloud('png') },
+                { id: 'md', label: isEn ? 'Download Markdown (.md)' : '下载 Markdown (.md)', icon: 'file-text', dividerBefore: true, onSelect: exportMarkdown },
               ]}
             />
           )}
 
           <Button variant="primary" size="sm" icon="edit" onClick={() => navigate({ page: 'editor', resumeId })}>
-            <span className="hidden sm:inline">进入编辑器接管</span>
-            <span className="sm:hidden">接管</span>
+            <span className="hidden sm:inline">{isEn ? 'Open in Editor' : '进入编辑器接管'}</span>
+            <span className="sm:hidden">{isEn ? 'Edit' : '接管'}</span>
           </Button>
         </div>
       </header>
@@ -1210,7 +1232,7 @@ export default function LiveWatchPage({
                   }`}
                 >
                   <Icon name="history" size={12} />
-                  <span>操作轨迹</span>
+                  <span>{isEn ? 'Trail' : '操作轨迹'}</span>
                   <span className="font-studio-mono text-[10px] opacity-75">{activities.length}</span>
                 </button>
                 <button
@@ -1224,7 +1246,7 @@ export default function LiveWatchPage({
                   }`}
                 >
                   <Icon name="comment" size={12} />
-                  <span>交互指导</span>
+                  <span>{isEn ? 'Feedback' : '交互指导'}</span>
                   {openGuidance.length > 0 && (
                     <span className="px-1 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-studio-mono text-[9.5px] leading-4">
                       {openGuidance.length}
@@ -1668,10 +1690,17 @@ export default function LiveWatchPage({
 
             <div className="px-3 py-2 border-t border-[var(--border-default)] text-[10.5px] text-[var(--ink-muted)] flex items-center justify-between shrink-0">
               <span className="font-studio-mono">
-                rev #{rev}
-                {lastUpdatedAt ? ` · ${formatClock(lastUpdatedAt)}` : ''}
+                {status === 'loading' && !snap
+                  ? '同步中…'
+                  : `rev #${rev}${lastUpdatedAt ? ` · ${formatClock(lastUpdatedAt)}` : ''}`}
               </span>
-              <span>{canControl ? '导演控制态 · 1.2s 同步' : '只读观摩态 · 1.2s 同步'}</span>
+              <span>
+                {status === 'loading' && !snap
+                  ? '正在加载实时快照…'
+                  : canControl
+                    ? '导演控制态 · 1.2s 同步'
+                    : '只读观摩态 · 1.2s 同步'}
+              </span>
             </div>
           </aside>
         )}

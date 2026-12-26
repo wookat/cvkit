@@ -372,6 +372,34 @@ export default function EditorToolbar({
                 <Button variant="secondary" size="sm" icon={dark ? 'sun' : 'moon'} onClick={toggleDark}>
                   {dark ? '浅色' : '深色'}
                 </Button>
+                {!isAuthed ? (
+                  <Button
+                    variant="accent"
+                    size="sm"
+                    icon="user"
+                    className="col-span-3"
+                    onClick={() => {
+                      close()
+                      onLogin()
+                    }}
+                  >
+                    登录同步云端与多端漫游
+                  </Button>
+                ) : rid && isLocalId(rid) ? (
+                  <Button
+                    variant="accent"
+                    size="sm"
+                    icon="cloud"
+                    loading={syncingOne}
+                    className="col-span-3"
+                    onClick={() => {
+                      close()
+                      onSyncOne()
+                    }}
+                  >
+                    将此草稿同步上云
+                  </Button>
+                ) : null}
               </div>
               <InspectorPanel
                 compact

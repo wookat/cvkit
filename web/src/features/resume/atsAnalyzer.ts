@@ -40,6 +40,8 @@ export interface AtsAnalyzeOptions {
   jd?: string
   pageCount?: number
   targetPages?: number | null
+  contentHeightPx?: number
+  overflowPx?: number
   paperSize?: PaperSize
   hasPhoto?: boolean
   atsBlind?: boolean
@@ -115,7 +117,11 @@ const KNOWN_ZH_TERMS = [
   '财务分析',
 ]
 
-const ZH_STOP_RE = /^(?:熟悉|精通|了解|掌握|负责|参与|具备|拥有|良好|优秀|以上|优先|相关|工作|经验|能力|技术|岗位|要求|职责|本科|硕士|博士|学历|团队|沟通|协作|推动|项目|开发|设计|研发|使用|以及|并且|或者|进行|实现|能够|至少|年以)$/
+const ZH_STOP_RE =
+  /^(?:熟悉|熟练|精通|了解|掌握|负责|参与|具备|拥有|良好|优秀|以上|优先|相关|工作|经验|能力|技术|岗位|要求|职责|岗位职责|任职要求|岗位要求|本科|硕士|博士|学历|团队|沟通|协作|推动|项目|开发|设计|研发|使用|熟练使用|熟练掌握|以及|并且|或者|进行|实现|能够|至少|年以上|加分项|服务|系统)$/
+
+const ZH_SPLIT_RE =
+  /[^\u4e00-\u9fff]+|(?:岗位职责|任职要求|岗位要求|工作职责|熟练使用|熟练掌握|熟悉使用|具有良好的|良好的|优秀的|相关经验|工作经验|经验优先|本科及以上|硕士及以上|熟悉|精通|了解|掌握|负责|参与|具备|拥有|使用|研发|开发|设计|以及|并且|或者|进行|实现|能够|优先|以上)|[的与和及等或在为对把将被从由以]/g
 
 export function extractAtsPlainText(md: string): string {
   const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
@@ -257,8 +263,8 @@ function extractJdKeywords(jd: string): string[] {
     add(tok.replace(/\.$/, ''))
   }
 
-  // 4. Additional Chinese 2-4 char chunks separated by particles/punctuation
-  const zhChunks = raw.split(/[^\u4e00-\u9fff]+|[的与和及等或在为对把将被从由以用熟悉精通了解掌握负责参与具备]/g)
+  // 4. Additional Chinese 2-5 char chunks separated by phrase-level stopwords (never single-char split inside compound words)
+  const zhChunks = raw.split(ZH_SPLIT_RE)
   for (const ch of zhChunks) {
     if (seen.size >= MAX_COLLECTED) break
     const t = ch.trim()
@@ -401,7 +407,18 @@ export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsR
     })
   }
 
-  // 6. Page fit check
+  // 6. Page fit check (detects both explicit target-page overflow AND tiny trailing orphan-line overflow on last page)
+  const pageH = opts.paperSize === 'letter' ? 1056 : 1123
+  const trailingPx =
+    opts.pageCount && opts.pageCount > 1 && typeof opts.contentHeightPx === 'number' && opts.contentHeightPx > pageH
+      ? opts.contentHeightPx - (opts.pageCount - 1) * pageH
+      : 0
+  const hasOrphanTail =
+    !opts.targetPages &&
+    Boolean(opts.pageCount && opts.pageCount > 1) &&
+    trailingPx > 0 &&
+    trailingPx < Math.round(pageH * 0.18)
+
   if (opts.targetPages && opts.pageCount && opts.pageCount > opts.targetPages) {
     checks.push({
       id: 'page-fit',
@@ -410,6 +427,16 @@ export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsR
       labelEn: `Exceeds target length (${opts.pageCount}/${opts.targetPages} pages)`,
       detailZh: '可使用排版属性里的「智能压页」或精简次要条目收拢到目标页数。',
       detailEn: 'Use Auto-fit in Layout or trim low-impact lines to hit your target page count.',
+    })
+  } else if (hasOrphanTail) {
+    const overMm = Math.max(1, Math.round(trailingPx / 3.78))
+    checks.push({
+      id: 'page-fit',
+      status: 'warn',
+      labelZh: `尾页少量孤行溢出 (${opts.pageCount} 页 · 尾页仅约 +${overMm}mm)`,
+      labelEn: `Trailing orphan overflow (${opts.pageCount} pages · +${overMm}mm tail)`,
+      detailZh: `第 ${opts.pageCount} 页仅多出极少内容，建议用「智能压页」或微调字号/行距收拢为 ${opts.pageCount! - 1} 整页，避免打印出现稀疏尾页。`,
+      detailEn: `Page ${opts.pageCount} has only a few trailing lines (+${overMm}mm). Tighten spacing or trim 1–2 bullets to fit cleanly on ${opts.pageCount! - 1} page(s).`,
     })
   } else {
     checks.push({

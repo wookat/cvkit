@@ -412,6 +412,8 @@ export default function InspectorPanel({
         <AtsCheckPanel
           md={md}
           pageCount={pageMetrics?.pageCount}
+          contentHeightPx={pageMetrics?.contentHeightPx}
+          overflowPx={pageMetrics?.overflowPx}
           targetPages={targetPages}
           paperSize={curPaperSize}
           hasPhoto={avatarVisible}
@@ -694,6 +696,7 @@ export default function InspectorPanel({
             checked={Boolean(opts.justify)}
             onCheckedChange={checked => onOptsChange({ ...opts, justify: checked || undefined })}
             label={locale === 'en' ? 'Justify body text' : '正文段落两端对齐'}
+            hideLabel
           />
         </div>
 
@@ -1398,6 +1401,7 @@ export default function InspectorPanel({
                 checked={Boolean(opts.atsBlind)}
                 onCheckedChange={checked => onOptsChange({ ...opts, atsBlind: checked || undefined })}
                 label={t('inspector.atsBlindTitle')}
+                hideLabel
               />
             </div>
 

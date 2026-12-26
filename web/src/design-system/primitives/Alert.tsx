@@ -36,7 +36,7 @@ export function Alert({ tone = 'info', title, children, action, className = '' }
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={`flex items-start gap-2.5 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-xs leading-relaxed ${cfg.box} ${className}`}
+      className={`flex items-start flex-wrap gap-2.5 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-xs leading-relaxed ${cfg.box} ${className}`}
     >
       <Icon name={cfg.icon} size={16} className="mt-0.5" />
       <div className="flex-1 min-w-0">

@@ -258,6 +258,33 @@ export function inspectFlexContext(
   }
 }
 
+function normalizeColumnWidths(specs: ColumnSpec[], changedIdx: number): ColumnSpec[] {
+  const total = specs.reduce((acc, s) => acc + (typeof s.width === 'number' ? s.width : 0), 0)
+  if (total <= 100) return specs
+  const fixedW = specs[changedIdx]?.width
+  if (typeof fixedW !== 'number') return specs
+  const remainingBudget = Math.max(0, 100 - fixedW)
+  const otherIdxs = specs
+    .map((s, idx) => (idx !== changedIdx && typeof s.width === 'number' ? idx : -1))
+    .filter(idx => idx >= 0)
+  const otherSum = otherIdxs.reduce((acc, idx) => acc + (specs[idx].width as number), 0)
+  if (!otherIdxs.length || otherSum <= 0) return specs
+
+  const out = specs.map(s => ({ ...s }))
+  let assigned = 0
+  for (let i = 0; i < otherIdxs.length; i++) {
+    const idx = otherIdxs[i]
+    const curW = specs[idx].width as number
+    const scaled =
+      i === otherIdxs.length - 1
+        ? Math.max(8, remainingBudget - assigned)
+        : Math.max(8, Math.round((curW / otherSum) * remainingBudget))
+    out[idx].width = scaled
+    assigned += scaled
+  }
+  return out
+}
+
 export function setFlexColumnStyle(
   md: string,
   lineIdx: number,
@@ -271,25 +298,27 @@ export function setFlexColumnStyle(
   if (ctx.kind === 'single-line') {
     const parsed = parseSingleLineCols(lines[lineIdx])
     if (!parsed) return md
-    const nextSpecs: ColumnSpec[] = ctx.columns.map((c, idx) => {
+    const rawSpecs: ColumnSpec[] = ctx.columns.map((c, idx) => {
       if (idx !== ctx.activeColIdx) return { width: c.width, align: c.align }
       return {
         width: patch.width === 'auto' ? undefined : patch.width !== undefined ? patch.width : c.width,
         align: patch.align !== undefined ? patch.align : c.align,
       }
     })
+    const nextSpecs = typeof patch.width === 'number' ? normalizeColumnWidths(rawSpecs, ctx.activeColIdx) : rawSpecs
     lines[lineIdx] = serializeSingleLineRow(parsed.cols, nextSpecs)
     return lines.join('\n')
   }
 
   if (ctx.kind === 'cvmd-block') {
-    const nextSpecs: ColumnSpec[] = ctx.columns.map((c, idx) => {
+    const rawSpecs: ColumnSpec[] = ctx.columns.map((c, idx) => {
       if (idx !== ctx.activeColIdx) return { width: c.width, align: c.align }
       return {
         width: patch.width === 'auto' ? undefined : patch.width !== undefined ? patch.width : c.width,
         align: patch.align !== undefined ? patch.align : c.align,
       }
     })
+    const nextSpecs = typeof patch.width === 'number' ? normalizeColumnWidths(rawSpecs, ctx.activeColIdx) : rawSpecs
     const specStr = formatCvmdSpecsHeader(nextSpecs)
     lines[ctx.blockStartLine] = specStr ? `::: cols ${specStr}` : '::: cols'
     // 清除列分隔行上可能残留的旧覆盖，避免与头部规格冲突

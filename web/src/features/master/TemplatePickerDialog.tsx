@@ -1,6 +1,7 @@
-// 200 套官方旗舰简历模板可视化选择弹窗（支持搜索、语种/场景快捷筛选，以及母库专属「极简无模板纯文档」选项）
+// 200 套官方旗舰简历模板可视化选择弹窗（支持搜索、语种/场景快捷筛选、全部展开与母库专属「极简无模板纯文档」选项）
 import { useMemo, useState } from 'react'
 import ResumeThumb from '../../components/ResumeThumb'
+import { useI18n } from '../../core/i18n'
 import { Badge, Button, Dialog, Icon, SearchInput } from '../../design-system'
 import { coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
 
@@ -11,8 +12,8 @@ export default function TemplatePickerDialog({
   onClose,
   selectedTemplateId,
   includePlain = false,
-  title = '选择简历模板',
-  description = '从全部官方皮肤中任选一套；预览效果所见即所得。',
+  title,
+  description,
   onSelect,
 }: {
   open: boolean
@@ -23,8 +24,11 @@ export default function TemplatePickerDialog({
   description?: string
   onSelect: (templateId: string) => void
 }) {
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const [q, setQ] = useState('')
   const [tag, setTag] = useState<string>('全部')
+  const [showAll, setShowAll] = useState(false)
 
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase()
@@ -46,16 +50,23 @@ export default function TemplatePickerDialog({
     })
   }, [q, tag])
 
+  const visibleEntries = showAll ? filtered : filtered.slice(0, 64)
+
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={title}
-      description={description}
+      title={title ?? (isEn ? 'Choose a Resume Template' : '选择简历模板')}
+      description={
+        description ??
+        (isEn
+          ? `Pick from all ${SORTED_CATALOG_ENTRIES.length} official flagship templates; preview renders live.`
+          : `从全部 ${SORTED_CATALOG_ENTRIES.length} 套官方旗舰皮肤中任选一套；预览效果所见即所得。`)
+      }
       size="xl"
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
-          关闭
+          {isEn ? 'Close' : '关闭'}
         </Button>
       }
     >
@@ -63,9 +74,12 @@ export default function TemplatePickerDialog({
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <SearchInput
             value={q}
-            onChange={setQ}
-            ariaLabel="搜索模板名称或行业标签"
-            placeholder="搜索行业、风格或编号（如 极简 / 前端 / 科研 / 英文）…"
+            onChange={v => {
+              setQ(v)
+              setShowAll(false)
+            }}
+            ariaLabel={isEn ? 'Search templates' : '搜索模板名称或行业标签'}
+            placeholder={isEn ? 'Search industry, style, or ID…' : '搜索行业、风格或编号（极简 / 前端 / 科研 / 英文）…'}
             className="sm:w-72"
           />
           <div className="flex items-center gap-1 flex-wrap">
@@ -73,7 +87,11 @@ export default function TemplatePickerDialog({
               <button
                 key={t}
                 type="button"
-                onClick={() => setTag(t)}
+                aria-pressed={tag === t}
+                onClick={() => {
+                  setTag(t)
+                  setShowAll(false)
+                }}
                 className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
                   tag === t
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -83,6 +101,9 @@ export default function TemplatePickerDialog({
                 {t}
               </button>
             ))}
+            <span className="text-[11px] font-studio-mono text-[var(--ink-muted)] ml-1">
+              {filtered.length}/{SORTED_CATALOG_ENTRIES.length}
+            </span>
           </div>
         </div>
 
@@ -112,18 +133,23 @@ export default function TemplatePickerDialog({
                   <div className="h-1.5 w-full rounded-[2px] bg-[#e4e4e7]" />
                   <div className="h-1.5 w-4/5 rounded-[2px] bg-[#e4e4e7]" />
                 </div>
-                <span className="text-[10px] font-medium text-[#52525B]">纯白档案文档</span>
+                <span className="text-[10px] font-medium text-[#52525B]">
+                  {isEn ? 'Plain Clean Document' : '纯白档案文档'}
+                </span>
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[12px] font-semibold text-[var(--ink-primary)] truncate">极简无模板（纯文档）</span>
+                <span className="text-[12px] font-semibold text-[var(--ink-primary)] truncate">
+                  {isEn ? 'Minimal Plain Document' : '极简无模板（纯文档）'}
+                </span>
                 {selectedTemplateId === 'plain' && <Icon name="check" size={13} className="text-[var(--accent-fg)] shrink-0" />}
               </div>
-              <Badge tone="component">大简历推荐默认</Badge>
+              <Badge tone="component">{isEn ? 'Recommended default' : '大简历推荐默认'}</Badge>
             </button>
           )}
 
-          {filtered.slice(0, 64).map(([id, meta]) => {
+          {visibleEntries.map(([id, meta]) => {
             const active = selectedTemplateId === id
+            const displayName = isEn && meta.nameEn ? meta.nameEn : meta.name
             return (
               <button
                 key={id}
@@ -139,10 +165,10 @@ export default function TemplatePickerDialog({
                 }`}
               >
                 <div className="rounded-[6px] p-2 bg-[var(--stage-neutral)]">
-                  <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={meta.name} />
+                  <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={displayName} />
                 </div>
                 <div className="flex items-center justify-between gap-1 px-0.5">
-                  <span className="text-[12px] font-medium text-[var(--ink-primary)] truncate">{meta.name}</span>
+                  <span className="text-[12px] font-medium text-[var(--ink-primary)] truncate">{displayName}</span>
                   {active && <Icon name="check" size={13} className="text-[var(--accent-fg)] shrink-0" />}
                 </div>
                 <div className="flex items-center gap-1 flex-wrap px-0.5">
@@ -157,6 +183,16 @@ export default function TemplatePickerDialog({
               </button>
             )
           })}
+
+          {!showAll && filtered.length > 64 && (
+            <div className="col-span-full flex items-center justify-center pt-1 pb-2">
+              <Button variant="secondary" size="sm" onClick={() => setShowAll(true)}>
+                {isEn
+                  ? `Show all ${filtered.length} templates (+${filtered.length - 64} more)`
+                  : `展开全部 ${filtered.length} 套官方旗舰模板（剩余 ${filtered.length - 64} 套）`}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </Dialog>

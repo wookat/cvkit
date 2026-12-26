@@ -191,7 +191,7 @@ export default function EditorPage({
   const mdLatestRef = useRef(md)
   mdLatestRef.current = md
   const [libOpen, setLibOpen] = useState(() =>
-    typeof window !== 'undefined' ? readSavedStudioMode() !== 'form' && window.innerWidth >= 1200 : false,
+    typeof window !== 'undefined' ? readSavedStudioMode() !== 'form' && window.innerWidth >= 1440 : false,
   )
   const [inspectorOpen, setInspectorOpen] = useState(() =>
     typeof window !== 'undefined' ? Boolean(initialOpenAi) || window.innerWidth >= 1120 : true,
@@ -218,7 +218,11 @@ export default function EditorPage({
   optsLatestRef.current = opts
   const [autoFitZoom, setAutoFitZoom] = useState(true)
   const [liveZoom, setLiveZoom] = useState(0.75)
-  const [targetPages, setTargetPages] = useState<number | null>(null)
+  const [targetPages, setTargetPages] = useState<number | null>(() => {
+    if (initRid) return null
+    const p = templateMeta(initTpl ?? 'fg_26_cn_tech_senior')?.pages
+    return typeof p === 'number' && p >= 2 ? p : null
+  })
   const targetPagesLatestRef = useRef(targetPages)
   targetPagesLatestRef.current = targetPages
   const [pageMetrics, setPageMetrics] = useState<PageMetrics | null>(null)
@@ -325,6 +329,17 @@ export default function EditorPage({
     isPro: Boolean(isAuthed && me?.isPro),
     previewRef: preview,
   })
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (dirtyRef.current || optsDirtyRef.current) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
 
   useEffect(() => {
     void preloadBaseCss()
@@ -623,12 +638,14 @@ export default function EditorPage({
             existing.map(x => x.title),
           )
           if (!cancelled) setTitle(initTitle)
+          const defaultMultiPages = typeof meta?.pages === 'number' && meta.pages >= 2 ? meta.pages : null
           return createDraftWithQuotaFallback({
             createCloudOrPrimary: () =>
               repo.createResume({
                 originKind: 'standalone',
                 templateId: tplId,
                 title: initTitle,
+                ...(defaultMultiPages ? { targetPages: defaultMultiPages } : {}),
                 ...(mdLatestRef.current ? { contentMd: mdLatestRef.current } : {}),
               }),
             createLocalFallback: () =>
@@ -636,6 +653,7 @@ export default function EditorPage({
                 originKind: 'standalone',
                 templateId: tplId,
                 title: initTitle,
+                ...(defaultMultiPages ? { targetPages: defaultMultiPages } : {}),
                 contentMd: mdLatestRef.current,
               }),
           })
@@ -2415,9 +2433,9 @@ export default function EditorPage({
                       <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
                         {(
                           [
-                            ['style', '样式'],
-                            ['ats', '体检 ATS'],
-                            ['ai', 'AI Agent'],
+                            ['style', locale === 'en' ? 'Style' : '样式'],
+                            ['ats', locale === 'en' ? 'ATS Check' : '投递体检'],
+                            ['ai', locale === 'en' ? 'AI Agent' : 'AI 助手'],
                           ] as const
                         ).map(([tabKey, label]) => {
                           const active = rightDockTab === tabKey

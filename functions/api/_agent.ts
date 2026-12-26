@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import { CVMD_SPEC_BRIEF } from '../../shared/cvmdPrompt'
 import { buildScenarioPromptGuidance, FACTORY_QUALITY_GATES_BRIEF } from '../../shared/resumeScenarios'
+import { redactHeaderForAi } from '../../shared/masterProfile'
 import { PROGRESS_STAGES, SECTION_KEYS } from '../../shared/schemas'
 import type {
   AgentPageMetrics,
@@ -582,6 +583,8 @@ function buildWorkspaceSnapshot(state: AgentLiveState): string {
   const baselineAts = analyzeResumeAts(state.md, {
     jd: state.jd || undefined,
     pageCount: state.pageMetrics?.pageCount,
+    contentHeightPx: state.pageMetrics?.contentHeightPx,
+    overflowPx: state.pageMetrics?.overflowPx,
     targetPages: state.targetPages,
     paperSize,
     hasPhoto: state.hasPhoto,
@@ -1101,6 +1104,8 @@ async function executeAgentTool(
     const report = analyzeResumeAts(state.md, {
       jd: jdToUse || undefined,
       pageCount: state.pageMetrics?.pageCount,
+      contentHeightPx: state.pageMetrics?.contentHeightPx,
+      overflowPx: state.pageMetrics?.overflowPx,
       targetPages: state.targetPages,
       paperSize,
       hasPhoto: state.hasPhoto,
@@ -1485,7 +1490,7 @@ async function executeAgentTool(
         masterId: targetMaster.id,
         name: targetMaster.name,
         defaultTemplateId: bundle?.master?.defaultTemplateId || 'plain',
-        headerMd: bundle?.master?.headerMd || '',
+        headerMd: redactHeaderForAi(bundle?.master?.headerMd || ''),
         items,
       },
     }

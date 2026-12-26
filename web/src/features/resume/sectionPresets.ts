@@ -242,14 +242,8 @@ export function createEntryForSection(
       ? [defaultCols[0], defaultCols[2]]
       : Array.from({ length: colCount }, (_, i) => defaultCols[i] ?? '')
 
-  const defaultBullets =
-    locale === 'en'
-      ? ['Describe your concrete ownership, actions, and measurable outcomes (e.g., improved efficiency by 30%).']
-      : isEdu
-        ? ['GPA / 排名及主修核心课程（可删除或补充获奖情况）']
-        : isPub
-          ? ['发表期刊 / 会议名称、专利号及本人在研究中的核心贡献']
-          : ['描述你负责的核心内容、采用的方法与量化成果（如效率提升 30% / 成本降低 15%）']
+  // 使用空要点占位，交由输入框 placeholder 提示，避免引导文案直接印入简历画布
+  const defaultBullets = ['']
 
   return {
     id: uid('ent'),

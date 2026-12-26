@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, SectionKey } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
+import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { isLocalId, localStore } from '../../core/localStore'
 import { navigate } from '../../core/router'
 import { Alert, Badge, Button, Icon, Input, Select, Switch, Textarea } from '../../design-system'
@@ -39,6 +41,9 @@ export default function MasterSpokenCapture({
   onCommitted: () => void
   onOpenManualAdd: () => void
 }) {
+  const { isAuthed, login } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const { toast } = useFeedback()
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -46,6 +51,7 @@ export default function MasterSpokenCapture({
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+  const [errCode, setErrCode] = useState('')
   const [keepOrigin, setKeepOrigin] = useState(true)
   const [draft, setDraft] = useState<DraftState | null>(null)
 
@@ -56,7 +62,7 @@ export default function MasterSpokenCapture({
   const buildSnapshot = (): MasterSnapshotPayload => ({
     name: master?.name || '我的大简历',
     defaultTemplateId: master?.defaultTemplateId || 'plain',
-    headerMd: master?.headerMd || '',
+    headerMd: '',
     defaultPaperOptsJson: master?.defaultPaperOptsJson || '{}',
     items: items.map(it => ({
       id: it.id,
@@ -79,6 +85,7 @@ export default function MasterSpokenCapture({
     if (clean.length < 4 || busy) return
     setBusy(true)
     setErr('')
+    setErrCode('')
     try {
       const local = !masterId || isLocalId(masterId)
       const res = await api.ingestMasterNotes({
@@ -102,8 +109,24 @@ export default function MasterSpokenCapture({
         summary: d.summary,
       })
     } catch (e: unknown) {
-      if (e instanceof ApiError && e.code === 'llm_not_configured') {
-        setErr('服务端未配置默认模型，可在「账号设置」接入自己的模型（BYOK）后直接使用。')
+      if (e instanceof ApiError) {
+        setErrCode(e.code)
+        if (e.code === 'llm_not_configured') {
+          setErr(
+            isEn
+              ? 'Default AI model is not configured on this server. Connect your own model (BYOK) in Account Settings.'
+              : '服务端未配置默认模型，可在「账号设置」接入自己的模型（BYOK）后直接使用。',
+          )
+        } else if (e.code === 'guest_quota_exceeded') {
+          setErr(
+            e.message ||
+              (isEn
+                ? 'Free guest quota used up. Sign in for 10 free AI runs or connect your own model (BYOK).'
+                : '免登录免费体验已用完，登录账号立领 10 次免费 AI 额度，或自接模型继续使用。'),
+          )
+        } else {
+          setErr(e.message)
+        }
       } else {
         setErr(e instanceof Error ? e.message : String(e))
       }
@@ -187,16 +210,25 @@ export default function MasterSpokenCapture({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 mb-1.5">
             <Icon name="sparkles" size={14} className="text-[var(--comp-fg)]" />
-            <span className="text-[12px] font-semibold text-[var(--ink-primary)]">口语 AI 补充新经历</span>
+            <span className="text-[12px] font-semibold text-[var(--ink-primary)]">
+              {isEn ? 'Quick AI Note Capture' : '口语 AI 补充新经历'}
+            </span>
             <span className="text-[11px] text-[var(--ink-muted)] hidden md:inline">
-              直接输入、粘贴大白话或用系统语音输入法口述，AI 自动拆解归类并生成专业 STAR 表达
+              {isEn
+                ? 'Paste rough notes or dictate with your system voice keyboard — AI structures and turns them into STAR bullets.'
+                : '直接输入、粘贴大白话或用系统语音输入法口述，AI 自动整理成专业简历要点'}
             </span>
           </div>
           <textarea
             ref={inputRef}
-            aria-label="口语补充经历"
+            aria-label={isEn ? 'Capture rough experience notes' : '口语补充经历'}
             rows={2}
-            placeholder="例如：去年暑假在字节做推荐系统召回优化，改了多路召回和缓存策略，接口延迟从 80ms 降到 35ms，日均请求 2000 万…"
+            maxLength={8000}
+            placeholder={
+              isEn
+                ? 'e.g. Led a 5-person clinic data workflow upgrade in 2023-2025, cutting manual reporting time in half and rolling out across 3 hospitals…'
+                : '例如：2022到2025年在市医院/某企业负责业务流程优化，带5人小组把手工表格改成线上系统，效率提升约一倍，获年度优秀员工…'
+            }
             value={notes}
             onChange={e => setNotes(e.target.value)}
             onKeyDown={e => {
@@ -207,6 +239,18 @@ export default function MasterSpokenCapture({
             }}
             className="w-full rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] px-3 py-2 text-[12.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-none leading-relaxed"
           />
+          {notes.trim().length > 0 && notes.trim().length < 4 && (
+            <div className="text-[11px] text-[var(--ink-muted)] mt-1">
+              {isEn
+                ? `Type at least 4 characters to enable AI structuring (${notes.trim().length}/4)`
+                : `再输入 ${4 - notes.trim().length} 个字即可点击「AI 整理入库」`}
+            </div>
+          )}
+          {notes.length > 5000 && (
+            <div className="text-[11px] font-studio-mono text-[var(--ink-muted)] mt-1 text-right">
+              {notes.length} / 8000
+            </div>
+          )}
         </div>
 
         <div className="flex sm:flex-col items-center sm:items-stretch gap-1.5 shrink-0 sm:pt-6">
@@ -218,10 +262,10 @@ export default function MasterSpokenCapture({
             disabled={notes.trim().length < 4}
             onClick={() => void handleAnalyze()}
           >
-            AI 整理入库
+            {isEn ? 'AI Structure' : 'AI 整理入库'}
           </Button>
           <Button variant="secondary" size="sm" icon="plus" onClick={onOpenManualAdd}>
-            手动添加
+            {isEn ? 'Add Manually' : '手动添加'}
           </Button>
         </div>
       </div>
@@ -230,9 +274,18 @@ export default function MasterSpokenCapture({
         <Alert
           tone="danger"
           action={
-            err.includes('BYOK') || err.includes('额度') || err.includes('体验已用完') ? (
+            errCode === 'guest_quota_exceeded' && !isAuthed ? (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Button variant="primary" size="sm" onClick={() => login()}>
+                  {isEn ? 'Sign in for 10 Free AI' : '登录领 10 次免费额度'}
+                </Button>
+                <Button variant="secondary" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
+                  {isEn ? 'BYOK' : '自接模型'}
+                </Button>
+              </div>
+            ) : errCode === 'llm_not_configured' || err.includes('BYOK') || err.includes('额度') ? (
               <Button variant="secondary" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
-                配置自接模型
+                {isEn ? 'Configure BYOK' : '配置自接模型'}
               </Button>
             ) : undefined
           }
