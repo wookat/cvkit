@@ -162,11 +162,28 @@ export function VariantInlineEditor({
   )
 }
 
+export const SEC_DOT_COLOR: Readonly<Record<string, string>> = {
+  education: '#10B981',
+  work: '#126CE0',
+  internship: '#126CE0',
+  research: '#10B981',
+  project: '#F59E0B',
+  award: '#F59E0B',
+  skill: '#64748B',
+  selfeval: '#64748B',
+  other: '#64748B',
+}
+
 export default function MasterItemCard({
   item,
   variants,
   compact = false,
   checked,
+  active = false,
+  splitLinked = false,
+  selectedVariantId,
+  onActivate,
+  onSelectVariant,
   onToggle,
   onOpenDrawer,
   onOpenDerive,
@@ -180,6 +197,11 @@ export default function MasterItemCard({
   variants: ItemVariant[]
   compact?: boolean
   checked?: boolean
+  active?: boolean
+  splitLinked?: boolean
+  selectedVariantId?: string
+  onActivate?: () => void
+  onSelectVariant?: (variantId: string) => void
   onToggle?: (on: boolean) => void
   onOpenDrawer?: () => void
   onOpenDerive?: () => void
@@ -195,57 +217,98 @@ export default function MasterItemCard({
   const [newVarLabel, setNewVarLabel] = useState('')
   const [newVarMd, setNewVarMd] = useState('')
 
-  // 母库工作台：清爽扁平卡片，展示时间段、通用必带、原始母本与全部表达分支 + 一键 AI 派生
+  // 母库工作台：方案 C 语义微色点 + Stitch 方案二 纯白双栏实时联动卡片（点击分支即时切换正文并同步右侧 A4 预览）
   if (!compact && onOpenDrawer) {
-    const primaryVar = variants.find(v => v.kind === 'origin') ?? variants[0]
+    const activeVar =
+      (selectedVariantId ? variants.find(v => v.id === selectedVariantId) : undefined) ??
+      variants.find(v => v.kind === 'origin') ??
+      variants[0]
+    const dotHex = SEC_DOT_COLOR[item.section] ?? '#64748B'
+
     return (
-      <Card interactive padding="md" className="flex flex-col gap-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge tone="neutral">{SEC_LABEL[item.section] || item.section}</Badge>
+      <Card
+        interactive
+        padding="md"
+        onClick={() => onActivate?.()}
+        className={`flex flex-col gap-3 transition-colors ${
+          active ? 'border-[var(--brand-ring)] bg-[var(--surface-card)]' : ''
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--ink-secondary)]">
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: dotHex }}
+                />
+                <span>{SEC_LABEL[item.section] || item.section}</span>
+              </span>
               {item.period && (
-                <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">{item.period}</span>
+                <span className="font-studio-mono text-[11.5px] text-[var(--ink-muted)]">{item.period}</span>
               )}
               {item.unified && <Badge tone="success">通用必带</Badge>}
-              <Badge tone="component">{variants.length} 个版本</Badge>
             </div>
-            <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">{item.title}</h3>
+            <h3 className="text-[14.5px] font-semibold text-[var(--ink-primary)] leading-snug">{item.title}</h3>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+
+          <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
             {onOpenDerive && (
               <Button variant="accent" size="sm" icon="sparkles" onClick={onOpenDerive}>
                 派生分支
               </Button>
             )}
-            <Button variant="secondary" size="sm" icon="edit" onClick={onOpenDrawer}>
+            <Button variant="ghost" size="sm" icon="edit" onClick={onOpenDrawer}>
               编辑
             </Button>
           </div>
         </div>
 
-        {variants.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {variants.slice(0, 6).map(v => (
-              <span
-                key={v.id}
-                className={`text-[11px] px-2 py-0.5 rounded-[var(--radius-sm)] truncate max-w-[140px] ${
-                  v.kind === 'origin'
-                    ? 'bg-[var(--comp-soft)] text-[var(--comp-fg)] font-medium'
-                    : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
-                }`}
-              >
-                {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {primaryVar?.contentMd && (
-          <p className="text-[12px] text-[var(--ink-secondary)] line-clamp-2 leading-relaxed">
-            {stripMarkdownForPreview(primaryVar.contentMd)}
+        {activeVar?.contentMd && (
+          <p className="text-[12.5px] text-[var(--ink-secondary)] line-clamp-3 leading-relaxed">
+            {stripMarkdownForPreview(activeVar.contentMd)}
           </p>
         )}
+
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[var(--border-default)]/70">
+          {variants.length > 0 ? (
+            <div className="flex items-center gap-1 flex-wrap" onClick={e => e.stopPropagation()}>
+              {variants.slice(0, 6).map(v => {
+                const isSelected = activeVar?.id === v.id
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      onActivate?.()
+                      onSelectVariant?.(v.id)
+                    }}
+                    className={`h-6 px-2.5 rounded-full text-[11.5px] font-medium truncate max-w-[150px] cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                        : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
+                  </button>
+                )
+              })}
+              {variants.length > 6 && (
+                <span className="text-[11px] font-studio-mono text-[var(--ink-muted)] px-1">
+                  +{variants.length - 6}
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="text-[11px] text-[var(--ink-muted)]">暂无分支内容</span>
+          )}
+
+          {active && splitLinked && (
+            <span className="text-[11.5px] font-medium text-[var(--accent-fg)] shrink-0">已在右侧联动预览</span>
+          )}
+        </div>
       </Card>
     )
   }

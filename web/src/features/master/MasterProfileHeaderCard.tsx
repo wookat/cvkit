@@ -20,11 +20,13 @@ export default function MasterProfileHeaderCard({
   headerMd,
   saving,
   onSave,
+  defaultOpen = false,
 }: {
   masterId: string
   headerMd: string
   saving: boolean
   onSave: (nextHeaderMd: string) => Promise<void>
+  defaultOpen?: boolean
 }) {
   const { toast } = useFeedback()
   const { locale } = useI18n()
@@ -32,7 +34,7 @@ export default function MasterProfileHeaderCard({
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const extraImgInputRef = useRef<HTMLInputElement>(null)
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [mode, setMode] = useState<'form' | 'markdown'>('form')
   const [profile, setProfile] = useState<MasterProfileData>(() => parseHeaderMdToProfile(headerMd))
   const [rawMd, setRawMd] = useState(headerMd)
@@ -209,7 +211,7 @@ export default function MasterProfileHeaderCard({
       </button>
 
       {open && (
-        <div className="p-4 pt-3 border-t border-[var(--border-default)] space-y-4 bg-[var(--surface-canvas)]/50">
+        <div className="p-4 sm:p-5 pt-4 border-t border-[var(--border-default)] space-y-4 bg-[var(--surface-subtle)]/55">
           {/* 模式切换 + 无求职意向说明 */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <p className="text-[11.5px] text-[var(--ink-secondary)]">

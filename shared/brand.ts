@@ -2,10 +2,10 @@
 export const BRAND = {
   name: 'cvkit',
   defaultOrigin: 'https://codecv.zalize.com',
-  primaryHex: '#0072E5',
-  primaryHoverHex: '#005EC4',
-  accentSoftHex: '#E6F3FF',
-  inkHex: '#18181B',
+  primaryHex: '#126CE0',
+  primaryHoverHex: '#0D5CC4',
+  accentSoftHex: '#EAF4FF',
+  inkHex: '#141B29',
   taglineZh: '免登录全行业在线简历制作 · 200 套官方旗舰多语种模板 · 填表即排版 · 高清 PDF / Word 导出',
   taglineEn: 'No-login all-industry resume studio · 200 original flagship multi-language templates · A4 & US Letter · Live ATS, PDF & Word export',
 } as const

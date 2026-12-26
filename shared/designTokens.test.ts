@@ -2,20 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { DESIGN_TOKENS, ssrBaseCss } from './designTokens'
 
 describe('shared/designTokens (SPA & Workers SSR canonical tokens)', () => {
-  it('defines canonical Studio Flat light colors, 5 radii, 4px spacing ladder, and 6 tonal stages', () => {
+  it('defines canonical Sunlit Pure-Flat light colors, 5 radii, 4px spacing ladder, and 6 tonal stages', () => {
     expect(DESIGN_TOKENS.colors.surfaceCard).toBe('#FFFFFF')
-    expect(DESIGN_TOKENS.colors.surfaceSubtle).toBe('#F4F4F6')
-    expect(DESIGN_TOKENS.colors.surfaceCanvas).toBe('#EEF0F3')
-    expect(DESIGN_TOKENS.colors.borderDefault).toBe('#E5E6EB')
-    expect(DESIGN_TOKENS.colors.inkPrimary).toBe('#18181B')
-    expect(DESIGN_TOKENS.colors.primary).toBe('#0072E5')
-    expect(DESIGN_TOKENS.colors.compFg).toBe('#7B2CBF')
+    expect(DESIGN_TOKENS.colors.surfaceSubtle).toBe('#F7F9FC')
+    expect(DESIGN_TOKENS.colors.surfaceSky).toBe('#F4F8FF')
+    expect(DESIGN_TOKENS.colors.surfaceCanvas).toBe('#EFF4FA')
+    expect(DESIGN_TOKENS.colors.borderDefault).toBe('#E6EDF6')
+    expect(DESIGN_TOKENS.colors.inkPrimary).toBe('#141B29')
+    expect(DESIGN_TOKENS.colors.primary).toBe('#126CE0')
+    expect(DESIGN_TOKENS.colors.compFg).toBe('#4F46E5')
 
     expect(DESIGN_TOKENS.radii).toEqual({
-      sm: '4px',
-      md: '6px',
-      lg: '8px',
-      xl: '10px',
+      sm: '6px',
+      md: '8px',
+      lg: '12px',
+      xl: '16px',
       full: '9999px',
     })
 

@@ -39,9 +39,11 @@ import {
 import { templateMeta } from '../resume/composer'
 import JdTailorPanel from './JdTailorPanel'
 import MasterAgentDock from './MasterAgentDock'
-import MasterItemCard, { SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
+import MasterItemCard, { SEC_DOT_COLOR, SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
 import MasterPreviewPane from './MasterPreviewPane'
 import MasterProfileHeaderCard from './MasterProfileHeaderCard'
+import { computeMasterReadiness } from './masterReadiness'
+import MasterReadinessRibbon from './MasterReadinessRibbon'
 import MasterSpokenCapture from './MasterSpokenCapture'
 import MasterTimelinePane from './MasterTimelinePane'
 
@@ -88,7 +90,9 @@ export default function MasterManagerPage({
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [viewTab, setViewTab] = useState<MasterViewTab>(initialTab ?? 'blocks')
-  const [splitPreview, setSplitPreview] = useState(false)
+  const [splitPreview, setSplitPreview] = useState(true)
+  const [activeItemId, setActiveItemId] = useState<string | null>(null)
+  const [selectedVariantByItem, setSelectedVariantByItem] = useState<Record<string, string>>({})
   const [agentDockOpen, setAgentDockOpen] = useState(Boolean(initialOpenAi))
   const [bundleMaster, setBundleMaster] = useState<MasterSummary | null>(null)
   const [items, setItems] = useState<MasterItem[]>([])
@@ -643,9 +647,27 @@ export default function MasterManagerPage({
     [variants],
   )
 
+  const readiness = useMemo(
+    () =>
+      computeMasterReadiness({
+        hasProfileHeader: Boolean((currentMaster?.headerMd || '').trim()),
+        items,
+        totalVariants,
+        derivedCount: derivedResumes.length,
+      }),
+    [currentMaster?.headerMd, items, totalVariants, derivedResumes.length],
+  )
+
+  const resolvedActiveItem = useMemo(
+    () => filtered.find(it => it.id === activeItemId) ?? filtered[0] ?? null,
+    [filtered, activeItemId],
+  )
+
+  const isSplitActive = splitPreview && viewTab === 'blocks' && !agentDockOpen
+
   const blocksContent = (
     <div className="space-y-4">
-      {/* 口语 AI 补充条 */}
+      {/* 方案 C 轻盈口语 AI 补充条 */}
       <MasterSpokenCapture
         masterId={effectiveMasterId}
         master={currentMaster}
@@ -656,39 +678,31 @@ export default function MasterManagerPage({
         onOpenManualAdd={() => setManualAddOpen(true)}
       />
 
-      {/* 通用个人档案（名片头 + 头像上传 + 多图附件；不含求职意向） */}
-      <MasterProfileHeaderCard
-        masterId={effectiveMasterId}
-        headerMd={currentMaster?.headerMd ?? ''}
-        saving={savingHeader}
-        onSave={handleSaveHeader}
-      />
-
       {/* 已从该大简历派生的岗位简历谱系 */}
       {derivedResumes.length > 0 && (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/55 px-3.5 py-2.5 space-y-2">
+        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 px-3.5 py-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-primary)]">
-              <Icon name="file-text" size={13} className="text-[var(--comp-fg)]" />
+              <Icon name="file-text" size={13.5} className="text-[var(--accent-fg)]" />
               <span>已由此大简历派生的岗位简历（{derivedResumes.length}）</span>
             </div>
             <button
               type="button"
               onClick={() => navigate({ page: 'resumes' })}
-              className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
+              className="text-[11.5px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
             >
               在「我的简历」查看全部 →
             </button>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
-            {derivedResumes.slice(0, 8).map(r => (
+            {derivedResumes.slice(0, 6).map(r => (
               <button
                 key={r.id}
                 type="button"
                 onClick={() => navigate({ page: 'editor', resumeId: r.id })}
-                className="h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] inline-flex items-center gap-1.5 text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
+                className="h-7 px-2.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] inline-flex items-center gap-1.5 text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
-                <span className="truncate max-w-[160px] font-medium">{r.title || '定制简历'}</span>
+                <span className="truncate max-w-[150px] font-medium">{r.title || '定制简历'}</span>
                 <span className="text-[10.5px] text-[var(--ink-muted)]">
                   {templateMeta(r.templateId)?.name ?? r.templateId}
                 </span>
@@ -698,51 +712,63 @@ export default function MasterManagerPage({
         </div>
       )}
 
-      {/* 9 大分区筛选 + 搜索 */}
+      {/* 方案 C 语义微色点胶囊筛选 + 搜索 */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
         <FilterBar className="flex-1">
           <button
             type="button"
             aria-pressed={secFilter === 'all'}
             onClick={() => setSecFilter('all')}
-            className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 text-[12.5px] font-medium px-3 h-8 rounded-full cursor-pointer transition-colors ${
               secFilter === 'all'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            全部 ({countsBySec.all || 0})
+            <span>全部</span>
+            <span className="font-studio-mono text-[11px] opacity-80">{countsBySec.all || 0}</span>
           </button>
-          {SECTIONS.map(s => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={secFilter === s}
-              onClick={() => setSecFilter(s)}
-              className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
-                secFilter === s
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {SEC_LABEL[s]} ({countsBySec[s] || 0})
-            </button>
-          ))}
+          {SECTIONS.map(s => {
+            const cnt = countsBySec[s] || 0
+            if (cnt === 0 && secFilter !== s && items.length > 0) return null
+            const activePill = secFilter === s
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={activePill}
+                onClick={() => setSecFilter(s)}
+                className={`shrink-0 inline-flex items-center gap-1.5 text-[12.5px] font-medium px-3 h-8 rounded-full cursor-pointer transition-colors ${
+                  activePill
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                    : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: SEC_DOT_COLOR[s] ?? '#64748B' }}
+                />
+                <span>{SEC_LABEL[s]}</span>
+                {cnt > 0 && <span className="font-studio-mono text-[11px] opacity-80">{cnt}</span>}
+              </button>
+            )
+          })}
         </FilterBar>
 
         <SearchInput
           value={q}
           onChange={setQ}
+          controlSize="sm"
           ariaLabel="搜索母库条目"
           placeholder="搜索标题 / 时间 / 分支…"
-          className="sm:w-56 shrink-0"
+          className="sm:w-52 shrink-0"
         />
       </div>
 
-      {/* 经历卡片区 */}
+      {/* 经历卡片流（Stitch 方案二：点击卡片高亮并联动右侧 A4 实时纸面） */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Skeleton className="h-32" />
+        <div className="grid grid-cols-1 gap-3">
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
@@ -754,7 +780,7 @@ export default function MasterManagerPage({
           description={
             items.length
               ? '试试切换分区筛选或清空搜索关键词。'
-              : '你可以在上方用口语直接说一段经历让 AI 自动拆解入库，也可以手动录入或导入已有 PDF / Word / Markdown 简历。'
+              : '在上方随口说一段经历让 AI 自动拆解入库，也可以手动录入或一键导入已有 PDF / Word 简历。'
           }
           action={
             items.length ? (
@@ -769,11 +795,11 @@ export default function MasterManagerPage({
                 清空筛选
               </Button>
             ) : (
-              <div className="flex items-center gap-2 flex-wrap justify-center">
+              <div className="flex items-center gap-2.5 flex-wrap justify-center">
                 <Button variant="primary" size="sm" icon="plus" onClick={() => setManualAddOpen(true)}>
                   手动添加第一段经历
                 </Button>
-                <Button variant="secondary" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
+                <Button variant="accent" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
                   导入旧简历建库
                 </Button>
               </div>
@@ -781,12 +807,22 @@ export default function MasterManagerPage({
           }
         />
       ) : (
-        <div className={`grid grid-cols-1 ${splitPreview || agentDockOpen ? '' : 'md:grid-cols-2'} gap-3`}>
+        <div className={`grid grid-cols-1 ${isSplitActive || agentDockOpen ? '' : 'md:grid-cols-2'} gap-3.5`}>
           {filtered.map(it => (
             <MasterItemCard
               key={it.id}
               item={it}
               variants={variants[it.id] ?? []}
+              active={resolvedActiveItem?.id === it.id}
+              splitLinked={isSplitActive}
+              selectedVariantId={selectedVariantByItem[it.id]}
+              onActivate={() => setActiveItemId(it.id)}
+              onSelectVariant={vid =>
+                setSelectedVariantByItem(prev => ({
+                  ...prev,
+                  [it.id]: vid,
+                }))
+              }
               onOpenDrawer={() => openItemDrawer(it, false)}
               onOpenDerive={() => openItemDrawer(it, true)}
               onSaveItem={(title, section, period, unified) => handleSaveItem(it.id, title, section, period, unified)}
@@ -802,7 +838,7 @@ export default function MasterManagerPage({
   )
 
   return (
-    <div className="max-w-[1360px] mx-auto px-3.5 sm:px-5 py-4 space-y-4">
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
       <input
         ref={fileRef}
         type="file"
@@ -815,138 +851,135 @@ export default function MasterManagerPage({
         }}
       />
 
-      {/* 顶部扁平工作室工具栏 */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3.5 border-b border-[var(--border-default)]">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[var(--ink-primary)]">
-            <Icon name="layers" size={16} className="text-[var(--comp-fg)]" />
-            <span>{isEn ? 'Master CV Library' : '大简历母库'}</span>
-          </span>
+      {/* 顶部清爽页头（方案 C 明朗轻盈 + Stitch 方案二 简洁双操作） */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
+              {currentMaster?.name || (isEn ? 'My Master CV' : '我的大简历')}
+            </h1>
 
-          <Select
-            aria-label={isEn ? 'Active master CV library' : '当前管理的大简历母库'}
-            controlSize="sm"
-            wrapperClassName="min-w-[156px] max-w-[220px]"
-            value={effectiveMasterId}
-            onChange={e => onSelectMaster(e.target.value)}
-          >
-            {masters.map(m => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-                {m.storage === 'local' && isAuthed ? (isEn ? ' (Local)' : ' (本地)') : ''}
-              </option>
-            ))}
-          </Select>
-
-          <Badge tone="neutral" className="font-studio-mono">
-            {isEn ? `${items.length} items · ${totalVariants} branches` : `${items.length} 经历 · ${totalVariants} 分支`}
-          </Badge>
-
-          <DropdownMenu
-            align="left"
-            trigger={({ open, toggle }) => (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="more-horizontal"
-                aria-label={isEn ? 'Manage master library' : '母库管理菜单'}
-                aria-expanded={open}
-                aria-haspopup="menu"
-                onClick={toggle}
+            {masters.length > 1 && (
+              <Select
+                aria-label={isEn ? 'Switch master CV library' : '切换当前大简历母库'}
+                controlSize="sm"
+                wrapperClassName="min-w-[140px] max-w-[200px]"
+                value={effectiveMasterId}
+                onChange={e => onSelectMaster(e.target.value)}
               >
-                {isEn ? 'Manage' : '管理'}
-              </Button>
+                {masters.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                    {m.storage === 'local' && isAuthed ? (isEn ? ' (Local)' : ' (本地)') : ''}
+                  </option>
+                ))}
+              </Select>
             )}
-            items={[
-              {
-                id: 'new',
-                label: isEn ? 'New Master CV Library' : '新建独立母库（如为他人建库）',
-                icon: 'plus',
-                onSelect: () => void handleCreateMaster(),
-              },
-              {
-                id: 'clone',
-                label: isEn ? 'Duplicate entire library' : '复制整库为新母库',
-                icon: 'copy',
-                disabled: !currentMaster,
-                onSelect: () => void handleCloneMaster(),
-              },
-              {
-                id: 'rename',
-                label: isEn ? 'Rename library' : '重命名当前母库',
-                icon: 'edit',
-                disabled: !currentMaster,
-                onSelect: () => void handleRenameMaster(),
-              },
-              {
-                id: 'import',
-                label: importing
-                  ? isEn
-                    ? 'Importing…'
-                    : '导入解析中…'
-                  : isEn
-                    ? 'Import old resume (PDF/Word/MD)'
-                    : '导入旧简历（PDF/Word/MD）',
-                icon: 'upload',
-                dividerBefore: true,
-                onSelect: () => fileRef.current?.click(),
-              },
-              {
-                id: 'builder',
-                label: isEn ? 'AI Interview Builder' : 'AI 多轮访谈建库',
-                icon: 'sparkles',
-                onSelect: () => {
-                  if (!isAuthed) {
-                    onRequireLogin?.(
-                      isEn ? 'Sign in to Zalize to use AI Interview Builder.' : 'AI 多轮访谈建库需要登录 Zalize 账号。',
-                    )
-                    return
-                  }
-                  navigate({ page: 'builder' })
+
+            {isSplitActive && (
+              <Badge tone="accent" className="hidden xl:inline-flex">
+                {isEn ? 'Live A4 Sync' : '右侧 A4 实时联动'}
+              </Badge>
+            )}
+
+            <DropdownMenu
+              align="left"
+              trigger={({ open, toggle }) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="more-horizontal"
+                  aria-label={isEn ? 'Manage master library' : '母库管理菜单'}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  onClick={toggle}
+                >
+                  {isEn ? 'Manage' : '管理母库'}
+                </Button>
+              )}
+              items={[
+                {
+                  id: 'new',
+                  label: isEn ? 'New Master CV Library' : '新建独立母库（如为他人建库）',
+                  icon: 'plus',
+                  onSelect: () => void handleCreateMaster(),
                 },
-              },
-              ...(onGoTemplates
-                ? [
-                    {
-                      id: 'tpls',
-                      label: isEn ? 'Browse Templates' : '去模板中心挑选皮肤',
-                      icon: 'layout-grid' as const,
-                      onSelect: onGoTemplates,
-                    },
-                  ]
-                : []),
-              {
-                id: 'delete',
-                label: isEn ? 'Delete library' : '删除当前母库',
-                icon: 'trash',
-                danger: true,
-                dividerBefore: true,
-                disabled: !currentMaster || masters.length <= 1,
-                onSelect: () => void handleDeleteMaster(),
-              },
-            ]}
-          />
+                {
+                  id: 'clone',
+                  label: isEn ? 'Duplicate entire library' : '复制整库为新母库',
+                  icon: 'copy',
+                  disabled: !currentMaster,
+                  onSelect: () => void handleCloneMaster(),
+                },
+                {
+                  id: 'rename',
+                  label: isEn ? 'Rename library' : '重命名当前母库',
+                  icon: 'edit',
+                  disabled: !currentMaster,
+                  onSelect: () => void handleRenameMaster(),
+                },
+                {
+                  id: 'import',
+                  label: importing
+                    ? isEn
+                      ? 'Importing…'
+                      : '导入解析中…'
+                    : isEn
+                      ? 'Import old resume (PDF/Word/MD)'
+                      : '导入旧简历（PDF/Word/MD）',
+                  icon: 'upload',
+                  dividerBefore: true,
+                  onSelect: () => fileRef.current?.click(),
+                },
+                {
+                  id: 'builder',
+                  label: isEn ? 'AI Interview Builder' : 'AI 多轮访谈建库',
+                  icon: 'sparkles',
+                  onSelect: () => {
+                    if (!isAuthed) {
+                      onRequireLogin?.(
+                        isEn
+                          ? 'Sign in to Zalize to use AI Interview Builder.'
+                          : 'AI 多轮访谈建库需要登录 Zalize 账号。',
+                      )
+                      return
+                    }
+                    navigate({ page: 'builder' })
+                  },
+                },
+                ...(onGoTemplates
+                  ? [
+                      {
+                        id: 'tpls',
+                        label: isEn ? 'Browse Templates' : '去模板中心挑选皮肤',
+                        icon: 'layout-grid' as const,
+                        onSelect: onGoTemplates,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'delete',
+                  label: isEn ? 'Delete library' : '删除当前母库',
+                  icon: 'trash',
+                  danger: true,
+                  dividerBefore: true,
+                  disabled: !currentMaster || masters.length <= 1,
+                  onSelect: () => void handleDeleteMaster(),
+                },
+              ]}
+            />
+          </div>
+          <p className="text-[13px] text-[var(--ink-secondary)]">
+            {isEn
+              ? 'Capture real experiences once, maintain multiple branches, and derive tailored resumes for any JD.'
+              : '一次记下真实经历与多版本表达分支，按不同岗位 JD 随时一键派生定制简历。'}
+          </p>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <Tabs
-            size="sm"
-            ariaLabel={isEn ? 'Master workspace view' : '大简历工作台视图'}
-            value={viewTab}
-            onChange={next => {
-              setViewTab(next)
-              if (next !== 'blocks') setSplitPreview(false)
-            }}
-            options={[
-              { value: 'blocks', label: isEn ? 'Blocks & Branches' : '分块与分支', icon: 'layers' },
-              { value: 'preview', label: isEn ? 'Full Preview' : '大简历预览', icon: 'eye' },
-              { value: 'history', label: isEn ? 'Timeline' : '修改时间线', icon: 'history' },
-            ]}
-          />
-
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {viewTab === 'blocks' && (
             <Button
-              variant={splitPreview ? 'accent' : 'secondary'}
+              variant="ghost"
               size="sm"
               icon="columns"
               className="hidden xl:inline-flex"
@@ -958,23 +991,13 @@ export default function MasterManagerPage({
                 })
               }}
             >
-              {isEn ? 'Split Preview' : '分屏预览'}
+              {splitPreview ? (isEn ? 'Single Column' : '切换单栏') : isEn ? 'Split Preview' : '开启双栏联动'}
             </Button>
           )}
 
           <Button
-            variant="primary"
-            size="sm"
-            icon="wand"
-            disabled={!items.length}
-            onClick={() => setJdDrawerOpen(true)}
-          >
-            {isEn ? 'Tailor by JD' : '按 JD 派生简历'}
-          </Button>
-
-          <Button
-            variant={agentDockOpen ? 'accent' : 'secondary'}
-            size="sm"
+            variant={agentDockOpen ? 'primary' : 'accent'}
+            size="md"
             icon="sparkles"
             onClick={() => {
               setAgentDockOpen(v => {
@@ -984,31 +1007,92 @@ export default function MasterManagerPage({
               })
             }}
           >
-            AI Agent
+            {isEn ? 'AI Assistant' : 'AI 助手'}
+          </Button>
+
+          <Button
+            variant="primary"
+            size="md"
+            icon="wand"
+            disabled={!items.length}
+            onClick={() => setJdDrawerOpen(true)}
+          >
+            {isEn ? 'Tailor by JD' : '按 JD 派生简历'}
           </Button>
         </div>
       </div>
 
+      {/* 极简下划线子导航：分块与分支 / 个人名片头 / 完整预览 / 修改时间线 */}
+      <Tabs
+        variant="underline"
+        ariaLabel={isEn ? 'Master workspace view' : '大简历工作台视图'}
+        value={viewTab}
+        onChange={next => setViewTab(next)}
+        options={[
+          { value: 'blocks', label: isEn ? 'Experiences & Branches' : '分块与分支', badge: items.length },
+          {
+            value: 'profile',
+            label: isEn ? 'Profile Header' : '个人名片头',
+            badge: readiness.hasProfileHeader ? '✓' : isEn ? 'Todo' : '待填',
+          },
+          { value: 'preview', label: isEn ? 'Full A4 Preview' : '大简历预览' },
+          { value: 'history', label: isEn ? 'Timeline' : '修改时间线' },
+        ]}
+      />
+
+      {/* 方案 C 明朗轻盈就绪度概览带（仅在分块主视图展示） */}
+      {viewTab === 'blocks' && (
+        <MasterReadinessRibbon
+          readiness={readiness}
+          isEn={isEn}
+          onOpenProfile={() => setViewTab('profile')}
+          onOpenJd={() => setJdDrawerOpen(true)}
+          onImportResume={() => fileRef.current?.click()}
+          onGoResumes={() => navigate({ page: 'resumes' })}
+        />
+      )}
+
       {/* 主工作区（CSS 隐藏保留未保存的个人档案与口语草稿，不因切换预览/时间线丢失输入） */}
-      <div className={agentDockOpen ? 'flex flex-col lg:flex-row gap-4 items-start' : ''}>
+      <div className={agentDockOpen ? 'flex flex-col lg:flex-row gap-5 items-start' : ''}>
         <div
           className={`flex-1 min-w-0 grid grid-cols-1 ${
-            splitPreview && viewTab === 'blocks' && !agentDockOpen ? 'xl:grid-cols-2 gap-4 items-start' : ''
+            isSplitActive ? 'xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-5 items-start' : ''
           }`}
         >
           <div className={viewTab === 'blocks' ? '' : 'hidden'}>{blocksContent}</div>
-          {(viewTab === 'preview' || (viewTab === 'blocks' && splitPreview && !agentDockOpen)) && (
-            <div className={viewTab === 'preview' ? 'h-[calc(100vh-190px)] min-h-[460px]' : 'sticky top-16 h-[calc(100vh-96px)]'}>
+
+          {/* 独立「个人名片头」标签页（保留 DOM 避免切换丢失草稿） */}
+          <div className={viewTab === 'profile' ? 'max-w-[920px]' : 'hidden'}>
+            <MasterProfileHeaderCard
+              masterId={effectiveMasterId}
+              headerMd={currentMaster?.headerMd ?? ''}
+              saving={savingHeader}
+              defaultOpen
+              onSave={handleSaveHeader}
+            />
+          </div>
+
+          {(viewTab === 'preview' || isSplitActive) && (
+            <div
+              className={
+                viewTab === 'preview'
+                  ? 'h-[calc(100vh-220px)] min-h-[520px]'
+                  : 'hidden xl:block sticky top-[76px] h-[calc(100vh-100px)]'
+              }
+            >
               <MasterPreviewPane
                 master={currentMaster}
                 items={items}
                 variants={variants}
-                compact={splitPreview}
+                selectedVariantByItem={selectedVariantByItem}
+                activeItemTitle={resolvedActiveItem?.title}
+                compact={isSplitActive}
                 onSaveDefaultTemplate={handleSaveDefaultTemplate}
                 onSavePaperOpts={handleSavePaperOpts}
               />
             </div>
           )}
+
           {viewTab === 'history' && (
             <MasterTimelinePane
               activities={activities}
@@ -1021,7 +1105,10 @@ export default function MasterManagerPage({
               onJumpItem={itemId => {
                 const target = items.find(i => i.id === itemId)
                 setViewTab('blocks')
-                if (target) openItemDrawer(target, false)
+                if (target) {
+                  setActiveItemId(target.id)
+                  openItemDrawer(target, false)
+                }
               }}
             />
           )}
@@ -1029,7 +1116,7 @@ export default function MasterManagerPage({
 
         {/* 桌面端（>= lg）右侧内联停靠双引擎 Agent 坞 */}
         {agentDockOpen && (
-          <div className="hidden lg:block w-[390px] xl:w-[420px] shrink-0 sticky top-16 h-[calc(100vh-96px)]">
+          <div className="hidden lg:block w-[390px] xl:w-[420px] shrink-0 sticky top-[76px] h-[calc(100vh-100px)]">
             <MasterAgentDock
               masterId={effectiveMasterId}
               master={currentMaster}

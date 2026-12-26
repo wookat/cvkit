@@ -321,19 +321,19 @@ export default function TemplateGallery({
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
       {/* 标题、顶层频道切换（官方旗舰 200 / 社区原创 / 我的收藏）与搜索 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 pb-5 border-b border-[var(--border-default)]">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-[20px] sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)]">
+            <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-normal text-[var(--ink-primary)]">
               {tr('tpl.title')}
             </h1>
-            <Badge tone="neutral" size="md" className="font-studio-mono">
+            <Badge tone="accent" size="md" className="font-studio-mono">
               {tab === 'community'
                 ? `${shownCommunity.length} / ${communityTpls.length}`
                 : tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
             </Badge>
           </div>
-          <p className="text-xs text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
+          <p className="text-[13px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
@@ -384,10 +384,10 @@ export default function TemplateGallery({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => applyScenario(preset)}
-                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                    className={`shrink-0 text-[12.5px] font-medium px-3 h-8 rounded-full border cursor-pointer transition-colors ${
                       selected
-                        ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                        : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                        ? 'border-transparent bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                        : 'border-transparent bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {locale === 'en' ? preset.labelEn : preset.labelZh}
@@ -407,9 +407,9 @@ export default function TemplateGallery({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSortMode(opt.value)}
-                    className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
+                    className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[var(--ink-primary)] text-[var(--surface-card)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                         : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
@@ -447,7 +447,7 @@ export default function TemplateGallery({
                   setActiveScenario('')
                   setFilter(prev => ({ ...prev, lang: selected ? 'all' : l.code }))
                 }}
-                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                   selected
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -469,7 +469,7 @@ export default function TemplateGallery({
                   setActiveScenario('')
                   setFilter(prev => ({ ...prev, scenarioGroup: undefined }))
                 }}
-                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                   !filter.scenarioGroup
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -487,7 +487,7 @@ export default function TemplateGallery({
                       setActiveScenario('')
                       setFilter(prev => ({ ...prev, scenarioGroup: selected ? undefined : opt.id }))
                     }}
-                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                       selected
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -507,7 +507,7 @@ export default function TemplateGallery({
                   setActiveScenario('')
                   setFilter(prev => ({ ...prev, industry: undefined }))
                 }}
-                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                   !filter.industry
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -525,7 +525,7 @@ export default function TemplateGallery({
                       setActiveScenario('')
                       setFilter(prev => ({ ...prev, industry: selected ? undefined : opt.id }))
                     }}
-                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                       selected
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -545,7 +545,7 @@ export default function TemplateGallery({
                   setActiveScenario('')
                   setFilter(prev => ({ ...prev, style: undefined }))
                 }}
-                className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                   !filter.style
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -563,7 +563,7 @@ export default function TemplateGallery({
                       setActiveScenario('')
                       setFilter(prev => ({ ...prev, style: selected ? undefined : opt.id }))
                     }}
-                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
                       selected
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
@@ -591,9 +591,9 @@ export default function TemplateGallery({
                       setActiveScenario('')
                       setFilter(prev => ({ ...prev, [key]: !prev[key] }))
                     }}
-                    className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full border cursor-pointer transition-colors ${
                       active
-                        ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                         : 'border-[var(--border-default)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
@@ -790,7 +790,7 @@ export default function TemplateGallery({
                       )}
                     </div>
                     <Button
-                      variant="secondary"
+                      variant="accent"
                       size="sm"
                       className="shrink-0"
                       onMouseEnter={() => warmTemplate(id, t.slug)}

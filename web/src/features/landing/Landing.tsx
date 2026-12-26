@@ -32,11 +32,11 @@ const STAGE_VARS = [
 ] as const
 
 const HERO_SWATCHES = [
-  { hex: '#0072E5', label: '电光蓝' },
+  { hex: '#126CE0', label: '晴空蓝' },
   { hex: '#0F4C81', label: '深海蓝' },
-  { hex: '#0D7A40', label: '祖母绿' },
-  { hex: '#7B2CBF', label: '沉稳紫' },
-  { hex: '#18181B', label: '纯墨黑' },
+  { hex: '#047857', label: '青翠绿' },
+  { hex: '#4F46E5', label: '靛青蓝' },
+  { hex: '#141B29', label: '墨石黑' },
 ] as const
 
 const PERSONAS = [
@@ -102,14 +102,14 @@ export default function Landing({
 }) {
   const { dark, toggleDark } = useTheme()
   const { locale, toggleLocale, t } = useI18n()
-  const [heroAccent, setHeroAccent] = useState('#0072E5')
+  const [heroAccent, setHeroAccent] = useState('#126CE0')
   const [demoCols, setDemoCols] = useState<'2col' | '3col'>('3col')
   const [entries, setEntries] = useState({ intern1: true, intern2: true, research: true })
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 48px 极简官网顶栏 */}
-      <header className="sticky top-0 z-[var(--z-header)] h-12 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+      {/* 56px 纯白极简官网顶栏 */}
+      <header className="sticky top-0 z-[var(--z-header)] h-14 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
         <div className="max-w-[1200px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <a

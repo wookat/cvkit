@@ -159,7 +159,7 @@ export default function EditorToolbar({
   const mdModeActive = isProMode(editMode)
 
   return (
-    <header className="h-11 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 sm:px-3.5 flex items-center gap-1.5 sm:gap-2">
+    <header className="h-[52px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-3 sm:px-4 flex items-center gap-2">
       {/* 左区：返回 + 左侧栏切换 + 填充态行内标题 + 保存态 */}
       <IconButton icon="arrow-left" label={t('editor.back')} size="sm" onClick={onBack} />
       <IconButton
@@ -183,7 +183,7 @@ export default function EditorToolbar({
 
       {!saveErr && rid && (
         <span
-          className="hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-medium shrink-0"
+          className="hidden xl:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-medium shrink-0"
           title="按 Ctrl/Cmd + S 立即保存"
         >
           <Icon name="check" size={12} />

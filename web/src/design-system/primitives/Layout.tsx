@@ -33,16 +33,16 @@ export interface PageHeaderProps {
 export function PageHeader({ title, subtitle, badge, actions, className = '' }: PageHeaderProps) {
   return (
     <div
-      className={`flex items-end justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border-default)] ${className}`}
+      className={`flex items-end justify-between gap-4 flex-wrap pb-5 border-b border-[var(--border-default)] ${className}`}
     >
       <div className="min-w-0 space-y-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight leading-snug text-[var(--ink-primary)]">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h1 className="text-[21px] sm:text-[23px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
             {title}
           </h1>
           {badge}
         </div>
-        {subtitle && <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
+        {subtitle && <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
       </div>
       {actions && (
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0 max-w-full sm:shrink-0">
@@ -109,7 +109,7 @@ export function FilterBar({ label, children, className = '' }: FilterBarProps) {
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-6 py-0.5">{children}</div>
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[var(--surface-card)] to-transparent sm:hidden"
+          className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--surface-card)] to-transparent"
         />
       </div>
     </div>

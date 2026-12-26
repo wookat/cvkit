@@ -324,26 +324,24 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 48px Figma Studio UI3 扁平顶栏（零投影、1px 极细底线、4 色几何标志） */}
-      <header className="sticky top-0 z-[var(--z-header)] h-12 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1360px] mx-auto h-full px-3.5 sm:px-5 flex items-center gap-2">
+      {/* 60px 纯白极简顶栏（零投影、1px 极细柔蓝底线、圆润清爽导航与用户胶囊） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[60px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1360px] mx-auto h-full px-4 sm:px-6 flex items-center gap-3">
           <button
             type="button"
             title={t('nav.homeTitle')}
             onClick={() => navigate({ page: 'landing' })}
-            className="inline-flex items-center gap-2 font-semibold text-[14px] tracking-tight text-[var(--ink-primary)] mr-1 sm:mr-2 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 font-semibold text-[15px] tracking-normal text-[var(--ink-primary)] mr-1 sm:mr-3 cursor-pointer shrink-0"
           >
-            <BrandMark size={18} />
+            <BrandMark size={20} />
             <span>cvkit</span>
           </button>
-
-          <span className="hidden lg:block h-4 w-px bg-[var(--border-default)] mr-1" />
 
           <span className="lg:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
             {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : 'cvkit'}
           </span>
 
-          <nav aria-label="主导航" className="hidden lg:flex items-center gap-1">
+          <nav aria-label="主导航" className="hidden lg:flex items-center gap-1.5">
             {CORE_TABS.map(tab => {
               const active = route.page === tab.key
               return (
@@ -352,9 +350,9 @@ export default function App() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => navigate({ page: tab.key })}
-                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
@@ -372,14 +370,14 @@ export default function App() {
                   aria-expanded={open}
                   aria-haspopup="menu"
                   onClick={toggle}
-                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                     route.page === 'community'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                   }`}
                 >
                   <span>{t('nav.discover')}</span>
-                  <Icon name="chevron-down" size={12.5} />
+                  <Icon name="chevron-down" size={13} />
                 </button>
               )}
               items={[
@@ -403,9 +401,9 @@ export default function App() {
               type="button"
               aria-current={route.page === 'docs' ? 'page' : undefined}
               onClick={() => navigate({ page: 'docs' })}
-              className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                 route.page === 'docs'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
               }`}
             >
@@ -418,9 +416,9 @@ export default function App() {
                 type="button"
                 aria-current={route.page === 'admin' ? 'page' : undefined}
                 onClick={() => navigate({ page: 'admin' })}
-                className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   route.page === 'admin'
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                 }`}
               >
@@ -432,17 +430,17 @@ export default function App() {
 
           <div className="flex-1" />
 
-          {/* 右侧紧凑工作室操作区：⌘K 搜索 + 继续编辑 + 中/EN 切换 + 深浅切换 + 账号 */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* 右侧清爽操作区：圆润搜索胶囊 + 继续编辑 + 中/EN 切换 + 深浅切换 + 柔和用户胶囊 */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
               aria-label="打开全局命令面板"
-              className="hidden md:inline-flex items-center gap-2 h-7 px-2.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="hidden md:inline-flex items-center gap-2.5 h-8 px-3.5 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[12.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
-              <Icon name="search" size={13} />
+              <Icon name="search" size={13.5} />
               <span>{t('nav.searchPlaceholder')}</span>
-              <kbd className="font-studio-mono text-[10px] px-1 py-0.5 rounded-[3px] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-muted)]">
+              <kbd className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-muted)]">
                 ⌘K
               </kbd>
             </button>
@@ -452,7 +450,7 @@ export default function App() {
                 variant="accent"
                 size="sm"
                 icon="edit"
-                className="hidden sm:inline-flex"
+                className="hidden sm:inline-flex rounded-full"
                 onClick={() =>
                   navigate({
                     page: 'editor',
@@ -470,7 +468,7 @@ export default function App() {
               onClick={toggleLocale}
               aria-label={t('nav.langSwitch')}
               title={t('nav.langSwitch')}
-              className="inline-flex items-center justify-center h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] font-studio-mono text-[11px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center h-8 px-2.5 rounded-full bg-transparent hover:bg-[var(--surface-subtle)] font-studio-mono text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               {t('nav.langBadge')}
             </button>
@@ -479,6 +477,7 @@ export default function App() {
               icon={dark ? 'sun' : 'moon'}
               label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
               size="sm"
+              className="rounded-full"
               onClick={toggleDark}
             />
 
@@ -492,12 +491,12 @@ export default function App() {
                     aria-haspopup="menu"
                     aria-label="账号菜单"
                     onClick={toggle}
-                    className="inline-flex items-center gap-1.5 h-7 pl-1 pr-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-2 h-8 pl-1 pr-2.5 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
                   >
-                    <span className="w-5 h-5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[11.5px] font-semibold flex items-center justify-center">
                       {userInitial}
                     </span>
-                    <span className="hidden sm:inline text-xs font-medium text-[var(--ink-primary)] max-w-[110px] truncate">
+                    <span className="hidden sm:inline text-[12.5px] font-medium text-[var(--ink-primary)] max-w-[110px] truncate">
                       {me.name || me.email}
                     </span>
                     <Badge tone={me.tier === 'free' ? 'neutral' : 'accent'}>{me.tier.toUpperCase()}</Badge>
@@ -542,9 +541,10 @@ export default function App() {
                   icon="user"
                   label={t('nav.account')}
                   size="sm"
+                  className="rounded-full"
                   onClick={() => navigate({ page: 'account' })}
                 />
-                <Button variant="primary" size="sm" onClick={() => login()}>
+                <Button variant="primary" size="sm" className="rounded-full" onClick={() => login()}>
                   <span className="hidden sm:inline">{t('nav.loginLocal')}</span>
                   <span className="sm:hidden">{t('nav.login')}</span>
                 </Button>

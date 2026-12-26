@@ -23,6 +23,8 @@ export default function MasterPreviewPane({
   master,
   items,
   variants,
+  selectedVariantByItem,
+  activeItemTitle,
   onSaveDefaultTemplate,
   onSavePaperOpts,
   compact = false,
@@ -30,6 +32,8 @@ export default function MasterPreviewPane({
   master: MasterSummary | null
   items: MasterItem[]
   variants: Record<string, ItemVariant[]>
+  selectedVariantByItem?: Record<string, string>
+  activeItemTitle?: string
   onSaveDefaultTemplate: (templateId: string) => Promise<void>
   onSavePaperOpts: (optsJson: string) => Promise<void>
   compact?: boolean
@@ -79,8 +83,9 @@ export default function MasterPreviewPane({
         items,
         variantsByItem: variants,
         mode: branchMode,
+        selectedVariantByItem,
       }),
-    [master?.name, master?.headerMd, items, variants, branchMode],
+    [master?.name, master?.headerMd, items, variants, branchMode, selectedVariantByItem],
   )
 
   const tplMetaObj = previewTpl === 'plain' ? null : templateMeta(previewTpl)
@@ -156,33 +161,40 @@ export default function MasterPreviewPane({
   }
 
   return (
-    <div className="flex flex-col h-full min-h-[560px] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
-      {/* 预览控制条 */}
-      <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
+    <div className="flex flex-col h-full min-h-[560px] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+      {/* 实时大简历预览顶栏（Stitch 方案二纸墨联动栏） */}
+      <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          {compact && (
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-primary)] shrink-0">
+              <Icon name="file-text" size={14} className="text-[var(--accent-fg)]" />
+              <span>{isEn ? 'Live Master Preview' : '实时大简历预览'}</span>
+            </span>
+          )}
           <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
-            <span className="max-w-[140px] truncate">{tplLabel}</span>
+            <span className={compact ? 'max-w-[96px] truncate' : 'max-w-[130px] truncate'}>{tplLabel}</span>
           </Button>
           {isDirtyDefault ? (
             <Button variant="accent" size="sm" loading={savingTpl} onClick={() => void handleSetDefault()}>
-              {isEn ? 'Set as Default' : '设为默认模板'}
+              {isEn ? 'Set Default' : '设为默认'}
             </Button>
-          ) : (
-            <Badge tone="component">{isEn ? 'Default' : '当前默认'}</Badge>
-          )}
+          ) : !compact ? (
+            <Badge tone="accent">{isEn ? 'Default' : '当前默认'}</Badge>
+          ) : null}
 
           <Popover
             align="left"
             trigger={({ open, toggle }) => (
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
                 icon="sliders"
+                aria-label={isEn ? 'Layout settings' : '版面设置'}
                 aria-expanded={open}
                 loading={savingOpts}
                 onClick={toggle}
               >
-                {isEn ? 'Layout' : '版面设置'}
+                {compact ? null : isEn ? 'Layout' : '版面'}
               </Button>
             )}
           >
@@ -271,7 +283,7 @@ export default function MasterPreviewPane({
                 aria-haspopup="menu"
                 onClick={toggle}
               >
-                {isEn ? 'Export CV' : '下载大简历'}
+                {compact ? (isEn ? 'Export' : '下载') : isEn ? 'Export CV' : '下载大简历'}
               </Button>
             )}
             items={[
@@ -305,7 +317,19 @@ export default function MasterPreviewPane({
         </div>
       </div>
 
-      {/* 点阵画板只读预览 */}
+      {/* 实时联动提示条（双栏模式显示当前联动经历） */}
+      {compact && activeItemTitle && (
+        <div className="px-3.5 py-1.5 bg-[var(--surface-sky)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-[11.5px]">
+          <span className="text-[var(--accent-fg)] font-medium truncate">
+            {isEn ? `Synced: ${activeItemTitle}` : `当前联动：${activeItemTitle}`}
+          </span>
+          <span className="text-[var(--ink-muted)] shrink-0">
+            {isEn ? 'Click branch pills to preview live' : '点击左侧分支实时切换纸面'}
+          </span>
+        </div>
+      )}
+
+      {/* 纯扁平晴雾画板只读预览 */}
       <div className="flex-1 min-h-0 overflow-hidden bg-[var(--surface-canvas)]">
         {items.length === 0 && !(master?.headerMd || '').trim() ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-2 text-[var(--ink-secondary)]">

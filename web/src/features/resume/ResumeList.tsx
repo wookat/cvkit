@@ -366,14 +366,14 @@ export default function ResumeList({
         }
       />
 
-      {/* 醒目的「大简历母库 · 个人大简历」枢纽横幅卡片（零阴影 · 组件紫语义标识 · 四大高频直达动作） */}
+      {/* 醒目的「大简历母库 · 个人大简历」晴空纯扁平枢纽横幅卡片 */}
       <section
         aria-label={isEn ? 'Master CV Library hub' : '大简历母库入口'}
-        className="rounded-[var(--radius-lg)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)]/55 px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        className="rounded-[var(--radius-xl)] border border-[var(--accent-border)]/70 bg-[var(--surface-sky)] px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
       >
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-fg)] text-white text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold">
               <Icon name="layers" size={12} />
               <span>{isEn ? 'Master CV Library' : '大简历母库'}</span>
             </span>
@@ -387,7 +387,7 @@ export default function ResumeList({
                 options={masters.map(m => ({ value: m.id, label: m.name }))}
               />
             ) : (
-              <span className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
+              <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
                 {activeMaster?.name || (isEn ? 'My Master CV' : '我的大简历')}
               </span>
             )}
@@ -397,7 +397,7 @@ export default function ResumeList({
             <Badge tone="neutral" className="font-studio-mono">
               {isEn ? `${activeMaster?.variantCount ?? 0} branches` : `${activeMaster?.variantCount ?? 0} 个分支`}
             </Badge>
-            <Badge tone="component" className="font-studio-mono">
+            <Badge tone="accent" className="font-studio-mono">
               {isEn
                 ? `${activeMaster?.derivedResumeCount ?? derivedCount} derived`
                 : `派生 ${activeMaster?.derivedResumeCount ?? derivedCount} 份简历`}
@@ -411,7 +411,7 @@ export default function ResumeList({
                 : (templateMeta(activeMaster.defaultTemplateId)?.name ?? activeMaster.defaultTemplateId)}
             </Badge>
           </div>
-          <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">
+          <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed">
             {isEn
               ? 'Keep all your education, work, research, and project branches in one master CV. Preview or export anytime, track timeline history, or tailor a targeted resume from any JD.'
               : '一处沉淀全部学习、工作、科研与项目经历及多岗位表达分支；随时预览下载完整大简历、回看修改时间线，或结合目标 JD + 模板一键派生定制简历。'}

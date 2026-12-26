@@ -15,13 +15,13 @@ interface FieldChromeProps {
 }
 
 const CONTROL_BASE =
-  'w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] px-2.5 transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
+  'w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] px-3 transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
 
 const CONTROL_SIZE_CLS: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
   xs: 'h-6 py-0 px-2 text-[11px] rounded-[var(--radius-sm)]',
-  sm: 'h-7 py-0 text-[12px]',
-  md: 'h-8 py-1.5 text-[13px]',
-  lg: 'h-10 py-2 text-[13px]',
+  sm: 'h-8 py-0 text-[12.5px]',
+  md: 'h-9 py-1.5 text-[13px]',
+  lg: 'h-10 py-2 text-[13.5px]',
 }
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldChromeProps {}
@@ -124,24 +124,24 @@ export function SearchInput({
   controlSize = 'md',
   className = '',
 }: SearchInputProps) {
-  const sizeCls = controlSize === 'sm' ? 'h-7 text-[12px]' : 'h-8 text-[13px]'
+  const sizeCls = controlSize === 'sm' ? 'h-8 text-[12.5px]' : 'h-9 text-[13px]'
   return (
     <div className={`relative flex items-center min-w-0 max-w-full ${className}`}>
-      <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 text-[var(--ink-muted)]" />
+      <Icon name="search" size={14} className="pointer-events-none absolute left-3 text-[var(--ink-muted)]" />
       <input
         type="search"
         aria-label={ariaLabel}
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className={`w-full pl-8 pr-7 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] ${sizeCls}`}
+        className={`w-full pl-9 pr-8 rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] ${sizeCls}`}
       />
       {value && (
         <button
           type="button"
           aria-label="清空搜索"
           onClick={() => onChange('')}
-          className="absolute right-1.5 h-5 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+          className="absolute right-2 h-5 w-5 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
         >
           <Icon name="x" size={12} />
         </button>

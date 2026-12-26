@@ -40,18 +40,18 @@ export function Tabs<T extends string>({
         <BaseTabs.List
           aria-label={ariaLabel}
           activateOnFocus
-          className="flex items-center gap-1 border-b border-[var(--border-default)] overflow-x-auto no-scrollbar max-w-full"
+          className="flex items-center gap-5 border-b border-[var(--border-default)] overflow-x-auto no-scrollbar max-w-full"
         >
           {options.map(opt => (
             <BaseTabs.Tab
               key={opt.value}
               value={opt.value}
-              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-2 text-[13px] font-medium border-b-2 -mb-px cursor-pointer transition-colors border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:border-[var(--brand-ring)] data-[active]:text-[var(--ink-primary)]"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-1 py-2.5 text-[13.5px] font-medium border-b-2 -mb-px cursor-pointer transition-colors border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:border-[var(--action-primary-bg)] data-[active]:text-[var(--accent-fg)] data-[active]:font-semibold"
             >
               {opt.icon && <Icon name={opt.icon} size={14} />}
               <span>{opt.label}</span>
               {opt.badge !== undefined && (
-                <span className="font-studio-mono text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+                <span className="font-studio-mono text-[11px] px-1.5 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
                   {opt.badge}
                 </span>
               )}

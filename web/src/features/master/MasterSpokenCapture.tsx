@@ -48,6 +48,7 @@ export default function MasterSpokenCapture({
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
   const [notes, setNotes] = useState('')
+  const [focused, setFocused] = useState(Boolean(autoFocus))
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -204,58 +205,61 @@ export default function MasterSpokenCapture({
     }
   }
 
+  const expandedBox = focused || notes.trim().length > 0
+
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3 space-y-2.5">
-      <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 mb-1.5">
-            <Icon name="sparkles" size={14} className="text-[var(--comp-fg)]" />
-            <span className="text-[12px] font-semibold text-[var(--ink-primary)]">
-              {isEn ? 'Quick AI Note Capture' : '口语 AI 补充新经历'}
-            </span>
-            <span className="text-[11px] text-[var(--ink-muted)] hidden md:inline">
-              {isEn
-                ? 'Paste rough notes or dictate with your system voice keyboard — AI structures and turns them into STAR bullets.'
-                : '直接输入、粘贴大白话或用系统语音输入法口述，AI 自动整理成专业简历要点'}
-            </span>
-          </div>
-          <textarea
-            ref={inputRef}
-            aria-label={isEn ? 'Capture rough experience notes' : '口语补充经历'}
-            rows={2}
-            maxLength={8000}
-            placeholder={
-              isEn
-                ? 'e.g. Led a 5-person clinic data workflow upgrade in 2023-2025, cutting manual reporting time in half and rolling out across 3 hospitals…'
-                : '例如：2022到2025年在市医院/某企业负责业务流程优化，带5人小组把手工表格改成线上系统，效率提升约一倍，获年度优秀员工…'
-            }
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            onKeyDown={e => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && notes.trim().length >= 4) {
-                e.preventDefault()
-                void handleAnalyze()
+    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)] focus-within:bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] p-3 sm:px-4 sm:py-3 space-y-2.5 transition-colors">
+      <div className="flex flex-col sm:flex-row sm:items-start gap-2.5">
+        <div className="flex items-start gap-2.5 flex-1 min-w-0">
+          <span className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 mt-0.5">
+            <Icon name="sparkles" size={15} />
+          </span>
+          <div className="flex-1 min-w-0">
+            <textarea
+              ref={inputRef}
+              aria-label={isEn ? 'Capture rough experience notes' : '口语补充经历'}
+              rows={expandedBox ? 3 : 2}
+              maxLength={8000}
+              placeholder={
+                isEn
+                  ? 'Describe a project or internship casually (voice input supported) — AI structures it into STAR bullets…'
+                  : '随口说一段刚做完的项目或实习（支持系统语音输入），AI 自动整理成专业 STAR 分支…'
               }
-            }}
-            className="w-full rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] px-3 py-2 text-[12.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-none leading-relaxed"
-          />
-          {notes.trim().length > 0 && notes.trim().length < 4 && (
-            <div className="text-[11px] text-[var(--ink-muted)] mt-1">
-              {isEn
-                ? `Type at least 4 characters to enable AI structuring (${notes.trim().length}/4)`
-                : `再输入 ${4 - notes.trim().length} 个字即可点击「AI 整理入库」`}
-            </div>
-          )}
-          {notes.length > 5000 && (
-            <div className="text-[11px] font-studio-mono text-[var(--ink-muted)] mt-1 text-right">
-              {notes.length} / 8000
-            </div>
-          )}
+              value={notes}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onChange={e => setNotes(e.target.value)}
+              onKeyDown={e => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && notes.trim().length >= 4) {
+                  e.preventDefault()
+                  void handleAnalyze()
+                }
+              }}
+              className={`w-full bg-transparent px-1 py-1 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-none leading-relaxed ${
+                expandedBox ? '' : 'overflow-hidden'
+              }`}
+            />
+            {notes.trim().length > 0 && notes.trim().length < 4 && (
+              <div className="text-[11px] text-[var(--ink-muted)] px-1">
+                {isEn
+                  ? `Type at least 4 characters to enable AI structuring (${notes.trim().length}/4)`
+                  : `再输入 ${4 - notes.trim().length} 个字即可点击「AI 整理入库」`}
+              </div>
+            )}
+            {notes.length > 5000 && (
+              <div className="text-[11px] font-studio-mono text-[var(--ink-muted)] mt-0.5 text-right">
+                {notes.length} / 8000
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="flex sm:flex-col items-center sm:items-stretch gap-1.5 shrink-0 sm:pt-6">
+        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+          <Button variant="ghost" size="sm" icon="plus" onClick={onOpenManualAdd}>
+            {isEn ? 'Manual' : '手动添加'}
+          </Button>
           <Button
-            variant="primary"
+            variant="accent"
             size="sm"
             icon="sparkles"
             loading={busy}
@@ -263,9 +267,6 @@ export default function MasterSpokenCapture({
             onClick={() => void handleAnalyze()}
           >
             {isEn ? 'AI Structure' : 'AI 整理入库'}
-          </Button>
-          <Button variant="secondary" size="sm" icon="plus" onClick={onOpenManualAdd}>
-            {isEn ? 'Add Manually' : '手动添加'}
           </Button>
         </div>
       </div>

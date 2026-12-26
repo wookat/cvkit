@@ -15,7 +15,7 @@ export type PageKey =
   | 'builder'
   | 'docs'
 
-export type MasterViewTab = 'blocks' | 'preview' | 'history'
+export type MasterViewTab = 'blocks' | 'profile' | 'preview' | 'history'
 export type CommunityTab = 'guides' | 'posts' | 'mianjing' | 'showcase'
 
 export interface AppRoute {
@@ -126,7 +126,9 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     if (staticPage === 'master') {
       const rawTab = qs.get('tab')
       const masterTab: MasterViewTab | undefined =
-        rawTab === 'blocks' || rawTab === 'preview' || rawTab === 'history' ? rawTab : undefined
+        rawTab === 'blocks' || rawTab === 'profile' || rawTab === 'preview' || rawTab === 'history'
+          ? rawTab
+          : undefined
       const masterId = qs.get('m') || undefined
       return {
         page: 'master',

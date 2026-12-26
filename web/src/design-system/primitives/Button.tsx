@@ -18,20 +18,20 @@ const VARIANT_CLS: Record<ButtonVariant, string> = {
   primary:
     'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] border-transparent hover:bg-[var(--action-primary-hover)]',
   secondary:
-    'bg-[var(--surface-subtle)] text-[var(--ink-primary)] border-[var(--border-default)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]',
+    'bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-default)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]',
   ghost:
     'bg-transparent text-[var(--ink-secondary)] border-transparent hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]',
   danger:
     'bg-[var(--status-danger-solid)] text-[var(--action-primary-fg)] border-transparent hover:bg-[var(--status-danger-solid-hover)]',
   accent:
-    'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-transparent hover:bg-[var(--accent-soft)] hover:border-[var(--brand-ring)]',
+    'bg-[var(--accent-soft)] text-[var(--accent-fg)] border-transparent hover:bg-[var(--accent-soft-hover)]',
 }
 
 const SIZE_CLS: Record<ButtonSize, string> = {
   xs: 'h-6 px-2 text-[11px] gap-1 rounded-[var(--radius-sm)]',
-  sm: 'h-7 px-2.5 text-[12px] gap-1.5 rounded-[var(--radius-md)]',
-  md: 'h-8 px-3 text-[13px] gap-1.5 rounded-[var(--radius-md)]',
-  lg: 'h-10 px-4 text-[13px] gap-2 rounded-[var(--radius-lg)]',
+  sm: 'h-8 px-3 text-[12.5px] gap-1.5 rounded-[var(--radius-md)]',
+  md: 'h-9 px-3.5 text-[13px] gap-1.5 rounded-[var(--radius-md)]',
+  lg: 'h-10 px-4 text-[13.5px] gap-2 rounded-[var(--radius-lg)]',
 }
 
 export function Button({
