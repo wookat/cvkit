@@ -126,7 +126,7 @@ export function ColumnDistributionPanel({
             <button
               type="button"
               onClick={onAddColumn}
-              className="h-5 px-1.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium hover:brightness-95 cursor-pointer"
+              className="h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium hover:brightness-95 cursor-pointer"
             >
               {locale === 'en' ? '+ Col' : '+ 加列'}
             </button>
@@ -135,7 +135,7 @@ export function ColumnDistributionPanel({
             <button
               type="button"
               onClick={onRemoveColumn}
-              className="h-5 px-1.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--status-danger-fg)] text-[10.5px] font-medium cursor-pointer"
+              className="h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--status-danger-fg)] text-[10.5px] font-medium cursor-pointer"
             >
               {locale === 'en' ? '- Col' : '- 减列'}
             </button>
@@ -160,7 +160,7 @@ export function ColumnDistributionPanel({
             type="button"
             title="首列左对齐、中间居中、末列右对齐（经典经历首尾撑满）"
             onClick={handleSpreadEnds}
-            className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium cursor-pointer"
+            className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium cursor-pointer"
           >
             {locale === 'en' ? 'Spread Ends' : '首尾两端分布'}
           </button>
@@ -168,7 +168,7 @@ export function ColumnDistributionPanel({
             type="button"
             title="每列内容启用两端对齐（text-align: justify）"
             onClick={handleJustifyAll}
-            className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
           >
             <Icon name="align-justify" size={11} />
             <span>{locale === 'en' ? 'Justify All' : '每列两端对齐'}</span>
@@ -257,7 +257,7 @@ export function ColumnDistributionPanel({
                 </span>
 
                 {/* Stepper + free-typing numeric % input (commits cleanly on blur/Enter) */}
-                <div className="inline-flex items-center h-6 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+                <div className="inline-flex items-center h-6 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
                   <button
                     type="button"
                     aria-label={locale === 'en' ? `Decrease column ${idx + 1} width` : `减少第 ${idx + 1} 列宽度`}
@@ -307,7 +307,7 @@ export function ColumnDistributionPanel({
                 </div>
 
                 {/* Per-column align buttons */}
-                <div className="ml-auto inline-flex items-center gap-0.5 p-0.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                <div className="ml-auto inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)]">
                   {ALIGN_OPTIONS.map(opt => {
                     const active = curAligns[idx] === opt.value
                     return (

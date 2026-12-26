@@ -1821,7 +1821,7 @@ export default function EditorPage({
                   handleEditModeChange(tab.id)
                 }
               }}
-              className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
@@ -1842,7 +1842,7 @@ export default function EditorPage({
           type="button"
           onClick={() => setSubmitTplOpen(true)}
           title="将当前排版、配色与自定义 CSS 投稿至官方模板广场"
-          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium whitespace-nowrap shrink-0 text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium whitespace-nowrap shrink-0 text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
         >
           <Icon name="palette" size={12} />
           <span className="hidden 2xl:inline">{locale === 'en' ? 'Submit' : '投稿模板'}</span>
@@ -1853,7 +1853,7 @@ export default function EditorPage({
             aria-pressed={splitPreview}
             onClick={() => setSplitPreview(v => !v)}
             title={splitPreview ? '隐藏右侧实时画布，专注文档编辑' : '开启右侧实时画布分屏预览'}
-            className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               splitPreview
                 ? 'border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                 : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -2586,7 +2586,7 @@ export default function EditorPage({
       ) : (
         <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
           <div className="h-10 px-3 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5 shrink-0">
-            <div className="flex-1 grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-[var(--surface-subtle)]">
+            <div className="flex-1 grid grid-cols-2 gap-1 p-0.5 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)]">
               <button
                 type="button"
                 aria-pressed={mobilePane === 'form'}
@@ -2594,7 +2594,7 @@ export default function EditorPage({
                   setMobilePane('form')
                   setFormExternalRev(v => v + 1)
                 }}
-                className={`h-7 rounded-[5px] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                className={`h-7 rounded-[var(--radius-md)] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                   mobilePane === 'form'
                     ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
                     : 'text-[var(--ink-secondary)]'
@@ -2607,7 +2607,7 @@ export default function EditorPage({
                 type="button"
                 aria-pressed={mobilePane === 'preview' || mobilePane === 'canvas-edit'}
                 onClick={() => setMobilePane('preview')}
-                className={`h-7 rounded-[5px] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                className={`h-7 rounded-[var(--radius-md)] inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                   mobilePane === 'preview' || mobilePane === 'canvas-edit'
                     ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
                     : 'text-[var(--ink-secondary)]'

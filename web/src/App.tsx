@@ -261,8 +261,8 @@ export default function App() {
     )
   }
 
-  // 全屏沉浸式 Figma UI3 编辑器工作台
-  if (route.page === 'editor' && (route.templateId || route.resumeId)) {
+  // 全屏沉浸式 Figma UI3 编辑器工作台（支持官方模板 / 已有简历 / 社区原创皮肤）
+  if (route.page === 'editor' && (route.templateId || route.resumeId || route.communityTemplateId)) {
     return (
       <ErrorBoundary fallbackTitle="编辑器渲染遇到意外错误">
         <Suspense fallback={PAGE_FALLBACK}>
@@ -494,7 +494,7 @@ export default function App() {
                     onClick={toggle}
                     className="inline-flex items-center gap-1.5 h-7 pl-1 pr-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
                   >
-                    <span className="w-5 h-5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold flex items-center justify-center">
                       {userInitial}
                     </span>
                     <span className="hidden sm:inline text-xs font-medium text-[var(--ink-primary)] max-w-[110px] truncate">

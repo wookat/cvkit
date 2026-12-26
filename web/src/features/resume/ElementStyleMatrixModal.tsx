@@ -270,7 +270,7 @@ export default function ElementStyleMatrixModal({
                         title={locale === 'en' ? 'Reset element' : '恢复该元素默认'}
                         aria-label={locale === 'en' ? `Reset ${spec.en}` : `恢复${spec.zh}默认`}
                         onClick={() => clearRow(spec.key)}
-                        className="h-6 w-6 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                        className="h-6 w-6 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                       >
                         <Icon name="x" size={11} />
                       </button>

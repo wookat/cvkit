@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   FilterBar,
   Icon,
@@ -319,7 +320,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="w-7 h-7 rounded-[6px] text-white font-studio-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
+              className="w-7 h-7 rounded-[var(--radius-md)] text-white font-studio-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
               style={{ backgroundColor: companyColor(p.name || p.post || 'CV') }}
             >
               {(p.name || p.post || 'C').slice(0, 2).toUpperCase()}
@@ -799,9 +800,13 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       ) : (
         <>
           {view === 'table' && (
-            <div className="hidden md:block rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse">
+            <DataTable
+              mobileCards={
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {filtered.map(renderCard)}
+                </div>
+              }
+            >
                   <thead>
                     <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px] text-[var(--ink-muted)]">
                       <th className="py-2.5 px-4 font-medium">
@@ -827,7 +832,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                           <td className="py-3 px-4 align-top">
                             <div className="flex items-start gap-2.5">
                               <span
-                                className="w-7 h-7 rounded-[6px] text-white font-studio-mono text-[10.5px] font-bold flex items-center justify-center shrink-0 mt-0.5"
+                                className="w-7 h-7 rounded-[var(--radius-md)] text-white font-studio-mono text-[10.5px] font-bold flex items-center justify-center shrink-0 mt-0.5"
                                 style={{ backgroundColor: companyColor(p.name || p.post || 'CV') }}
                               >
                                 {(p.name || p.post || 'C').slice(0, 2).toUpperCase()}
@@ -887,18 +892,14 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                             {[p.workLocation, p.channel].filter(Boolean).join(' · ') || '—'}
                           </td>
                           <td className="py-3 px-3 align-top">
-                            <select
-                              aria-label={isEn ? `Change stage for ${p.name}` : `修改「${p.name}」投递阶段`}
-                              className="h-7 rounded-[var(--radius-md)] border-[1.5px] border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] focus:border-[var(--brand-ring)] text-[var(--ink-primary)] text-xs px-2 cursor-pointer"
+                            <Select
+                              ariaLabel={isEn ? `Change stage for ${p.name}` : `修改「${p.name}」投递阶段`}
+                              controlSize="sm"
+                              wrapperClassName="min-w-[120px]"
                               value={p.status}
-                              onChange={e => void changeStatus(p, e.target.value as ProgressStage)}
-                            >
-                              {STAGES.map(x => (
-                                <option key={x} value={x}>
-                                  {stText(x)}
-                                </option>
-                              ))}
-                            </select>
+                              onValueChange={val => void changeStatus(p, val as ProgressStage)}
+                              options={STAGES.map(x => ({ value: x, label: stText(x) }))}
+                            />
                           </td>
                           <td className="py-3 px-3 align-top">
                             {p.resumeId ? (
@@ -943,14 +944,14 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                       )
                     })}
                   </tbody>
-                </table>
-              </div>
-            </div>
+            </DataTable>
           )}
 
-          <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 ${view === 'table' ? 'md:hidden' : ''}`}>
-            {filtered.map(renderCard)}
-          </div>
+          {view === 'cards' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filtered.map(renderCard)}
+            </div>
+          )}
         </>
       )}
     </PageShell>

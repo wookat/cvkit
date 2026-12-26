@@ -196,7 +196,7 @@ export default function AtsCheckPanel({
                   {report.jdMatch.matched.map(kw => (
                     <span
                       key={kw}
-                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] font-studio-mono text-[10px]"
+                      className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] font-studio-mono text-[10px]"
                     >
                       {kw}
                     </span>
@@ -214,7 +214,7 @@ export default function AtsCheckPanel({
                   {report.jdMatch.missing.map(kw => (
                     <span
                       key={kw}
-                      className="px-1.5 py-0.5 rounded-[4px] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] font-studio-mono text-[10px]"
+                      className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] font-studio-mono text-[10px]"
                     >
                       {kw}
                     </span>

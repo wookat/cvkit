@@ -463,7 +463,7 @@ export default function DocMarkdownDemo({
       <div className="px-3 py-1.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/80 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[11.5px] font-semibold text-[var(--ink-primary)] truncate">{label}</span>
-          <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10px] font-medium shrink-0">
+          <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10px] font-medium shrink-0">
             实时互动演示
           </span>
         </div>
@@ -491,7 +491,7 @@ export default function DocMarkdownDemo({
                     setSplit(false)
                     setView(tab.id)
                   }}
-                  className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                     active
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
@@ -509,7 +509,7 @@ export default function DocMarkdownDemo({
             aria-pressed={split}
             onClick={() => setSplit(v => !v)}
             title="左侧实时修改源码，右侧同步查看渲染效果"
-            className={`hidden md:inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            className={`hidden md:inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
               split
                 ? 'border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                 : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -523,7 +523,7 @@ export default function DocMarkdownDemo({
             <button
               type="button"
               onClick={() => setLiveCode(code)}
-              className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
             >
               <Icon name="refresh" size={11} />
               <span>重置</span>
@@ -533,7 +533,7 @@ export default function DocMarkdownDemo({
           <button
             type="button"
             onClick={() => onCopy(liveCode)}
-            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
           >
             <Icon name={copied ? 'check' : 'copy'} size={11.5} />
             <span>{copied ? '已复制' : '复制'}</span>
@@ -567,7 +567,7 @@ export default function DocMarkdownDemo({
                   type="button"
                   aria-pressed={view === 'md'}
                   onClick={() => setView('md')}
-                  className={`px-1.5 py-0.5 rounded-[4px] text-[10.5px] cursor-pointer transition-colors ${
+                  className={`px-1.5 py-0.5 rounded-[var(--radius-sm)] text-[10.5px] cursor-pointer transition-colors ${
                     view === 'md'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -579,7 +579,7 @@ export default function DocMarkdownDemo({
                   type="button"
                   aria-pressed={view !== 'md'}
                   onClick={() => setView('resume')}
-                  className={`px-1.5 py-0.5 rounded-[4px] text-[10.5px] cursor-pointer transition-colors ${
+                  className={`px-1.5 py-0.5 rounded-[var(--radius-sm)] text-[10.5px] cursor-pointer transition-colors ${
                     view !== 'md'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'

@@ -78,6 +78,9 @@ const SELECT_COLS = `
   category,
   tags_json AS tagsJson,
   lang,
+  region,
+  scenario_group AS scenarioGroup,
+  style,
   paper_size AS paperSize,
   primary_color AS primaryColor,
   custom_css AS customCss,
@@ -176,8 +179,8 @@ export function registerAuthedTemplateRoutes(app: Hono<ApiEnv>) {
     await c.env.DB.prepare(
       `INSERT INTO community_templates (
         id, name, description, base_template_id, author_id, author_name, category, tags_json,
-        lang, paper_size, primary_color, custom_css, sample_md, paper_opts_json, status, review_note, uses_count, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', 0, ?, ?)`,
+        lang, region, scenario_group, style, paper_size, primary_color, custom_css, sample_md, paper_opts_json, status, review_note, uses_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', 0, ?, ?)`,
     )
       .bind(
         id,
@@ -189,6 +192,9 @@ export function registerAuthedTemplateRoutes(app: Hono<ApiEnv>) {
         body.category,
         JSON.stringify(body.tags),
         body.lang,
+        body.region,
+        body.scenarioGroup,
+        body.style,
         body.paperSize,
         cleanColor,
         safeCss,

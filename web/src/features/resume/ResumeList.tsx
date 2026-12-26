@@ -14,10 +14,15 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   DropdownMenu,
   EmptyState,
   Icon,
+  MediaFrame,
+  PageHeader,
+  PageShell,
   SearchInput,
+  Select,
   Skeleton,
   Tabs,
 } from '../../design-system'
@@ -306,65 +311,60 @@ export default function ResumeList({
   ]
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <PageShell tier="workspace" className="space-y-5">
       {/* Figma File Browser 顶栏 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-default)]">
-        <div className="space-y-1">
+      <PageHeader
+        title={t('resumes.title')}
+        subtitle={!isAuthed ? t('resumes.localDesc') : undefined}
+        badge={
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
-              {t('resumes.title')}
-            </h1>
             <Badge tone="neutral" size="md" className="font-studio-mono">
               {t('resumes.count', { count: filtered.length })}
             </Badge>
             {!isAuthed && <Badge tone="accent">{t('resumes.localBadge')}</Badge>}
           </div>
-          {!isAuthed && (
-            <p className="text-[12px] text-[var(--ink-secondary)]">
-              {t('resumes.localDesc')}
-            </p>
-          )}
-        </div>
+        }
+        actions={
+          <>
+            <SearchInput
+              value={q}
+              onChange={setQ}
+              ariaLabel="搜索简历标题或模板"
+              placeholder={t('resumes.searchPlaceholder')}
+              className="w-full sm:w-56"
+            />
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <SearchInput
-            value={q}
-            onChange={setQ}
-            ariaLabel="搜索简历标题或模板"
-            placeholder={t('resumes.searchPlaceholder')}
-            className="w-full sm:w-56"
-          />
+            <Tabs
+              size="sm"
+              ariaLabel={isEn ? 'Filter by resume origin' : '简历来源筛选'}
+              value={originFilter}
+              onChange={setOriginFilter}
+              options={[
+                { value: 'all', label: isEn ? `All (${list.length})` : `全部 (${list.length})` },
+                { value: 'derived', label: isEn ? `From Master (${derivedCount})` : `母库派生 (${derivedCount})` },
+                { value: 'standalone', label: isEn ? `Standalone (${standaloneCount})` : `独立简历 (${standaloneCount})` },
+              ]}
+            />
 
-          <Tabs
-            size="sm"
-            ariaLabel={isEn ? 'Filter by resume origin' : '简历来源筛选'}
-            value={originFilter}
-            onChange={setOriginFilter}
-            options={[
-              { value: 'all', label: isEn ? `All (${list.length})` : `全部 (${list.length})` },
-              { value: 'derived', label: isEn ? `From Master (${derivedCount})` : `母库派生 (${derivedCount})` },
-              { value: 'standalone', label: isEn ? `Standalone (${standaloneCount})` : `独立简历 (${standaloneCount})` },
-            ]}
-          />
+            <Tabs
+              size="sm"
+              ariaLabel="简历列表视图"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'list', label: t('resumes.viewList'), icon: 'list' },
+                { value: 'grid', label: t('resumes.viewGrid'), icon: 'layout-grid' },
+              ]}
+            />
 
-          <Tabs
-            size="sm"
-            ariaLabel="简历列表视图"
-            value={viewMode}
-            onChange={setViewMode}
-            options={[
-              { value: 'list', label: t('resumes.viewList'), icon: 'list' },
-              { value: 'grid', label: t('resumes.viewGrid'), icon: 'layout-grid' },
-            ]}
-          />
+            <QuickImportButton variant="secondary" size="md" onImported={onEdit} />
 
-          <QuickImportButton variant="secondary" size="md" onImported={onEdit} />
-
-          <Button variant="primary" size="md" icon="plus" onClick={() => navigate({ page: 'templates' })}>
-            {t('resumes.newBtn')}
-          </Button>
-        </div>
-      </div>
+            <Button variant="primary" size="md" icon="plus" onClick={() => navigate({ page: 'templates' })}>
+              {t('resumes.newBtn')}
+            </Button>
+          </>
+        }
+      />
 
       {/* 醒目的「大简历母库 · 个人大简历」枢纽横幅卡片（零阴影 · 组件紫语义标识 · 四大高频直达动作） */}
       <section
@@ -378,18 +378,14 @@ export default function ResumeList({
               <span>{isEn ? 'Master CV Library' : '大简历母库'}</span>
             </span>
             {masters.length > 1 && onSelectMaster ? (
-              <select
-                aria-label={isEn ? 'Switch active master CV' : '切换当前大简历母库'}
+              <Select
+                ariaLabel={isEn ? 'Switch active master CV' : '切换当前大简历母库'}
+                controlSize="sm"
+                wrapperClassName="min-w-[140px] max-w-[200px]"
                 value={activeMaster?.id ?? ''}
-                onChange={e => onSelectMaster(e.target.value)}
-                className="h-7 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] px-2 text-[12.5px] font-semibold text-[var(--ink-primary)] cursor-pointer"
-              >
-                {masters.map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={onSelectMaster}
+                options={masters.map(m => ({ value: m.id, label: m.name }))}
+              />
             ) : (
               <span className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
                 {activeMaster?.name || (isEn ? 'My Master CV' : '我的大简历')}
@@ -609,19 +605,17 @@ export default function ResumeList({
                 className="group grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 px-4 py-3 border-t border-[var(--border-default)] first:border-t-0 hover:bg-[var(--surface-subtle)] transition-colors"
               >
                 <div className="sm:col-span-5 flex items-center gap-2.5 min-w-0">
-                  <input
-                    type="checkbox"
-                    aria-label={`选择简历 ${r.title || tplDisplay}`}
-                    className="accent-[var(--action-primary-bg)] shrink-0 cursor-pointer"
+                  <Checkbox
+                    ariaLabel={`选择简历 ${r.title || tplDisplay}`}
                     checked={sel.has(r.id)}
-                    onChange={() => tog(r.id)}
+                    onCheckedChange={() => tog(r.id)}
                   />
                   <button
                     type="button"
                     onClick={() => onEdit(r.id)}
                     className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                   >
-                    <span className="w-7 h-7 rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-[var(--radius-md)] bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
                       <Icon name="file-text" size={14} />
                     </span>
                     <span className="font-medium text-[13px] text-[var(--ink-primary)] truncate group-hover:text-[var(--accent-fg)]">
@@ -703,24 +697,24 @@ export default function ResumeList({
             const sourceMasterName = resolveMasterLabel(r, masters)
             return (
               <div key={r.id} className="group">
-                <div className="relative rounded-[10px] p-3.5 pb-2.5 bg-[var(--stage-neutral)] border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors">
-                  <button
-                    type="button"
-                    aria-label={`继续编辑 ${r.title || tplDisplay}`}
-                    onClick={() => onEdit(r.id)}
-                    className="w-full block cursor-pointer"
-                  >
-                    <ResumeThumb src={coverImgSrc(r.templateId, tpl?.slug)} alt={tplDisplay} />
-                  </button>
-                  <label className="absolute top-2 right-2 h-6 w-6 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      aria-label={`选择简历 ${r.title || tplDisplay}`}
-                      className="accent-[var(--action-primary-bg)]"
+                <div className="relative">
+                  <MediaFrame ratio="a4" stage="neutral" interactive>
+                    <button
+                      type="button"
+                      aria-label={`继续编辑 ${r.title || tplDisplay}`}
+                      onClick={() => onEdit(r.id)}
+                      className="w-full h-full block cursor-pointer"
+                    >
+                      <ResumeThumb src={coverImgSrc(r.templateId, tpl?.slug)} alt={tplDisplay} />
+                    </button>
+                  </MediaFrame>
+                  <div className="absolute top-2 right-2 h-6 w-6 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center">
+                    <Checkbox
+                      ariaLabel={`选择简历 ${r.title || tplDisplay}`}
                       checked={sel.has(r.id)}
-                      onChange={() => tog(r.id)}
+                      onCheckedChange={() => tog(r.id)}
                     />
-                  </label>
+                  </div>
                 </div>
 
                 <div className="mt-2.5 flex items-start justify-between gap-2">
@@ -759,6 +753,6 @@ export default function ResumeList({
           })}
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

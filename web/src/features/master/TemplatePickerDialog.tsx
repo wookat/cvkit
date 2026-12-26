@@ -121,7 +121,7 @@ export default function TemplatePickerDialog({
                   : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
               }`}
             >
-              <div className="aspect-[210/297] w-full rounded-[6px] border border-[var(--border-default)] bg-white p-3 flex flex-col justify-between text-[#18181B]">
+              <div className="aspect-[210/297] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-white p-3 flex flex-col justify-between text-[#18181B]">
                 <div className="space-y-1.5">
                   <div className="h-2.5 w-1/2 rounded-[2px] bg-[#18181B]" />
                   <div className="h-1.5 w-3/4 rounded-[2px] bg-[#a1a1aa]" />
@@ -164,7 +164,7 @@ export default function TemplatePickerDialog({
                     : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
                 }`}
               >
-                <div className="rounded-[6px] p-2 bg-[var(--stage-neutral)]">
+                <div className="rounded-[var(--radius-md)] p-2 bg-[var(--stage-neutral)]">
                   <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={displayName} />
                 </div>
                 <div className="flex items-center justify-between gap-1 px-0.5">

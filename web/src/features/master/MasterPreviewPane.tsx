@@ -5,7 +5,7 @@ import type { ItemVariant, MasterItem, MasterSummary } from '../../../../shared/
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
-import { Badge, Button, DropdownMenu, Icon, Popover, Switch, Tabs } from '../../design-system'
+import { Badge, Button, DropdownMenu, Icon, Popover, Slider, Switch, Tabs } from '../../design-system'
 import { skinHref, templateMeta } from '../resume/composer'
 import { parseStoredPaperOpts, serializePaperOpts } from '../resume/paperOpts'
 import PreviewPane, { type PreviewHandle } from '../resume/PreviewPane'
@@ -209,38 +209,26 @@ export default function MasterPreviewPane({
                     ))}
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[var(--ink-secondary)]">正文字号</span>
-                    <span className="font-studio-mono text-[11px] text-[var(--ink-primary)]">{opts.fontSize ?? 13.5}px</span>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="正文字号"
-                    min={11.5}
-                    max={16}
-                    step={0.5}
-                    value={opts.fontSize ?? 13.5}
-                    onChange={e => updatePaperOpts({ ...opts, fontSize: Number(e.target.value) })}
-                    className="w-full accent-[var(--action-primary-bg)]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[var(--ink-secondary)]">行距</span>
-                    <span className="font-studio-mono text-[11px] text-[var(--ink-primary)]">{opts.lineHeight ?? 1.6}</span>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="正文行距"
-                    min={1.25}
-                    max={1.9}
-                    step={0.05}
-                    value={opts.lineHeight ?? 1.6}
-                    onChange={e => updatePaperOpts({ ...opts, lineHeight: Number(e.target.value) })}
-                    className="w-full accent-[var(--action-primary-bg)]"
-                  />
-                </div>
+                <Slider
+                  label="正文字号"
+                  showHeader
+                  valueText={`${opts.fontSize ?? 13.5}px`}
+                  min={11.5}
+                  max={16}
+                  step={0.5}
+                  value={opts.fontSize ?? 13.5}
+                  onChange={v => updatePaperOpts({ ...opts, fontSize: v })}
+                />
+                <Slider
+                  label="正文行距"
+                  showHeader
+                  valueText={String(opts.lineHeight ?? 1.6)}
+                  min={1.25}
+                  max={1.9}
+                  step={0.05}
+                  value={opts.lineHeight ?? 1.6}
+                  onChange={v => updatePaperOpts({ ...opts, lineHeight: v })}
+                />
                 <Switch
                   checked={Boolean(opts.atsBlind)}
                   onCheckedChange={v => updatePaperOpts({ ...opts, atsBlind: v }, true)}

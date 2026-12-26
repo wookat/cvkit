@@ -3,7 +3,7 @@ import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { compactDiffLines, computeSimpleLineDiff } from '../../../../shared/cvmdPrompt'
 import type { LiveStepState } from '../../../../shared/types'
-import { Badge, Button, Icon } from '../../design-system'
+import { Badge, Button, Icon, Select } from '../../design-system'
 import { skinHref, templateMeta } from './composer'
 import { preloadSkinBundle } from './cssCache'
 import PreviewPane from './PreviewPane'
@@ -220,18 +220,14 @@ export default function LiveVisualCompare({
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <Badge tone="accent">阶段效果对比</Badge>
 
-          <select
-            aria-label="选择修改前阶段"
+          <Select
+            ariaLabel="选择修改前阶段"
+            controlSize="sm"
+            wrapperClassName="w-[200px] max-w-[44vw]"
             value={leftStage.id}
-            onChange={e => onChangeLeft(e.target.value)}
-            className="h-7 max-w-[200px] px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-medium text-[var(--ink-primary)] truncate cursor-pointer"
-          >
-            {stages.map(st => (
-              <option key={st.id} value={st.id}>
-                改前：{st.label}
-              </option>
-            ))}
-          </select>
+            onValueChange={onChangeLeft}
+            options={stages.map(st => ({ value: st.id, label: `改前：${st.label}` }))}
+          />
 
           <button
             type="button"
@@ -248,18 +244,14 @@ export default function LiveVisualCompare({
             ⇄
           </button>
 
-          <select
-            aria-label="选择修改后阶段"
+          <Select
+            ariaLabel="选择修改后阶段"
+            controlSize="sm"
+            wrapperClassName="w-[200px] max-w-[44vw]"
             value={rightStage.id}
-            onChange={e => onChangeRight(e.target.value)}
-            className="h-7 max-w-[200px] px-2 rounded-[var(--radius-md)] border border-[var(--brand-ring)]/50 bg-[var(--accent-soft)]/40 text-[11.5px] font-medium text-[var(--ink-primary)] truncate cursor-pointer"
-          >
-            {stages.map(st => (
-              <option key={st.id} value={st.id}>
-                改后：{st.label}
-              </option>
-            ))}
-          </select>
+            onValueChange={onChangeRight}
+            options={stages.map(st => ({ value: st.id, label: `改后：${st.label}` }))}
+          />
 
           {stages.length >= 2 && (
             <button
@@ -276,7 +268,7 @@ export default function LiveVisualCompare({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-          <span className="font-studio-mono text-[11px] px-2 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] border border-[var(--border-default)]">
+          <span className="font-studio-mono text-[11px] px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] border border-[var(--border-default)]">
             <span className="text-[var(--status-success-fg)] font-semibold">+{delta.added}</span>
             <span className="mx-1 text-[var(--ink-muted)]">/</span>
             <span className="text-[var(--status-danger-fg)] font-semibold">-{delta.removed}</span>
@@ -304,7 +296,7 @@ export default function LiveVisualCompare({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setVisualMode(tab.id)}
-                  className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border border-[var(--border-default)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -330,7 +322,7 @@ export default function LiveVisualCompare({
           {delta.styleDiffs.map(d => (
             <span
               key={d.label}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-primary)]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-primary)]"
             >
               <span className="text-[var(--ink-muted)]">{d.label}</span>
               <span className="line-through text-[var(--status-danger-fg)] opacity-85">{d.before}</span>
@@ -398,13 +390,13 @@ export default function LiveVisualCompare({
         >
           {/* 顶部提示角标 */}
           <div className="sticky top-2 z-20 px-4 flex items-center justify-between pointer-events-none">
-            <span className="px-2 py-0.5 rounded-[4px] bg-[var(--surface-card)]/95 border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--ink-primary)]">
+            <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--ink-primary)]">
               ◀ 修改前：{leftStage.shortLabel}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--brand-ring)] text-[11px] font-medium text-[var(--accent-fg)]">
               左右拖拽中线实时对比（{sliderPct}%）
             </span>
-            <span className="px-2 py-0.5 rounded-[4px] bg-[var(--surface-card)]/95 border border-[var(--brand-ring)] text-[11px] font-semibold text-[var(--accent-fg)]">
+            <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--brand-ring)] text-[11px] font-semibold text-[var(--accent-fg)]">
               修改后：{rightStage.shortLabel} ▶
             </span>
           </div>

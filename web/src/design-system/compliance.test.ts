@@ -1,0 +1,80 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const ROOT = process.cwd()
+
+function walkFiles(dir: string, exts: string[]): string[] {
+  const out: string[] = []
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === 'dist' || name === '.git' || name === '.cache') continue
+    const full = join(dir, name)
+    const st = statSync(full)
+    if (st.isDirectory()) out.push(...walkFiles(full, exts))
+    else if (exts.some(ext => full.endsWith(ext))) out.push(full)
+  }
+  return out
+}
+
+function rel(p: string): string {
+  return relative(ROOT, p).replace(/\\/g, '/')
+}
+
+describe('Design System v2 Automated Compliance Gate', () => {
+  const tsxFiles = walkFiles(join(ROOT, 'web/src'), ['.tsx'])
+
+  it('forbids OS-native <select> elements anywhere in web/src/**/*.tsx', () => {
+    const hits: string[] = []
+    for (const f of tsxFiles) {
+      const content = readFileSync(f, 'utf8')
+      const lines = content.split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        const trimmed = line.trim()
+        if (trimmed.startsWith('//') || trimmed.startsWith('*')) return
+        if (/<select\b/.test(line)) hits.push(`${rel(f)}:${idx + 1}: ${trimmed}`)
+      })
+    }
+    expect(hits, `Found OS-native <select>:\n${hits.join('\n')}`).toEqual([])
+  })
+
+  it('forbids OS-native checkbox, radio, range, and color inputs outside design-system primitives', () => {
+    const hits: string[] = []
+    for (const f of tsxFiles) {
+      const r = rel(f)
+      if (r.startsWith('web/src/design-system/primitives/')) continue
+      const lines = readFileSync(f, 'utf8').split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        if (/\btype=["'](checkbox|radio|range|color)["']/.test(line)) {
+          hits.push(`${r}:${idx + 1}: ${line.trim()}`)
+        }
+      })
+    }
+    expect(hits, `Found raw native form controls:\n${hits.join('\n')}`).toEqual([])
+  })
+
+  it('forbids Tailwind drop-shadow utilities on application chrome', () => {
+    const hits: string[] = []
+    for (const f of tsxFiles) {
+      const lines = readFileSync(f, 'utf8').split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        if (/\bshadow-(xs|sm|md|lg|xl|2xl)\b/.test(line)) {
+          hits.push(`${rel(f)}:${idx + 1}: ${line.trim()}`)
+        }
+      })
+    }
+    expect(hits, `Found Tailwind drop-shadow classes:\n${hits.join('\n')}`).toEqual([])
+  })
+
+  it('enforces the 5-token radius scale (exempting only 1.5px/2px/3px miniature wireframes & canvas micro-handles)', () => {
+    const hits: string[] = []
+    const rogueRadiusRe = /\brounded-\[(?!var\(--radius-)(?!1\.5px\]|2px\]|3px\])[^\]]+\]/g
+    for (const f of tsxFiles) {
+      const lines = readFileSync(f, 'utf8').split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        const m = line.match(rogueRadiusRe)
+        if (m) hits.push(`${rel(f)}:${idx + 1}: ${m.join(', ')}`)
+      })
+    }
+    expect(hits, `Found non-token arbitrary radii:\n${hits.join('\n')}`).toEqual([])
+  })
+})

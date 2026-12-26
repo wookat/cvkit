@@ -31,7 +31,7 @@ import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
-import { Badge, Button, Icon, IconButton, Slider } from '../../design-system'
+import { Badge, Button, Combobox, Icon, IconButton, Select, Slider } from '../../design-system'
 import ColumnDistributionPopover from './ColumnDistributionPopover'
 import { enumerateInlineImages } from './imageMarkdown'
 import InlineRichInput from './InlineRichInput'
@@ -574,7 +574,7 @@ export default function StructuredFormEditor({
                     type="button"
                     aria-pressed={active}
                     onClick={() => switchEntryLayout(opt.value)}
-                    className={`h-5 px-1.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                    className={`h-5 px-1.5 rounded-[var(--radius-sm)] text-[10.5px] font-medium cursor-pointer transition-colors ${
                       active
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -590,7 +590,7 @@ export default function StructuredFormEditor({
                   title={locale === 'en' ? `Add column (up to ${MAX_COL_COUNT})` : `增加一列（最多 ${MAX_COL_COUNT} 列）`}
                   aria-label={locale === 'en' ? 'Add column' : '增加一列'}
                   onClick={() => switchEntryLayout(countToColLayout(colCount + 1))}
-                  className="h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors"
+                  className="h-5 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors"
                 >
                   <Icon name="plus" size={11} />
                 </button>
@@ -712,7 +712,7 @@ export default function StructuredFormEditor({
               {entry.badges.map((b, bIdx) => (
                 <span
                   key={`${b}-${bIdx}`}
-                  className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium"
+                  className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium"
                 >
                   <span>{b}</span>
                   <button
@@ -745,7 +745,7 @@ export default function StructuredFormEditor({
                       setBadgeDrafts(prev => ({ ...prev, [entry.id]: '' }))
                     }
                   }}
-                  className="h-5 w-32 px-1.5 rounded-[4px] border border-dashed border-[var(--border-strong)] bg-transparent focus:border-[var(--brand-ring)] text-[10.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none"
+                  className="h-5 w-32 px-1.5 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-transparent focus:border-[var(--brand-ring)] text-[10.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none"
                 />
               </div>
             </div>
@@ -778,7 +778,7 @@ export default function StructuredFormEditor({
                     patchEntry(cur => ({ ...cur, summary: '' }))
                     setOpenSummaries(prev => ({ ...prev, [entry.id]: false }))
                   }}
-                  className="mt-1 h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                  className="mt-1 h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                 >
                   <Icon name="x" size={12} />
                 </button>
@@ -830,7 +830,7 @@ export default function StructuredFormEditor({
                         bullets: cur.bullets.filter((_, idx) => idx !== bIdx),
                       }))
                     }
-                    className="mt-1 h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                    className="mt-1 h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                   >
                     <Icon name="x" size={12} />
                   </button>
@@ -992,23 +992,24 @@ export default function StructuredFormEditor({
                     <span>口语速记 → AI 一键转专业经历</span>
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <select
-                      aria-label="选择生成场景风格"
+                    <Combobox
+                      ariaLabel="选择生成场景风格"
+                      controlSize="xs"
+                      wrapperClassName="w-[172px]"
+                      placeholder="搜索或选场景…"
                       value={notesScenario}
-                      onChange={e => setNotesScenario(e.target.value)}
-                      className="h-6 max-w-[165px] px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none"
-                    >
-                      <option value="">通用专业风格</option>
-                      {SCENARIO_GROUPS.map(g => (
-                        <optgroup key={g.id} label={g.label}>
-                          {RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => (
-                            <option key={sc.id} value={sc.id}>
-                              {sc.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                      onValueChange={setNotesScenario}
+                      options={[
+                        { value: '', label: '通用专业风格' },
+                        ...SCENARIO_GROUPS.flatMap(g =>
+                          RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => ({
+                            value: sc.id,
+                            label: sc.label,
+                            group: g.label,
+                          })),
+                        ),
+                      ]}
+                    />
                     <IconButton
                       icon="x"
                       label="收起口语成稿"
@@ -1290,7 +1291,7 @@ export default function StructuredFormEditor({
                         updateSection(sec.id, s => ({ ...s, listLayout: opt.v }), inSidebar)
                         syncPreviewToSection(sec.id, { moduleIdx: secIdx, title: sec.title, pulse: true })
                       }}
-                      className={`h-5 px-1.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      className={`h-5 px-1.5 rounded-[var(--radius-sm)] text-[10.5px] font-medium cursor-pointer transition-colors ${
                         active
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                           : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -1374,23 +1375,24 @@ export default function StructuredFormEditor({
                   <span>口语速记 → 一键生成新一段「{sec.title}」</span>
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <select
-                    aria-label="选择目标场景风格"
+                  <Combobox
+                    ariaLabel="选择目标场景风格"
+                    controlSize="xs"
+                    wrapperClassName="w-[172px]"
+                    placeholder="搜索或选场景…"
                     value={notesScenario}
-                    onChange={e => setNotesScenario(e.target.value)}
-                    className="h-6 max-w-[170px] px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none"
-                  >
-                    <option value="">通用专业风格</option>
-                    {SCENARIO_GROUPS.map(g => (
-                      <optgroup key={g.id} label={g.label}>
-                        {RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => (
-                          <option key={sc.id} value={sc.id}>
-                            {sc.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                    onValueChange={setNotesScenario}
+                    options={[
+                      { value: '', label: '通用专业风格' },
+                      ...SCENARIO_GROUPS.flatMap(g =>
+                        RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => ({
+                          value: sc.id,
+                          label: sc.label,
+                          group: g.label,
+                        })),
+                      ),
+                    ]}
+                  />
                   <IconButton
                     icon="x"
                     label="收起口语生成"
@@ -1577,7 +1579,7 @@ export default function StructuredFormEditor({
                         inSidebar,
                       )
                     }
-                    className="mt-1 h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                    className="mt-1 h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                   >
                     <Icon name="x" size={12} />
                   </button>
@@ -1708,7 +1710,7 @@ export default function StructuredFormEditor({
                             inSidebar,
                           )
                         }
-                        className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                        className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                       >
                         <Icon name="x" size={12} />
                       </button>
@@ -2108,25 +2110,24 @@ export default function StructuredFormEditor({
                       Boolean(ct.icon) && !CONTACT_ICON_OPTIONS.some(opt => opt.value === ct.icon)
                     return (
                     <div key={ct.id} className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                      <select
-                        aria-label={locale === 'en' ? 'Contact icon' : '图标'}
+                      <Select
+                        ariaLabel={locale === 'en' ? 'Contact icon' : '图标'}
+                        controlSize="sm"
+                        wrapperClassName="w-24 shrink-0"
                         value={ct.icon ?? ''}
-                        onChange={ev =>
+                        onValueChange={val =>
                           updateContacts(prev =>
-                            prev.map((x, i) => (i === cIdx ? { ...x, icon: ev.target.value || undefined } : x)),
+                            prev.map((x, i) => (i === cIdx ? { ...x, icon: val || undefined } : x)),
                           )
                         }
-                        className="h-7 w-20 px-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px] text-[var(--ink-secondary)] outline-none shrink-0"
-                      >
-                        {CONTACT_ICON_OPTIONS.map(opt => (
-                          <option key={opt.value} value={opt.value}>
-                            {locale === 'en' ? opt.labelEn : opt.labelZh}
-                          </option>
-                        ))}
-                        {hasCustomIcon && ct.icon && (
-                          <option value={ct.icon}>{ct.icon}</option>
-                        )}
-                      </select>
+                        options={[
+                          ...CONTACT_ICON_OPTIONS.map(opt => ({
+                            value: opt.value,
+                            label: locale === 'en' ? opt.labelEn : opt.labelZh,
+                          })),
+                          ...(hasCustomIcon && ct.icon ? [{ value: ct.icon, label: ct.icon }] : []),
+                        ]}
+                      />
                       <input
                         type="text"
                         aria-label={locale === 'en' ? 'Contact text' : '联系信息内容'}
@@ -2155,7 +2156,7 @@ export default function StructuredFormEditor({
                         type="button"
                         aria-label={locale === 'en' ? 'Delete contact' : '删除此条信息'}
                         onClick={() => updateContacts(prev => prev.filter((_, i) => i !== cIdx))}
-                        className="h-7 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
+                        className="h-7 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                       >
                         <Icon name="x" size={12} />
                       </button>
@@ -2328,7 +2329,7 @@ export default function StructuredFormEditor({
                                           type="button"
                                           aria-pressed={placement === opt.v}
                                           onClick={() => switchPlacement(opt.v)}
-                                          className={`h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
+                                          className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors ${
                                             placement === opt.v
                                               ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                                               : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
@@ -2348,7 +2349,7 @@ export default function StructuredFormEditor({
                                             aria-label={al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'}
                                             aria-pressed={align === al}
                                             onClick={() => onUpdateImageConfig(item.key, { align: al })}
-                                            className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                                            className={`h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer ${
                                               align === al
                                                 ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                                                 : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'

@@ -200,7 +200,7 @@ export default function InlineRichInput({
           e.preventDefault()
           toggleBold()
         }}
-        className={`mt-1 mr-1 h-5 w-5 shrink-0 rounded-[4px] flex items-center justify-center text-[11px] font-bold cursor-pointer transition-colors ${
+        className={`mt-1 mr-1 h-5 w-5 shrink-0 rounded-[var(--radius-sm)] flex items-center justify-center text-[11px] font-bold cursor-pointer transition-colors ${
           focused
             ? 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
             : 'text-[var(--ink-muted)] opacity-0 group-hover/rich:opacity-100 hover:bg-[var(--surface-subtle)]'

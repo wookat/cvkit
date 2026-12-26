@@ -631,7 +631,7 @@ export default function TemplateGallery({
               return (
                 <div key={item.id} className="group">
                   <div
-                    className="relative rounded-[10px] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
+                    className="relative rounded-[var(--radius-xl)] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
                     style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
                   >
                     <button
@@ -726,7 +726,7 @@ export default function TemplateGallery({
             return (
               <div key={id} className="group">
                 <div
-                  className="relative rounded-[10px] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors cursor-pointer"
+                  className="relative rounded-[var(--radius-xl)] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors cursor-pointer"
                   style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
                 >
                   <button

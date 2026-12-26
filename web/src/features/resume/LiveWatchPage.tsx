@@ -28,6 +28,7 @@ import {
   Icon,
   IconButton,
   Skeleton,
+  Slider,
   Textarea,
 } from '../../design-system'
 import { skinHref, templateMeta } from './composer'
@@ -1056,7 +1057,7 @@ export default function LiveWatchPage({
                       <button
                         type="button"
                         onClick={() => openStepCompare(activeBannerStep)}
-                        className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--brand-ring)]/50 bg-[var(--accent-soft)]/60 hover:bg-[var(--accent-soft)] text-[11px] font-medium text-[var(--accent-fg)] cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--brand-ring)]/50 bg-[var(--accent-soft)]/60 hover:bg-[var(--accent-soft)] text-[11px] font-medium text-[var(--accent-fg)] cursor-pointer transition-colors"
                       >
                         <Icon name="git-compare" size={11.5} />
                         <span>对比本步前后效果</span>
@@ -1067,7 +1068,7 @@ export default function LiveWatchPage({
                         type="button"
                         disabled={revertingId === activeBannerStep.id}
                         onClick={() => void handleRevertStep(activeBannerStep, 'cherry-pick')}
-                        className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors disabled:opacity-50"
                       >
                         <Icon name="undo" size={11.5} />
                         <span>{revertingId === activeBannerStep.id ? '撤回中…' : '撤回此步'}</span>
@@ -1163,7 +1164,7 @@ export default function LiveWatchPage({
                       type="button"
                       onClick={() => setPlaySpeed(s => (s === 1 ? 2 : 1))}
                       title="切换回放倍速"
-                      className="h-6 px-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-subtle)] font-studio-mono text-[10.5px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] font-studio-mono text-[10.5px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
                       {playSpeed}x
                     </button>
@@ -1171,15 +1172,14 @@ export default function LiveWatchPage({
 
                   {/* 进度滑块 */}
                   <div className="flex-1 flex items-center gap-2 min-w-0">
-                    <input
-                      type="range"
-                      aria-label="拖动回放每一步操作轨迹"
+                    <Slider
+                      label="拖动回放每一步操作轨迹"
                       min={0}
-                      max={Math.max(0, playbackTrack.length - 1)}
+                      max={Math.max(1, playbackTrack.length - 1)}
+                      step={1}
                       value={selectedReplayIndex}
-                      onChange={e => {
+                      onChange={idx => {
                         setIsPlaying(false)
-                        const idx = Number(e.target.value)
                         if (idx >= playbackTrack.length - 1) {
                           setSelectedActivityId(null)
                           setSelectedStageId(null)
@@ -1187,7 +1187,7 @@ export default function LiveWatchPage({
                           stepToIndex(idx)
                         }
                       }}
-                      className="flex-1 accent-[var(--accent-fg)] cursor-pointer h-1.5"
+                      className="flex-1"
                     />
                     <span className="font-studio-mono text-[11px] text-[var(--ink-secondary)] shrink-0">
                       {selectedReplayIndex + 1} / {playbackTrack.length}
@@ -1373,7 +1373,7 @@ export default function LiveWatchPage({
                               <button
                                 type="button"
                                 onClick={() => openStepCompare(item)}
-                                className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer"
+                                className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer"
                               >
                                 <Icon name="git-compare" size={11} />
                                 <span>效果对比</span>
@@ -1383,7 +1383,7 @@ export default function LiveWatchPage({
                               <button
                                 type="button"
                                 onClick={() => setExpandedDiffId(cur => (cur === item.id ? null : item.id))}
-                                className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer"
+                                className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer"
                               >
                                 <Icon name="code" size={11} />
                                 <span>{diffExpanded ? '收起 Diff' : 'Diff'}</span>
@@ -1394,7 +1394,7 @@ export default function LiveWatchPage({
                                 type="button"
                                 disabled={revertingId === item.id}
                                 onClick={() => void handleRevertStep(item, 'cherry-pick')}
-                                className="ml-auto inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)] hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-fg)] text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
+                                className="ml-auto inline-flex items-center gap-1 h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-fg)] text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
                               >
                                 <Icon name="undo" size={11} />
                                 <span>{revertingId === item.id ? '撤回中…' : '撤回此步'}</span>
@@ -1405,7 +1405,7 @@ export default function LiveWatchPage({
 
                         {/* 行内展开的紧凑 Diff */}
                         {diffExpanded && (
-                          <div className="mt-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden font-studio-mono text-[10.5px] leading-[1.55] max-h-48 overflow-y-auto">
+                          <div className="mt-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden font-studio-mono text-[10.5px] leading-[1.55] max-h-48 overflow-y-auto">
                             {inlineDiffRows.length === 0 ? (
                               <div className="p-2 text-[var(--ink-muted)]">仅调整了样式/模板属性，正文文字无变动。</div>
                             ) : (
@@ -1482,7 +1482,7 @@ export default function LiveWatchPage({
                         <button
                           type="button"
                           onClick={() => void copyGuidancePromptForExternal(openGuidance)}
-                          className="w-full h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                         >
                           <Icon name="copy" size={11.5} />
                           <span>复制全部指导给外部 MCP Agent（Codex / Claude）</span>
@@ -1553,7 +1553,7 @@ export default function LiveWatchPage({
                             <img
                               src={g.imageDataUrl}
                               alt="框选区域截图"
-                              className="w-full max-h-24 object-contain rounded-[4px] border border-[var(--border-default)] bg-white"
+                              className="w-full max-h-24 object-contain rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-white"
                             />
                           )}
 
@@ -1571,7 +1571,7 @@ export default function LiveWatchPage({
                                 type="button"
                                 disabled={dispatchingAi}
                                 onClick={() => void dispatchGuidanceToBuiltinAi([g])}
-                                className="inline-flex items-center gap-1 h-5 px-2 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--brand-ring)]/25 text-[10.5px] font-semibold cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 h-5 px-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--brand-ring)]/25 text-[10.5px] font-semibold cursor-pointer disabled:opacity-50"
                               >
                                 <Icon name="sparkles" size={11} />
                                 <span>AI 立即改这条</span>
@@ -1579,7 +1579,7 @@ export default function LiveWatchPage({
                               <button
                                 type="button"
                                 onClick={() => void copyGuidancePromptForExternal([g])}
-                                className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[10.5px] text-[var(--ink-secondary)] cursor-pointer"
+                                className="inline-flex items-center gap-1 h-5 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[10.5px] text-[var(--ink-secondary)] cursor-pointer"
                               >
                                 <Icon name="copy" size={10.5} />
                                 <span>复制</span>
@@ -1592,7 +1592,7 @@ export default function LiveWatchPage({
                                     .catch(() => null)
                                   if (up) setGuidance(prev => prev.map(x => (x.id === g.id ? up : x)))
                                 }}
-                                className="ml-auto inline-flex items-center gap-0.5 h-5 px-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:text-[var(--status-success-fg)] text-[10.5px] text-[var(--ink-secondary)] cursor-pointer"
+                                className="ml-auto inline-flex items-center gap-0.5 h-5 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:text-[var(--status-success-fg)] text-[10.5px] text-[var(--ink-secondary)] cursor-pointer"
                               >
                                 <Icon name="check" size={10.5} />
                                 <span>已解决</span>
@@ -1604,7 +1604,7 @@ export default function LiveWatchPage({
                                   await api.deleteLiveGuidance(resumeId, g.id).catch(() => {})
                                   setGuidance(prev => prev.filter(x => x.id !== g.id))
                                 }}
-                                className="h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer"
+                                className="h-5 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer"
                               >
                                 <Icon name="trash" size={11} />
                               </button>
@@ -1736,7 +1736,7 @@ export default function LiveWatchPage({
                 <img
                   src={pendingBox.quote.imageDataUrl}
                   alt="框选区域视觉预览"
-                  className="w-full max-h-36 object-contain rounded-[4px] border border-[var(--border-default)] bg-white"
+                  className="w-full max-h-36 object-contain rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-white"
                 />
               )}
               {pendingBox.quote.cssHint && (

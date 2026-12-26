@@ -11,7 +11,7 @@ import {
 import { useFeedback } from '../../components/Feedback'
 import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
 import { useAuth } from '../../core/auth'
-import { Badge, Button, Icon, Input } from '../../design-system'
+import { Badge, Button, Icon, Input, Select } from '../../design-system'
 import { QuickAgentConnectBar } from '../account/AgentIntegrationHub'
 import { getCachedSessionToken } from '../account/agentOneClick'
 import DocMarkdownDemo from './DocMarkdownDemo'
@@ -318,18 +318,13 @@ export default function DocsPage({
             {active.order} / {chapters.length}
           </Badge>
         </div>
-        <select
-          aria-label="选择文档章节"
+        <Select
+          ariaLabel="选择文档章节"
+          controlSize="md"
           value={active.slug}
-          onChange={e => onSelectSlug(e.target.value as DocSlug)}
-          className="w-full h-9 px-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)]"
-        >
-          {chapters.map(ch => (
-            <option key={ch.slug} value={ch.slug}>
-              {ch.order}. {ch.title}
-            </option>
-          ))}
-        </select>
+          onValueChange={val => onSelectSlug(val as DocSlug)}
+          options={chapters.map(ch => ({ value: ch.slug, label: `${ch.order}. ${ch.title}` }))}
+        />
       </div>
 
       <div className="flex items-start gap-7">
@@ -536,7 +531,7 @@ export default function DocsPage({
                           <button
                             type="button"
                             onClick={() => void handleCopy(key, resolvedCode, cb.label)}
-                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
                           >
                             <Icon name={isCopied ? 'check' : 'copy'} size={11.5} />
                             <span>{isCopied ? '已复制' : '复制'}</span>
@@ -595,7 +590,7 @@ export default function DocsPage({
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="w-6 h-6 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center text-[var(--accent-fg)] shrink-0">
+                              <span className="w-6 h-6 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center text-[var(--accent-fg)] shrink-0">
                                 <CvGlyphSvg glyph={resolveIconGlyphKey(item.name)} />
                               </span>
                               <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">

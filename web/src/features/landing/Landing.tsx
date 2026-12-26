@@ -312,7 +312,7 @@ export default function Landing({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setDemoCols(opt.v)}
-                          className={`h-7 rounded-[5px] text-xs font-medium cursor-pointer transition-colors ${
+                          className={`h-7 rounded-[var(--radius-md)] text-xs font-medium cursor-pointer transition-colors ${
                             active
                               ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
                               : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'

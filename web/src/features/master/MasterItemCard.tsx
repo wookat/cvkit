@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ItemVariant, MasterItem, SectionKey, VariantKind } from '../../../../shared/types'
 import { stripMarkdownForPreview } from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
-import { Badge, Button, Card, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
+import { Badge, Button, Card, Checkbox, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
 
 export const SECTIONS: ReadonlyArray<SectionKey> = [
   'education',
@@ -265,16 +265,17 @@ export default function MasterItemCard({
     <div className="rounded-[var(--radius-md)] hover:bg-[var(--surface-subtle)]/70 transition-colors">
       <div className="flex items-center gap-1.5 px-1.5 py-1">
         {onToggle ? (
-          <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-            <input
-              type="checkbox"
-              className="accent-[var(--accent-fg)]"
-              checked={Boolean(checked)}
-              onChange={e => onToggle(e.target.checked)}
-            />
-            <span className="text-xs text-[var(--ink-primary)] truncate">{item.title}</span>
-            <span className="text-[11px] text-[var(--ink-muted)] shrink-0">({variants.length}版)</span>
-          </label>
+          <Checkbox
+            checked={Boolean(checked)}
+            onCheckedChange={onToggle}
+            className="flex-1 min-w-0"
+            label={
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="text-xs text-[var(--ink-primary)] truncate">{item.title}</span>
+                <span className="text-[11px] text-[var(--ink-muted)] shrink-0">({variants.length}版)</span>
+              </span>
+            }
+          />
         ) : (
           <span className="text-xs text-[var(--ink-primary)] truncate flex-1">{item.title}</span>
         )}

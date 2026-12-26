@@ -2474,7 +2474,7 @@ const PreviewPane = forwardRef<
                   setLinkPopoverOpen(false)
                   setInsertMenuOpen(v => !v)
                 }}
-                className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors shrink-0 ${
+                className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors shrink-0 ${
                   insertMenuOpen
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-[var(--surface-subtle)] text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
@@ -2499,7 +2499,7 @@ const PreviewPane = forwardRef<
                     disabled={!activeTextEdit.canMoveUp}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => handleMoveBlockFromCanvas(-1)}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Icon name="arrow-up" size={12.5} />
                   </button>
@@ -2510,7 +2510,7 @@ const PreviewPane = forwardRef<
                     disabled={!activeTextEdit.canMoveDown}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => handleMoveBlockFromCanvas(1)}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Icon name="arrow-down" size={12.5} />
                   </button>
@@ -2518,7 +2518,7 @@ const PreviewPane = forwardRef<
                     type="button"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => handleDeleteLineFromCanvas(true)}
-                    className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                    className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                   >
                     <Icon name="trash" size={11.5} />
                     <span>删除分割线</span>
@@ -2527,7 +2527,7 @@ const PreviewPane = forwardRef<
                     type="button"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => finishTextEdit(true)}
-                    className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                   >
                     <Icon name="check" size={11.5} />
                     <span>完成</span>
@@ -2541,7 +2541,7 @@ const PreviewPane = forwardRef<
                     aria-label="加粗"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('strong')}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                   >
                     <Icon name="bold" size={12.5} />
                   </button>
@@ -2551,7 +2551,7 @@ const PreviewPane = forwardRef<
                     aria-label="斜体"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('i')}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                   >
                     <Icon name="italic" size={12.5} />
                   </button>
@@ -2561,7 +2561,7 @@ const PreviewPane = forwardRef<
                     aria-label="行内代码"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('code')}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                   >
                     <Icon name="code" size={12.5} />
                   </button>
@@ -2571,7 +2571,7 @@ const PreviewPane = forwardRef<
                     aria-label="荧光高亮"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('highlight')}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] cursor-pointer"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] cursor-pointer"
                   >
                     <Icon name="highlighter" size={12.5} />
                   </button>
@@ -2582,7 +2582,7 @@ const PreviewPane = forwardRef<
                     aria-expanded={linkPopoverOpen}
                     onMouseDown={e => e.preventDefault()}
                     onClick={openLinkPopover}
-                    className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                    className={`h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer ${
                       linkPopoverOpen
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                         : 'text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)]'
@@ -2607,7 +2607,7 @@ const PreviewPane = forwardRef<
                         disabled={!activeTextEdit.canMoveUp}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => handleMoveBlockFromCanvas(-1)}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                       >
                         <Icon name="arrow-up" size={12} />
                         <span className="hidden xl:inline">上移</span>
@@ -2625,7 +2625,7 @@ const PreviewPane = forwardRef<
                         disabled={!activeTextEdit.canMoveDown}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => handleMoveBlockFromCanvas(1)}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                       >
                         <Icon name="arrow-down" size={12} />
                         <span className="hidden xl:inline">下移</span>
@@ -2637,7 +2637,7 @@ const PreviewPane = forwardRef<
                         title="在下方新增一行（Enter）"
                         onMouseDown={e => e.preventDefault()}
                         onClick={handleInsertLineFromCanvas}
-                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                        className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                       >
                         <Icon name="plus" size={11.5} />
                         <span>增行</span>
@@ -2649,7 +2649,7 @@ const PreviewPane = forwardRef<
                           aria-label="复制当前行"
                           onMouseDown={e => e.preventDefault()}
                           onClick={handleDuplicateLineFromCanvas}
-                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                          className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
                         >
                           <Icon name="copy" size={11.5} />
                         </button>
@@ -2660,7 +2660,7 @@ const PreviewPane = forwardRef<
                         aria-label={activeTextEdit.moduleCtx ? '删除章节' : '删除本行'}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => handleDeleteLineFromCanvas(true)}
-                        className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                        className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                       >
                         <Icon name="trash" size={12} />
                       </button>
@@ -2679,7 +2679,7 @@ const PreviewPane = forwardRef<
                       setAiBarOpen(false)
                       setInsertMenuOpen(v => !v)
                     }}
-                    className={`inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                    className={`inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer ${
                       insertMenuOpen
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                         : 'text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)]'
@@ -2707,7 +2707,7 @@ const PreviewPane = forwardRef<
                           setAiBarPreview('')
                           setAiBarOpen(v => !v)
                         }}
-                        className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                        className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer ${
                           aiBarOpen
                             ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
                             : 'bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:brightness-95'
@@ -2729,7 +2729,7 @@ const PreviewPane = forwardRef<
                             setAiBarOpen(false)
                             setCommentBarOpen(v => !v)
                           }}
-                          className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] border text-[11px] font-medium cursor-pointer ${
+                          className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] border text-[11px] font-medium cursor-pointer ${
                             commentBarOpen
                               ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                               : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
@@ -2748,7 +2748,7 @@ const PreviewPane = forwardRef<
                   )}
 
                   {activeTextEdit.moduleCtx && (
-                    <span className="hidden lg:inline-flex items-center px-1.5 h-5 rounded-[4px] bg-[var(--surface-subtle)] text-[10.5px] text-[var(--ink-muted)] ml-1">
+                    <span className="hidden lg:inline-flex items-center px-1.5 h-5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[10.5px] text-[var(--ink-muted)] ml-1">
                       章节：{activeTextEdit.moduleCtx.title}
                     </span>
                   )}
@@ -2758,7 +2758,7 @@ const PreviewPane = forwardRef<
                     title="完成本行编辑（Esc）"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => finishTextEdit(true)}
-                    className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[4px] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                   >
                     <Icon name="check" size={11.5} />
                     <span>完成</span>
@@ -2802,7 +2802,7 @@ const PreviewPane = forwardRef<
                           aria-pressed={active}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleFlexAlign(al)}
-                          className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                          className={`h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer ${
                             active
                               ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                               : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
@@ -2823,7 +2823,7 @@ const PreviewPane = forwardRef<
                           disabled={fc.activeColIdx === 0}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleSwapFlexCol(-1)}
-                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                          className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                         >
                           <Icon name="arrow-left" size={11.5} />
                         </button>
@@ -2834,7 +2834,7 @@ const PreviewPane = forwardRef<
                           disabled={fc.activeColIdx >= fc.columns.length - 1}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleSwapFlexCol(1)}
-                          className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                          className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                         >
                           <Icon name="arrow-right" size={11.5} />
                         </button>
@@ -2851,7 +2851,7 @@ const PreviewPane = forwardRef<
                             setAiBarOpen(false)
                             setColDistOpen(v => !v)
                           }}
-                          className={`inline-flex items-center gap-1 h-6 px-2 rounded-[4px] font-studio-mono text-[10.5px] cursor-pointer ${
+                          className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] font-studio-mono text-[10.5px] cursor-pointer ${
                             colDistOpen
                               ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                               : 'text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
@@ -2871,7 +2871,7 @@ const PreviewPane = forwardRef<
                       title="在当前列右侧插入新列（自动平衡列宽与对齐）"
                       onMouseDown={e => e.preventDefault()}
                       onClick={handleAddFlexCol}
-                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     >
                       <Icon name="plus" size={11} />
                       <span>加一列</span>
@@ -2881,7 +2881,7 @@ const PreviewPane = forwardRef<
                       title="删除当前列"
                       onMouseDown={e => e.preventDefault()}
                       onClick={handleRemoveFlexCol}
-                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                     >
                       <span>删列</span>
                     </button>
@@ -2915,7 +2915,7 @@ const PreviewPane = forwardRef<
                           aria-pressed={active}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleTableAlign(al)}
-                          className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                          className={`h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer ${
                             active
                               ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                               : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
@@ -2930,7 +2930,7 @@ const PreviewPane = forwardRef<
                       type="button"
                       onMouseDown={e => e.preventDefault()}
                       onClick={handleAddTableCol}
-                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     >
                       <Icon name="plus" size={11} />
                       <span>加列</span>
@@ -2940,7 +2940,7 @@ const PreviewPane = forwardRef<
                         type="button"
                         onMouseDown={e => e.preventDefault()}
                         onClick={handleRemoveTableCol}
-                        className="h-6 px-1.5 rounded-[4px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                        className="h-6 px-1.5 rounded-[var(--radius-sm)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                       >
                         删列
                       </button>
@@ -2950,7 +2950,7 @@ const PreviewPane = forwardRef<
                       type="button"
                       onMouseDown={e => e.preventDefault()}
                       onClick={handleAddTableRow}
-                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[4px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                      className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     >
                       <Icon name="plus" size={11} />
                       <span>加行</span>
@@ -2960,7 +2960,7 @@ const PreviewPane = forwardRef<
                         type="button"
                         onMouseDown={e => e.preventDefault()}
                         onClick={handleRemoveTableRow}
-                        className="h-6 px-1.5 rounded-[4px] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                        className="h-6 px-1.5 rounded-[var(--radius-sm)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                       >
                         删行
                       </button>
@@ -2992,12 +2992,12 @@ const PreviewPane = forwardRef<
                         closeLinkPopoverAndRestoreFocus()
                       }
                     }}
-                    className="h-6 flex-1 min-w-[160px] max-w-[280px] px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-ring)]"
+                    className="h-6 flex-1 min-w-[160px] max-w-[280px] px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-ring)]"
                   />
                   <button
                     type="button"
                     onClick={commitLinkPopover}
-                    className="h-6 px-2.5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
+                    className="h-6 px-2.5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
                   >
                     应用链接
                   </button>
@@ -3005,7 +3005,7 @@ const PreviewPane = forwardRef<
                     type="button"
                     aria-label="取消链接"
                     onClick={closeLinkPopoverAndRestoreFocus}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     <Icon name="x" size={11.5} />
                   </button>
@@ -3065,7 +3065,7 @@ const PreviewPane = forwardRef<
                         cur.el.focus()
                       }
                     }}
-                    className="h-6 flex-1 min-w-[180px] px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                    className="h-6 flex-1 min-w-[180px] px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
                   />
                   <button
                     type="button"
@@ -3092,7 +3092,7 @@ const PreviewPane = forwardRef<
                       setCommentBarOpen(false)
                       cur.el.focus()
                     }}
-                    className="h-6 px-2.5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-45 text-[11px] font-medium cursor-pointer"
+                    className="h-6 px-2.5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-45 text-[11px] font-medium cursor-pointer"
                   >
                     加入队列
                   </button>
@@ -3104,7 +3104,7 @@ const PreviewPane = forwardRef<
                       setCommentBarDraft('')
                       activeEditRef.current?.el.focus()
                     }}
-                    className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                    className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
                   >
                     <Icon name="x" size={11.5} />
                   </button>
@@ -3179,7 +3179,7 @@ const PreviewPane = forwardRef<
                             if (aiReqSeqRef.current === reqSeq) setAiBarBusy('')
                           }
                         }}
-                        className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] font-medium cursor-pointer disabled:opacity-50"
+                        className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] font-medium cursor-pointer disabled:opacity-50"
                       >
                         {aiBarBusy === act ? '生成中…' : label}
                       </button>
@@ -3243,7 +3243,7 @@ const PreviewPane = forwardRef<
                           if (aiReqSeqRef.current === reqSeq) setAiBarBusy('')
                         }
                       }}
-                      className="h-6 flex-1 min-w-[140px] px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                      className="h-6 flex-1 min-w-[140px] px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
                     />
                     {onAskAiForSelection && (
                       <button
@@ -3269,7 +3269,7 @@ const PreviewPane = forwardRef<
                             `请帮我优化${resolvedSectionTitle ? `「${resolvedSectionTitle}」` : ''}第 L${cur.line + 1} 行的表达并强化亮点。`,
                           )
                         }}
-                        className="h-6 px-2 rounded-[4px] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                        className="h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                       >
                         交给 Agent 细改 →
                       </button>
@@ -3285,7 +3285,7 @@ const PreviewPane = forwardRef<
                         setAiBarErr('')
                         activeEditRef.current?.el.focus()
                       }}
-                      className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                      className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
                     >
                       <Icon name="x" size={11.5} />
                     </button>
@@ -3298,7 +3298,7 @@ const PreviewPane = forwardRef<
                   )}
 
                   {aiBarPreview && (
-                    <div className="p-2 rounded-[6px] border border-[var(--brand-ring)] bg-[var(--surface-card)] flex items-start justify-between gap-2">
+                    <div className="p-2 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--surface-card)] flex items-start justify-between gap-2">
                       <div className="text-[11.5px] leading-relaxed text-[var(--ink-primary)] break-words flex-1 min-w-0">
                         {aiBarPreview}
                       </div>
@@ -3334,7 +3334,7 @@ const PreviewPane = forwardRef<
                               })
                             }
                           }}
-                          className="h-6 px-2.5 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
+                          className="h-6 px-2.5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
                         >
                           替换这一行
                         </button>
@@ -3342,7 +3342,7 @@ const PreviewPane = forwardRef<
                           type="button"
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => setAiBarPreview('')}
-                          className="h-6 px-2 rounded-[4px] border border-[var(--border-default)] text-[11px] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] text-[11px] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                         >
                           放弃
                         </button>
@@ -3366,7 +3366,7 @@ const PreviewPane = forwardRef<
                   type="button"
                   onMouseDown={e => e.preventDefault()}
                   onClick={() => handleInsertSnippetAtActive(s)}
-                  className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[var(--accent-soft)] cursor-pointer"
+                  className="w-full text-left px-2 py-1.5 rounded-[var(--radius-sm)] hover:bg-[var(--accent-soft)] cursor-pointer"
                 >
                   <div className="text-[11.5px] font-medium text-[var(--ink-primary)]">{s.label}</div>
                   <div className="text-[10px] text-[var(--ink-muted)] truncate">{s.desc}</div>
@@ -3382,7 +3382,7 @@ const PreviewPane = forwardRef<
                   type="button"
                   onMouseDown={e => e.preventDefault()}
                   onClick={() => handleInsertSnippetAtActive(s)}
-                  className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[var(--accent-soft)] cursor-pointer"
+                  className="w-full text-left px-2 py-1.5 rounded-[var(--radius-sm)] hover:bg-[var(--accent-soft)] cursor-pointer"
                 >
                   <div className="text-[11.5px] font-medium text-[var(--ink-primary)]">{s.label}</div>
                   <div className="text-[10px] text-[var(--ink-muted)] truncate">{s.desc}</div>
@@ -3488,7 +3488,7 @@ const PreviewPane = forwardRef<
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium shrink-0 ${pageStatusTone}`}
+                    className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium shrink-0 ${pageStatusTone}`}
                     title={`当前正文自然高度 ${metrics.contentHeightPx}px（单页 ${paperDim.label} 高度 ${pageH}px / ${paperDim.dimLabel}）`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pageStatusDot}`} aria-hidden="true" />
@@ -3511,7 +3511,7 @@ const PreviewPane = forwardRef<
                         setBoxDraft(null)
                         setBoxSelectMode(v => !v)
                       }}
-                      className={`inline-flex items-center gap-1 h-6 px-2 rounded-[6px] border text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      className={`inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-md)] border text-[10.5px] font-medium cursor-pointer transition-colors ${
                         boxSelectMode
                           ? 'border-[var(--brand-ring)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
                           : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
@@ -3525,7 +3525,7 @@ const PreviewPane = forwardRef<
                     <div
                       role="toolbar"
                       aria-label="画板分页视图"
-                      className="inline-flex items-center p-0.5 rounded-[6px] border border-[var(--border-default)] bg-[var(--surface-card)]"
+                      className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)]"
                       onPointerDown={e => e.stopPropagation()}
                     >
                       {(
@@ -3555,7 +3555,7 @@ const PreviewPane = forwardRef<
                             aria-pressed={active}
                             title={item.tip}
                             onClick={() => onPaperViewChange(item.id)}
-                            className={`h-5 px-2 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                            className={`h-5 px-2 rounded-[var(--radius-sm)] text-[10.5px] font-medium cursor-pointer transition-colors ${
                               active
                                 ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]'
@@ -3652,7 +3652,7 @@ const PreviewPane = forwardRef<
                           style={{ top: topPx, height: hPx }}
                         >
                           <span
-                            className={`absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded-[4px] font-studio-mono text-[9.5px] select-none ${
+                            className={`absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded-[var(--radius-sm)] font-studio-mono text-[9.5px] select-none ${
                               pageOver
                                 ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'
                                 : 'bg-[var(--surface-subtle)]/90 text-[var(--ink-muted)]'
@@ -3886,11 +3886,11 @@ const PreviewPane = forwardRef<
             const height = Math.max(22, Math.round(hoveredModule.height * effectiveZoom) + 4)
             return (
               <div
-                className="absolute z-15 pointer-events-none border-[1.5px] border-dashed border-[#0072E5]/70 rounded-[4px]"
+                className="absolute z-15 pointer-events-none border-[1.5px] border-dashed border-[#0072E5]/70 rounded-[var(--radius-sm)]"
                 style={{ left, top, width, height }}
               >
                 <div
-                  className="absolute top-0.5 right-0.5 flex items-center gap-0.5 px-1 h-6 rounded-[4px] bg-[#0072E5] text-white text-[10.5px] font-medium pointer-events-auto whitespace-nowrap"
+                  className="absolute top-0.5 right-0.5 flex items-center gap-0.5 px-1 h-6 rounded-[var(--radius-sm)] bg-[#0072E5] text-white text-[10.5px] font-medium pointer-events-auto whitespace-nowrap"
                   onMouseDown={e => e.stopPropagation()}
                 >
                   {onSelectModule && (
@@ -4023,7 +4023,7 @@ const PreviewPane = forwardRef<
 
                       {!isSelected && !isDraggingThis && (
                         <div
-                          className={`hidden group-hover/av:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
+                          className={`hidden group-hover/av:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
                         >
                           <Icon name="move" size={11} />
                           <span>拖拽移动 · 双击替换</span>
@@ -4064,7 +4064,7 @@ const PreviewPane = forwardRef<
 
                       {isDraggingThis && drag && (
                         <div
-                          className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
+                          className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
                         >
                           {drag.mode === 'move'
                             ? `X ${drag.left} · Y ${drag.top}`
@@ -4083,7 +4083,7 @@ const PreviewPane = forwardRef<
                         >
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                             onClick={e => {
                               e.stopPropagation()
                               onRequestReplaceAvatar?.()
@@ -4095,7 +4095,7 @@ const PreviewPane = forwardRef<
                           {avatarCustomized && (
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+                              className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
                               onClick={e => {
                                 e.stopPropagation()
                                 onAvatarChange?.(undefined)
@@ -4107,7 +4107,7 @@ const PreviewPane = forwardRef<
                           )}
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11.5px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                             onClick={e => {
                               e.stopPropagation()
                               setSelectedKey(null)
@@ -4180,7 +4180,7 @@ const PreviewPane = forwardRef<
 
                     {!isSelected && !isDraggingThis && (
                       <div
-                        className={`hidden group-hover/img:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
+                        className={`hidden group-hover/img:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
                       >
                         <Icon name="image" size={11} />
                         <span>点击调节 · 拖拽浮动 · {box.width}×{box.height}px</span>
@@ -4221,7 +4221,7 @@ const PreviewPane = forwardRef<
 
                     {isDraggingThis && drag && (
                       <div
-                        className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[4px] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
+                        className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
                       >
                         {drag.mode === 'move'
                           ? `X ${drag.left} · Y ${drag.top}`
@@ -4245,7 +4245,7 @@ const PreviewPane = forwardRef<
                                 aria-label={al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'}
                                 aria-pressed={box.align === al}
                                 title={al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'}
-                                className={`h-6 w-6 rounded-[4px] flex items-center justify-center cursor-pointer ${
+                                className={`h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center cursor-pointer ${
                                   box.align === al
                                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                                     : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
@@ -4278,7 +4278,7 @@ const PreviewPane = forwardRef<
                                 key={layer.v}
                                 type="button"
                                 aria-pressed={box.placement === layer.v}
-                                className={`h-6 px-1.5 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                                className={`h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer ${
                                   box.placement === layer.v
                                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                                     : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
@@ -4298,7 +4298,7 @@ const PreviewPane = forwardRef<
                                 <button
                                   type="button"
                                   aria-label="降低透明度"
-                                  className="h-6 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                                  className="h-6 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                                   onClick={e => {
                                     e.stopPropagation()
                                     stepImgOpacity(-0.05)
@@ -4312,7 +4312,7 @@ const PreviewPane = forwardRef<
                                 <button
                                   type="button"
                                   aria-label="提高透明度"
-                                  className="h-6 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                                  className="h-6 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                                   onClick={e => {
                                     e.stopPropagation()
                                     stepImgOpacity(0.05)
@@ -4328,7 +4328,7 @@ const PreviewPane = forwardRef<
 
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] text-[11px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
+                          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                           onClick={e => {
                             e.stopPropagation()
                             onRequestReplaceInlineImage?.({
@@ -4343,7 +4343,7 @@ const PreviewPane = forwardRef<
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[4px] text-[11px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                          className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                           onClick={e => {
                             e.stopPropagation()
                             setSelectedKey(null)
@@ -4360,7 +4360,7 @@ const PreviewPane = forwardRef<
                         {isWatermarkEditing && onExitWatermarkEdit && (
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[4px] text-[11px] font-medium bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] cursor-pointer ml-0.5"
+                            className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] cursor-pointer ml-0.5"
                             onClick={e => {
                               e.stopPropagation()
                               setSelectedKey(null)
@@ -4474,7 +4474,7 @@ const PreviewPane = forwardRef<
             title="缩小画布（Ctrl + 滚轮 / Ctrl + -）"
             disabled={effectiveZoom <= MIN_CANVAS_ZOOM}
             onClick={() => stepZoom(-0.1)}
-            className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-40 cursor-pointer"
+            className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-40 cursor-pointer"
           >
             <Icon name="zoom-out" size={13} />
           </button>
@@ -4482,7 +4482,7 @@ const PreviewPane = forwardRef<
             type="button"
             title="点击恢复自适应缩放（Ctrl + 0）"
             onClick={() => onUserZoomChange('auto')}
-            className="h-6 min-w-[48px] px-1.5 rounded-[4px] font-studio-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+            className="h-6 min-w-[48px] px-1.5 rounded-[var(--radius-sm)] font-studio-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
           >
             {Math.round(effectiveZoom * 100)}%
           </button>
@@ -4492,7 +4492,7 @@ const PreviewPane = forwardRef<
             title="放大画布（Ctrl + 滚轮 / Ctrl + +）"
             disabled={effectiveZoom >= MAX_CANVAS_ZOOM}
             onClick={() => stepZoom(0.1)}
-            className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-40 cursor-pointer"
+            className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-40 cursor-pointer"
           >
             <Icon name="zoom-in" size={13} />
           </button>
@@ -4502,7 +4502,7 @@ const PreviewPane = forwardRef<
               <button
                 type="button"
                 onClick={() => onUserZoomChange('auto')}
-                className="h-6 px-2 rounded-[4px] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                className="h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
               >
                 适应
               </button>

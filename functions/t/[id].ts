@@ -1,6 +1,7 @@
 // /t/:id 模板详情 SEO 页：白名单校验 + 静态 WebP 封面 + 严格转义 + 统一 Figma Studio UI3 顶栏
 import { BRAND } from '../../shared/brand'
 import { coverHref } from '../../shared/compose'
+import { DESIGN_TOKENS } from '../../shared/designTokens'
 import { TPL_IDS } from '../_catalog'
 import { occupationsForTemplate } from '../_seo/data'
 import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
@@ -31,17 +32,17 @@ export const onRequestGet: PagesFunction = async context => {
 <meta property="og:image" content="${esc(origin + cover)}">
 <link rel="canonical" href="${esc(origin + '/t/' + id)}">
 <link rel="icon" href="/favicon.svg">
-<style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;margin:0;background:#F8F9FA;color:#111827}
+<style>*{box-sizing:border-box}body{font-family:${DESIGN_TOKENS.fonts.sans};margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary}}
 ${SSR_NAV_CSS}
-.wrap{max-width:920px;margin:0 auto;padding:24px 16px 48px}
-.card{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:24px;display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
-.frame{width:320px;max-width:100%;aspect-ratio:210/297;overflow:hidden;border:1px solid #E5E7EB;border-radius:6px;background:#EFF4FB;padding:12px}
-.frame img{width:100%;height:100%;object-fit:contain;object-position:top;display:block;border:1px solid #E5E7EB;background:#fff}
+.wrap{max-width:${DESIGN_TOKENS.containers.workspace};margin:0 auto;padding:24px 16px 48px}
+.card{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.lg};padding:24px;display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
+.frame{width:320px;max-width:100%;aspect-ratio:210/297;overflow:hidden;border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.xl};background:${DESIGN_TOKENS.stages.blue};padding:14px}
+.frame img{width:100%;height:100%;object-fit:contain;object-position:top;display:block;border:1px solid ${DESIGN_TOKENS.colors.borderDefault};background:#fff}
 h1{font-size:22px;margin:0 0 12px;letter-spacing:-.02em}
-.tag{display:inline-block;background:${BRAND.accentSoftHex};border-radius:4px;padding:2px 8px;font-size:12px;margin:0 6px 6px 0;color:${BRAND.primaryHoverHex};font-weight:500}
-.cta{display:inline-flex;align-items:center;background:${BRAND.primaryHex};color:#fff;padding:9px 18px;border-radius:6px;text-decoration:none;margin-top:16px;font-size:13.5px;font-weight:600}.cta:hover{background:${BRAND.primaryHoverHex}}
-p{color:#4B5563;line-height:1.7;font-size:14px}a.back{color:#6B7280;font-size:13px;text-decoration:none}a.back:hover{color:#111827}
-.rel a{color:#0072E5;text-decoration:none}.rel a:hover{text-decoration:underline}</style></head><body>
+.tag{display:inline-block;background:${DESIGN_TOKENS.colors.accentSoft};border-radius:${DESIGN_TOKENS.radii.sm};padding:2px 8px;font-size:12px;margin:0 6px 6px 0;color:${DESIGN_TOKENS.colors.primaryHover};font-weight:500}
+.cta{display:inline-flex;align-items:center;background:${BRAND.primaryHex};color:#fff;padding:9px 18px;border-radius:${DESIGN_TOKENS.radii.md};text-decoration:none;margin-top:16px;font-size:13px;font-weight:600}.cta:hover{background:${BRAND.primaryHoverHex}}
+p{color:${DESIGN_TOKENS.colors.inkSecondary};line-height:1.7;font-size:13.5px}a.back{color:${DESIGN_TOKENS.colors.inkMuted};font-size:13px;text-decoration:none}a.back:hover{color:${DESIGN_TOKENS.colors.inkPrimary}}
+.rel a{color:${BRAND.primaryHex};text-decoration:none}.rel a:hover{text-decoration:underline}</style></head><body>
 ${ssrHeaderHtml('templates')}
 <main><div class="wrap">
 <a class="back" href="/templates">← 返回 200 套旗舰模板中心</a>

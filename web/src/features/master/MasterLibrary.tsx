@@ -54,18 +54,14 @@ function SortableRow({
         <Icon name="grip" size={14} />
       </button>
       <span className="flex-1 text-xs text-[var(--ink-primary)] truncate">{sel.title}</span>
-      <select
-        aria-label={`选择「${sel.title}」的版本`}
-        className="h-7 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)] text-[11px] px-1.5 max-w-[92px]"
+      <Select
+        ariaLabel={`选择「${sel.title}」的版本`}
+        controlSize="xs"
+        wrapperClassName="max-w-[98px] shrink-0"
         value={sel.variantId ?? ''}
-        onChange={e => onVariant(e.target.value)}
-      >
-        {variants.map(v => (
-          <option key={v.id} value={v.id}>
-            {v.label}
-          </option>
-        ))}
-      </select>
+        onValueChange={onVariant}
+        options={variants.map(v => ({ value: v.id, label: v.label }))}
+      />
       <IconButton
         icon="x"
         label={`移出「${sel.title}」`}

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
 import { useI18n } from '../../core/i18n'
-import { Button, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
+import { Button, ColorField, Combobox, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
 import AtsCheckPanel from './AtsCheckPanel'
 import { enumerateInlineImages } from './imageMarkdown'
 import type { AvatarMeasuredBox, InlineImageRef, PageMetrics } from './PreviewPane'
@@ -463,7 +463,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label="减小字号"
                 onClick={() => stepFont(-0.5)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={12} />
               </button>
@@ -472,7 +472,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label="增大字号"
                 onClick={() => stepFont(0.5)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="plus" size={12} />
               </button>
@@ -483,32 +483,25 @@ export default function InspectorPanel({
             label={t('inspector.lineHeight')}
             controlSize="sm"
             value={opts.lineHeight ?? ''}
-            onChange={e =>
-              onOptsChange({ ...opts, lineHeight: e.target.value ? Number(e.target.value) : undefined })
-            }
-          >
-            <option value="">{seed?.lineHeight ?? 25}px</option>
-            {LINE_HEIGHTS.map(v => (
-              <option key={v} value={v}>
-                {v}×
-              </option>
-            ))}
-          </Select>
+            onValueChange={val => onOptsChange({ ...opts, lineHeight: val ? Number(val) : undefined })}
+            options={[
+              { value: '', label: `${seed?.lineHeight ?? 25}px` },
+              ...LINE_HEIGHTS.map(v => ({ value: String(v), label: `${v}×` })),
+            ]}
+          />
         </div>
 
-        <Select
+        <Combobox
           label={t('inspector.fontFamily')}
           controlSize="sm"
+          placeholder={t('inspector.defaultSkin')}
           value={opts.fontFamily || ''}
-          onChange={e => onOptsChange({ ...opts, fontFamily: e.target.value || undefined })}
-        >
-          <option value="">{t('inspector.defaultSkin')}</option>
-          {CURATED_RESUME_FONTS.map(f => (
-            <option key={f.value} value={f.value}>
-              {locale === 'en' ? f.en : f.zh}
-            </option>
-          ))}
-        </Select>
+          onValueChange={val => onOptsChange({ ...opts, fontFamily: val || undefined })}
+          options={[
+            { value: '', label: t('inspector.defaultSkin') },
+            ...CURATED_RESUME_FONTS.map(f => ({ value: f.value, label: locale === 'en' ? f.en : f.zh })),
+          ]}
+        />
 
         {/* 文字间距快捷调节：字间距 / 段落间距 / 模块间距 */}
         <div className="space-y-1.5 pt-0.5">
@@ -530,7 +523,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label={locale === 'en' ? 'Decrease letter spacing' : '减小字间距'}
                 onClick={() => stepLetterSpacing(-0.2)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
@@ -545,7 +538,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label={locale === 'en' ? 'Increase letter spacing' : '增大字间距'}
                 onClick={() => stepLetterSpacing(0.2)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="plus" size={11.5} />
               </button>
@@ -573,7 +566,7 @@ export default function InspectorPanel({
                   type="button"
                   aria-label={locale === 'en' ? 'Decrease paragraph gap' : '减小段落间距'}
                   onClick={() => stepSpacing('paragraphGap', -1)}
-                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="minus" size={11.5} />
                 </button>
@@ -584,7 +577,7 @@ export default function InspectorPanel({
                   type="button"
                   aria-label={locale === 'en' ? 'Increase paragraph gap' : '增大段落间距'}
                   onClick={() => stepSpacing('paragraphGap', 1)}
-                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="plus" size={11.5} />
                 </button>
@@ -611,7 +604,7 @@ export default function InspectorPanel({
                   type="button"
                   aria-label={locale === 'en' ? 'Decrease section gap' : '减小模块间距'}
                   onClick={() => stepSpacing('moduleGap', -2)}
-                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="minus" size={11.5} />
                 </button>
@@ -622,7 +615,7 @@ export default function InspectorPanel({
                   type="button"
                   aria-label={locale === 'en' ? 'Increase section gap' : '增大模块间距'}
                   onClick={() => stepSpacing('moduleGap', 2)}
-                  className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="plus" size={11.5} />
                 </button>
@@ -642,7 +635,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label={locale === 'en' ? 'Decrease vertical page margin' : '减小上下页边距'}
                 onClick={() => stepMargin('marginY', -4)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
@@ -653,7 +646,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label={locale === 'en' ? 'Increase vertical page margin' : '增大上下页边距'}
                 onClick={() => stepMargin('marginY', 4)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="plus" size={11.5} />
               </button>
@@ -669,7 +662,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label={locale === 'en' ? 'Decrease horizontal page margin' : '减小左右页边距'}
                 onClick={() => stepMargin('marginX', -4)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
@@ -680,7 +673,7 @@ export default function InspectorPanel({
                 type="button"
                 aria-label={locale === 'en' ? 'Increase horizontal page margin' : '增大左右页边距'}
                 onClick={() => stepMargin('marginX', 4)}
-                className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="plus" size={11.5} />
               </button>
@@ -713,20 +706,17 @@ export default function InspectorPanel({
         </Button>
       </div>
 
-      {/* 3. 简历点缀色（带深/浅双主题可见圈边） */}
+      {/* 3. 简历点缀色（带深/浅双主题可见圈边 + 自定义 2D 色盘 ColorField） */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold">{t('inspector.accentColor')}</span>
-          <label className="inline-flex items-center gap-1 px-1.5 h-6 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[10.5px] text-[var(--ink-secondary)] cursor-pointer">
-            <span>{t('inspector.customColor')}</span>
-            <input
-              type="color"
-              aria-label="自定义主题色"
-              className="w-3.5 h-3.5 border-0 p-0 bg-transparent cursor-pointer"
-              value={colorInputVal}
-              onChange={e => onOptsChange({ ...opts, color: e.target.value })}
-            />
-          </label>
+          <ColorField
+            ariaLabel="自定义主题色"
+            controlSize="xs"
+            value={colorInputVal}
+            swatches={STUDIO_SWATCHES}
+            onChange={hex => onOptsChange({ ...opts, color: hex })}
+          />
         </div>
         <SwatchPicker
           columns={4}
@@ -937,18 +927,14 @@ export default function InspectorPanel({
                       )
                     })}
                   </div>
-                  <label
-                    title="自定义边框颜色"
-                    className="inline-flex items-center justify-center h-6 w-6 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer shrink-0"
-                  >
-                    <input
-                      type="color"
-                      aria-label="自定义头像边框颜色"
-                      className="w-3.5 h-3.5 border-0 p-0 bg-transparent cursor-pointer"
-                      value={curBorderColor.startsWith('#') ? curBorderColor : colorInputVal}
-                      onChange={e => patchAvatar({ borderColor: e.target.value })}
-                    />
-                  </label>
+                  <ColorField
+                    ariaLabel="自定义头像边框颜色"
+                    controlSize="xs"
+                    value={curBorderColor}
+                    swatches={STUDIO_SWATCHES}
+                    specialOptions={[{ value: 'accent', label: '跟随主题色', previewColor: colorInputVal }]}
+                    onChange={val => patchAvatar({ borderColor: val })}
+                  />
                 </div>
               )}
 
@@ -1059,7 +1045,7 @@ export default function InspectorPanel({
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-[4px] border border-[var(--border-default)] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-white overflow-hidden shrink-0 flex items-center justify-center">
                           <img src={item.src} alt={item.alt || '插图'} className="w-full h-full object-contain" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -1084,7 +1070,7 @@ export default function InspectorPanel({
                                 }
                                 inlineReplaceRef.current?.click()
                               }}
-                              className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                              className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
                             >
                               <Icon name="upload" size={12} />
                             </button>
@@ -1101,7 +1087,7 @@ export default function InspectorPanel({
                                   occurrence: item.occurrence,
                                 })
                               }
-                              className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                              className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                             >
                               <Icon name="trash" size={12} />
                             </button>
@@ -1118,7 +1104,7 @@ export default function InspectorPanel({
                               type="button"
                               aria-pressed={active}
                               onClick={() => switchPlacement(opt.value)}
-                              className={`h-6 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                              className={`h-6 rounded-[var(--radius-sm)] text-[10.5px] font-medium cursor-pointer transition-colors ${
                                 active
                                   ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                                   : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
@@ -1153,7 +1139,7 @@ export default function InspectorPanel({
                               type="button"
                               aria-pressed={align === al}
                               onClick={() => onUpdateImageConfig(item.key, { align: al })}
-                              className={`h-6 rounded-[4px] inline-flex items-center justify-center gap-1 text-[10.5px] cursor-pointer ${
+                              className={`h-6 rounded-[var(--radius-sm)] inline-flex items-center justify-center gap-1 text-[10.5px] cursor-pointer ${
                                 align === al
                                   ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
                                   : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
@@ -1170,7 +1156,7 @@ export default function InspectorPanel({
                       ) : (
                         <div className="space-y-1.5">
                           <div className="grid grid-cols-2 gap-1.5">
-                            <label className="flex items-center gap-1 h-6 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                            <label className="flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)]">
                               <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">X</span>
                               <input
                                 type="number"
@@ -1187,7 +1173,7 @@ export default function InspectorPanel({
                                 className="w-full min-w-0 bg-transparent font-studio-mono text-[10.5px] text-[var(--ink-primary)] focus:outline-none"
                               />
                             </label>
-                            <label className="flex items-center gap-1 h-6 px-1.5 rounded-[4px] bg-[var(--surface-card)] border border-[var(--border-default)]">
+                            <label className="flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)]">
                               <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">Y</span>
                               <input
                                 type="number"
@@ -1324,7 +1310,7 @@ export default function InspectorPanel({
                       showPages: item.id !== 'infinite',
                     })
                   }
-                  className={`h-6 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer transition-colors ${
                     active
                       ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -1379,7 +1365,7 @@ export default function InspectorPanel({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onOptsChange({ ...opts, paperSize: sz })}
-                      className={`h-6 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                      className={`h-6 rounded-[var(--radius-md)] text-[11px] font-medium cursor-pointer transition-colors ${
                         active
                           ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
                           : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'

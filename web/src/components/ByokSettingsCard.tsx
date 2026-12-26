@@ -4,7 +4,7 @@ import type { ByokConfig, ByokPresetId } from '../../../shared/types'
 import { api } from '../core/api/client'
 import { BYOK_PRESETS, buildByokHeaders, isByokActive, useByokConfig } from '../core/byok'
 import { useI18n } from '../core/i18n'
-import { Alert, Badge, Button, Card, Dialog, Icon, Input, Switch } from '../design-system'
+import { Alert, Badge, Button, Card, Combobox, Dialog, Icon, Input, Switch } from '../design-system'
 import { useFeedback } from './Feedback'
 
 function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved?: () => void }) {
@@ -139,11 +139,15 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
           className="font-studio-mono text-xs"
         />
         <div className="space-y-1.5">
-          <Input
+          <Combobox
             label={isEn ? 'Model ID' : '模型名称（Model ID）'}
+            allowCustomValue
             placeholder="gpt-4o-mini / deepseek-chat / gemini-2.5-flash"
             value={draft.model}
-            onChange={e => setDraft(prev => ({ ...prev, model: e.target.value }))}
+            onValueChange={val => setDraft(prev => ({ ...prev, model: val }))}
+            options={BYOK_PRESETS.flatMap(p =>
+              p.suggestedModels.map(mid => ({ value: mid, label: mid, group: p.label })),
+            )}
             className="font-studio-mono text-xs"
           />
           {currentPreset && currentPreset.suggestedModels.length > 0 && (

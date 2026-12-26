@@ -79,7 +79,7 @@ export default function SelectionActionBubble({
               title="加粗选中文字（Ctrl+B）"
               aria-label="加粗选中文字"
               onClick={() => onFormat('strong')}
-              className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+              className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
             >
               <Icon name="bold" size={12.5} />
             </button>
@@ -88,7 +88,7 @@ export default function SelectionActionBubble({
               title="斜体（Ctrl+I）"
               aria-label="斜体"
               onClick={() => onFormat('i')}
-              className="h-6 w-6 rounded-[4px] flex items-center justify-center text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+              className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
             >
               <Icon name="italic" size={12.5} />
             </button>
@@ -97,7 +97,7 @@ export default function SelectionActionBubble({
               title="行内技能/标签胶囊"
               aria-label="行内标签"
               onClick={() => onFormat('code')}
-              className="h-6 px-1.5 rounded-[4px] inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+              className="h-6 px-1.5 rounded-[var(--radius-sm)] inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <Icon name="code" size={12} />
               <span>标签</span>
@@ -107,7 +107,7 @@ export default function SelectionActionBubble({
               title="暖黄荧光高亮（==文字==）"
               aria-label="荧光高亮"
               onClick={() => onFormat('highlight')}
-              className="h-6 px-1.5 rounded-[4px] inline-flex items-center text-[11px] font-semibold bg-[#fef08a]/80 text-[#713f12] hover:bg-[#fef08a] cursor-pointer transition-colors"
+              className="h-6 px-1.5 rounded-[var(--radius-sm)] inline-flex items-center text-[11px] font-semibold bg-[#fef08a]/80 text-[#713f12] hover:bg-[#fef08a] cursor-pointer transition-colors"
             >
               高亮
             </button>
@@ -125,7 +125,7 @@ export default function SelectionActionBubble({
               onQuote()
               onClose?.()
             }}
-            className="h-6 px-2 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--action-primary-bg)] hover:text-[var(--action-primary-fg)] inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
+            className="h-6 px-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--action-primary-bg)] hover:text-[var(--action-primary-fg)] inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
           >
             <Icon name="quote" size={11.5} />
             <span>引用</span>
@@ -138,7 +138,7 @@ export default function SelectionActionBubble({
             aria-expanded={commentOpen}
             title="添加审阅批注到待处理队列（支持标多处后一键批量执行）"
             onClick={() => setCommentOpen(v => !v)}
-            className={`h-6 px-2 rounded-[4px] border inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
+            className={`h-6 px-2 rounded-[var(--radius-sm)] border inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
               commentOpen
                 ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                 : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
@@ -157,7 +157,7 @@ export default function SelectionActionBubble({
               onSaveToMaster()
               onClose?.()
             }}
-            className="h-6 px-2 rounded-[4px] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)] text-[var(--comp-fg)] hover:bg-[var(--comp-fg)] hover:text-white inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
+            className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)] text-[var(--comp-fg)] hover:bg-[var(--comp-fg)] hover:text-white inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
           >
             <Icon name="layers" size={11.5} />
             <span>存母库</span>
@@ -188,13 +188,13 @@ export default function SelectionActionBubble({
                 setCommentOpen(false)
               }
             }}
-            className="flex-1 h-6 px-2 rounded-[4px] border border-[var(--border-default)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[11px] text-[var(--ink-primary)] outline-none"
+            className="flex-1 h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[11px] text-[var(--ink-primary)] outline-none"
           />
           <button
             type="button"
             disabled={!draft.trim()}
             onClick={submit}
-            className="h-6 px-2 rounded-[4px] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-45 text-[11px] font-medium cursor-pointer shrink-0"
+            className="h-6 px-2 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-45 text-[11px] font-medium cursor-pointer shrink-0"
           >
             加入
           </button>

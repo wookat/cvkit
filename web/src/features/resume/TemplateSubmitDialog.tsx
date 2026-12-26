@@ -5,7 +5,7 @@ import type { CommunityTemplateItem } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { Alert, Badge, Button, Dialog, Icon, Input, Textarea } from '../../design-system'
+import { Alert, Badge, Button, Dialog, Icon, Input, Select, Textarea } from '../../design-system'
 import { serializePaperOpts } from './paperOpts'
 import type { PaperOptions } from './renderContract'
 
@@ -127,20 +127,13 @@ export default function TemplateSubmitDialog({
                   onChange={e => setName(e.target.value)}
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-[var(--ink-secondary)]">适用方向</label>
-                <select
-                  value={category}
-                  onChange={e => setCategory(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] text-xs text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
-                >
-                  {CATEGORIES.map(c => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                label="适用方向"
+                controlSize="md"
+                value={category}
+                onValueChange={setCategory}
+                options={CATEGORIES.map(c => ({ value: c, label: c }))}
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -161,7 +154,7 @@ export default function TemplateSubmitDialog({
                       type="button"
                       aria-pressed={lang === item.code}
                       onClick={() => setLang(item.code)}
-                      className={`h-7 rounded-[4px] text-[11px] font-medium cursor-pointer ${
+                      className={`h-7 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer ${
                         lang === item.code
                           ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/60'
                           : 'text-[var(--ink-secondary)]'

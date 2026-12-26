@@ -25,7 +25,7 @@ import { api, ApiError, type ChatTurn } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useByokConfig } from '../../core/byok'
 import { useI18n } from '../../core/i18n'
-import { Alert, Badge, Button, Icon, IconButton, Textarea } from '../../design-system'
+import { Alert, Badge, Button, Combobox, Icon, IconButton, Select, Textarea } from '../../design-system'
 import {
   buildCursorDeepLink,
   buildOneSentencePrompt,
@@ -1390,18 +1390,14 @@ export default function AiAgentPanel({
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   <span className="w-2 h-2 rounded-full bg-[var(--status-success-fg)] shrink-0" />
                   {bridgeDevices.length > 1 ? (
-                    <select
-                      aria-label="选择本机桥接设备"
+                    <Select
+                      ariaLabel="选择本机桥接设备"
+                      controlSize="xs"
+                      wrapperClassName="flex-1 min-w-0"
                       value={activeBridgeDevice.id}
-                      onChange={e => setSelectedBridgeId(e.target.value)}
-                      className="h-6 max-w-full rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] px-1.5 text-[11px] font-medium text-[var(--ink-primary)] outline-none"
-                    >
-                      {bridgeDevices.map(d => (
-                        <option key={d.id} value={d.id}>
-                          {d.deviceName} · {d.runner}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={setSelectedBridgeId}
+                      options={bridgeDevices.map(d => ({ value: d.id, label: `${d.deviceName} · ${d.runner}` }))}
+                    />
                   ) : (
                     <span className="font-medium text-[var(--ink-primary)] truncate">
                       已连接：{activeBridgeDevice.deviceName} · {activeBridgeDevice.runner}
@@ -1595,23 +1591,24 @@ export default function AiAgentPanel({
             <div className="flex items-center gap-1.5">
               <div className="flex items-center gap-1 flex-1 min-w-0">
                 <Icon name="playbook" size={12} className="text-[var(--accent-fg)] shrink-0" />
-                <select
-                  aria-label="选择简历专业场景 Playbook"
+                <Combobox
+                  ariaLabel="选择简历专业场景 Playbook"
+                  controlSize="xs"
+                  wrapperClassName="flex-1 min-w-0"
+                  placeholder="通用场景（22 类专家 Playbook 可选）"
                   value={scenarioId}
-                  onChange={e => onScenarioChange(e.target.value)}
-                  className="h-6 flex-1 min-w-0 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[11px] font-medium text-[var(--ink-primary)] outline-none"
-                >
-                  <option value="">通用场景（22 类专家 Playbook 可选）</option>
-                  {SCENARIO_GROUPS.map(g => (
-                    <optgroup key={g.id} label={g.label}>
-                      {RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => (
-                        <option key={sc.id} value={sc.id}>
-                          {sc.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                  onValueChange={onScenarioChange}
+                  options={[
+                    { value: '', label: '通用场景（22 类专家 Playbook 可选）' },
+                    ...SCENARIO_GROUPS.flatMap(g =>
+                      RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => ({
+                        value: sc.id,
+                        label: sc.label,
+                        group: g.label,
+                      })),
+                    ),
+                  ]}
+                />
               </div>
               {onPersonasChange && (
                 <button
@@ -1648,7 +1645,7 @@ export default function AiAgentPanel({
                           selected ? personas.filter(x => x !== p.id) : [...personas, p.id].slice(0, 4),
                         )
                       }
-                      className={`h-5 px-1.5 rounded-[4px] border text-[10.5px] cursor-pointer transition-colors ${
+                      className={`h-5 px-1.5 rounded-[var(--radius-sm)] border text-[10.5px] cursor-pointer transition-colors ${
                         selected
                           ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
                           : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -2037,7 +2034,7 @@ export default function AiAgentPanel({
                     <img
                       src={q.imageDataUrl}
                       alt="画布框选区域预览"
-                      className="w-14 h-10 object-cover object-top rounded-[4px] border border-[var(--border-default)] bg-white shrink-0"
+                      className="w-14 h-10 object-cover object-top rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-white shrink-0"
                     />
                   )}
                   <div className="flex-1 min-w-0 space-y-0.5">

@@ -5,7 +5,7 @@ import { useFeedback } from '../../components/Feedback'
 import RichMarkdown from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
-import { Badge, Button, Card, EmptyState, Icon, Input, Skeleton, Tabs, Textarea } from '../../design-system'
+import { Badge, Button, Card, Checkbox, EmptyState, Icon, Input, Skeleton, Tabs, Textarea } from '../../design-system'
 
 function ArticleMarkdown({ md }: { md: string }) {
   return (
@@ -197,7 +197,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
             {parsePostTags(cur.tags).map(tag => (
               <span
                 key={tag}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] text-[11px]"
+                className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] text-[11px]"
               >
                 #{tag}
               </span>
@@ -349,7 +349,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
                     type="button"
                     aria-label="清空搜索词"
                     onClick={() => setPostQuery('')}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 rounded-[4px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                   >
                     <Icon name="x" size={12} />
                   </button>
@@ -405,7 +405,7 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
                         {tags.map(tag => (
                           <span
                             key={tag}
-                            className="px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] text-[11px]"
+                            className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] text-[11px]"
                           >
                             #{tag}
                           </span>
@@ -546,15 +546,11 @@ export default function CommunityPage({ onRequireLogin }: { onRequireLogin?: (re
             onChange={e => setForm({ ...form, contentMd: e.target.value })}
           />
           <div className="flex items-center justify-between pt-1">
-            <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                className="accent-[var(--accent-fg)]"
-                checked={form.anonymous}
-                onChange={e => setForm({ ...form, anonymous: e.target.checked })}
-              />
-              <span>匿名发布</span>
-            </label>
+            <Checkbox
+              checked={form.anonymous}
+              onCheckedChange={checked => setForm({ ...form, anonymous: checked })}
+              label="匿名发布"
+            />
             <Button
               variant="primary"
               size="md"
