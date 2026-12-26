@@ -1,5 +1,6 @@
-// /p/:id 帖子详情 SEO 页：安全转义 + nosniff + 不泄露内部堆栈 + 统一 Figma Studio UI3 顶栏
+// /p/:id 帖子详情 SEO 页：安全转义 Markdown + nosniff + 零内部堆栈泄露 + Design System v2 Tokens
 import { BRAND } from '../../shared/brand'
+import { DESIGN_TOKENS } from '../../shared/designTokens'
 import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
 
 interface PostSsrRow {
@@ -12,17 +13,69 @@ interface PostSsrRow {
   created_at: number
 }
 
-const mdLite = (md: string) =>
-  esc(md)
-    .replace(/^###### (.*)$/gm, '<h6>$1</h6>')
-    .replace(/^##### (.*)$/gm, '<h5>$1</h5>')
-    .replace(/^#### (.*)$/gm, '<h4>$1</h4>')
-    .replace(/^### (.*)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.*)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.*)$/gm, '<h1>$1</h1>')
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/\n{2,}/g, '</p><p>')
-    .replace(/\n/g, '<br>')
+function inlineMd(escaped: string): string {
+  return escaped
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+}
+
+function mdLite(md: string): string {
+  const lines = esc(md).split(/\r?\n/)
+  const out: string[] = []
+  let inList = false
+  let para: string[] = []
+
+  const flushPara = () => {
+    if (!para.length) return
+    out.push(`<p>${inlineMd(para.join('<br>'))}</p>`)
+    para = []
+  }
+  const closeList = () => {
+    if (!inList) return
+    out.push('</ul>')
+    inList = false
+  }
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    if (!line) {
+      flushPara()
+      closeList()
+      continue
+    }
+    const h = line.match(/^(#{1,6})\s+(.+)$/)
+    if (h) {
+      flushPara()
+      closeList()
+      const lvl = Math.min(6, Math.max(2, h[1].length + 1))
+      out.push(`<h${lvl}>${inlineMd(h[2])}</h${lvl}>`)
+      continue
+    }
+    const bq = line.match(/^&gt;\s*(.+)$/)
+    if (bq) {
+      flushPara()
+      closeList()
+      out.push(`<blockquote>${inlineMd(bq[1])}</blockquote>`)
+      continue
+    }
+    const li = line.match(/^(?:[-*]|\d+\.)\s+(.+)$/)
+    if (li) {
+      flushPara()
+      if (!inList) {
+        out.push('<ul>')
+        inList = true
+      }
+      out.push(`<li>${inlineMd(li[1])}</li>`)
+      continue
+    }
+    closeList()
+    para.push(line)
+  }
+  flushPara()
+  closeList()
+  return out.join('\n')
+}
 
 export const onRequestGet: PagesFunction = async context => {
   const env = context.env as { DB: D1Database }
@@ -35,28 +88,38 @@ export const onRequestGet: PagesFunction = async context => {
       .first<PostSsrRow>()
     if (!p) return new Response('帖子不存在', { status: 404, headers: { 'x-content-type-options': 'nosniff' } })
     const origin = new URL(context.request.url).origin
+    const interactiveHref = `/community/posts/${encodeURIComponent(id)}`
     const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(p.title)} | cvkit 社区</title>
 <meta name="description" content="${esc((p.content || '').slice(0, 150))}">
 <link rel="canonical" href="${esc(`${origin}/p/${encodeURIComponent(id)}`)}">
 <link rel="icon" href="/favicon.svg">
-<style>*{box-sizing:border-box}body{margin:0;background:#F8F9FA;color:#111827;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;line-height:1.8}
+<style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCanvas};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans};line-height:1.8}
 ${SSR_NAV_CSS}
-.wrap{max-width:800px;margin:0 auto;padding:24px 16px 48px}
-a.back{color:#6B7280;font-size:13px;text-decoration:none}a.back:hover{color:#111827}
-.paper{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:24px 28px;margin-top:14px}
+.wrap{max-width:820px;margin:0 auto;padding:24px 16px 48px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a.back{color:${DESIGN_TOKENS.colors.inkSecondary};font-size:13px;text-decoration:none}a.back:hover{color:${DESIGN_TOKENS.colors.inkPrimary}}
+.open-cta{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:${DESIGN_TOKENS.radii.md};background:${BRAND.primaryHex};color:#fff;font-size:12.5px;font-weight:500;text-decoration:none}
+.open-cta:hover{background:${BRAND.primaryHoverHex}}
+.paper{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.lg};padding:24px 28px;margin-top:14px}
 h1{font-size:22px;margin:0 0 10px;letter-spacing:-.02em}h2{font-size:17px;margin-top:22px}h3{font-size:15px}
-.meta{color:#6B7280;font-size:12.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.badge{background:${BRAND.accentSoftHex};color:${BRAND.primaryHoverHex};border-radius:4px;padding:1px 7px;font-size:11.5px;font-weight:500}
-article{border-top:1px solid #E5E7EB;padding-top:16px;font-size:14.5px;color:#1F2937}</style></head><body>
+.meta{color:${DESIGN_TOKENS.colors.inkMuted};font-size:12.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{background:${BRAND.accentSoftHex};color:${BRAND.primaryHoverHex};border-radius:${DESIGN_TOKENS.radii.sm};padding:1px 7px;font-size:11.5px;font-weight:500}
+article{border-top:1px solid ${DESIGN_TOKENS.colors.borderDefault};padding-top:16px;font-size:14.5px;color:${DESIGN_TOKENS.colors.inkPrimary}}
+article ul{padding-left:20px;margin:8px 0}article li{margin:4px 0}
+article blockquote{margin:10px 0;padding:8px 14px;border-left:3px solid ${BRAND.primaryHex};background:${DESIGN_TOKENS.colors.surfaceSubtle};color:${DESIGN_TOKENS.colors.inkSecondary}}
+article code{background:${DESIGN_TOKENS.colors.surfaceSubtle};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.sm};padding:1px 5px;font-size:12.5px;font-family:${DESIGN_TOKENS.fonts.mono}}</style></head><body>
 ${ssrHeaderHtml('community')}
 <main class="wrap">
-  <a class="back" href="/community">← 返回社区与面经</a>
+  <div class="top-row">
+    <a class="back" href="/community/posts">← 返回 cvkit 实战社区</a>
+    <a class="open-cta" href="${esc(interactiveHref)}">在互动社区页打开（点赞与评论）→</a>
+  </div>
   <div class="paper">
     <h1>${esc(p.title)}</h1>
     <div class="meta"><span>${esc(p.author || 'cvkit 编辑部')}</span>${p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ''}<span>${new Date(p.created_at).toLocaleDateString('zh-CN')}</span><span>${Number(p.views || 0)} 阅读</span></div>
-    <article><p>${mdLite(p.content || '')}</p></article>
+    <article>${mdLite(p.content || '')}</article>
   </div>
 </main></body></html>`
     return new Response(html, {

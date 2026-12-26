@@ -1,5 +1,6 @@
 // 单一云端 API client —— 强类型零 any、动态携带 Z Account JWT、401 自动刷新重试、RFC 9457 错误解析
 import type {
+  AdminCommunityPayload,
   AdminEvent,
   AdminStats,
   AdminUser,
@@ -8,8 +9,13 @@ import type {
   ApiProblem,
   BridgeDevice,
   BridgeTaskView,
+  CommunityPostType,
+  CommunityReportStatus,
+  CommunityReportTarget,
   CommunityTemplateItem,
+  CommunityTrack,
   GalleryResumeSummary,
+  GuideEngagement,
   ItemVariant,
   LiveGuidanceRect,
   LiveTokenResponse,
@@ -22,6 +28,7 @@ import type {
   MasterSummary,
   McpTokenMeta,
   MeProfile,
+  MianjingDetail,
   MianjingEntry,
   PostDetail,
   PostSummary,
@@ -161,14 +168,60 @@ export const api = {
 
   // 广场 & 社区
   gallery: () => req<GalleryResumeSummary[]>('/gallery'),
-  posts: () => req<PostSummary[]>('/posts'),
-  post: (id: string) => req<PostDetail>(`/posts/${id}`),
+  posts: (params?: { type?: CommunityPostType | ''; track?: CommunityTrack; q?: string; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.type) qs.set('type', params.type)
+    if (params?.track) qs.set('track', params.track)
+    if (params?.q) qs.set('q', params.q)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return req<PostSummary[]>(`/posts${suffix}`)
+  },
+  post: (id: string) => req<PostDetail>(`/posts/${encodeURIComponent(id)}`),
+  createPost: (b: {
+    title: string
+    postType: CommunityPostType
+    track?: CommunityTrack
+    tags?: string
+    contentMd: string
+    resumeId?: string | null
+    templateId?: string | null
+  }) => req<{ id: string }>('/posts', { method: 'POST', body: JSON.stringify(b) }),
+  updatePost: (
+    id: string,
+    b: {
+      title?: string
+      postType?: CommunityPostType
+      track?: CommunityTrack
+      tags?: string
+      contentMd?: string
+      resumeId?: string | null
+      templateId?: string | null
+    },
+  ) => req<{ ok: true }>(`/posts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  deletePost: (id: string) => req<{ ok: true }>(`/posts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   commentPost: (id: string, content: string) =>
-    req<{ ok: true }>(`/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ content }) }),
-  likePost: (id: string) => req<{ liked: boolean }>(`/posts/${id}/like`, { method: 'POST' }),
-  mianjing: () => req<MianjingEntry[]>('/mianjing'),
+    req<{ ok: true; id: string }>(`/posts/${encodeURIComponent(id)}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+  deleteComment: (cid: string) => req<{ ok: true }>(`/comments/${encodeURIComponent(cid)}`, { method: 'DELETE' }),
+  likePost: (id: string) => req<{ liked: boolean; likes: number }>(`/posts/${encodeURIComponent(id)}/like`, { method: 'POST' }),
+  guideEngagement: (slug: string) => req<GuideEngagement>(`/guides/${encodeURIComponent(slug)}/engagement`),
+  mianjing: (params?: { track?: CommunityTrack; q?: string; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.track) qs.set('track', params.track)
+    if (params?.q) qs.set('q', params.q)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return req<MianjingEntry[]>(`/mianjing${suffix}`)
+  },
+  mianjingDetail: (id: string) => req<MianjingDetail>(`/mianjing/${encodeURIComponent(id)}`),
   submitMianjing: (b: {
     title: string
+    track?: CommunityTrack
+    roleName?: string
+    resumeClaim?: string
     companyName?: string
     grade?: string
     batch?: string
@@ -178,7 +231,13 @@ export const api = {
     major?: string
     anonymous?: boolean
     contentMd?: string
-  }) => req<{ ok: true }>('/mianjing', { method: 'POST', body: JSON.stringify(b) }),
+  }) => req<{ ok: true; id: string }>('/mianjing', { method: 'POST', body: JSON.stringify(b) }),
+  deleteMianjing: (id: string) => req<{ ok: true }>(`/mianjing/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  reportCommunityContent: (b: { targetType: CommunityReportTarget; targetId: string; reason: string }) =>
+    req<{ ok: true; id: string; duplicate?: boolean }>('/community/report', {
+      method: 'POST',
+      body: JSON.stringify(b),
+    }),
 
   // Admin（Z Account Staff RBAC）
   adminStats: () => req<AdminStats>('/admin/stats'),
@@ -186,6 +245,15 @@ export const api = {
   adminUpdateUser: (userId: string, b: { aiCredits?: number; betaGiftTier?: 'free' | 'pro' | 'max' | null }) =>
     req<{ ok: true }>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify(b) }),
   adminEvents: () => req<AdminEvent[]>('/admin/events'),
+  adminCommunity: () => req<AdminCommunityPayload>('/admin/community'),
+  adminUpdatePost: (id: string, b: { pinned?: boolean; status?: 'published' | 'hidden'; deleted?: boolean }) =>
+    req<{ ok: true }>(`/admin/posts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  adminUpdateMianjing: (id: string, b: { status?: 'published' | 'hidden'; deleted?: boolean }) =>
+    req<{ ok: true }>(`/admin/mianjing/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(b) }),
+  adminDeleteComment: (id: string) =>
+    req<{ ok: true }>(`/admin/comments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminUpdateReport: (id: string, b: { status: CommunityReportStatus }) =>
+    req<{ ok: true }>(`/admin/reports/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(b) }),
   adminTemplateSubmissions: () => req<CommunityTemplateItem[]>('/admin/template-submissions'),
   adminReviewTemplate: (id: string, b: { status: 'approved' | 'rejected' | 'pending'; reviewNote?: string }) =>
     req<{ ok: true; id: string; status: string }>(`/admin/template-submissions/${encodeURIComponent(id)}`, {

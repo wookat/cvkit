@@ -322,38 +322,81 @@ export interface ProgressEvent {
   time: number
 }
 
+export type CommunityPostType = 'critique' | 'rewrite' | 'experience' | 'discussion'
+export type CommunityTrack = '' | 'campus' | 'tech' | 'public' | 'academic' | 'ops-pivot' | 'global'
+export type CommunityReportTarget = 'post' | 'comment' | 'mianjing'
+export type CommunityReportStatus = 'open' | 'resolved' | 'dismissed'
+
 export interface PostSummary {
   id: string
+  userId: string
   title: string
+  postType: CommunityPostType
+  track: CommunityTrack
   category: string
   tags: string
   summary: string
   author: string
+  resumeId: string | null
+  templateId: string | null
+  pinned: boolean
+  viewCount: number
+  likes: number
+  commentCount: number
   createdAt: number
 }
 
 export interface PostComment {
   id: string
+  userId?: string
   authorName: string
   content: string
   createdAt: number
 }
 
-export interface PostDetail {
+export interface AttachedSharedResume {
   id: string
   title: string
+  templateId: string
+  updatedAt: number
+}
+
+export interface PostDetail {
+  id: string
+  userId: string
+  title: string
+  postType: CommunityPostType
+  track: CommunityTrack
   contentMd: string
   category: string
   tags: string
   author: string
+  resumeId: string | null
+  templateId: string | null
+  pinned: boolean
+  viewCount: number
   createdAt: number
+  updatedAt: number
   likes: number
+  likedByMe: boolean
+  attachedResume: AttachedSharedResume | null
+  comments: PostComment[]
+}
+
+export interface GuideEngagement {
+  slug: string
+  likes: number
+  likedByMe: boolean
   comments: PostComment[]
 }
 
 export interface MianjingEntry {
   id: string
+  userId?: string
   title: string
+  track: CommunityTrack
+  roleName: string
+  resumeClaim: string
   companyName: string
   grade: string
   batch: string
@@ -361,7 +404,17 @@ export interface MianjingEntry {
   result: string
   school: string
   major: string
+  summary: string
+  likes: number
+  commentCount: number
   createdAt: number
+}
+
+export interface MianjingDetail extends MianjingEntry {
+  anonymous: boolean
+  contentMd: string
+  likedByMe: boolean
+  comments: PostComment[]
 }
 
 export interface GalleryResumeSummary {
@@ -422,6 +475,49 @@ export interface AdminStats {
   mcpTokens: number
   posts: number
   mianjing: number
+  openReports?: number
+}
+
+export interface AdminCommunityPostItem {
+  id: string
+  userId: string
+  title: string
+  postType: CommunityPostType
+  track: CommunityTrack
+  author: string
+  status: string
+  deleted: boolean
+  pinned: boolean
+  viewCount: number
+  createdAt: number
+}
+
+export interface AdminCommunityMianjingItem {
+  id: string
+  userId: string
+  title: string
+  track: CommunityTrack
+  companyName: string
+  roleName: string
+  status: string
+  deleted: boolean
+  createdAt: number
+}
+
+export interface AdminContentReportItem {
+  id: string
+  targetType: CommunityReportTarget
+  targetId: string
+  reporterId: string
+  reason: string
+  status: CommunityReportStatus
+  createdAt: number
+}
+
+export interface AdminCommunityPayload {
+  posts: AdminCommunityPostItem[]
+  mianjing: AdminCommunityMianjingItem[]
+  reports: AdminContentReportItem[]
 }
 
 export interface AdminUser {

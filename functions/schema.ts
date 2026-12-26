@@ -176,15 +176,21 @@ export const jobProgressEvents = sqliteTable('job_progress_events', {
 
 export const posts = sqliteTable('posts', {
   id: text('_id').primaryKey(),
+  userId: text('user_id').notNull().default(''),
   title: text('title').notNull(),
   cover: text('cover').default(''),
+  postType: text('post_type').notNull().default('experience'),
+  track: text('track').notNull().default(''),
   category: text('category').default(''),
   tags: text('tags').default(''),
   summary: text('summary').default(''),
   contentMd: text('content_md').default(''),
   author: text('author').default(''),
+  resumeId: text('resume_id'),
+  templateId: text('template_id'),
   status: text('status').default('published'),
   deleted: integer('deleted').notNull().default(0),
+  pinned: integer('pinned').notNull().default(0),
   viewCount: integer('view_count').notNull().default(0),
   publishTime: integer('publish_time').default(0),
   createdAt: integer('created_at').notNull(),
@@ -211,6 +217,9 @@ export const mianjingEntries = sqliteTable('mianjing_entries', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
+  track: text('track').notNull().default('tech'),
+  roleName: text('role_name').notNull().default(''),
+  resumeClaim: text('resume_claim').notNull().default(''),
   companyName: text('company_name').notNull().default(''),
   grade: text('grade').notNull().default(''),
   batch: text('batch').notNull().default(''),
@@ -220,6 +229,18 @@ export const mianjingEntries = sqliteTable('mianjing_entries', {
   major: text('major').notNull().default(''),
   anonymous: integer('anonymous').notNull().default(1),
   contentMd: text('content_md').notNull().default(''),
+  status: text('status').notNull().default('published'),
+  deleted: integer('deleted').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const contentReports = sqliteTable('content_reports', {
+  id: text('id').primaryKey(),
+  targetType: text('target_type').notNull(),
+  targetId: text('target_id').notNull(),
+  reporterId: text('reporter_id').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').notNull().default('open'),
   createdAt: integer('created_at').notNull(),
 })
 

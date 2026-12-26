@@ -5,9 +5,21 @@ import { extractText as extractPdfText } from 'unpdf'
 import mammoth from 'mammoth'
 import { coverHref } from '../../../shared/compose'
 import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
+import { getExperienceGuideBySlug } from '../../../shared/experienceGuides'
 import { structureRawResumeText } from '../../../shared/resumeParse'
-import { MasterImportSchema, MeasureBodySchema } from '../../../shared/schemas'
-import type { GalleryResumeSummary, MianjingEntry, PostComment, PostSummary } from '../../../shared/types'
+import { COMMUNITY_POST_TYPES, COMMUNITY_TRACKS, MasterImportSchema, MeasureBodySchema } from '../../../shared/schemas'
+import type {
+  AttachedSharedResume,
+  CommunityPostType,
+  CommunityTrack,
+  GalleryResumeSummary,
+  GuideEngagement,
+  MianjingDetail,
+  MianjingEntry,
+  PostComment,
+  PostDetail,
+  PostSummary,
+} from '../../../shared/types'
 import { resolvePrincipal } from '../../_auth'
 import { TPL_SET } from '../../_catalog'
 import { getPublicLlmInfo } from '../../_llm'
@@ -26,15 +38,42 @@ interface GlobalWithCaches {
 
 interface PostRow {
   id: string
+  userId: string
   title: string
+  postType: string
+  track: string
   contentMd: string
   category: string
   tags: string
   author: string
+  resumeId: string | null
+  templateId: string | null
+  pinned: number
+  viewCount: number
+  createdAt: number
+  updatedAt: number
+}
+
+interface MianjingRow {
+  id: string
+  userId: string
+  title: string
+  track: string
+  roleName: string
+  resumeClaim: string
+  companyName: string
+  grade: string
+  batch: string
+  round: string
+  result: string
+  school: string
+  major: string
+  anonymous: number
+  contentMd: string
   createdAt: number
 }
 
-function makePostExcerpt(summary: string | null | undefined, contentMd: string | null | undefined): string {
+function makePostExcerpt(summary: string | null | undefined, contentMd: string | null | undefined, maxLen = 130): string {
   const clean = (summary || '').trim()
   if (clean) return clean
   const plain = String(contentMd || '')
@@ -45,7 +84,15 @@ function makePostExcerpt(summary: string | null | undefined, contentMd: string |
     .replace(/\s+/g, ' ')
     .trim()
   if (!plain) return ''
-  return plain.length > 130 ? `${plain.slice(0, 130).trimEnd()}…` : plain
+  return plain.length > maxLen ? `${plain.slice(0, maxLen).trimEnd()}…` : plain
+}
+
+function normalizePostType(v: string | null | undefined): CommunityPostType {
+  return (COMMUNITY_POST_TYPES as readonly string[]).includes(String(v)) ? (v as CommunityPostType) : 'experience'
+}
+
+function normalizeTrack(v: string | null | undefined): CommunityTrack {
+  return (COMMUNITY_TRACKS as readonly string[]).includes(String(v)) ? (v as CommunityTrack) : ''
 }
 
 export function registerPublicRoutes(app: Hono<ApiEnv>) {
@@ -122,44 +169,289 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
   })
 
   app.get('/posts', async c => {
+    const typeQ = (c.req.query('type') || '').trim()
+    const trackQ = (c.req.query('track') || '').trim()
+    const q = (c.req.query('q') || '').trim().slice(0, 80)
+    const limitRaw = Number(c.req.query('limit') || '50')
+    const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(1, Math.floor(limitRaw))) : 50
+
+    const where = ["p.deleted=0", "p.status='published'"]
+    const binds: Array<string | number> = []
+    if (typeQ && (COMMUNITY_POST_TYPES as readonly string[]).includes(typeQ)) {
+      where.push('p.post_type=?')
+      binds.push(typeQ)
+    }
+    if (trackQ && (COMMUNITY_TRACKS as readonly string[]).includes(trackQ)) {
+      where.push('p.track=?')
+      binds.push(trackQ)
+    }
+    if (q) {
+      where.push('(p.title LIKE ? OR p.summary LIKE ? OR p.tags LIKE ?)')
+      const like = `%${q}%`
+      binds.push(like, like, like)
+    }
+    binds.push(limit)
+
     const r = await c.env.DB.prepare(
-      `SELECT _id AS id, title, category, tags, summary, substr(content_md, 1, 420) AS excerptSrc, author, created_at AS createdAt
-       FROM posts WHERE deleted=0 AND status='published' ORDER BY created_at DESC LIMIT 50`,
-    ).all<PostSummary & { excerptSrc?: string }>()
+      `SELECT p._id AS id, p.user_id AS userId, p.title, p.post_type AS postType, p.track, p.category, p.tags,
+              p.summary, substr(p.content_md, 1, 420) AS excerptSrc, p.author, p.resume_id AS resumeId,
+              p.template_id AS templateId, p.pinned, p.view_count AS viewCount, p.created_at AS createdAt,
+              (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p._id AND r.kind='like') AS likes,
+              (SELECT COUNT(*) FROM post_comments cm WHERE cm.post_id=p._id) AS commentCount
+       FROM posts p
+       WHERE ${where.join(' AND ')}
+       ORDER BY p.pinned DESC, p.created_at DESC
+       LIMIT ?`,
+    )
+      .bind(...binds)
+      .all<
+        Omit<PostSummary, 'pinned' | 'postType' | 'track'> & {
+          postType?: string
+          track?: string
+          pinned?: number
+          excerptSrc?: string
+        }
+      >()
     const list: PostSummary[] = (r.results ?? []).map(({ excerptSrc, ...rest }) => ({
       ...rest,
+      userId: rest.userId || '',
+      postType: normalizePostType(rest.postType),
+      track: normalizeTrack(rest.track),
+      resumeId: rest.resumeId || null,
+      templateId: rest.templateId || null,
+      pinned: Boolean(rest.pinned),
+      viewCount: Number(rest.viewCount ?? 0),
+      likes: Number(rest.likes ?? 0),
+      commentCount: Number(rest.commentCount ?? 0),
       summary: makePostExcerpt(rest.summary, excerptSrc),
     }))
-    c.header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300')
+    c.header('Cache-Control', q ? 'no-store' : 'public, max-age=30, s-maxage=30, stale-while-revalidate=120')
     return c.json(list)
   })
 
   app.get('/posts/:id', async c => {
+    const id = c.req.param('id')
     const p = await c.env.DB.prepare(
-      `SELECT _id AS id, title, content_md AS contentMd, category, tags, author, created_at AS createdAt
-       FROM posts WHERE _id=? AND deleted=0`,
+      `SELECT _id AS id, user_id AS userId, title, post_type AS postType, track, content_md AS contentMd,
+              category, tags, author, resume_id AS resumeId, template_id AS templateId,
+              pinned, view_count AS viewCount, created_at AS createdAt, updated_at AS updatedAt
+       FROM posts WHERE _id=? AND deleted=0 AND status='published'`,
     )
-      .bind(c.req.param('id'))
+      .bind(id)
       .first<PostRow>()
     if (!p) return notFound(c, '帖子不存在')
-    const cmts = await c.env.DB.prepare(
-      'SELECT id, author_name AS authorName, content, created_at AS createdAt FROM post_comments WHERE post_id=? ORDER BY created_at',
+
+    safeWaitUntil(
+      c,
+      c.env.DB.prepare('UPDATE posts SET view_count = view_count + 1 WHERE _id=?')
+        .bind(p.id)
+        .run()
+        .catch(() => {}),
     )
-      .bind(p.id)
-      .all<PostComment>()
-    const likes = await c.env.DB.prepare("SELECT COUNT(*) c FROM post_reactions WHERE post_id=? AND kind='like'")
-      .bind(p.id)
-      .first<{ c?: number }>()
-    return c.json({ ...p, comments: cmts.results ?? [], likes: Number(likes?.c ?? 0) })
+
+    const [cmts, likesRow, principal, attachedResume] = await Promise.all([
+      c.env.DB.prepare(
+        'SELECT id, user_id AS userId, author_name AS authorName, content, created_at AS createdAt FROM post_comments WHERE post_id=? ORDER BY created_at ASC',
+      )
+        .bind(p.id)
+        .all<PostComment>(),
+      c.env.DB.prepare("SELECT COUNT(*) c FROM post_reactions WHERE post_id=? AND kind='like'")
+        .bind(p.id)
+        .first<{ c?: number }>(),
+      resolvePrincipal(c.req.raw, c.env, {
+        allowMcpToken: true,
+        waitUntil: pr => safeWaitUntil(c, pr),
+      }).catch(() => null),
+      p.resumeId
+        ? c.env.DB.prepare(
+            `SELECT r.id, r.title, r.template_id AS templateId, r.updated_at AS updatedAt
+             FROM resume r JOIN resume_extra e ON e.resume_id=r.id
+             WHERE r.id=? AND e.field_key='share_on' AND e.value_md='1'`,
+          )
+            .bind(p.resumeId)
+            .first<AttachedSharedResume>()
+        : Promise.resolve(null),
+    ])
+
+    let likedByMe = false
+    if (principal) {
+      const hit = await c.env.DB.prepare(
+        "SELECT user_id FROM post_reactions WHERE user_id=? AND post_id=? AND kind='like'",
+      )
+        .bind(principal.userId, p.id)
+        .first<{ user_id: string }>()
+      likedByMe = Boolean(hit)
+    }
+
+    const detail: PostDetail = {
+      id: p.id,
+      userId: p.userId || '',
+      title: p.title,
+      postType: normalizePostType(p.postType),
+      track: normalizeTrack(p.track),
+      contentMd: p.contentMd || '',
+      category: p.category || '',
+      tags: p.tags || '',
+      author: p.author || 'cvkit 用户',
+      resumeId: attachedResume ? p.resumeId : null,
+      templateId: p.templateId && TPL_SET.has(p.templateId) ? p.templateId : null,
+      pinned: Boolean(p.pinned),
+      viewCount: Number(p.viewCount ?? 0) + 1,
+      createdAt: Number(p.createdAt ?? 0),
+      updatedAt: Number(p.updatedAt ?? p.createdAt ?? 0),
+      likes: Number(likesRow?.c ?? 0),
+      likedByMe,
+      attachedResume: attachedResume ?? null,
+      comments: cmts.results ?? [],
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json(detail)
+  })
+
+  app.get('/guides/:slug/engagement', async c => {
+    const slug = c.req.param('slug')
+    const guide = getExperienceGuideBySlug(slug)
+    if (!guide) return notFound(c, '经验专题不存在')
+    const targetId = `guide:${guide.slug}`
+    const [cmts, likesRow, principal] = await Promise.all([
+      c.env.DB.prepare(
+        'SELECT id, user_id AS userId, author_name AS authorName, content, created_at AS createdAt FROM post_comments WHERE post_id=? ORDER BY created_at ASC',
+      )
+        .bind(targetId)
+        .all<PostComment>(),
+      c.env.DB.prepare("SELECT COUNT(*) c FROM post_reactions WHERE post_id=? AND kind='like'")
+        .bind(targetId)
+        .first<{ c?: number }>(),
+      resolvePrincipal(c.req.raw, c.env, {
+        allowMcpToken: true,
+        waitUntil: pr => safeWaitUntil(c, pr),
+      }).catch(() => null),
+    ])
+    let likedByMe = false
+    if (principal) {
+      const hit = await c.env.DB.prepare(
+        "SELECT user_id FROM post_reactions WHERE user_id=? AND post_id=? AND kind='like'",
+      )
+        .bind(principal.userId, targetId)
+        .first<{ user_id: string }>()
+      likedByMe = Boolean(hit)
+    }
+    const payload: GuideEngagement = {
+      slug: guide.slug,
+      likes: Number(likesRow?.c ?? 0),
+      likedByMe,
+      comments: cmts.results ?? [],
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json(payload)
   })
 
   app.get('/mianjing', async c => {
+    const trackQ = (c.req.query('track') || '').trim()
+    const q = (c.req.query('q') || '').trim().slice(0, 80)
+    const limitRaw = Number(c.req.query('limit') || '60')
+    const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(1, Math.floor(limitRaw))) : 60
+
+    const where = ["m.deleted=0", "m.status='published'"]
+    const binds: Array<string | number> = []
+    if (trackQ && (COMMUNITY_TRACKS as readonly string[]).includes(trackQ)) {
+      where.push('m.track=?')
+      binds.push(trackQ)
+    }
+    if (q) {
+      where.push('(m.title LIKE ? OR m.company_name LIKE ? OR m.role_name LIKE ?)')
+      const like = `%${q}%`
+      binds.push(like, like, like)
+    }
+    binds.push(limit)
+
     const r = await c.env.DB.prepare(
-      `SELECT id, title, company_name AS companyName, grade, batch, round, result, school, major, created_at AS createdAt
-       FROM mianjing_entries ORDER BY created_at DESC LIMIT 50`,
-    ).all<MianjingEntry>()
-    c.header('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300')
-    return c.json(r.results ?? [])
+      `SELECT m.id, m.user_id AS userId, m.title, m.track, m.role_name AS roleName, m.resume_claim AS resumeClaim,
+              m.company_name AS companyName, m.grade, m.batch, m.round, m.result, m.school, m.major,
+              substr(m.content_md, 1, 420) AS excerptSrc, m.created_at AS createdAt,
+              (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=('mj:' || m.id) AND r.kind='like') AS likes,
+              (SELECT COUNT(*) FROM post_comments cm WHERE cm.post_id=('mj:' || m.id)) AS commentCount
+       FROM mianjing_entries m
+       WHERE ${where.join(' AND ')}
+       ORDER BY m.created_at DESC
+       LIMIT ?`,
+    )
+      .bind(...binds)
+      .all<Omit<MianjingEntry, 'track' | 'summary'> & { track?: string; excerptSrc?: string }>()
+    const list: MianjingEntry[] = (r.results ?? []).map(({ excerptSrc, ...rest }) => ({
+      ...rest,
+      track: normalizeTrack(rest.track || 'tech'),
+      roleName: rest.roleName || '',
+      resumeClaim: rest.resumeClaim || '',
+      summary: makePostExcerpt('', excerptSrc, 160),
+      likes: Number(rest.likes ?? 0),
+      commentCount: Number(rest.commentCount ?? 0),
+    }))
+    c.header('Cache-Control', q ? 'no-store' : 'public, max-age=30, s-maxage=30, stale-while-revalidate=120')
+    return c.json(list)
+  })
+
+  app.get('/mianjing/:id', async c => {
+    const id = c.req.param('id')
+    const m = await c.env.DB.prepare(
+      `SELECT id, user_id AS userId, title, track, role_name AS roleName, resume_claim AS resumeClaim,
+              company_name AS companyName, grade, batch, round, result, school, major,
+              anonymous, content_md AS contentMd, created_at AS createdAt
+       FROM mianjing_entries WHERE id=? AND deleted=0 AND status='published'`,
+    )
+      .bind(id)
+      .first<MianjingRow>()
+    if (!m) return notFound(c, '面经不存在')
+
+    const targetId = `mj:${m.id}`
+    const [cmts, likesRow, principal] = await Promise.all([
+      c.env.DB.prepare(
+        'SELECT id, user_id AS userId, author_name AS authorName, content, created_at AS createdAt FROM post_comments WHERE post_id=? ORDER BY created_at ASC',
+      )
+        .bind(targetId)
+        .all<PostComment>(),
+      c.env.DB.prepare("SELECT COUNT(*) c FROM post_reactions WHERE post_id=? AND kind='like'")
+        .bind(targetId)
+        .first<{ c?: number }>(),
+      resolvePrincipal(c.req.raw, c.env, {
+        allowMcpToken: true,
+        waitUntil: pr => safeWaitUntil(c, pr),
+      }).catch(() => null),
+    ])
+    let likedByMe = false
+    if (principal) {
+      const hit = await c.env.DB.prepare(
+        "SELECT user_id FROM post_reactions WHERE user_id=? AND post_id=? AND kind='like'",
+      )
+        .bind(principal.userId, targetId)
+        .first<{ user_id: string }>()
+      likedByMe = Boolean(hit)
+    }
+    const detail: MianjingDetail = {
+      id: m.id,
+      userId: m.anonymous ? undefined : m.userId,
+      title: m.title,
+      track: normalizeTrack(m.track || 'tech'),
+      roleName: m.roleName || '',
+      resumeClaim: m.resumeClaim || '',
+      companyName: m.companyName || '',
+      grade: m.grade || '',
+      batch: m.batch || '',
+      round: m.round || '',
+      result: m.result || '',
+      school: m.school || '',
+      major: m.major || '',
+      anonymous: Boolean(m.anonymous),
+      contentMd: m.contentMd || '',
+      summary: makePostExcerpt('', m.contentMd, 160),
+      likes: Number(likesRow?.c ?? 0),
+      likedByMe,
+      commentCount: (cmts.results ?? []).length,
+      comments: cmts.results ?? [],
+      createdAt: Number(m.createdAt ?? 0),
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json(detail)
   })
 
   // 实时观摩流（支持免登录 24h 签名 watchToken ?t=lwt_... 或已登录简历所有者 JWT/cvk_*；所有者登录态自动开启导演台控制权 canControl）

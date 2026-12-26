@@ -380,12 +380,55 @@ export const ProgressPatchSchema = z.object({
   resumeId: z.string().max(128).nullable().optional(),
 })
 
+export const COMMUNITY_POST_TYPES = ['critique', 'rewrite', 'experience', 'discussion'] as const
+export const COMMUNITY_TRACKS = ['', 'campus', 'tech', 'public', 'academic', 'ops-pivot', 'global'] as const
+export const COMMUNITY_REPORT_TARGETS = ['post', 'comment', 'mianjing'] as const
+export const COMMUNITY_REPORT_STATUSES = ['open', 'resolved', 'dismissed'] as const
+
+export const CommunityPostTypeEnum = z.enum(COMMUNITY_POST_TYPES)
+export const CommunityTrackEnum = z.enum(COMMUNITY_TRACKS)
+
+export const PostCreateSchema = z.object({
+  title: z.string().trim().min(2, '标题至少 2 个字').max(120, '标题不能超过 120 字'),
+  postType: CommunityPostTypeEnum.default('experience'),
+  track: CommunityTrackEnum.default(''),
+  tags: z.string().trim().max(120).default(''),
+  contentMd: z.string().trim().min(10, '正文至少 10 个字').max(30_000, '正文过长'),
+  resumeId: z.string().trim().max(128).nullable().optional(),
+  templateId: z.string().trim().max(64).nullable().optional(),
+})
+
+export const PostPatchSchema = z
+  .object({
+    title: z.string().trim().min(2, '标题至少 2 个字').max(120).optional(),
+    postType: CommunityPostTypeEnum.optional(),
+    track: CommunityTrackEnum.optional(),
+    tags: z.string().trim().max(120).optional(),
+    contentMd: z.string().trim().min(10, '正文至少 10 个字').max(30_000).optional(),
+    resumeId: z.string().trim().max(128).nullable().optional(),
+    templateId: z.string().trim().max(64).nullable().optional(),
+  })
+  .refine(
+    v =>
+      v.title !== undefined ||
+      v.postType !== undefined ||
+      v.track !== undefined ||
+      v.tags !== undefined ||
+      v.contentMd !== undefined ||
+      v.resumeId !== undefined ||
+      v.templateId !== undefined,
+    '请至少提供一项需要修改的内容',
+  )
+
 export const CommentCreateSchema = z.object({
   content: z.string().trim().min(1, '评论内容不能为空').max(1_000),
 })
 
 export const MianjingCreateSchema = z.object({
   title: z.string().trim().min(1, '请填写面经标题').max(120),
+  track: CommunityTrackEnum.default('tech'),
+  roleName: z.string().trim().max(80).default(''),
+  resumeClaim: z.string().trim().max(400).default(''),
   companyName: z.string().trim().max(80).default(''),
   grade: z.string().trim().max(40).default(''),
   batch: z.string().trim().max(60).default(''),
@@ -395,6 +438,31 @@ export const MianjingCreateSchema = z.object({
   major: z.string().trim().max(80).default(''),
   anonymous: z.boolean().default(true),
   contentMd: z.string().trim().max(20_000).default(''),
+})
+
+export const ReportCreateSchema = z.object({
+  targetType: z.enum(COMMUNITY_REPORT_TARGETS),
+  targetId: z.string().trim().min(1).max(128),
+  reason: z.string().trim().min(2, '请简要说明举报原因').max(400),
+})
+
+export const AdminPostPatchSchema = z
+  .object({
+    pinned: z.boolean().optional(),
+    status: z.enum(['published', 'hidden']).optional(),
+    deleted: z.boolean().optional(),
+  })
+  .refine(v => v.pinned !== undefined || v.status !== undefined || v.deleted !== undefined, '请提供更新项')
+
+export const AdminMianjingPatchSchema = z
+  .object({
+    status: z.enum(['published', 'hidden']).optional(),
+    deleted: z.boolean().optional(),
+  })
+  .refine(v => v.status !== undefined || v.deleted !== undefined, '请提供更新项')
+
+export const AdminReportPatchSchema = z.object({
+  status: z.enum(COMMUNITY_REPORT_STATUSES),
 })
 
 // ---- Account & Admin & Export ----
