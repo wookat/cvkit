@@ -77,4 +77,24 @@ describe('Design System v2 Automated Compliance Gate', () => {
     }
     expect(hits, `Found non-token arbitrary radii:\n${hits.join('\n')}`).toEqual([])
   })
+
+  it('forbids migrated legacy domains (codecvcv / tcb.qcloud.la) across shared, functions, and web/src source files', () => {
+    const legacyPatterns = [`codecv${'cv.com'}`, `tcb.qc${'loud.la'}`]
+    const dirs = [join(ROOT, 'shared'), join(ROOT, 'functions'), join(ROOT, 'web/src')]
+    const hits: string[] = []
+    for (const dir of dirs) {
+      for (const f of walkFiles(dir, ['.ts', '.tsx', '.css'])) {
+        if (f.endsWith('.test.ts') || f.endsWith('.test.tsx')) continue
+        const lines = readFileSync(f, 'utf8').split(/\r?\n/)
+        lines.forEach((line, idx) => {
+          for (const pat of legacyPatterns) {
+            if (line.toLowerCase().includes(pat)) {
+              hits.push(`${rel(f)}:${idx + 1}: matched ${pat}`)
+            }
+          }
+        })
+      }
+    }
+    expect(hits, `Found legacy domain strings:\n${hits.join('\n')}`).toEqual([])
+  })
 })

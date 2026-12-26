@@ -11,10 +11,12 @@ export const onRequestGet: PagesFunction = async (context) => {
   const main = o.example.tpl
   const title = `${o.name}简历怎么写？结构、技能、项目写法与${o.rewrites.length}组改写示例`
   const body = `<article><section class="hero"><h1>${esc(title)}</h1><p class="lead">${esc(o.intro)}</p><p class="meta">${esc(o.audience)} · 更新于 ${esc(o.updated)}</p>
-<div class="cta-bar"><a class="btn lg" href="/jianli/${o.slug}/fanwen">先看完整范文</a><a class="btn ghost" href="/editor?tpl=${esc(main)}">用模板直接开写</a></div>
-<nav class="toc card" aria-label="目录"><b>本文目录：</b>${o.sections.map((s, i) => `<a href="#s${i + 1}">${esc(s.h)}</a>`).join('')}<a href="#rewrite">改写示例</a><a href="#faq">常见问题</a></nav></section>
+<div class="cta-bar"><a class="btn lg" href="/jianli/${o.slug}/fanwen">先看完整范文</a><a class="btn ghost" href="/editor?tpl=${esc(main)}">用模板直接开写</a><a class="lnk" href="/community/guides/${o.slug}">在互动社区查看与提问 →</a></div>
+<nav class="toc card" aria-label="目录"><b>本文目录：</b><a href="#checklist">6 秒初筛清单</a>${o.sections.map((s, i) => `<a href="#s${i + 1}">${esc(s.h)}</a>`).join('')}<a href="#rewrite">改写示例</a><a href="#faq">常见问题</a></nav></section>
+<section class="card" id="checklist"><h2>HR 6 秒初筛清单 & 必含 / 避坑项</h2><ul>${o.sixSecondChecklist.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+<div class="cmp"><div class="good"><b>必含要素</b><ul>${o.mandatoryFields.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div><div class="bad"><b>高频避坑项</b><ul>${o.bannedFields.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div></section>
 ${o.sections.map((s, i) => `<section class="card" id="s${i + 1}"><h2>${esc(s.h)}</h2>${(s.p || []).map(p => `<p>${esc(p)}</p>`).join('')}${s.bullets ? `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}</section>`).join('')}
-<section class="card" id="rewrite"><h2>改前 / 改后：${esc(o.name)}简历句子怎么改</h2>${o.rewrites.map(r => `<div class="cmp"><div class="bad"><b>改前</b>${esc(r.bad)}</div><div class="good"><b>改后</b>${esc(r.good)}</div></div>`).join('')}</section>
+<section class="card" id="rewrite"><h2>改前 / 改后：${esc(o.name)}简历句子怎么改</h2>${o.rewrites.map(r => `<div class="cmp"><div class="bad"><b>改前</b>${esc(r.bad)}</div><div class="good"><b>改后</b>${esc(r.good)}<div class="meta" style="margin-top:6px"><b>改写逻辑：</b>${esc(r.why)} · <b>公式：</b>${esc(r.formula)}</div></div></div>`).join('')}</section>
 <section class="card"><h2>按这个写法准备好的模板</h2><p>下面的模板示例稿本身就是按上文结构写的，套用后替换内容即可：</p><div class="grid">${o.templates.slice(0, 3).map(id => tplCard(id)).join('')}</div>
 <p style="margin-top:12px"><a href="/jianli/${o.slug}">查看全部 ${o.templates.length} 套${esc(o.name)}简历模板 →</a></p></section>
 ${faqHtml(o.guideFaqs, `${o.name}简历写作常见问题`)}
