@@ -92,6 +92,7 @@ export default function MasterManagerPage({
   const [viewTab, setViewTab] = useState<MasterViewTab>(initialTab ?? 'blocks')
   const [splitPreview, setSplitPreview] = useState(true)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
+  const [scrollTriggerSeq, setScrollTriggerSeq] = useState(0)
   const [selectedVariantByItem, setSelectedVariantByItem] = useState<Record<string, string>>({})
   const [agentDockOpen, setAgentDockOpen] = useState(Boolean(initialOpenAi))
   const [bundleMaster, setBundleMaster] = useState<MasterSummary | null>(null)
@@ -120,18 +121,18 @@ export default function MasterManagerPage({
   const [newMd, setNewMd] = useState('')
   const [adding, setAdding] = useState(false)
 
-  // 右侧多版本编辑 + AI 派生 Drawer
+  // 居中宽屏多版本编辑 + AI 派生弹窗状态（替代难用的右侧窄侧边栏）
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editSec, setEditSec] = useState<SectionKey>('project')
   const [editPeriod, setEditPeriod] = useState('')
   const [editUnified, setEditUnified] = useState(false)
+  const [modalBranchTab, setModalBranchTab] = useState<string>('')
   const [newVarLabel, setNewVarLabel] = useState('')
   const [newVarMd, setNewVarMd] = useState('')
   const [deriveRole, setDeriveRole] = useState('')
   const [deriveHint, setDeriveHint] = useState('')
   const [deriving, setDeriving] = useState(false)
-  const [focusDerive, setFocusDerive] = useState(false)
 
   // JD 派生 Drawer
   const [jdDrawerOpen, setJdDrawerOpen] = useState(Boolean(initialOpenJd))
@@ -239,7 +240,7 @@ export default function MasterManagerPage({
     onRequireLogin,
   })
 
-  const openItemDrawer = (it: MasterItem, focusAiDerive = false) => {
+  const openItemModal = (it: MasterItem, focusAiDerive = false) => {
     setEditingId(it.id)
     setEditTitle(it.title)
     setEditSec((it.section as SectionKey) || 'other')
@@ -249,7 +250,14 @@ export default function MasterManagerPage({
     setNewVarMd('')
     setDeriveRole('')
     setDeriveHint('')
-    setFocusDerive(focusAiDerive)
+    if (focusAiDerive) {
+      setModalBranchTab('__derive__')
+    } else {
+      const itemVars = variants[it.id] ?? []
+      const chosenId =
+        selectedVariantByItem[it.id] ?? itemVars.find(v => v.kind === 'origin')?.id ?? itemVars[0]?.id ?? '__new__'
+      setModalBranchTab(chosenId)
+    }
   }
 
   const countsBySec = useMemo(() => {
@@ -438,14 +446,21 @@ export default function MasterManagerPage({
     }
   }
 
-  const handleAddVariant = async (itemId: string, label: string, contentMd: string, kind: VariantKind = 'branch') => {
+  const handleAddVariant = async (
+    itemId: string,
+    label: string,
+    contentMd: string,
+    kind: VariantKind = 'branch',
+  ): Promise<ItemVariant | null> => {
     try {
       const v = await repo.createVariant(itemId, { label, kind, contentMd })
       setVariants(prev => ({ ...prev, [itemId]: [...(prev[itemId] ?? []), v] }))
       onMastersChanged(effectiveMasterId)
       toast('已添加写法分支', 'success')
+      return v
     } catch (e: unknown) {
       toast(`添加分支失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+      return null
     }
   }
 
@@ -513,7 +528,10 @@ export default function MasterManagerPage({
         dryRun: false,
       })
       if (res.mode === 'cloud' && res.variant) {
-        setVariants(prev => ({ ...prev, [editingItem.id]: [...(prev[editingItem.id] ?? []), res.variant!] }))
+        const created = res.variant
+        setVariants(prev => ({ ...prev, [editingItem.id]: [...(prev[editingItem.id] ?? []), created] }))
+        setModalBranchTab(created.id)
+        setSelectedVariantByItem(prev => ({ ...prev, [editingItem.id]: created.id }))
       } else {
         const created = localStore.createVariant(
           editingItem.id,
@@ -522,6 +540,8 @@ export default function MasterManagerPage({
           'derive_variant',
         )
         setVariants(prev => ({ ...prev, [editingItem.id]: [...(prev[editingItem.id] ?? []), created] }))
+        setModalBranchTab(created.id)
+        setSelectedVariantByItem(prev => ({ ...prev, [editingItem.id]: created.id }))
       }
       setDeriveRole('')
       setDeriveHint('')
@@ -662,6 +682,21 @@ export default function MasterManagerPage({
     () => filtered.find(it => it.id === activeItemId) ?? filtered[0] ?? null,
     [filtered, activeItemId],
   )
+
+  const resolvedActiveBranchLabel = useMemo(() => {
+    if (!resolvedActiveItem) return undefined
+    const list = variants[resolvedActiveItem.id] ?? []
+    const selId = selectedVariantByItem[resolvedActiveItem.id]
+    const activeV =
+      (selId ? list.find(v => v.id === selId) : undefined) ?? list.find(v => v.kind === 'origin') ?? list[0]
+    if (!activeV) return undefined
+    return activeV.kind === 'origin' ? `母本 · ${activeV.label}` : activeV.label
+  }, [resolvedActiveItem, variants, selectedVariantByItem])
+
+  const triggerLocateItem = (itemId: string) => {
+    setActiveItemId(itemId)
+    setScrollTriggerSeq(n => n + 1)
+  }
 
   const isSplitActive = splitPreview && viewTab === 'blocks' && !agentDockOpen
 
@@ -816,18 +851,21 @@ export default function MasterManagerPage({
               active={resolvedActiveItem?.id === it.id}
               splitLinked={isSplitActive}
               selectedVariantId={selectedVariantByItem[it.id]}
-              onActivate={() => setActiveItemId(it.id)}
-              onSelectVariant={vid =>
+              onActivate={() => triggerLocateItem(it.id)}
+              onSelectVariant={vid => {
                 setSelectedVariantByItem(prev => ({
                   ...prev,
                   [it.id]: vid,
                 }))
-              }
-              onOpenDrawer={() => openItemDrawer(it, false)}
-              onOpenDerive={() => openItemDrawer(it, true)}
+                triggerLocateItem(it.id)
+              }}
+              onOpenDrawer={() => openItemModal(it, false)}
+              onOpenDerive={() => openItemModal(it, true)}
               onSaveItem={(title, section, period, unified) => handleSaveItem(it.id, title, section, period, unified)}
               onDeleteItem={() => handleDeleteItem(it)}
-              onAddVariant={(label, contentMd, kind) => handleAddVariant(it.id, label, contentMd, kind)}
+              onAddVariant={async (label, contentMd, kind) => {
+                await handleAddVariant(it.id, label, contentMd, kind)
+              }}
               onSaveVariant={(v, label, contentMd, kind) => handleSaveVariant(it.id, v, label, contentMd, kind)}
               onDeleteVariant={vid => handleDeleteVariant(it.id, vid)}
             />
@@ -1061,8 +1099,8 @@ export default function MasterManagerPage({
         >
           <div className={viewTab === 'blocks' ? '' : 'hidden'}>{blocksContent}</div>
 
-          {/* 独立「个人名片头」标签页（保留 DOM 避免切换丢失草稿） */}
-          <div className={viewTab === 'profile' ? 'max-w-[920px]' : 'hidden'}>
+          {/* 独立「个人名片头」标签页（居中舒展，保留 DOM 避免切换丢失草稿） */}
+          <div className={viewTab === 'profile' ? 'max-w-[1120px] mx-auto w-full' : 'hidden'}>
             <MasterProfileHeaderCard
               masterId={effectiveMasterId}
               headerMd={currentMaster?.headerMd ?? ''}
@@ -1085,7 +1123,10 @@ export default function MasterManagerPage({
                 items={items}
                 variants={variants}
                 selectedVariantByItem={selectedVariantByItem}
+                activeItemId={resolvedActiveItem?.id}
                 activeItemTitle={resolvedActiveItem?.title}
+                activeBranchLabel={resolvedActiveBranchLabel}
+                scrollTriggerSeq={scrollTriggerSeq}
                 compact={isSplitActive}
                 onSaveDefaultTemplate={handleSaveDefaultTemplate}
                 onSavePaperOpts={handleSavePaperOpts}
@@ -1106,8 +1147,8 @@ export default function MasterManagerPage({
                 const target = items.find(i => i.id === itemId)
                 setViewTab('blocks')
                 if (target) {
-                  setActiveItemId(target.id)
-                  openItemDrawer(target, false)
+                  triggerLocateItem(target.id)
+                  openItemModal(target, false)
                 }
               }}
             />
@@ -1194,14 +1235,13 @@ export default function MasterManagerPage({
         </div>
       </Dialog>
 
-      {/* 右侧宽敞多版本编辑 + AI 派生分支 Drawer */}
-      <Drawer
+      {/* 居中宽敞多版本编辑 + AI 派生弹窗（Dialog 替代窄侧边栏，支持分支标签快切） */}
+      <Dialog
         open={Boolean(editingItem)}
         onClose={() => setEditingId(null)}
+        size="lg"
         title={editingItem?.title || '编辑条目与分支'}
-        description="维护原始母本，并用 AI 一键派生面向不同岗位的专业表达分支。"
-        side="right"
-        widthClass="w-full max-w-[580px]"
+        description="编辑基础信息，点击下方标签在原始母本与各岗位分支之间快速切换编辑，或用 AI 一键派生新表达分支。"
         footer={
           editingItem ? (
             <>
@@ -1238,186 +1278,252 @@ export default function MasterManagerPage({
                   setEditingId(null)
                 }}
               >
-                保存并关闭
+                保存基础信息并关闭
               </Button>
             </>
           ) : null
         }
       >
-        {editingItem && (
-          <div className="space-y-5">
-            {/* 基本信息 */}
-            <div className="space-y-3 pb-4 border-b border-[var(--border-default)]">
-              <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2.5">
-                <Select label="所属分区" value={editSec} onChange={e => setEditSec(e.target.value as SectionKey)}>
-                  {SECTIONS.map(s => (
-                    <option key={s} value={s}>
-                      {SEC_LABEL[s]}
-                    </option>
-                  ))}
-                </Select>
-                <Input label="条目标题" value={editTitle} onChange={e => setEditTitle(e.target.value)} />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
-                <Input
-                  label="起止时间"
-                  placeholder="如：2023.07 - 至今"
-                  value={editPeriod}
-                  onChange={e => setEditPeriod(e.target.value)}
-                />
-                <div className="pt-4">
-                  <Switch checked={editUnified} onCheckedChange={setEditUnified} label="通用必带（派生简历优先纳入）" />
+        {editingItem &&
+          (() => {
+            const itemVars = variants[editingItem.id] ?? []
+            const activeModalVariant =
+              modalBranchTab !== '__new__' && modalBranchTab !== '__derive__'
+                ? itemVars.find(v => v.id === modalBranchTab) ?? itemVars[0] ?? null
+                : null
+
+            return (
+              <div className="space-y-5">
+                {/* 紧凑单行基础信息栏 */}
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/55 p-3.5 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)_170px] gap-2.5">
+                    <Select
+                      controlSize="sm"
+                      label="所属分区"
+                      value={editSec}
+                      onChange={e => setEditSec(e.target.value as SectionKey)}
+                    >
+                      {SECTIONS.map(s => (
+                        <option key={s} value={s}>
+                          {SEC_LABEL[s]}
+                        </option>
+                      ))}
+                    </Select>
+                    <Input
+                      controlSize="sm"
+                      label="条目标题"
+                      value={editTitle}
+                      onChange={e => setEditTitle(e.target.value)}
+                    />
+                    <Input
+                      controlSize="sm"
+                      label="起止时间"
+                      placeholder="如：2023.07 - 至今"
+                      value={editPeriod}
+                      onChange={e => setEditPeriod(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Switch
+                      checked={editUnified}
+                      onCheckedChange={setEditUnified}
+                      label="标记为「通用必带」（按 JD 派生简历时优先保留，适合教育 / 技能等）"
+                    />
+                  </div>
+                </div>
+
+                {/* 分支切换胶囊条（横向切换单个分支，彻底告别窄侧栏上下无限滚） */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {itemVars.map(v => {
+                      const activeTab = activeModalVariant?.id === v.id
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          aria-pressed={activeTab}
+                          onClick={() => {
+                            setModalBranchTab(v.id)
+                            setSelectedVariantByItem(prev => ({ ...prev, [editingItem.id]: v.id }))
+                            triggerLocateItem(editingItem.id)
+                          }}
+                          className={`h-8 px-3.5 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
+                            activeTab
+                              ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
+                        </button>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      aria-pressed={modalBranchTab === '__derive__'}
+                      onClick={() => setModalBranchTab('__derive__')}
+                      className={`h-8 px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        modalBranchTab === '__derive__'
+                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                          : 'bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--accent-soft-hover)]'
+                      }`}
+                    >
+                      <Icon name="sparkles" size={12.5} />
+                      <span>AI 一键派生</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={modalBranchTab === '__new__'}
+                      onClick={() => setModalBranchTab('__new__')}
+                      className={`h-8 px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1 border border-dashed cursor-pointer transition-colors ${
+                        modalBranchTab === '__new__'
+                          ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)] text-[var(--accent-fg)]'
+                          : 'border-[var(--border-floating)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
+                      }`}
+                    >
+                      <Icon name="plus" size={12.5} />
+                      <span>手动新增分支</span>
+                    </button>
+                  </div>
+
+                  {/* 当前选中分支的宽敞编辑面板 */}
+                  {modalBranchTab === '__derive__' ? (
+                    <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-4 space-y-3.5">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
+                          <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                            基于原始母本，AI 一键派生岗位专业表达分支
+                          </h3>
+                        </div>
+                        <p className="text-[12px] text-[var(--ink-secondary)]">
+                          点击下方预设或输入目标岗位，AI 会保留真实事实并自动改写为贴合该岗位的专业表达，新增为独立分支。
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {DERIVE_PRESETS.map(p => (
+                          <button
+                            key={p}
+                            type="button"
+                            disabled={deriving}
+                            onClick={() => void handleAiDeriveVariant(p)}
+                            className="h-8 px-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[12px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+                          >
+                            + {p}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          controlSize="sm"
+                          aria-label="自定义派生目标岗位"
+                          wrapperClassName="flex-1"
+                          placeholder="或输入目标岗位 / 侧重（如：金融风控后端 / 申博套磁突出研究深度）"
+                          value={deriveRole}
+                          onChange={e => setDeriveRole(e.target.value)}
+                        />
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon="sparkles"
+                          loading={deriving}
+                          disabled={!deriveRole.trim()}
+                          onClick={() => void handleAiDeriveVariant()}
+                        >
+                          生成新分支
+                        </Button>
+                      </div>
+                      <Input
+                        controlSize="sm"
+                        aria-label="额外风格或重点要求（可选）"
+                        placeholder="可选风格补充：如「控制在 3 条要点」「突出团队协作与降本增效」「英文专业表达」"
+                        value={deriveHint}
+                        onChange={e => setDeriveHint(e.target.value)}
+                      />
+                    </div>
+                  ) : modalBranchTab === '__new__' ? (
+                    <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 space-y-3">
+                      <Input
+                        controlSize="sm"
+                        label="新分支名称"
+                        placeholder="如：前端大厂版 / 后端高并发版 / 一页精简版"
+                        value={newVarLabel}
+                        onChange={e => setNewVarLabel(e.target.value)}
+                      />
+                      <Textarea
+                        label="Markdown 正文"
+                        className="h-52 font-studio-mono text-[12.5px] leading-relaxed"
+                        placeholder="- 用 STAR 法则突出面向该岗位的核心成果…"
+                        value={newVarMd}
+                        onChange={e => setNewVarMd(e.target.value)}
+                      />
+                      <div className="flex justify-end">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon="plus"
+                          disabled={!newVarLabel.trim() || !newVarMd.trim()}
+                          onClick={async () => {
+                            if (!newVarLabel.trim() || !newVarMd.trim()) return
+                            const created = await handleAddVariant(
+                              editingItem.id,
+                              newVarLabel.trim(),
+                              newVarMd.trim(),
+                              'branch',
+                            )
+                            setNewVarLabel('')
+                            setNewVarMd('')
+                            if (created) {
+                              setModalBranchTab(created.id)
+                              setSelectedVariantByItem(prev => ({ ...prev, [editingItem.id]: created.id }))
+                              triggerLocateItem(editingItem.id)
+                            }
+                          }}
+                        >
+                          保存为新分支
+                        </Button>
+                      </div>
+                    </div>
+                  ) : activeModalVariant ? (
+                    <VariantInlineEditor
+                      key={activeModalVariant.id}
+                      variant={activeModalVariant}
+                      spacious
+                      canDelete={itemVars.length > 1}
+                      onSave={(l, m, k) => handleSaveVariant(editingItem.id, activeModalVariant, l, m, k)}
+                      onDelete={async () => {
+                        await handleDeleteVariant(editingItem.id, activeModalVariant.id)
+                        const next = itemVars.find(x => x.id !== activeModalVariant.id)
+                        setModalBranchTab(next?.id ?? '__new__')
+                      }}
+                    />
+                  ) : null}
                 </div>
               </div>
-              <div className="flex justify-end">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() =>
-                    void handleSaveItem(
-                      editingItem.id,
-                      editTitle.trim() || editingItem.title,
-                      editSec,
-                      editPeriod.trim(),
-                      editUnified,
-                    )
-                  }
-                >
-                  保存基础信息
-                </Button>
-              </div>
-            </div>
+            )
+          })()}
+      </Dialog>
 
-            {/* AI 基于母本一键派生岗位表达分支 */}
-            <div
-              className={`rounded-[var(--radius-lg)] border p-3 space-y-2.5 ${
-                focusDerive
-                  ? 'border-[var(--comp-fg)] bg-[var(--comp-soft)]/45'
-                  : 'border-[var(--border-default)] bg-[var(--surface-subtle)]/60'
-              }`}
-            >
-              <div className="flex items-center gap-1.5">
-                <Icon name="sparkles" size={14} className="text-[var(--comp-fg)]" />
-                <h3 className="text-xs font-semibold text-[var(--ink-primary)]">AI 一键派生岗位专业表达分支</h3>
-              </div>
-              <div className="flex items-center gap-1 flex-wrap">
-                {DERIVE_PRESETS.map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    disabled={deriving}
-                    onClick={() => void handleAiDeriveVariant(p)}
-                    className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
-                  >
-                    + {p}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <Input
-                  aria-label="自定义派生目标岗位"
-                  wrapperClassName="flex-1"
-                  placeholder="或输入目标岗位/侧重（如：金融风控后端 / 申博套磁突出研究深度）"
-                  value={deriveRole}
-                  onChange={e => setDeriveRole(e.target.value)}
-                />
-                <Button
-                  variant="accent"
-                  size="sm"
-                  icon="sparkles"
-                  loading={deriving}
-                  disabled={!deriveRole.trim()}
-                  onClick={() => void handleAiDeriveVariant()}
-                >
-                  AI 派生
-                </Button>
-              </div>
-              <Input
-                aria-label="额外风格或重点要求（可选）"
-                placeholder="可选风格补充：如「控制在 3 条要点」「突出团队协作与降本增效」「英文专业表达」"
-                value={deriveHint}
-                onChange={e => setDeriveHint(e.target.value)}
-              />
-            </div>
-
-            {/* 全部写法版本（母本 + 派生分支） */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
-                  母本与表达分支（{(variants[editingItem.id] ?? []).length}）
-                </h3>
-                <span className="text-[11px] text-[var(--ink-muted)]">点标签可切换「母本 / 分支」</span>
-              </div>
-              {(variants[editingItem.id] ?? []).map(v => (
-                <VariantInlineEditor
-                  key={v.id}
-                  variant={v}
-                  tall
-                  canDelete={(variants[editingItem.id] ?? []).length > 1}
-                  onSave={(l, m, k) => handleSaveVariant(editingItem.id, v, l, m, k)}
-                  onDelete={() => handleDeleteVariant(editingItem.id, v.id)}
-                />
-              ))}
-            </div>
-
-            {/* 手动新增分支 */}
-            <div className="space-y-2.5 pt-4 border-t border-[var(--border-default)]">
-              <h3 className="text-xs font-semibold text-[var(--ink-primary)]">手动新增表达分支</h3>
-              <Input
-                label="分支名称"
-                placeholder="如：前端大厂版 / 后端高并发版 / 一页精简版"
-                value={newVarLabel}
-                onChange={e => setNewVarLabel(e.target.value)}
-              />
-              <Textarea
-                label="Markdown 正文"
-                className="h-28 font-studio-mono text-xs"
-                placeholder="- 用 STAR 法则突出面向该岗位的核心成果…"
-                value={newVarMd}
-                onChange={e => setNewVarMd(e.target.value)}
-              />
-              <div className="flex justify-end">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="plus"
-                  disabled={!newVarLabel.trim() || !newVarMd.trim()}
-                  onClick={async () => {
-                    if (!newVarLabel.trim() || !newVarMd.trim()) return
-                    await handleAddVariant(editingItem.id, newVarLabel.trim(), newVarMd.trim(), 'branch')
-                    setNewVarLabel('')
-                    setNewVarMd('')
-                  }}
-                >
-                  添加此分支
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Drawer>
-
-      {/* 按 JD + 自选 200 套官方旗舰模板派生简历抽屉 */}
-      <Drawer
+      {/* 按 JD + 自选 200 套官方旗舰模板派生简历居中弹窗（替代窄侧边栏） */}
+      <Dialog
         open={jdDrawerOpen}
         onClose={() => setJdDrawerOpen(false)}
+        size="lg"
         title="按目标岗位 JD 派生专属简历"
         description="基于当前大简历全部经历与多分支，任选 200 套官方旗舰皮肤一键生成贴合 JD 的岗位简历。"
-        widthClass="w-full max-w-[560px]"
       >
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">目标成稿页数</span>
-            <div className="flex items-center gap-1">
+            <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">目标成稿页数</span>
+            <div className="flex items-center gap-1.5">
               {([null, 1, 2] as const).map(n => (
                 <button
                   key={String(n)}
                   type="button"
                   aria-pressed={jdTargetPages === n}
                   onClick={() => setJdTargetPages(n)}
-                  className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
+                  className={`h-8 px-3.5 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
                     jdTargetPages === n
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                   }`}
                 >
@@ -1441,7 +1547,7 @@ export default function MasterManagerPage({
             onClose={() => setJdDrawerOpen(false)}
           />
         </div>
-      </Drawer>
+      </Dialog>
 
       {/* 移动端/窄屏（< lg）抽屉形态双引擎 Agent 工作坞（hideHeader 避免双重标题栏与双关闭按钮） */}
       <div className="lg:hidden">

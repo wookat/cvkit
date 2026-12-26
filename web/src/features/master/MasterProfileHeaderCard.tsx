@@ -1,6 +1,8 @@
-// 大简历母库「个人档案名片」双模编辑器（结构化全量个人字段 + 头像上传 + 多张附件图片 + 自定义字段 + Markdown 源码双向同步；不含求职意向）
+// 大简历母库「个人档案名片」双模编辑器（结构化全量个人+学术字段 + 头像上传 + 多张附件图片 + 常用自定义字段 + Markdown 源码双向同步；不含求职意向）
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  CUSTOM_FIELD_PRESETS,
+  DEGREE_PRESETS,
   emptyMasterProfile,
   parseHeaderMdToProfile,
   POLITICAL_STATUS_PRESETS,
@@ -40,6 +42,7 @@ export default function MasterProfileHeaderCard({
   const [rawMd, setRawMd] = useState(headerMd)
   const [dirty, setDirty] = useState(false)
   const [showIdCard, setShowIdCard] = useState(false)
+  const [showAvatarUrlInput, setShowAvatarUrlInput] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [uploadingExtra, setUploadingExtra] = useState(false)
 
@@ -159,7 +162,7 @@ export default function MasterProfileHeaderCard({
   }
 
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
       <input
         ref={avatarInputRef}
         type="file"
@@ -188,74 +191,80 @@ export default function MasterProfileHeaderCard({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(v => !v)}
-        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+        className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           {profile.avatarUrl && (
             <img
               src={profile.avatarUrl}
               alt="个人头像"
-              className="w-6 h-6 rounded-full object-cover border border-[var(--border-default)] shrink-0"
+              className="w-7 h-7 rounded-full object-cover object-top border border-[var(--border-default)] shrink-0"
             />
           )}
-          <Badge tone="success">{isEn ? 'Personal Profile' : '通用个人档案'}</Badge>
-          <span className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
+          <Badge tone="accent">{isEn ? 'Personal Archive' : '通用个人档案'}</Badge>
+          <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
             {summaryText ||
               (isEn
-                ? 'Click to edit personal details (name, contact, links, avatar & photos; target role is set per derived resume)'
-                : '点击补充个人基础档案（姓名、性别、手机号、党派、家庭地址、身份证、头像与图片；求职意向在派生简历时再填）')}
+                ? 'Click to edit personal & academic details (name, contacts, QQ, ORCID, Scholar, avatar & attachments)'
+                : '点击补充个人与学术基础档案（姓名、政治面貌、手机号、QQ、学术主页、头像与附件图片；求职意向在派生简历时按岗定制）')}
           </span>
           {dirty && <Badge tone="warning">{isEn ? 'Unsaved' : '未保存'}</Badge>}
         </div>
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} className="text-[var(--ink-muted)] shrink-0" />
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={15} className="text-[var(--ink-muted)] shrink-0" />
       </button>
 
       {open && (
-        <div className="p-4 sm:p-5 pt-4 border-t border-[var(--border-default)] space-y-4 bg-[var(--surface-subtle)]/55">
-          {/* 模式切换 + 无求职意向说明 */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <p className="text-[11.5px] text-[var(--ink-secondary)]">
+        <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-6 bg-[var(--surface-card)]">
+          {/* 模式切换 + 隐私与无求职意向说明 */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-[var(--surface-sky)] px-4 py-2.5 border border-[var(--border-default)]">
+            <p className="min-w-0 flex-1 text-[12px] text-[var(--ink-secondary)] leading-relaxed">
               {isEn ? (
                 <>
-                  Store your full personal profile & photos here; <strong>target job objective varies per role and is excluded here</strong> — customize it when deriving a resume.
+                  Store your complete personal & academic profile here; <strong>target job objective varies per role and is set when deriving a resume</strong>.
                 </>
               ) : (
                 <>
-                  大简历存放你的全量个人基础信息与照片；<strong>求职意向随目标岗位而变，无需写在这里</strong>，按 JD 派生简历时再按岗位定制。
+                  大简历存放你的全量个人与学术基础信息；<strong>求职意向随岗位而变，无需填在这里</strong>，按 JD 派生简历时会自动定制。身份证号、家庭地址与紧急联系人仅存本地/个人母库，派生简历与 AI 对话自动脱敏。
                 </>
               )}
             </p>
-            <Tabs
-              size="sm"
-              ariaLabel={isEn ? 'Profile edit mode' : '个人档案编辑模式'}
-              value={mode}
-              onChange={handleModeChange}
-              options={[
-                { value: 'form', label: isEn ? 'Profile Form' : '档案表单' },
-                { value: 'markdown', label: isEn ? 'Markdown' : 'Markdown 源码' },
-              ]}
-            />
+            <div className="shrink-0">
+              <Tabs
+                size="sm"
+                ariaLabel={isEn ? 'Profile edit mode' : '个人档案编辑模式'}
+                value={mode}
+                onChange={handleModeChange}
+                options={[
+                  { value: 'form', label: isEn ? 'Profile Form' : '档案表单' },
+                  { value: 'markdown', label: isEn ? 'Markdown' : 'Markdown 源码' },
+                ]}
+              />
+            </div>
           </div>
 
           {mode === 'form' ? (
-            <div className="space-y-4">
-              {/* 1. 头像 + 基础身份 */}
-              <div className="grid grid-cols-1 lg:grid-cols-[176px_minmax(0,1fr)] gap-4">
+            <div className="space-y-6">
+              {/* 1. 头像 + 基础身份与学历 */}
+              <div className="grid grid-cols-1 lg:grid-cols-[196px_minmax(0,1fr)] gap-6 items-start">
                 {/* 个人头像上传卡 */}
-                <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3 flex flex-col items-center gap-2.5">
-                  <div className="w-[92px] h-[114px] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] overflow-hidden flex items-center justify-center">
+                <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/55 p-4 flex flex-col items-center gap-3">
+                  <div className="w-[104px] h-[130px] rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden flex items-center justify-center">
                     {profile.avatarUrl ? (
-                      <img src={profile.avatarUrl} alt="个人头像预览" className="w-full h-full object-cover" />
+                      <img
+                        src={profile.avatarUrl}
+                        alt="个人头像预览"
+                        className="w-full h-full object-cover object-top"
+                      />
                     ) : (
-                      <div className="flex flex-col items-center gap-1 text-[var(--ink-muted)]">
-                        <Icon name="user" size={22} />
-                        <span className="text-[10.5px]">未上传头像</span>
+                      <div className="flex flex-col items-center gap-1.5 text-[var(--ink-muted)]">
+                        <Icon name="user" size={24} />
+                        <span className="text-[11px]">未上传证件照</span>
                       </div>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 w-full">
                     <Button
-                      variant="secondary"
+                      variant="accent"
                       size="sm"
                       icon="upload"
                       className="flex-1"
@@ -274,19 +283,31 @@ export default function MasterProfileHeaderCard({
                       />
                     )}
                   </div>
-                  <Input
-                    controlSize="sm"
-                    aria-label="头像图片地址"
-                    placeholder="或粘贴图片链接（支持 https://）"
-                    value={profile.avatarUrl.startsWith('data:') ? '' : profile.avatarUrl}
-                    onChange={e => patchProfile(prev => ({ ...prev, avatarUrl: e.target.value }))}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarUrlInput(v => !v)}
+                    className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
+                  >
+                    {showAvatarUrlInput ? '收起图片链接' : '或粘贴外部图片链接'}
+                  </button>
+                  {showAvatarUrlInput && (
+                    <Input
+                      controlSize="sm"
+                      aria-label="头像图片地址"
+                      placeholder="https://... 或 /i/..."
+                      value={profile.avatarUrl.startsWith('data:') ? '' : profile.avatarUrl}
+                      onChange={e => patchProfile(prev => ({ ...prev, avatarUrl: e.target.value }))}
+                    />
+                  )}
                 </div>
 
-                {/* 基础身份字段组 */}
-                <div className="space-y-3">
-                  <div className="text-[12px] font-semibold text-[var(--ink-primary)]">基础身份信息</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {/* 基础身份与学历概览 */}
+                <div className="space-y-3.5">
+                  <div className="flex items-center gap-2">
+                    <Icon name="user" size={14} className="text-[var(--accent-fg)]" />
+                    <span className="text-[13px] font-semibold text-[var(--ink-primary)]">基础身份与学历概览</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     <Input
                       controlSize="sm"
                       label="姓名"
@@ -294,7 +315,14 @@ export default function MasterProfileHeaderCard({
                       value={profile.name}
                       onChange={e => patchProfile(prev => ({ ...prev, name: e.target.value }))}
                     />
-                    <div className="space-y-1">
+                    <Input
+                      controlSize="sm"
+                      label="英文名 / 拼音（海外/学术可选）"
+                      placeholder="如 Zhixing Chen"
+                      value={profile.englishName}
+                      onChange={e => patchProfile(prev => ({ ...prev, englishName: e.target.value }))}
+                    />
+                    <div className="space-y-1.5">
                       <Input
                         controlSize="sm"
                         label="性别"
@@ -302,16 +330,16 @@ export default function MasterProfileHeaderCard({
                         value={profile.gender}
                         onChange={e => patchProfile(prev => ({ ...prev, gender: e.target.value }))}
                       />
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1.5">
                         {GENDER_PRESETS.map(g => (
                           <button
                             key={g}
                             type="button"
                             aria-pressed={profile.gender === g}
                             onClick={() => patchProfile(prev => ({ ...prev, gender: g }))}
-                            className={`px-2 py-0.5 rounded-[var(--radius-sm)] text-[10.5px] cursor-pointer transition-colors ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer transition-colors ${
                               profile.gender === g
-                                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                                 : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                             }`}
                           >
@@ -343,32 +371,101 @@ export default function MasterProfileHeaderCard({
                     />
                     <Input
                       controlSize="sm"
+                      label="户口所在地（体制/落户可选）"
+                      placeholder="如 上海集体户 / 北京海淀"
+                      value={profile.hukou}
+                      onChange={e => patchProfile(prev => ({ ...prev, hukou: e.target.value }))}
+                    />
+                    <Input
+                      controlSize="sm"
                       label="婚姻状况（可选）"
                       placeholder="如 未婚 / 已婚"
                       value={profile.maritalStatus}
                       onChange={e => patchProfile(prev => ({ ...prev, maritalStatus: e.target.value }))}
                     />
-                  </div>
-
-                  {/* 党派 / 政治面貌 + 快捷选择 */}
-                  <div className="space-y-1.5">
                     <Input
                       controlSize="sm"
-                      label="党派 / 政治面貌"
+                      label="健康状况（国企/医护可选）"
+                      placeholder="如 健康 / 良好"
+                      value={profile.healthStatus}
+                      onChange={e => patchProfile(prev => ({ ...prev, healthStatus: e.target.value }))}
+                    />
+                    <div className="space-y-1.5">
+                      <Input
+                        controlSize="sm"
+                        label="最高学历 / 学位"
+                        placeholder="如 硕士研究生 / 博士在读"
+                        value={profile.highestDegree}
+                        onChange={e => patchProfile(prev => ({ ...prev, highestDegree: e.target.value }))}
+                      />
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {DEGREE_PRESETS.map(d => (
+                          <button
+                            key={d}
+                            type="button"
+                            aria-pressed={profile.highestDegree === d}
+                            onClick={() => patchProfile(prev => ({ ...prev, highestDegree: d }))}
+                            className={`px-2 py-0.5 rounded-full text-[10.5px] cursor-pointer transition-colors ${
+                              profile.highestDegree === d
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <Input
+                      controlSize="sm"
+                      label="毕业院校"
+                      placeholder="如 浙江大学"
+                      value={profile.graduationSchool}
+                      onChange={e => patchProfile(prev => ({ ...prev, graduationSchool: e.target.value }))}
+                    />
+                    <Input
+                      controlSize="sm"
+                      label="所学专业"
+                      placeholder="如 计算机科学与技术"
+                      value={profile.major}
+                      onChange={e => patchProfile(prev => ({ ...prev, major: e.target.value }))}
+                    />
+                    <Input
+                      controlSize="sm"
+                      label="工作年限 / 届别"
+                      placeholder="如 2026 届应届 / 5 年工作经验"
+                      value={profile.experienceYears}
+                      onChange={e => patchProfile(prev => ({ ...prev, experienceYears: e.target.value }))}
+                    />
+                    <Input
+                      controlSize="sm"
+                      label="职称 / 执业资格（可选）"
+                      placeholder="如 中级工程师 / 执业医师 / CPA"
+                      wrapperClassName="sm:col-span-2"
+                      value={profile.professionalTitle}
+                      onChange={e => patchProfile(prev => ({ ...prev, professionalTitle: e.target.value }))}
+                    />
+                  </div>
+
+                  {/* 政治面貌 + 快捷选择 */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <Input
+                      controlSize="sm"
+                      label="政治面貌"
                       placeholder="如 中共党员 / 共青团员 / 群众 / 民主党派"
                       value={profile.politicalStatus}
                       onChange={e => patchProfile(prev => ({ ...prev, politicalStatus: e.target.value }))}
                     />
-                    <div className="flex items-center gap-1 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {POLITICAL_STATUS_PRESETS.map(p => (
                         <button
                           key={p}
                           type="button"
                           aria-pressed={profile.politicalStatus === p}
                           onClick={() => patchProfile(prev => ({ ...prev, politicalStatus: p }))}
-                          className={`px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] cursor-pointer transition-colors ${
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer transition-colors ${
                             profile.politicalStatus === p
-                              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                               : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                           }`}
                         >
@@ -380,10 +477,13 @@ export default function MasterProfileHeaderCard({
                 </div>
               </div>
 
-              {/* 2. 联系方式、家庭地址与证件 */}
-              <div className="pt-3 border-t border-[var(--border-default)] space-y-2.5">
-                <div className="text-[12px] font-semibold text-[var(--ink-primary)]">联系方式、家庭地址与证件</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {/* 2. 联系方式、地址与证件 */}
+              <div className="pt-5 border-t border-[var(--border-default)] space-y-3">
+                <div className="flex items-center gap-2">
+                  <Icon name="shield" size={14} className="text-[var(--accent-fg)]" />
+                  <span className="text-[13px] font-semibold text-[var(--ink-primary)]">联系方式、地址与证件</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <Input
                     controlSize="sm"
                     label="手机号"
@@ -409,6 +509,13 @@ export default function MasterProfileHeaderCard({
                   />
                   <Input
                     controlSize="sm"
+                    label="QQ 号"
+                    placeholder="如 88261024"
+                    value={profile.qq}
+                    onChange={e => patchProfile(prev => ({ ...prev, qq: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
                     label="现居城市"
                     placeholder="如 上海 / 北京 / 深圳"
                     value={profile.city}
@@ -416,13 +523,36 @@ export default function MasterProfileHeaderCard({
                   />
                   <Input
                     controlSize="sm"
-                    label="家庭地址（仅存个人大简历，派生投递简历默认仅保留城市）"
+                    label="邮政编码（可选）"
+                    placeholder="如 201203"
+                    value={profile.postalCode}
+                    onChange={e => patchProfile(prev => ({ ...prev, postalCode: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="海外签证 / 工作许可（出海可选）"
+                    placeholder="如 OPT / H-1B / 欧盟蓝卡 / 可赴海外"
+                    wrapperClassName="sm:col-span-2"
+                    value={profile.visaStatus}
+                    onChange={e => patchProfile(prev => ({ ...prev, visaStatus: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="家庭地址（仅存个人大简历，派生简历默认仅保留城市）"
                     placeholder="详细家庭或通讯地址"
-                    wrapperClassName="sm:col-span-2 lg:col-span-2"
+                    wrapperClassName="sm:col-span-2"
                     value={profile.address}
                     onChange={e => patchProfile(prev => ({ ...prev, address: e.target.value }))}
                   />
-                  <div className="sm:col-span-2 lg:col-span-3 flex items-end gap-2">
+                  <Input
+                    controlSize="sm"
+                    label="紧急联系人（仅存个人大简历，派生自动隐藏）"
+                    placeholder="姓名 + 关系 + 电话"
+                    wrapperClassName="sm:col-span-2"
+                    value={profile.emergencyContact}
+                    onChange={e => patchProfile(prev => ({ ...prev, emergencyContact: e.target.value }))}
+                  />
+                  <div className="sm:col-span-2 lg:col-span-4 flex items-end gap-2">
                     <Input
                       controlSize="sm"
                       type={showIdCard ? 'text' : 'password'}
@@ -447,10 +577,68 @@ export default function MasterProfileHeaderCard({
                 </div>
               </div>
 
-              {/* 3. 主页与社交链接 */}
-              <div className="pt-3 border-t border-[var(--border-default)] space-y-2.5">
-                <div className="text-[12px] font-semibold text-[var(--ink-primary)]">主页与社交链接</div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {/* 3. 学术与科研档案（申博 / 考研保研 / 高校教职 / 算法研究高频） */}
+              <div className="pt-5 border-t border-[var(--border-default)] space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Icon name="book-open" size={14} className="text-[var(--accent-fg)]" />
+                    <span className="text-[13px] font-semibold text-[var(--ink-primary)]">学术与科研档案</span>
+                    <Badge tone="neutral">申博 / 科研 / 学术 CV 常用</Badge>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <Input
+                    controlSize="sm"
+                    label="研究方向 / 学术标签"
+                    placeholder="如 分布式系统 · 多模态文档理解 · LLM Agent"
+                    value={profile.researchInterests}
+                    onChange={e => patchProfile(prev => ({ ...prev, researchInterests: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="所属实验室 / 课题组与导师"
+                    placeholder="如 浙江大学 CAD&CG 国家重点实验室 · 导师 XXX"
+                    value={profile.labAffiliation}
+                    onChange={e => patchProfile(prev => ({ ...prev, labAffiliation: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="外语与标化成绩"
+                    placeholder="如 CET-6 612 · IELTS 7.5 · TOEFL 108 · GRE 328"
+                    value={profile.languageScores}
+                    onChange={e => patchProfile(prev => ({ ...prev, languageScores: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="Google Scholar 主页"
+                    placeholder="scholar.google.com/citations?user=..."
+                    value={profile.googleScholar}
+                    onChange={e => patchProfile(prev => ({ ...prev, googleScholar: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="ORCID 学术识别号"
+                    placeholder="如 0000-0002-1234-5678"
+                    value={profile.orcid}
+                    onChange={e => patchProfile(prev => ({ ...prev, orcid: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="ResearchGate / arXiv / DBLP"
+                    placeholder="researchgate.net/profile/... 或 dblp.org/pid/..."
+                    value={profile.researchGate}
+                    onChange={e => patchProfile(prev => ({ ...prev, researchGate: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              {/* 4. 主页、代码与作品集链接 */}
+              <div className="pt-5 border-t border-[var(--border-default)] space-y-3">
+                <div className="flex items-center gap-2">
+                  <Icon name="link" size={14} className="text-[var(--accent-fg)]" />
+                  <span className="text-[13px] font-semibold text-[var(--ink-primary)]">主页、代码与作品集链接</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <Input
                     controlSize="sm"
                     label="GitHub"
@@ -460,27 +648,36 @@ export default function MasterProfileHeaderCard({
                   />
                   <Input
                     controlSize="sm"
-                    label="个人主页 / 博客"
+                    label="个人主页 / 技术博客"
                     placeholder="https://your-site.com"
                     value={profile.website}
                     onChange={e => patchProfile(prev => ({ ...prev, website: e.target.value }))}
                   />
                   <Input
                     controlSize="sm"
-                    label="LinkedIn / 学术主页"
-                    placeholder="linkedin.com/in/... 或 Google Scholar"
+                    label="LinkedIn"
+                    placeholder="linkedin.com/in/..."
                     value={profile.linkedin}
                     onChange={e => patchProfile(prev => ({ ...prev, linkedin: e.target.value }))}
+                  />
+                  <Input
+                    controlSize="sm"
+                    label="作品集 / Kaggle / 知乎"
+                    placeholder="behance.net/... 或 kaggle.com/..."
+                    value={profile.portfolio}
+                    onChange={e => patchProfile(prev => ({ ...prev, portfolio: e.target.value }))}
                   />
                 </div>
               </div>
 
-              {/* 4. 自定义扩展字段 */}
-              <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-semibold text-[var(--ink-primary)]">自定义个人字段（驾照 / 英语等级 / 邮编 / 紧急联系人等）</span>
+              {/* 5. 自定义扩展字段（带快捷预设胶囊） */}
+              <div className="pt-5 border-t border-[var(--border-default)] space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                    更多自定义字段
+                  </span>
                   <Button
-                    variant="secondary"
+                    variant="accent"
                     size="sm"
                     icon="plus"
                     onClick={() =>
@@ -490,68 +687,100 @@ export default function MasterProfileHeaderCard({
                       }))
                     }
                   >
-                    添加字段
+                    添加自定义行
                   </Button>
                 </div>
+
+                {/* 快捷一键添常用字段 */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] text-[var(--ink-muted)]">快捷添加：</span>
+                  {CUSTOM_FIELD_PRESETS.map(preset => {
+                    const exists = profile.customFields.some(f => f.label === preset.label)
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        disabled={exists}
+                        onClick={() =>
+                          patchProfile(prev => ({
+                            ...prev,
+                            customFields: [...prev.customFields, { label: preset.label, value: '' }],
+                          }))
+                        }
+                        className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium transition-colors ${
+                          exists
+                            ? 'bg-[var(--surface-subtle)] text-[var(--ink-muted)] opacity-60 cursor-default'
+                            : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer'
+                        }`}
+                      >
+                        + {preset.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
                 {profile.customFields.length > 0 && (
                   <div className="space-y-2">
-                    {profile.customFields.map((field, idx) => (
-                      <div key={idx} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2 items-center">
-                        <Input
-                          controlSize="sm"
-                          aria-label={`自定义字段名称 ${idx + 1}`}
-                          placeholder="字段名，如 驾照"
-                          value={field.label}
-                          onChange={e =>
-                            patchProfile(prev => ({
-                              ...prev,
-                              customFields: prev.customFields.map((f, i) => (i === idx ? { ...f, label: e.target.value } : f)),
-                            }))
-                          }
-                        />
-                        <Input
-                          controlSize="sm"
-                          aria-label={`自定义字段内容 ${idx + 1}`}
-                          placeholder="内容，如 C1"
-                          value={field.value}
-                          onChange={e =>
-                            patchProfile(prev => ({
-                              ...prev,
-                              customFields: prev.customFields.map((f, i) => (i === idx ? { ...f, value: e.target.value } : f)),
-                            }))
-                          }
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon="trash"
-                          aria-label="删除该字段"
-                          onClick={() =>
-                            patchProfile(prev => ({
-                              ...prev,
-                              customFields: prev.customFields.filter((_, i) => i !== idx),
-                            }))
-                          }
-                        />
-                      </div>
-                    ))}
+                    {profile.customFields.map((field, idx) => {
+                      const presetHint = CUSTOM_FIELD_PRESETS.find(p => p.label === field.label)?.placeholder
+                      return (
+                        <div key={idx} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2 items-center">
+                          <Input
+                            controlSize="sm"
+                            aria-label={`自定义字段名称 ${idx + 1}`}
+                            placeholder="字段名，如 到岗时间"
+                            value={field.label}
+                            onChange={e =>
+                              patchProfile(prev => ({
+                                ...prev,
+                                customFields: prev.customFields.map((f, i) => (i === idx ? { ...f, label: e.target.value } : f)),
+                              }))
+                            }
+                          />
+                          <Input
+                            controlSize="sm"
+                            aria-label={`自定义字段内容 ${idx + 1}`}
+                            placeholder={presetHint || '填写对应内容'}
+                            value={field.value}
+                            onChange={e =>
+                              patchProfile(prev => ({
+                                ...prev,
+                                customFields: prev.customFields.map((f, i) => (i === idx ? { ...f, value: e.target.value } : f)),
+                              }))
+                            }
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon="trash"
+                            aria-label="删除该字段"
+                            onClick={() =>
+                              patchProfile(prev => ({
+                                ...prev,
+                                customFields: prev.customFields.filter((_, i) => i !== idx),
+                              }))
+                            }
+                          />
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
 
-              {/* 5. 其他图片（生活照 / 证书 / 奖状 / 二维码 / 作品图） */}
-              <div className="pt-3 border-t border-[var(--border-default)] space-y-2.5">
+              {/* 6. 其他图片（生活照 / 证书 / 奖状 / 二维码 / 作品图） */}
+              <div className="pt-5 border-t border-[var(--border-default)] space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
-                    <div className="text-[12px] font-semibold text-[var(--ink-primary)]">
-                      其他图片（个人生活照 / 资格证书 / 奖状 / 微信二维码 / 作品展示图）
+                    <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                      个人图片与附件（证书 / 奖状 / 校徽 / 二维码 / 作品图）
                     </div>
-                    <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                      图片将随大简历一同展示与归档（派生投递简历默认不带入附件图）；图床为公开短链，请勿上传真实身份证原件照片。
+                    <p className="text-[11.5px] text-[var(--ink-muted)] mt-0.5">
+                      在大简历预览中自动按规范缩略图排版展示，不会撑爆页面（派生投递简历默认不带入附件图）；请勿上传身份证原件照片。
                     </p>
                   </div>
                   <Button
-                    variant="secondary"
+                    variant="accent"
                     size="sm"
                     icon="image"
                     loading={uploadingExtra}
@@ -562,13 +791,13 @@ export default function MasterProfileHeaderCard({
                 </div>
 
                 {profile.extraImages.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {profile.extraImages.map((img, idx) => (
                       <div
                         key={`${img.url}-${idx}`}
-                        className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] p-2.5 space-y-2"
+                        className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/45 p-3 space-y-2.5"
                       >
-                        <div className="h-28 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] border border-[var(--border-default)] overflow-hidden flex items-center justify-center">
+                        <div className="h-32 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)] overflow-hidden flex items-center justify-center p-2">
                           <img src={img.url} alt={img.caption || '个人图片'} className="max-h-full max-w-full object-contain" />
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -603,9 +832,9 @@ export default function MasterProfileHeaderCard({
                     ))}
                   </div>
                 ) : (
-                  <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] px-3 py-3 text-[11.5px] text-[var(--ink-muted)] flex items-center justify-between gap-2">
+                  <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-default)] bg-[var(--surface-sky)]/50 px-4 py-4 text-[12px] text-[var(--ink-muted)] flex items-center justify-between gap-2">
                     <span>暂未添加其他图片，可随时上传荣誉证书、校徽、作品截图或微信二维码。</span>
-                    <Button variant="ghost" size="sm" icon="plus" onClick={() => extraImgInputRef.current?.click()}>
+                    <Button variant="accent" size="sm" icon="plus" onClick={() => extraImgInputRef.current?.click()}>
                       选择图片
                     </Button>
                   </div>
@@ -615,7 +844,7 @@ export default function MasterProfileHeaderCard({
           ) : (
             <Textarea
               label="个人档案名片 Markdown（CVMD 1.0 源码，支持 :phone: / :email: / :wechat: / :home: / ![个人头像](/i/...)）"
-              className="h-44 font-studio-mono text-xs"
+              className="h-48 font-studio-mono text-xs"
               placeholder={serializeMasterProfileToHeaderMd({
                 ...emptyMasterProfile(),
                 name: '陈知行',
@@ -623,6 +852,7 @@ export default function MasterProfileHeaderCard({
                 politicalStatus: '中共党员',
                 phone: '138-0000-0000',
                 email: 'name@example.com',
+                qq: '88261024',
                 address: '上海市浦东新区…',
               })}
               value={rawMd}
@@ -634,8 +864,8 @@ export default function MasterProfileHeaderCard({
           )}
 
           {/* 底部保存操作 */}
-          <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border-default)]">
-            <span className="text-[11px] text-[var(--ink-muted)]">
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-4 border-t border-[var(--border-default)]">
+            <span className="text-[12px] text-[var(--ink-muted)]">
               {dirty ? '有未保存的个人档案改动' : '保存后将即时同步至大简历预览与时间线'}
             </span>
             <div className="flex items-center gap-2">
@@ -644,7 +874,7 @@ export default function MasterProfileHeaderCard({
                   撤销修改
                 </Button>
               )}
-              <Button variant="primary" size="sm" loading={saving} onClick={() => void handleSaveClick()}>
+              <Button variant="primary" size="md" loading={saving} onClick={() => void handleSaveClick()}>
                 保存个人档案
               </Button>
             </div>

@@ -553,6 +553,7 @@ export function applyAvatarToPaper(
     img.style.zIndex = '3'
     img.style.margin = '0'
     img.style.objectFit = 'cover'
+    img.style.objectPosition = 'center 20%'
     if (effectiveRadius !== undefined) {
       img.style.borderRadius = effectiveRadius
     } else if (!seed.avatar) {
@@ -581,9 +582,11 @@ export function applyAvatarToPaper(
       img.style.width = `${w}px`
       img.style.height = activeShape === 'circle' ? `${w}px` : `${Math.round(w * 1.25)}px`
       img.style.objectFit = 'cover'
+    img.style.objectPosition = 'center 20%'
     } else if (activeShape === 'circle') {
       img.style.height = '98px'
       img.style.objectFit = 'cover'
+    img.style.objectPosition = 'center 20%'
     }
   }
 
@@ -633,7 +636,8 @@ export function applyInlineImagesToPaper(
     img.setAttribute('data-cv-img-occ', String(occ))
 
     const cfg = opts.images?.[key]
-    const isManagedAsset = rawSrc.startsWith('/i/') || rawSrc.startsWith('data:')
+    const isManagedAsset =
+      rawSrc.startsWith('/i/') || rawSrc.startsWith('data:') || /^https?:\/\//i.test(rawSrc)
     const placement: ImagePlacement = cfg?.placement ?? 'inline'
     img.setAttribute('data-cv-layer', placement)
 
@@ -646,6 +650,13 @@ export function applyInlineImagesToPaper(
     img.style.width = `${widthPx}px`
     img.style.height = 'auto'
     img.style.maxWidth = '100%'
+    if (typeof cfg?.width !== 'number' && placement === 'inline') {
+      // 未手工指定宽度的正文上传图自动约束最大高度，防止竖长截图或大比例 SVG 撑爆整页
+      img.style.maxHeight = '200px'
+      img.style.objectFit = 'contain'
+    } else {
+      img.style.maxHeight = ''
+    }
 
     if (typeof cfg?.radius === 'number' && cfg.radius > 0) {
       img.style.borderRadius = `${Math.round(cfg.radius)}px`

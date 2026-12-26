@@ -1,9 +1,9 @@
-// 可复用母库条目卡片与多版本行内编辑器：支持 9 大分区、起止时间、通用必带标记、母本/派生分支区分与 AI 一键润色/派生
+// 可复用母库条目卡片与多版本编辑器：9 大分区、起止时间、通用必带标记、清晰双栏联动卡片（可扫读要点预览 + 高对比激活分支胶囊）与 AI 一键润色
 import { useEffect, useState } from 'react'
 import type { ItemVariant, MasterItem, SectionKey, VariantKind } from '../../../../shared/types'
 import { stripMarkdownForPreview } from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
-import { Badge, Button, Card, Checkbox, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
+import { Badge, Button, Checkbox, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
 
 export const SECTIONS: ReadonlyArray<SectionKey> = [
   'education',
@@ -29,18 +29,49 @@ export const SEC_LABEL: Readonly<Record<string, string>> = {
   other: '其他经历',
 }
 
+export const SEC_DOT_COLOR: Readonly<Record<string, string>> = {
+  education: '#10B981',
+  work: '#126CE0',
+  internship: '#126CE0',
+  research: '#10B981',
+  project: '#F59E0B',
+  award: '#F59E0B',
+  skill: '#64748B',
+  selfeval: '#64748B',
+  other: '#64748B',
+}
+
+/** 将 Markdown 正文提取为最多 2 条可扫读要点，避免卡片正文挤成一整坨圆点段落 */
+function extractPreviewBullets(md: string, maxLines = 2): string[] {
+  const rawLines = (md || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l && !/^:::\b|^:::$|^\|\|\|$/.test(l))
+
+  const cleaned: string[] = []
+  for (const line of rawLines) {
+    const stripped = stripMarkdownForPreview(line.replace(/^[-*+]\s+/, '').replace(/^\d+\.\s+/, '')).trim()
+    if (stripped) cleaned.push(stripped)
+    if (cleaned.length >= maxLines) break
+  }
+  return cleaned
+}
+
 export function VariantInlineEditor({
   variant,
   canDelete,
   onSave,
   onDelete,
   tall = false,
+  spacious = false,
 }: {
   variant: ItemVariant
   canDelete: boolean
   onSave: (label: string, contentMd: string, kind?: VariantKind) => Promise<void>
   onDelete: () => Promise<void>
   tall?: boolean
+  spacious?: boolean
 }) {
   const [label, setLabel] = useState(variant.label)
   const [kind, setKind] = useState<VariantKind>(variant.kind === 'origin' ? 'origin' : 'branch')
@@ -55,7 +86,14 @@ export function VariantInlineEditor({
     setLabel(variant.label)
     setKind(variant.kind === 'origin' ? 'origin' : 'branch')
     setContentMd(variant.contentMd)
+    setPrevBeforePolish(null)
+    setPolishErr('')
   }, [variant.id, variant.label, variant.kind, variant.contentMd, variant.updatedAt])
+
+  const isDirty =
+    label !== variant.label ||
+    kind !== (variant.kind === 'origin' ? 'origin' : 'branch') ||
+    contentMd !== variant.contentMd
 
   const handleSave = async () => {
     setSaving(true)
@@ -88,24 +126,28 @@ export function VariantInlineEditor({
   }
 
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-2.5 space-y-2">
-      <div className="flex items-center gap-1.5 flex-wrap">
+    <div
+      className={`rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] ${
+        spacious ? 'p-4 space-y-3' : 'p-2.5 space-y-2'
+      }`}
+    >
+      <div className="flex items-center gap-2 flex-wrap">
         <button
           type="button"
           title="切换为原始母本或岗位派生分支"
           onClick={() => setKind(cur => (cur === 'origin' ? 'branch' : 'origin'))}
-          className={`h-7 px-2 rounded-[var(--radius-sm)] text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
+          className={`h-8 px-2.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors shrink-0 ${
             kind === 'origin'
-              ? 'bg-[var(--comp-soft)] text-[var(--comp-fg)] border border-[var(--comp-fg)]/35'
-              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]'
+              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
           }`}
         >
-          {kind === 'origin' ? '母本' : '分支'}
+          {kind === 'origin' ? '原始母本' : '岗位分支'}
         </button>
         <Input
+          controlSize="sm"
           aria-label="版本名称"
-          wrapperClassName="flex-1 min-w-[110px]"
-          className="h-8 py-1 text-[12px]"
+          wrapperClassName="flex-1 min-w-[140px]"
           value={label}
           onChange={e => setLabel(e.target.value)}
         />
@@ -132,13 +174,13 @@ export function VariantInlineEditor({
           </Button>
         )}
         <Button
-          variant={saved ? 'accent' : 'secondary'}
+          variant={isDirty ? 'primary' : saved ? 'accent' : 'secondary'}
           size="sm"
           icon={saved ? 'check' : undefined}
           loading={saving}
           onClick={() => void handleSave()}
         >
-          {saved ? '已保存' : '保存'}
+          {saved ? '已保存' : isDirty ? '保存改动' : '保存'}
         </Button>
         {canDelete && (
           <IconButton
@@ -151,27 +193,17 @@ export function VariantInlineEditor({
           />
         )}
       </div>
-      {polishErr && <div className="text-[11px] text-[var(--status-danger-fg)]">{polishErr}</div>}
+      {polishErr && <div className="text-[11.5px] text-[var(--status-danger-fg)]">{polishErr}</div>}
       <Textarea
         aria-label="版本 Markdown 正文"
-        className={`font-studio-mono text-xs ${tall ? 'h-32' : 'h-20'}`}
+        className={`font-studio-mono text-[12.5px] leading-relaxed ${
+          spacious ? 'h-56' : tall ? 'h-32' : 'h-20'
+        }`}
         value={contentMd}
         onChange={e => setContentMd(e.target.value)}
       />
     </div>
   )
-}
-
-export const SEC_DOT_COLOR: Readonly<Record<string, string>> = {
-  education: '#10B981',
-  work: '#126CE0',
-  internship: '#126CE0',
-  research: '#10B981',
-  project: '#F59E0B',
-  award: '#F59E0B',
-  skill: '#64748B',
-  selfeval: '#64748B',
-  other: '#64748B',
 }
 
 export default function MasterItemCard({
@@ -217,99 +249,127 @@ export default function MasterItemCard({
   const [newVarLabel, setNewVarLabel] = useState('')
   const [newVarMd, setNewVarMd] = useState('')
 
-  // 母库工作台：方案 C 语义微色点 + Stitch 方案二 纯白双栏实时联动卡片（点击分支即时切换正文并同步右侧 A4 预览）
+  // 母库工作台主卡片：清爽分层 + 可扫读双行要点 + 高对比实蓝激活分支胶囊 + 卡片点击即定位右侧纸面
   if (!compact && onOpenDrawer) {
     const activeVar =
       (selectedVariantId ? variants.find(v => v.id === selectedVariantId) : undefined) ??
       variants.find(v => v.kind === 'origin') ??
       variants[0]
     const dotHex = SEC_DOT_COLOR[item.section] ?? '#64748B'
+    const previewBullets = activeVar?.contentMd ? extractPreviewBullets(activeVar.contentMd, 2) : []
 
     return (
-      <Card
-        interactive
-        padding="md"
+      <article
         onClick={() => onActivate?.()}
-        className={`flex flex-col gap-3 transition-colors ${
-          active ? 'border-[var(--brand-ring)] bg-[var(--surface-card)]' : ''
+        className={`group rounded-[var(--radius-xl)] border p-4 flex flex-col gap-3 cursor-pointer transition-colors ${
+          active
+            ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/40'
+            : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-floating)]'
         }`}
       >
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: dotHex }}
-                />
-                <span>{SEC_LABEL[item.section] || item.section}</span>
-              </span>
-              {item.period && (
+        {/* 顶行：语义微色点 + 分类 + 时间 + 轻量化操作 */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap text-[11.5px]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: dotHex }}
+              />
+              <span>{SEC_LABEL[item.section] || item.section}</span>
+            </span>
+            {item.period && (
+              <>
+                <span className="text-[var(--border-strong)]">·</span>
                 <span className="font-studio-mono text-[11.5px] text-[var(--ink-muted)]">{item.period}</span>
-              )}
-              {item.unified && <Badge tone="success">通用必带</Badge>}
-            </div>
-            <h3 className="text-[14.5px] font-semibold text-[var(--ink-primary)] leading-snug">{item.title}</h3>
+              </>
+            )}
+            {item.unified && <Badge tone="success">通用必带</Badge>}
+            {active && splitLinked && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-fg)]">
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--action-primary-bg)]" />
+                <span>右侧定位中</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-            {onOpenDerive && (
-              <Button variant="accent" size="sm" icon="sparkles" onClick={onOpenDerive}>
-                派生分支
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" icon="edit" onClick={onOpenDrawer}>
+            <Button variant="secondary" size="xs" icon="edit" onClick={onOpenDrawer}>
               编辑
             </Button>
           </div>
         </div>
 
-        {activeVar?.contentMd && (
-          <p className="text-[12.5px] text-[var(--ink-secondary)] line-clamp-3 leading-relaxed">
-            {stripMarkdownForPreview(activeVar.contentMd)}
-          </p>
+        {/* 标题 */}
+        <h3 className="text-[15px] font-semibold tracking-normal text-[var(--ink-primary)] leading-snug">
+          {item.title}
+        </h3>
+
+        {/* 可扫读 2 行要点预览 */}
+        {previewBullets.length > 0 && (
+          <ul className="space-y-1 text-[12.5px] text-[var(--ink-secondary)] leading-relaxed">
+            {previewBullets.map((line, idx) => (
+              <li key={idx} className="flex items-start gap-2">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 w-1 h-1 rounded-full bg-[var(--ink-muted)] shrink-0"
+                />
+                <span className="line-clamp-2">{line}</span>
+              </li>
+            ))}
+          </ul>
         )}
 
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[var(--border-default)]/70">
-          {variants.length > 0 ? (
-            <div className="flex items-center gap-1 flex-wrap" onClick={e => e.stopPropagation()}>
-              {variants.slice(0, 6).map(v => {
-                const isSelected = activeVar?.id === v.id
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      onActivate?.()
-                      onSelectVariant?.(v.id)
-                    }}
-                    className={`h-6 px-2.5 rounded-full text-[11.5px] font-medium truncate max-w-[150px] cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                        : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
-                  </button>
-                )
-              })}
-              {variants.length > 6 && (
-                <span className="text-[11px] font-studio-mono text-[var(--ink-muted)] px-1">
-                  +{variants.length - 6}
-                </span>
-              )}
-            </div>
-          ) : (
-            <span className="text-[11px] text-[var(--ink-muted)]">暂无分支内容</span>
+        {/* 底部分支切换条（高对比实蓝当前分支 + 清晰白底未选分支 + 1 键派生入口） */}
+        <div
+          className="flex items-center gap-1.5 flex-wrap pt-2.5 border-t border-[var(--border-default)]/80"
+          onClick={e => e.stopPropagation()}
+        >
+          <span className="text-[11px] text-[var(--ink-muted)] mr-0.5 shrink-0">
+            分支（{variants.length}）
+          </span>
+          {variants.slice(0, 6).map(v => {
+            const isSelected = activeVar?.id === v.id
+            return (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  onSelectVariant?.(v.id)
+                  onActivate?.()
+                }}
+                className={`h-7 px-3 rounded-full text-[11.5px] font-medium truncate max-w-[160px] cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                    : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
+                }`}
+              >
+                {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
+              </button>
+            )
+          })}
+          {variants.length > 6 && (
+            <button
+              type="button"
+              onClick={onOpenDrawer}
+              className="h-7 px-2.5 rounded-full bg-[var(--surface-subtle)] text-[11px] font-studio-mono text-[var(--ink-secondary)] hover:text-[var(--accent-fg)] cursor-pointer"
+            >
+              +{variants.length - 6}
+            </button>
           )}
-
-          {active && splitLinked && (
-            <span className="text-[11.5px] font-medium text-[var(--accent-fg)] shrink-0">已在右侧联动预览</span>
+          {onOpenDerive && (
+            <button
+              type="button"
+              onClick={onOpenDerive}
+              className="h-7 px-2.5 rounded-full border border-dashed border-[var(--border-floating)] text-[11.5px] font-medium text-[var(--accent-fg)] hover:border-[var(--brand-ring)] hover:bg-[var(--accent-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Icon name="sparkles" size={11.5} />
+              <span>派生分支</span>
+            </button>
           )}
         </div>
-      </Card>
+      </article>
     )
   }
 

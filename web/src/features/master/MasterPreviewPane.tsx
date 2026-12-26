@@ -1,6 +1,6 @@
-// 完整大简历实时预览与下载窗格：支持极简无模板纯文档 / 200 套官方旗舰皮肤试看与设为默认、版面设置气泡、主本/全分支双视图与 PDF/PNG/MD 下载
+// 完整大简历实时预览与下载窗格：极简纯文档 / 200 套官方旗舰皮肤试看与设为默认 + 点击左侧分块实时定位高亮 + 附件图片尺寸保护 + PDF/PNG/MD 下载
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { composeMasterResumeMd } from '../../../../shared/compose'
+import { composeMasterResumeWithLineMap } from '../../../../shared/compose'
 import type { ItemVariant, MasterItem, MasterSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
@@ -19,12 +19,32 @@ const PLAIN_SEED: TemplateSeed = {
   defaultPaper: 'a4',
 }
 
+/** 保护大简历预览中「个人图片与附件」在任意 200 套皮肤下均以规整缩略图呈现，防止 SVG/高清原图撑爆整页 */
+const MASTER_MEDIA_GUARD_CSS = `
+.head-layout .flex-layout { align-items: flex-start; }
+.head-layout img { object-fit: cover; object-position: center 20%; }
+img:not([data-cv-avatar="1"]):not([alt*="个人头像"]) {
+  max-width: 176px;
+  max-height: 132px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid #e6edf6;
+  padding: 4px;
+  background: #ffffff;
+}
+`.trim()
+
 export default function MasterPreviewPane({
   master,
   items,
   variants,
   selectedVariantByItem,
+  activeItemId,
   activeItemTitle,
+  activeBranchLabel,
+  scrollTriggerSeq = 0,
   onSaveDefaultTemplate,
   onSavePaperOpts,
   compact = false,
@@ -33,7 +53,10 @@ export default function MasterPreviewPane({
   items: MasterItem[]
   variants: Record<string, ItemVariant[]>
   selectedVariantByItem?: Record<string, string>
+  activeItemId?: string | null
   activeItemTitle?: string
+  activeBranchLabel?: string
+  scrollTriggerSeq?: number
   onSaveDefaultTemplate: (templateId: string) => Promise<void>
   onSavePaperOpts: (optsJson: string) => Promise<void>
   compact?: boolean
@@ -51,6 +74,7 @@ export default function MasterPreviewPane({
   const [opts, setOpts] = useState<PaperOptions>(() => parseStoredPaperOpts(master?.defaultPaperOptsJson))
   const [savingTpl, setSavingTpl] = useState(false)
   const [savingOpts, setSavingOpts] = useState(false)
+  const [manualLocateSeq, setManualLocateSeq] = useState(0)
   const optsSaveTimerRef = useRef<number | null>(null)
   const pendingOptsRef = useRef<PaperOptions | null>(null)
 
@@ -75,9 +99,9 @@ export default function MasterPreviewPane({
     }
   }, [onSavePaperOpts])
 
-  const masterMd = useMemo(
+  const { md: masterMd, itemLineRanges } = useMemo(
     () =>
-      composeMasterResumeMd({
+      composeMasterResumeWithLineMap({
         masterName: master?.name || '我的大简历',
         headerMd: master?.headerMd || '',
         items,
@@ -88,12 +112,31 @@ export default function MasterPreviewPane({
     [master?.name, master?.headerMd, items, variants, branchMode, selectedVariantByItem],
   )
 
+  // 计算左侧选中分块在右侧纸面上的精确 0-based 行号集合（用于持续淡蓝定位框 + 平滑滚动 + 瞬时脉冲）
+  const activeBlockLines = useMemo(() => {
+    if (!activeItemId) return []
+    const range = itemLineRanges[activeItemId]
+    if (!range) return []
+    const lines: number[] = []
+    for (let ln = range.startLine; ln <= range.endLine; ln++) {
+      lines.push(ln)
+    }
+    return lines
+  }, [activeItemId, itemLineRanges])
+
+  const effectiveHighlightKey = scrollTriggerSeq + manualLocateSeq
+
+  const effectiveOpts = useMemo<PaperOptions>(() => {
+    const mergedCss = [MASTER_MEDIA_GUARD_CSS, opts.customCss?.trim()].filter(Boolean).join('\n')
+    return { ...opts, customCss: mergedCss }
+  }, [opts])
+
   const tplMetaObj = previewTpl === 'plain' ? null : templateMeta(previewTpl)
   const tplLabel =
     previewTpl === 'plain'
       ? isEn
-        ? 'Clean Document (Plain)'
-        : '极简无模板（纯文档）'
+        ? 'Clean Document'
+        : '极简纯文档'
       : (tplMetaObj?.name ?? previewTpl)
   const isDirtyDefault = previewTpl !== savedDefaultTpl
   const seed: TemplateSeed = useMemo(() => {
@@ -114,7 +157,7 @@ export default function MasterPreviewPane({
     seed,
     title: master?.name || '我的大简历',
     md: masterMd,
-    opts,
+    opts: effectiveOpts,
     photo: '',
     targetPages: null,
     isPro: Boolean(isAuthed && me?.isPro),
@@ -162,17 +205,11 @@ export default function MasterPreviewPane({
 
   return (
     <div className="flex flex-col h-full min-h-[560px] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
-      {/* 实时大简历预览顶栏（Stitch 方案二纸墨联动栏） */}
-      <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          {compact && (
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-primary)] shrink-0">
-              <Icon name="file-text" size={14} className="text-[var(--accent-fg)]" />
-              <span>{isEn ? 'Live Master Preview' : '实时大简历预览'}</span>
-            </span>
-          )}
+      {/* 实时大简历预览顶栏（左右紧凑分组，零截断零孤立图标） */}
+      <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
           <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
-            <span className={compact ? 'max-w-[96px] truncate' : 'max-w-[130px] truncate'}>{tplLabel}</span>
+            <span className={compact ? 'max-w-[116px] truncate' : 'max-w-[150px] truncate'}>{tplLabel}</span>
           </Button>
           {isDirtyDefault ? (
             <Button variant="accent" size="sm" loading={savingTpl} onClick={() => void handleSetDefault()}>
@@ -256,7 +293,7 @@ export default function MasterPreviewPane({
           </Popover>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Tabs
             size="sm"
             ariaLabel={isEn ? 'Master CV branch display mode' : '大简历分支展示模式'}
@@ -317,15 +354,28 @@ export default function MasterPreviewPane({
         </div>
       </div>
 
-      {/* 实时联动提示条（双栏模式显示当前联动经历） */}
+      {/* 实时定位状态带：点击左侧分块即平滑滚至纸面位置，也可点右侧按钮随时回中 */}
       {compact && activeItemTitle && (
-        <div className="px-3.5 py-1.5 bg-[var(--surface-sky)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-[11.5px]">
-          <span className="text-[var(--accent-fg)] font-medium truncate">
-            {isEn ? `Synced: ${activeItemTitle}` : `当前联动：${activeItemTitle}`}
-          </span>
-          <span className="text-[var(--ink-muted)] shrink-0">
-            {isEn ? 'Click branch pills to preview live' : '点击左侧分支实时切换纸面'}
-          </span>
+        <div className="px-3.5 py-2 bg-[var(--surface-sky)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-[11.5px]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--action-primary-bg)] shrink-0" />
+            <span className="text-[var(--ink-primary)] font-medium truncate">
+              {activeItemTitle}
+            </span>
+            {activeBranchLabel && (
+              <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium shrink-0">
+                {activeBranchLabel}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setManualLocateSeq(n => n + 1)}
+            className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0 inline-flex items-center gap-1"
+          >
+            <Icon name="eye" size={11.5} />
+            <span>{isEn ? 'Locate' : '定位到此处'}</span>
+          </button>
         </div>
       )}
 
@@ -345,9 +395,12 @@ export default function MasterPreviewPane({
             md={masterMd}
             skinCss={skinUrl}
             seed={seed}
-            opts={opts}
+            opts={effectiveOpts}
             autoFit
             templateName={tplLabel}
+            activeBlockLines={compact ? activeBlockLines : undefined}
+            highlightLines={compact ? activeBlockLines : undefined}
+            highlightKey={compact ? effectiveHighlightKey : 0}
           />
         )}
       </div>

@@ -106,16 +106,34 @@ export interface ComposeMasterVariantInput {
   contentMd: string
 }
 
-export function composeMasterResumeMd(opts: {
+export interface MasterItemLineRange {
+  startLine: number
+  endLine: number
+  sectionLine: number
+}
+
+export interface ComposedMasterResume {
+  md: string
+  itemLineRanges: Record<string, MasterItemLineRange>
+}
+
+export function composeMasterResumeWithLineMap(opts: {
   masterName: string
   headerMd?: string
   items: ComposeMasterItemInput[]
   variantsByItem: Record<string, ComposeMasterVariantInput[]>
   mode: 'primary' | 'all_branches'
   selectedVariantByItem?: Record<string, string>
-}): string {
+}): ComposedMasterResume {
   const { masterName, headerMd = '', items, variantsByItem, mode, selectedVariantByItem } = opts
-  const parts: string[] = [formatHeaderBlock(headerMd, masterName)]
+  const lines: string[] = []
+  const pushText = (chunk: string) => {
+    const split = chunk.split('\n')
+    for (const s of split) lines.push(s)
+  }
+
+  pushText(formatHeaderBlock(headerMd, masterName))
+  const itemLineRanges: Record<string, MasterItemLineRange> = {}
 
   const grouped = new Map<string, ComposeMasterItemInput[]>()
   for (const sec of SECTION_KEYS) grouped.set(sec, [])
@@ -128,7 +146,9 @@ export function composeMasterResumeMd(opts: {
     if (!list.length) continue
     const sorted = [...list].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
     const secHeading = SECTION_TITLE[sec] ?? sec
-    parts.push(`\n## ${secHeading}`)
+    lines.push('')
+    const sectionLine = lines.length
+    lines.push(`## ${secHeading}`)
 
     for (const it of sorted) {
       const vs = variantsByItem[it.id] ?? []
@@ -136,16 +156,23 @@ export function composeMasterResumeMd(opts: {
       const title = it.title.trim()
 
       if (mode === 'all_branches' && vs.length > 0) {
+        lines.push('')
+        const startLine = lines.length
         if (period) {
-          parts.push(`\n{72L 28R} **${title}** || ${period}`)
+          pushText(`{72L 28R} **${title}** || ${period}`)
         } else if (title && (!SINGLE_COL_SECTIONS.has(sec) || title !== secHeading)) {
-          parts.push(`\n**${title}**`)
+          pushText(`**${title}**`)
         }
         for (const v of vs) {
           const tag = v.kind === 'origin' ? `[母本 · ${v.label}]` : `[分支 · ${v.label}]`
           const body = migrateLegacyCodeCvMd(v.contentMd.trim())
-          parts.push(`> **${tag}**`)
-          if (body) parts.push(body)
+          pushText(`> **${tag}**`)
+          if (body) pushText(body)
+        }
+        itemLineRanges[it.id] = {
+          startLine,
+          endLine: Math.max(startLine, lines.length - 1),
+          sectionLine,
         }
         continue
       }
@@ -156,25 +183,40 @@ export function composeMasterResumeMd(opts: {
         vs.find(v => v.kind === 'origin') ??
         vs[0]
       const body = migrateLegacyCodeCvMd((chosen?.contentMd ?? '').trim())
+      const startLine = lines.length
 
       if (body && (body.includes(':::') || body.includes('||'))) {
-        parts.push(body)
+        pushText(body)
       } else if (period) {
-        parts.push(`{72L 28R} **${title}** || ${period}`)
-        if (body) parts.push(body)
+        pushText(`{72L 28R} **${title}** || ${period}`)
+        if (body) pushText(body)
       } else if (SINGLE_COL_SECTIONS.has(sec)) {
         if (title && title !== secHeading && !body.startsWith('-')) {
-          parts.push(`**${title}**`)
+          pushText(`**${title}**`)
         }
-        if (body) parts.push(body)
+        if (body) pushText(body)
       } else {
-        if (title) parts.push(`**${title}**`)
-        if (body) parts.push(body)
+        if (title) pushText(`**${title}**`)
+        if (body) pushText(body)
       }
+
+      const endLine = Math.max(startLine, lines.length - 1)
+      itemLineRanges[it.id] = { startLine, endLine, sectionLine }
     }
   }
 
-  return parts.join('\n')
+  return { md: lines.join('\n'), itemLineRanges }
+}
+
+export function composeMasterResumeMd(opts: {
+  masterName: string
+  headerMd?: string
+  items: ComposeMasterItemInput[]
+  variantsByItem: Record<string, ComposeMasterVariantInput[]>
+  mode: 'primary' | 'all_branches'
+  selectedVariantByItem?: Record<string, string>
+}): string {
+  return composeMasterResumeWithLineMap(opts).md
 }
 
 export function pickNeutralPaperOpts(raw?: Record<string, unknown> | null): Record<string, unknown> {

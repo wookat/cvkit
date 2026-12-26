@@ -20,25 +20,38 @@
 .markdown-transform-html .head-layout {
   padding-bottom: 14px;
   margin-bottom: 16px;
-  border-bottom: 1px solid #d4d4d8;
+  border-bottom: 1px solid #d5e0ee;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: flex-start;
+  margin-top: 0;
 }
 .markdown-transform-html .head-layout p {
-  color: #52525B;
+  color: #4b586e;
   font-size: 12.5px;
   margin-top: 3px;
 }
 .markdown-transform-html .head-layout img {
-  width: 90px;
+  width: 88px;
   height: 112px;
   object-fit: cover;
+  object-position: center 20%;
   border-radius: 6px;
-  border: 1px solid #e4e4e7;
+  border: 1px solid #e6edf6;
   display: block;
   margin-left: auto;
 }
-.markdown-transform-html img {
-  max-width: 100%;
+.markdown-transform-html img:not([data-cv-avatar="1"]):not([alt*="个人头像"]) {
+  max-width: 176px;
+  max-height: 132px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
   border-radius: 6px;
+  border: 1px solid #e6edf6;
+  padding: 4px;
+  background: #ffffff;
+  margin: 4px auto;
 }
 .markdown-transform-html h2 {
   font-family: 'Inter', -apple-system, 'Noto Sans SC', sans-serif;

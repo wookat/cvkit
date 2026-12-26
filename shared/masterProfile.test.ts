@@ -13,21 +13,40 @@ describe('masterProfile bidirectional Markdown serializer & parser', () => {
     const input = {
       ...emptyMasterProfile(),
       name: '陈知行',
+      englishName: 'Zhixing Chen',
       gender: '男',
       birthDate: '1998.06',
       ethnicity: '汉族',
       politicalStatus: '中共党员',
       hometown: '浙江杭州',
+      hukou: '上海集体户',
       maritalStatus: '未婚',
+      healthStatus: '健康',
+      experienceYears: '3 年经验',
+      highestDegree: '硕士研究生',
+      graduationSchool: '浙江大学',
+      major: '计算机科学与技术',
+      professionalTitle: '中级工程师',
       phone: '138-0571-8826',
       email: 'spanpasscom@gmail.com',
       wechat: 'chenzhixing_dev',
+      qq: '88261024',
       city: '上海',
+      postalCode: '201203',
+      visaStatus: '可赴海外工作',
       address: '上海市浦东新区科苑路 88 号',
+      emergencyContact: '陈父 139-0000-1111',
       idCard: '33010619980615001X',
+      researchInterests: '分布式系统、智能文档理解',
+      labAffiliation: '浙江大学 CAD&CG 国家重点实验室',
+      googleScholar: 'scholar.google.com/citations?user=czx',
+      orcid: '0000-0002-1234-5678',
+      researchGate: 'researchgate.net/profile/Zhixing-Chen',
+      languageScores: 'CET-6 612 / IELTS 7.0',
       github: 'github.com/spanpass',
       website: 'https://spanpass.com',
       linkedin: 'linkedin.com/in/chenzhixing',
+      portfolio: 'dribbble.com/chenzhixing',
       avatarUrl: '/i/abc123def456.webp',
       extraImages: [
         { caption: '软件设计师证书', url: '/i/cert00112233.webp' },
@@ -41,9 +60,13 @@ describe('masterProfile bidirectional Markdown serializer & parser', () => {
 
     const md = serializeMasterProfileToHeaderMd(input)
     expect(md).toContain('::: header')
-    expect(md).toContain('# 陈知行')
+    expect(md).toContain('# 陈知行 (Zhixing Chen)')
     expect(md).toContain('![个人头像](/i/abc123def456.webp)')
     expect(md).toContain('政治面貌：中共党员')
+    expect(md).toContain('QQ：88261024')
+    expect(md).toContain('ORCID：0000-0002-1234-5678')
+    expect(md).toContain('Google Scholar：scholar.google.com/citations?user=czx')
+    expect(md).toContain('研究方向：分布式系统、智能文档理解')
     expect(md).toContain('家庭地址：上海市浦东新区科苑路 88 号')
     expect(md).toContain('身份证号：33010619980615001X')
     expect(md).toContain('![软件设计师证书](/i/cert00112233.webp)')
@@ -53,21 +76,40 @@ describe('masterProfile bidirectional Markdown serializer & parser', () => {
 
     const parsed = parseHeaderMdToProfile(md)
     expect(parsed.name).toBe('陈知行')
+    expect(parsed.englishName).toBe('Zhixing Chen')
     expect(parsed.gender).toBe('男')
     expect(parsed.birthDate).toBe('1998.06')
     expect(parsed.ethnicity).toBe('汉族')
     expect(parsed.politicalStatus).toBe('中共党员')
     expect(parsed.hometown).toBe('浙江杭州')
+    expect(parsed.hukou).toBe('上海集体户')
     expect(parsed.maritalStatus).toBe('未婚')
+    expect(parsed.healthStatus).toBe('健康')
+    expect(parsed.experienceYears).toBe('3 年经验')
+    expect(parsed.highestDegree).toBe('硕士研究生')
+    expect(parsed.graduationSchool).toBe('浙江大学')
+    expect(parsed.major).toBe('计算机科学与技术')
+    expect(parsed.professionalTitle).toBe('中级工程师')
     expect(parsed.phone).toBe('138-0571-8826')
     expect(parsed.email).toBe('spanpasscom@gmail.com')
     expect(parsed.wechat).toBe('chenzhixing_dev')
+    expect(parsed.qq).toBe('88261024')
     expect(parsed.city).toBe('上海')
+    expect(parsed.postalCode).toBe('201203')
+    expect(parsed.visaStatus).toBe('可赴海外工作')
     expect(parsed.address).toBe('上海市浦东新区科苑路 88 号')
+    expect(parsed.emergencyContact).toBe('陈父 139-0000-1111')
     expect(parsed.idCard).toBe('33010619980615001X')
+    expect(parsed.researchInterests).toBe('分布式系统、智能文档理解')
+    expect(parsed.labAffiliation).toBe('浙江大学 CAD&CG 国家重点实验室')
+    expect(parsed.googleScholar).toBe('scholar.google.com/citations?user=czx')
+    expect(parsed.orcid).toBe('0000-0002-1234-5678')
+    expect(parsed.researchGate).toBe('researchgate.net/profile/Zhixing-Chen')
+    expect(parsed.languageScores).toBe('CET-6 612 / IELTS 7.0')
     expect(parsed.github).toBe('github.com/spanpass')
     expect(parsed.website).toBe('https://spanpass.com')
     expect(parsed.linkedin).toBe('linkedin.com/in/chenzhixing')
+    expect(parsed.portfolio).toBe('dribbble.com/chenzhixing')
     expect(parsed.avatarUrl).toBe('/i/abc123def456.webp')
     expect(parsed.extraImages).toEqual([
       { caption: '软件设计师证书', url: '/i/cert00112233.webp' },

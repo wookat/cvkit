@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { composeResumeMd, SECTION_TITLE, skinHref } from './compose'
+import { composeMasterResumeWithLineMap, composeResumeMd, SECTION_TITLE, skinHref } from './compose'
 
 describe('shared/compose', () => {
   it('groups items by section, sorts by ord, and formats structured CVMD 1.0 multi-column blocks', () => {
@@ -45,5 +45,30 @@ describe('shared/compose', () => {
   it('builds normalized skin stylesheet paths with or without cv- prefix', () => {
     expect(skinHref('cv-22')).toBe('/css/style_22.css')
     expect(skinHref('10front_end')).toBe('/css/style_10front_end.css')
+  })
+
+  it('produces exact 0-based itemLineRanges for split-view Master CV preview scrolling', () => {
+    const { md, itemLineRanges } = composeMasterResumeWithLineMap({
+      masterName: '我的大简历',
+      headerMd: '# 陈知行\n:phone: 138-0000-0000',
+      items: [
+        { id: 'edu1', section: 'education', title: '浙江大学', period: '2017 - 2023', sort: 0 },
+        { id: 'work1', section: 'work', title: '星云智联', period: '2024 - 至今', sort: 0 },
+      ],
+      variantsByItem: {
+        edu1: [{ id: 'v1', label: '原始母本', kind: 'origin', contentMd: '- 硕士\n- 本科' }],
+        work1: [
+          { id: 'v2', label: '原始母本', kind: 'origin', contentMd: '- 架构负责' },
+          { id: 'v3', label: '一页精简版', kind: 'branch', contentMd: '- 精简成果' },
+        ],
+      },
+      mode: 'primary',
+      selectedVariantByItem: { work1: 'v3' },
+    })
+    const lines = md.split('\n')
+    expect(lines[itemLineRanges.edu1.startLine]).toContain('浙江大学')
+    expect(lines[itemLineRanges.edu1.endLine]).toContain('本科')
+    expect(lines[itemLineRanges.work1.startLine]).toContain('星云智联')
+    expect(lines[itemLineRanges.work1.endLine]).toContain('精简成果')
   })
 })

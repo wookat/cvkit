@@ -110,6 +110,7 @@ const LIVE_PULSE_CSS = `
 }
 [data-cv-live-pulse="1"]{animation:cvLiveFlash 2.2s ease-out forwards;border-radius:3px}
 [data-cv-module-focus="1"]{animation:cvModuleFocus 1.45s ease-out forwards;border-radius:4px}
+[data-cv-active-block="1"]{background:rgba(18,108,224,0.085);border-radius:4px;transition:background .18s ease}
 `
 
 export interface SectionHeight {
@@ -280,6 +281,8 @@ const PreviewPane = forwardRef<
     templateName?: string
     highlightLines?: number[]
     highlightKey?: number
+    /** 持续淡晴蓝高亮行号（用于大简历双栏联动清晰指示左侧所选分块在纸面上的位置） */
+    activeBlockLines?: number[]
     onMetrics?: (m: PageMetrics) => void
     onZoomChange?: (zoom: number) => void
     onUserZoomChange?: (zoom: number | 'auto') => void
@@ -324,6 +327,7 @@ const PreviewPane = forwardRef<
     templateName,
     highlightLines,
     highlightKey = 0,
+    activeBlockLines,
     onMetrics,
     onZoomChange,
     onUserZoomChange,
@@ -395,7 +399,8 @@ const PreviewPane = forwardRef<
   const moduleInteractive = Boolean(onSelectModule || onMoveModule || onDeleteModule)
   // 画布直改模式关闭模块级悬浮虚线框，杜绝与行级虚线框重叠打架；填表预览模式保留模块悬停快捷条
   const showModuleHover = moduleInteractive && !canEditCanvas
-  const needsSourceMap = canEditCanvas || highlightLines !== undefined || moduleInteractive
+  const needsSourceMap =
+    canEditCanvas || highlightLines !== undefined || activeBlockLines !== undefined || moduleInteractive
 
   const [fitZoom, setFitZoom] = useState(0.75)
   const effectiveZoom = autoFit ? fitZoom : clamp(opts.zoom ?? 1, MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM)
@@ -2090,8 +2095,23 @@ const PreviewPane = forwardRef<
           targets.push(hm)
         }
       }
-      if (targets.length > 0 && typeof targets[0].scrollIntoView === 'function') {
-        targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      if (targets.length > 0) {
+        const container = containerRef.current
+        if (container) {
+          const cRect = container.getBoundingClientRect()
+          const eRect = targets[0].getBoundingClientRect()
+          const desiredTop = Math.max(
+            0,
+            container.scrollTop + (eRect.top - cRect.top) - Math.round(cRect.height * 0.22),
+          )
+          if (typeof container.scrollTo === 'function') {
+            container.scrollTo({ top: desiredTop, behavior: 'smooth' })
+          } else {
+            container.scrollTop = desiredTop
+          }
+        } else if (typeof targets[0].scrollIntoView === 'function') {
+          targets[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        }
       }
       timer = setTimeout(() => {
         for (const hm of targets) hm.removeAttribute('data-cv-live-pulse')
@@ -2102,6 +2122,28 @@ const PreviewPane = forwardRef<
       if (timer) clearTimeout(timer)
     }
   }, [highlightKey, highlightLines, deferredMd])
+
+  // 持续淡晴蓝高亮左侧正在联动的分块范围（点击切换分块或分支时实时更新）
+  const activeBlockLinesSig = activeBlockLines?.join(',') ?? ''
+  useEffect(() => {
+    const paper = paperRef.current
+    if (!paper) return
+    const rafId = requestAnimationFrame(() => {
+      const livePaper = paperRef.current
+      if (!livePaper) return
+      for (const el of Array.from(livePaper.querySelectorAll('[data-cv-active-block="1"]'))) {
+        el.removeAttribute('data-cv-active-block')
+      }
+      if (!activeBlockLines?.length) return
+      for (const ln of activeBlockLines) {
+        const matched = livePaper.querySelectorAll(`[data-md-line="${ln}"]`)
+        for (const el of matched) {
+          ;(el as HTMLElement).setAttribute('data-cv-active-block', '1')
+        }
+      }
+    })
+    return () => cancelAnimationFrame(rafId)
+  }, [activeBlockLinesSig, activeBlockLines, deferredMd])
 
   useEffect(() => {
     return () => {
@@ -3646,8 +3688,8 @@ const PreviewPane = forwardRef<
                         <div
                           key={`sheet-${pIdx}`}
                           data-cv-page-sheet={pIdx + 1}
-                          className={`absolute left-0 right-0 border-[1.5px] pointer-events-none ${
-                            pageOver ? 'border-[var(--status-danger-solid)]' : 'border-[var(--brand-ring)]'
+                          className={`absolute left-0 right-0 border pointer-events-none ${
+                            pageOver ? 'border-[1.5px] border-[var(--status-danger-solid)]' : 'border-[var(--border-floating)]'
                           }`}
                           style={{ top: topPx, height: hPx }}
                         >
