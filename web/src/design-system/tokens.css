@@ -47,12 +47,23 @@
   --text-dense: 0.75rem;    /* 12px — Nav, secondary, dense cells */
   --text-micro: 0.6875rem;  /* 11px — Badges, labels, timestamps, kbd */
 
-  /* Precision Radii (4 / 6 / 8 / 10px) */
+  /* Precision Radii (4 / 6 / 8 / 10px / full) */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 10px;
   --radius-full: 9999px;
+
+  /* 4px Spatial Rhythm Ladder */
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
 
   /* 3-Tier Global Container Scale & Mobile Safe Area */
   --container-reading: 800px;
@@ -61,11 +72,13 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   /* Strict Z-Index Ladder */
+  --z-base: 0;
   --z-sticky: 20;
   --z-header: 30;
   --z-drawer: 55;
   --z-modal: 65;
   --z-popover: 70;
+  --z-tooltip: 75;
   --z-toast: 80;
 
   /* Snappy Studio Motion */

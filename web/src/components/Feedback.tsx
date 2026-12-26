@@ -90,14 +90,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         position="bottom-center"
         offset={24}
         mobileOffset={68}
-        style={{ zIndex: 9999 }}
+        style={{ zIndex: 'var(--z-toast)' }}
         toastOptions={{
           duration: 3200,
           style: {
             background: 'var(--surface-card)',
             color: 'var(--ink-primary)',
             border: '1px solid var(--border-floating)',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-lg)',
             boxShadow: 'none',
             fontSize: '12px',
           },
