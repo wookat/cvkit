@@ -1803,7 +1803,7 @@ export default function EditorPage({
   const colorInputVal = (() => {
     const c = opts.color || seed?.primaryBgColor || ''
     const m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
-    return m ? (m[1].length === 3 ? `#${[...m[1]].map(x => x + x).join('')}` : c) : '#0072E5'
+    return m ? (m[1].length === 3 ? `#${[...m[1]].map(x => x + x).join('')}` : c) : '#126CE0'
   })()
 
   const filteredTemplates = useMemo(() => {
@@ -2352,7 +2352,7 @@ export default function EditorPage({
       )}
 
       {showImportRescue && (
-        <div className="px-3.5 py-1.5 border-b border-[var(--brand-ring)]/40 bg-[var(--accent-soft)] text-[var(--accent-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div className="px-4 py-2 border-b border-[var(--border-default)] bg-[var(--surface-sky)] text-[var(--accent-fg)] text-xs flex items-center justify-between gap-2 flex-wrap shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Icon name="sparkles" size={14} />
             <span>外部简历已导入并自动映射为标准 CVMD 1.0。如果原始 PDF 版式较复杂或想进一步量化润色，可让 AI Agent 一键整理：</span>
@@ -2453,7 +2453,7 @@ export default function EditorPage({
                     className="h-full flex flex-col bg-[var(--surface-card)] border-l border-[var(--border-default)] overflow-hidden"
                   >
                     {/* 统一三合一顶栏：样式 | 体检 ATS | AI Agent */}
-                    <div className="h-10 px-2 border-b border-[var(--border-default)] flex items-center gap-1 shrink-0 bg-[var(--surface-card)]">
+                    <div className="h-11 px-2.5 border-b border-[var(--border-default)] flex items-center gap-1.5 shrink-0 bg-[var(--surface-card)]">
                       <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
                         {(
                           [
@@ -2475,10 +2475,10 @@ export default function EditorPage({
                                   setAiOpen(true)
                                 }
                               }}
-                              className={`h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 truncate ${
+                              className={`h-7 px-1.5 rounded-[var(--radius-sm)] text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 truncate ${
                                 active
                                   ? tabKey === 'ai'
-                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/60 font-semibold'
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                                     : 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)] font-semibold'
                                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                               }`}
@@ -2542,7 +2542,7 @@ export default function EditorPage({
                 aiPopout
                   ? 'fixed right-5 top-14 bottom-5 w-[min(680px,calc(100vw-40px))] z-[var(--z-modal)] rounded-[var(--radius-xl)] border border-[var(--border-floating)] bg-[var(--surface-card)] overflow-hidden flex flex-col'
                   : inspectorOpen && rightDockTab === 'ai'
-                    ? 'absolute right-0 top-10 bottom-0 z-[var(--z-sticky)] flex flex-col bg-[var(--surface-card)] border-l border-[var(--border-default)] overflow-hidden'
+                    ? 'absolute right-0 top-11 bottom-0 z-[var(--z-sticky)] flex flex-col bg-[var(--surface-card)] border-l border-[var(--border-default)] overflow-hidden'
                     : 'hidden'
               }
               style={!aiPopout && inspectorOpen && rightDockTab === 'ai' ? { width: rightDockWidth } : undefined}

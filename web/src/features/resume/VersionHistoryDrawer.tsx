@@ -135,7 +135,7 @@ export default function VersionHistoryDrawer({
     >
       <div className="space-y-3">
         {/* Word 风格版本时间轴控制条：撤回上一版 / 回放下一版 / 自动回放 / 立即保存快照 */}
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-2.5 space-y-2">
+        <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[var(--ink-primary)] inline-flex items-center gap-1.5">
               <Icon name="history" size={14} className="text-[var(--accent-fg)]" />
@@ -221,9 +221,9 @@ export default function VersionHistoryDrawer({
 
         {/* 当前编辑稿锚点 */}
         <div
-          className={`rounded-[var(--radius-lg)] border p-3 flex items-center justify-between gap-2 transition-colors ${
+          className={`rounded-[var(--radius-xl)] border p-3.5 flex items-center justify-between gap-2 transition-colors ${
             previewIdx < 0
-              ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/50'
+              ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]'
               : 'border-[var(--border-default)] bg-[var(--surface-card)]'
           }`}
         >
@@ -265,10 +265,10 @@ export default function VersionHistoryDrawer({
               return (
                 <div
                   key={v.id}
-                  className={`rounded-[var(--radius-lg)] border p-3 flex items-start justify-between gap-3 transition-colors ${
+                  className={`rounded-[var(--radius-xl)] border p-3.5 flex items-start justify-between gap-3 transition-colors ${
                     isSelected
-                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/55'
-                      : 'border-[var(--border-default)] bg-[var(--surface-canvas)] hover:border-[var(--border-strong)]'
+                      ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]'
+                      : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   <button

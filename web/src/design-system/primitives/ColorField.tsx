@@ -29,7 +29,7 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 function hexToHsv(hex: string): { h: number; s: number; v: number } {
-  const clean = HEX_RE.test(hex) ? hex.slice(1) : '0072E5'
+  const clean = HEX_RE.test(hex) ? hex.slice(1) : '126CE0'
   const r = Number.parseInt(clean.slice(0, 2), 16) / 255
   const g = Number.parseInt(clean.slice(2, 4), 16) / 255
   const b = Number.parseInt(clean.slice(4, 6), 16) / 255
@@ -71,8 +71,8 @@ function hsvToHex(h: number, s: number, v: number): string {
 
 const SIZE_CLS: Record<'xs' | 'sm' | 'md', string> = {
   xs: 'h-6 px-2 text-[11px] rounded-[var(--radius-sm)]',
-  sm: 'h-7 px-2.5 text-[12px] rounded-[var(--radius-md)]',
-  md: 'h-8 px-2.5 text-[13px] rounded-[var(--radius-md)]',
+  sm: 'h-8 px-2.5 text-[12.5px] rounded-[var(--radius-md)]',
+  md: 'h-9 px-3 text-[13px] rounded-[var(--radius-md)]',
 }
 
 export function ColorField({
@@ -87,7 +87,7 @@ export function ColorField({
 }: ColorFieldProps) {
   const isHex = HEX_RE.test(value)
   const specialHit = useMemo(() => specialOptions.find(s => s.value === value) ?? null, [specialOptions, value])
-  const [hsv, setHsv] = useState(() => hexToHsv(isHex ? value : '#0072E5'))
+  const [hsv, setHsv] = useState(() => hexToHsv(isHex ? value : '#126CE0'))
   const [hexDraft, setHexDraft] = useState(isHex ? value.toUpperCase() : '')
   const svRef = useRef<HTMLDivElement>(null)
   const hueRef = useRef<HTMLDivElement>(null)
@@ -243,7 +243,7 @@ export function ColorField({
               aria-label="自定义十六进制色值"
               controlSize="sm"
               className="font-studio-mono uppercase"
-              placeholder="#0072E5"
+              placeholder="#126CE0"
               value={hexDraft}
               onChange={e => {
                 const raw = e.target.value.trim()

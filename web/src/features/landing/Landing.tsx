@@ -108,42 +108,42 @@ export default function Landing({
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 56px 纯白极简官网顶栏 */}
-      <header className="sticky top-0 z-[var(--z-header)] h-14 border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+      {/* 60px 纯白极简官网顶栏 */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[60px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
         <div className="max-w-[1200px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <a
               href="/"
-              className="flex items-center gap-2 font-semibold text-[14px] tracking-tight text-[var(--ink-primary)] shrink-0"
+              className="flex items-center gap-2 font-semibold text-[15px] tracking-normal text-[var(--ink-primary)] shrink-0"
             >
-              <BrandMark size={18} />
+              <BrandMark size={20} />
               <span>cvkit</span>
             </a>
-            <nav aria-label="官网导航" className="hidden md:flex items-center gap-1 text-[12px] font-medium">
+            <nav aria-label="官网导航" className="hidden md:flex items-center gap-1 text-[13px] font-medium">
               <button
                 type="button"
                 onClick={onEnter}
-                className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
               >
                 {t('nav.templates')}
               </button>
               <button
                 type="button"
                 onClick={onGoResumes}
-                className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
               >
                 {t('nav.resumes')}
               </button>
               <button
                 type="button"
                 onClick={onGoDocs}
-                className="h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
               >
                 {t('nav.docs')}
               </button>
               <a
                 href="/gallery"
-                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                className="inline-flex items-center gap-1 h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
                 <span>{t('landing.nav.gallery')}</span>
                 <Icon name="external-link" size={12} />
@@ -235,7 +235,11 @@ export default function Landing({
             </Badge>
           </div>
 
-          <h1 className="text-[28px] sm:text-[36px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink-primary)]">
+          <h1
+            className={`text-[28px] sm:text-[38px] font-bold leading-[1.2] text-[var(--ink-primary)] ${
+              locale === 'en' ? 'tracking-[-0.03em]' : 'tracking-normal'
+            }`}
+          >
             {t('landing.hero.h1')}
           </h1>
 
@@ -564,25 +568,25 @@ export default function Landing({
 
         {/* 3. 3 类用户群体价值卡片 */}
         <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-14 space-y-5">
-          <h2 className="text-[16px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)] text-center">
+          <h2 className="text-[18px] sm:text-[22px] font-semibold tracking-normal text-[var(--ink-primary)] text-center">
             {t('landing.persona.title')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {PERSONAS.map(card => (
               <div
                 key={card.titleKey}
-                className="p-5 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)] border border-[var(--border-default)] space-y-2.5"
+                className="p-5 rounded-[var(--radius-xl)] bg-[var(--surface-sky)]/75 border border-[var(--border-default)] space-y-2.5"
               >
                 <div className="flex items-center gap-2">
-                  <div className={`w-7 h-7 rounded-[var(--radius-md)] flex items-center justify-center ${card.tone}`}>
+                  <div className={`w-8 h-8 rounded-[var(--radius-md)] flex items-center justify-center ${card.tone}`}>
                     <Icon name={card.icon} size={16} />
                   </div>
-                  <span className="text-[12px] font-semibold text-[var(--ink-secondary)]">{t(card.tagKey)}</span>
+                  <span className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">{t(card.tagKey)}</span>
                 </div>
-                <h3 className="text-[14px] font-semibold text-[var(--ink-primary)] leading-snug">
+                <h3 className="text-[14.5px] font-semibold text-[var(--ink-primary)] leading-snug">
                   {t(card.titleKey)}
                 </h3>
-                <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">{t(card.descKey)}</p>
+                <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed">{t(card.descKey)}</p>
               </div>
             ))}
           </div>
@@ -592,12 +596,12 @@ export default function Landing({
         <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-14">
           <div className="flex items-end justify-between gap-4 mb-5 flex-wrap">
             <div>
-              <h2 className="text-[16px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
+              <h2 className="text-[18px] sm:text-[22px] font-semibold tracking-normal text-[var(--ink-primary)]">
                 {t('landing.featured.title')}
               </h2>
-              <p className="text-[12px] text-[var(--ink-secondary)] mt-1">{t('landing.featured.subtitle')}</p>
+              <p className="text-[12.5px] text-[var(--ink-secondary)] mt-1">{t('landing.featured.subtitle')}</p>
             </div>
-            <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter}>
+            <Button variant="accent" size="sm" iconRight="arrow-right" onClick={onEnter}>
               {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
             </Button>
           </div>
@@ -626,7 +630,7 @@ export default function Landing({
                         {tags.join(' · ') || '全行业通用'}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[12px] font-medium px-2 py-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent-fg)] transition-colors">
+                    <span className="shrink-0 text-[12px] font-medium px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] group-hover:bg-[var(--action-primary-bg)] group-hover:text-[var(--action-primary-fg)] transition-colors">
                       {t('landing.featured.use')}
                     </span>
                   </div>
@@ -638,13 +642,13 @@ export default function Landing({
 
         {/* 底部极简 1 行开发者入口条（不喧宾夺主，直达账号中心 AI 助手接入） */}
         <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-12">
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] min-w-0">
               <Icon name="code" size={14} className="text-[var(--accent-fg)] shrink-0" />
               <span>{t('landing.devbar.text')}</span>
             </div>
             <Button
-              variant="secondary"
+              variant="accent"
               size="sm"
               iconRight="arrow-right"
               onClick={onGoAccountAgent ?? onGoAccount}

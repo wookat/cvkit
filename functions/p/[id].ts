@@ -95,20 +95,20 @@ export const onRequestGet: PagesFunction = async context => {
 <meta name="description" content="${esc((p.content || '').slice(0, 150))}">
 <link rel="canonical" href="${esc(`${origin}/p/${encodeURIComponent(id)}`)}">
 <link rel="icon" href="/favicon.svg">
-<style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCanvas};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans};line-height:1.8}
+<style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans};line-height:1.8}
 ${SSR_NAV_CSS}
-.wrap{max-width:820px;margin:0 auto;padding:24px 16px 48px}
+.wrap{max-width:820px;margin:0 auto;padding:28px 20px 56px}
 .top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 a.back{color:${DESIGN_TOKENS.colors.inkSecondary};font-size:13px;text-decoration:none}a.back:hover{color:${DESIGN_TOKENS.colors.inkPrimary}}
-.open-cta{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:${DESIGN_TOKENS.radii.md};background:${BRAND.primaryHex};color:#fff;font-size:12.5px;font-weight:500;text-decoration:none}
+.open-cta{display:inline-flex;align-items:center;gap:6px;padding:7px 15px;border-radius:${DESIGN_TOKENS.radii.full};background:${BRAND.primaryHex};color:#fff;font-size:12.5px;font-weight:600;text-decoration:none}
 .open-cta:hover{background:${BRAND.primaryHoverHex}}
-.paper{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.lg};padding:24px 28px;margin-top:14px}
-h1{font-size:22px;margin:0 0 10px;letter-spacing:-.02em}h2{font-size:17px;margin-top:22px}h3{font-size:15px}
+.paper{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.xl};padding:26px 30px;margin-top:16px}
+h1{font-size:23px;margin:0 0 10px;letter-spacing:0}h2{font-size:17px;margin-top:22px;letter-spacing:0}h3{font-size:15px}
 .meta{color:${DESIGN_TOKENS.colors.inkMuted};font-size:12.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.badge{background:${BRAND.accentSoftHex};color:${BRAND.primaryHoverHex};border-radius:${DESIGN_TOKENS.radii.sm};padding:1px 7px;font-size:11.5px;font-weight:500}
-article{border-top:1px solid ${DESIGN_TOKENS.colors.borderDefault};padding-top:16px;font-size:14.5px;color:${DESIGN_TOKENS.colors.inkPrimary}}
+.badge{background:${BRAND.accentSoftHex};color:${DESIGN_TOKENS.colors.accentFg};border-radius:${DESIGN_TOKENS.radii.full};padding:2px 9px;font-size:11.5px;font-weight:500}
+article{border-top:1px solid ${DESIGN_TOKENS.colors.borderDefault};padding-top:18px;font-size:14.5px;color:${DESIGN_TOKENS.colors.inkPrimary}}
 article ul{padding-left:20px;margin:8px 0}article li{margin:4px 0}
-article blockquote{margin:10px 0;padding:8px 14px;border-left:3px solid ${BRAND.primaryHex};background:${DESIGN_TOKENS.colors.surfaceSubtle};color:${DESIGN_TOKENS.colors.inkSecondary}}
+article blockquote{margin:10px 0;padding:10px 16px;border-left:3px solid ${BRAND.primaryHex};border-radius:0 ${DESIGN_TOKENS.radii.md} ${DESIGN_TOKENS.radii.md} 0;background:${DESIGN_TOKENS.colors.surfaceSky};color:${DESIGN_TOKENS.colors.inkSecondary}}
 article code{background:${DESIGN_TOKENS.colors.surfaceSubtle};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.sm};padding:1px 5px;font-size:12.5px;font-family:${DESIGN_TOKENS.fonts.mono}}</style></head><body>
 ${ssrHeaderHtml('community')}
 <main class="wrap">

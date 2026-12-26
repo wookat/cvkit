@@ -75,7 +75,7 @@ export function SectionHeader({
       <div className="min-w-0 space-y-0.5">
         <div className="flex items-center gap-2 flex-wrap">
           {icon && <Icon name={icon} size={15} className="text-[var(--accent-fg)] shrink-0" />}
-          <h2 className="text-[16px] font-semibold tracking-tight text-[var(--ink-primary)] leading-snug">
+          <h2 className="text-[16px] font-semibold tracking-normal text-[var(--ink-primary)] leading-snug">
             {title}
           </h2>
           {badge !== undefined && (

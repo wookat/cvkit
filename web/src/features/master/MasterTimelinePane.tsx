@@ -146,11 +146,11 @@ export default function MasterTimelinePane({
                   return (
                     <div
                       key={String(act.id)}
-                      className="relative rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2.5 space-y-1.5"
+                      className="relative rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 py-3 space-y-1.5"
                     >
                       <span
                         aria-hidden="true"
-                        className="absolute -left-[17px] top-3.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--surface-card)] bg-[var(--comp-fg)]"
+                        className="absolute -left-[17px] top-4 w-2.5 h-2.5 rounded-full border-2 border-[var(--surface-card)] bg-[var(--accent-fg)]"
                       />
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0">

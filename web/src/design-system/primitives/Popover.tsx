@@ -114,17 +114,17 @@ export function DropdownMenu({
         >
           <BaseMenu.Popup
             style={{ animation: 'studioPopIn var(--dur-fast) var(--ease-out)' }}
-            className={`rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1 ${widthClass}`}
+            className={`rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1.5 ${widthClass}`}
           >
             {items.map(item => (
               <Fragment key={item.id}>
-                {item.dividerBefore && <BaseMenu.Separator className="my-1 h-px bg-[var(--border-default)]" />}
+                {item.dividerBefore && <BaseMenu.Separator className="my-1.5 h-px bg-[var(--border-default)]" />}
                 {item.href ? (
                   <BaseMenu.LinkItem
                     href={item.href}
                     target={item.external ? '_blank' : undefined}
                     rel={item.external ? 'noreferrer' : undefined}
-                    className="flex items-center gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12px] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] data-[highlighted]:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                    className="flex items-center gap-2 w-full rounded-[var(--radius-md)] px-3 py-2 text-left text-[12.5px] text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] data-[highlighted]:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
                   >
                     {item.icon && <Icon name={item.icon} size={14} className="text-[var(--ink-secondary)]" />}
                     <span className="flex-1 truncate">{item.label}</span>
@@ -134,7 +134,7 @@ export function DropdownMenu({
                   <BaseMenu.Item
                     disabled={item.disabled}
                     onClick={() => item.onSelect?.()}
-                    className={`flex items-center gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[12px] cursor-pointer transition-colors data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed ${
+                    className={`flex items-center gap-2 w-full rounded-[var(--radius-md)] px-3 py-2 text-left text-[12.5px] cursor-pointer transition-colors data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed ${
                       item.danger
                         ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] data-[highlighted]:bg-[var(--status-danger-bg)]'
                         : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] data-[highlighted]:bg-[var(--surface-subtle)]'

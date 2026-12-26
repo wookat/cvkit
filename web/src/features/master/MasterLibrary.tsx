@@ -42,7 +42,7 @@ function SortableRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-l-2 border-l-[var(--comp-fg)] border-y-0 border-r-0 bg-[var(--surface-subtle)] px-2 py-1.5 mb-1.5 max-w-full overflow-hidden"
+      className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-l-2 border-l-[var(--accent-fg)] border-y-0 border-r-0 bg-[var(--surface-sky)] px-2 py-1.5 mb-1.5 max-w-full overflow-hidden"
     >
       <button
         type="button"
@@ -288,7 +288,7 @@ export default function MasterLibrary({
               ))}
             </Select>
           ) : (
-            <span className="text-xs font-semibold text-[var(--comp-fg)] flex-1 truncate">大简历母库</span>
+            <span className="text-xs font-semibold text-[var(--accent-fg)] flex-1 truncate">大简历母库</span>
           )}
           <Button
             variant="ghost"
@@ -357,7 +357,7 @@ export default function MasterLibrary({
       )}
 
       <div>
-        <div className="text-[11px] font-semibold text-[var(--ink-secondary)] mb-1.5 uppercase tracking-wide">
+        <div className="text-[11.5px] font-semibold text-[var(--ink-secondary)] mb-1.5">
           已选条目（拖拽排序）
         </div>
         <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>

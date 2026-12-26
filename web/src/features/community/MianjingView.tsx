@@ -337,7 +337,7 @@ export default function MianjingView({
             {detail.round && <Badge tone="neutral">{detail.round}</Badge>}
             {detail.result && <Badge tone="success">{detail.result}</Badge>}
           </div>
-          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
+          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-normal text-[var(--ink-primary)]">
             {detail.title}
           </h2>
           <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)] flex-wrap">
@@ -363,9 +363,9 @@ export default function MianjingView({
         </div>
 
         {detail.resumeClaim && (
-          <Card variant="component" padding="md" className="space-y-2.5">
+          <Card variant="sky" padding="md" className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--comp-fg)]">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--accent-fg)]">
                 <Icon name="quote" size={14} />
                 <span>{isEn ? 'Resume Claim Deep-Dived in Interview' : '面试中被重点深挖的简历原句'}</span>
               </div>
@@ -477,7 +477,7 @@ export default function MianjingView({
                   </div>
                   <div className="text-[14px] font-semibold text-[var(--ink-primary)]">{m.title}</div>
                   {m.resumeClaim && (
-                    <div className="text-[12px] text-[var(--comp-fg)] bg-[var(--comp-soft)] px-2.5 py-1.5 rounded-[var(--radius-md)] line-clamp-2">
+                    <div className="text-[12px] text-[var(--accent-fg)] bg-[var(--surface-sky)] px-2.5 py-1.5 rounded-[var(--radius-md)] line-clamp-2">
                       深挖原句：{m.resumeClaim}
                     </div>
                   )}
@@ -509,7 +509,7 @@ export default function MianjingView({
                   {m.title}
                 </div>
                 {m.resumeClaim ? (
-                  <div className="text-[11.5px] text-[var(--comp-fg)] truncate">
+                  <div className="text-[11.5px] text-[var(--accent-fg)] truncate">
                     深挖原句：{m.resumeClaim}
                   </div>
                 ) : m.summary ? (

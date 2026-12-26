@@ -411,13 +411,13 @@ export default function MasterAgentDock({
   }
 
   return (
-    <div className="flex flex-col h-full rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+    <div className="flex flex-col h-full rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
       {/* 顶部控制条 */}
-      <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Icon name="sparkles" size={14} className="text-[var(--comp-fg)] shrink-0" />
+          <Icon name="sparkles" size={14} className="text-[var(--accent-fg)] shrink-0" />
           <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">大简历 AI Agent</span>
-          <Badge tone={isLocalMaster ? 'neutral' : 'component'}>{isLocalMaster ? '本地模式' : '云端同步'}</Badge>
+          <Badge tone={isLocalMaster ? 'neutral' : 'accent'}>{isLocalMaster ? '本地模式' : '云端同步'}</Badge>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {headerExtra}
@@ -485,7 +485,7 @@ export default function MasterAgentDock({
           <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
             {messages.length === 0 ? (
               <div className="space-y-3 py-2">
-                <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/45 p-3 space-y-1">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 space-y-1">
                   <div className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
                     直接对话维护你的“个人大简历”
                   </div>
@@ -500,7 +500,7 @@ export default function MasterAgentDock({
                       key={chip}
                       type="button"
                       onClick={() => void sendCloudMessage(chip)}
-                      className="w-full text-left px-2.5 py-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:bg-[var(--surface-subtle)] text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
+                      className="w-full text-left px-3 py-2.5 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:bg-[var(--surface-sky)] text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
                     >
                       {chip}
                     </button>
@@ -511,7 +511,7 @@ export default function MasterAgentDock({
               messages.map(m => (
                 <div key={m.id} className={`flex flex-col gap-1.5 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                   {m.role === 'user' ? (
-                    <div className="max-w-[90%] rounded-[var(--radius-lg)] bg-[var(--accent-soft)] text-[var(--ink-primary)] px-3 py-2 text-[12.5px] leading-relaxed whitespace-pre-wrap">
+                    <div className="max-w-[90%] rounded-[var(--radius-lg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] px-3.5 py-2 text-[12.5px] leading-relaxed whitespace-pre-wrap">
                       {m.content}
                     </div>
                   ) : (
@@ -575,7 +575,7 @@ export default function MasterAgentDock({
                           {m.createdResumes.map(r => (
                             <div
                               key={r.id}
-                              className="p-2.5 rounded-[var(--radius-md)] border border-[var(--comp-border)] bg-[var(--comp-soft)]/50 flex items-center justify-between gap-2"
+                              className="p-3 rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--surface-sky)] flex items-center justify-between gap-2"
                             >
                               <div className="min-w-0">
                                 <div className="text-[12px] font-semibold text-[var(--ink-primary)] truncate">
@@ -605,7 +605,7 @@ export default function MasterAgentDock({
                       )}
 
                       {m.content && (
-                        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] px-3 py-2 text-[12.5px] text-[var(--ink-primary)] leading-relaxed whitespace-pre-wrap">
+                        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)]/70 px-3 py-2 text-[12.5px] text-[var(--ink-primary)] leading-relaxed whitespace-pre-wrap">
                           {m.content}
                         </div>
                       )}
@@ -617,13 +617,13 @@ export default function MasterAgentDock({
                       )}
 
                       {m.followUps && m.followUps.length > 0 && !streaming && (
-                        <div className="flex flex-wrap gap-1 pt-0.5">
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
                           {m.followUps.map(f => (
                             <button
                               key={f}
                               type="button"
                               onClick={() => void sendCloudMessage(f)}
-                              className="px-2 py-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                              className="px-2.5 py-1 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:bg-[var(--surface-sky)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
                             >
                               {f}
                             </button>

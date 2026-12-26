@@ -356,7 +356,7 @@ export default function DocsPage({
               if (!items.length) return null
               return (
                 <div key={cat} className="space-y-1">
-                  <div className="px-2 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                  <div className="px-2.5 text-[11.5px] font-medium text-[var(--ink-muted)]">
                     {cat}
                   </div>
                   {items.map(ch => {
@@ -392,13 +392,13 @@ export default function DocsPage({
           </nav>
 
           {/* 底部快速直达操作卡 */}
-          <div className="p-3 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/60 space-y-2">
-            <div className="text-[11.5px] font-semibold text-[var(--ink-primary)]">边看边动手</div>
+          <div className="p-3.5 rounded-[var(--radius-xl)] border border-[var(--accent-border)]/70 bg-[var(--surface-sky)] space-y-2.5">
+            <div className="text-[12px] font-semibold text-[var(--ink-primary)]">边看边动手</div>
             <div className="flex flex-col gap-1.5">
               <Button variant="primary" size="sm" icon="layout-grid" className="w-full" onClick={onGoTemplates}>
                 挑选 200 套旗舰模板
               </Button>
-              <Button variant="secondary" size="sm" icon="key" className="w-full" onClick={onGoAgentHub}>
+              <Button variant="accent" size="sm" icon="key" className="w-full" onClick={onGoAgentHub}>
                 签发 Agent 密钥
               </Button>
             </div>
@@ -415,7 +415,7 @@ export default function DocsPage({
                 第 {active.order} / {chapters.length} 章 · {active.readTime}
               </span>
             </div>
-            <h1 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+            <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-normal text-[var(--ink-primary)] leading-snug">
               {active.title}
             </h1>
             <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{active.summary}</p>
@@ -426,7 +426,7 @@ export default function DocsPage({
                 <a
                   key={sec.id}
                   href={`#${sec.id}`}
-                  className="inline-flex items-center h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/60 hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] transition-colors"
+                  className="inline-flex items-center h-7 px-3 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11.5px] font-medium text-[var(--ink-secondary)] transition-colors"
                 >
                   {sec.heading.replace(/`/g, '')}
                 </a>
@@ -447,7 +447,7 @@ export default function DocsPage({
           <div className="space-y-8">
             {active.sections.map(sec => (
               <section key={sec.id} id={sec.id} className="scroll-mt-16 space-y-3.5">
-                <h2 className="text-[16px] font-semibold tracking-tight text-[var(--ink-primary)] pb-1.5 border-b border-[var(--border-default)]">
+                <h2 className="text-[16px] font-semibold tracking-normal text-[var(--ink-primary)] pb-1.5 border-b border-[var(--border-default)]">
                   {renderInlineCode(sec.heading)}
                 </h2>
 

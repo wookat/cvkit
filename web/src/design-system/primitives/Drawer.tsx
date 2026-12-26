@@ -66,26 +66,26 @@ export function Drawer({
             {hideHeader ? (
               <BaseDialog.Title className="sr-only">{title}</BaseDialog.Title>
             ) : (
-              <div className="flex items-start justify-between gap-3 px-4 py-3.5 border-b border-[var(--border-default)] shrink-0">
+              <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border-default)] shrink-0">
                 <div className="min-w-0">
-                  <BaseDialog.Title className="text-[14px] font-semibold leading-snug truncate">
+                  <BaseDialog.Title className="text-[15px] font-semibold leading-snug truncate">
                     {title}
                   </BaseDialog.Title>
                   {description && (
-                    <BaseDialog.Description className="text-xs text-[var(--ink-secondary)] mt-0.5 leading-relaxed">
+                    <BaseDialog.Description className="text-[12.5px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
                       {description}
                     </BaseDialog.Description>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {headerExtra}
-                  <BaseDialog.Close render={<IconButton icon="x" label="关闭抽屉" size="sm" />} />
+                  <BaseDialog.Close render={<IconButton icon="x" label="关闭抽屉" size="sm" className="rounded-full" />} />
                 </div>
               </div>
             )}
-            <div className={`flex-1 min-h-0 ${bodyClassName ?? 'overflow-auto p-4'}`}>{children}</div>
+            <div className={`flex-1 min-h-0 ${bodyClassName ?? 'overflow-auto p-5'}`}>{children}</div>
             {footer && (
-              <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-[var(--border-default)] bg-[var(--surface-card)] shrink-0">
+              <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-default)] bg-[var(--surface-subtle)]/40 shrink-0">
                 {footer}
               </div>
             )}

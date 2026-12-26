@@ -805,14 +805,14 @@ export default function LiveWatchPage({
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-      {/* 44px Figma Studio UI3 实时协作导演台顶栏 */}
-      <header className="h-11 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-3 sm:px-4 flex items-center gap-2">
+      {/* 52px 纯白晴蓝实时协作导演台顶栏 */}
+      <header className="h-[52px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-4 flex items-center gap-2.5">
         <button
           type="button"
           onClick={() => navigate({ page: 'templates' })}
-          className="inline-flex items-center gap-2 font-semibold text-[13.5px] tracking-tight text-[var(--ink-primary)] cursor-pointer shrink-0"
+          className="inline-flex items-center gap-2 font-semibold text-[14px] tracking-normal text-[var(--ink-primary)] cursor-pointer shrink-0"
         >
-          <BrandMark size={18} />
+          <BrandMark size={20} />
           <span>cvkit</span>
         </button>
 
@@ -825,7 +825,7 @@ export default function LiveWatchPage({
         {/* 中心实时状态胶囊：正在执行什么 / 回放态 / 实时监听中 */}
         <div className="flex-1 flex items-center justify-center min-w-0">
           {liveStatus || dispatchingAi ? (
-            <div className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[11px] font-medium text-[var(--accent-fg)] max-w-full">
+            <div className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-[var(--accent-soft)] text-[11.5px] font-medium text-[var(--accent-fg)] max-w-full">
               <span className="w-2 h-2 rounded-full bg-[var(--accent-fg)] animate-pulse shrink-0" />
               <span className="truncate">
                 {dispatchingAi
@@ -836,7 +836,7 @@ export default function LiveWatchPage({
               </span>
             </div>
           ) : isHistoricalView || compareOpen ? (
-            <div className="inline-flex items-center gap-2 h-6 px-2.5 rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[11px] font-medium text-[var(--status-warning-fg)]">
+            <div className="inline-flex items-center gap-2 h-7 px-3 rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[11.5px] font-medium text-[var(--status-warning-fg)]">
               <span className="truncate">
                 {compareOpen
                   ? isEn
@@ -1115,7 +1115,7 @@ export default function LiveWatchPage({
 
               {/* 底部电影式时间轴回放控制条 */}
               {playbackTrack.length > 0 && (
-                <div className="h-11 px-3 border-t border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-2.5 shrink-0 text-xs">
+                <div className="h-12 px-4 border-t border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-3 shrink-0 text-xs">
                   <div className="flex items-center gap-1 shrink-0">
                     <IconButton
                       icon="skip-back"
@@ -1219,13 +1219,13 @@ export default function LiveWatchPage({
             aria-label="Agent 实时导演控制台"
             className="w-[328px] shrink-0 border-l border-[var(--border-default)] bg-[var(--surface-card)] flex flex-col overflow-hidden"
           >
-            <div className="h-10 px-2 border-b border-[var(--border-default)] flex items-center gap-1 shrink-0">
+            <div className="h-11 px-2.5 border-b border-[var(--border-default)] flex items-center gap-1.5 shrink-0">
               <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
                 <button
                   type="button"
                   aria-pressed={sidebarTab === 'timeline'}
                   onClick={() => setSidebarTab('timeline')}
-                  className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 ${
+                  className={`h-7 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 ${
                     sidebarTab === 'timeline'
                       ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -1239,9 +1239,9 @@ export default function LiveWatchPage({
                   type="button"
                   aria-pressed={sidebarTab === 'guidance'}
                   onClick={() => setSidebarTab('guidance')}
-                  className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 ${
+                  className={`h-7 px-2 rounded-[var(--radius-sm)] text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1 ${
                     sidebarTab === 'guidance'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/50 font-semibold'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
@@ -1279,10 +1279,10 @@ export default function LiveWatchPage({
                     return (
                       <div
                         key={item.id}
-                        className={`rounded-[var(--radius-md)] border p-2.5 space-y-1.5 transition-colors ${
+                        className={`rounded-[var(--radius-lg)] border p-3 space-y-1.5 transition-colors ${
                           isSelected
-                            ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/30'
-                            : 'border-[var(--border-default)] bg-[var(--surface-subtle)]/45 hover:border-[var(--border-strong)]'
+                            ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]'
+                            : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
@@ -1513,9 +1513,9 @@ export default function LiveWatchPage({
                       {openGuidance.map((g, idx) => (
                         <div
                           key={g.id}
-                          className={`rounded-[var(--radius-md)] border p-2.5 space-y-2 transition-colors ${
+                          className={`rounded-[var(--radius-lg)] border p-3 space-y-2 transition-colors ${
                             activePinId === g.id
-                              ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/30'
+                              ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]'
                               : 'border-[var(--border-default)] bg-[var(--surface-card)]'
                           }`}
                         >

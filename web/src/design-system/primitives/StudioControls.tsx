@@ -27,9 +27,9 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       aria-label={label}
-      className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border border-[var(--border-control)] p-[1px] cursor-pointer transition-colors duration-100 bg-[var(--surface-hover)] data-[checked]:bg-[var(--action-primary-bg)] data-[checked]:border-transparent disabled:opacity-50 disabled:cursor-not-allowed ${hideLabel ? className : ''}`}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent p-0.5 cursor-pointer transition-colors duration-150 bg-[var(--border-control)] data-[checked]:bg-[var(--action-primary-bg)] disabled:opacity-50 disabled:cursor-not-allowed ${hideLabel ? className : ''}`}
     >
-      <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-[var(--action-primary-fg)] transition-transform duration-100 translate-x-0 data-[checked]:translate-x-3.5" />
+      <BaseSwitch.Thumb className="block h-4 w-4 rounded-full bg-[var(--action-primary-fg)] transition-transform duration-150 translate-x-0 data-[checked]:translate-x-4" />
     </BaseSwitch.Root>
   )
   if (hideLabel) return control
@@ -82,7 +82,7 @@ export function Slider({
       <BaseSlider.Control className="flex w-full items-center cursor-pointer">
         <BaseSlider.Track className="relative h-1 w-full rounded-full bg-[var(--surface-hover)]">
           <BaseSlider.Indicator className="h-full rounded-full bg-[var(--action-primary-bg)]" />
-          <BaseSlider.Thumb className="h-3 w-3 rounded-full bg-[var(--action-primary-bg)] border-2 border-[var(--surface-card)] cursor-pointer" />
+          <BaseSlider.Thumb className="h-3.5 w-3.5 rounded-full bg-[var(--action-primary-bg)] border-2 border-[var(--surface-card)] cursor-pointer" />
         </BaseSlider.Track>
       </BaseSlider.Control>
     </BaseSlider.Root>

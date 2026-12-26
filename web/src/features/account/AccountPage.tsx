@@ -199,7 +199,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 href="https://account.zalize.com/"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] transition-colors"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
               >
                 <span>{isEn ? 'Z Account' : 'Z Account 中心'}</span>
                 <Icon name="external-link" size={12} />
@@ -222,13 +222,14 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
         }
       />
 
-      {/* 清晰 4 栏目分页导航条 */}
-      <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--border-default)] pb-3">
+      {/* 清晰 4 栏目下划线导航条 */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <Tabs
-          size="md"
+          variant="underline"
           ariaLabel={isEn ? 'Account sections' : '账号与会员栏目切换'}
           value={tab}
           onChange={switchTab}
+          className="flex-1 min-w-0"
           options={[
             { value: 'overview', label: isEn ? 'Overview' : '账号概览', icon: 'user' },
             { value: 'membership', label: isEn ? 'Plans & Beta Gift' : '会员与测试礼包', icon: 'sparkles' },
@@ -253,16 +254,16 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
       {/* 栏目 1：账号概览 */}
       {tab === 'overview' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {!isAuthed || !me ? (
-            <Card padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <Card variant="sky" padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-semibold text-[var(--ink-primary)]">登录 Zalize 统一账号中心</h2>
+                  <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">登录 Zalize 统一账号中心</h2>
                   <Badge tone="neutral">当前：免登录访客</Badge>
                   <Badge tone="accent">公测福利开放中</Badge>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-xl">
+                <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-xl">
                   登录后你的所有简历将自动全量同步至云端（公测期不限份数），并可免费一键领取测试期 Pro / Max 体验会员与一键接入本地 AI Agent。
                 </p>
               </div>
@@ -273,11 +274,11 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           ) : (
             <Card padding="lg" className="space-y-4">
               <div className="flex items-center gap-3 flex-wrap">
-                <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-base bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] shrink-0">
+                <div className="w-11 h-11 rounded-full flex items-center justify-center font-semibold text-base bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
                   {(me.name || me.email || 'Z').slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <div className="font-semibold text-sm flex items-center gap-2 flex-wrap">
+                  <div className="font-semibold text-[14.5px] flex items-center gap-2 flex-wrap">
                     <span>{me.name || me.email}</span>
                     <Badge tone={me.isPro ? 'success' : 'neutral'}>{TIER_LABEL[me.tier] || me.tier}</Badge>
                     {me.entitlementSource === 'beta_gift' && <Badge tone="accent">测试期免费赠送</Badge>}
@@ -306,30 +307,30 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-default)]">
-                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'Cloud Resumes' : '云端简历存储'}</div>
-                  <div className="font-semibold text-lg mt-0.5">
+                <div className="rounded-[var(--radius-lg)] bg-[var(--surface-sky)] p-3.5">
+                  <div className="text-xs text-[var(--ink-secondary)]">{isEn ? 'Cloud Resumes' : '云端简历存储'}</div>
+                  <div className="font-studio-mono font-semibold text-lg mt-0.5 text-[var(--ink-primary)]">
                     {me.resumeCount}{' '}
                     <span className="text-xs font-normal text-[var(--status-success-fg)]">
                       / {isEn ? 'Unlimited' : '不限量'}
                     </span>
                   </div>
                 </div>
-                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'AI Credits' : 'AI 剩余额度'}</div>
-                  <div className="font-semibold text-lg mt-0.5">
+                <div className="rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] p-3.5">
+                  <div className="text-xs text-[var(--ink-secondary)]">{isEn ? 'AI Credits' : 'AI 剩余额度'}</div>
+                  <div className="font-studio-mono font-semibold text-lg mt-0.5 text-[var(--ink-primary)]">
                     {me.isPro ? (isEn ? 'Unlimited' : '无限次') : isEn ? `${me.aiCredits} left` : `${me.aiCredits} 次`}
                   </div>
                 </div>
-                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'Exports' : '导出权益'}</div>
-                  <div className="font-semibold text-lg mt-0.5">
+                <div className="rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] p-3.5">
+                  <div className="text-xs text-[var(--ink-secondary)]">{isEn ? 'Exports' : '导出权益'}</div>
+                  <div className="font-semibold text-lg mt-0.5 text-[var(--ink-primary)]">
                     {me.isPro ? (isEn ? 'No Watermark' : '全无水印') : isEn ? 'Free Export' : '免费导出'}
                   </div>
                 </div>
-                <div className="rounded-[var(--radius-md)] bg-[var(--surface-canvas)] p-3 border border-[var(--border-default)]">
-                  <div className="text-xs text-[var(--ink-muted)]">{isEn ? 'Connected Agents' : '已接入 Agent'}</div>
-                  <div className="font-semibold text-lg mt-0.5">
+                <div className="rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] p-3.5">
+                  <div className="text-xs text-[var(--ink-secondary)]">{isEn ? 'Connected Agents' : '已接入 Agent'}</div>
+                  <div className="font-studio-mono font-semibold text-lg mt-0.5 text-[var(--ink-primary)]">
                     {isEn ? `${tokens.length} keys · ${devices.length} dev` : `${tokens.length} 密钥 · ${devices.length} 设备`}
                   </div>
                 </div>
@@ -425,7 +426,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
       {tab === 'membership' && (
         <div className="space-y-4">
           {/* 公测福利横幅 */}
-          <Card padding="lg" className="border-[var(--brand-ring)] bg-[var(--accent-soft)]/25">
+          <Card variant="sky" padding="lg">
             <div className="flex items-start sm:items-center justify-between gap-4 flex-wrap">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -466,9 +467,10 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               return (
                 <Card
                   key={t.key}
+                  variant={t.highlight ? 'sky' : 'default'}
                   padding="lg"
                   className={`flex flex-col justify-between gap-4 ${
-                    t.highlight ? 'border-[var(--accent-fg)] ring-1 ring-[var(--accent-soft)]' : ''
+                    t.highlight ? 'border-[var(--brand-ring)]' : ''
                   }`}
                 >
                   <div className="space-y-3">
@@ -617,7 +619,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             )}
 
             {!isAuthed ? (
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-3 flex items-center justify-between gap-3 flex-wrap">
+              <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 flex items-center justify-between gap-3 flex-wrap">
                 <span className="text-xs text-[var(--ink-secondary)]">登录 Zalize 账号即可查看与管理个人密钥。</span>
                 <Button variant="primary" size="sm" onClick={() => login()}>
                   立即登录
@@ -686,29 +688,29 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                     还没有已签发的密钥，前往「AI Agent 一键接入」点击任意客户端按钮即可自动创建。
                   </p>
                 ) : (
-                  <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-default)]">
-                    <table className="w-full text-xs text-left border-collapse">
+                  <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--border-default)]">
+                    <table className="w-full text-[12.5px] text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                          <th className="p-2.5 font-semibold">名称</th>
-                          <th className="p-2.5 font-semibold">前缀</th>
-                          <th className="p-2.5 font-semibold">最近使用</th>
-                          <th className="p-2.5 font-semibold">创建时间</th>
-                          <th className="p-2.5 font-semibold text-right">操作</th>
+                        <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/80 text-[var(--ink-secondary)]">
+                          <th className="p-3 font-medium">名称</th>
+                          <th className="p-3 font-medium">前缀</th>
+                          <th className="p-3 font-medium">最近使用</th>
+                          <th className="p-3 font-medium">创建时间</th>
+                          <th className="p-3 font-medium text-right">操作</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--border-default)]">
                         {tokens.map(t => (
-                          <tr key={t.id}>
-                            <td className="p-2.5 font-medium">{t.name}</td>
-                            <td className="p-2.5 font-studio-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
-                            <td className="p-2.5 text-[var(--ink-secondary)]">
+                          <tr key={t.id} className="hover:bg-[var(--surface-subtle)]/60 transition-colors">
+                            <td className="p-3 font-medium text-[var(--ink-primary)]">{t.name}</td>
+                            <td className="p-3 font-studio-mono text-[var(--ink-secondary)]">{t.prefix}…</td>
+                            <td className="p-3 text-[var(--ink-secondary)]">
                               {t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleString() : '未使用'}
                             </td>
-                            <td className="p-2.5 text-[var(--ink-muted)]">
+                            <td className="p-3 text-[var(--ink-muted)]">
                               {new Date(t.createdAt).toLocaleDateString()}
                             </td>
-                            <td className="p-2.5 text-right">
+                            <td className="p-3 text-right">
                               <button
                                 type="button"
                                 className="text-[var(--status-danger-fg)] hover:underline cursor-pointer"

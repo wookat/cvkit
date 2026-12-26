@@ -89,23 +89,23 @@ const CANVAS_EDIT_HINT_CSS = `
 [data-md-line]{cursor:text;border-radius:2px;transition:outline-color .1s ease,background-color .1s ease}
 li[data-md-line]:empty{min-height:1.25em}
 span[data-md-line]:empty{display:inline-block;min-width:1em;min-height:1.2em}
-.markdown-transform-html:not([data-cv-dragging="1"]):not(:has([data-cv-editing="1"])) [data-md-line]:hover{outline:1px dashed rgba(0,114,229,0.45);outline-offset:2px;background:rgba(0,114,229,0.025)}
-[data-md-line][data-cv-editing="1"]{user-select:text;-webkit-user-select:text;min-height:1.25em;outline:1.5px solid #0072E5;outline-offset:2px;background:rgba(0,114,229,0.04);cursor:text}
+.markdown-transform-html:not([data-cv-dragging="1"]):not(:has([data-cv-editing="1"])) [data-md-line]:hover{outline:1px dashed rgba(18,108,224,0.45);outline-offset:2px;background:rgba(18,108,224,0.025)}
+[data-md-line][data-cv-editing="1"]{user-select:text;-webkit-user-select:text;min-height:1.25em;outline:1.5px solid #126CE0;outline-offset:2px;background:rgba(18,108,224,0.04);cursor:text}
 hr[data-md-line]{cursor:pointer;position:relative;padding:4px 0;background-clip:content-box}
-.markdown-transform-html:not([data-cv-dragging="1"]):not(:has([data-cv-editing="1"])) hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:1.5px solid #0072E5;outline-offset:1px}
-.flex-layout:has([data-cv-editing="1"]){outline:1px solid rgba(0,114,229,0.22);outline-offset:4px;border-radius:3px}
-table:has([data-cv-editing="1"]){outline:1px solid rgba(0,114,229,0.28);outline-offset:2px}
+.markdown-transform-html:not([data-cv-dragging="1"]):not(:has([data-cv-editing="1"])) hr[data-md-line]:hover,hr[data-md-line][data-cv-editing="1"]{outline:1.5px solid #126CE0;outline-offset:1px}
+.flex-layout:has([data-cv-editing="1"]){outline:1px solid rgba(18,108,224,0.22);outline-offset:4px;border-radius:3px}
+table:has([data-cv-editing="1"]){outline:1px solid rgba(18,108,224,0.28);outline-offset:2px}
 `
 
 const LIVE_PULSE_CSS = `
 @keyframes cvLiveFlash{
-  0%{background:rgba(0,114,229,0.24);outline:2px solid #0072E5;outline-offset:2px}
-  65%{background:rgba(0,114,229,0.12);outline:2px solid rgba(0,114,229,0.65);outline-offset:2px}
+  0%{background:rgba(18,108,224,0.24);outline:2px solid #126CE0;outline-offset:2px}
+  65%{background:rgba(18,108,224,0.12);outline:2px solid rgba(18,108,224,0.65);outline-offset:2px}
   100%{background:transparent;outline:2px solid transparent;outline-offset:2px}
 }
 @keyframes cvModuleFocus{
-  0%{background:rgba(0,114,229,0.09);outline:2px solid #0072E5;outline-offset:4px}
-  65%{background:rgba(0,114,229,0.04);outline:2px solid rgba(0,114,229,0.55);outline-offset:4px}
+  0%{background:rgba(18,108,224,0.09);outline:2px solid #126CE0;outline-offset:4px}
+  65%{background:rgba(18,108,224,0.04);outline:2px solid rgba(18,108,224,0.55);outline-offset:4px}
   100%{background:transparent;outline:2px solid transparent;outline-offset:4px}
 }
 [data-cv-live-pulse="1"]{animation:cvLiveFlash 2.2s ease-out forwards;border-radius:3px}
@@ -3725,7 +3725,7 @@ const PreviewPane = forwardRef<
                   <div
                     role="application"
                     aria-label="在画布上拖拽框选要指给 AI Agent 的区域"
-                    className="absolute inset-0 z-30 cursor-crosshair select-none touch-none bg-[#0072E5]/[0.03]"
+                    className="absolute inset-0 z-30 cursor-crosshair select-none touch-none bg-[#126CE0]/[0.03]"
                     onPointerDown={e => {
                       if (e.button !== 0 || boxCapturing) return
                       e.preventDefault()
@@ -3817,10 +3817,10 @@ const PreviewPane = forwardRef<
                       const h = Math.abs(boxDraft.curY - boxDraft.startY)
                       return (
                         <div
-                          className="absolute border-2 border-dashed border-[#0072E5] bg-[#0072E5]/12 pointer-events-none"
+                          className="absolute border-2 border-dashed border-[#126CE0] bg-[#126CE0]/12 pointer-events-none"
                           style={{ left: l, top: t, width: w, height: h }}
                         >
-                          <span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#0072E5] text-white font-studio-mono text-[10px] whitespace-nowrap">
+                          <span className="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#126CE0] text-white font-studio-mono text-[10px] whitespace-nowrap">
                             {Math.round(w / effectiveZoom)} × {Math.round(h / effectiveZoom)} px
                           </span>
                         </div>
@@ -3843,8 +3843,8 @@ const PreviewPane = forwardRef<
                             isResolved
                               ? 'border border-dashed border-[var(--status-success-fg)]/60 bg-[var(--status-success-bg)]/15'
                               : isActive
-                                ? 'border-2 border-[#0072E5] bg-[#0072E5]/12'
-                                : 'border-[1.5px] border-dashed border-[#0072E5]/75 bg-[#0072E5]/[0.05]'
+                                ? 'border-2 border-[#126CE0] bg-[#126CE0]/12'
+                                : 'border-[1.5px] border-dashed border-[#126CE0]/75 bg-[#126CE0]/[0.05]'
                           }`}
                           style={{
                             left: `${pin.rect.leftPct}%`,
@@ -3867,7 +3867,7 @@ const PreviewPane = forwardRef<
                             } ${
                               isResolved
                                 ? 'bg-[var(--status-success-fg)] text-white border-white'
-                                : 'bg-[#0072E5] text-white border-white'
+                                : 'bg-[#126CE0] text-white border-white'
                             }`}
                           >
                             {pin.num}
@@ -3886,11 +3886,11 @@ const PreviewPane = forwardRef<
             const height = Math.max(22, Math.round(hoveredModule.height * effectiveZoom) + 4)
             return (
               <div
-                className="absolute z-15 pointer-events-none border-[1.5px] border-dashed border-[#0072E5]/70 rounded-[var(--radius-sm)]"
+                className="absolute z-15 pointer-events-none border-[1.5px] border-dashed border-[#126CE0]/70 rounded-[var(--radius-sm)]"
                 style={{ left, top, width, height }}
               >
                 <div
-                  className="absolute top-0.5 right-0.5 flex items-center gap-0.5 px-1 h-6 rounded-[var(--radius-sm)] bg-[#0072E5] text-white text-[10.5px] font-medium pointer-events-auto whitespace-nowrap"
+                  className="absolute top-0.5 right-0.5 flex items-center gap-0.5 px-1 h-6 rounded-[var(--radius-sm)] bg-[#126CE0] text-white text-[10.5px] font-medium pointer-events-auto whitespace-nowrap"
                   onMouseDown={e => e.stopPropagation()}
                 >
                   {onSelectModule && (
@@ -4005,10 +4005,10 @@ const PreviewPane = forwardRef<
                         aria-label="简历头像（点击选中，拖拽移动，双击替换照片）"
                         className={`absolute inset-0 w-full h-full bg-transparent p-0 pointer-events-auto touch-none ${
                           isDraggingThis
-                            ? 'cursor-grabbing border-2 border-[#0072E5] bg-[#0072E5]/10'
+                            ? 'cursor-grabbing border-2 border-[#126CE0] bg-[#126CE0]/10'
                             : isSelected
-                              ? 'cursor-grab border-2 border-[#0072E5]'
-                              : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
+                              ? 'cursor-grab border-2 border-[#126CE0]'
+                              : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#126CE0] hover:bg-[#126CE0]/5'
                         }`}
                         onPointerDown={e => startImagePointer(e, box, 'move')}
                         onClick={e => {
@@ -4023,7 +4023,7 @@ const PreviewPane = forwardRef<
 
                       {!isSelected && !isDraggingThis && (
                         <div
-                          className={`hidden group-hover/av:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
+                          className={`hidden group-hover/av:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#126CE0] text-white text-[11px] font-medium pointer-events-none`}
                         >
                           <Icon name="move" size={11} />
                           <span>拖拽移动 · 双击替换</span>
@@ -4052,8 +4052,8 @@ const PreviewPane = forwardRef<
                                 onClick={e => e.stopPropagation()}
                               >
                                 <span
-                                  className={`w-2.5 h-2.5 rounded-[2px] border-[1.5px] border-[#0072E5] transition-colors ${
-                                    activeHandle ? 'bg-[#0072E5]' : 'bg-white'
+                                  className={`w-2.5 h-2.5 rounded-[2px] border-[1.5px] border-[#126CE0] transition-colors ${
+                                    activeHandle ? 'bg-[#126CE0]' : 'bg-white'
                                   }`}
                                 />
                               </button>
@@ -4064,7 +4064,7 @@ const PreviewPane = forwardRef<
 
                       {isDraggingThis && drag && (
                         <div
-                          className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
+                          className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#126CE0] text-white font-studio-mono text-[11px] pointer-events-none`}
                         >
                           {drag.mode === 'move'
                             ? `X ${drag.left} · Y ${drag.top}`
@@ -4156,12 +4156,12 @@ const PreviewPane = forwardRef<
                       aria-label={`正文图片 ${box.alt || '插图'}（点击选中，拖拽自由浮动，拉角缩放）`}
                       className={`absolute inset-0 w-full h-full bg-transparent p-0 pointer-events-auto touch-none ${
                         isDraggingThis
-                          ? 'cursor-grabbing border-2 border-[#0072E5] bg-[#0072E5]/10'
+                          ? 'cursor-grabbing border-2 border-[#126CE0] bg-[#126CE0]/10'
                           : isWatermarkEditing
-                            ? 'cursor-grab border-2 border-dashed border-[#0072E5] bg-[#0072E5]/5'
+                            ? 'cursor-grab border-2 border-dashed border-[#126CE0] bg-[#126CE0]/5'
                             : isSelected
-                              ? 'cursor-grab border-2 border-[#0072E5]'
-                              : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#0072E5] hover:bg-[#0072E5]/5'
+                              ? 'cursor-grab border-2 border-[#126CE0]'
+                              : 'cursor-grab border-[1.5px] border-transparent hover:border-dashed hover:border-[#126CE0] hover:bg-[#126CE0]/5'
                       }`}
                       onPointerDown={e => startImagePointer(e, box, 'move')}
                       onClick={e => {
@@ -4180,7 +4180,7 @@ const PreviewPane = forwardRef<
 
                     {!isSelected && !isDraggingThis && (
                       <div
-                        className={`hidden group-hover/img:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white text-[11px] font-medium pointer-events-none`}
+                        className={`hidden group-hover/img:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#126CE0] text-white text-[11px] font-medium pointer-events-none`}
                       >
                         <Icon name="image" size={11} />
                         <span>点击调节 · 拖拽浮动 · {box.width}×{box.height}px</span>
@@ -4209,8 +4209,8 @@ const PreviewPane = forwardRef<
                               onClick={e => e.stopPropagation()}
                             >
                               <span
-                                className={`w-2.5 h-2.5 rounded-[2px] border-[1.5px] border-[#0072E5] transition-colors ${
-                                  activeHandle ? 'bg-[#0072E5]' : 'bg-white'
+                                className={`w-2.5 h-2.5 rounded-[2px] border-[1.5px] border-[#126CE0] transition-colors ${
+                                  activeHandle ? 'bg-[#126CE0]' : 'bg-white'
                                 }`}
                               />
                             </button>
@@ -4221,7 +4221,7 @@ const PreviewPane = forwardRef<
 
                     {isDraggingThis && drag && (
                       <div
-                        className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#0072E5] text-white font-studio-mono text-[11px] pointer-events-none`}
+                        className={`absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#126CE0] text-white font-studio-mono text-[11px] pointer-events-none`}
                       >
                         {drag.mode === 'move'
                           ? `X ${drag.left} · Y ${drag.top}`

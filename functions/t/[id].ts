@@ -34,13 +34,13 @@ export const onRequestGet: PagesFunction = async context => {
 <link rel="icon" href="/favicon.svg">
 <style>*{box-sizing:border-box}body{font-family:${DESIGN_TOKENS.fonts.sans};margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary}}
 ${SSR_NAV_CSS}
-.wrap{max-width:${DESIGN_TOKENS.containers.workspace};margin:0 auto;padding:24px 16px 48px}
-.card{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.lg};padding:24px;display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
+.wrap{max-width:${DESIGN_TOKENS.containers.workspace};margin:0 auto;padding:28px 20px 56px}
+.card{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.xl};padding:26px;display:flex;gap:26px;flex-wrap:wrap;margin-top:16px}
 .frame{width:320px;max-width:100%;aspect-ratio:210/297;overflow:hidden;border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.xl};background:${DESIGN_TOKENS.stages.blue};padding:14px}
 .frame img{width:100%;height:100%;object-fit:contain;object-position:top;display:block;border:1px solid ${DESIGN_TOKENS.colors.borderDefault};background:#fff}
-h1{font-size:22px;margin:0 0 12px;letter-spacing:-.02em}
-.tag{display:inline-block;background:${DESIGN_TOKENS.colors.accentSoft};border-radius:${DESIGN_TOKENS.radii.sm};padding:2px 8px;font-size:12px;margin:0 6px 6px 0;color:${DESIGN_TOKENS.colors.primaryHover};font-weight:500}
-.cta{display:inline-flex;align-items:center;background:${BRAND.primaryHex};color:#fff;padding:9px 18px;border-radius:${DESIGN_TOKENS.radii.md};text-decoration:none;margin-top:16px;font-size:13px;font-weight:600}.cta:hover{background:${BRAND.primaryHoverHex}}
+h1{font-size:24px;margin:0 0 12px;letter-spacing:0}
+.tag{display:inline-block;background:${DESIGN_TOKENS.colors.accentSoft};border-radius:${DESIGN_TOKENS.radii.full};padding:2px 10px;font-size:12px;margin:0 6px 6px 0;color:${DESIGN_TOKENS.colors.accentFg};font-weight:500}
+.cta{display:inline-flex;align-items:center;background:${BRAND.primaryHex};color:#fff;padding:10px 20px;border-radius:${DESIGN_TOKENS.radii.full};text-decoration:none;margin-top:16px;font-size:13.5px;font-weight:600}.cta:hover{background:${BRAND.primaryHoverHex}}
 p{color:${DESIGN_TOKENS.colors.inkSecondary};line-height:1.7;font-size:13.5px}a.back{color:${DESIGN_TOKENS.colors.inkMuted};font-size:13px;text-decoration:none}a.back:hover{color:${DESIGN_TOKENS.colors.inkPrimary}}
 .rel a{color:${BRAND.primaryHex};text-decoration:none}.rel a:hover{text-decoration:underline}</style></head><body>
 ${ssrHeaderHtml('templates')}

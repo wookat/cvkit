@@ -583,9 +583,9 @@ export default function ResumeList({
           }
         />
       ) : viewMode === 'list' ? (
-        /* Figma File Browser 扁平列表视图（零投影、紧凑行、hover 快捷动作） */
-        <div className="border border-[var(--border-default)] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--surface-card)]">
-          <div className="hidden sm:grid grid-cols-12 px-4 py-2.5 bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--ink-muted)]">
+        /* 纯白晴蓝扁平列表视图（零投影、舒展行距、hover 柔和反馈） */
+        <div className="border border-[var(--border-default)] rounded-[var(--radius-xl)] overflow-hidden bg-[var(--surface-card)]">
+          <div className="hidden sm:grid grid-cols-12 px-4 py-2.5 bg-[var(--surface-subtle)]/80 text-[11.5px] font-medium text-[var(--ink-muted)]">
             <div className="col-span-5">{t('resumes.colName')}</div>
             <div className="col-span-3">{t('resumes.colTemplate')}</div>
             <div className="col-span-2">{t('resumes.colStatus')}</div>
@@ -602,7 +602,7 @@ export default function ResumeList({
             return (
               <div
                 key={r.id}
-                className="group grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 px-4 py-3 border-t border-[var(--border-default)] first:border-t-0 hover:bg-[var(--surface-subtle)] transition-colors"
+                className="group grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 px-4 py-3.5 border-t border-[var(--border-default)] first:border-t-0 hover:bg-[var(--surface-subtle)]/70 transition-colors"
               >
                 <div className="sm:col-span-5 flex items-center gap-2.5 min-w-0">
                   <Checkbox
@@ -708,7 +708,7 @@ export default function ResumeList({
                       <ResumeThumb src={coverImgSrc(r.templateId, tpl?.slug)} alt={tplDisplay} />
                     </button>
                   </MediaFrame>
-                  <div className="absolute top-2 right-2 h-6 w-6 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center">
+                  <div className="absolute top-2.5 right-2.5 h-6 w-6 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center">
                     <Checkbox
                       ariaLabel={`选择简历 ${r.title || tplDisplay}`}
                       checked={sel.has(r.id)}

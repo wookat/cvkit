@@ -33,7 +33,7 @@ export default function LoginPromptModal({
         </>
       }
     >
-      <ul className="space-y-2.5 text-xs text-[var(--ink-secondary)] rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] p-3.5 border border-[var(--border-default)]">
+      <ul className="space-y-2.5 text-xs text-[var(--ink-secondary)] rounded-[var(--radius-lg)] bg-[var(--surface-sky)] p-4 border border-[var(--border-default)]">
         <li className="flex items-start gap-2">
           <Icon name="cloud" size={14} className="text-[var(--accent-fg)] mt-0.5" />
           <span>所有简历直接云端自动同步（公测阶段不限存储数量），多端实时漫游</span>

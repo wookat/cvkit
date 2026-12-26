@@ -77,7 +77,7 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <Icon name="key" size={14} className="text-[var(--comp-fg)]" />
+            <Icon name="key" size={14} className="text-[var(--accent-fg)]" />
             <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
               {isEn ? 'Bring Your Own AI Model (BYOK)' : '接入自己的 AI 模型（BYOK）'}
             </span>
@@ -117,10 +117,10 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
               key={p.id}
               type="button"
               onClick={() => selectPreset(p.id)}
-              className={`h-7 px-2.5 rounded-[var(--radius-md)] border text-[12px] font-medium cursor-pointer transition-colors ${
+              className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
                 draft.preset === p.id
-                  ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {p.label}
@@ -157,7 +157,7 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
                   key={mid}
                   type="button"
                   onClick={() => setDraft(prev => ({ ...prev, model: mid }))}
-                  className={`px-2 py-0.5 rounded-[var(--radius-sm)] font-studio-mono text-[10.5px] cursor-pointer transition-colors ${
+                  className={`px-2.5 py-0.5 rounded-full font-studio-mono text-[10.5px] cursor-pointer transition-colors ${
                     draft.model === mid
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
@@ -197,7 +197,7 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
         <Alert tone={testResult.ok ? 'success' : 'danger'}>{testResult.msg}</Alert>
       )}
 
-      <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 px-3 py-2 text-[11.5px] text-[var(--ink-secondary)] flex items-start gap-2">
+      <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] px-3.5 py-2.5 text-[11.5px] text-[var(--ink-secondary)] flex items-start gap-2">
         <Icon name="shield" size={13} className="text-[var(--ink-muted)] shrink-0 mt-0.5" />
         <span>
           {isEn ? (

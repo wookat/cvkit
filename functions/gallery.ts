@@ -30,22 +30,22 @@ export const onRequestGet: PagesFunction = async context => {
 <meta name="description" content="cvkit 用户公开分享的中文简历案例库，覆盖前端/后端/算法/产品等岗位，一键套用同款模板。">
 <link rel="canonical" href="${esc(origin + '/gallery')}">
 <link rel="icon" href="/favicon.svg">
-<style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCanvas};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans}}
+<style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans}}
 ${SSR_NAV_CSS}
-.wrap{max-width:1200px;margin:0 auto;padding:24px 16px 48px}
-.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid ${DESIGN_TOKENS.colors.borderDefault}}
-h1{font-size:22px;margin:0;letter-spacing:-.02em}.desc{color:${DESIGN_TOKENS.colors.inkSecondary};font-size:13px;margin:6px 0 0}
-.count{font-size:12px;color:${DESIGN_TOKENS.colors.inkSecondary};background:${DESIGN_TOKENS.colors.surfaceSubtle};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.md};padding:3px 9px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:20px;margin-top:20px}
+.wrap{max-width:1200px;margin:0 auto;padding:28px 20px 56px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid ${DESIGN_TOKENS.colors.borderDefault}}
+h1{font-size:24px;margin:0;letter-spacing:0}.desc{color:${DESIGN_TOKENS.colors.inkSecondary};font-size:13.5px;margin:6px 0 0}
+.count{font-size:12px;font-weight:500;color:${DESIGN_TOKENS.colors.accentFg};background:${DESIGN_TOKENS.colors.surfaceSky};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.full};padding:4px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:22px;margin-top:22px}
 .card{text-decoration:none;color:${DESIGN_TOKENS.colors.inkPrimary};display:block}
 .stage{border:1.5px solid transparent;border-radius:${DESIGN_TOKENS.radii.xl};padding:14px 14px 10px;transition:border-color .15s}
 .card:hover .stage{border-color:${BRAND.primaryHex}}
 .stage img{width:100%;aspect-ratio:210/297;object-fit:contain;object-position:top;background:#fff;border:1px solid ${DESIGN_TOKENS.colors.borderDefault};display:block}
-.meta{margin-top:8px}.meta b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:${DESIGN_TOKENS.colors.inkMuted}}
-.tpl-tag{background:${DESIGN_TOKENS.colors.surfaceSubtle};color:${DESIGN_TOKENS.colors.inkSecondary};border-radius:${DESIGN_TOKENS.radii.sm};padding:1px 6px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.empty{background:${DESIGN_TOKENS.colors.surfaceCard};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.lg};padding:48px 24px;text-align:center;margin-top:20px}
-.empty p{margin:0 0 14px;color:${DESIGN_TOKENS.colors.inkSecondary};font-size:13.5px}
+.meta{margin-top:9px}.meta b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:11.5px;color:${DESIGN_TOKENS.colors.inkMuted}}
+.tpl-tag{background:${DESIGN_TOKENS.colors.surfaceSubtle};color:${DESIGN_TOKENS.colors.inkSecondary};border-radius:${DESIGN_TOKENS.radii.full};padding:2px 8px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{background:${DESIGN_TOKENS.colors.surfaceSky};border:1px solid ${DESIGN_TOKENS.colors.borderDefault};border-radius:${DESIGN_TOKENS.radii.xl};padding:52px 24px;text-align:center;margin-top:24px}
+.empty p{margin:0 0 14px;color:${DESIGN_TOKENS.colors.inkSecondary};font-size:14px}
 </style></head><body>
 ${ssrHeaderHtml('gallery')}
 <main class="wrap">

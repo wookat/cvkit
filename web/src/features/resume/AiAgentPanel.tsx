@@ -1442,7 +1442,7 @@ export default function AiAgentPanel({
                       type="button"
                       disabled={mintingToken}
                       onClick={() => void launchDeepLink('cursor')}
-                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                      className="h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
                       <Icon name="external-link" size={11.5} />
                       <span className="truncate">一键唤起 Cursor</span>
@@ -1451,7 +1451,7 @@ export default function AiAgentPanel({
                       type="button"
                       disabled={mintingToken}
                       onClick={() => void launchDeepLink('vscode')}
-                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                      className="h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
                       <Icon name="external-link" size={11.5} />
                       <span className="truncate">一键唤起 VS Code</span>
@@ -1460,7 +1460,7 @@ export default function AiAgentPanel({
                       type="button"
                       disabled={mintingToken}
                       onClick={() => void copyWithAutoToken('bridge')}
-                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                      className="h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
                       <Icon name={copiedAction === 'bridge' ? 'check' : 'terminal'} size={11.5} />
                       <span className="truncate">
@@ -1478,7 +1478,7 @@ export default function AiAgentPanel({
                           })
                           .catch(() => {})
                       }}
-                      className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--accent-fg)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
+                      className="h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--accent-fg)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
                       <Icon name={copiedAction === 'prompt' ? 'check' : 'copy'} size={11.5} />
                       <span className="truncate">
@@ -1732,7 +1732,7 @@ export default function AiAgentPanel({
       >
         {turns.length === 0 ? (
           <div className="space-y-3 pt-1">
-            <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/60 p-3 space-y-1.5">
+            <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
                 <Icon name="sparkles" size={14} className="text-[var(--accent-fg)]" />
                 <span>直接说目标，我会动手改好画布</span>
@@ -1743,7 +1743,7 @@ export default function AiAgentPanel({
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] px-0.5">
+              <div className="text-[11.5px] font-semibold text-[var(--ink-muted)] px-0.5">
                 快捷任务
               </div>
               {quickMissions.map(m => (
@@ -1752,7 +1752,7 @@ export default function AiAgentPanel({
                   type="button"
                   disabled={streaming}
                   onClick={() => void sendMessage(m.prompt)}
-                  className="w-full text-left px-2.5 py-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:bg-[var(--accent-soft)]/50 transition-colors cursor-pointer flex items-center gap-2"
+                  className="w-full text-left px-3 py-2.5 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:bg-[var(--surface-sky)] transition-colors cursor-pointer flex items-center gap-2"
                 >
                   <Icon name={m.icon} size={14} className="text-[var(--accent-fg)] shrink-0" />
                   <span className="text-[12px] font-medium text-[var(--ink-primary)] truncate">{m.label}</span>
@@ -1842,7 +1842,7 @@ export default function AiAgentPanel({
                   return (
                     <div
                       key={seg.id}
-                      className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 px-3 py-2.5"
+                      className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)]/70 px-3 py-2.5"
                     >
                       <RichMarkdown text={seg.text} compact={!isPopout} />
                     </div>
@@ -1915,7 +1915,7 @@ export default function AiAgentPanel({
                         key={fu}
                         type="button"
                         onClick={() => void sendMessage(fu)}
-                        className="px-2 py-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] cursor-pointer transition-colors text-left"
+                        className="px-2.5 py-1 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:bg-[var(--surface-sky)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] cursor-pointer transition-colors text-left"
                       >
                         {fu}
                       </button>
@@ -1931,7 +1931,7 @@ export default function AiAgentPanel({
       {/* 底部输入坞：Codex 待处理批注队列 + 选中焦点芯片 + 输入框 + 发送/停止 */}
       <div className="p-2.5 border-t border-[var(--border-default)] bg-[var(--surface-card)] shrink-0 space-y-2">
         {(pendingComments.length > 0 || appliedCommentsCount > 0) && (
-          <div className="rounded-[var(--radius-md)] border border-[var(--brand-ring)]/60 bg-[var(--accent-soft)]/30 overflow-hidden">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] overflow-hidden">
             <div className="px-2 py-1.5 flex items-center justify-between gap-2 text-[11px]">
               <button
                 type="button"

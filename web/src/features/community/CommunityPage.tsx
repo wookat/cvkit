@@ -77,7 +77,7 @@ export default function CommunityPage({ initialTab = 'guides', initialId, onRequ
         }
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="secondary" size="sm" icon="plus" onClick={openMjComposer}>
+            <Button variant="accent" size="sm" icon="plus" onClick={openMjComposer}>
               {isEn ? 'Share Interview' : '投递面经'}
             </Button>
             <Button variant="primary" size="sm" icon="edit" onClick={openPostComposer}>
@@ -87,19 +87,18 @@ export default function CommunityPage({ initialTab = 'guides', initialId, onRequ
         }
       />
 
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <Tabs<CommunityTab>
-          ariaLabel={isEn ? 'Community channels' : '社区频道'}
-          value={tab}
-          onChange={switchTab}
-          options={[
-            { value: 'guides', label: isEn ? 'Experience Guides' : '简历经验', icon: 'playbook' },
-            { value: 'posts', label: isEn ? 'Community Posts' : '实战广场', icon: 'comment' },
-            { value: 'mianjing', label: isEn ? 'Interview Notes' : '面经反哺', icon: 'table' },
-            { value: 'showcase', label: isEn ? 'Showcase' : '作品广场', icon: 'layout-grid' },
-          ]}
-        />
-      </div>
+      <Tabs<CommunityTab>
+        variant="underline"
+        ariaLabel={isEn ? 'Community channels' : '社区频道'}
+        value={tab}
+        onChange={switchTab}
+        options={[
+          { value: 'guides', label: isEn ? 'Experience Guides' : '简历经验', icon: 'playbook' },
+          { value: 'posts', label: isEn ? 'Community Posts' : '实战广场', icon: 'comment' },
+          { value: 'mianjing', label: isEn ? 'Interview Notes' : '面经反哺', icon: 'table' },
+          { value: 'showcase', label: isEn ? 'Showcase' : '作品广场', icon: 'layout-grid' },
+        ]}
+      />
 
       {tab === 'guides' && (
         <ExperienceGuidesView

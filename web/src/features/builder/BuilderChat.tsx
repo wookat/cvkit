@@ -108,11 +108,11 @@ export default function BuilderChat({
   }
 
   return (
-    <div className="max-w-[800px] mx-auto px-4 sm:px-6 py-5 flex flex-col h-[calc(100vh-116px)] lg:h-[calc(100vh-64px)] gap-3">
+    <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-5 flex flex-col h-[calc(100vh-116px)] lg:h-[calc(100vh-60px)] gap-3.5">
       <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-[var(--border-default)]">
         <div className="flex items-center gap-2">
           <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
-          <h1 className="font-semibold text-[20px] sm:text-[22px] tracking-tight text-[var(--ink-primary)]">
+          <h1 className="font-semibold text-[20px] sm:text-[22px] tracking-normal text-[var(--ink-primary)]">
             AI 访谈建库
           </h1>
           <Button variant="ghost" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
@@ -130,14 +130,14 @@ export default function BuilderChat({
       </div>
 
       <Card padding="none" className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+        <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3.5">
           {msgs.map((m, i) => (
             <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[84%] rounded-[var(--radius-lg)] px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`max-w-[84%] rounded-[var(--radius-lg)] px-4 py-2.5 text-[13px] leading-relaxed ${
                   m.role === 'user'
                     ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] whitespace-pre-wrap'
-                    : 'bg-[var(--surface-subtle)] text-[var(--ink-primary)] border border-[var(--border-default)]'
+                    : 'bg-[var(--surface-sky)] text-[var(--ink-primary)] border border-[var(--border-default)]'
                 }`}
               >
                 {m.role === 'user' ? m.content : <RichMarkdown text={m.content} />}
@@ -215,13 +215,13 @@ export default function BuilderChat({
                 void send()
               }
             }}
-            className="w-full h-10 px-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-[13px] focus:outline-none focus:border-[var(--accent-fg)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+            className="w-full h-10 px-4 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] text-[13px] focus:outline-none focus:border-[var(--accent-fg)] focus:ring-2 focus:ring-[var(--accent-soft)]"
           />
         </div>
         <Button
           variant="primary"
-          size="md"
-          className="h-10 px-4 shrink-0"
+          size="lg"
+          className="px-5 rounded-full shrink-0"
           loading={busy}
           disabled={!input.trim()}
           onClick={() => void send()}

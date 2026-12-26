@@ -68,7 +68,7 @@ export function QuickAgentConnectBar({
   }
 
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/30 p-3.5 space-y-3">
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 flex-wrap">
           <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
@@ -270,7 +270,7 @@ export default function AgentIntegrationHub({
   return (
     <div className="space-y-4">
       {/* 1. 主推荐：一句话免终端全自动接入 */}
-      <Card padding="lg" className="space-y-3 border-[var(--brand-ring)] bg-[var(--accent-soft)]/25">
+      <Card variant="sky" padding="lg" className="space-y-3.5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -358,7 +358,7 @@ export default function AgentIntegrationHub({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Cursor 协议一键唤起 */}
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Cursor</span>
@@ -399,7 +399,7 @@ export default function AgentIntegrationHub({
           </div>
 
           {/* VS Code 协议一键唤起 */}
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">VS Code / Copilot</span>
@@ -441,7 +441,7 @@ export default function AgentIntegrationHub({
           </div>
 
           {/* Claude Code */}
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Claude Code</span>
@@ -465,7 +465,7 @@ export default function AgentIntegrationHub({
           </div>
 
           {/* Antigravity */}
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Antigravity</span>
@@ -509,7 +509,7 @@ export default function AgentIntegrationHub({
           </div>
 
           {/* Codex CLI */}
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Codex CLI</span>
@@ -553,7 +553,7 @@ export default function AgentIntegrationHub({
           </div>
 
           {/* Open REST API / 通用脚本 */}
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 flex flex-col justify-between gap-2.5">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Open REST API</span>
@@ -616,7 +616,7 @@ export default function AgentIntegrationHub({
             <a
               href="/skills/cvkit/cvkit-bridge.mjs"
               download="cvkit-bridge.mjs"
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
             >
               <Icon name="download" size={13} />
               <span>下载脚本</span>
@@ -694,7 +694,7 @@ export default function AgentIntegrationHub({
                 <a
                   href="/skills/cvkit/SKILL.md"
                   download="SKILL.md"
-                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                  className="inline-flex items-center gap-1 h-8 px-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
                 >
                   <Icon name="download" size={12} />
                   <span>SKILL.md</span>
@@ -702,7 +702,7 @@ export default function AgentIntegrationHub({
                 <a
                   href="/skills/cvkit/references/syntax.md"
                   download="syntax.md"
-                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                  className="inline-flex items-center gap-1 h-8 px-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
                 >
                   <Icon name="book-open" size={12} />
                   <span>syntax.md</span>

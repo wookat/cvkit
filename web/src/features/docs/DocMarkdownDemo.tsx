@@ -35,11 +35,11 @@ const DEMO_PAPER_CSS = `
 .cv-doc-paper h2 {
   font-size: 14px;
   font-weight: 700;
-  color: #0072e5;
+  color: #126ce0;
   margin: 12px 0 6px;
   padding: 2px 0 4px 8px;
-  border-left: 3px solid #0072e5;
-  border-bottom: 1px solid #e5e7eb;
+  border-left: 3px solid #126ce0;
+  border-bottom: 1px solid #e6edf6;
   line-height: 1.35;
 }
 .cv-doc-paper h2:first-child { margin-top: 0; }
@@ -60,7 +60,7 @@ const DEMO_PAPER_CSS = `
 .cv-doc-paper ol { list-style: decimal; }
 .cv-doc-paper li { margin: 2px 0; }
 .cv-doc-paper strong { font-weight: 700; color: #111827; }
-.cv-doc-paper a { color: #0072e5; text-decoration: none; }
+.cv-doc-paper a { color: #126ce0; text-decoration: none; }
 .cv-doc-paper hr {
   border: 0;
   border-top: 1px solid #cbd5e1;
@@ -124,7 +124,7 @@ const DEMO_PAPER_CSS = `
   display: inline-flex;
   align-items: center;
   vertical-align: -2px;
-  color: #0072e5;
+  color: #126ce0;
 }
 .cv-doc-paper .cv-ic svg {
   width: 13px;
@@ -458,7 +458,7 @@ export default function DocMarkdownDemo({
   )
 
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
       {/* 顶栏：演示名称 + 三态预览切换 + 分屏对照 + 复制/重置 */}
       <div className="px-3 py-1.5 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/80 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">

@@ -36,14 +36,14 @@ import ElementStyleMatrixModal from './ElementStyleMatrixModal'
 const LINE_HEIGHTS = [1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.7, 1.8, 2.0]
 
 const STUDIO_SWATCHES = [
-  { hex: '#0072E5', label: '电光蓝' },
-  { hex: '#18181B', label: '纯墨黑' },
-  { hex: '#7B2CBF', label: '组件紫' },
-  { hex: '#0D7A40', label: '祖母绿' },
+  { hex: '#126CE0', label: '晴空蓝' },
+  { hex: '#141B29', label: '深石板墨' },
+  { hex: '#4F46E5', label: '靛青蓝' },
+  { hex: '#047857', label: '青翠绿' },
   { hex: '#D93818', label: '珊瑚橙' },
   { hex: '#0F766E', label: '松石青' },
   { hex: '#1E3A8A', label: '深钴蓝' },
-  { hex: '#4B5563', label: '石板灰' },
+  { hex: '#4B586E', label: '石板灰' },
 ] as const
 
 const ZOOM_PRESETS = [
@@ -64,8 +64,8 @@ const AVATAR_BORDER_WIDTHS = [0, 1, 2, 3, 4] as const
 const AVATAR_BORDER_COLORS = [
   { value: 'accent', label: '主题色', swatch: 'var(--accent-fg)' },
   { value: '#ffffff', label: '纯白', swatch: '#ffffff' },
-  { value: '#e5e7eb', label: '浅灰', swatch: '#e5e7eb' },
-  { value: '#18181b', label: '墨黑', swatch: '#18181b' },
+  { value: '#e6edf6', label: '浅雾灰', swatch: '#e6edf6' },
+  { value: '#141B29', label: '石板墨', swatch: '#141B29' },
 ] as const
 
 const IMAGE_SHADOW_OPTIONS: ReadonlyArray<{ value: ImageShadow; label: string }> = [

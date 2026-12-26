@@ -33,10 +33,10 @@ export function DataTable({
     <div
       className={`${
         mobileCards ? 'hidden md:block' : ''
-      } rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden ${className}`}
+      } rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden ${className}`}
     >
       <div className="overflow-x-auto">
-        <table className="w-full text-[12px] text-left border-collapse [&_thead_tr]:border-b [&_thead_tr]:border-[var(--border-default)] [&_thead_tr]:bg-[var(--surface-subtle)] [&_thead_th]:text-[11px] [&_thead_th]:font-medium [&_thead_th]:text-[var(--ink-muted)] [&_tbody]:divide-y [&_tbody]:divide-[var(--border-default)]">
+        <table className="w-full text-[12.5px] text-left border-collapse [&_thead_tr]:border-b [&_thead_tr]:border-[var(--border-default)] [&_thead_tr]:bg-[var(--surface-subtle)]/80 [&_thead_th]:text-[11.5px] [&_thead_th]:font-medium [&_thead_th]:text-[var(--ink-muted)] [&_tbody]:divide-y [&_tbody]:divide-[var(--border-default)]">
           {children}
         </table>
       </div>

@@ -115,31 +115,30 @@ export default function AdminPage() {
         title="管理后台"
         badge={!canWrite ? <Badge tone="neutral">只读视图</Badge> : undefined}
         actions={
-          <>
-            <Tabs
-              size="sm"
-              ariaLabel="后台模块"
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'stats', label: '数据看板' },
-                { value: 'users', label: '活跃用户' },
-                { value: 'templates', label: '模板审核' },
-                { value: 'community', label: '社区治理' },
-                { value: 'events', label: '告警事件' },
-              ]}
-            />
-            <a
-              href="https://account.zalize.com/admin"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]"
-            >
-              <span>Z Account 控制台</span>
-              <Icon name="external-link" size={12} />
-            </a>
-          </>
+          <a
+            href="https://account.zalize.com/admin"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
+          >
+            <span>Z Account 控制台</span>
+            <Icon name="external-link" size={12.5} />
+          </a>
         }
+      />
+
+      <Tabs
+        variant="underline"
+        ariaLabel="后台模块"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'stats', label: '数据看板' },
+          { value: 'users', label: '活跃用户' },
+          { value: 'templates', label: '模板审核' },
+          { value: 'community', label: '社区治理' },
+          { value: 'events', label: '告警事件' },
+        ]}
       />
 
       {tab === 'stats' &&
@@ -157,9 +156,9 @@ export default function AdminPage() {
                 ['待处理举报', stats.openReports ?? 0],
               ] as const
             ).map(([label, val]) => (
-              <Card key={label} padding="md" className="text-center">
-                <div className="text-2xl font-bold text-[var(--ink-primary)]">{val}</div>
-                <div className="text-xs text-[var(--ink-muted)] mt-1">{label}</div>
+              <Card key={label} padding="md" className="text-center rounded-[var(--radius-xl)]">
+                <div className="font-studio-mono text-[22px] font-semibold text-[var(--ink-primary)]">{val}</div>
+                <div className="text-[11.5px] text-[var(--ink-muted)] mt-1">{label}</div>
               </Card>
             ))}
           </div>
@@ -168,66 +167,54 @@ export default function AdminPage() {
         ))}
 
       {tab === 'users' && (
-        <Card padding="none" className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                  <th className="p-3 font-semibold">用户</th>
-                  <th className="p-3 font-semibold">Z Account ID</th>
-                  <th className="p-3 font-semibold">缓存等级</th>
-                  <th className="p-3 font-semibold">免费 AI 余额</th>
-                  {canWrite && <th className="p-3 font-semibold text-right">操作</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-default)]">
-                {users === null ? (
-                  <tr>
-                    <td colSpan={5} className="p-4">
-                      <Skeleton lines={3} />
-                    </td>
-                  </tr>
-                ) : (
-                  users.map(u => (
-                    <tr key={u.userId}>
-                      <td className="p-3 font-medium">{u.email || u.name || '—'}</td>
-                      <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{u.userId}</td>
-                      <td className="p-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge tone={u.cachedTier === 'free' ? 'neutral' : 'accent'}>{u.cachedTier}</Badge>
-                          {u.betaGiftTier && (
-                            <Badge tone="success">公测赠 {u.betaGiftTier.toUpperCase()}</Badge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="p-3">{u.aiCredits}</td>
-                      {canWrite && (
-                        <td className="p-2.5 text-right">
-                          <div className="inline-flex items-center gap-1 flex-wrap justify-end">
-                            <Button variant="secondary" size="sm" onClick={() => void giftMembership(u, 'pro')}>
-                              赠 Pro
-                            </Button>
-                            <Button variant="accent" size="sm" onClick={() => void giftMembership(u, 'max')}>
-                              赠 Max
-                            </Button>
-                            {u.betaGiftTier && (
-                              <Button variant="ghost" size="sm" onClick={() => void giftMembership(u, 'free')}>
-                                取消赠送
-                              </Button>
-                            )}
-                            <Button variant="secondary" size="sm" onClick={() => void addCredits(u, 50)}>
-                              +50 AI
-                            </Button>
-                          </div>
-                        </td>
+        <DataTable loading={users === null}>
+          <thead>
+            <tr>
+              <th className="p-3">用户</th>
+              <th className="p-3">Z Account ID</th>
+              <th className="p-3">缓存等级</th>
+              <th className="p-3">免费 AI 余额</th>
+              {canWrite && <th className="p-3 text-right">操作</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {(users ?? []).map(u => (
+              <tr key={u.userId}>
+                <td className="p-3 font-medium text-[var(--ink-primary)]">{u.email || u.name || '—'}</td>
+                <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{u.userId}</td>
+                <td className="p-3">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Badge tone={u.cachedTier === 'free' ? 'neutral' : 'accent'}>{u.cachedTier}</Badge>
+                    {u.betaGiftTier && (
+                      <Badge tone="success">公测赠 {u.betaGiftTier.toUpperCase()}</Badge>
+                    )}
+                  </div>
+                </td>
+                <td className="p-3 font-studio-mono">{u.aiCredits}</td>
+                {canWrite && (
+                  <td className="p-2.5 text-right">
+                    <div className="inline-flex items-center gap-1 flex-wrap justify-end">
+                      <Button variant="secondary" size="xs" onClick={() => void giftMembership(u, 'pro')}>
+                        赠 Pro
+                      </Button>
+                      <Button variant="accent" size="xs" onClick={() => void giftMembership(u, 'max')}>
+                        赠 Max
+                      </Button>
+                      {u.betaGiftTier && (
+                        <Button variant="ghost" size="xs" onClick={() => void giftMembership(u, 'free')}>
+                          取消赠送
+                        </Button>
                       )}
-                    </tr>
-                  ))
+                      <Button variant="secondary" size="xs" onClick={() => void addCredits(u, 50)}>
+                        +50 AI
+                      </Button>
+                    </div>
+                  </td>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
       )}
 
       {tab === 'templates' && (
@@ -615,42 +602,30 @@ export default function AdminPage() {
       )}
 
       {tab === 'events' && (
-        <Card padding="none" className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
-                  <th className="p-3 font-semibold">类型</th>
-                  <th className="p-3 font-semibold">详情</th>
-                  <th className="p-3 font-semibold">用户</th>
-                  <th className="p-3 font-semibold">时间</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-default)]">
-                {events === null ? (
-                  <tr>
-                    <td colSpan={4} className="p-4">
-                      <Skeleton lines={3} />
-                    </td>
-                  </tr>
-                ) : (
-                  events.map((e, i) => (
-                    <tr key={`${e.createdAt}-${i}`}>
-                      <td className="p-3">
-                        <Badge tone="warning">{e.kind}</Badge>
-                      </td>
-                      <td className="p-3 max-w-md truncate font-studio-mono text-[11px]">{e.detail}</td>
-                      <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{e.username}</td>
-                      <td className="p-3 text-[var(--ink-muted)] whitespace-nowrap">
-                        {new Date(e.createdAt).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <DataTable loading={events === null}>
+          <thead>
+            <tr>
+              <th className="p-3">类型</th>
+              <th className="p-3">详情</th>
+              <th className="p-3">用户</th>
+              <th className="p-3">时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(events ?? []).map((e, i) => (
+              <tr key={`${e.createdAt}-${i}`}>
+                <td className="p-3">
+                  <Badge tone="warning">{e.kind}</Badge>
+                </td>
+                <td className="p-3 max-w-md truncate font-studio-mono text-[11px]">{e.detail}</td>
+                <td className="p-3 font-studio-mono text-[11px] text-[var(--ink-muted)]">{e.username}</td>
+                <td className="p-3 text-[var(--ink-muted)] whitespace-nowrap">
+                  {new Date(e.createdAt).toLocaleString()}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
       )}
     </PageShell>
   )

@@ -93,13 +93,13 @@ function ExperienceGuideDetail({
             href={`/jianli/${encodeURIComponent(guide.slug)}/fanwen`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
           >
             <span>{isEn ? 'Full Sample Page' : '查看渲染范文'}</span>
-            <Icon name="external-link" size={12} />
+            <Icon name="external-link" size={12.5} />
           </a>
           <Button
-            variant="secondary"
+            variant="accent"
             size="sm"
             icon="sparkles"
             onClick={() => navigate({ page: 'master', openCapture: true })}
@@ -118,7 +118,7 @@ function ExperienceGuideDetail({
       </div>
 
       {/* Hero Header */}
-      <Card variant="tonal" padding="lg" className="space-y-3">
+      <Card variant="sky" padding="lg" className="space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
           <Badge tone="accent">{getTrackLabel(guide.track, isEn)}</Badge>
           {isEn && <Badge tone="neutral">Chinese Editorial Guide</Badge>}
@@ -126,7 +126,7 @@ function ExperienceGuideDetail({
             {isEn ? `Updated ${guide.updated}` : `更新于 ${guide.updated}`}
           </span>
         </div>
-        <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
+        <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-normal text-[var(--ink-primary)]">
           {isEn ? `${guide.nameEn} · ${guide.name}` : `${guide.name}简历经验宝典`}
         </h2>
         <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
@@ -403,10 +403,10 @@ export default function ExperienceGuidesView({
           <button
             type="button"
             onClick={() => setTrack('all')}
-            className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors shrink-0 ${
+            className={`h-8 px-3 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors shrink-0 ${
               track === 'all'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
             {isEn ? `All (${EXPERIENCE_GUIDES.length})` : `全部赛道 (${EXPERIENCE_GUIDES.length})`}
@@ -416,10 +416,10 @@ export default function ExperienceGuidesView({
               key={tr.id}
               type="button"
               onClick={() => setTrack(prev => (prev === tr.id ? 'all' : tr.id))}
-              className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors shrink-0 ${
+              className={`h-8 px-3 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors shrink-0 ${
                 track === tr.id
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {isEn ? tr.labelEn : tr.labelZh}

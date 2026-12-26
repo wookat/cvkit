@@ -96,7 +96,7 @@ function stageLabel(stage: string, track: ProgressTrack, isEn: boolean): string 
   return dict[stage] ?? stage
 }
 
-const AVATAR_COLORS = ['#0072E5', '#7B2CBF', '#0D7A40', '#D93818', '#0F766E', '#4F46E5'] as const
+const AVATAR_COLORS = ['#126CE0', '#4F46E5', '#047857', '#D93818', '#0F766E', '#0284C7'] as const
 
 function companyColor(name: string): string {
   let hash = 0
@@ -579,37 +579,37 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
         }
       />
 
-      {/* 3-KPI 扁平漏斗汇总条（柔和色块，零阴影） */}
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
-          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">
+      {/* 3-KPI 晴空纯扁平漏斗汇总条（纯白+晴雾+柔绿，零阴影） */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="px-4 sm:px-5 py-3.5 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-2">
+          <span className="text-[12.5px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
             {isEn ? 'Total' : isAcademic ? '总申请' : '总投递'}
           </span>
-          <span className="font-studio-mono text-[16px] font-bold text-[var(--ink-primary)]">{list.length}</span>
+          <span className="font-studio-mono text-[20px] font-semibold text-[var(--ink-primary)]">{list.length}</span>
         </div>
-        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
-          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">
-            {isEn ? 'Interviewing' : '面试中'}
+        <div className="px-4 sm:px-5 py-3.5 rounded-[var(--radius-xl)] bg-[var(--surface-sky)] border border-[var(--accent-border)]/70 flex items-center justify-between gap-2">
+          <span className="text-[12.5px] font-medium text-[var(--accent-fg)] whitespace-nowrap">
+            {isEn ? 'Interviewing' : '面试推进中'}
           </span>
-          <span className="font-studio-mono text-[16px] font-bold text-[var(--accent-fg)]">{interviewingCount}</span>
+          <span className="font-studio-mono text-[20px] font-semibold text-[var(--accent-fg)]">{interviewingCount}</span>
         </div>
-        <div className="px-3 sm:px-4 py-3 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-1">
-          <span className="text-[12px] text-[var(--ink-secondary)] whitespace-nowrap">
-            {isAcademic ? 'Offer / Ad.' : 'Offer'}
+        <div className="px-4 sm:px-5 py-3.5 rounded-[var(--radius-xl)] bg-[var(--status-success-bg)]/70 border border-[var(--status-success-border)]/80 flex items-center justify-between gap-2">
+          <span className="text-[12.5px] font-medium text-[var(--status-success-fg)] whitespace-nowrap">
+            {isAcademic ? 'Offer / Ad.' : '已拿 Offer'}
           </span>
-          <span className="font-studio-mono text-[16px] font-bold text-[var(--status-success-fg)]">{offerCount}</span>
+          <span className="font-studio-mono text-[20px] font-semibold text-[var(--status-success-fg)]">{offerCount}</span>
         </div>
       </div>
 
-      {/* 无边框 8 阶段扁平筛选条 */}
+      {/* 无边框 8 阶段圆润胶囊筛选条 */}
       <FilterBar>
         <button
           type="button"
           onClick={() => setStageFilter('全部')}
-          className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+          className={`shrink-0 text-[12.5px] font-medium px-3 h-8 rounded-full cursor-pointer transition-colors ${
             stageFilter === '全部'
-              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-              : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+              ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+              : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
           }`}
         >
           {isEn ? `All (${counts['全部'] || 0})` : `全部 (${counts['全部'] || 0})`}
@@ -622,10 +622,10 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               key={st}
               type="button"
               onClick={() => setStageFilter(st)}
-              className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
+              className={`shrink-0 text-[12.5px] font-medium px-3 h-8 rounded-full cursor-pointer transition-colors ${
                 active
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {stText(st)} ({n})

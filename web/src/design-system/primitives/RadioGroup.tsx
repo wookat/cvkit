@@ -53,10 +53,10 @@ export function RadioGroup<T extends string = string>({
           return (
             <label
               key={opt.value}
-              className={`flex items-start gap-2 rounded-[var(--radius-lg)] border p-2.5 text-left transition-colors duration-100 ${
+              className={`flex items-start gap-2.5 rounded-[var(--radius-lg)] border p-3 text-left transition-colors duration-150 ${
                 value === opt.value
-                  ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/60'
-                  : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--border-strong)]'
+                  ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]'
+                  : 'border-[var(--border-default)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)]/60 hover:border-[var(--border-strong)]'
               } ${opt.disabled || disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
             >
               <BaseRadio.Root

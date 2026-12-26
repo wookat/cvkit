@@ -411,7 +411,7 @@ export default function CommunityPostsView({
               </span>
             ))}
           </div>
-          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[var(--ink-primary)]">
+          <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-normal text-[var(--ink-primary)]">
             {detail.title}
           </h2>
           <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)] flex-wrap">
@@ -533,10 +533,10 @@ export default function CommunityPostsView({
           <button
             type="button"
             onClick={() => setPostType('')}
-            className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors shrink-0 ${
+            className={`h-8 px-3 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors shrink-0 ${
               !postType
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
             {isEn ? 'All Posts' : '全部帖子'}
@@ -546,10 +546,10 @@ export default function CommunityPostsView({
               key={k}
               type="button"
               onClick={() => setPostType(prev => (prev === k ? '' : k))}
-              className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors shrink-0 ${
+              className={`h-8 px-3 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors shrink-0 ${
                 postType === k
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {isEn ? POST_TYPE_META[k].en : POST_TYPE_META[k].zh}

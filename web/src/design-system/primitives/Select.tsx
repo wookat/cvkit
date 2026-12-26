@@ -47,9 +47,9 @@ export interface SelectProps {
 
 const SIZE_CLS: Record<SelectSize, string> = {
   xs: 'h-6 px-2 text-[11px] rounded-[var(--radius-sm)]',
-  sm: 'h-7 px-2.5 text-[12px] rounded-[var(--radius-md)]',
-  md: 'h-8 px-2.5 text-[13px] rounded-[var(--radius-md)]',
-  lg: 'h-10 px-3 text-[13px] rounded-[var(--radius-lg)]',
+  sm: 'h-8 px-2.5 text-[12.5px] rounded-[var(--radius-md)]',
+  md: 'h-9 px-3 text-[13px] rounded-[var(--radius-md)]',
+  lg: 'h-10 px-3.5 text-[13.5px] rounded-[var(--radius-lg)]',
 }
 
 function encodeVal(v: string): string {
@@ -171,8 +171,8 @@ export function Select({
           aria-label={!label ? resolvedAriaLabel : undefined}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={descId}
-          className={`w-full inline-flex items-center justify-between gap-1.5 border bg-[var(--surface-subtle)] text-[var(--ink-primary)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] data-[popup-open]:bg-[var(--surface-card)] data-[popup-open]:border-[var(--brand-ring)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${SIZE_CLS[controlSize]} ${
-            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-control)]'
+          className={`w-full inline-flex items-center justify-between gap-1.5 border bg-[var(--surface-subtle)] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] data-[popup-open]:bg-[var(--surface-card)] data-[popup-open]:border-[var(--brand-ring)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${SIZE_CLS[controlSize]} ${
+            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-default)]'
           } ${className}`}
         >
           <span
@@ -198,7 +198,7 @@ export function Select({
           >
             <BaseSelect.Popup
               style={{ animation: 'studioPopIn var(--dur-fast) var(--ease-out)' }}
-              className={`min-w-[var(--anchor-width)] max-w-[min(340px,92vw)] max-h-[min(320px,60vh)] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1 ${popupClassName}`}
+              className={`min-w-[var(--anchor-width)] max-w-[min(340px,92vw)] max-h-[min(320px,60vh)] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1.5 ${popupClassName}`}
             >
               <BaseSelect.List className="space-y-0.5">
                 {grouped.map(([groupName, groupItems], gIdx) => (
@@ -242,7 +242,7 @@ function SelectOptionRow({ opt }: { opt: SelectOption }) {
     <BaseSelect.Item
       value={encodeVal(opt.value)}
       disabled={opt.disabled}
-      className="flex items-start gap-2 w-full rounded-[var(--radius-md)] px-2 py-1.5 text-left text-[12px] text-[var(--ink-primary)] cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-[var(--surface-subtle)] data-[selected]:bg-[var(--accent-soft)] data-[selected]:text-[var(--accent-fg)] data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed"
+      className="flex items-start gap-2 w-full rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[12.5px] text-[var(--ink-primary)] cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-[var(--surface-subtle)] data-[selected]:bg-[var(--accent-soft)] data-[selected]:text-[var(--accent-fg)] data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed"
     >
       <BaseSelect.ItemIndicator className="w-3.5 h-4 flex items-center justify-center shrink-0 text-[var(--accent-fg)]">
         <Icon name="check" size={13} />

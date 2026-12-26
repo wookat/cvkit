@@ -8,13 +8,13 @@ const CSS_PRESETS: ReadonlyArray<{ id: string; label: string; desc: string; css:
     id: 'h2-pill',
     label: '章节柔色圆角标题',
     desc: '给 H2 章节标题加左色条 + 极浅圆角底色',
-    css: `h2 {\n  padding: 3px 10px;\n  border-radius: 5px;\n  background: rgba(0, 114, 229, 0.06);\n  border-left: 3px solid #0072E5;\n}`,
+    css: `h2 {\n  padding: 3px 10px;\n  border-radius: 5px;\n  background: rgba(18, 108, 224, 0.06);\n  border-left: 3px solid #126CE0;\n}`,
   },
   {
     id: 'tag-capsule',
     label: '高级技能标签胶囊',
     desc: '美化行内代码 `技能` 胶囊圆角与配色',
-    css: `code {\n  background: rgba(0, 114, 229, 0.08);\n  color: #005BB5;\n  border: 1px solid rgba(0, 114, 229, 0.22);\n  border-radius: 4px;\n  padding: 1px 6px;\n  font-size: 0.9em;\n}`,
+    css: `code {\n  background: rgba(18, 108, 224, 0.08);\n  color: #0F5EC4;\n  border: 1px solid rgba(18, 108, 224, 0.22);\n  border-radius: 4px;\n  padding: 1px 6px;\n  font-size: 0.9em;\n}`,
   },
   {
     id: 'compact-bullets',

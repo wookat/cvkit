@@ -211,8 +211,8 @@ export function createAtelierCmExtensions(dark: boolean) {
           fontWeight: '600',
         },
         '.cm-cv-pipe': {
-          color: dark ? '#60A5FA' : '#0072E5',
-          backgroundColor: dark ? 'rgba(96, 165, 250, 0.14)' : 'rgba(0, 114, 229, 0.09)',
+          color: dark ? '#60A5FA' : '#126CE0',
+          backgroundColor: dark ? 'rgba(96, 165, 250, 0.14)' : 'rgba(18, 108, 224, 0.09)',
           borderRadius: '3px',
           padding: '0 3px',
           fontFamily: 'var(--font-mono)',

@@ -39,7 +39,7 @@ export default function CommunityShowcaseView() {
               href="/gallery"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]"
+              className="inline-flex items-center gap-1 h-8 px-3.5 rounded-full bg-[var(--accent-soft)] text-[12px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft-hover)] transition-colors"
             >
               <span>{isEn ? 'Open Standalone Gallery' : '打开独立广场页'}</span>
               <Icon name="external-link" size={12} />
@@ -100,7 +100,7 @@ export default function CommunityShowcaseView() {
                       <span className="font-studio-mono shrink-0">{formatShortDate(r.updatedAt)}</span>
                     </div>
                     <Button
-                      variant="secondary"
+                      variant="accent"
                       size="xs"
                       className="w-full"
                       onClick={() => navigate({ page: 'editor', templateId: safeTpl })}

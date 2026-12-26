@@ -86,16 +86,16 @@ export default function AtsCheckPanel({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-            <div className="text-[10px] text-[var(--ink-muted)]">{t('ats.metricsCount')}</div>
-            <div className="font-studio-mono text-[12px] font-semibold text-[var(--ink-primary)] mt-0.5">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="p-2.5 rounded-[var(--radius-lg)] bg-[var(--surface-sky)]">
+            <div className="text-[10.5px] text-[var(--ink-muted)]">{t('ats.metricsCount')}</div>
+            <div className="font-studio-mono text-[13px] font-semibold text-[var(--ink-primary)] mt-0.5">
               {report.metricsCount}
             </div>
           </div>
-          <div className="p-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
-            <div className="text-[10px] text-[var(--ink-muted)]">{t('ats.wordCount')}</div>
-            <div className="font-studio-mono text-[12px] font-semibold text-[var(--ink-primary)] mt-0.5">
+          <div className="p-2.5 rounded-[var(--radius-lg)] bg-[var(--surface-sky)]">
+            <div className="text-[10.5px] text-[var(--ink-muted)]">{t('ats.wordCount')}</div>
+            <div className="font-studio-mono text-[13px] font-semibold text-[var(--ink-primary)] mt-0.5">
               {report.wordCount}
             </div>
           </div>
@@ -138,7 +138,7 @@ export default function AtsCheckPanel({
             return (
               <div
                 key={chk.id}
-                className="p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 space-y-1"
+                className="p-2.5 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] space-y-1"
               >
                 <div className="flex items-start gap-1.5">
                   <span className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${dotClass}`} />
@@ -196,7 +196,7 @@ export default function AtsCheckPanel({
                   {report.jdMatch.matched.map(kw => (
                     <span
                       key={kw}
-                      className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] font-studio-mono text-[10px]"
+                      className="px-2 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] font-studio-mono text-[10px]"
                     >
                       {kw}
                     </span>
@@ -214,7 +214,7 @@ export default function AtsCheckPanel({
                   {report.jdMatch.missing.map(kw => (
                     <span
                       key={kw}
-                      className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] font-studio-mono text-[10px]"
+                      className="px-2 py-0.5 rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] font-studio-mono text-[10px]"
                     >
                       {kw}
                     </span>

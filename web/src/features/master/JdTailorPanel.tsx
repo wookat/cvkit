@@ -202,7 +202,7 @@ export default function JdTailorPanel({
   }
 
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-canvas)] p-3 space-y-2.5">
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Tabs
           size="sm"

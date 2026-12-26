@@ -11,7 +11,7 @@ export interface AvatarProps {
   className?: string
 }
 
-const PALETTE = ['#0072E5', '#7B2CBF', '#0D7A40', '#C93312', '#0F766E', '#4F46E5'] as const
+const PALETTE = ['#126CE0', '#4F46E5', '#047857', '#C93312', '#0F766E', '#1E3A8A'] as const
 
 function colorFor(name: string): string {
   let hash = 0

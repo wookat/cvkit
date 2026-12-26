@@ -82,7 +82,7 @@ export default function TemplatePickerDialog({
             placeholder={isEn ? 'Search industry, style, or ID…' : '搜索行业、风格或编号（极简 / 前端 / 科研 / 英文）…'}
             className="sm:w-72"
           />
-          <div className="flex items-center gap-1 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {QUICK_TAGS.map(t => (
               <button
                 key={t}
@@ -92,7 +92,7 @@ export default function TemplatePickerDialog({
                   setTag(t)
                   setShowAll(false)
                 }}
-                className={`h-7 px-2.5 rounded-[var(--radius-md)] text-[12px] font-medium cursor-pointer transition-colors ${
+                className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
                   tag === t
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
@@ -143,7 +143,7 @@ export default function TemplatePickerDialog({
                 </span>
                 {selectedTemplateId === 'plain' && <Icon name="check" size={13} className="text-[var(--accent-fg)] shrink-0" />}
               </div>
-              <Badge tone="component">{isEn ? 'Recommended default' : '大简历推荐默认'}</Badge>
+              <Badge tone="accent">{isEn ? 'Recommended default' : '大简历推荐默认'}</Badge>
             </button>
           )}
 

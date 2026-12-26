@@ -75,8 +75,8 @@ export default function CommandPalette({
   return (
     <Dialog open={open} onClose={onClose} title={isEn ? 'Command Palette' : '全局命令面板'} hideHeader size="md" bodyClassName="p-0">
       <Command label={isEn ? 'Command Palette' : '全局命令面板'} className="flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-        <div className="flex items-center gap-2 px-3.5 h-11 border-b border-[var(--border-default)]">
-          <Icon name="search" size={14} className="text-[var(--ink-muted)]" />
+        <div className="flex items-center gap-2.5 px-4 h-12 border-b border-[var(--border-default)]">
+          <Icon name="search" size={15} className="text-[var(--ink-muted)]" />
           <Command.Input
             autoFocus
             placeholder={
@@ -84,9 +84,9 @@ export default function CommandPalette({
                 ? `Search pages, your resumes, or ${TOTAL_TEMPLATES} templates…`
                 : `搜索页面、我的简历或 ${TOTAL_TEMPLATES} 套官方模板…`
             }
-            className="flex-1 bg-transparent text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            className="flex-1 bg-transparent text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
           />
-          <kbd className="font-studio-mono text-[10px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]">
+          <kbd className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]">
             ESC
           </kbd>
         </div>
@@ -99,7 +99,7 @@ export default function CommandPalette({
           {resumes.length > 0 && onOpenResume && (
             <Command.Group
               heading={isEn ? 'My Resumes' : '我的简历（直达编辑）'}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
+              className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
             >
               {resumes.map(r => {
                 const tplName = templateMeta(r.templateId)?.name ?? r.templateId

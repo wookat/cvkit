@@ -25,9 +25,9 @@ export interface ComboboxProps {
 
 const SIZE_CLS: Record<SelectSize, string> = {
   xs: 'h-6 text-[11px] rounded-[var(--radius-sm)]',
-  sm: 'h-7 text-[12px] rounded-[var(--radius-md)]',
-  md: 'h-8 text-[13px] rounded-[var(--radius-md)]',
-  lg: 'h-10 text-[13px] rounded-[var(--radius-lg)]',
+  sm: 'h-8 text-[12.5px] rounded-[var(--radius-md)]',
+  md: 'h-9 text-[13px] rounded-[var(--radius-md)]',
+  lg: 'h-10 text-[13.5px] rounded-[var(--radius-lg)]',
 }
 
 export function Combobox({
@@ -129,8 +129,8 @@ export function Combobox({
         }}
       >
         <div
-          className={`relative flex items-center w-full border bg-[var(--surface-subtle)] transition-colors duration-100 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus-within:bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] ${SIZE_CLS[controlSize]} ${
-            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-control)]'
+          className={`relative flex items-center w-full border bg-[var(--surface-subtle)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus-within:bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] ${SIZE_CLS[controlSize]} ${
+            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-default)]'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
         >
           <BaseCombobox.Input
@@ -159,7 +159,7 @@ export function Combobox({
           >
             <BaseCombobox.Popup
               style={{ animation: 'studioPopIn var(--dur-fast) var(--ease-out)' }}
-              className={`min-w-[var(--anchor-width)] max-w-[min(360px,92vw)] max-h-[min(320px,60vh)] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1 ${popupClassName}`}
+              className={`min-w-[var(--anchor-width)] max-w-[min(360px,92vw)] max-h-[min(320px,60vh)] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-floating)] bg-[var(--surface-card)] text-[var(--ink-primary)] p-1.5 ${popupClassName}`}
             >
               {filtered.length === 0 ? (
                 <div className="px-2.5 py-4 text-center text-[12px] text-[var(--ink-muted)]">

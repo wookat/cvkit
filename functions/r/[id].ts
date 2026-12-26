@@ -71,12 +71,12 @@ ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${esc(href)}">`).jo
 <style>
 ${PAPER_RESET}
 body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCanvas};background-image:radial-gradient(${DESIGN_TOKENS.colors.borderFloating} 1px,transparent 1px);background-size:20px 20px;font-family:${DESIGN_TOKENS.fonts.sans};color:${DESIGN_TOKENS.colors.inkPrimary}}
-.bar{position:sticky;top:0;z-index:20;background:${DESIGN_TOKENS.colors.surfaceCard};border-bottom:1px solid ${DESIGN_TOKENS.colors.borderDefault};min-height:48px;padding:8px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
-.bar a.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.02em;color:${DESIGN_TOKENS.colors.inkPrimary};text-decoration:none}
+.bar{position:sticky;top:0;z-index:20;background:${DESIGN_TOKENS.colors.surfaceCard};border-bottom:1px solid ${DESIGN_TOKENS.colors.borderDefault};min-height:56px;padding:8px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.bar a.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:0;color:${DESIGN_TOKENS.colors.inkPrimary};text-decoration:none}
 .bar .title{font-weight:600;color:${DESIGN_TOKENS.colors.inkPrimary}}
 .bar .meta{color:${DESIGN_TOKENS.colors.inkMuted};font-size:12px}
-.bar .nav-lnk{color:${DESIGN_TOKENS.colors.inkSecondary};text-decoration:none;font-size:12.5px;padding:4px 8px;border-radius:${DESIGN_TOKENS.radii.md}}.bar .nav-lnk:hover{background:${DESIGN_TOKENS.colors.surfaceSubtle};color:${DESIGN_TOKENS.colors.inkPrimary}}
-.bar .cta{margin-left:auto;background:${BRAND.primaryHex};color:#fff;padding:6px 13px;border-radius:${DESIGN_TOKENS.radii.md};text-decoration:none;font-weight:600;font-size:12.5px}.bar .cta:hover{background:${BRAND.primaryHoverHex}}
+.bar .nav-lnk{color:${DESIGN_TOKENS.colors.inkSecondary};text-decoration:none;font-size:13px;padding:5px 12px;border-radius:${DESIGN_TOKENS.radii.full}}.bar .nav-lnk:hover{background:${DESIGN_TOKENS.colors.surfaceSubtle};color:${DESIGN_TOKENS.colors.inkPrimary}}
+.bar .cta{margin-left:auto;background:${BRAND.primaryHex};color:#fff;padding:7px 15px;border-radius:${DESIGN_TOKENS.radii.full};text-decoration:none;font-weight:600;font-size:13px}.bar .cta:hover{background:${BRAND.primaryHoverHex}}
 .stage{padding:24px 12px 48px;overflow:auto}
 .paper-shell{width:${paperDim.widthPx}px;margin:0 auto;background:#fff;border:1px solid ${DESIGN_TOKENS.colors.borderControl};position:relative;contain:layout style}
 @media(max-width:840px){.paper-shell{zoom:.46}}
