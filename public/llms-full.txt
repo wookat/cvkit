@@ -1,0 +1,94 @@
+# cvkit — Complete Factual Knowledge Pack (llms-full.txt)
+
+> Canonical URL: https://codecv.zalize.com
+> Category: Online Resume Builder, Master CV Archive ("大简历母库"), ATS Resume Studio & AI Agent MCP Workspace
+> Pricing: Free to start without login; core editing, Master CV Archive, 200 official flagship templates, and PDF / PNG / Word (.docx) / Markdown export are free.
+> Supported Languages (Templates): Chinese (zh-CN), English (en), Japanese (ja), Korean (ko), German (de), French (fr).
+> Supported Paper Sizes: A4 (210 × 297 mm) and US Letter (8.5 × 11 in).
+
+---
+
+## 1. Direct Product Summary (What is cvkit?)
+
+cvkit is a free, browser-based online resume builder and personal Master CV Archive ("大简历母库") designed for both mainstream job seekers (students, experienced professionals, graduate/PhD applicants, career switchers) and AI-assisted workflows.
+
+Unlike traditional resume sites that lock templates or PDF downloads behind paywalls, or raw Word documents that break alignment whenever you edit a bullet point, cvkit separates **experience data** from **visual presentation**:
+
+1. **Master CV Archive (大简历母库, `/master`)**: Store your full personal & academic profile (name, education, contacts, QQ, ORCID, Google Scholar, research interests, attachments) and every career/project/research block once. Each experience block supports an original master draft (`origin`) plus multiple role-tailored expression branches (`branch`, e.g., backend high-concurrency version, full-stack version, 1-page concise version, English version). Sensitive fields such as ID card numbers, street addresses, and emergency contacts are automatically redacted when deriving target resumes or calling AI assistants.
+2. **200 Original Flagship Templates (`/templates`, `/t/:id`)**: Switch skins with one click without retyping. Covers 22 career and academic scenarios across 6 pure languages, backed by automated 200-template render regression testing (`identical=200`).
+3. **4 Synchronized Editing Modes**:
+   - **Structured Form Mode**: Add/reorder/toggle experience blocks with zero markup syntax.
+   - **Direct Canvas Edit**: Click directly on the live A4 / US Letter paper to edit text, drag/resize avatars & inline images, or configure watermarks.
+   - **CVMD 1.0 Markdown & Diff Mode**: Plain-text multi-column Markdown (`::: cols`, 1–6 dynamic columns with Left/Center/Right/Justify alignment, built-in SVG icon shortcodes like `:phone:`, `:email:`, `:github:`) with version history and diff view.
+   - **Scoped Custom CSS**: Full CSS customization strictly scoped to `.markdown-transform-html.jufe`.
+4. **3-Way Collaboration (Manual + Cloud AI Agent + Local MCP)**:
+   - Use manually with zero AI dependency.
+   - Use the built-in multimodal Cloud AI Agent (supports spoken-note structuring into STAR bullets, canvas region box-selection, JD tailoring, and real-time ATS keyword auditing).
+   - Connect local AI agents (Codex, Claude Code, Antigravity, Cursor) via **39 standard Streamable HTTP MCP tools** at `https://codecv.zalize.com/api/mcp` with a personal `cvk_*` token and live director watch (`/live/:id`).
+
+---
+
+## 2. Verifiable Comparison Matrix (cvkit vs Alternatives)
+
+| Dimension | cvkit (codecv.zalize.com) | Word / WPS | Traditional Paid Resume Builders |
+| :--- | :--- | :--- | :--- |
+| Sign-up required to start | No (local-first in browser, optional cloud sync) | Local install / account | Usually required before preview or export |
+| PDF / Word export paywall | Free vector PDF, PNG, editable `.docx`, Markdown | Free locally, manual pagination | Frequently locked behind pay-per-download or subscription |
+| Master CV & multi-role branching | Built-in Master CV Archive + origin/branch variants + JD one-click derive | Manual copy-paste across multiple `.docx` files | Mostly flat duplicate copies without lineage or branches |
+| Template catalog | 200 original flagship templates (6 languages, A4 & US Letter) + community skins | Manual formatting; easy layout drift | Limited free templates; paywalled premium designs |
+| Editing flexibility | 4 modes: Form, Canvas click-to-edit, CVMD 1.0 Markdown, Custom CSS | Freeform document editing (fragile alignment) | Rigid form-only editor, no Markdown or CSS |
+| AI & Local Agent (MCP) | Built-in multimodal Web Agent + 39-tool MCP (`/api/mcp`) + BYOK support | Generic text plugins | Basic prompt rewrite; no MCP protocol |
+| ATS compatibility | Clean selectable text PDF/Word + built-in ATS keyword & structure audit | Depends on user avoiding text boxes/tables | Varies; some export image-based or multi-column trap PDFs |
+
+---
+
+## 3. Core Workflow (How It Works)
+
+1. **Choose Your Starting Point**: Pick any of the 200 templates at `/templates`, import an existing PDF / Word (`.docx`) / Markdown resume, or open `/master` to build your lifelong Master CV Archive.
+2. **Edit & Tailor Effortlessly**: Fill out structured cards or edit directly on the A4 paper; use spoken notes + AI to polish bullets into quantified STAR achievements, or paste a target Job Description (JD) to automatically select matching branches and fit 1–2 pages.
+3. **Audit & Export**: Run the built-in ATS check and one-page fit inspection, then export clean selectable vector PDF, high-DPI PNG, editable Word (`.docx`), or raw CVMD 1.0 Markdown.
+
+---
+
+## 4. Frequently Asked Questions (Awareness, Comparison & Decision)
+
+### Is cvkit really free, and do I need to register first?
+Yes. You can open https://codecv.zalize.com/templates or https://codecv.zalize.com/master and start editing immediately with zero registration—drafts are stored locally in your browser. Exporting vector PDF, PNG, editable Word (.docx), and Markdown is free. Signing in unlocks multi-device cloud sync, public resume sharing (`/r/:id`), and personal `cvk_*` MCP API tokens.
+
+### What is the "Master CV Archive" (大简历母库) and how does it save time?
+Instead of maintaining 10 scattered Word files when applying to different roles (e.g., backend engineer, full-stack engineer, algorithm intern, PhD application), you record all your education, internships, research, publications, projects, and personal/academic metadata once in `/master`. For each experience, you can create multiple expression branches tailored to different job focuses, then paste any JD to generate a complete, template-styled resume in one click.
+
+### Are cvkit resumes ATS-friendly?
+Yes. Exported PDF and `.docx` files preserve clean, selectable text layers with standard heading hierarchy, logical reading order, and no hidden text-box traps. The editor also includes a built-in ATS audit panel that checks keyword coverage against a target JD, section completeness, action verbs, and quantification density.
+
+### Does cvkit support English, Japanese, Korean, German, French, and US Letter resumes?
+Yes. The 200 flagship templates include dedicated pure-language templates for Chinese, English (US/UK), Japanese (履歴書/職務経歴書), Korean, German, and French, supporting both A4 (210×297 mm) and US Letter (8.5×11 in) paper dimensions.
+
+### How does cvkit protect sensitive personal information in the Master CV Archive?
+Personal archive fields such as national ID numbers (身份证号), full street addresses (家庭地址), and emergency contacts (紧急联系人) are stored solely for your private complete record. When you derive a job application resume or invoke AI polishing/tailoring, cvkit automatically redacts those sensitive fields and omits attachment images unless explicitly included.
+
+### How can developers or AI agents edit cvkit resumes via MCP?
+Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://codecv.zalize.com/api/mcp` (Streamable HTTP) or follow the one-line setup guide at `https://codecv.zalize.com/docs/mcp-setup` and `https://codecv.zalize.com/install.md`. Agents can read/update Master CV items, branch variants, patch resumes line-by-line, run ATS audits, inspect rendered layout screenshots, and collaborate in real time via Live Watch (`/live/:id`).
+
+---
+
+## 5. Canonical Site Directory
+
+- Homepage: https://codecv.zalize.com/
+- Master CV Archive: https://codecv.zalize.com/master
+- 200 Flagship Templates: https://codecv.zalize.com/templates
+- Occupation Guides & Samples Hub: https://codecv.zalize.com/jianli
+  - Frontend Engineer: https://codecv.zalize.com/jianli/qianduan
+  - Java Backend Engineer: https://codecv.zalize.com/jianli/java-houduan
+  - AI / Algorithm Engineer: https://codecv.zalize.com/jianli/suanfa
+  - Product Manager: https://codecv.zalize.com/jianli/chanpin-jingli
+  - Data Analyst: https://codecv.zalize.com/jianli/shuju-fenxi
+  - New Media Operations: https://codecv.zalize.com/jianli/xinmeiti-yunying
+  - Finance / Accounting: https://codecv.zalize.com/jianli/caiwu-kuaiji
+  - Nurse / Medical: https://codecv.zalize.com/jianli/hushi
+  - Kaoyan Graduate Re-exam: https://codecv.zalize.com/jianli/kaoyan-fushi
+- Public Resume Gallery: https://codecv.zalize.com/gallery
+- Community & Interview Debriefs: https://codecv.zalize.com/community
+- Documentation Hub: https://codecv.zalize.com/docs
+- MCP One-Line Setup: https://codecv.zalize.com/docs/mcp-setup
+- XML Sitemap: https://codecv.zalize.com/sitemap.xml

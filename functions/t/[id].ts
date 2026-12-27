@@ -4,7 +4,7 @@ import { coverHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
 import { TPL_IDS } from '../_catalog'
 import { occupationsForTemplate } from '../_seo/data'
-import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
+import { breadcrumbLd, CSP_HEADER, esc, ldScript, orgLd, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
 
 const TPL_SET = new Set<string>(TPL_IDS)
 
@@ -24,14 +24,47 @@ export const onRequestGet: PagesFunction = async context => {
   const title = `${name} - 免费在线简历模板 | cvkit`
   const cover = coverHref(id, d.slug)
   const rel = occupationsForTemplate(id)
+  const metaDesc = desc || `${name}免费在线简历模板，免登录在线填表、画布直改与 Markdown 编辑，支持大简历母库一键套用及免费高清 PDF / PNG / Word 导出。`
+  const canonicalUrl = `${origin}/t/${id}`
+  const tplLd = [
+    breadcrumbLd(origin, [
+      { name: '首页', url: '/' },
+      { name: '模板中心', url: '/templates' },
+      { name, url: `/t/${id}` },
+    ]),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CreativeWork',
+      name,
+      description: metaDesc,
+      url: canonicalUrl,
+      image: `${origin}${cover}`,
+      inLanguage: 'zh-CN',
+      isAccessibleForFree: true,
+      keywords: tags.join(', '),
+      publisher: orgLd(origin),
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+    },
+  ]
   const html = `<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(desc || name + '免费在线简历模板，免登录 Markdown 编辑，AI 辅助生成，支持 PDF / PNG / Markdown 导出。')}">
+<meta name="description" content="${esc(metaDesc)}">
+<meta property="og:site_name" content="${esc(BRAND.name)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(canonicalUrl)}">
 <meta property="og:title" content="${esc(title)}">
-<meta property="og:image" content="${esc(origin + cover)}">
-<link rel="canonical" href="${esc(origin + '/t/' + id)}">
-<link rel="icon" href="/favicon.svg">
+<meta property="og:description" content="${esc(metaDesc)}">
+<meta property="og:image" content="${esc(`${origin}${cover}`)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(metaDesc)}">
+<meta name="twitter:image" content="${esc(`${origin}${cover}`)}">
+<link rel="canonical" href="${esc(canonicalUrl)}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+${tplLd.map(ldScript).join('')}
 <style>*{box-sizing:border-box}body{font-family:${DESIGN_TOKENS.fonts.sans};margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary}}
 ${SSR_NAV_CSS}
 .wrap{max-width:${DESIGN_TOKENS.containers.workspace};margin:0 auto;padding:28px 20px 56px}

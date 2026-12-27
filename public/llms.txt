@@ -1,0 +1,27 @@
+# cvkit
+
+> cvkit (https://codecv.zalize.com) is a free, no-login online resume builder and Master CV Archive ("大简历母库") studio. It provides 200 original flagship resume templates across 6 languages (Chinese, English, Japanese, Korean, German, French), 4 editing modes (Form, Direct Canvas, CVMD 1.0 Markdown, Custom CSS), a multimodal Web AI Agent, a 39-tool Streamable HTTP MCP server for local coding/AI agents, and free high-resolution PDF, PNG, editable Word (.docx), and Markdown export.
+
+## Core Capabilities
+
+- **Master CV Archive (大简历母库)**: Maintain one complete personal and academic experience archive with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, home address, emergency contact), and one-click JD-tailored resume derivation across any of the 200 official templates.
+- **200 Flagship Templates (6 Languages · 22 Scenarios)**: Pixel-calibrated A4 and US Letter templates covering campus recruiting, experienced tech/product/finance/engineering/medical roles, Kaoyan/Baoyan graduate admissions, PhD academic CVs, civil service/SOE, and US/UK/EU/Japan applications.
+- **4 Editing Modes**: Structured form editor (zero syntax), direct canvas click-to-edit, CVMD 1.0 multi-column Markdown (1–6 dynamic columns with L/C/R/J alignment), and scoped Custom CSS.
+- **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (including canvas region box-selection and live ATS scoring), or connect local AI agents (Codex, Claude Code, Antigravity, Cursor) via 39 standard MCP tools at `/api/mcp`.
+- **Free Export & Zero Login Barrier**: Start immediately in browser local storage without creating an account; export vector PDF, PNG, editable `.docx` Word, and `.md` Markdown for free.
+
+## Primary Pages
+
+- [Home & Interactive Demo](https://codecv.zalize.com/): Product overview, interactive Master CV branch & live A4 preview, comparison table, and FAQs.
+- [Master CV Archive (大简历母库)](https://codecv.zalize.com/master): Manage full personal/academic profile, experience blocks, role branches, timeline, and JD derivation.
+- [200 Flagship Templates Gallery](https://codecv.zalize.com/templates): Browse and filter 200 official templates + community custom skins by scenario, industry, language, and visual style.
+- [Role Resume Guides & Samples (职业简历导航)](https://codecv.zalize.com/jianli): 13 occupation hubs with resume templates, writing guides (`/zenmexie`), and full annotated samples (`/fanwen`).
+- [Public Resume Gallery (简历广场)](https://codecv.zalize.com/gallery): Real publicly shared resumes rendered with authentic template skins.
+- [Job Seekers Community (实战社区)](https://codecv.zalize.com/community): Resume critique posts, rewrite case studies, and interview debriefs (面经).
+- [Documentation & CVMD 1.0 Manual](https://codecv.zalize.com/docs): Quick start, CVMD 1.0 multi-column syntax, image & watermark layout, and MCP integration guide.
+- [Local AI Agent MCP Setup](https://codecv.zalize.com/docs/mcp-setup): Connect Codex, Claude Code, Antigravity, or Cursor via `/api/mcp` or one-line installer (`/install.md`).
+
+## Extended Machine-Readable Knowledge Pack
+
+- [Full Knowledge Pack (/llms-full.txt)](https://codecv.zalize.com/llms-full.txt): Complete factual specs, competitor comparison matrix, architecture overview, and high-intent Q&As in a single Markdown document.
+- [XML Sitemap (/sitemap.xml)](https://codecv.zalize.com/sitemap.xml): Full index of templates, role guides, docs, gallery, and community posts.

@@ -1,5 +1,5 @@
 // 职业×简历 SEO 页公共渲染：布局/导航/面包屑/FAQ/JSON-LD/模板卡（Sunlit Pure-Flat Blue #126CE0）
-import { BRAND, brandHostOf, ssrBrandMarkHtml } from '../../shared/brand'
+import { BRAND, brandHostOf, brandOgImageUrl, ssrBrandMarkHtml } from '../../shared/brand'
 import { coverHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
 import catalog from '../../web/src/features/templates/catalog.json'
@@ -32,7 +32,12 @@ export const faqLd = (faqs: Faq[]) => ({
   '@context': 'https://schema.org', '@type': 'FAQPage',
   mainEntity: faqs.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
 })
-export const orgLd = (origin: string) => ({ '@type': 'Organization', name: SITE, url: origin, logo: origin + '/favicon.svg' })
+export const orgLd = (origin: string) => ({
+  '@type': 'Organization',
+  name: SITE,
+  url: origin,
+  logo: `${origin}/apple-touch-icon.png`,
+})
 export const articleLd = (origin: string, o: { url: string; headline: string; desc: string; updated: string; image?: string }) => ({
   '@context': 'https://schema.org', '@type': 'Article', headline: o.headline, description: o.desc,
   mainEntityOfPage: origin + o.url, image: o.image ? [o.image] : undefined, inLanguage: 'zh-CN',
@@ -57,7 +62,7 @@ export const crumbsHtml = (crumbs: Crumb[]) => `<nav class="crumbs" aria-label="
 
 export type SsrNavKey = 'templates' | 'jianli' | 'gallery' | 'community'
 
-export const SSR_BRAND_MARK_HTML = ssrBrandMarkHtml(18)
+export const SSR_BRAND_MARK_HTML = ssrBrandMarkHtml(20)
 
 const C = DESIGN_TOKENS.colors
 const R = DESIGN_TOKENS.radii
@@ -123,11 +128,13 @@ h1{font-size:24px;line-height:1.3;margin:8px 0 10px;letter-spacing:0}h2{font-siz
 @media(max-width:860px){h1{font-size:20px}.card{padding:16px}.cmp{grid-template-columns:1fr}.paper-wrap{padding:8px}.paper{zoom:.44;padding:20px}}`
 
 export function page(o: { origin: string; path: string; title: string; desc: string; crumbs: Crumb[]; body: string; ld: unknown[]; ogImage?: string; extraHead?: string; status?: number }) {
-  const canonical = o.origin + o.path
-  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const canonical = `${o.origin}${o.path}`
+  const ogImg = o.ogImage || brandOgImageUrl(o.origin)
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
 <title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}"><link rel="canonical" href="${esc(canonical)}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(canonical)}">${o.ogImage ? `<meta property="og:image" content="${esc(o.ogImage)}">` : ''}
-<meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/favicon.svg">
+<meta property="og:type" content="article"><meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(ogImg)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(o.desc)}"><meta name="twitter:image" content="${esc(ogImg)}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 ${o.extraHead || ''}<style>${CSS}</style>${o.ld.map(ldScript).join('')}</head><body>
 ${ssrHeaderHtml('jianli')}
 <main class="wrap">${crumbsHtml(o.crumbs)}${o.body}</main>${footer(o.origin)}</body></html>`

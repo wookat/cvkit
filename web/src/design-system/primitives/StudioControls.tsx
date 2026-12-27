@@ -146,7 +146,7 @@ export function SwatchPicker({ value, options, onChange, columns, className = ''
   )
 }
 
-export function BrandMark({ size = 18 }: { size?: number }) {
+export function BrandMark({ size = 20, className = '' }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
@@ -154,13 +154,18 @@ export function BrandMark({ size = 18 }: { size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
-      className="shrink-0 text-[var(--ink-primary)]"
+      className={`shrink-0 block ${className}`}
     >
-      <rect x="2" y="2" width="5.5" height="5.5" rx="1.2" fill="currentColor" />
-      <rect x="2" y="9.5" width="5.5" height="12.5" rx="1.2" fill="currentColor" />
-      <path d="M9.5 2H20.8C21.46 2 22 2.54 22 3.2V14.5H16.5V7.5H9.5V2Z" fill="currentColor" />
-      <rect x="9.5" y="9.5" width="5" height="12.5" rx="1.2" fill="currentColor" />
-      <rect x="16.5" y="16.5" width="5.5" height="5.5" rx="1.2" fill={BRAND.primaryHex} />
+      <rect width="24" height="24" rx="6" fill={BRAND.primaryHex} />
+      <path
+        d="M5.5 6C5.5 4.9 6.4 4 7.5 4H13.8L18.5 8.7V18C18.5 19.1 17.6 20 16.5 20H7.5C6.4 20 5.5 19.1 5.5 18V6Z"
+        fill="#FFFFFF"
+      />
+      <path d="M13.8 4V7.2C13.8 8.03 14.47 8.7 15.3 8.7H18.5L13.8 4Z" fill={BRAND.accentFoldHex} />
+      <rect x="7.8" y="9.5" width="5.2" height="1.9" rx="0.95" fill={BRAND.primaryHex} />
+      <rect x="7.8" y="13" width="3.5" height="1.8" rx="0.9" fill={BRAND.primaryHex} fillOpacity="0.82" />
+      <rect x="12.3" y="13" width="3.9" height="1.8" rx="0.9" fill={BRAND.primaryHex} fillOpacity="0.82" />
+      <rect x="7.8" y="16.4" width="8.4" height="1.8" rx="0.9" fill={BRAND.primaryHex} fillOpacity="0.45" />
     </svg>
   )
 }

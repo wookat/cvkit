@@ -1,7 +1,7 @@
 // /p/:id 帖子详情 SEO 页：安全转义 Markdown + nosniff + 零内部堆栈泄露 + Design System v2 Tokens
-import { BRAND } from '../../shared/brand'
+import { BRAND, brandOgImageUrl } from '../../shared/brand'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
-import { CSP_HEADER, esc, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
+import { breadcrumbLd, CSP_HEADER, esc, ldScript, orgLd, SSR_NAV_CSS, ssrHeaderHtml } from '../_seo/render'
 
 interface PostSsrRow {
   _id: string
@@ -89,12 +89,36 @@ export const onRequestGet: PagesFunction = async context => {
     if (!p) return new Response('帖子不存在', { status: 404, headers: { 'x-content-type-options': 'nosniff' } })
     const origin = new URL(context.request.url).origin
     const interactiveHref = `/community/posts/${encodeURIComponent(id)}`
+    const canonical = `${origin}/p/${encodeURIComponent(id)}`
+    const ogImg = brandOgImageUrl(origin)
+    const postDesc = (p.content || '').replace(/[#*`>\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
+    const postLd = [
+      breadcrumbLd(origin, [
+        { name: '首页', url: '/' },
+        { name: '实战社区', url: '/community' },
+        { name: p.title, url: `/p/${encodeURIComponent(id)}` },
+      ]),
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: p.title,
+        description: postDesc,
+        mainEntityOfPage: canonical,
+        datePublished: new Date(p.created_at).toISOString(),
+        author: { '@type': 'Person', name: p.author || 'cvkit 编辑部' },
+        publisher: orgLd(origin),
+        image: [ogImg],
+      },
+    ]
     const html = `<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
 <title>${esc(p.title)} | cvkit 社区</title>
-<meta name="description" content="${esc((p.content || '').slice(0, 150))}">
-<link rel="canonical" href="${esc(`${origin}/p/${encodeURIComponent(id)}`)}">
-<link rel="icon" href="/favicon.svg">
+<meta name="description" content="${esc(postDesc)}">
+<meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(canonical)}"><meta property="og:title" content="${esc(p.title)} | cvkit 社区"><meta property="og:description" content="${esc(postDesc)}"><meta property="og:image" content="${esc(ogImg)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(ogImg)}">
+<link rel="canonical" href="${esc(canonical)}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+${postLd.map(ldScript).join('')}
 <style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans};line-height:1.8}
 ${SSR_NAV_CSS}
 .wrap{max-width:820px;margin:0 auto;padding:28px 20px 56px}

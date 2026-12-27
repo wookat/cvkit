@@ -3,14 +3,272 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>cvkit — 免费在线简历制作与大简历母库 · 200 套官方模板 · PDF / Word 导出</title>
+    <meta
+      name="description"
+      content="cvkit 是免登录在线简历制作与大简历母库工作台：一次维护个人全量经历与多岗位分支，按 JD 一键派生投递；提供 200 套 6 语种官方旗舰模板、填表/画布/Markdown 四态编辑、云端 AI Agent 与 39 工具 MCP，免费导出高清 PDF 与可编辑 Word。"
+    />
+    <meta
+      name="keywords"
+      content="免费简历制作,在线简历模板,大简历母库,AI简历工具,应届生简历,考研复试简历,申博学术CV,ATS简历检测,CVMD,MCP简历Agent,resume builder,PDF,Word,cvkit"
+    />
+    <meta name="theme-color" content="#126CE0" />
+    <link rel="canonical" href="https://codecv.zalize.com/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://codecv.zalize.com/" />
+    <link rel="alternate" hreflang="en" href="https://codecv.zalize.com/" />
+    <link rel="alternate" hreflang="x-default" href="https://codecv.zalize.com/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>cvkit — 免费在线简历制作 · 200 套官方旗舰与社区模板 · 多模态 AI Agent · PDF / Word 导出</title>
-    <meta name="description" content="cvkit 是免登录的全场景在线简历与大简历母库工作台：支持填表编辑、画布直改、Word 级 MD 预览、原始源码 Diff 与自定义 CSS；200 套全行业 6 语种官方旗舰模板 + 社区原创广场，内置多模态视觉 AI Agent、大简历母库与 39 工具 MCP 一句话接入，免费导出高清 PDF 与可编辑 Word。" />
-    <meta name="keywords" content="简历制作,简历模板,免费简历,应届生简历,考研复试简历,大简历母库,AI简历,CVMD,MCP,resume builder,ATS resume,PDF,Word,cvkit" />
-    <meta property="og:title" content="cvkit — Pick a Template. Build Your Resume in Minutes." />
-    <meta property="og:description" content="No-login resume & master CV studio · 200 official flagship & community templates · Form, Canvas, Word-like Markdown & Custom CSS · Multimodal AI Agent & 39-tool MCP · Free PDF & Word export" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:site_name" content="cvkit" />
     <meta property="og:type" content="website" />
-    <link rel="stylesheet" href="/fonts/resume-fonts.css">
+    <meta property="og:url" content="https://codecv.zalize.com/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:title" content="cvkit — 免费在线简历制作与大简历母库 · 200 套模板 · PDF / Word 导出" />
+    <meta
+      property="og:description"
+      content="免登录全行业简历与大简历母库工作台：一次记下全量经历与多岗位分支，按 JD 一键派生专属简历；200 套 6 语种官方模板 + 云端 AI Agent + 39 工具 MCP，免费导出高清 PDF 与 Word。"
+    />
+    <meta property="og:image" content="https://codecv.zalize.com/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="cvkit 大简历母库与 200 套官方旗舰简历模板工作台预览" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="cvkit — 免费在线简历制作与大简历母库 · 200 套官方模板" />
+    <meta
+      name="twitter:description"
+      content="一次维护全量经历与岗位分支，按 JD 一键派生投递。200 套 6 语种旗舰模板 · 填表/画布/Markdown 四态编辑 · 39 工具 MCP · 免费导出高清 PDF &amp; Word。"
+    />
+    <meta name="twitter:image" content="https://codecv.zalize.com/og-cover.png" />
+
+    <link rel="stylesheet" href="/fonts/resume-fonts.css" />
+
+    <!-- Schema.org Entity Graph for Google Search, AI Overviews, ChatGPT Search, Perplexity & Claude -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://codecv.zalize.com/#organization",
+            "name": "cvkit",
+            "url": "https://codecv.zalize.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://codecv.zalize.com/apple-touch-icon.png",
+              "width": 180,
+              "height": 180
+            },
+            "knowsAbout": [
+              "在线简历制作",
+              "大简历母库与多岗位分支管理",
+              "ATS 简历优化",
+              "学术 CV 与考研复试简历",
+              "CVMD 1.0 多栏 Markdown 简历排版",
+              "Model Context Protocol (MCP) AI Agent 简历协作"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://codecv.zalize.com/#website",
+            "name": "cvkit",
+            "url": "https://codecv.zalize.com/",
+            "publisher": { "@id": "https://codecv.zalize.com/#organization" },
+            "inLanguage": ["zh-CN", "en"],
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://codecv.zalize.com/templates?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://codecv.zalize.com/#app",
+            "name": "cvkit 在线简历与大简历母库工作台",
+            "url": "https://codecv.zalize.com/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "isAccessibleForFree": true,
+            "inLanguage": ["zh-CN", "en", "ja", "ko", "de", "fr"],
+            "image": "https://codecv.zalize.com/og-cover.png",
+            "description": "免登录在线简历制作与大简历母库工作台，提供 200 套 6 语种官方旗舰模板、多岗位经历分支与按 JD 一键派生、填表/画布/Markdown/自定义 CSS 四态编辑、云端多模态 AI Agent、39 工具 MCP 接入以及免费高清 PDF / PNG / 可编辑 Word (.docx) 导出。",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "CNY"
+            },
+            "featureList": [
+              "大简历母库：一次维护全量个人/学术信息、经历分块与多岗位表达分支，支持按目标 JD 一键派生定制简历",
+              "200 套像素回归校准的官方旗舰简历模板，覆盖 22 类求职/升学场景与中英日韩德法 6 种纯语种，支持 A4 与 US Letter",
+              "四态自由编辑：零门槛结构化填表、纸面画布直改、CVMD 1.0 1–6 列动态多栏 Markdown 与作用域自定义 CSS",
+              "内置多模态云端 AI Agent（口语草稿转 STAR、画布框选精修、实时 ATS 关键词体检）",
+              "39 工具标准 MCP 协议，一句话接入 Codex / Claude Code / Antigravity / Cursor",
+              "免费导出可复制文本的矢量 PDF、高清 PNG、可编辑 Word (.docx) 与标准 Markdown (.md)"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://codecv.zalize.com/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "cvkit 制作和导出 PDF / Word 简历真的免费吗？必须先注册登录吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "打开 cvkit 即可直接挑选模板或建立大简历母库，无需注册登录，草稿自动保存在本地浏览器。基础编辑、全部 200 套官方旗舰模板切换，以及高清矢量 PDF、PNG、可编辑 Word (.docx) 和 Markdown 导出均免费可用；登录账号后额外获得多端云同步、公开分享页与个人 MCP 令牌。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "什么是「大简历母库」？它和普通做一份简历有什么区别？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "普通简历网站每投一个岗位都要复制一份文档反复删改。cvkit 的大简历母库让你像维护个人档案馆一样，把所有教育、实习、工作、科研、项目与个人/学术信息一次性录全；同一段经历可以派生多个岗位侧重分支（如后端高并发版、全栈版、一页精简版、英文版），投递时粘贴目标 JD 即可一键勾选匹配分支并套用任意模板生成定制简历。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "导出的简历能通过大厂和外企的 ATS 机筛系统吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "可以。cvkit 导出的矢量 PDF 与 .docx 保留干净、按正常阅读顺序排列的可复制文字层，不会使用破坏解析的浮层文本框或整页截图。编辑器内置 ATS 关键词体检工具，可对照目标 JD 实时检查关键词覆盖、量化成果密度与模块完整度。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "大简历母库里填写了身份证号、家庭地址等隐私信息安全吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "大简历母库支持完整记录个人档案以便日常查阅与填表；当你按 JD 派生投递简历或调用 AI 助手润色时，系统会自动脱敏隐藏身份证号、详细家庭地址与紧急联系人，且默认不把附件图片带入投递简历，避免隐私误泄。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "支持英文、日文、韩文、德法语简历以及 US Letter 纸幅吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "支持。200 套官方旗舰模板涵盖中、英、日、韩、德、法 6 种纯语种简历版式，覆盖欧美外企、日企履历书/职务经历书、海外申博学术 CV 等场景，并支持 A4（210×297mm）与 US Letter（8.5×11in）双纸幅一键切换。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "怎么用我本地的 Claude Code、Codex、Antigravity 或 Cursor 帮我改简历？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "在账号中心生成一个个人 cvk_* 令牌后，可按 /docs/mcp-setup 或 /install.md 一句话接入 cvkit 的 39 工具标准 MCP 接口（/api/mcp）。本地 Agent 可直接读取你的大简历母库、新增岗位分支、精确按行改写简历并做 ATS 审计，你还能在实时导播台同步查看每一处修改。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body>
+    <div id="root">
+      <!-- Zero-JS Semantic Snapshot for Search Engines & AI Answer Crawlers (replaced automatically on React mount) -->
+      <main style="max-width:960px;margin:0 auto;padding:40px 20px;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans SC',sans-serif;color:#141B29;line-height:1.7">
+        <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid #E2EAF4">
+          <a href="/" style="font-size:18px;font-weight:700;color:#141B29;text-decoration:none">cvkit</a>
+          <nav aria-label="主导航" style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
+            <a href="/master" style="color:#126CE0">大简历母库</a>
+            <a href="/templates" style="color:#126CE0">200 套旗舰模板</a>
+            <a href="/jianli" style="color:#126CE0">职业简历指南</a>
+            <a href="/gallery" style="color:#126CE0">简历广场</a>
+            <a href="/community" style="color:#126CE0">实战社区</a>
+            <a href="/docs" style="color:#126CE0">使用指南与 MCP</a>
+          </nav>
+        </header>
+
+        <section style="padding:32px 0">
+          <h1 style="font-size:32px;line-height:1.25;margin:0 0 14px">一次写好一生大简历，按岗位 JD 一键派生投递</h1>
+          <p style="font-size:16px;color:#4B586E;margin:0 0 18px">
+            cvkit（codecv.zalize.com）是免登录的在线简历制作与大简历母库工作台。你可以把所有教育、实习、工作、科研与项目经历一次性维护在大简历母库中，为同一段经历派生多个岗位表达分支，投递时结合目标 JD 与 200 套 6 语种官方旗舰模板一键生成定制简历；支持零门槛填表、画布直改、CVMD 1.0 多栏 Markdown 与自定义 CSS，内置云端多模态 AI Agent 并开放 39 工具 MCP 接口，免费导出高清矢量 PDF、PNG 与可编辑 Word（.docx）。
+          </p>
+          <p style="margin:0">
+            <a href="/templates" style="display:inline-block;background:#126CE0;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600;margin-right:10px">挑选 200 套模板开始</a>
+            <a href="/master" style="display:inline-block;background:#EAF4FF;color:#0E59BE;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">进入大简历母库</a>
+          </p>
+        </section>
+
+        <section style="padding:20px 0;border-top:1px solid #E2EAF4">
+          <h2 style="font-size:20px;margin:0 0 10px">三大核心能力：把写简历从重复体力活变成一次沉淀、终身复用</h2>
+          <ul>
+            <li><strong>大简历母库与多岗位分支（/master）</strong>：集中管理个人与学术档案（含 ORCID、Google Scholar、研究方向），同一经历可派生多个岗位表达版本，支持口语 AI 整理入库、修改时间线回溯及敏感信息自动脱敏。</li>
+            <li><strong>200 套像素校准官方旗舰模板（/templates）</strong>：覆盖应届校招、社招技术/产品/金融/制造/医护、考研复试、保研申博、体制国企及海外中英日韩德法 6 语种，支持 A4 与 US Letter 双纸幅一键换肤不乱版。</li>
+            <li><strong>手动 · 云端 Agent · 本地 MCP 三端协同</strong>：既可零语法填表与画布直改，也可用云端视觉 AI Agent 框选精修与 ATS 体检，更支持通过 39 工具标准 MCP（/api/mcp）一句话接入 Codex、Claude Code、Antigravity 与 Cursor。</li>
+          </ul>
+        </section>
+
+        <section style="padding:20px 0;border-top:1px solid #E2EAF4">
+          <h2 style="font-size:20px;margin:0 0 12px">cvkit 与 Word / 传统收费简历网站对比</h2>
+          <table style="width:100%;border-collapse:collapse;font-size:14px">
+            <thead>
+              <tr style="background:#F4F8FF;text-align:left">
+                <th style="padding:10px;border:1px solid #E2EAF4">对比维度</th>
+                <th style="padding:10px;border:1px solid #E2EAF4">cvkit（codecv.zalize.com）</th>
+                <th style="padding:10px;border:1px solid #E2EAF4">Word / WPS</th>
+                <th style="padding:10px;border:1px solid #E2EAF4">传统收费简历网站</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:10px;border:1px solid #E2EAF4">免登录开始与导出</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">免登录即写，高清 PDF / PNG / Word / MD 免费导出</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">本地免费，但需手工调页边距与对齐</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">多数需先登录，导出常遇付费墙或会员限制</td>
+              </tr>
+              <tr>
+                <td style="padding:10px;border:1px solid #E2EAF4">多岗位版本管理</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">内置大简历母库 + 经历分支 + 按 JD 一键派生</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">手动另存多个 docx 文件，难以同步维护</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">仅支持平铺复制多份简历，无母本与分支关系</td>
+              </tr>
+              <tr>
+                <td style="padding:10px;border:1px solid #E2EAF4">模板与排版控制</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">200 套 6 语种旗舰模板，填表/画布/Markdown/CSS 四态同步</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">自由度高但增删一行极易跨页错位</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">免费模板少、仅限固定表单不可控源码与样式</td>
+              </tr>
+              <tr>
+                <td style="padding:10px;border:1px solid #E2EAF4">AI 与本地 Agent 协同</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">云端多模态 AI Agent + 39 工具 MCP 一句话接入</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">通用文本插件，不理解简历版面与一页适配</td>
+                <td style="padding:10px;border:1px solid #E2EAF4">单轮文案改写，无 MCP 协议与本地 Agent 协作</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section style="padding:20px 0;border-top:1px solid #E2EAF4">
+          <h2 style="font-size:20px;margin:0 0 10px">三步做出高通过率专业简历</h2>
+          <ol>
+            <li>挑选一套 200 款旗舰模板，或导入已有 PDF / Word 简历一键建立你的大简历母库。</li>
+            <li>用填表、画布直改或 AI 润色完善亮点，对照目标 JD 生成专属岗位版本与一页校准。</li>
+            <li>运行内置 ATS 关键词体检后，免费导出矢量 PDF、高清 PNG、可编辑 Word 或 Markdown。</li>
+          </ol>
+        </section>
+
+        <section style="padding:20px 0;border-top:1px solid #E2EAF4">
+          <h2 style="font-size:20px;margin:0 0 10px">常见问题解答</h2>
+          <details open><summary><strong>cvkit 制作和导出 PDF / Word 简历真的免费吗？必须先注册登录吗？</strong></summary><p>打开即可直接编辑，无需先注册登录。200 套官方旗舰模板与高清矢量 PDF、PNG、可编辑 Word (.docx) 导出均免费可用。</p></details>
+          <details open><summary><strong>什么是「大简历母库」？它和普通做一份简历有什么区别？</strong></summary><p>大简历母库让你一次记录全部个人/学术信息与所有历史经历，并为每段经历建立不同岗位侧重分支，投递不同岗位时粘贴 JD 即可一键派生定制简历。</p></details>
+          <details open><summary><strong>导出的简历能通过大厂和外企的 ATS 机筛系统吗？</strong></summary><p>可以。导出的 PDF 与 Word 保留标准可选中文本层与清晰层级，并内置 ATS 关键词覆盖与量化体检工具。</p></details>
+          <details open><summary><strong>大简历母库里填写了身份证号、家庭地址等隐私信息安全吗？</strong></summary><p>派生投递简历或调用 AI 润色时，系统自动脱敏隐藏身份证号、家庭地址与紧急联系人，且默认不带入附件图片。</p></details>
+          <details open><summary><strong>支持英文、日文、韩文、德法语简历以及 US Letter 纸幅吗？</strong></summary><p>支持。覆盖中英日韩德法 6 种纯语种模板及 A4 / US Letter 双纸幅一键切换。</p></details>
+          <details open><summary><strong>怎么用本地的 Claude Code、Codex、Antigravity 或 Cursor 协作改简历？</strong></summary><p>在账号中心生成 cvk_* 令牌后，按 /docs/mcp-setup 一句话接入 39 工具标准 MCP 接口（/api/mcp）。</p></details>
+        </section>
+
+        <footer style="padding:20px 0;border-top:1px solid #E2EAF4;font-size:13px;color:#5B6B84">
+          <p>按职业找简历：<a href="/jianli/qianduan">前端工程师</a> · <a href="/jianli/java-houduan">Java 后端</a> · <a href="/jianli/suanfa">AI 算法</a> · <a href="/jianli/chanpin-jingli">产品经理</a> · <a href="/jianli/shuju-fenxi">数据分析师</a> · <a href="/jianli/kaoyan-fushi">考研复试</a> · <a href="/llms.txt">llms.txt</a></p>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

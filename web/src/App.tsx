@@ -235,7 +235,9 @@ export default function App() {
             userName={me?.name || me?.email || ''}
             hasDrafts={hasDrafts}
             onEnter={() => navigate({ page: 'templates' })}
+            onGoMaster={() => navigate({ page: 'master' })}
             onGoResumes={() => navigate({ page: 'resumes' })}
+            onGoCommunity={() => navigate({ page: 'community' })}
             onGoAccount={() => navigate({ page: 'account' })}
             onGoAccountAgent={() => navigate({ page: 'account' }, { hash: 'agent' })}
             onGoDocs={() => navigate({ page: 'docs' })}

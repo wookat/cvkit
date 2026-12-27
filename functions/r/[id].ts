@@ -1,5 +1,5 @@
 // /r/:id 公开分享简历真实皮肤 SSR 页：同构 renderPaper + 200 套旗舰皮肤 CSS + 持久化 paper_opts + 可收录 SEO
-import { BRAND } from '../../shared/brand'
+import { BRAND, brandOgImageUrl } from '../../shared/brand'
 import { skinHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
@@ -58,13 +58,24 @@ export const onRequestGet: PagesFunction = async (context) => {
     const title = r.title || '公开简历'
     const desc = contentMd.replace(/[#*:`\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)
 
+    const canonical = `${origin}/r/${encodeURIComponent(id)}`
+    const ogImg = brandOgImageUrl(origin)
+
     const html = `<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
 <title>${esc(title)} | cvkit 简历分享</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${esc(`${origin}/r/${encodeURIComponent(id)}`)}">
+<link rel="canonical" href="${esc(canonical)}">
+<meta property="og:site_name" content="${esc(BRAND.name)}">
+<meta property="og:url" content="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)} | cvkit">
+<meta property="og:description" content="${esc(desc)}">
 <meta property="og:type" content="article">
+<meta property="og:image" content="${esc(ogImg)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${esc(ogImg)}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/common.css">
 <link rel="stylesheet" href="${esc(skin)}">
 ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${esc(href)}">`).join('\n')}
