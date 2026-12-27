@@ -1,4 +1,4 @@
-// 官网落地页：纯白晴蓝极简消费级设计 · 7 语种自适应 · 交互画布直出表达 · 少字高留白
+// 轻记简历 · NoteCV 官网落地页：9 板块视觉叙事（实时交互画布 · 分类模板墙 · 3 大产品实景交互图 · 三步流程 · 8 大场景 · 开放 AI 协作 · 折叠 FAQ · 收口 CTA · 4 栏页脚）
 import { useState } from 'react'
 import { brandDisplayName, brandHostOf } from '../../../../shared/brand'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
@@ -6,11 +6,30 @@ import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
 import { trackFunnelEvent } from '../../core/analytics'
 import { LOCALE_META_MAP, SUPPORTED_LOCALES, useI18n, type Locale } from '../../core/i18n'
+import { navigate } from '../../core/router'
 import { useTheme } from '../../core/theme'
-import { BrandMark, Button, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
+import { Accordion, Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, type IconName } from '../../design-system'
 import { CATALOG_MAP, coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
+import { LANDING_COPY, type GalleryCatKey } from './landingCopy'
 
 const TOTAL_TEMPLATES = SORTED_CATALOG_ENTRIES.length
+
+const STAGE_VARS = [
+  'var(--stage-blue)',
+  'var(--stage-purple)',
+  'var(--stage-green)',
+  'var(--stage-neutral)',
+  'var(--stage-coral)',
+  'var(--stage-amber)',
+] as const
+
+const HERO_SWATCHES = [
+  { hex: '#126CE0', label: 'Sunlit Blue' },
+  { hex: '#18181B', label: 'Ink Black' },
+  { hex: '#0E8A56', label: 'Emerald' },
+  { hex: '#4F46E5', label: 'Indigo' },
+  { hex: '#C2410C', label: 'Amber' },
+] as const
 
 const FEATURED_BY_LOCALE: Readonly<Record<Locale, ReadonlyArray<string>>> = {
   zh: [
@@ -85,22 +104,78 @@ const FEATURED_BY_LOCALE: Readonly<Record<Locale, ReadonlyArray<string>>> = {
   ],
 }
 
-const STAGE_VARS = [
-  'var(--stage-blue)',
-  'var(--stage-purple)',
-  'var(--stage-green)',
-  'var(--stage-neutral)',
-  'var(--stage-coral)',
-  'var(--stage-amber)',
-] as const
+const CATEGORY_TEMPLATES: Readonly<Record<Exclude<GalleryCatKey, 'featured'>, ReadonlyArray<string>>> = {
+  campus: [
+    'fg_25_cn_campus_pro',
+    'fg_48_cn_frontend_campus',
+    'fg_51_cn_java_campus',
+    'fg_87_cn_campus_backend_intern',
+    'fg_88_cn_campus_algo_intern',
+    'fg_89_cn_campus_pm_intern',
+    'fg_02_silicon_mono',
+    'fg_05_faang_product',
+  ],
+  tech: [
+    'fg_02_silicon_mono',
+    'fg_26_cn_tech_senior',
+    'fg_09_staff_architect',
+    'fg_27_cn_architect',
+    'fg_20_metro_clean',
+    'fg_21_graphite_tech',
+    'fg_181_ja_shokumu_swe',
+    'fg_196_de_software_eng',
+  ],
+  business: [
+    'fg_01_ivy_classic',
+    'fg_04_mbb_consulting',
+    'fg_05_faang_product',
+    'fg_29_cn_product_metrics',
+    'fg_31_cn_finance_ib',
+    'fg_42_cn_accounting_cpa',
+    'fg_44_cn_media_pr',
+    'fg_199_fr_finance_audit',
+  ],
+  academic: [
+    'fg_40_cn_grad_reexam',
+    'fg_13_phd_fellowship',
+    'fg_11_latex_academic',
+    'fg_14_clinical_medical',
+    'fg_92_cn_campus_ic_grad',
+    'fg_93_cn_campus_mech_grad',
+    'fg_197_de_master_study',
+    'fg_45_cn_medical_nurse',
+  ],
+  global: [
+    'fg_01_ivy_classic',
+    'fg_10_singapore_global',
+    'fg_181_ja_shokumu_swe',
+    'fg_189_ko_backend_swe',
+    'fg_195_de_automotive_eng',
+    'fg_198_fr_luxury_brand',
+    'fg_04_mbb_consulting',
+    'fg_20_metro_clean',
+  ],
+}
 
-const HERO_SWATCHES = [
-  { hex: '#126CE0', label: 'Sunlit Blue' },
-  { hex: '#18181B', label: 'Ink Black' },
-  { hex: '#0E8A56', label: 'Emerald' },
-  { hex: '#4F46E5', label: 'Indigo' },
-  { hex: '#C2410C', label: 'Amber' },
-] as const
+const GLOBAL_STRIP_TEMPLATES: ReadonlyArray<{ id: string; tag: string; paper: 'A4' | 'US Letter' }> = [
+  { id: 'fg_01_ivy_classic', tag: 'English · US', paper: 'US Letter' },
+  { id: 'fg_26_cn_tech_senior', tag: '简体中文', paper: 'A4' },
+  { id: 'fg_181_ja_shokumu_swe', tag: '日本語', paper: 'A4' },
+  { id: 'fg_196_de_software_eng', tag: 'Deutsch', paper: 'A4' },
+]
+
+const SCENARIO_ICONS: Readonly<Record<string, IconName>> = {
+  campus: 'sparkles',
+  social: 'briefcase',
+  kaoyan: 'book-open',
+  finance: 'briefcase',
+  phd: 'book-open',
+  global: 'globe',
+  eu: 'globe',
+  jpkr: 'globe',
+  master: 'layers',
+  progress: 'check',
+}
 
 type MasterBranchKey = 'origin' | 'backend' | 'fullstack' | 'english'
 
@@ -190,6 +265,7 @@ export default function Landing({
   onGoDocs,
   onPickTemplate,
   onOpenResume,
+  onStartWithAi,
   onLogin,
 }: {
   isAuthed?: boolean
@@ -210,6 +286,7 @@ export default function Landing({
 }) {
   const { dark, toggleDark } = useTheme()
   const { locale, isZh, t } = useI18n()
+  const copy = LANDING_COPY[locale] ?? LANDING_COPY.en
   const brandLabel = brandDisplayName(locale)
   const homePath = LOCALE_META_MAP[locale].landingPath
 
@@ -220,10 +297,21 @@ export default function Landing({
   const [demoCols, setDemoCols] = useState<'2col' | '3col'>('3col')
   const [entries, setEntries] = useState({ intern1: true, intern2: true, research: true })
 
+  // 互动模板分类切换 + 全球纸幅/无照预览演示
+  const [galleryCat, setGalleryCat] = useState<GalleryCatKey>('featured')
+  const [activeDerivedIdx, setActiveDerivedIdx] = useState(0)
+  const [demoPaper, setDemoPaper] = useState<'a4' | 'letter'>(locale === 'en' ? 'letter' : 'a4')
+  const [demoPhotoOff, setDemoPhotoOff] = useState(locale === 'en')
+
   const branchObj = MASTER_BRANCHES.find(b => b.key === activeBranch) ?? MASTER_BRANCHES[0]
   const goMaster = onGoMaster ?? onEnter
-  const featuredIds = (FEATURED_BY_LOCALE[locale] ?? FEATURED_BY_LOCALE.en).filter(id => Boolean(CATALOG_MAP[id]))
   const showEnglishPaper = !isZh || activeBranch === 'english'
+
+  const galleryIds = (
+    galleryCat === 'featured'
+      ? (FEATURED_BY_LOCALE[locale] ?? FEATURED_BY_LOCALE.en)
+      : CATEGORY_TEMPLATES[galleryCat]
+  ).filter(id => Boolean(CATALOG_MAP[id]))
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
@@ -322,8 +410,8 @@ export default function Landing({
       </header>
 
       <main className="flex-1">
-        {/* 1. 极简首屏：一句话标题 + 一句话副标 + 两个清爽主按钮 */}
-        <section className="max-w-[840px] mx-auto text-center pt-14 sm:pt-20 pb-10 px-5">
+        {/* 1. 明朗首屏 + 3 项硬核数字条 + 实时交互演示台 */}
+        <section className="max-w-[960px] mx-auto text-center pt-12 sm:pt-16 pb-10 px-5">
           <h1
             className={`text-[30px] sm:text-[44px] font-bold leading-[1.18] text-[var(--ink-primary)] ${
               isZh ? 'tracking-normal' : 'tracking-[-0.03em]'
@@ -332,11 +420,11 @@ export default function Landing({
             {t('landing.hero.h1')}
           </h1>
 
-          <p className="mt-4 text-[15px] sm:text-[17px] text-[var(--ink-secondary)] max-w-[540px] mx-auto leading-relaxed">
+          <p className="mt-4 text-[15px] sm:text-[17px] text-[var(--ink-secondary)] max-w-[560px] mx-auto leading-relaxed">
             {t('landing.hero.subtitle')}
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-[420px] sm:max-w-none mx-auto">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-[440px] sm:max-w-none mx-auto">
             <Button
               variant="primary"
               size="lg"
@@ -370,10 +458,20 @@ export default function Landing({
               />
             )}
           </div>
+
+          {/* 3 项数字信任条 */}
+          <div className="mt-8 inline-grid grid-cols-3 divide-x divide-[var(--border-default)] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)]/55 px-2 py-2.5">
+            {copy.heroStats.map(stat => (
+              <div key={stat.value} className="px-4 sm:px-6 text-center">
+                <div className="text-[15px] sm:text-[17px] font-bold text-[var(--ink-primary)]">{stat.value}</div>
+                <div className="text-[11.5px] text-[var(--ink-muted)] mt-0.5">{stat.label}</div>
+              </div>
+            ))}
+          </div>
         </section>
 
-        {/* 2. 视觉交互演示台：不靠长文解释，点一下立刻明白产品 */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-20">
+        {/* 1B. 首屏实时交互工作台 */}
+        <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-20">
           <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] canvas-stage p-4 sm:p-6 space-y-5">
             <div className="flex items-center justify-between gap-3 flex-wrap pb-3.5 border-b border-[var(--border-default)]/70">
               <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface-card)] border border-[var(--border-default)]">
@@ -410,7 +508,6 @@ export default function Landing({
 
             {demoTab === 'master' ? (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                {/* 左：点击切换经历分支 */}
                 <div className="lg:col-span-5 flex flex-col justify-between gap-3">
                   <div className="space-y-2.5">
                     <div
@@ -514,9 +611,8 @@ export default function Landing({
                   </Button>
                 </div>
 
-                {/* 右：实时联动的简历纸面 */}
                 <div className="lg:col-span-7 flex flex-col items-center justify-center">
-                  <div className="w-full max-w-[420px]">
+                  <div className="w-full max-w-[430px]">
                     <div className="aspect-[210/297] w-full bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.62] transition-colors">
                       <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
                         <div className="text-[17px] font-bold tracking-tight text-[#111114]">
@@ -689,7 +785,7 @@ export default function Landing({
                 </div>
 
                 <div className="lg:col-span-7 flex items-center justify-center">
-                  <div className="w-full max-w-[420px] aspect-[210/297] bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.62]">
+                  <div className="w-full max-w-[430px] aspect-[210/297] bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.62]">
                     <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
                       <div className="text-[17px] font-bold text-[#111114]">{isZh ? '林见微' : 'Mia Lin'}</div>
                       <div className="text-[9.5px] text-[#52525B] mt-0.5">
@@ -775,139 +871,594 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 3. 三块精简价值卡（每张仅标题 + 一句短话，无文字墙） */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-20">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {(
-              [
-                { icon: 'layers' as const, title: t('landing.persona1.title'), desc: t('landing.persona1.desc') },
-                { icon: 'layout-grid' as const, title: t('landing.persona2.title'), desc: t('landing.persona2.desc') },
-                { icon: 'sparkles' as const, title: t('landing.persona3.title'), desc: t('landing.persona3.desc') },
-              ] as const
-            ).map(item => (
-              <div
-                key={item.title}
-                className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-6 space-y-2.5"
-              >
-                <div className="w-9 h-9 rounded-[var(--radius-lg)] bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center">
-                  <Icon name={item.icon} size={17} />
-                </div>
-                <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">{item.title}</h2>
-                <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{item.desc}</p>
+        {/* 2. 互动分类模板画廊（对标 Resume.io / FlowCV：6 大分类胶囊即时切换 + PDF/DOCX 标注） */}
+        <section className="border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45 py-16 sm:py-20">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-7">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div>
+                <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)] leading-tight">
+                  {copy.galleryHeading}
+                </h2>
+                <p className="text-[14px] text-[var(--ink-secondary)] mt-1.5">{copy.gallerySub}</p>
               </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 4. 精选模板画廊（按当前语种自动精选 8 套，极简视觉呈现） */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-20">
-          <div className="flex items-end justify-between gap-4 mb-6">
-            <div>
-              <h2 className="text-[22px] sm:text-[26px] font-bold text-[var(--ink-primary)]">
-                {t('landing.featured.title')}
-              </h2>
-              <p className="text-[13.5px] text-[var(--ink-secondary)] mt-1">{t('landing.featured.subtitle')}</p>
+              <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter} className="self-start md:self-auto">
+                {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
+              </Button>
             </div>
-            <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter}>
-              {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
-            </Button>
-          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {featuredIds.map((id, idx) => {
-              const meta = CATALOG_MAP[id]
-              if (!meta) return null
-              const displayName = !isZh && meta.nameEn ? meta.nameEn : meta.name
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    trackFunnelEvent('template_pick', locale)
-                    onPickTemplate(id)
-                  }}
-                  className="group text-left rounded-[var(--radius-xl)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-card)] overflow-hidden transition-colors cursor-pointer flex flex-col"
-                >
-                  <div
-                    className="p-3.5 aspect-[210/270] overflow-hidden flex items-start justify-center"
-                    style={{ background: STAGE_VARS[idx % STAGE_VARS.length] }}
+            {/* 分类胶囊筛选 */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {copy.galleryCats.map(cat => {
+                const active = galleryCat === cat.key
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setGalleryCat(cat.key)}
+                    className={`h-9 px-4 rounded-full text-[13px] font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-semibold'
+                        : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--ink-primary)]'
+                    }`}
                   >
-                    <div className="w-full h-full border border-[var(--border-default)] bg-white overflow-hidden">
-                      <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={displayName} />
+                    {cat.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+              {galleryIds.map((id, idx) => {
+                const meta = CATALOG_MAP[id]
+                if (!meta) return null
+                const displayName = !isZh && meta.nameEn ? meta.nameEn : meta.name
+                const paperTag = meta.defaultPaper === 'letter' ? 'US Letter' : 'A4'
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      trackFunnelEvent('template_pick', locale)
+                      onPickTemplate(id)
+                    }}
+                    className="group text-left rounded-[var(--radius-xl)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-card)] overflow-hidden transition-colors cursor-pointer flex flex-col"
+                  >
+                    <div
+                      className="p-3.5 sm:p-4 aspect-[210/278] overflow-hidden flex items-start justify-center relative"
+                      style={{ background: STAGE_VARS[idx % STAGE_VARS.length] }}
+                    >
+                      <div className="w-full h-full border border-[var(--border-default)] bg-white overflow-hidden">
+                        <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={displayName} />
+                      </div>
+                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-[var(--action-primary-bg)] text-white text-[12px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                        {t('tpl.useThis')} →
+                      </span>
                     </div>
-                  </div>
-                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <span className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
-                      {displayName}
-                    </span>
-                    <span className="text-[11.5px] font-medium text-[var(--accent-fg)] shrink-0 opacity-80 group-hover:opacity-100">
-                      {t('landing.featured.use')} →
-                    </span>
-                  </div>
-                </button>
-              )
-            })}
+                    <div className="px-3.5 py-3 space-y-1.5">
+                      <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                        {displayName}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-studio-mono text-[var(--ink-muted)]">
+                        <span>{paperTag}</span>
+                        <span className="flex items-center gap-1">
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">PDF</span>
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">DOCX</span>
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </section>
 
-        {/* 5. 安静的一行 AI 助手协作条 */}
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-16">
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-[13px] text-[var(--ink-secondary)]">
-              <Icon name="code" size={16} className="text-[var(--accent-fg)] shrink-0" />
-              <span>{t('landing.devbar.text')}</span>
+        {/* 3. 产品实景展台 #1（左图右文）：大简历母库 — 1 份母库一键派生 3 份不同岗位简历 */}
+        <section className="py-16 sm:py-24 border-t border-[var(--border-default)]">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* 左：可视化母库 → 3 份派生简历互动图景 */}
+            <div className="lg:col-span-7 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-5 sm:p-7 space-y-4">
+              {/* 母库源头卡 */}
+              <div className="rounded-[var(--radius-xl)] border border-[var(--brand-ring)] bg-[var(--surface-card)] p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-[var(--radius-lg)] bg-[var(--action-primary-bg)] text-white flex items-center justify-center shrink-0">
+                    <Icon name="layers" size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                      {copy.showcase1.masterLabel}
+                    </div>
+                    <div className="text-[12px] text-[var(--ink-muted)]">{copy.showcase1.masterSub}</div>
+                  </div>
+                </div>
+                <Badge tone="accent">Master</Badge>
+              </div>
+
+              {/* 视觉派生连接提示 */}
+              <div className="flex items-center justify-center gap-2 text-[11.5px] font-semibold text-[var(--accent-fg)]">
+                <Icon name="arrow-down" size={14} />
+                <span>{copy.showcase1.derivedTitle}</span>
+                <Icon name="arrow-down" size={14} />
+              </div>
+
+              {/* 3 份按岗位派生的成品简历卡 */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {copy.showcase1.derivedCards.map((card, i) => {
+                  const selected = activeDerivedIdx === i
+                  return (
+                    <button
+                      key={card.role}
+                      type="button"
+                      onClick={() => setActiveDerivedIdx(i)}
+                      className={`text-left rounded-[var(--radius-lg)] border p-3.5 transition-colors cursor-pointer space-y-2.5 ${
+                        selected
+                          ? 'bg-[var(--surface-card)] border-[var(--brand-ring)]'
+                          : 'bg-[var(--surface-card)]/80 border-[var(--border-default)] hover:border-[var(--border-floating)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Icon name="file-text" size={15} className="text-[var(--accent-fg)] shrink-0" />
+                        <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
+                          {card.match}
+                        </span>
+                      </div>
+                      <div className="text-[13px] font-semibold text-[var(--ink-primary)] leading-snug">
+                        {card.role}
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)]">{card.tag}</div>
+                      <div className="space-y-1 pt-1">
+                        <div className="h-1.5 w-full rounded bg-[var(--accent-soft)]" />
+                        <div className="h-1.5 w-4/5 rounded bg-[var(--surface-subtle)]" />
+                        <div className="h-1.5 w-2/3 rounded bg-[var(--surface-subtle)]" />
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              iconRight="arrow-right"
-              className="shrink-0"
-              onClick={onGoAccountAgent ?? onGoAccount}
-            >
-              {t('landing.devbar.cta')}
-            </Button>
+
+            {/* 右：精炼卖点 */}
+            <div className="lg:col-span-5 space-y-5">
+              <Badge tone="accent" size="md">{copy.showcase1.eyebrow}</Badge>
+              <h2 className="text-[24px] sm:text-[30px] font-bold leading-[1.22] text-[var(--ink-primary)]">
+                {copy.showcase1.title}
+              </h2>
+              <p className="text-[14.5px] leading-[1.7] text-[var(--ink-secondary)]">
+                {copy.showcase1.sub}
+              </p>
+              <ul className="space-y-2.5 text-[13.5px] text-[var(--ink-primary)]">
+                {copy.showcase1.points.map(pt => (
+                  <li key={pt} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-5 h-5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                      <Icon name="check" size={12} />
+                    </span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-1">
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconRight="arrow-right"
+                  onClick={() => {
+                    trackFunnelEvent('master_open', locale)
+                    goMaster()
+                  }}
+                >
+                  {copy.showcase1.cta}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. 产品实景展台 #2（左文右图）：AI 口语变 STAR + 实时 JD 关键词雷达 */}
+        <section className="py-16 sm:py-24 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5 space-y-5 order-2 lg:order-1">
+              <Badge tone="accent" size="md">{copy.showcase2.eyebrow}</Badge>
+              <h2 className="text-[24px] sm:text-[30px] font-bold leading-[1.22] text-[var(--ink-primary)]">
+                {copy.showcase2.title}
+              </h2>
+              <p className="text-[14.5px] leading-[1.7] text-[var(--ink-secondary)]">
+                {copy.showcase2.sub}
+              </p>
+              <ul className="space-y-2.5 text-[13.5px] text-[var(--ink-primary)]">
+                {copy.showcase2.points.map(pt => (
+                  <li key={pt} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-5 h-5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                      <Icon name="check" size={12} />
+                    </span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-1">
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconRight="arrow-right"
+                  onClick={onStartWithAi ?? onEnter}
+                >
+                  {copy.showcase2.cta}
+                </Button>
+              </div>
+            </div>
+
+            {/* 右：AI 润色前后对比 + ATS 命中雷达实景 */}
+            <div className="lg:col-span-7 order-1 lg:order-2 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-5 sm:p-7 space-y-4">
+              {/* 草稿 -> 精修 */}
+              <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/65 p-4 space-y-1.5">
+                <div className="text-[11px] font-semibold text-[var(--ink-muted)]">{copy.showcase2.beforeLabel}</div>
+                <p className="text-[13px] text-[var(--ink-secondary)] line-through decoration-[var(--border-strong)]">
+                  {copy.showcase2.beforeText}
+                </p>
+              </div>
+
+              <div className="rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--surface-sky)] p-4 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--accent-fg)]">
+                  <Icon name="sparkles" size={13} />
+                  <span>{copy.showcase2.afterLabel}</span>
+                </div>
+                <p className="text-[13.5px] font-medium leading-relaxed text-[var(--ink-primary)]">
+                  {copy.showcase2.afterText}
+                </p>
+              </div>
+
+              {/* 实时 ATS 关键词匹配卡 */}
+              <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                    {copy.showcase2.atsTitle}
+                  </span>
+                  <span className="text-[13px] font-bold text-[var(--status-success-fg)] bg-[var(--status-success-bg)] px-2.5 py-0.5 rounded-full">
+                    {copy.showcase2.atsScore}
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                  <div className="h-full w-[92%] rounded-full bg-[var(--action-primary-bg)]" />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {copy.showcase2.atsMatched.map(kw => (
+                    <span
+                      key={kw}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)]"
+                    >
+                      <Icon name="check" size={11} />
+                      <span>{kw}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. 产品实景展台 #3（左图右文）：全球 6 语种 × A4 / US Letter & 无照 ATS 实时切换 */}
+        <section className="py-16 sm:py-24 border-t border-[var(--border-default)]">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-5 sm:p-6 space-y-4">
+              {/* 互动纸幅 & 无照开关条 */}
+              <div className="flex items-center justify-between gap-3 flex-wrap rounded-[var(--radius-lg)] bg-[var(--surface-card)] border border-[var(--border-default)] px-4 py-2.5">
+                <div className="flex items-center gap-2 text-[12px]">
+                  <span className="text-[var(--ink-muted)] font-medium">{copy.showcase3.paperLabel}</span>
+                  <div className="inline-flex rounded-full bg-[var(--surface-subtle)] p-0.5">
+                    {(['a4', 'letter'] as const).map(p => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setDemoPaper(p)}
+                        className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                          demoPaper === p
+                            ? 'bg-[var(--action-primary-bg)] text-white'
+                            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {p === 'a4' ? 'A4' : 'US Letter'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDemoPhotoOff(v => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                    demoPhotoOff
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <Icon name={demoPhotoOff ? 'eye-off' : 'user'} size={12} />
+                  <span>{demoPhotoOff ? copy.showcase3.photoOff : copy.showcase3.photoOn}</span>
+                </button>
+              </div>
+
+              {/* 4 语种真实版式缩略并排 */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {GLOBAL_STRIP_TEMPLATES.map(item => {
+                  const meta = CATALOG_MAP[item.id]
+                  if (!meta) return null
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onPickTemplate(item.id)}
+                      className="group text-left rounded-[var(--radius-lg)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-card)] overflow-hidden cursor-pointer transition-colors"
+                    >
+                      <div
+                        className={`p-2 bg-[var(--surface-subtle)] overflow-hidden transition-all ${
+                          demoPaper === 'letter' ? 'aspect-[85/110]' : 'aspect-[210/297]'
+                        }`}
+                      >
+                        <div className="w-full h-full border border-[var(--border-default)] bg-white overflow-hidden">
+                          <ResumeThumb src={coverImgSrc(item.id, meta.slug)} alt={item.tag} />
+                        </div>
+                      </div>
+                      <div className="px-2.5 py-2 flex items-center justify-between gap-1 text-[11px]">
+                        <span className="font-semibold text-[var(--ink-primary)] truncate">{item.tag}</span>
+                        <span className="font-studio-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+                          {demoPaper === 'letter' ? 'Letter' : 'A4'}
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 space-y-5">
+              <Badge tone="accent" size="md">{copy.showcase3.eyebrow}</Badge>
+              <h2 className="text-[24px] sm:text-[30px] font-bold leading-[1.22] text-[var(--ink-primary)]">
+                {copy.showcase3.title}
+              </h2>
+              <p className="text-[14.5px] leading-[1.7] text-[var(--ink-secondary)]">
+                {copy.showcase3.sub}
+              </p>
+              <ul className="space-y-2.5 text-[13.5px] text-[var(--ink-primary)]">
+                {copy.showcase3.points.map(pt => (
+                  <li key={pt} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-5 h-5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                      <Icon name="check" size={12} />
+                    </span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-1">
+                <Button variant="primary" size="md" iconRight="arrow-right" onClick={onEnter}>
+                  {copy.showcase3.cta}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. 三步清晰流程 */}
+        <section className="py-16 sm:py-20 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-9">
+            <div className="text-center max-w-[600px] mx-auto">
+              <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)]">
+                {copy.stepsHeading}
+              </h2>
+              <p className="text-[14px] text-[var(--ink-secondary)] mt-2">{copy.stepsSub}</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {copy.steps.map(step => (
+                <div
+                  key={step.num}
+                  className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-6 space-y-3"
+                >
+                  <span className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] font-studio-mono text-[13px] font-bold">
+                    {step.num}
+                  </span>
+                  <h3 className="text-[16px] font-semibold text-[var(--ink-primary)]">{step.title}</h3>
+                  <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{step.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 7. 8 大场景直达网格 + 开放 AI 助手协作卡 */}
+        <section className="py-16 sm:py-20 border-t border-[var(--border-default)]">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-12">
+            <div className="space-y-7">
+              <div className="text-center max-w-[620px] mx-auto">
+                <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)]">
+                  {copy.scenariosHeading}
+                </h2>
+                <p className="text-[14px] text-[var(--ink-secondary)] mt-2">{copy.scenariosSub}</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {copy.scenarios.map(sc => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => {
+                      if (sc.action === 'master') goMaster()
+                      else if (sc.action === 'progress') navigate({ page: 'progress' })
+                      else if (sc.templateId && CATALOG_MAP[sc.templateId]) onPickTemplate(sc.templateId)
+                      else onEnter()
+                    }}
+                    className="group text-left rounded-[var(--radius-xl)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-card)] p-5 transition-colors cursor-pointer space-y-2"
+                  >
+                    <div className="w-9 h-9 rounded-[var(--radius-lg)] bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center">
+                      <Icon name={SCENARIO_ICONS[sc.id] ?? 'file-text'} size={17} />
+                    </div>
+                    <div className="text-[14.5px] font-semibold text-[var(--ink-primary)] flex items-center justify-between gap-2 pt-1">
+                      <span>{sc.title}</span>
+                      <Icon
+                        name="arrow-right"
+                        size={14}
+                        className="text-[var(--ink-muted)] group-hover:text-[var(--accent-fg)] transition-colors shrink-0"
+                      />
+                    </div>
+                    <p className="text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">{sc.sub}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 开放本地 AI Agent 协作横卡 */}
+            <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-2.5 max-w-[660px]">
+                <Badge tone="accent">{copy.agentEyebrow}</Badge>
+                <h3 className="text-[20px] sm:text-[22px] font-bold text-[var(--ink-primary)]">
+                  {copy.agentTitle}
+                </h3>
+                <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{copy.agentSub}</p>
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  {['Claude Code', 'Codex', 'Cursor', 'Antigravity'].map(tool => (
+                    <span
+                      key={tool}
+                      className="px-3 py-1 rounded-full bg-[var(--surface-card)] border border-[var(--border-default)] text-[12px] font-medium text-[var(--ink-primary)]"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                size="md"
+                iconRight="arrow-right"
+                className="shrink-0 self-start lg:self-center"
+                onClick={onGoAccountAgent ?? onGoAccount}
+              >
+                {copy.agentCta}
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        {/* 8. 折叠式常见问题（默认收起，页面干净不臃肿） */}
+        <section className="py-16 sm:py-20 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
+          <div className="max-w-[820px] mx-auto px-4 sm:px-6 space-y-7">
+            <div className="text-center">
+              <h2 className="text-[24px] sm:text-[28px] font-bold text-[var(--ink-primary)]">
+                {copy.faqHeading}
+              </h2>
+              <p className="text-[13.5px] text-[var(--ink-secondary)] mt-1.5">{copy.faqSub}</p>
+            </div>
+
+            <Accordion
+              multiple
+              items={copy.faqs.map(f => ({
+                id: f.id,
+                title: f.title,
+                content: f.body,
+              }))}
+            />
+          </div>
+        </section>
+
+        {/* 9. 收口行动区 */}
+        <section className="py-16 sm:py-20 border-t border-[var(--border-default)]">
+          <div className="max-w-[960px] mx-auto px-4 sm:px-6">
+            <div className="rounded-[var(--radius-xl)] border border-[var(--brand-ring)]/40 bg-[var(--surface-sky)] px-6 py-12 sm:px-12 text-center space-y-5">
+              <h2 className="text-[24px] sm:text-[32px] font-bold text-[var(--ink-primary)]">
+                {copy.ctaTitle}
+              </h2>
+              <p className="text-[14.5px] text-[var(--ink-secondary)] max-w-[520px] mx-auto">
+                {copy.ctaSub}
+              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  iconRight="arrow-right"
+                  className="w-full sm:w-auto px-7"
+                  onClick={() => {
+                    trackFunnelEvent('landing_cta', locale)
+                    onEnter()
+                  }}
+                >
+                  {copy.ctaPrimary}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  icon="layers"
+                  className="w-full sm:w-auto px-7"
+                  onClick={() => {
+                    trackFunnelEvent('master_open', locale)
+                    goMaster()
+                  }}
+                >
+                  {copy.ctaSecondary}
+                </Button>
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* 极简干练页脚 */}
-      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-8 px-4 sm:px-6 text-[12px] text-[var(--ink-muted)]">
-        <div className="max-w-[1120px] mx-auto flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <a href={homePath} className="inline-flex items-center gap-2 font-bold text-[14px] text-[var(--ink-primary)]">
-              <BrandMark size={18} />
-              <span>{brandLabel}</span>
-              <span className="font-studio-mono text-[11px] font-normal text-[var(--ink-muted)]">
+      {/* 结构化 4 栏页脚 */}
+      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-10 px-4 sm:px-6 text-[12.5px] text-[var(--ink-muted)]">
+        <div className="max-w-[1160px] mx-auto space-y-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+            <div className="space-y-2.5">
+              <a href={homePath} className="inline-flex items-center gap-2 font-bold text-[15px] text-[var(--ink-primary)]">
+                <BrandMark size={20} />
+                <span>{brandLabel}</span>
+              </a>
+              <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+                {t('landing.hero.h1')}
+              </p>
+              <div className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
                 {brandHostOf(typeof location !== 'undefined' ? location.origin : '')}
-              </span>
-            </a>
+              </div>
+            </div>
 
-            <div className="flex items-center gap-4 flex-wrap">
-              <a href="/templates" className="hover:text-[var(--ink-primary)]">
-                {t('nav.templates')}
-              </a>
-              <a href="/master" className="hover:text-[var(--ink-primary)]">
-                {t('nav.master')}
-              </a>
-              <a href={isZh ? '/jianli' : '/en/ats-resume-templates'} className="hover:text-[var(--ink-primary)]">
-                {isZh ? t('landing.footer.byRole') : 'ATS Templates'}
-              </a>
-              <a href="/docs" className="hover:text-[var(--ink-primary)]">
-                {t('nav.docsShort')}
-              </a>
-              <a href={isZh ? '/privacy' : '/en/privacy'} className="hover:text-[var(--ink-primary)]">
-                {isZh ? '隐私政策' : 'Privacy'}
-              </a>
-              <a href={isZh ? '/terms' : '/en/terms'} className="hover:text-[var(--ink-primary)]">
-                {isZh ? '服务条款' : 'Terms'}
-              </a>
+            <div className="space-y-2">
+              <div className="font-semibold text-[var(--ink-primary)]">{copy.footerCols.product}</div>
+              <div className="flex flex-col gap-1.5">
+                <a href="/templates" className="hover:text-[var(--ink-primary)]">{t('nav.templates')}</a>
+                <a href="/master" className="hover:text-[var(--ink-primary)]">{t('nav.master')}</a>
+                <a href="/resumes" className="hover:text-[var(--ink-primary)]">{t('nav.resumes')}</a>
+                <a href="/progress" className="hover:text-[var(--ink-primary)]">{t('nav.progress')}</a>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-semibold text-[var(--ink-primary)]">{copy.footerCols.templates}</div>
+              <div className="flex flex-col gap-1.5">
+                {isZh ? (
+                  <>
+                    <a href="/jianli" className="hover:text-[var(--ink-primary)]">职业简历导航</a>
+                    <a href="/jianli/qianduan" className="hover:text-[var(--ink-primary)]">前端工程师简历</a>
+                    <a href="/jianli/java-houduan" className="hover:text-[var(--ink-primary)]">Java 后端简历</a>
+                    <a href="/jianli/kaoyan-fushi" className="hover:text-[var(--ink-primary)]">考研复试简历</a>
+                  </>
+                ) : (
+                  <>
+                    <a href="/en/ats-resume-templates" className="hover:text-[var(--ink-primary)]">ATS Resume Templates</a>
+                    <a href="/en/master-cv" className="hover:text-[var(--ink-primary)]">Master CV Archive</a>
+                    <a href="/en/alternatives/zety" className="hover:text-[var(--ink-primary)]">Free Zety Alternative</a>
+                    <a href="/en/alternatives/resume-io" className="hover:text-[var(--ink-primary)]">Free Resume.io Alternative</a>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-semibold text-[var(--ink-primary)]">{copy.footerCols.resources}</div>
+              <div className="flex flex-col gap-1.5">
+                <a href="/gallery" className="hover:text-[var(--ink-primary)]">{t('nav.gallery')}</a>
+                <a href="/community" className="hover:text-[var(--ink-primary)]">{t('nav.communityShort')}</a>
+                <a href="/docs" className="hover:text-[var(--ink-primary)]">{t('nav.docs')}</a>
+                <a href={isZh ? '/privacy' : '/en/privacy'} className="hover:text-[var(--ink-primary)]">{copy.privacyLabel}</a>
+                <a href={isZh ? '/terms' : '/en/terms'} className="hover:text-[var(--ink-primary)]">{copy.termsLabel}</a>
+              </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[var(--border-default)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11.5px]">
-            <span>
-              © {new Date().getFullYear()} {brandLabel}
-            </span>
+          <div className="pt-5 border-t border-[var(--border-default)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11.5px]">
+            <span>© {new Date().getFullYear()} {brandLabel}</span>
             <div className="flex items-center gap-3 flex-wrap">
               {SUPPORTED_LOCALES.map(item => (
                 <a
