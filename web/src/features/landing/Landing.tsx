@@ -16,10 +16,8 @@ import {
 import { navigate } from '../../core/router'
 import { useTheme } from '../../core/theme'
 import { Accordion, Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, type IconName } from '../../design-system'
-import { CATALOG_MAP, coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
+import { CATALOG_MAP, coverImgSrc } from '../resume/composer'
 import { LANDING_COPY, type GalleryCatKey, type HeroDemoBranch } from './landingCopy'
-
-const TOTAL_TEMPLATES = SORTED_CATALOG_ENTRIES.length
 
 const STAGE_VARS = [
   'var(--stage-blue)',
@@ -910,7 +908,7 @@ export default function Landing({
                 <p className="text-[14px] text-[var(--ink-secondary)] mt-1.5">{copy.gallerySub}</p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter} className="self-start md:self-auto">
-                {t('landing.featured.all', { total: TOTAL_TEMPLATES })}
+                {copy.ctaPrimary}
               </Button>
             </div>
 

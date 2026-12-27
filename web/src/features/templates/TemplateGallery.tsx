@@ -36,6 +36,24 @@ const LANG_LABEL_MAP: Readonly<Record<TemplateLang, string>> = Object.fromEntrie
   TEMPLATE_LANGUAGES.map(l => [l.code, l.nativeLabel]),
 ) as Record<TemplateLang, string>
 
+const INDUSTRY_EN_MAP: Readonly<Record<string, string>> = Object.fromEntries(
+  INDUSTRY_AXES.map(a => [a.id, a.labelEn]),
+)
+
+const STYLE_EN_MAP: Readonly<Record<string, string>> = Object.fromEntries(
+  STYLE_AXES.map(a => [a.id, a.labelEn]),
+)
+
+const GLOBAL_QUICK_PRESETS: ReadonlyArray<ScenarioPreset> = [
+  { id: 'tech', labelZh: '技术研发', labelEn: 'Tech & Eng', filter: { industry: 'tech-ai' } },
+  { id: 'finance', labelZh: '金融与咨询', labelEn: 'Finance & Consulting', filter: { industry: 'finance-biz' } },
+  { id: 'product', labelZh: '产品与数据', labelEn: 'Product & Data', filter: { industry: 'product-data' } },
+  { id: 'design', labelZh: '设计与市场', labelEn: 'Design & Marketing', filter: { industry: 'design-media' } },
+  { id: 'phd', labelZh: '学术与申博', labelEn: 'PhD & Academic', filter: { scenarioGroup: 'phd-academic' } },
+  { id: 'exec', labelZh: '高管与管理', labelEn: 'Executive', filter: { scenarioGroup: 'executive' } },
+  { id: 'multipage', labelZh: '2–3 页深度履历', labelEn: '2–3 Pages', filter: { multiPage: true } },
+]
+
 const SORT_OPTIONS: ReadonlyArray<{ value: TemplateSortMode; labelKey: I18nKey }> = [
   { value: 'recommended', labelKey: 'tpl.sortRecommended' },
   { value: 'for-you', labelKey: 'tpl.sortForYou' },
@@ -332,7 +350,18 @@ export default function TemplateGallery({
     setActiveScenario(preset.id)
   }
 
-  const activeLang = filter.lang ?? 'all'
+  const officialDefaultCount = useMemo(
+    () => ALL_ENTRIES.filter(([, meta]) => meta.lang === defaultLang).length,
+    [defaultLang],
+  )
+  const visiblePresets = useMemo(
+    () => (isZh ? SCENARIO_PRESETS.filter(p => p.id !== 'global-ja' && p.id !== 'global-ko') : GLOBAL_QUICK_PRESETS),
+    [isZh],
+  )
+  const visibleScenarioAxes = useMemo(
+    () => (isZh ? SCENARIO_AXES : SCENARIO_AXES.filter(a => a.id !== 'public-sector' && a.id !== 'grad-school' && a.id !== 'campus-intern' && a.id !== 'social')),
+    [isZh],
+  )
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
@@ -362,7 +391,7 @@ export default function TemplateGallery({
               setTab(v)
             }}
             options={[
-              { value: 'official', label: tr('tpl.tabOfficial', { count: ALL_ENTRIES.length }) },
+              { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
               { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
               { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
             ]}
@@ -392,7 +421,7 @@ export default function TemplateGallery({
         {tab !== 'community' && (
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]/70">
             <FilterBar label={!isZh ? 'Quick Pick' : '适合我的'} className="min-w-0 flex-1">
-              {SCENARIO_PRESETS.map(preset => {
+              {visiblePresets.map(preset => {
                 const selected = activeScenario === preset.id
                 return (
                   <button
@@ -410,6 +439,23 @@ export default function TemplateGallery({
                   </button>
                 )
               })}
+              {defaultLang !== 'en' && defaultLang !== 'zh' && (
+                <button
+                  type="button"
+                  aria-pressed={filter.lang === 'en'}
+                  onClick={() => {
+                    setActiveScenario('')
+                    setFilter(prev => ({ ...prev, lang: prev.lang === 'en' ? defaultLang : 'en' }))
+                  }}
+                  className={`shrink-0 text-[12.5px] font-medium px-3 h-8 rounded-full border cursor-pointer transition-colors ${
+                    filter.lang === 'en'
+                      ? 'border-transparent bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
+                      : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  English
+                </button>
+              )}
             </FilterBar>
 
             {/* 四态排序（默认推荐 / 猜你喜欢 / 使用最多 / 最热门） */}
@@ -437,47 +483,9 @@ export default function TemplateGallery({
           </div>
         )}
 
-        {/* 轴 1：纯语种（6 大语种，零双语） */}
-        <FilterBar label={tr('tpl.langLabel')}>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveScenario('')
-              setFilter(prev => ({ ...prev, lang: 'all' }))
-            }}
-            className={`shrink-0 text-[12px] font-medium px-2.5 h-7 rounded-[var(--radius-md)] cursor-pointer transition-colors ${
-              activeLang === 'all'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            {tr('tpl.langAll')}
-          </button>
-          {TEMPLATE_LANGUAGES.map(l => {
-            const selected = activeLang === l.code
-            return (
-              <button
-                key={l.code}
-                type="button"
-                onClick={() => {
-                  setActiveScenario('')
-                  setFilter(prev => ({ ...prev, lang: selected ? 'all' : l.code }))
-                }}
-                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                  selected
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {l.label}
-              </button>
-            )
-          })}
-        </FilterBar>
-
         {tab !== 'community' && (
           <>
-            {/* 轴 2：求职场景（8 大类，对应 22 类专家 Playbook） */}
+            {/* 轴 1：求职场景 */}
             <FilterBar label={tr('tpl.axisScenario')}>
               <button
                 type="button"
@@ -493,7 +501,7 @@ export default function TemplateGallery({
               >
                 {tr('tpl.all')}
               </button>
-              {SCENARIO_AXES.map(opt => {
+              {visibleScenarioAxes.map(opt => {
                 const selected = filter.scenarioGroup === opt.id
                 return (
                   <button
@@ -782,22 +790,19 @@ export default function TemplateGallery({
 
                 <div className="mt-2.5 space-y-1.5">
                   <div className="font-semibold text-[13px] leading-snug text-[var(--ink-primary)] line-clamp-2 sm:truncate">
-                    {locale === 'en' && t.nameEn ? t.nameEn : t.name}
+                    {!isZh && t.nameEn ? t.nameEn : t.name}
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      {t.lang !== 'zh' && (
+                      {t.lang !== defaultLang && (
                         <span className="font-studio-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
                           {LANG_LABEL_MAP[t.lang] ?? t.lang.toUpperCase()}
                         </span>
                       )}
-                      {t.defaultPaper === 'letter' && (
-                        <span className="font-studio-mono text-[10.5px] px-1 py-0.5 rounded-[var(--radius-sm)] bg-[var(--comp-soft)] text-[var(--comp-fg)] shrink-0">
-                          Letter
-                        </span>
-                      )}
                       <span className="text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
-                        {tags[0] || 'ATS 通用'}
+                        {!isZh
+                          ? (INDUSTRY_EN_MAP[t.industry ?? ''] || STYLE_EN_MAP[t.style ?? ''] || 'ATS Clean')
+                          : (tags[0] || '通用版式')}
                       </span>
                       {st && st.uses > 0 && (
                         <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
