@@ -93,6 +93,18 @@ export default function TemplateGallery({
   const { toast } = useFeedback()
   const { locale, isZh, t: tr } = useI18n()
 
+  const regionProfile = useMemo(
+    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale),
+    [locale],
+  )
+  const defaultLang: TemplateLang =
+    locale === 'zh' || locale === 'zh-TW'
+      ? 'zh'
+      : locale === 'ja' || locale === 'ko' || locale === 'de' || locale === 'fr'
+        ? locale
+        : 'en'
+  const browserLang: TemplateLang = regionProfile.preferredTemplateLang
+
   const [favs, setFavs] = useState<string[]>([])
   const [usedTemplateIds, setUsedTemplateIds] = useState<string[]>([])
   const [tab, setTab] = useState<'official' | 'community' | 'favorites'>('official')
@@ -100,9 +112,14 @@ export default function TemplateGallery({
   const [stats, setStats] = useState<Record<string, TemplateStatEntry>>({})
   const [signalRev, setSignalRev] = useState(0)
   const [communityTpls, setCommunityTpls] = useState<CommunityTemplateItem[]>([])
-  const [filter, setFilter] = useState<TemplateFilterState>({ lang: 'all' })
+  const [filter, setFilter] = useState<TemplateFilterState>({ lang: defaultLang })
   const [q, setQ] = useState('')
   const [activeScenario, setActiveScenario] = useState<string>('')
+
+  useEffect(() => {
+    setFilter(prev => (prev.lang === defaultLang ? prev : { ...prev, lang: defaultLang }))
+    setActiveScenario('')
+  }, [defaultLang])
   const [pvTargetId, setPvTargetId] = useState<string | null>(null)
   const [pv, setPv] = useState<{ id: string; seed: TemplateSeed } | null>(null)
   const [pvSwitching, setPvSwitching] = useState(false)
@@ -138,12 +155,6 @@ export default function TemplateGallery({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [favs, usedTemplateIds, signalRev],
   )
-
-  const regionProfile = useMemo(
-    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale),
-    [locale],
-  )
-  const browserLang: TemplateLang = regionProfile.preferredTemplateLang
 
   const shown = useMemo(() => {
     if (tab === 'community') return []
@@ -181,7 +192,7 @@ export default function TemplateGallery({
   }, [communityTpls, filter.lang, filter.letterOnly, q])
 
   const hasFilter = Boolean(
-    (filter.lang && filter.lang !== 'all') ||
+    (filter.lang && filter.lang !== defaultLang) ||
       filter.scenarioGroup ||
       filter.industry ||
       filter.style ||
@@ -305,7 +316,7 @@ export default function TemplateGallery({
   const pvIsFav = activeId ? favSet.has(activeId) : false
 
   const resetFilters = () => {
-    setFilter({ lang: 'all' })
+    setFilter({ lang: defaultLang })
     setQ('')
     setActiveScenario('')
   }
@@ -317,7 +328,7 @@ export default function TemplateGallery({
     }
     if (tab === 'community') setTab('official')
     setQ('')
-    setFilter({ lang: 'all', ...preset.filter })
+    setFilter({ lang: defaultLang, ...preset.filter })
     setActiveScenario(preset.id)
   }
 
@@ -335,11 +346,7 @@ export default function TemplateGallery({
             <Badge tone="accent" size="md" className="font-studio-mono">
               {tab === 'community'
                 ? `${shownCommunity.length} / ${communityTpls.length}`
-                : tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
-            </Badge>
-            <Badge tone="neutral" size="sm">
-              <Icon name="globe" size={11} />
-              <span>{!isZh ? regionProfile.badgeEn : regionProfile.badgeZh}</span>
+                : `${shown.length}`}
             </Badge>
           </div>
           <p className="text-[13px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>

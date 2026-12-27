@@ -14,9 +14,9 @@ export interface LocaleMeta {
 }
 
 export const SUPPORTED_LOCALES: ReadonlyArray<LocaleMeta> = [
-  { code: 'zh', nativeLabel: '简体中文', shortLabel: '简中', htmlLang: 'zh-CN', landingPath: '/' },
+  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', htmlLang: 'en', landingPath: '/' },
+  { code: 'zh', nativeLabel: '简体中文', shortLabel: '简中', htmlLang: 'zh-CN', landingPath: '/zh' },
   { code: 'zh-TW', nativeLabel: '繁體中文', shortLabel: '繁中', htmlLang: 'zh-TW', landingPath: '/zh-tw' },
-  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', htmlLang: 'en', landingPath: '/en' },
   { code: 'ja', nativeLabel: '日本語', shortLabel: '日本語', htmlLang: 'ja', landingPath: '/ja' },
   { code: 'ko', nativeLabel: '한국어', shortLabel: '한국어', htmlLang: 'ko', landingPath: '/ko' },
   { code: 'de', nativeLabel: 'Deutsch', shortLabel: 'DE', htmlLang: 'de', landingPath: '/de' },
@@ -89,9 +89,9 @@ const ZH = {
   'landing.nav.accountShort': '账号',
   'landing.nav.workspace': '进入工作台',
   'landing.nav.startFree': '免费开始',
-  'landing.hero.badge': '{total} 套 6 语种版式',
+  'landing.hero.badge': '精选专业版式 · 免费导出 PDF 与 Word',
   'landing.hero.h1': '经历记一次，简历随手出',
-  'landing.hero.subtitle': '200 套干净版式，免费导出 PDF 与 Word',
+  'landing.hero.subtitle': '专业干净版式，免费导出高清 PDF 与可编辑 Word',
   'landing.hero.ctaStart': '挑选模板',
   'landing.hero.ctaResumes': '我的简历',
   'landing.demo.title': '点选切换，纸面实时更新',
@@ -108,9 +108,9 @@ const ZH = {
   'landing.persona1.tag': '大简历母库',
   'landing.persona1.title': '所有经历记在一处',
   'landing.persona1.desc': '平时随手记下项目与成绩，不同岗位一键派生对应版本。',
-  'landing.persona2.tag': '200 套版式',
-  'landing.persona2.title': '6 语种一键换版',
-  'landing.persona2.desc': '覆盖校招、社招、学术与海外求职，支持 A4 与 US Letter。',
+  'landing.persona2.tag': '精选版式',
+  'landing.persona2.title': '一键换版不跑位',
+  'landing.persona2.desc': '覆盖校招、社招、考研复试与学术申请，自动贴合标准一页。',
   'landing.persona3.tag': '随手改，直接下',
   'landing.persona3.title': '手动与 AI 都能改',
   'landing.persona3.desc': '填表、画布直改或用 AI 润色，PDF 与 Word 免费导出。',
@@ -124,7 +124,7 @@ const ZH = {
 
   // Template Gallery
   'tpl.title': '模板中心',
-  'tpl.subtitle': '200 套多语种版式，点选预览，一键套用',
+  'tpl.subtitle': '挑一套顺眼的版式，点选预览，一键套用',
   'tpl.count': '{shown} / {total}',
   'tpl.tabOfficial': '官方模板 ({count})',
   'tpl.tabCommunity': '社区原创 ({count})',
@@ -347,9 +347,9 @@ const EN: Record<I18nKey, string> = {
   'landing.nav.accountShort': 'Account',
   'landing.nav.workspace': 'Workspace',
   'landing.nav.startFree': 'Start Free',
-  'landing.hero.badge': '{total} Templates · 6 Languages',
+  'landing.hero.badge': 'Free PDF & Word Export · No Paywall',
   'landing.hero.h1': 'Write once. Tailor to any role.',
-  'landing.hero.subtitle': '200 clean templates. Free PDF & Word export.',
+  'landing.hero.subtitle': 'Clean ATS-ready templates. Free PDF & Word export.',
   'landing.hero.ctaStart': 'Browse Templates',
   'landing.hero.ctaResumes': 'My Resumes',
   'landing.demo.title': 'Click to preview live changes',
@@ -366,9 +366,9 @@ const EN: Record<I18nKey, string> = {
   'landing.persona1.tag': 'Master CV',
   'landing.persona1.title': 'Keep every experience in one place',
   'landing.persona1.desc': 'Save projects once and branch tailored resumes for each role.',
-  'landing.persona2.tag': '200 Templates',
-  'landing.persona2.title': 'Switch styles across 6 languages',
-  'landing.persona2.desc': 'Clean ATS layouts in US Letter and A4 for any industry.',
+  'landing.persona2.tag': 'Clean Layouts',
+  'landing.persona2.title': 'Switch styles without losing alignment',
+  'landing.persona2.desc': 'ATS-safe layouts calibrated to fit cleanly on 1 page.',
   'landing.persona3.tag': 'Edit & Export',
   'landing.persona3.title': 'Manual or AI, export free',
   'landing.persona3.desc': 'Edit directly on the page or with AI, then download PDF or Word.',
@@ -382,7 +382,7 @@ const EN: Record<I18nKey, string> = {
 
   // Template Gallery
   'tpl.title': 'Templates',
-  'tpl.subtitle': '200 multi-language templates. Preview and apply in one click.',
+  'tpl.subtitle': 'Pick a clean, recruiter-ready layout — preview and start free.',
   'tpl.count': '{shown} / {total}',
   'tpl.tabOfficial': 'Official ({count})',
   'tpl.tabCommunity': 'Community ({count})',
@@ -586,7 +586,8 @@ export function detectInitialLocale(
   pathname?: string,
   search?: string,
 ): Locale {
-  const cleanPath = (pathname || '').replace(/\/+$/, '').toLowerCase()
+  const rawPath = (pathname || '').trim()
+  const cleanPath = rawPath.replace(/\/+$/, '').toLowerCase()
   for (const [prefix, loc] of Object.entries(PATH_LOCALE_MAP)) {
     if (cleanPath === prefix || cleanPath.startsWith(`${prefix}/`)) return loc
   }
@@ -594,11 +595,13 @@ export function detectInitialLocale(
     const qLang = normalizeLocale(new URLSearchParams(search).get('lang'))
     if (qLang) return qLang
   }
+  // Global English-first canonical root `/`: opening notecv.com/ always displays English immediately
+  if (rawPath === '/') return 'en'
   const storedLoc = normalizeLocale(stored)
   if (storedLoc) return storedLoc
   const browserLoc = normalizeLocale(browserLang)
   if (browserLoc) return browserLoc
-  return (browserLang || '').trim() ? 'en' : 'zh'
+  return 'en'
 }
 
 export function translate(locale: Locale, key: I18nKey, vars?: Record<string, string | number>): string {
@@ -618,11 +621,11 @@ interface I18nContextValue {
 const I18N_LANDING_PATHS = new Set(['', '/', '/zh', '/zh-tw', '/en', '/ja', '/ko', '/de', '/fr'])
 
 const I18nContext = createContext<I18nContextValue>({
-  locale: 'zh',
-  isZh: true,
+  locale: 'en',
+  isZh: false,
   setLocale: () => {},
   toggleLocale: () => {},
-  t: (key, vars) => translate('zh', key, vars),
+  t: (key, vars) => translate('en', key, vars),
 })
 
 function readStoredLocale(): string | null {

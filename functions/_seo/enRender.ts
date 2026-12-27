@@ -144,18 +144,18 @@ function enHeaderHtml(active: EnNavActive): string {
     { key: 'zety', href: '/en/alternatives/zety', label: 'vs Zety' },
     { key: 'resume-io', href: '/en/alternatives/resume-io', label: 'vs Resume.io' },
   ]
-  return `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="/en">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.name)}</span></a><nav class="cv-nav" aria-label="Main Navigation">${items
+  return `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="/">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.name)}</span></a><nav class="cv-nav" aria-label="Main Navigation">${items
     .map(i => `<a href="${i.href}"${active === i.key ? ' class="on" aria-current="page"' : ''}>${esc(i.label)}</a>`)
-    .join('')}<a href="/templates">200 Templates</a><a href="/docs/mcp-setup">MCP</a></nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">Start Free — No Login</a></div></header>`
+    .join('')}<a href="/templates">Templates</a><a href="/docs">Guide</a></nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">Start Free</a></div></header>`
 }
 
 function enFooterHtml(origin: string): string {
   return `<footer class="foot"><div class="wrap"><div class="cols">
-    <div><h3>Workspace</h3><a href="/en">NoteCV Home (EN)</a><a href="/templates">200 Official Templates</a><a href="/master">Master CV Archive</a><a href="/resumes">My Resumes</a><a href="/progress">Job Application Tracker</a></div>
+    <div><h3>Workspace</h3><a href="/">NoteCV Home</a><a href="/templates">Templates</a><a href="/master">Master CV Archive</a><a href="/resumes">My Resumes</a><a href="/progress">Application Tracker</a></div>
     <div><h3>English Guides</h3><a href="/en/ats-resume-templates">Free ATS Resume Templates</a><a href="/en/master-cv">Master CV &amp; Role Branching</a><a href="/en/alternatives/zety">Free Zety Alternative</a><a href="/en/alternatives/resume-io">Free Resume.io Alternative</a></div>
-    <div><h3>AI &amp; Developers</h3><a href="/docs/mcp-setup">39-Tool MCP Setup</a><a href="/docs/cvmd-syntax">CVMD 1.0 Markdown Syntax</a><a href="/llms.txt">llms.txt (AI Manifest)</a><a href="/gallery">Public Resume Gallery</a></div>
-    <div><h3>Trust &amp; Legal</h3><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Service</a><a href="/">简体中文 (轻记简历)</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
-  </div><p class="copy">© ${new Date().getFullYear()} ${esc(BRAND.name)} · ${esc(brandHostOf(origin))} · No-login Master CV Archive &amp; 200 ATS-clean templates · Free PDF, PNG &amp; Editable Word (.docx)</p></div></footer>`
+    <div><h3>Resources</h3><a href="/docs">User Guide</a><a href="/docs/mcp-setup">Developer MCP Setup</a><a href="/llms.txt">llms.txt</a><a href="/gallery">Public Gallery</a></div>
+    <div><h3>Legal &amp; Languages</h3><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Service</a><a href="/zh">简体中文</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
+  </div><p class="copy">© ${new Date().getFullYear()} ${esc(BRAND.name)} · ${esc(brandHostOf(origin))}</p></div></footer>`
 }
 
 export function renderEnSeoPage(o: {
@@ -170,7 +170,7 @@ export function renderEnSeoPage(o: {
   zhAlternatePath?: string
 }): Response {
   const canonical = `${o.origin}${o.path}`
-  const zhAlt = `${o.origin}${o.zhAlternatePath || '/'}`
+  const zhAlt = `${o.origin}${o.zhAlternatePath || '/zh'}`
   const ogImg = brandOgImageUrl(o.origin, 'en')
 
   const graph = {

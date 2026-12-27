@@ -48,6 +48,7 @@ vi.mock('../../core/api/client', () => ({
 import CommunityPage from './CommunityPage'
 
 function mount(node: React.ReactElement) {
+  window.history.replaceState({}, '', '/community')
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)

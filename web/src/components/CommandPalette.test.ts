@@ -46,7 +46,9 @@ describe('CommandPalette (cmdk + Base UI Dialog)', () => {
     const items = Array.from(document.querySelectorAll<HTMLElement>('[cmdk-item]'))
     expect(items.length).toBeGreaterThanOrEqual(6)
 
-    const toggleItem = items.find(el => el.textContent?.includes('深色画布'))
+    const toggleItem = items.find(
+      el => el.textContent?.includes('Switch to Dark Theme') || el.textContent?.includes('深色画布'),
+    )
     expect(toggleItem).toBeDefined()
     await act(async () => {
       toggleItem!.click()
@@ -101,7 +103,11 @@ describe('CommandPalette (cmdk + Base UI Dialog)', () => {
     const afterItems = Array.from(document.querySelectorAll<HTMLElement>('[cmdk-item]'))
     expect(afterItems.length).toBeGreaterThan(0)
     expect(afterItems.length).toBeLessThan(beforeCount)
-    expect(afterItems.some(el => el.textContent?.includes('投递进度'))).toBe(true)
+    expect(
+      afterItems.some(
+        el => el.textContent?.includes('Job Tracker') || el.textContent?.includes('Applications') || el.textContent?.includes('投递进度'),
+      ),
+    ).toBe(true)
 
     await act(async () => {
       root.unmount()

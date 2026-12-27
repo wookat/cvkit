@@ -12,11 +12,11 @@
 
 ## Primary Pages
 
-- [Home — Simplified Chinese (轻记简历)](https://notecv.com/): Product overview, interactive Master CV branch & live A4 preview.
+- [Home — English Global (NoteCV)](https://notecv.com/): Global flagship landing page highlighting Master CV branching, ATS-safe PDF & editable Word export, and 1-page formatting.
+- [Home — Simplified Chinese (轻记简历)](https://notecv.com/zh): Simplified Chinese landing page for Chinese job seekers and students.
 - [Home — Traditional Chinese (輕記履歷)](https://notecv.com/zh-tw): Traditional Chinese landing page for HK / TW / Macau / SG job seekers.
-- [Home — English Global (NoteCV)](https://notecv.com/en): English global landing page highlighting Master CV branching, ATS PDF/DOCX export, and 39-tool MCP.
-- [Home — Japanese (日本語 NoteCV)](https://notecv.com/ja): Japanese landing page for Rirekisho, Shokumu Keirekisho & bilingual English resumes.
-- [Home — Korean (한국어 NoteCV)](https://notecv.com/ko): Korean landing page for tech & global bilingual resumes.
+- [Home — Japanese (日本語 NoteCV)](https://notecv.com/ja): Japanese landing page for Rirekisho & Shokumu Keirekisho.
+- [Home — Korean (한국어 NoteCV)](https://notecv.com/ko): Korean landing page for resumes & career portfolios.
 - [Home — German (Deutsch NoteCV)](https://notecv.com/de): German GDPR-friendly A4 Lebenslauf & Master-CV landing page.
 - [Home — French (Français NoteCV)](https://notecv.com/fr): French RGPD-friendly A4 CV & Master CV landing page.
 - [Free ATS-Friendly Resume Templates (EN)](https://notecv.com/en/ats-resume-templates): Curated English US Letter & A4 ATS templates with built-in keyword check and free PDF/Word export.

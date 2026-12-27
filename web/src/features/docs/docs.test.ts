@@ -111,12 +111,13 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(src).not.toContain('codecv.zalize.com')
   })
 
-  it('keeps public/setup.ps1 free of UTF-8 BOM and keeps web/index.html aligned to 200 templates', () => {
+  it('keeps public/setup.ps1 free of UTF-8 BOM and keeps web/index.html as canonical English NoteCV root', () => {
     const root = process.cwd()
     const ps1Buf = readFileSync(resolve(root, 'public/setup.ps1'))
     expect(ps1Buf[0] === 0xef && ps1Buf[1] === 0xbb && ps1Buf[2] === 0xbf).toBe(false)
     const indexHtml = readFileSync(resolve(root, 'web/index.html'), 'utf8')
-    expect(indexHtml).toContain('200 套')
+    expect(indexHtml).toContain('<html lang="en">')
+    expect(indexHtml).toContain('NoteCV')
     expect(indexHtml).not.toContain('160 套')
   })
 })

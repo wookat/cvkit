@@ -1,8 +1,8 @@
-// 全球多语种零 JS 首页重渲染引擎（/en, /zh-tw, /ja, /ko, /de, /fr）
+// 全球多语种零 JS 首页重渲染引擎（/zh, /zh-tw, /ja, /ko, /de, /fr；根路径 / 默认英文）
 // 保留 Vite 生产构建 JS/CSS Bundle，同时向搜索引擎与 AI 爬虫提供母语 100/100 语义快照、JSON-LD 与全 7 语种 hreflang
 import { BRAND, brandDisplayName, brandOgImageUrl } from '../shared/brand'
 
-export type LocalizedLandingLang = 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
+export type LocalizedLandingLang = 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
 
 interface LandingLocaleSpec {
   lang: LocalizedLandingLang
@@ -35,47 +35,93 @@ interface LandingLocaleSpec {
 }
 
 const SPECS: Readonly<Record<LocalizedLandingLang, LandingLocaleSpec>> = {
+  zh: {
+    lang: 'zh',
+    htmlLang: 'zh-CN',
+    ogLocale: 'zh_CN',
+    path: '/zh',
+    brand: BRAND.nameZh,
+    title: '轻记简历 · NoteCV — 免费在线简历制作与大简历母库',
+    desc: '经历记一次，简历随手出。内置大简历母库与多岗位分支、精选专业简历模板、AI 润色与免费高清 PDF / 可编辑 Word 导出，无水印不套路。',
+    keywords: '轻记简历,NoteCV,免费简历制作,在线简历模板,大简历母库,AI简历润色,应届校招简历,考研复试简历,PDF,Word',
+    ogAlt: '轻记简历大简历母库与专业简历模板预览',
+    h1: '经历记一次，简历随手出',
+    lead: '轻记简历（notecv.com/zh）是免登录的在线简历制作与大简历母库工具。把教育、实习、工作、科研与项目经历集中记在一处，按不同岗位一键派生专属简历，自动贴合标准一页，免费无水印导出高清 PDF、PNG 与可编辑 Word（.docx）。',
+    ctaTemplates: '挑选模板',
+    ctaMaster: '打开大简历母库',
+    pillarsHeading: '为什么求职者更喜欢轻记简历',
+    pillars: [
+      ['大简历母库（/master）', '全部经历集中维护在一处，同一段经历可派生多个岗位侧重分支，投递不同职位一键组合。'],
+      ['一键换版与智能一页排版（/templates）', '覆盖应届校招、社招、考研复试与学术申请，换模板不跑位，告别手动调边距烦恼。'],
+      ['导入旧简历与真正免费导出', '支持直接导入现有 PDF / Word 自动整理，免费无水印导出可复制文本 PDF 与可编辑 Word。'],
+    ],
+    compareHeading: '轻记简历与 Word / 传统收费简历网站对比',
+    compareCols: ['对比维度', '轻记简历（notecv.com）', 'Word / WPS', '传统收费简历网站'],
+    compareRows: [
+      ['免费导出体验', '免登录即可写，PDF / PNG / 可编辑 Word 全部免费无水印', '手工调边距与分页耗时，容易错位', '做好后下载常需充会员或自动续费'],
+      ['多岗位海投改稿', '大简历母库 + 岗位分支 + 按 JD 一键派生定制版', '另存十几个 docx 副本，极难同步', '只能平铺复制多份，改一处全要改'],
+      ['一页排版与网申识别', '智能微调字号间距贴合一页，网申系统秒识别不乱码', '多出两行就要手动压字体', '部分模板导出截图，网申难以解析'],
+      ['AI 润色与体检', '口语草稿秒变量化 STAR 成果，实时核对岗位关键词', '仅通用文本工具，不懂简历重点', '基础句式模板，缺乏岗位针对性'],
+    ],
+    stepsHeading: '三步做出一份拿得出手的好简历',
+    steps: [
+      '挑一套顺眼的版式，或直接上传旧 PDF / Word 简历自动整理成块。',
+      '直接在纸面修改或用 AI 润色要点，按目标岗位切换经历分支。',
+      '核对岗位关键词与一页排版，免费无水印下载高清 PDF 与可编辑 Word。',
+    ],
+    faqHeading: '常见问题',
+    faqs: [
+      ['制作和导出 PDF / 可编辑 Word 真的完全免费吗？', '是的。免登录即可直接开始编辑，导出可复制文字的高清 PDF、PNG 与可编辑 Word（.docx）均免费无水印，没有下载付费陷阱。'],
+      ['大简历母库和普通写一份简历有什么区别？', '普通方式每投一个岗位都要复制一份文件反复删改。大简历母库让你把全部经历记在一处，按不同岗位建立分支，投递时按 JD 一键派生专属版本。'],
+      ['一页装不下或者多出几行排版乱了怎么办？', '内置智能一页贴合与实时预览，切换任何版式都不会错位，微调间距即可把简历干净收进标准一页。'],
+      ['已有旧的 PDF 或 Word 简历，能直接导入美化吗？', '支持。直接上传现有 PDF、Word（.docx）或 Markdown 文件即可自动拆解为可编辑模块，随时一键套用新模板。'],
+    ],
+    privacyHref: '/privacy',
+    termsHref: '/terms',
+    privacyLabel: '隐私政策',
+    termsLabel: '服务条款',
+    priceCurrency: 'CNY',
+  },
   en: {
     lang: 'en',
     htmlLang: 'en',
     ogLocale: 'en_US',
-    path: '/en',
+    path: '/',
     brand: BRAND.name,
-    title: 'NoteCV — Free Master CV & ATS Resume Builder (200 Templates)',
-    desc: 'Write once and tailor your resume to any role in one click. 200 ATS-clean templates in 6 languages (US Letter & A4), Master CV Archive, and free PDF & Word export.',
-    keywords: 'NoteCV,free resume builder,Master CV archive,ATS resume templates,US Letter A4 resume,free PDF Word export,MCP resume agent',
-    ogAlt: 'NoteCV Master CV Archive and 200 ATS-clean resume templates preview',
+    title: 'NoteCV — Free Resume Builder & Master CV (No Paywall)',
+    desc: 'Write once and tailor your resume to any role in seconds. Build your Master CV, pick an ATS-clean template, and export selectable PDF & editable Word free.',
+    keywords: 'NoteCV,free resume builder,Master CV archive,ATS resume templates,free PDF resume,editable Word docx resume,JD keyword match',
+    ogAlt: 'NoteCV Master CV Archive and clean ATS-ready resume templates preview',
     h1: 'Write once. Tailor to any role.',
-    lead: 'NoteCV (notecv.com) is a free, no-login Master CV Archive and global resume builder. Record your complete education, work, projects, and academic history once, create role-specific branches, switch across 200 pixel-calibrated templates in 6 languages (US Letter & A4), and export selectable vector PDF, PNG, editable Word (.docx), and Markdown for free — manually, with AI, or via 39 MCP tools.',
-    ctaTemplates: 'Browse 200 Templates',
+    lead: 'NoteCV (notecv.com) is a free, no-signup resume builder and Master CV Archive. Record your roles, projects, and metrics once, branch tailored versions for every job description in seconds, auto-fit cleanly onto one page, and export selectable ATS-safe PDF and editable Word (.docx) with zero download paywalls.',
+    ctaTemplates: 'Browse Templates',
     ctaMaster: 'Open Master CV',
-    pillarsHeading: 'Three Pillars for Every Application',
+    pillarsHeading: 'Built for Real Job Searches',
     pillars: [
-      ['Master CV Archive (/en/master-cv)', 'Keep all experiences, projects, and academic profiles in one archive, branch per role, and tailor to any JD in one click.'],
-      ['200 ATS-Clean Templates (/en/ats-resume-templates)', 'Six pure languages (EN, ZH, JA, KO, DE, FR) with 1-click US Letter and A4 switching and clean selectable text layers.'],
-      ['Manual, Cloud AI & 39-Tool MCP (/docs/mcp-setup)', 'Edit directly on the page, check JD keyword match live, or connect Claude Code, Codex, Cursor, and Antigravity via MCP.'],
+      ['Master CV Archive (/en/master-cv)', 'Keep all roles and projects in one archive, branch per role, and tailor to any JD in one click.'],
+      ['ATS-Safe Templates (/en/ats-resume-templates)', 'Clean, recruiter-ready layouts built for Greenhouse, Lever, and Workday with selectable linear text.'],
+      ['1-Click Import & Free Export', 'Drop in your existing PDF or Word resume, auto-fit cleanly onto 1 page, and download PDF or editable Word free.'],
     ],
     compareHeading: 'NoteCV vs Zety / Resume.io vs Word',
     compareCols: ['Dimension', 'NoteCV (notecv.com)', 'Zety / Resume.io', 'Word / Google Docs'],
     compareRows: [
-      ['Free Export & Pricing', 'No sign-up; free selectable PDF, PNG, editable .docx & Markdown', 'Free tier limited to .txt; paid trials auto-renew every 4 weeks', 'Free locally, slow manual layout & spacing'],
-      ['Multi-Role Tailoring', 'Built-in Master CV Archive + per-experience branches + 1-click JD derive', 'Flat duplicated resumes with no master lineage', '10 out-of-sync .docx files'],
-      ['Global Standards', '200 templates · 6 languages · US Letter & A4 · GDPR local-first', 'Primarily US defaults; mandatory sign-up', 'Manual reformatting across paper sizes'],
-      ['AI & Agent Ecosystem', 'Built-in multimodal AI + BYOK + 39-tool MCP server', 'Basic text prompts only', 'Unaware of 1-page resume layout'],
+      ['Free Export & Pricing', 'No sign-up; free selectable PDF, PNG & editable .docx', 'Free tier limited to .txt; paid trials auto-renew every 4 weeks', 'Free locally, slow manual layout & spacing'],
+      ['Multi-Role Tailoring', 'Built-in Master CV Archive + per-role branches + 1-click JD derive', 'Flat duplicated resumes with no master lineage', '10 out-of-sync .docx files'],
+      ['ATS & 1-Page Fit', 'Linear selectable text + live JD keyword check + auto 1-page fit', 'Paywalled downloads and rigid spacing', 'Manual margin tweaks and fragile text boxes'],
+      ['AI Polish', 'Turn rough notes into crisp quantified STAR bullets live', 'Basic text prompts only', 'Unaware of 1-page resume structure'],
     ],
     stepsHeading: 'How NoteCV Works in 3 Steps',
     steps: [
-      'Pick one of 200 templates, import an existing PDF/Word resume, or build your Master CV Archive.',
-      'Edit by form, direct canvas, or Markdown; switch role branches and verify ATS keyword coverage.',
-      'Export selectable vector PDF, high-DPI PNG, editable Word (.docx), or Markdown for free.',
+      'Pick a clean ATS-safe layout, import an existing PDF/Word resume, or build your Master CV.',
+      'Edit directly on the page, switch role branches, and verify JD keyword coverage.',
+      'Export selectable vector PDF, high-DPI PNG, or editable Word (.docx) completely free.',
     ],
     faqHeading: 'Frequently Asked Questions',
     faqs: [
-      ['Is NoteCV really free without a $29/month subscription trap?', 'Yes. Open NoteCV without an account and export selectable vector PDF, PNG, editable Word (.docx), and Markdown for free with zero surprise auto-renewals.'],
-      ['What is the Master CV Archive?', 'Record all education, work, projects, and publications once, create role-specific branches per experience, and derive tailored resumes per JD in one click.'],
-      ['Are exported resumes ATS-compatible?', 'Yes. Clean selectable vector text in linear reading order, supporting photo-free US Letter and A4 formats plus built-in ATS keyword checks.'],
-      ['Does NoteCV support multiple languages and paper sizes?', 'Yes. 200 templates across English, Chinese, Japanese, Korean, German, and French with 1-click US Letter and A4 switching.'],
-      ['Can I connect Claude Code, Codex, Antigravity, or Cursor via MCP?', 'Yes. Connect any MCP client to /api/mcp (39 tools) using /docs/mcp-setup.'],
+      ['Is NoteCV really free without a $29/month subscription trap?', 'Yes. Open NoteCV without an account and export selectable vector PDF, PNG, editable Word (.docx), and Markdown free with zero surprise auto-renewals.'],
+      ['What is the Master CV Archive?', 'Record all education, work, projects, and credentials once, keep role-focused branches, and derive a tailored 1-page resume per JD in one click.'],
+      ['Are exported resumes ATS-compatible?', 'Yes. Clean selectable vector text in linear reading order with a built-in JD keyword coverage check.'],
+      ['Can I import an existing PDF or Word resume?', 'Yes. Upload any PDF, Word (.docx), or Markdown resume to parse into clean editable blocks and auto-fit onto 1 page.'],
     ],
     privacyHref: '/en/privacy',
     termsHref: '/en/terms',
@@ -327,9 +373,9 @@ const SPECS: Readonly<Record<LocalizedLandingLang, LandingLocaleSpec>> = {
 
 export function buildAllHreflangLinks(origin: string): string {
   return [
-    `<link rel="alternate" hreflang="zh-CN" href="${origin}/" />`,
+    `<link rel="alternate" hreflang="en" href="${origin}/" />`,
+    `<link rel="alternate" hreflang="zh-CN" href="${origin}/zh" />`,
     `<link rel="alternate" hreflang="zh-TW" href="${origin}/zh-tw" />`,
-    `<link rel="alternate" hreflang="en" href="${origin}/en" />`,
     `<link rel="alternate" hreflang="ja" href="${origin}/ja" />`,
     `<link rel="alternate" hreflang="ko" href="${origin}/ko" />`,
     `<link rel="alternate" hreflang="de" href="${origin}/de" />`,
@@ -403,9 +449,9 @@ function buildLocalizedJsonLd(origin: string, spec: LandingLocaleSpec): string {
 
 function buildRootSnapshot(spec: LandingLocaleSpec): string {
   const langLinks = [
-    ['/', '简体中文'],
+    ['/', 'English'],
+    ['/zh', '简体中文'],
     ['/zh-tw', '繁體中文'],
-    ['/en', 'English'],
     ['/ja', '日本語'],
     ['/ko', '한국어'],
     ['/de', 'Deutsch'],
@@ -421,8 +467,7 @@ function buildRootSnapshot(spec: LandingLocaleSpec): string {
           <nav aria-label="Main Navigation" style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
             <a href="/templates" style="color:#126CE0">${spec.ctaTemplates}</a>
             <a href="/master" style="color:#126CE0">${spec.ctaMaster}</a>
-            <a href="/en/ats-resume-templates" style="color:#126CE0">ATS</a>
-            <a href="/docs/mcp-setup" style="color:#126CE0">MCP</a>
+            <a href="/docs" style="color:#126CE0">Guide</a>
           </nav>
         </header>
 
@@ -490,7 +535,7 @@ export function rewriteHtmlForLocale(
   const siteName = brandDisplayName(lang)
 
   return sourceHtml
-    .replace('<html lang="zh-CN">', `<html lang="${spec.htmlLang}">`)
+    .replace(/<html lang="[^"]*">/, `<html lang="${spec.htmlLang}">`)
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${spec.title}</title>`)
     .replace(
       /<meta\s+name="description"[\s\S]*?\/>/,
