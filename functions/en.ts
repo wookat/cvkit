@@ -1,9 +1,12 @@
 // /en — English Zero-JS GEO/SEO Landing Page backed by the live Vite SPA asset bundle (100/100 AI citability + instant React hydration)
 import { BRAND, brandOgImageUrl } from '../shared/brand'
 
-const EN_TITLE = 'NoteCV — Free Master CV Archive & ATS Resume Builder · 200 Templates · PDF & Word'
+const EN_TITLE = 'NoteCV — Free Master CV & ATS Resume Builder (200 Templates)'
 const EN_DESC =
-  'Build your Master CV once and tailor resumes for any JD in one click. No sign-up, zero $29/mo subscription trap, 200 ATS-clean templates in 6 languages (US Letter & A4), 39-tool MCP, and free PDF & editable Word export.'
+  'Build your Master CV once and tailor resumes to any JD in one click. No sign-up, zero $29/mo trap, 200 ATS templates (US Letter & A4), free PDF & Word.'
+const EN_KEYWORDS =
+  'NoteCV,free resume builder,Master CV archive,ATS resume templates,no sign up resume builder,free PDF Word resume,US Letter A4 CV,multilingual resume,MCP resume agent'
+const EN_OG_ALT = 'NoteCV Master CV Archive and 200 ATS-clean resume templates workspace preview'
 
 function buildEnJsonLd(origin: string): string {
   const ogImg = brandOgImageUrl(origin, 'en')
@@ -219,16 +222,10 @@ const EN_ROOT_SNAPSHOT = `
         </section>
       </main>`
 
-export const onRequestGet: PagesFunction = async context => {
-  const env = context.env as { ASSETS: Fetcher }
-  const origin = new URL(context.request.url).origin
+export function rewriteHtmlToEnglish(sourceHtml: string, origin: string): string {
   const ogImg = brandOgImageUrl(origin, 'en')
   const canonical = `${origin}/en`
-
-  const res = await env.ASSETS.fetch(new Request(new URL('/index.html', context.request.url)))
-  let html = await res.text()
-
-  html = html
+  return sourceHtml
     .replace('<html lang="zh-CN">', '<html lang="en">')
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${EN_TITLE}</title>`)
     .replace(
@@ -236,11 +233,23 @@ export const onRequestGet: PagesFunction = async context => {
       `<meta name="description" content="${EN_DESC}" />`,
     )
     .replace(
+      /<meta\s+name="keywords"[\s\S]*?\/>/,
+      `<meta name="keywords" content="${EN_KEYWORDS}" />`,
+    )
+    .replace(
       /<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/,
       `<link rel="canonical" href="${canonical}" />`,
     )
+    .replace(
+      /<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:site_name" content="${BRAND.name}" />`,
+    )
     .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/>/, `<meta property="og:url" content="${canonical}" />`)
     .replace(/<meta\s+property="og:locale"\s+content="[^"]*"\s*\/>/, '<meta property="og:locale" content="en_US" />')
+    .replace(
+      /<meta\s+property="og:locale:alternate"\s+content="[^"]*"\s*\/>/,
+      '<meta property="og:locale:alternate" content="zh_CN" />',
+    )
     .replace(
       /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/,
       `<meta property="og:title" content="${EN_TITLE}" />`,
@@ -251,6 +260,10 @@ export const onRequestGet: PagesFunction = async context => {
     )
     .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/, `<meta property="og:image" content="${ogImg}" />`)
     .replace(
+      /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:image:alt" content="${EN_OG_ALT}" />`,
+    )
+    .replace(
       /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/,
       `<meta name="twitter:title" content="${EN_TITLE}" />`,
     )
@@ -260,7 +273,18 @@ export const onRequestGet: PagesFunction = async context => {
     )
     .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/, `<meta name="twitter:image" content="${ogImg}" />`)
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, buildEnJsonLd(origin))
-    .replace(/<div id="root">[\s\S]*?<\/div>\s*<script/, `<div id="root">${EN_ROOT_SNAPSHOT}\n    </div>\n    <script`)
+    .replace(
+      /<div id="root">[\s\S]*?<\/div>(?=\s*(?:<\/body>|<script))/,
+      `<div id="root">${EN_ROOT_SNAPSHOT}\n    </div>`,
+    )
+}
+
+export const onRequestGet: PagesFunction = async context => {
+  const env = context.env as { ASSETS: Fetcher }
+  const origin = new URL(context.request.url).origin
+
+  const res = await env.ASSETS.fetch(new Request(new URL('/index.html', context.request.url)))
+  const html = rewriteHtmlToEnglish(await res.text(), origin)
 
   return new Response(html, {
     status: 200,
