@@ -50,7 +50,7 @@ export default function CommandPalette({
   onToggleDark,
 }: CommandPaletteProps) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const templates = useMemo(() => SORTED_CATALOG_ENTRIES, [])
   const [resumes, setResumes] = useState<ResumeSummary[]>([])
 

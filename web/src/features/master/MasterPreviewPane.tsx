@@ -64,7 +64,7 @@ export default function MasterPreviewPane({
   const { toast } = useFeedback()
   const { isAuthed, me } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const previewRef = useRef<PreviewHandle>(null)
 
   const savedDefaultTpl = master?.defaultTemplateId || 'plain'

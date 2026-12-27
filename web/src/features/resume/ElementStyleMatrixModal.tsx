@@ -127,7 +127,7 @@ export default function ElementStyleMatrixModal({
       side="right"
       scrim="none"
       widthClass="w-full max-w-[560px]"
-      title={locale === 'en' ? 'Element Spacing, Size & Tracking' : '精细调整元素间距与字距'}
+      title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Element Spacing, Size & Tracking' : '精细调整元素间距与字距'}
       description={
         locale === 'en'
           ? 'Live-edit without covering the canvas. Only elements present in this resume are shown.'
@@ -144,10 +144,10 @@ export default function ElementStyleMatrixModal({
               onChange(undefined)
             }}
           >
-            {locale === 'en' ? 'Reset All to Default' : '恢复全部默认'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset All to Default' : '恢复全部默认'}
           </Button>
           <Button variant="primary" size="sm" onClick={onClose}>
-            {locale === 'en' ? 'Done' : '完成'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Done' : '完成'}
           </Button>
         </div>
       }
@@ -157,21 +157,21 @@ export default function ElementStyleMatrixModal({
           <thead>
             <tr className="bg-[var(--surface-subtle)] text-[var(--ink-secondary)] border-b border-[var(--border-default)]">
               <th className="text-left font-medium px-2.5 py-2">
-                {locale === 'en' ? 'Element' : '排版元素'}
+                {(locale !== 'zh' && locale !== 'zh-TW') ? 'Element' : '排版元素'}
               </th>
               <th className="text-center font-medium px-1.5 py-2 w-[96px]">
-                {locale === 'en' ? 'Top' : '上距'}
+                {(locale !== 'zh' && locale !== 'zh-TW') ? 'Top' : '上距'}
               </th>
               <th className="text-center font-medium px-1.5 py-2 w-[96px]">
-                {locale === 'en' ? 'Bottom' : '下距'}
+                {(locale !== 'zh' && locale !== 'zh-TW') ? 'Bottom' : '下距'}
               </th>
               <th className="text-center font-medium px-1.5 py-2 w-[96px]">
-                {locale === 'en' ? 'Size' : '字号'}
+                {(locale !== 'zh' && locale !== 'zh-TW') ? 'Size' : '字号'}
               </th>
               <th className="text-center font-medium px-1.5 py-2 w-[96px]">
-                {locale === 'en' ? 'Track' : '字距'}
+                {(locale !== 'zh' && locale !== 'zh-TW') ? 'Track' : '字距'}
               </th>
-              <th className="w-7 px-0.5 py-2" aria-label={locale === 'en' ? 'Reset row' : '还原单行'} />
+              <th className="w-7 px-0.5 py-2" aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset row' : '还原单行'} />
             </tr>
           </thead>
           <tbody>
@@ -179,7 +179,7 @@ export default function ElementStyleMatrixModal({
               const rowVal = value?.[spec.key]
               const base = inspected[spec.key]
               const hasCustom = Boolean(rowVal && Object.keys(rowVal).length > 0)
-              const elemName = locale === 'en' ? spec.en : spec.zh
+              const elemName = (locale !== 'zh' && locale !== 'zh-TW') ? spec.en : spec.zh
 
               const renderStepper = (field: ElementStyleField, step: number, baseNum: number | undefined) => {
                 const draftKey = `${spec.key}:${field}`
@@ -201,7 +201,7 @@ export default function ElementStyleMatrixModal({
                   >
                     <button
                       type="button"
-                      aria-label={locale === 'en' ? `Decrease ${elemName} ${fl}` : `减小${elemName}${fl}`}
+                      aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Decrease ${elemName} ${fl}` : `减小${elemName}${fl}`}
                       onClick={() => updateField(spec.key, field, displayNum - step)}
                       className="h-full w-5 flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer border-r border-[var(--border-default)]"
                     >
@@ -241,7 +241,7 @@ export default function ElementStyleMatrixModal({
                     />
                     <button
                       type="button"
-                      aria-label={locale === 'en' ? `Increase ${elemName} ${fl}` : `增大${elemName}${fl}`}
+                      aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Increase ${elemName} ${fl}` : `增大${elemName}${fl}`}
                       onClick={() => updateField(spec.key, field, displayNum + step)}
                       className="h-full w-5 flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer border-l border-[var(--border-default)]"
                     >
@@ -267,8 +267,8 @@ export default function ElementStyleMatrixModal({
                     {hasCustom && (
                       <button
                         type="button"
-                        title={locale === 'en' ? 'Reset element' : '恢复该元素默认'}
-                        aria-label={locale === 'en' ? `Reset ${spec.en}` : `恢复${spec.zh}默认`}
+                        title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset element' : '恢复该元素默认'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Reset ${spec.en}` : `恢复${spec.zh}默认`}
                         onClick={() => clearRow(spec.key)}
                         className="h-6 w-6 rounded-[var(--radius-sm)] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                       >

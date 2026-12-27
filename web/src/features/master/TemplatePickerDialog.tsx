@@ -25,7 +25,7 @@ export default function TemplatePickerDialog({
   onSelect: (templateId: string) => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [q, setQ] = useState('')
   const [tag, setTag] = useState<string>('全部')
   const [showAll, setShowAll] = useState(false)

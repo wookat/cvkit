@@ -84,7 +84,7 @@ export default function MasterManagerPage({
 }) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -1008,9 +1008,7 @@ export default function MasterManagerPage({
             />
           </div>
           <p className="text-[13px] text-[var(--ink-secondary)]">
-            {isEn
-              ? 'Capture real experiences once, maintain multiple branches, and derive tailored resumes for any JD.'
-              : '一次记下真实经历与多版本表达分支，按不同岗位 JD 随时一键派生定制简历。'}
+            {isEn ? 'Keep experiences in one place. Derive for any role.' : '经历记在一处，按岗位一键派生。'}
           </p>
         </div>
 

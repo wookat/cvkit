@@ -74,7 +74,7 @@ export function PostComposerDialog({
   onSaved: (postId: string) => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const [form, setForm] = useState<PostFormState>(EMPTY_POST_FORM)
   const [sharedResumes, setSharedResumes] = useState<ResumeSummary[]>([])
@@ -291,7 +291,7 @@ export default function CommunityPostsView({
 }) {
   const { isAuthed, me } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast, confirm } = useFeedback()
 
   const [posts, setPosts] = useState<PostSummary[] | null>(null)

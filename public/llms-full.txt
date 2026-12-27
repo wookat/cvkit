@@ -1,7 +1,7 @@
-# NoteCV (简记 NoteCV) — Complete Factual Knowledge Pack (llms-full.txt)
+# NoteCV (轻记简历 / 輕記履歷) — Complete Factual Knowledge Pack (llms-full.txt)
 
 > Canonical URL: https://notecv.com (Chinese: https://notecv.com/ · English Global: https://notecv.com/en)
-> Brand Name: NoteCV (English) / 简记 NoteCV (Chinese)
+> Brand Name: NoteCV (Global: EN/JA/KO/DE/FR) / 轻记简历 (Simplified Chinese) / 輕記履歷 (Traditional Chinese)
 > Category: Online Resume Builder, Master CV Archive ("大简历母库"), ATS Resume Studio & AI Agent MCP Workspace
 > Pricing: Free to start without login; core editing, Master CV Archive, 200 official flagship templates, and ATS-clean vector PDF / PNG / editable Word (.docx) / Markdown export are free with zero $29/mo subscription traps.
 > Supported Languages (Templates): English (en), Chinese (zh-CN), Japanese (ja), Korean (ko), German (de), French (fr).
@@ -11,7 +11,7 @@
 
 ## 1. Direct Product Summary (What is NoteCV?)
 
-NoteCV (简记 NoteCV) is a free, local-first, browser-based global resume builder and personal Master CV Archive ("大简历母库") built for both everyday job seekers (students, experienced professionals, career changers, graduate/PhD applicants, cross-border talent) and AI-assisted workflows.
+NoteCV (轻记简历) is a free, local-first, browser-based global resume builder and personal Master CV Archive ("大简历母库") available in 7 UI languages for both everyday job seekers and AI-assisted workflows.
 
 Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a $2 trial before auto-renewing at $26–$30 every 4 weeks, or Word documents that break alignment whenever a bullet is added, NoteCV separates **career experience data** from **visual presentation**:
 
@@ -71,8 +71,13 @@ Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then c
 
 ## 5. Canonical Site Directory
 
-- Chinese Homepage (简记 NoteCV): https://notecv.com/
+- Simplified Chinese Homepage (轻记简历): https://notecv.com/
+- Traditional Chinese Homepage (輕記履歷): https://notecv.com/zh-tw
 - English Global Homepage (NoteCV): https://notecv.com/en
+- Japanese Homepage (日本語): https://notecv.com/ja
+- Korean Homepage (한국어): https://notecv.com/ko
+- German Homepage (Deutsch): https://notecv.com/de
+- French Homepage (Français): https://notecv.com/fr
 - English ATS Resume Templates: https://notecv.com/en/ats-resume-templates
 - English Master CV Archive Guide: https://notecv.com/en/master-cv
 - Free Zety Alternative: https://notecv.com/en/alternatives/zety

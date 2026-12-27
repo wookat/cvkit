@@ -1,6 +1,6 @@
-# NoteCV (简记 NoteCV)
+# NoteCV (轻记简历 / 輕記履歷)
 
-> NoteCV / 简记 NoteCV (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio with zero subscription traps. It provides 200 original flagship resume templates across 6 languages (English, Chinese, Japanese, Korean, German, French), both US Letter and A4 paper sizing, 4 editing modes (Form, Direct Canvas, CVMD 1.0 Markdown, Custom CSS), a multimodal Cloud AI Agent, a 39-tool MCP server for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
+> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (Simplified Chinese, Traditional Chinese, English, Japanese, Korean, German, French). It provides 200 original flagship resume templates across 6 languages (English, Chinese, Japanese, Korean, German, French), both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 39-tool MCP server for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
 
 ## Core Capabilities
 
@@ -12,8 +12,13 @@
 
 ## Primary Pages
 
-- [Home — Chinese (简记 NoteCV)](https://notecv.com/): Product overview, interactive Master CV branch & live A4 preview, comparison table, and FAQs.
-- [Home — English Global (NoteCV)](https://notecv.com/en): English global landing page highlighting Master CV branching, anti-subscription-trap free ATS PDF/DOCX export, and 39-tool MCP.
+- [Home — Simplified Chinese (轻记简历)](https://notecv.com/): Product overview, interactive Master CV branch & live A4 preview.
+- [Home — Traditional Chinese (輕記履歷)](https://notecv.com/zh-tw): Traditional Chinese landing page for HK / TW / Macau / SG job seekers.
+- [Home — English Global (NoteCV)](https://notecv.com/en): English global landing page highlighting Master CV branching, ATS PDF/DOCX export, and 39-tool MCP.
+- [Home — Japanese (日本語 NoteCV)](https://notecv.com/ja): Japanese landing page for Rirekisho, Shokumu Keirekisho & bilingual English resumes.
+- [Home — Korean (한국어 NoteCV)](https://notecv.com/ko): Korean landing page for tech & global bilingual resumes.
+- [Home — German (Deutsch NoteCV)](https://notecv.com/de): German GDPR-friendly A4 Lebenslauf & Master-CV landing page.
+- [Home — French (Français NoteCV)](https://notecv.com/fr): French RGPD-friendly A4 CV & Master CV landing page.
 - [Free ATS-Friendly Resume Templates (EN)](https://notecv.com/en/ats-resume-templates): Curated English US Letter & A4 ATS templates with built-in keyword check and free PDF/Word export.
 - [Master CV Archive & Role Branching (EN)](https://notecv.com/en/master-cv): Write career history once, branch per role, auto-redact sensitive fields, and derive JD-matched resumes in one click.
 - [Free Zety Alternative (EN)](https://notecv.com/en/alternatives/zety): Side-by-side comparison showing how NoteCV removes the $29/mo subscription trap with free vector PDF & editable Word export.

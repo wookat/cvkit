@@ -39,7 +39,7 @@ export default function QuickImportButton({
   const repo = useRepo()
   const { toast } = useFeedback()
   const { locale, t } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'file' | 'paste'>('file')
   const [pasteText, setPasteText] = useState('')

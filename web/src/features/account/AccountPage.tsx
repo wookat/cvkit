@@ -110,8 +110,8 @@ function parseTabFromHash(): AccountTab {
 
 export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
-  const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const { isZh } = useI18n()
+  const isEn = !isZh
   const { toast, confirm } = useFeedback()
   const tierLabel = (tier: string) =>
     isEn
@@ -230,11 +230,11 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title={isEn ? 'Account & Plans' : '账号与会员中心'}
+        title={isEn ? 'Account & Plans' : '账号与会员'}
         subtitle={
           isEn
-            ? 'Unlimited cloud resumes during open beta, auto cloud sync, free Pro / Max beta upgrade, and 1-click AI Agent setup.'
-            : '测试阶段云端存储不限份数，登录后简历自动同步上云，支持免费一键领取 Pro / Max 会员与全客户端一键接入。'
+            ? 'Cloud sync, free beta perks, and local AI setup.'
+            : '云端同步、免费公测权益与本地 AI 接入。'
         }
         actions={
           isAuthed && me ? (
@@ -304,19 +304,18 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
-                    {isEn ? 'Sign in to your NoteCV account' : '登录你的简记 NoteCV 账号'}
+                    {isEn ? 'Sign in to NoteCV' : '登录轻记简历'}
                   </h2>
-                  <Badge tone="neutral">{isEn ? 'Guest (Local-First)' : '当前：免登录访客'}</Badge>
-                  <Badge tone="accent">{isEn ? 'Free Beta Open' : '公测福利开放中'}</Badge>
+                  <Badge tone="accent">{isEn ? 'Free Beta' : '免费公测'}</Badge>
                 </div>
                 <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-xl">
                   {isEn
-                    ? 'Sign in to automatically sync all resumes and Master CV archives to the cloud (unlimited during beta), claim complimentary Pro / Max perks, and connect local AI agents via 39-tool MCP.'
-                    : '登录后你的所有简历与大简历母库将自动全量同步至云端（公测期不限份数），并可免费一键领取公测期 Pro / Max 体验会员与一键接入本地 AI Agent。'}
+                    ? 'Sync resumes across devices and unlock complimentary beta perks.'
+                    : '登录后自动云同步，免费领取公测 Pro / Max 权益。'}
                 </p>
               </div>
               <Button variant="primary" size="md" iconRight="arrow-right" className="shrink-0" onClick={() => login()}>
-                {isEn ? 'Sign In / Claim Free Beta' : '立即登录 / 领免费会员'}
+                {isEn ? 'Sign In' : '立即登录'}
               </Button>
             </Card>
           ) : (

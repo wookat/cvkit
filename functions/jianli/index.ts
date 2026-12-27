@@ -5,7 +5,7 @@ import { page, esc, breadcrumbLd, faqLd, faqHtml, tplCard } from '../_seo/render
 
 const FAQS = [
   { q: '职业简历模板和普通简历模板有什么区别？', a: '职业模板的示例稿、技能栏目与版式都是按该岗位的招聘习惯准备的：前端突出项目与技术栈，护士突出执业资格与科室经历，申博强调论文与研究计划。直接替换内容即可，比从空白开始快得多。' },
-  { q: '简记 NoteCV 的简历模板免费吗？', a: `${TPL_IDS.length} 套官方旗舰模板全部免登录免费在线编辑并导出 PDF / PNG / Word / Markdown；登录账号即可解锁大简历母库、云同步与 AI 改稿。` },
+  { q: '轻记简历 的简历模板免费吗？', a: `${TPL_IDS.length} 套官方旗舰模板全部免登录免费在线编辑并导出 PDF / PNG / Word / Markdown；登录账号即可解锁大简历母库、云同步与 AI 改稿。` },
   { q: '找不到我的职业怎么办？', a: '你可以在「社区与经验宝典」中按相近赛道查看 6 秒初筛清单与改写公式，或先从 200 套旗舰模板挑选版式，再用大简历母库按目标 JD 一键派生定制版。' },
 ]
 
@@ -27,6 +27,6 @@ ${faqHtml(FAQS)}`
     breadcrumbLd(origin, crumbs), faqLd(FAQS),
   ]
   return page({ origin, path: '/jianli', crumbs, body, ld, ogImage: `${origin}/api/thumb/${OCCUPATIONS[0].templates[0]}`,
-    title: '简历经验宝典与职业模板：校招/前端/Java/AI/公考/保研/海外求职 | 简记 NoteCV',
-    desc: `简记 NoteCV 简历经验宝典与职业模板导航：${OCCUPATIONS.map(o => o.name).join('、')}等 ${OCCUPATIONS.length} 个方向的免费旗舰模板、HR 6 秒初筛指南与完整范文，免登录在线编辑导出 PDF / PNG / Word / Markdown。` })
+    title: '简历经验宝典与职业模板：校招/前端/Java/AI/公考/保研/海外求职 | 轻记简历',
+    desc: `轻记简历 简历经验宝典与职业模板导航：${OCCUPATIONS.map(o => o.name).join('、')}等 ${OCCUPATIONS.length} 个方向的免费旗舰模板、HR 6 秒初筛指南与完整范文，免登录在线编辑导出 PDF / PNG / Word / Markdown。` })
 }

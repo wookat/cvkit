@@ -17,7 +17,7 @@ if (typeof window !== 'undefined') {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary fallbackTitle="简记 NoteCV 渲染遇到意外错误">
+  <ErrorBoundary fallbackTitle="轻记简历渲染遇到意外错误">
     <I18nProvider>
       <AuthProvider>
         <TooltipProvider>

@@ -119,7 +119,7 @@ export function ColumnDistributionPanel({
       {/* Header */}
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-default)]">
         <span className="text-[11.5px] font-semibold">
-          {locale === 'en' ? `Columns (${safeCount}) & Alignment` : `多列分布（${safeCount} 列）与对齐`}
+          {(locale !== 'zh' && locale !== 'zh-TW') ? `Columns (${safeCount}) & Alignment` : `多列分布（${safeCount} 列）与对齐`}
         </span>
         <div className="flex items-center gap-1.5">
           {onAddColumn && safeCount < MAX_COL_COUNT && (
@@ -128,7 +128,7 @@ export function ColumnDistributionPanel({
               onClick={onAddColumn}
               className="h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[10.5px] font-medium hover:brightness-95 cursor-pointer"
             >
-              {locale === 'en' ? '+ Col' : '+ 加列'}
+              {(locale !== 'zh' && locale !== 'zh-TW') ? '+ Col' : '+ 加列'}
             </button>
           )}
           {onRemoveColumn && safeCount > 2 && (
@@ -137,7 +137,7 @@ export function ColumnDistributionPanel({
               onClick={onRemoveColumn}
               className="h-5 px-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--status-danger-fg)] text-[10.5px] font-medium cursor-pointer"
             >
-              {locale === 'en' ? '- Col' : '- 减列'}
+              {(locale !== 'zh' && locale !== 'zh-TW') ? '- Col' : '- 减列'}
             </button>
           )}
           <button
@@ -145,7 +145,7 @@ export function ColumnDistributionPanel({
             onClick={handleReset}
             className="text-[10.5px] text-[var(--accent-fg)] hover:underline cursor-pointer"
           >
-            {locale === 'en' ? 'Reset' : '默认'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
           </button>
         </div>
       </div>
@@ -153,7 +153,7 @@ export function ColumnDistributionPanel({
       {/* 整行快捷对齐：首尾两端分布 / 全部两端对齐 */}
       <div className="flex items-center justify-between gap-1.5">
         <span className="text-[10.5px] text-[var(--ink-muted)] shrink-0">
-          {locale === 'en' ? 'Row Align' : '整行对齐'}
+          {(locale !== 'zh' && locale !== 'zh-TW') ? 'Row Align' : '整行对齐'}
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -162,7 +162,7 @@ export function ColumnDistributionPanel({
             onClick={handleSpreadEnds}
             className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium cursor-pointer"
           >
-            {locale === 'en' ? 'Spread Ends' : '首尾两端分布'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Spread Ends' : '首尾两端分布'}
           </button>
           <button
             type="button"
@@ -171,7 +171,7 @@ export function ColumnDistributionPanel({
             className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
           >
             <Icon name="align-justify" size={11} />
-            <span>{locale === 'en' ? 'Justify All' : '每列两端对齐'}</span>
+            <span>{(locale !== 'zh' && locale !== 'zh-TW') ? 'Justify All' : '每列两端对齐'}</span>
           </button>
         </div>
       </div>
@@ -180,7 +180,7 @@ export function ColumnDistributionPanel({
       {presets.length > 0 && (
         <div className="space-y-1">
           <div className="text-[10.5px] text-[var(--ink-muted)]">
-            {locale === 'en' ? 'Quick Ratio Presets' : '常用比例预设'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Quick Ratio Presets' : '常用比例预设'}
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {presets.map(preset => {
@@ -221,7 +221,7 @@ export function ColumnDistributionPanel({
                       isMatch ? 'text-[var(--accent-fg)] font-semibold' : 'text-[var(--ink-secondary)]'
                     }`}
                   >
-                    {locale === 'en' ? (preset.enLabel ?? preset.label) : preset.label}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? (preset.enLabel ?? preset.label) : preset.label}
                   </div>
                 </button>
               )
@@ -233,9 +233,9 @@ export function ColumnDistributionPanel({
       {/* Per-column width % & alignment */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)]">
-          <span>{locale === 'en' ? 'Fine-tune Columns' : '逐列自定义宽度与对齐'}</span>
+          <span>{(locale !== 'zh' && locale !== 'zh-TW') ? 'Fine-tune Columns' : '逐列自定义宽度与对齐'}</span>
           <span className="font-studio-mono">
-            {locale === 'en' ? `Sum ${totalWidth}%` : `总计 ${totalWidth}%`}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? `Sum ${totalWidth}%` : `总计 ${totalWidth}%`}
           </span>
         </div>
 
@@ -253,14 +253,14 @@ export function ColumnDistributionPanel({
                 }`}
               >
                 <span className="text-[10.5px] font-medium text-[var(--ink-secondary)] w-11 shrink-0">
-                  {locale === 'en' ? `Col ${idx + 1}` : `第 ${idx + 1} 列`}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? `Col ${idx + 1}` : `第 ${idx + 1} 列`}
                 </span>
 
                 {/* Stepper + free-typing numeric % input (commits cleanly on blur/Enter) */}
                 <div className="inline-flex items-center h-6 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
                   <button
                     type="button"
-                    aria-label={locale === 'en' ? `Decrease column ${idx + 1} width` : `减少第 ${idx + 1} 列宽度`}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Decrease column ${idx + 1} width` : `减少第 ${idx + 1} 列宽度`}
                     onClick={() => handleWidthStep(idx, w - 5)}
                     className="h-full w-5 flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                   >
@@ -271,7 +271,7 @@ export function ColumnDistributionPanel({
                     min={MIN_COL_WIDTH}
                     max={MAX_COL_WIDTH}
                     step={1}
-                    aria-label={locale === 'en' ? `Column ${idx + 1} width percent` : `第 ${idx + 1} 列宽度百分比`}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Column ${idx + 1} width percent` : `第 ${idx + 1} 列宽度百分比`}
                     value={displayVal}
                     onFocus={e => {
                       setDrafts(prev => ({ ...prev, [idx]: String(w) }))
@@ -298,7 +298,7 @@ export function ColumnDistributionPanel({
                   <span className="pr-1 font-studio-mono text-[10px] text-[var(--ink-muted)]">%</span>
                   <button
                     type="button"
-                    aria-label={locale === 'en' ? `Increase column ${idx + 1} width` : `增加第 ${idx + 1} 列宽度`}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Increase column ${idx + 1} width` : `增加第 ${idx + 1} 列宽度`}
                     onClick={() => handleWidthStep(idx, w + 5)}
                     className="h-full w-5 flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer border-l border-[var(--border-default)]"
                   >
@@ -314,8 +314,8 @@ export function ColumnDistributionPanel({
                       <button
                         key={opt.value}
                         type="button"
-                        title={locale === 'en' ? opt.en : opt.zh}
-                        aria-label={`${locale === 'en' ? `Column ${idx + 1} ${opt.en}` : `第 ${idx + 1} 列${opt.zh}`}`}
+                        title={(locale !== 'zh' && locale !== 'zh-TW') ? opt.en : opt.zh}
+                        aria-label={`${(locale !== 'zh' && locale !== 'zh-TW') ? `Column ${idx + 1} ${opt.en}` : `第 ${idx + 1} 列${opt.zh}`}`}
                         aria-pressed={active}
                         onClick={() => handleAlign(idx, opt.value)}
                         className={`h-5 w-5 rounded-[3px] flex items-center justify-center cursor-pointer transition-colors ${
@@ -342,7 +342,7 @@ export function ColumnDistributionPanel({
             onClick={onClose}
             className="h-6 px-2.5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-medium hover:opacity-90 cursor-pointer"
           >
-            {locale === 'en' ? 'Done' : '完成'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Done' : '完成'}
           </button>
         </div>
       )}

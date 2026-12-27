@@ -154,7 +154,7 @@ function enFooterHtml(origin: string): string {
     <div><h3>Workspace</h3><a href="/en">NoteCV Home (EN)</a><a href="/templates">200 Official Templates</a><a href="/master">Master CV Archive</a><a href="/resumes">My Resumes</a><a href="/progress">Job Application Tracker</a></div>
     <div><h3>English Guides</h3><a href="/en/ats-resume-templates">Free ATS Resume Templates</a><a href="/en/master-cv">Master CV &amp; Role Branching</a><a href="/en/alternatives/zety">Free Zety Alternative</a><a href="/en/alternatives/resume-io">Free Resume.io Alternative</a></div>
     <div><h3>AI &amp; Developers</h3><a href="/docs/mcp-setup">39-Tool MCP Setup</a><a href="/docs/cvmd-syntax">CVMD 1.0 Markdown Syntax</a><a href="/llms.txt">llms.txt (AI Manifest)</a><a href="/gallery">Public Resume Gallery</a></div>
-    <div><h3>Trust &amp; Legal</h3><a href="/en/privacy">Privacy Policy (GDPR Local-First)</a><a href="/en/terms">Terms of Service</a><a href="/">中文版 (简记 NoteCV)</a><a href="/sitemap.xml">sitemap.xml</a></div>
+    <div><h3>Trust &amp; Legal</h3><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Service</a><a href="/">简体中文 (轻记简历)</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
   </div><p class="copy">© ${new Date().getFullYear()} ${esc(BRAND.name)} · ${esc(brandHostOf(origin))} · No-login Master CV Archive &amp; 200 ATS-clean templates · Free PDF, PNG &amp; Editable Word (.docx)</p></div></footer>`
 }
 

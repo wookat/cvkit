@@ -144,8 +144,16 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     return { page: staticPage, templateId: '', exampleId: '' }
   }
 
-  // /en 与 /zh 显式语言落地页路由（直接渲染对应语言的正式官网落地页）
-  if (cleanPath === '/en' || cleanPath === '/zh') {
+  // 多语种显式官网落地页路由（/en, /zh, /zh-tw, /ja, /ko, /de, /fr）
+  if (
+    cleanPath === '/en' ||
+    cleanPath === '/zh' ||
+    cleanPath === '/zh-tw' ||
+    cleanPath === '/ja' ||
+    cleanPath === '/ko' ||
+    cleanPath === '/de' ||
+    cleanPath === '/fr'
+  ) {
     return { page: 'landing', templateId: '', exampleId: '' }
   }
 

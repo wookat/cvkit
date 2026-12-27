@@ -62,7 +62,7 @@ export default function MasterTimelinePane({
   onJumpItem?: (itemId: string) => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [expandedId, setExpandedId] = useState<string | number | null>(null)
 
   const grouped = useMemo(() => {

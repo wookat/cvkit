@@ -43,7 +43,7 @@ export default function MasterSpokenCapture({
 }) {
   const { isAuthed, login } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const inputRef = useRef<HTMLTextAreaElement>(null)
 

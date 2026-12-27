@@ -116,7 +116,7 @@ export default function MasterAgentDock({
 }: MasterAgentDockProps) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const { config: byokCfg, active: byokActive } = useByokConfig()
   const [byokOpen, setByokOpen] = useState(false)

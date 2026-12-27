@@ -38,7 +38,7 @@ export function QuickAgentConnectBar({
 }) {
   const { toast } = useFeedback()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const [token, setToken] = useState(getCachedSessionToken)
   const [shell, setShell] = useState<ShellKind>(detectDefaultShell)
@@ -204,7 +204,7 @@ export default function AgentIntegrationHub({
 }) {
   const { toast } = useFeedback()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [sessionToken, setSessionToken] = useState(getCachedSessionToken)
   const [shellTab, setShellTab] = useState<ShellKind>(detectDefaultShell)
   const [rawTab, setRawTab] = useState<RawClientTab>('antigravity')

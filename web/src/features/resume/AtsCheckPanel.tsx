@@ -119,7 +119,7 @@ export default function AtsCheckPanel({
               )
             }}
           >
-            {locale === 'en' ? 'Fix Issues with AI Agent' : '让 AI Agent 一键修复体检问题'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Fix Issues with AI Agent' : '让 AI Agent 一键修复体检问题'}
           </Button>
         )}
       </div>
@@ -144,10 +144,10 @@ export default function AtsCheckPanel({
                   <span className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${dotClass}`} />
                   <div className="min-w-0 flex-1">
                     <div className="text-[11px] font-medium text-[var(--ink-primary)] leading-snug">
-                      {locale === 'en' ? chk.labelEn : chk.labelZh}
+                      {(locale !== 'zh' && locale !== 'zh-TW') ? chk.labelEn : chk.labelZh}
                     </div>
                     <div className="text-[10px] text-[var(--ink-muted)] leading-relaxed mt-0.5">
-                      {locale === 'en' ? chk.detailEn : chk.detailZh}
+                      {(locale !== 'zh' && locale !== 'zh-TW') ? chk.detailEn : chk.detailZh}
                     </div>
                   </div>
                 </div>

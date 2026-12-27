@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { brandDisplayName } from '../../shared/brand'
 import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
+import LanguageSwitcher from './components/LanguageSwitcher'
 import LoginPromptModal from './components/LoginPromptModal'
 import { useAuth } from './core/auth'
 import { useI18n, type I18nKey } from './core/i18n'
@@ -77,7 +78,7 @@ export default function App() {
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark, toggleDark } = useTheme()
-  const { locale, toggleLocale, t } = useI18n()
+  const { locale, t } = useI18n()
 
   const route = useAppRoute()
   const hasDrafts = localStore.hasSyncableData()
@@ -466,15 +467,7 @@ export default function App() {
               </Button>
             )}
 
-            <button
-              type="button"
-              onClick={toggleLocale}
-              aria-label={t('nav.langSwitch')}
-              title={t('nav.langSwitch')}
-              className="inline-flex items-center justify-center h-8 px-2.5 rounded-full bg-transparent hover:bg-[var(--surface-subtle)] font-studio-mono text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
-            >
-              {t('nav.langBadge')}
-            </button>
+            <LanguageSwitcher />
 
             <IconButton
               icon={dark ? 'sun' : 'moon'}

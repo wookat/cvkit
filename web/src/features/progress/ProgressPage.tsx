@@ -128,7 +128,7 @@ function safeHref(raw?: string): string | null {
 export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeId: string) => void }) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
 

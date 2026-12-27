@@ -59,8 +59,8 @@ describe('English SEO + GEO landing pages', () => {
 
 describe('Bilingual legal pages (/privacy, /terms, /en/privacy, /en/terms)', () => {
   it.each([
-    ['/privacy', getZhPrivacy, 'zh-CN', '简记 NoteCV 隐私政策'],
-    ['/terms', getZhTerms, 'zh-CN', '简记 NoteCV 服务条款'],
+    ['/privacy', getZhPrivacy, 'zh-CN', '轻记简历隐私政策'],
+    ['/terms', getZhTerms, 'zh-CN', '轻记简历服务条款'],
     ['/en/privacy', getEnPrivacy, 'en', 'NoteCV Privacy Policy'],
     ['/en/terms', getEnTerms, 'en', 'NoteCV Terms of Service'],
   ] as const)('renders %s cleanly with canonical, hreflang, and CSP', async (path, handler, lang, h1) => {

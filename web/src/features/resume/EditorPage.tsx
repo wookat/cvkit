@@ -1821,14 +1821,14 @@ export default function EditorPage({
     <div className="min-h-9 py-1 px-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/75 flex items-center justify-between gap-1.5 flex-wrap shrink-0 text-[11px]">
       <div
         role="toolbar"
-        aria-label={locale === 'en' ? 'Markdown view switch' : 'Markdown 预览、源码与自定义 CSS 切换'}
+        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Markdown view switch' : 'Markdown 预览、源码与自定义 CSS 切换'}
         className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)] shrink-0"
       >
         {(
           [
-            { id: 'md', label: locale === 'en' ? 'Preview' : 'MD 预览', icon: 'edit' },
-            { id: 'source', label: locale === 'en' ? 'Source' : '原始源码', icon: 'code' },
-            { id: 'css', label: locale === 'en' ? 'CSS' : '自定义 CSS', icon: 'palette' },
+            { id: 'md', label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Preview' : 'MD 预览', icon: 'edit' },
+            { id: 'source', label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Source' : '原始源码', icon: 'code' },
+            { id: 'css', label: (locale !== 'zh' && locale !== 'zh-TW') ? 'CSS' : '自定义 CSS', icon: 'palette' },
           ] as const
         ).map(tab => {
           const active = tab.id === 'css' ? showCssPane : !showCssPane && editMode === tab.id
@@ -1869,7 +1869,7 @@ export default function EditorPage({
           className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium whitespace-nowrap shrink-0 text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
         >
           <Icon name="palette" size={12} />
-          <span className="hidden 2xl:inline">{locale === 'en' ? 'Submit' : '投稿模板'}</span>
+          <span className="hidden 2xl:inline">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Submit' : '投稿模板'}</span>
         </button>
         {isDesktop && (
           <button
@@ -1884,7 +1884,7 @@ export default function EditorPage({
             }`}
           >
             <Icon name="columns" size={12} />
-            <span className="hidden xl:inline">{locale === 'en' ? 'Split' : '分屏画布'}</span>
+            <span className="hidden xl:inline">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Split' : '分屏画布'}</span>
           </button>
         )}
       </div>
@@ -2457,9 +2457,9 @@ export default function EditorPage({
                       <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
                         {(
                           [
-                            ['style', locale === 'en' ? 'Style' : '样式'],
-                            ['ats', locale === 'en' ? 'ATS Check' : '投递体检'],
-                            ['ai', locale === 'en' ? 'AI Agent' : 'AI 助手'],
+                            ['style', (locale !== 'zh' && locale !== 'zh-TW') ? 'Style' : '样式'],
+                            ['ats', (locale !== 'zh' && locale !== 'zh-TW') ? 'ATS Check' : '投递体检'],
+                            ['ai', (locale !== 'zh' && locale !== 'zh-TW') ? 'AI Agent' : 'AI 助手'],
                           ] as const
                         ).map(([tabKey, label]) => {
                           const active = rightDockTab === tabKey

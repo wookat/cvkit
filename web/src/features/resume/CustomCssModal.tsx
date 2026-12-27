@@ -49,7 +49,7 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
     <Dialog
       open={open}
       onClose={onClose}
-      title={locale === 'en' ? 'Custom Scoped CSS' : '自定义简历样式 (CSS)'}
+      title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom Scoped CSS' : '自定义简历样式 (CSS)'}
       description={
         locale === 'en'
           ? 'Selectors are automatically scoped to the resume paper (.markdown-transform-html). You can also edit side-by-side in "Markdown → Custom CSS" or ask AI Agent to style it visually.'
@@ -60,7 +60,7 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
       <div className="space-y-3">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[11px] text-[var(--ink-muted)]">
-            {locale === 'en' ? 'Quick snippets:' : '常用示例：'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Quick snippets:' : '常用示例：'}
           </span>
           {CSS_STARTERS.map(s => (
             <button
@@ -69,7 +69,7 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
               onClick={() => setDraft(cur => (cur.trim() ? `${cur.trim()}\n\n${s.code}` : s.code))}
               className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] cursor-pointer transition-colors"
             >
-              + {locale === 'en' ? s.en : s.label}
+              + {(locale !== 'zh' && locale !== 'zh-TW') ? s.en : s.label}
             </button>
           ))}
         </div>
@@ -78,7 +78,7 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
           rows={10}
           maxLength={MAX_CUSTOM_CSS_CHARS}
           spellCheck={false}
-          aria-label={locale === 'en' ? 'Custom resume CSS' : '自定义简历 CSS 代码'}
+          aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom resume CSS' : '自定义简历 CSS 代码'}
           placeholder={
             locale === 'en'
               ? '/* Example: write plain selectors — automatically scoped to resume paper */\nh2 {\n  letter-spacing: 0.05em;\n  padding-bottom: 4px;\n}\nli {\n  margin-top: 3px;\n}'
@@ -118,14 +118,14 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
               onSave(undefined)
             }}
           >
-            {locale === 'en' ? 'Clear CSS' : '清空样式'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Clear CSS' : '清空样式'}
           </Button>
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={onClose}>
-              {locale === 'en' ? 'Cancel' : '取消'}
+              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Cancel' : '取消'}
             </Button>
             <Button variant="primary" size="sm" onClick={handleApply}>
-              {locale === 'en' ? 'Apply CSS' : '应用样式'}
+              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Apply CSS' : '应用样式'}
             </Button>
           </div>
         </div>

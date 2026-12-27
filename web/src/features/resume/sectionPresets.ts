@@ -163,7 +163,7 @@ const uid = (p: string) => `${p}_${Date.now().toString(36)}_${++presetSeq}`
 
 export function getFieldPlaceholders(
   sectionTitle: string,
-  locale: 'zh' | 'en' = 'zh',
+  locale: string = 'zh',
 ): { c0: string; c1: string; c2: string; c3: string } {
   const t = sectionTitle.toLowerCase()
   if (locale === 'en') {
@@ -209,7 +209,7 @@ export function getFieldPlaceholders(
 export function createEntryForSection(
   sectionTitle: string,
   layout: HeaderColLayout = '3col',
-  locale: 'zh' | 'en' = 'zh',
+  locale: string = 'zh',
 ): ExperienceEntry {
   const t = sectionTitle.toLowerCase()
   const isEdu = /教育|学历|edu/.test(t)
@@ -260,10 +260,10 @@ export function createEntryForSection(
 export function createSectionFromPreset(
   presetId: string,
   customTitle?: string,
-  locale: 'zh' | 'en' = 'zh',
+  locale: string = 'zh',
 ): ResumeSectionBlock {
   const preset = SECTION_PRESETS.find(p => p.id === presetId) ?? SECTION_PRESETS[SECTION_PRESETS.length - 1]
-  const title = (customTitle?.trim() || (locale === 'en' ? preset.labelEn : preset.labelZh)).trim()
+  const title = (customTitle?.trim() || ((locale !== 'zh' && locale !== 'zh-TW') ? preset.labelEn : preset.labelZh)).trim()
 
   if (preset.kind === 'entries') {
     const layout = preset.defaultLayout ?? '2col'
@@ -283,13 +283,13 @@ export function createSectionFromPreset(
         ? [
             {
               id: uid('kv'),
-              label: locale === 'en' ? 'Certifications' : '专业证书',
-              text: locale === 'en' ? 'List licenses or certifications' : '英语 CET-6、专业执业资格证等',
+              label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Certifications' : '专业证书',
+              text: (locale !== 'zh' && locale !== 'zh-TW') ? 'List licenses or certifications' : '英语 CET-6、专业执业资格证等',
             },
             {
               id: uid('kv'),
-              label: locale === 'en' ? 'Languages' : '语言能力',
-              text: locale === 'en' ? 'English (Fluent), Mandarin (Native)' : '普通话二级甲等 / 英语读写流利',
+              label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Languages' : '语言能力',
+              text: (locale !== 'zh' && locale !== 'zh-TW') ? 'English (Fluent), Mandarin (Native)' : '普通话二级甲等 / 英语读写流利',
             },
           ]
         : preset.id === 'awards'
@@ -297,14 +297,14 @@ export function createSectionFromPreset(
               {
                 id: uid('kv'),
                 label: '',
-                text: locale === 'en' ? 'National Scholarship / Competition Award (2024)' : '国家奖学金 / 省级以上学科竞赛奖项（2024）',
+                text: (locale !== 'zh' && locale !== 'zh-TW') ? 'National Scholarship / Competition Award (2024)' : '国家奖学金 / 省级以上学科竞赛奖项（2024）',
               },
             ]
           : [
               {
                 id: uid('kv'),
-                label: locale === 'en' ? 'Core Skills' : '专业工具与技能',
-                text: locale === 'en' ? 'List key tools, software, and methodologies' : '填写本专业核心软件、方法论或工具清单',
+                label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Core Skills' : '专业工具与技能',
+                text: (locale !== 'zh' && locale !== 'zh-TW') ? 'List key tools, software, and methodologies' : '填写本专业核心软件、方法论或工具清单',
               },
             ]
     return {

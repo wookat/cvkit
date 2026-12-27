@@ -13,8 +13,8 @@ export default function LoginPromptModal({
   onClose: () => void
 }) {
   const { login } = useAuth()
-  const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const { isZh } = useI18n()
+  const isEn = !isZh
   return (
     <Dialog
       open={open}
@@ -23,8 +23,8 @@ export default function LoginPromptModal({
       description={
         reason ||
         (isEn
-          ? 'Sign in to sync all resumes and Master CV archives across devices (unlimited during free beta) and unlock complimentary Beta Pro / Max perks.'
-          : '登录后所有简历与大简历母库将自动全量同步至云端（公测期不限份数），并可免费一键领取公测期 Pro / Max 体验会员。')
+          ? 'Sync resumes across devices and unlock free beta perks.'
+          : '登录后自动同步云端，免费领取公测体验会员。')
       }
       size="sm"
       footer={

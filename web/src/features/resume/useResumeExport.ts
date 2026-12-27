@@ -335,7 +335,7 @@ export function useResumeExport(params: {
         a.click()
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
         trackFunnelEvent(kind === 'pdf' ? 'export_pdf' : 'export_png', locale)
-        toast(locale === 'en' ? `Exported ${kind.toUpperCase()}` : `已导出 ${kind.toUpperCase()}`, 'success')
+        toast((locale !== 'zh' && locale !== 'zh-TW') ? `Exported ${kind.toUpperCase()}` : `已导出 ${kind.toUpperCase()}`, 'success')
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
         toast(`导出失败：${msg}`, 'error')
@@ -359,7 +359,7 @@ export function useResumeExport(params: {
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       trackFunnelEvent('export_md', locale)
-      toast(locale === 'en' ? 'Downloaded Markdown (.md)' : '已下载 Markdown 源文件', 'success')
+      toast((locale !== 'zh' && locale !== 'zh-TW') ? 'Downloaded Markdown (.md)' : '已下载 Markdown 源文件', 'success')
     },
     [toast],
   )
@@ -388,7 +388,7 @@ export function useResumeExport(params: {
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
         trackFunnelEvent('export_docx', locale)
         toast(
-          locale === 'en' ? 'Exported editable Word (.docx)' : '已导出高保真可编辑 Word (.docx)',
+          (locale !== 'zh' && locale !== 'zh-TW') ? 'Exported editable Word (.docx)' : '已导出高保真可编辑 Word (.docx)',
           'success',
         )
       } catch (e: unknown) {

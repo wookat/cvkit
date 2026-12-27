@@ -1,9 +1,50 @@
-// 全站 EN/ZH 国际化引擎（零外部依赖 · 类型安全词典 · localStorage 持久化 · 自动同步 <html lang>）
+// 全站 7 语种国际化引擎（简体中文 / 繁體中文 / English / 日本語 / 한국어 / Deutsch / Français）
+// 零外部依赖 · 100% 键完备性校验 · localStorage 持久化 · 自动同步 <html lang>
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { EXTRA_LOCALE_DICTS } from './i18nLocales'
 
-export type Locale = 'zh' | 'en'
+export type Locale = 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
+
+export interface LocaleMeta {
+  code: Locale
+  nativeLabel: string
+  shortLabel: string
+  htmlLang: string
+  landingPath: string
+}
+
+export const SUPPORTED_LOCALES: ReadonlyArray<LocaleMeta> = [
+  { code: 'zh', nativeLabel: '简体中文', shortLabel: '简中', htmlLang: 'zh-CN', landingPath: '/' },
+  { code: 'zh-TW', nativeLabel: '繁體中文', shortLabel: '繁中', htmlLang: 'zh-TW', landingPath: '/zh-tw' },
+  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', htmlLang: 'en', landingPath: '/en' },
+  { code: 'ja', nativeLabel: '日本語', shortLabel: '日本語', htmlLang: 'ja', landingPath: '/ja' },
+  { code: 'ko', nativeLabel: '한국어', shortLabel: '한국어', htmlLang: 'ko', landingPath: '/ko' },
+  { code: 'de', nativeLabel: 'Deutsch', shortLabel: 'DE', htmlLang: 'de', landingPath: '/de' },
+  { code: 'fr', nativeLabel: 'Français', shortLabel: 'FR', htmlLang: 'fr', landingPath: '/fr' },
+]
+
+export const LOCALE_META_MAP: Readonly<Record<Locale, LocaleMeta>> = Object.fromEntries(
+  SUPPORTED_LOCALES.map(l => [l.code, l]),
+) as Record<Locale, LocaleMeta>
 
 export const LOCALE_STORAGE_KEY = 'cvkit:locale'
+
+export function isZhLocale(locale: Locale): boolean {
+  return locale === 'zh' || locale === 'zh-TW'
+}
+
+export function normalizeLocale(raw: string | null | undefined): Locale | null {
+  const s = (raw || '').trim().toLowerCase()
+  if (!s) return null
+  if (s === 'zh-tw' || s === 'zh-hk' || s === 'zh-mo' || s === 'zh-hant' || s.includes('hant')) return 'zh-TW'
+  if (s === 'zh' || s === 'zh-cn' || s === 'zh-sg' || s.startsWith('zh')) return 'zh'
+  if (s === 'en' || s.startsWith('en-')) return 'en'
+  if (s === 'ja' || s.startsWith('ja-')) return 'ja'
+  if (s === 'ko' || s.startsWith('ko-')) return 'ko'
+  if (s === 'de' || s.startsWith('de-')) return 'de'
+  if (s === 'fr' || s.startsWith('fr-')) return 'fr'
+  return null
+}
 
 const ZH = {
   // Navigation & App Shell
@@ -15,13 +56,13 @@ const ZH = {
   'nav.masterShort': '大简历',
   'nav.progress': '投递记录',
   'nav.progressShort': '投递',
-  'nav.discover': '更多工具',
+  'nav.discover': '更多',
   'nav.moreShort': '更多',
-  'nav.community': '社区与简历经验',
-  'nav.communityShort': '社区与经验',
+  'nav.community': '社区与经验',
+  'nav.communityShort': '社区',
   'nav.docs': '使用指南',
   'nav.docsShort': '指南',
-  'nav.gallery': '公开简历广场',
+  'nav.gallery': '简历广场',
   'nav.admin': '后台',
   'nav.adminFull': '管理后台',
   'nav.account': '账号与会员',
@@ -30,73 +71,69 @@ const ZH = {
   'nav.live': '实时观摩',
   'nav.searchPlaceholder': '搜索或跳转',
   'nav.continueEdit': '继续编辑',
-  'nav.loginLocal': '本地模式 · 登录',
+  'nav.loginLocal': '登录',
   'nav.login': '登录',
   'nav.logout': '退出登录',
-  'nav.homeTitle': '返回 简记 NoteCV 官网首页',
-  'nav.themeToLight': '切换至浅色画布',
-  'nav.themeToDark': '切换至深色画布',
-  'nav.langSwitch': '切换语言 (Switch to English)',
-  'nav.langBadge': 'EN',
-  'nav.syncNow': '一键同步云端',
-  'nav.discard': '丢弃',
-  'nav.localDraftDetected': '检测到本地草稿：',
+  'nav.homeTitle': '返回 轻记简历 首页',
+  'nav.themeToLight': '浅色模式',
+  'nav.themeToDark': '深色模式',
+  'nav.langSwitch': '切换语言',
+  'nav.langBadge': '简中',
+  'nav.syncNow': '同步上云',
+  'nav.discard': '忽略',
+  'nav.localDraftDetected': '发现未同步草稿：',
 
-  // Landing Page (Mainstream All-Industry Positioning)
+  // Landing Page (Minimal, Consumer-Calm Copy)
   'landing.nav.gallery': '简历广场',
-  'landing.nav.account': '账号中心',
+  'landing.nav.account': '账号',
   'landing.nav.accountShort': '账号',
-  'landing.nav.workspace': '我的工作台',
-  'landing.nav.startFree': '免费开始制作',
-  'landing.hero.badge': '{total} 套全行业官方与社区原创模板 · 公测云端不限量 · 免费领 Pro / Max 会员',
-  'landing.hero.h1': '选一套好模板，几分钟写好你的简历',
-  'landing.hero.subtitle':
-    '像填表一样轻松增删多段教育、实习、项目与科研经历，支持画布直改、Word 级 MD 预览、自定义 CSS 与画布框选指给多模态 AI Agent 精修，免费导出矢量 PDF 与可编辑 Word。',
-  'landing.hero.ctaStart': '挑选行业模板开始',
-  'landing.hero.ctaResumes': '继续编辑我的简历',
-  'landing.demo.title': '左边填表，右边实时成稿',
-  'landing.demo.hint': '点选体验增减多段经历、切换 2列/3列 排版与更换配色',
-  'landing.demo.enter': '进入工作台免费制作',
-  'landing.demo.cardLabel': '体验结构化填表',
-  'landing.demo.layoutLabel': '条目排布列数',
+  'landing.nav.workspace': '进入工作台',
+  'landing.nav.startFree': '免费开始',
+  'landing.hero.badge': '{total} 套 6 语种版式',
+  'landing.hero.h1': '经历记一次，简历随手出',
+  'landing.hero.subtitle': '200 套干净版式，免费导出 PDF 与 Word',
+  'landing.hero.ctaStart': '挑选模板',
+  'landing.hero.ctaResumes': '我的简历',
+  'landing.demo.title': '点选切换，纸面实时更新',
+  'landing.demo.hint': '试着切换分支、列数或主题色',
+  'landing.demo.enter': '开始制作',
+  'landing.demo.cardLabel': '编辑卡片',
+  'landing.demo.layoutLabel': '排版列数',
   'landing.demo.col2': '2 列',
   'landing.demo.col3': '3 列',
-  'landing.demo.entriesLabel': '多段经历自由增减',
-  'landing.demo.colorLabel': '一键更换主题色',
-  'landing.demo.fitBadge': '✓ 自动对齐 · 一页高清 PDF / Word',
-  'landing.persona.title': '无论什么专业与求职阶段，都能顺手好用',
-  'landing.persona1.tag': '新手小白与应届生',
-  'landing.persona1.title': '像填表一样写简历，口语草稿一键变专业',
-  'landing.persona1.desc':
-    '多段实习、项目、竞赛一键「+ 添加一段」与 1–6 列对齐；不会提炼亮点直接写大白话，点「AI 润色这段」一键生成 STAR 量化要点，免费导出高清 PDF / Word。',
-  'landing.persona2.tag': '全行业职场与考研深造',
-  'landing.persona2.title': '覆盖 22 类求职/升学/出海场景与 13 种模块',
-  'landing.persona2.desc':
-    '校招、社招、考研复试、保研、申博学术 CV、体制国企、持证专技、欧美外企与日企全覆盖；支持导入 PDF / Word / 第三方 Markdown 自动映射换肤。',
-  'landing.persona3.tag': '高阶玩家与 AI 极客',
-  'landing.persona3.title': '多模态视觉 Agent、自定义 CSS 与一键 MCP 协作',
-  'landing.persona3.desc':
-    '支持画布框选截图指给 AI、三态 Markdown（MD 预览 / 源码折叠与 Diff / 自定义 CSS）、投稿原创模板上架广场，也可一句话接入 Codex / Claude / Antigravity 协作。',
-  'landing.featured.title': '全行业精选模板',
-  'landing.featured.subtitle': '覆盖应届校招、技术开发、机械电气、考研复试、财会金融、传媒运营、医护与海外英文，更有创作者社区原创皮肤',
-  'landing.featured.all': '查看全部 {total} 套模板',
+  'landing.demo.entriesLabel': '增减经历',
+  'landing.demo.colorLabel': '主题色',
+  'landing.demo.fitBadge': '✓ 一页自动对齐',
+  'landing.persona.title': '为每一次认真投递而设计',
+  'landing.persona1.tag': '大简历母库',
+  'landing.persona1.title': '所有经历记在一处',
+  'landing.persona1.desc': '平时随手记下项目与成绩，不同岗位一键派生对应版本。',
+  'landing.persona2.tag': '200 套版式',
+  'landing.persona2.title': '6 语种一键换版',
+  'landing.persona2.desc': '覆盖校招、社招、学术与海外求职，支持 A4 与 US Letter。',
+  'landing.persona3.tag': '随手改，直接下',
+  'landing.persona3.title': '手动与 AI 都能改',
+  'landing.persona3.desc': '填表、画布直改或用 AI 润色，PDF 与 Word 免费导出。',
+  'landing.featured.title': '精选模板',
+  'landing.featured.subtitle': '点选预览，一键套用',
+  'landing.featured.all': '查看全部 {total} 套',
   'landing.featured.use': '使用',
-  'landing.devbar.text': '开发者与 AI 效率玩家？支持一句话全自动接入 Codex、Claude Code、Antigravity、Cursor（39 工具 + 10 份专家 Playbook）',
-  'landing.devbar.cta': '前往接入配置',
+  'landing.devbar.text': '支持连接 Claude Code、Codex、Cursor 与 Antigravity 协作改简历',
+  'landing.devbar.cta': '查看接入',
   'landing.footer.byRole': '按职业找简历',
 
   // Template Gallery
-  'tpl.title': '旗舰模板社区',
-  'tpl.subtitle': '200 套官方旗舰原创皮肤（覆盖 22 类场景 · 6 大纯语种 · 满页校准）+ 社区原创自定义 CSS 广场 · 点选预览或一键套用',
-  'tpl.count': '{shown} / {total} 套',
-  'tpl.tabOfficial': '官方旗舰 ({count})',
+  'tpl.title': '模板中心',
+  'tpl.subtitle': '200 套多语种版式，点选预览，一键套用',
+  'tpl.count': '{shown} / {total}',
+  'tpl.tabOfficial': '官方模板 ({count})',
   'tpl.tabCommunity': '社区原创 ({count})',
   'tpl.tabFavorites': '我的收藏 ({count})',
   'tpl.favorites': '收藏 ({count})',
   'tpl.searchPlaceholder': '搜索岗位、行业或风格…',
   'tpl.clearFilter': '清空筛选',
   'tpl.sortLabel': '排序',
-  'tpl.sortRecommended': '默认推荐',
+  'tpl.sortRecommended': '推荐',
   'tpl.sortForYou': '猜你喜欢',
   'tpl.sortMostUsed': '使用最多',
   'tpl.sortHottest': '最热门',
@@ -108,81 +145,81 @@ const ZH = {
   'tpl.langKo': '한국어',
   'tpl.langDe': 'Deutsch',
   'tpl.langFr': 'Français',
-  'tpl.axisScenario': '求职场景',
-  'tpl.axisIndustry': '行业方向',
-  'tpl.axisStyle': '视觉风格',
-  'tpl.togglePhoto': '带证件照',
+  'tpl.axisScenario': '场景',
+  'tpl.axisIndustry': '行业',
+  'tpl.axisStyle': '风格',
+  'tpl.togglePhoto': '带照片',
   'tpl.toggleMultiPage': '2–3 页',
   'tpl.toggleLetter': 'US Letter',
   'tpl.all': '全部',
-  'tpl.emptyTitle': '当前筛选条件下没有匹配的模板',
-  'tpl.emptyDesc': '试试放宽场景、行业或语种筛选，或清空关键词查看全部 {total} 套旗舰皮肤。',
-  'tpl.emptyAction': '查看全部模板',
-  'tpl.badgeFlagship': '旗舰',
+  'tpl.emptyTitle': '没有匹配的模板',
+  'tpl.emptyDesc': '换个筛选条件试试，或查看全部 {total} 套模板。',
+  'tpl.emptyAction': '查看全部',
+  'tpl.badgeFlagship': '精选',
   'tpl.use': '套用',
   'tpl.useThis': '使用此模板',
   'tpl.favorited': '已收藏',
   'tpl.favorite': '收藏',
   'tpl.currentList': '当前列表（{count}）',
-  'tpl.switchingCss': '正在切换样式…',
+  'tpl.switchingCss': '切换样式中…',
 
   // Editor Toolbar
-  'editor.back': '返回上一页',
+  'editor.back': '返回',
   'editor.titlePlaceholder': '未命名简历',
-  'editor.savedLocal': '本地已存',
-  'editor.savedCloud': '云端已存',
-  'editor.mode.form': '填表编辑',
+  'editor.savedLocal': '已保存',
+  'editor.savedCloud': '已同步',
+  'editor.mode.form': '填表',
   'editor.mode.canvas': '画布直改',
-  'editor.mode.md': '标准 Markdown',
-  'editor.mode.source': '原始源码',
-  'editor.mode.proMenu': '专业模式',
+  'editor.mode.md': 'Markdown',
+  'editor.mode.source': '源码',
+  'editor.mode.proMenu': '更多模式',
   'editor.mode.proMaster': '大简历母库',
-  'editor.mode.proMasterHint': '多岗位勾选组合',
+  'editor.mode.proMasterHint': '按岗组合',
   'editor.mode.formShort': '填表',
   'editor.mode.previewShort': '预览',
   'editor.mode.moreShort': '更多',
   'editor.splitPreview': '分屏预览',
   'editor.insert': '插入',
   'editor.layout': '排版',
-  'editor.layoutTools': '排版外观与工具',
+  'editor.layoutTools': '排版与体检',
   'editor.aiAssistant': 'AI 助手',
   'editor.history': '历史',
   'editor.loginSync': '登录同步',
-  'editor.syncToCloud': '上云',
-  'editor.rendering': '渲染中',
+  'editor.syncToCloud': '同步',
+  'editor.rendering': '导出中',
   'editor.exportPdf': '导出 PDF',
-  'editor.exportPrintPdf': '矢量打印 / 导出 PDF',
+  'editor.exportPrintPdf': '矢量打印 / PDF',
   'editor.exportRecommended': '推荐',
   'editor.exportCloudPdf': '云端高清 PDF',
   'editor.exportDocx': '导出 Word (.docx)',
   'editor.exportDocxHint': '可编辑',
-  'editor.exportPng': '导出高清 PNG',
-  'editor.exportMd': '下载 Markdown (.md)',
+  'editor.exportPng': '导出 PNG',
+  'editor.exportMd': '导出 Markdown',
   'editor.pagesUnit': '页',
 
   // Inspector Panel
   'inspector.tabStyle': '排版外观',
   'inspector.tabAts': '投递体检',
   'inspector.reset': '重置',
-  'inspector.templateAndPaper': '版式模板',
-  'inspector.advancedIntl': '海外与高级设置',
-  'inspector.paperLabel': '纸张规格',
-  'inspector.changeSkin': '更换皮肤 →',
-  'inspector.paperA4': 'A4 (国际)',
+  'inspector.templateAndPaper': '模板',
+  'inspector.advancedIntl': '纸幅与国际',
+  'inspector.paperLabel': '纸张',
+  'inspector.changeSkin': '更换模板 →',
+  'inspector.paperA4': 'A4',
   'inspector.paperLetter': 'US Letter',
-  'inspector.atsBlindTitle': '欧美 ATS 无照片模式',
-  'inspector.atsBlindDesc': '无损隐藏头像，适配英美加澳合规',
-  'inspector.typography': '字号与排版密度',
-  'inspector.fontSize': '正文字号',
+  'inspector.atsBlindTitle': '无照片模式',
+  'inspector.atsBlindDesc': '隐藏头像，适配海外 ATS 规范',
+  'inspector.typography': '字号与间距',
+  'inspector.fontSize': '字号',
   'inspector.lineHeight': '行距',
-  'inspector.fontFamily': '正文字体',
-  'inspector.defaultSkin': '模板默认',
-  'inspector.accentColor': '简历点缀色',
+  'inspector.fontFamily': '字体',
+  'inspector.defaultSkin': '默认',
+  'inspector.accentColor': '主题色',
   'inspector.customColor': '自选',
   'inspector.avatarSection': '头像与图片',
   'inspector.resetPos': '重置位置',
   'inspector.hidden': '已隐藏',
-  'inspector.replacePhoto': '替换照片',
+  'inspector.replacePhoto': '更换照片',
   'inspector.uploadPhoto': '上传照片',
   'inspector.hide': '隐藏',
   'inspector.remove': '移除',
@@ -191,12 +228,12 @@ const ZH = {
   'inspector.shapeRound': '圆角',
   'inspector.shapeSquare': '方形',
   'inspector.avatarWidth': '头像宽度',
-  'inspector.insertImage': '插入正文图片',
-  'inspector.targetPages': '目标页数与控页',
+  'inspector.insertImage': '插入图片',
+  'inspector.targetPages': '页数控制',
   'inspector.overflow': '超页',
-  'inspector.auto': '自适应',
-  'inspector.autoFitBtn': '智能压至 {pages} 页',
-  'inspector.canvasZoom': '画布缩放',
+  'inspector.auto': '自动',
+  'inspector.autoFitBtn': '压至 {pages} 页',
+  'inspector.canvasZoom': '缩放',
   'inspector.downloadMd': '下载 .md',
   'inspector.downloadDocx': '导出 .docx',
   'inspector.exportPngShort': '导出 PNG',
@@ -204,65 +241,65 @@ const ZH = {
   // Resume List
   'resumes.title': '我的简历',
   'resumes.count': '{count} 份',
-  'resumes.localBadge': '本地草稿模式',
-  'resumes.localDesc': '免登录状态下草稿保存在当前浏览器，登录账号即可一键多端云同步。',
+  'resumes.localBadge': '离线可用',
+  'resumes.localDesc': '直接编辑，随时登录同步多端。',
   'resumes.searchPlaceholder': '搜索简历…',
   'resumes.viewList': '列表',
-  'resumes.viewGrid': '缩略',
+  'resumes.viewGrid': '卡片',
   'resumes.newBtn': '新建简历',
-  'resumes.emptyTitle': '还没有简历草稿',
-  'resumes.emptyDesc': '从 200 套全行业多语种官方旗舰模板里挑一套，或直接导入旧简历，打开即填。',
-  'resumes.emptyAction': '去模板社区挑选皮肤',
-  'resumes.noMatchTitle': '未找到匹配的简历',
-  'resumes.noMatchDesc': '试试清空关键词查看全部草稿。',
+  'resumes.emptyTitle': '还没有简历',
+  'resumes.emptyDesc': '挑一套喜欢的模板，或直接导入旧简历开始。',
+  'resumes.emptyAction': '挑选模板',
+  'resumes.noMatchTitle': '未找到匹配简历',
+  'resumes.noMatchDesc': '清空搜索词查看全部。',
   'resumes.clearSearch': '清空搜索',
-  'resumes.colName': '简历名称',
-  'resumes.colTemplate': '排版模板',
-  'resumes.colStatus': '状态与关联',
-  'resumes.colAction': '操作 / 更新',
+  'resumes.colName': '名称',
+  'resumes.colTemplate': '模板',
+  'resumes.colStatus': '状态',
+  'resumes.colAction': '操作',
   'resumes.edit': '编辑',
   'resumes.statusLocal': '本地',
   'resumes.statusShared': '已公开',
   'resumes.statusCloud': '云端',
 
-  // Quick Import (Task 9)
+  // Quick Import
   'import.button': '导入简历',
   'import.buttonHint': 'PDF / Word',
-  'import.parsing': '正在解析并映射为 CVMD 1.0…',
-  'import.success': '已导入「{title}」并自动映射为标准 CVMD 1.0',
+  'import.parsing': '正在解析…',
+  'import.success': '已导入「{title}」',
   'import.failed': '导入失败：{reason}',
 
-  // Structured Form Editor (Universal Resume Studio)
+  // Structured Form Editor
   'form.basicInfo': '基本信息',
   'form.nameLabel': '姓名',
   'form.headlineLabel': '求职意向 / 头衔',
-  'form.contactsLabel': '联系方式与链接',
+  'form.contactsLabel': '联系方式',
   'form.addContact': '添加一项',
   'form.addEntry': '添加一段',
-  'form.addBullet': '添加一条要点',
+  'form.addBullet': '添加要点',
   'form.addItem': '添加一条',
-  'form.aiPolish': 'AI 润色这段',
-  'form.aiPreviewTitle': 'AI 润色建议（保留原排版，一键替换正文）',
-  'form.aiAccept': '采用建议',
+  'form.aiPolish': 'AI 润色',
+  'form.aiPreviewTitle': 'AI 润色建议',
+  'form.aiAccept': '采用',
   'form.aiDiscard': '放弃',
-  'form.aiApplied': '已应用 AI 润色建议',
+  'form.aiApplied': '已应用润色建议',
   'form.addModuleShort': '加模块',
-  'form.addModuleTitle': '添加新简历模块',
-  'form.addModuleHint': '覆盖计算机、传统工科、考研复试、金融法务、文科传媒与医护等 13 种常用模块',
+  'form.addModuleTitle': '添加简历模块',
+  'form.addModuleHint': '按需添加教育、项目、科研、技能等模块',
   'form.addModuleBtn': '选择模块',
 
-  // ATS Check Panel (Task 10)
-  'ats.scoreTitle': 'ATS 合规与可读性评分',
-  'ats.checksTitle': '结构与合规检查',
-  'ats.plainTextTitle': 'ATS 纯文本提取视图',
-  'ats.plainTextHint': '招聘系统实际读取的线性文本顺序',
-  'ats.jdTitle': '目标 JD 关键词匹配雷达',
-  'ats.jdPlaceholder': '粘贴目标岗位 JD（支持中/英文），零消耗实时计算关键词命中率与缺失技能…',
-  'ats.jdHitRate': '关键词命中率',
+  // ATS Check Panel
+  'ats.scoreTitle': 'ATS 体检评分',
+  'ats.checksTitle': '检查项',
+  'ats.plainTextTitle': '纯文本阅读顺序',
+  'ats.plainTextHint': '招聘系统解析出的文本顺序',
+  'ats.jdTitle': '岗位 JD 匹配',
+  'ats.jdPlaceholder': '粘贴目标岗位 JD，即时查看关键词命中情况…',
+  'ats.jdHitRate': '命中率',
   'ats.jdMatched': '已命中 ({count})',
   'ats.jdMissing': '建议补充 ({count})',
   'ats.metricsCount': '量化成果',
-  'ats.wordCount': '总词/字数',
+  'ats.wordCount': '字数',
 } as const
 
 export type I18nKey = keyof typeof ZH
@@ -271,97 +308,93 @@ const EN: Record<I18nKey, string> = {
   // Navigation & App Shell
   'nav.templates': 'Templates',
   'nav.templatesShort': 'Templates',
-  'nav.resumes': 'My Resumes',
+  'nav.resumes': 'Resumes',
   'nav.resumesShort': 'Resumes',
-  'nav.master': 'Master Library',
+  'nav.master': 'Master CV',
   'nav.masterShort': 'Master',
   'nav.progress': 'Applications',
   'nav.progressShort': 'Jobs',
-  'nav.discover': 'More Tools',
+  'nav.discover': 'More',
   'nav.moreShort': 'More',
-  'nav.community': 'Community & Guides',
+  'nav.community': 'Community',
   'nav.communityShort': 'Community',
-  'nav.docs': 'User Guide',
-  'nav.docsShort': 'Docs',
-  'nav.gallery': 'Public Gallery',
+  'nav.docs': 'Guide',
+  'nav.docsShort': 'Guide',
+  'nav.gallery': 'Gallery',
   'nav.admin': 'Admin',
   'nav.adminFull': 'Admin Console',
-  'nav.account': 'Account & Plan',
-  'nav.builder': 'AI Interview Builder',
+  'nav.account': 'Account',
+  'nav.builder': 'AI Builder',
   'nav.editor': 'Studio',
   'nav.live': 'Live Watch',
   'nav.searchPlaceholder': 'Search or jump',
   'nav.continueEdit': 'Resume Editing',
-  'nav.loginLocal': 'Local · Sign in',
+  'nav.loginLocal': 'Sign in',
   'nav.login': 'Sign in',
   'nav.logout': 'Sign out',
-  'nav.homeTitle': 'Back to NoteCV home',
-  'nav.themeToLight': 'Switch to light canvas',
-  'nav.themeToDark': 'Switch to dark canvas',
-  'nav.langSwitch': 'Switch language (切换中文)',
-  'nav.langBadge': '中',
-  'nav.syncNow': 'Sync to Cloud',
-  'nav.discard': 'Discard',
-  'nav.localDraftDetected': 'Local drafts detected: ',
+  'nav.homeTitle': 'NoteCV Home',
+  'nav.themeToLight': 'Light mode',
+  'nav.themeToDark': 'Dark mode',
+  'nav.langSwitch': 'Language',
+  'nav.langBadge': 'EN',
+  'nav.syncNow': 'Sync',
+  'nav.discard': 'Dismiss',
+  'nav.localDraftDetected': 'Unsynced drafts: ',
 
-  // Landing Page (Mainstream All-Industry Positioning)
+  // Landing Page (Minimal, Consumer-Calm Copy)
   'landing.nav.gallery': 'Gallery',
   'landing.nav.account': 'Account',
   'landing.nav.accountShort': 'Account',
   'landing.nav.workspace': 'Workspace',
   'landing.nav.startFree': 'Start Free',
-  'landing.hero.badge': '{total} Official & Community Templates · Unlimited Beta Cloud Sync · Free Pro / Max',
-  'landing.hero.h1': 'Pick a clean template. Build a standout resume in minutes.',
-  'landing.hero.subtitle':
-    'Add, reorder, and polish multi-entry education, internships, and research with live canvas editing, Word-like Markdown preview, custom CSS, and visual box-select AI Agent — export crisp PDF & editable Word free.',
-  'landing.hero.ctaStart': 'Browse Industry Templates',
-  'landing.hero.ctaResumes': 'Continue My Resumes',
-  'landing.demo.title': 'Fill simple cards on the left. Live resume on the right.',
-  'landing.demo.hint': 'Try toggling entries, switching 2/3 columns, or picking an accent color',
-  'landing.demo.enter': 'Launch Studio Free',
-  'landing.demo.cardLabel': 'Interactive Form Card',
-  'landing.demo.layoutLabel': 'Header Columns',
+  'landing.hero.badge': '{total} Templates · 6 Languages',
+  'landing.hero.h1': 'Write once. Tailor to any role.',
+  'landing.hero.subtitle': '200 clean templates. Free PDF & Word export.',
+  'landing.hero.ctaStart': 'Browse Templates',
+  'landing.hero.ctaResumes': 'My Resumes',
+  'landing.demo.title': 'Click to preview live changes',
+  'landing.demo.hint': 'Switch branches, columns, or accent colors',
+  'landing.demo.enter': 'Start Editing',
+  'landing.demo.cardLabel': 'Edit Card',
+  'landing.demo.layoutLabel': 'Columns',
   'landing.demo.col2': '2 Col',
   'landing.demo.col3': '3 Col',
-  'landing.demo.entriesLabel': 'Multi-Entry Toggle',
-  'landing.demo.colorLabel': 'Accent Color',
-  'landing.demo.fitBadge': '✓ Auto-aligned · Crisp PDF & Editable Word',
-  'landing.persona.title': 'Designed for every major, industry, and career stage',
-  'landing.persona1.tag': 'Students & First-Timers',
-  'landing.persona1.title': 'Fill cards like a form — turn rough notes into STAR bullets',
-  'landing.persona1.desc':
-    'Add or reorder entries with 1–6 column alignment. Jot down plain notes and let AI turn them into quantified STAR achievements. Export crisp PDF & Word free.',
-  'landing.persona2.tag': 'All Industries & Academia',
-  'landing.persona2.title': '22 career, grad-school & global tracks · 13 specialized modules',
-  'landing.persona2.desc':
-    'Covers campus, experienced, grad school, PhD/academic CV, public sector, licensed pros, and global US/EU/JP resumes. Import PDF, Word, or third-party Markdown with automatic CVMD 1.0 mapping.',
-  'landing.persona3.tag': 'Power Users & AI Builders',
-  'landing.persona3.title': 'Multimodal visual AI Agent, Custom CSS & one-sentence MCP setup',
-  'landing.persona3.desc':
-    'Box-select any canvas region for visual AI review, use Word-like MD Preview, folded Source Diff & Custom CSS, publish community templates, or connect Codex / Claude Code / Antigravity via MCP.',
-  'landing.featured.title': 'Featured Cross-Industry Templates',
-  'landing.featured.subtitle': 'Campus recruiting, tech, mechanical & EE, grad school, finance, media, healthcare, English & community originals',
-  'landing.featured.all': 'Browse All {total} Templates',
+  'landing.demo.entriesLabel': 'Entries',
+  'landing.demo.colorLabel': 'Accent',
+  'landing.demo.fitBadge': '✓ Fits cleanly on 1 page',
+  'landing.persona.title': 'Built for every application',
+  'landing.persona1.tag': 'Master CV',
+  'landing.persona1.title': 'Keep every experience in one place',
+  'landing.persona1.desc': 'Save projects once and branch tailored resumes for each role.',
+  'landing.persona2.tag': '200 Templates',
+  'landing.persona2.title': 'Switch styles across 6 languages',
+  'landing.persona2.desc': 'Clean ATS layouts in US Letter and A4 for any industry.',
+  'landing.persona3.tag': 'Edit & Export',
+  'landing.persona3.title': 'Manual or AI, export free',
+  'landing.persona3.desc': 'Edit directly on the page or with AI, then download PDF or Word.',
+  'landing.featured.title': 'Featured Templates',
+  'landing.featured.subtitle': 'Click to preview and start editing',
+  'landing.featured.all': 'View all {total} templates',
   'landing.featured.use': 'Use',
-  'landing.devbar.text': 'Developer or AI power user? One-sentence setup for Codex, Claude Code, Antigravity & Cursor (39 MCP tools + 10 Playbooks)',
-  'landing.devbar.cta': 'Setup AI Assistant',
+  'landing.devbar.text': 'Works with Claude Code, Codex, Cursor & Antigravity via MCP',
+  'landing.devbar.cta': 'Setup Guide',
   'landing.footer.byRole': 'Browse by Role',
 
   // Template Gallery
-  'tpl.title': 'Flagship Templates',
-  'tpl.subtitle': '200 original flagship templates (22 career tracks · 6 pure languages · full-page calibrated) + community custom-CSS skins',
-  'tpl.count': '{shown} / {total} templates',
-  'tpl.tabOfficial': 'Official Flagship ({count})',
+  'tpl.title': 'Templates',
+  'tpl.subtitle': '200 multi-language templates. Preview and apply in one click.',
+  'tpl.count': '{shown} / {total}',
+  'tpl.tabOfficial': 'Official ({count})',
   'tpl.tabCommunity': 'Community ({count})',
   'tpl.tabFavorites': 'Saved ({count})',
   'tpl.favorites': 'Saved ({count})',
-  'tpl.searchPlaceholder': 'Search role, industry, style…',
-  'tpl.clearFilter': 'Clear filters',
+  'tpl.searchPlaceholder': 'Search role, industry, or style…',
+  'tpl.clearFilter': 'Clear',
   'tpl.sortLabel': 'Sort',
   'tpl.sortRecommended': 'Recommended',
   'tpl.sortForYou': 'For You',
   'tpl.sortMostUsed': 'Most Used',
-  'tpl.sortHottest': 'Hottest',
+  'tpl.sortHottest': 'Popular',
   'tpl.langLabel': 'Language',
   'tpl.langAll': 'All Languages',
   'tpl.langZh': '中文',
@@ -370,35 +403,35 @@ const EN: Record<I18nKey, string> = {
   'tpl.langKo': '한국어',
   'tpl.langDe': 'Deutsch',
   'tpl.langFr': 'Français',
-  'tpl.axisScenario': 'Scenario',
+  'tpl.axisScenario': 'Role',
   'tpl.axisIndustry': 'Industry',
-  'tpl.axisStyle': 'Visual Style',
-  'tpl.togglePhoto': 'With Photo',
+  'tpl.axisStyle': 'Style',
+  'tpl.togglePhoto': 'Photo',
   'tpl.toggleMultiPage': '2–3 Pages',
   'tpl.toggleLetter': 'US Letter',
   'tpl.all': 'All',
-  'tpl.emptyTitle': 'No templates match your filters',
-  'tpl.emptyDesc': 'Try widening scenario, industry, or language filters, or clear search to browse all {total} flagship skins.',
-  'tpl.emptyAction': 'Show all templates',
-  'tpl.badgeFlagship': 'Flagship',
+  'tpl.emptyTitle': 'No matching templates',
+  'tpl.emptyDesc': 'Adjust filters or view all {total} templates.',
+  'tpl.emptyAction': 'Show all',
+  'tpl.badgeFlagship': 'Featured',
   'tpl.use': 'Use',
   'tpl.useThis': 'Use Template',
   'tpl.favorited': 'Saved',
   'tpl.favorite': 'Save',
-  'tpl.currentList': 'Filtered ({count})',
-  'tpl.switchingCss': 'Switching skin…',
+  'tpl.currentList': 'List ({count})',
+  'tpl.switchingCss': 'Switching…',
 
   // Editor Toolbar
   'editor.back': 'Back',
   'editor.titlePlaceholder': 'Untitled Resume',
-  'editor.savedLocal': 'Saved locally',
-  'editor.savedCloud': 'Saved to cloud',
+  'editor.savedLocal': 'Saved',
+  'editor.savedCloud': 'Synced',
   'editor.mode.form': 'Form',
   'editor.mode.canvas': 'Canvas',
   'editor.mode.md': 'Markdown',
   'editor.mode.source': 'Source',
-  'editor.mode.proMenu': 'Pro Mode',
-  'editor.mode.proMaster': 'Master Library',
+  'editor.mode.proMenu': 'More',
+  'editor.mode.proMaster': 'Master CV',
   'editor.mode.proMasterHint': 'Reuse blocks',
   'editor.mode.formShort': 'Form',
   'editor.mode.previewShort': 'Preview',
@@ -406,20 +439,20 @@ const EN: Record<I18nKey, string> = {
   'editor.splitPreview': 'Split View',
   'editor.insert': 'Insert',
   'editor.layout': 'Layout',
-  'editor.layoutTools': 'Layout & ATS Tools',
+  'editor.layoutTools': 'Layout & ATS',
   'editor.aiAssistant': 'AI Assist',
   'editor.history': 'History',
-  'editor.loginSync': 'Sign in to Sync',
+  'editor.loginSync': 'Sign in',
   'editor.syncToCloud': 'Sync',
-  'editor.rendering': 'Rendering',
+  'editor.rendering': 'Exporting',
   'editor.exportPdf': 'Export PDF',
-  'editor.exportPrintPdf': 'Vector Print / PDF',
+  'editor.exportPrintPdf': 'Print / Vector PDF',
   'editor.exportRecommended': 'Best',
   'editor.exportCloudPdf': 'Cloud HD PDF',
   'editor.exportDocx': 'Export Word (.docx)',
   'editor.exportDocxHint': 'Editable',
-  'editor.exportPng': 'Export HD PNG',
-  'editor.exportMd': 'Download Markdown (.md)',
+  'editor.exportPng': 'Export PNG',
+  'editor.exportMd': 'Download Markdown',
   'editor.pagesUnit': 'P',
 
   // Inspector Panel
@@ -427,24 +460,24 @@ const EN: Record<I18nKey, string> = {
   'inspector.tabAts': 'ATS Check',
   'inspector.reset': 'Reset',
   'inspector.templateAndPaper': 'Template',
-  'inspector.advancedIntl': 'International & Advanced',
-  'inspector.paperLabel': 'Paper Size',
-  'inspector.changeSkin': 'Change skin →',
-  'inspector.paperA4': 'A4 (Intl)',
+  'inspector.advancedIntl': 'Paper & Region',
+  'inspector.paperLabel': 'Paper',
+  'inspector.changeSkin': 'Change →',
+  'inspector.paperA4': 'A4',
   'inspector.paperLetter': 'US Letter',
-  'inspector.atsBlindTitle': 'ATS Blind (No-Photo) Mode',
-  'inspector.atsBlindDesc': 'Hides avatar cleanly for US/UK/EU compliance',
-  'inspector.typography': 'Typography & Density',
+  'inspector.atsBlindTitle': 'Photo-free mode',
+  'inspector.atsBlindDesc': 'Hide avatar for US/UK/EU standards',
+  'inspector.typography': 'Typography',
   'inspector.fontSize': 'Font Size',
   'inspector.lineHeight': 'Line Height',
-  'inspector.fontFamily': 'Font Family',
-  'inspector.defaultSkin': 'Skin Default',
+  'inspector.fontFamily': 'Font',
+  'inspector.defaultSkin': 'Default',
   'inspector.accentColor': 'Accent Color',
   'inspector.customColor': 'Custom',
-  'inspector.avatarSection': 'Avatar & Images',
-  'inspector.resetPos': 'Reset pos',
+  'inspector.avatarSection': 'Photo & Media',
+  'inspector.resetPos': 'Reset',
   'inspector.hidden': 'Hidden',
-  'inspector.replacePhoto': 'Replace Photo',
+  'inspector.replacePhoto': 'Replace',
   'inspector.uploadPhoto': 'Upload Photo',
   'inspector.hide': 'Hide',
   'inspector.remove': 'Remove',
@@ -452,84 +485,99 @@ const EN: Record<I18nKey, string> = {
   'inspector.shapeCircle': 'Circle',
   'inspector.shapeRound': 'Rounded',
   'inspector.shapeSquare': 'Square',
-  'inspector.avatarWidth': 'Avatar Width',
-  'inspector.insertImage': 'Insert Inline Image',
-  'inspector.targetPages': 'Target Pages & Fit',
+  'inspector.avatarWidth': 'Width',
+  'inspector.insertImage': 'Insert Image',
+  'inspector.targetPages': 'Page Fit',
   'inspector.overflow': 'Overflow',
   'inspector.auto': 'Auto',
-  'inspector.autoFitBtn': 'Auto-fit to {pages} page(s)',
-  'inspector.canvasZoom': 'Canvas Zoom',
-  'inspector.downloadMd': 'Download .md',
-  'inspector.downloadDocx': 'Export .docx',
-  'inspector.exportPngShort': 'Export PNG',
+  'inspector.autoFitBtn': 'Fit to {pages}p',
+  'inspector.canvasZoom': 'Zoom',
+  'inspector.downloadMd': '.md',
+  'inspector.downloadDocx': '.docx',
+  'inspector.exportPngShort': 'PNG',
 
   // Resume List
   'resumes.title': 'My Resumes',
-  'resumes.count': '{count} files',
-  'resumes.localBadge': 'Local Draft Mode',
-  'resumes.localDesc': 'Drafts are saved in your browser without sign-in. Sign in anytime to sync across devices.',
+  'resumes.count': '{count}',
+  'resumes.localBadge': 'Offline Ready',
+  'resumes.localDesc': 'Edit right away. Sign in anytime to sync.',
   'resumes.searchPlaceholder': 'Search resumes…',
   'resumes.viewList': 'List',
   'resumes.viewGrid': 'Grid',
   'resumes.newBtn': 'New Resume',
-  'resumes.emptyTitle': 'No resume drafts yet',
-  'resumes.emptyDesc': 'Pick from 200 original flagship multi-language templates or import an existing PDF/DOCX/MD resume to start.',
+  'resumes.emptyTitle': 'No resumes yet',
+  'resumes.emptyDesc': 'Pick a template or import an existing resume to begin.',
   'resumes.emptyAction': 'Browse Templates',
-  'resumes.noMatchTitle': 'No matching resumes',
-  'resumes.noMatchDesc': 'Clear the search term to view all drafts.',
-  'resumes.clearSearch': 'Clear search',
-  'resumes.colName': 'Resume Title',
+  'resumes.noMatchTitle': 'No matches found',
+  'resumes.noMatchDesc': 'Clear search to view all resumes.',
+  'resumes.clearSearch': 'Clear',
+  'resumes.colName': 'Title',
   'resumes.colTemplate': 'Template',
   'resumes.colStatus': 'Status',
-  'resumes.colAction': 'Actions / Updated',
+  'resumes.colAction': 'Actions',
   'resumes.edit': 'Edit',
   'resumes.statusLocal': 'Local',
   'resumes.statusShared': 'Public',
   'resumes.statusCloud': 'Cloud',
 
-  // Quick Import (Task 9)
-  'import.button': 'Import Resume',
+  // Quick Import
+  'import.button': 'Import',
   'import.buttonHint': 'PDF / Word',
-  'import.parsing': 'Parsing resume…',
-  'import.success': 'Imported "{title}" into Studio with matched template',
+  'import.parsing': 'Parsing…',
+  'import.success': 'Imported "{title}"',
   'import.failed': 'Import failed: {reason}',
 
-  // Structured Form Editor (Universal Resume Studio)
-  'form.basicInfo': 'Basic Info',
+  // Structured Form Editor
+  'form.basicInfo': 'Basics',
   'form.nameLabel': 'Full Name',
-  'form.headlineLabel': 'Target Role / Headline',
+  'form.headlineLabel': 'Target Role',
   'form.contactsLabel': 'Contact & Links',
   'form.addContact': 'Add Contact',
   'form.addEntry': 'Add Entry',
   'form.addBullet': 'Add Bullet',
   'form.addItem': 'Add Item',
   'form.aiPolish': 'AI Polish',
-  'form.aiPreviewTitle': 'AI Polish Suggestion (preserves layout & columns)',
+  'form.aiPreviewTitle': 'AI Suggestion',
   'form.aiAccept': 'Apply',
   'form.aiDiscard': 'Discard',
-  'form.aiApplied': 'AI polish applied',
-  'form.addModuleShort': 'Module',
-  'form.addModuleTitle': 'Add Resume Section',
-  'form.addModuleHint': '13 all-industry presets across tech, engineering, academia, finance, law, media & healthcare',
-  'form.addModuleBtn': 'Choose Section',
+  'form.aiApplied': 'Applied',
+  'form.addModuleShort': 'Section',
+  'form.addModuleTitle': 'Add Section',
+  'form.addModuleHint': 'Choose a section to add to your resume',
+  'form.addModuleBtn': 'Choose',
 
-  // ATS Check Panel (Task 10)
-  'ats.scoreTitle': 'ATS Readability & Compliance',
-  'ats.checksTitle': 'Structure & Compliance Checks',
-  'ats.plainTextTitle': 'ATS Plain-Text View',
-  'ats.plainTextHint': 'Exact linear reading order parsed by ATS bots',
-  'ats.jdTitle': 'JD Keyword Match Radar',
-  'ats.jdPlaceholder': 'Paste target job description (EN or ZH) for instant zero-credit keyword match scoring…',
-  'ats.jdHitRate': 'Keyword Match',
+  // ATS Check Panel
+  'ats.scoreTitle': 'ATS Score',
+  'ats.checksTitle': 'Checks',
+  'ats.plainTextTitle': 'Plain-Text Order',
+  'ats.plainTextHint': 'Linear reading order seen by ATS',
+  'ats.jdTitle': 'JD Keyword Match',
+  'ats.jdPlaceholder': 'Paste a job description to check keyword coverage…',
+  'ats.jdHitRate': 'Match',
   'ats.jdMatched': 'Matched ({count})',
   'ats.jdMissing': 'Missing ({count})',
-  'ats.metricsCount': 'Quantified Metrics',
-  'ats.wordCount': 'Word / Char Count',
+  'ats.metricsCount': 'Metrics',
+  'ats.wordCount': 'Words',
 }
 
 export const I18N_DICT: Readonly<Record<Locale, Readonly<Record<I18nKey, string>>>> = {
   zh: ZH,
   en: EN,
+  'zh-TW': EXTRA_LOCALE_DICTS['zh-TW'],
+  ja: EXTRA_LOCALE_DICTS.ja,
+  ko: EXTRA_LOCALE_DICTS.ko,
+  de: EXTRA_LOCALE_DICTS.de,
+  fr: EXTRA_LOCALE_DICTS.fr,
+}
+
+const PATH_LOCALE_MAP: Readonly<Record<string, Locale>> = {
+  '/zh': 'zh',
+  '/zh-tw': 'zh-TW',
+  '/en': 'en',
+  '/ja': 'ja',
+  '/ko': 'ko',
+  '/de': 'de',
+  '/fr': 'fr',
 }
 
 export function detectInitialLocale(
@@ -538,34 +586,40 @@ export function detectInitialLocale(
   pathname?: string,
   search?: string,
 ): Locale {
-  const cleanPath = (pathname || '').replace(/\/+$/, '')
-  if (cleanPath === '/en' || cleanPath.startsWith('/en/')) return 'en'
-  if (cleanPath === '/zh' || cleanPath.startsWith('/zh/')) return 'zh'
-  if (search) {
-    const qLang = new URLSearchParams(search).get('lang')?.trim().toLowerCase()
-    if (qLang === 'en' || qLang === 'zh') return qLang
+  const cleanPath = (pathname || '').replace(/\/+$/, '').toLowerCase()
+  for (const [prefix, loc] of Object.entries(PATH_LOCALE_MAP)) {
+    if (cleanPath === prefix || cleanPath.startsWith(`${prefix}/`)) return loc
   }
-  if (stored === 'zh' || stored === 'en') return stored
-  const lang = (browserLang || '').trim().toLowerCase()
-  if (!lang) return 'zh'
-  return lang.startsWith('zh') ? 'zh' : 'en'
+  if (search) {
+    const qLang = normalizeLocale(new URLSearchParams(search).get('lang'))
+    if (qLang) return qLang
+  }
+  const storedLoc = normalizeLocale(stored)
+  if (storedLoc) return storedLoc
+  const browserLoc = normalizeLocale(browserLang)
+  if (browserLoc) return browserLoc
+  return (browserLang || '').trim() ? 'en' : 'zh'
 }
 
 export function translate(locale: Locale, key: I18nKey, vars?: Record<string, string | number>): string {
-  const template = I18N_DICT[locale][key] ?? I18N_DICT.zh[key] ?? key
+  const template = I18N_DICT[locale]?.[key] ?? I18N_DICT.en[key] ?? I18N_DICT.zh[key] ?? key
   if (!vars) return template
   return template.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`))
 }
 
 interface I18nContextValue {
   locale: Locale
+  isZh: boolean
   setLocale: (next: Locale) => void
   toggleLocale: () => void
   t: (key: I18nKey, vars?: Record<string, string | number>) => string
 }
 
+const I18N_LANDING_PATHS = new Set(['', '/', '/zh', '/zh-tw', '/en', '/ja', '/ko', '/de', '/fr'])
+
 const I18nContext = createContext<I18nContextValue>({
   locale: 'zh',
+  isZh: true,
   setLocale: () => {},
   toggleLocale: () => {},
   t: (key, vars) => translate('zh', key, vars),
@@ -591,7 +645,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN'
+      document.documentElement.lang = LOCALE_META_MAP[locale].htmlLang
     }
     try {
       localStorage.setItem(LOCALE_STORAGE_KEY, locale)
@@ -602,18 +656,34 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next)
+    try {
+      if (typeof window !== 'undefined' && typeof location !== 'undefined') {
+        const clean = location.pathname.replace(/\/+$/, '').toLowerCase()
+        if (I18N_LANDING_PATHS.has(clean)) {
+          const targetPath = LOCALE_META_MAP[next].landingPath
+          if (location.pathname !== targetPath) {
+            window.history.replaceState({}, '', `${targetPath}${location.search}${location.hash}`)
+          }
+        }
+      }
+    } catch {
+      // ignore history errors
+    }
   }, [])
 
   const toggleLocale = useCallback(() => {
-    setLocaleState(prev => (prev === 'zh' ? 'en' : 'zh'))
-  }, [])
+    setLocale(locale === 'zh' ? 'en' : 'zh')
+  }, [locale, setLocale])
 
   const t = useCallback(
     (key: I18nKey, vars?: Record<string, string | number>) => translate(locale, key, vars),
     [locale],
   )
 
-  const value = useMemo(() => ({ locale, setLocale, toggleLocale, t }), [locale, setLocale, toggleLocale, t])
+  const value = useMemo(
+    () => ({ locale, isZh: isZhLocale(locale), setLocale, toggleLocale, t }),
+    [locale, setLocale, toggleLocale, t],
+  )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }

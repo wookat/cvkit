@@ -480,7 +480,7 @@ export const api = {
       model?: string
       masterId?: string
       snapshot?: MasterSnapshotPayload
-      locale?: 'zh' | 'en'
+      locale?: 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
     },
     opts: {
       signal?: AbortSignal

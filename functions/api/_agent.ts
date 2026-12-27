@@ -542,7 +542,7 @@ interface AgentLiveState {
   opts: PaperOptions
   jd: string
   hasPhoto: boolean
-  locale: 'zh' | 'en'
+  locale: string
   pageMetrics: AgentPageMetrics | null
   selection: AgentSelectionContext | null
   quotes: AgentQuoteItem[]

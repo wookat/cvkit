@@ -26,7 +26,12 @@ describe('shared/localeRegion', () => {
     expect(fr.preferredTemplateLang).toBe('fr')
   })
 
-  it('prioritizes Japanese, Korean, HK/TW/SG, and Mainland China profiles appropriately', () => {
+  it('prioritizes Japanese, Korean, German, French, HK/TW/SG, and Mainland China profiles directly by active UI locale', () => {
+    expect(detectRegionProfile('en-US', 'ja').preferredTemplateLang).toBe('ja')
+    expect(detectRegionProfile('en-US', 'ko').preferredTemplateLang).toBe('ko')
+    expect(detectRegionProfile('en-US', 'de').preferredTemplateLang).toBe('de')
+    expect(detectRegionProfile('en-US', 'fr').preferredTemplateLang).toBe('fr')
+    expect(detectRegionProfile('zh-CN', 'zh-TW').code).toBe('hk-tw-sg')
     expect(detectRegionProfile('ja-JP', 'en').preferredTemplateLang).toBe('ja')
     expect(detectRegionProfile('ko-KR', 'en').preferredTemplateLang).toBe('ko')
     expect(detectRegionProfile('zh-TW', 'zh').code).toBe('hk-tw-sg')

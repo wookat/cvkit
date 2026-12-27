@@ -9,7 +9,7 @@ import { useFeedback } from './Feedback'
 
 function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved?: () => void }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { config, active, save, clear } = useByokConfig()
   const { toast } = useFeedback()
   const [draft, setDraft] = useState<ByokConfig>(config)
@@ -239,7 +239,7 @@ export default function ByokSettingsCard() {
 
 export function ByokSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   return (
     <Dialog
       open={open}

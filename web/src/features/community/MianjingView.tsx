@@ -66,7 +66,7 @@ export function MianjingComposerDialog({
   onCreated: (id: string) => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const [form, setForm] = useState<MianjingFormState>(EMPTY_MJ)
   const [submitting, setSubmitting] = useState(false)
@@ -237,7 +237,7 @@ export default function MianjingView({
 }) {
   const { isAuthed, me } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast, confirm } = useFeedback()
 
   const [list, setList] = useState<MianjingEntry[] | null>(null)

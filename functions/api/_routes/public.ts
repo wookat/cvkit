@@ -639,7 +639,8 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     if (!FUNNEL_EVENT_SET.has(ev)) {
       return c.json({ ok: false }, 400)
     }
-    const loc = raw?.locale === 'en' ? 'en' : 'zh'
+    const ALLOWED_LOCS = new Set(['zh', 'zh-TW', 'en', 'ja', 'ko', 'de', 'fr'])
+    const loc = typeof raw?.locale === 'string' && ALLOWED_LOCS.has(raw.locale) ? raw.locale : 'zh'
     if (c.env.UPSTASH_KV && (await rateLimit(c, 'metrics:ev', 30, 60))) {
       const day = new Date().toISOString().slice(0, 10)
       const key = `funnel:${day}:${ev}:${loc}`

@@ -19,7 +19,7 @@ export interface CommunityPageProps {
 export default function CommunityPage({ initialTab = 'guides', initialId, onRequireLogin }: CommunityPageProps) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
 
   const [tab, setTab] = useState<CommunityTab>(initialTab)
   const [activeId, setActiveId] = useState<string | undefined>(initialId)

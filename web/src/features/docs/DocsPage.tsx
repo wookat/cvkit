@@ -262,8 +262,8 @@ export default function DocsPage({
 }) {
   const { toast } = useFeedback()
   const { isAuthed, login } = useAuth()
-  const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const { isZh } = useI18n()
+  const isEn = !isZh
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const chapters = useMemo(() => getDocsChapters(origin), [origin])
   const active = useMemo(() => getDocChapter(slug, origin), [slug, origin])
@@ -315,7 +315,7 @@ export default function DocsPage({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
             <Icon name="book-open" size={14} className="text-[var(--accent-fg)]" />
-            <span>{isEn ? 'NoteCV Documentation' : '简记 NoteCV 使用指南'}</span>
+            <span>{isEn ? 'NoteCV Documentation' : '轻记简历使用指南'}</span>
           </div>
           <Badge tone="neutral">
             {active.order} / {chapters.length}

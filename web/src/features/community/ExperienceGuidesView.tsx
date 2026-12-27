@@ -41,7 +41,7 @@ function ExperienceGuideDetail({
   onRequireLogin?: (reason: string) => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const [eng, setEng] = useState<GuideEngagement>({ slug: guide.slug, likes: 0, likedByMe: false, comments: [] })
 
@@ -365,7 +365,7 @@ export default function ExperienceGuidesView({
   onRequireLogin?: (reason: string) => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [track, setTrack] = useState<ExperienceTrackId | 'all'>('all')
   const [q, setQ] = useState('')
 

@@ -100,7 +100,7 @@ export default function LiveWatchPage({
 }) {
   const { isAuthed, me, login } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const { dark, toggleDark } = useTheme()
 

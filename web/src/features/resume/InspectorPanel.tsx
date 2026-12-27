@@ -390,7 +390,7 @@ export default function InspectorPanel({
                       ? 'This will clear your custom element spacing, font sizes, margins, and custom CSS.'
                       : '将清空自定义页边距、逐元素间距/字号微调及自定义 CSS，恢复为模板默认样式。',
                     {
-                      title: locale === 'en' ? 'Reset All Styling?' : '确定重置全部排版样式？',
+                      title: (locale !== 'zh' && locale !== 'zh-TW') ? 'Reset All Styling?' : '确定重置全部排版样式？',
                       danger: true,
                     },
                   ).then(ok => {
@@ -499,7 +499,7 @@ export default function InspectorPanel({
           onValueChange={val => onOptsChange({ ...opts, fontFamily: val || undefined })}
           options={[
             { value: '', label: t('inspector.defaultSkin') },
-            ...CURATED_RESUME_FONTS.map(f => ({ value: f.value, label: locale === 'en' ? f.en : f.zh })),
+            ...CURATED_RESUME_FONTS.map(f => ({ value: f.value, label: (locale !== 'zh' && locale !== 'zh-TW') ? f.en : f.zh })),
           ]}
         />
 
@@ -507,21 +507,21 @@ export default function InspectorPanel({
         <div className="space-y-1.5 pt-0.5">
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10.5px]">
-              <span className="text-[var(--ink-muted)]">{locale === 'en' ? 'Letter Spacing' : '字间距'}</span>
+              <span className="text-[var(--ink-muted)]">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Letter Spacing' : '字间距'}</span>
               {opts.letterSpacing !== undefined && (
                 <button
                   type="button"
                   onClick={() => onOptsChange({ ...opts, letterSpacing: undefined })}
                   className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
                 >
-                  {locale === 'en' ? 'Reset' : '默认'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
                 </button>
               )}
             </div>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label={locale === 'en' ? 'Decrease letter spacing' : '减小字间距'}
+                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease letter spacing' : '减小字间距'}
                 onClick={() => stepLetterSpacing(-0.2)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -536,7 +536,7 @@ export default function InspectorPanel({
               </span>
               <button
                 type="button"
-                aria-label={locale === 'en' ? 'Increase letter spacing' : '增大字间距'}
+                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase letter spacing' : '增大字间距'}
                 onClick={() => stepLetterSpacing(0.2)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -549,7 +549,7 @@ export default function InspectorPanel({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
                 <span className="text-[var(--ink-muted)]">
-                  {locale === 'en' ? 'Paragraph Gap' : '段落间距'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Paragraph Gap' : '段落间距'}
                 </span>
                 {opts.paragraphGap !== undefined && (
                   <button
@@ -557,25 +557,25 @@ export default function InspectorPanel({
                     onClick={() => onOptsChange({ ...opts, paragraphGap: undefined })}
                     className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
                   >
-                    {locale === 'en' ? 'Reset' : '默认'}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
                   </button>
                 )}
               </div>
               <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
                 <button
                   type="button"
-                  aria-label={locale === 'en' ? 'Decrease paragraph gap' : '减小段落间距'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease paragraph gap' : '减小段落间距'}
                   onClick={() => stepSpacing('paragraphGap', -1)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="minus" size={11.5} />
                 </button>
                 <span className="font-studio-mono text-[11px] font-medium">
-                  {opts.paragraphGap !== undefined ? `${opts.paragraphGap}px` : locale === 'en' ? 'Auto' : '默认'}
+                  {opts.paragraphGap !== undefined ? `${opts.paragraphGap}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
                 </span>
                 <button
                   type="button"
-                  aria-label={locale === 'en' ? 'Increase paragraph gap' : '增大段落间距'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase paragraph gap' : '增大段落间距'}
                   onClick={() => stepSpacing('paragraphGap', 1)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
@@ -587,7 +587,7 @@ export default function InspectorPanel({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
                 <span className="text-[var(--ink-muted)]">
-                  {locale === 'en' ? 'Section Gap' : '模块间距'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Section Gap' : '模块间距'}
                 </span>
                 {opts.moduleGap !== undefined && (
                   <button
@@ -595,25 +595,25 @@ export default function InspectorPanel({
                     onClick={() => onOptsChange({ ...opts, moduleGap: undefined })}
                     className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
                   >
-                    {locale === 'en' ? 'Reset' : '默认'}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
                   </button>
                 )}
               </div>
               <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
                 <button
                   type="button"
-                  aria-label={locale === 'en' ? 'Decrease section gap' : '减小模块间距'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease section gap' : '减小模块间距'}
                   onClick={() => stepSpacing('moduleGap', -2)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="minus" size={11.5} />
                 </button>
                 <span className="font-studio-mono text-[11px] font-medium">
-                  {opts.moduleGap !== undefined ? `${opts.moduleGap}px` : locale === 'en' ? 'Auto' : '默认'}
+                  {opts.moduleGap !== undefined ? `${opts.moduleGap}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
                 </span>
                 <button
                   type="button"
-                  aria-label={locale === 'en' ? 'Increase section gap' : '增大模块间距'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase section gap' : '增大模块间距'}
                   onClick={() => stepSpacing('moduleGap', 2)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
@@ -628,23 +628,23 @@ export default function InspectorPanel({
         <div className="grid grid-cols-2 gap-2 pt-0.5">
           <div className="space-y-1">
             <span className="text-[10.5px] text-[var(--ink-muted)]">
-              {locale === 'en' ? 'Top/Bottom Margin' : '上下页边距'}
+              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Top/Bottom Margin' : '上下页边距'}
             </span>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label={locale === 'en' ? 'Decrease vertical page margin' : '减小上下页边距'}
+                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease vertical page margin' : '减小上下页边距'}
                 onClick={() => stepMargin('marginY', -4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
               <span className="font-studio-mono text-[11px] font-medium">
-                {opts.marginY !== undefined ? `${opts.marginY}px` : locale === 'en' ? 'Auto' : '默认'}
+                {opts.marginY !== undefined ? `${opts.marginY}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
               </span>
               <button
                 type="button"
-                aria-label={locale === 'en' ? 'Increase vertical page margin' : '增大上下页边距'}
+                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase vertical page margin' : '增大上下页边距'}
                 onClick={() => stepMargin('marginY', 4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -655,23 +655,23 @@ export default function InspectorPanel({
 
           <div className="space-y-1">
             <span className="text-[10.5px] text-[var(--ink-muted)]">
-              {locale === 'en' ? 'Left/Right Margin' : '左右页边距'}
+              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Left/Right Margin' : '左右页边距'}
             </span>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label={locale === 'en' ? 'Decrease horizontal page margin' : '减小左右页边距'}
+                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease horizontal page margin' : '减小左右页边距'}
                 onClick={() => stepMargin('marginX', -4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
               <span className="font-studio-mono text-[11px] font-medium">
-                {opts.marginX !== undefined ? `${opts.marginX}px` : locale === 'en' ? 'Auto' : '默认'}
+                {opts.marginX !== undefined ? `${opts.marginX}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
               </span>
               <button
                 type="button"
-                aria-label={locale === 'en' ? 'Increase horizontal page margin' : '增大左右页边距'}
+                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase horizontal page margin' : '增大左右页边距'}
                 onClick={() => stepMargin('marginX', 4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -683,12 +683,12 @@ export default function InspectorPanel({
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <span className="text-[11px] text-[var(--ink-secondary)]">
-            {locale === 'en' ? 'Justify body text' : '正文段落两端对齐'}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Justify body text' : '正文段落两端对齐'}
           </span>
           <Switch
             checked={Boolean(opts.justify)}
             onCheckedChange={checked => onOptsChange({ ...opts, justify: checked || undefined })}
-            label={locale === 'en' ? 'Justify body text' : '正文段落两端对齐'}
+            label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Justify body text' : '正文段落两端对齐'}
             hideLabel
           />
         </div>
@@ -1280,14 +1280,14 @@ export default function InspectorPanel({
 
         <div className="space-y-1 pt-0.5">
           <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)]">
-            <span>{locale === 'en' ? 'Canvas Page Mode' : '画板分页模式'}</span>
+            <span>{(locale !== 'zh' && locale !== 'zh-TW') ? 'Canvas Page Mode' : '画板分页模式'}</span>
             <span className="font-studio-mono">
               {PAPER_DIMENSIONS[curPaperSize].label} · {PAPER_DIMENSIONS[curPaperSize].dimLabel}
             </span>
           </div>
           <div
             role="toolbar"
-            aria-label={locale === 'en' ? 'Canvas Page Mode' : '画板分页模式'}
+            aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Canvas Page Mode' : '画板分页模式'}
             className="grid grid-cols-3 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]"
           >
             {(
@@ -1316,7 +1316,7 @@ export default function InspectorPanel({
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {locale === 'en' ? item.en : item.zh}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? item.en : item.zh}
                 </button>
               )
             })}

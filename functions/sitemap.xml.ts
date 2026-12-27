@@ -29,7 +29,12 @@ export const onRequestGet: PagesFunction = async context => {
 
   const entries: SitemapEntry[] = [
     { path: '', changefreq: 'daily', priority: '1.0', lastmod: today },
+    { path: '/zh-tw', changefreq: 'daily', priority: '0.95', lastmod: today },
     { path: '/en', changefreq: 'daily', priority: '1.0', lastmod: today },
+    { path: '/ja', changefreq: 'daily', priority: '0.95', lastmod: today },
+    { path: '/ko', changefreq: 'daily', priority: '0.95', lastmod: today },
+    { path: '/de', changefreq: 'daily', priority: '0.95', lastmod: today },
+    { path: '/fr', changefreq: 'daily', priority: '0.95', lastmod: today },
     { path: '/en/ats-resume-templates', changefreq: 'weekly', priority: '0.95', lastmod: today },
     { path: '/en/master-cv', changefreq: 'weekly', priority: '0.95', lastmod: today },
     { path: '/en/alternatives/zety', changefreq: 'weekly', priority: '0.9', lastmod: today },

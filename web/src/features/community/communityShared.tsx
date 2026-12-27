@@ -113,7 +113,7 @@ export function ReportContentDialog({
   onClose: () => void
 }) {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const [preset, setPreset] = useState('广告引流 / 代写代考')
   const [detail, setDetail] = useState('')
@@ -212,7 +212,7 @@ export function EngagementPanel({
 }) {
   const { isAuthed, me } = useAuth()
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const [cmt, setCmt] = useState('')
   const [liking, setLiking] = useState(false)

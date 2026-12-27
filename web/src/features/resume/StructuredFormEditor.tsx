@@ -307,7 +307,7 @@ export default function StructuredFormEditor({
     action: 'polish_block' | 'expand_star' | 'quantify' | 'shorten' | 'tailor_jd_block' = 'polish_block',
   ) => {
     if (!textToPolish.trim()) {
-      toast(locale === 'en' ? 'Please enter some content first' : '请先填写一点内容再让 AI 润色', 'info')
+      toast((locale !== 'zh' && locale !== 'zh-TW') ? 'Please enter some content first' : '请先填写一点内容再让 AI 润色', 'info')
       return
     }
     setPolishingKey(targetKey)
@@ -320,7 +320,7 @@ export default function StructuredFormEditor({
       const res = await api.ai(action, textToPolish, fullCtx)
       const parsed = parsePolishBlockReply(res.text)
       if (!parsed.bullets.length && !parsed.summary) {
-        toast(locale === 'en' ? 'AI returned empty result, please retry' : 'AI 未返回有效建议，请重试', 'error')
+        toast((locale !== 'zh' && locale !== 'zh-TW') ? 'AI returned empty result, please retry' : 'AI 未返回有效建议，请重试', 'error')
         return
       }
       setPolishPreview({
@@ -334,9 +334,9 @@ export default function StructuredFormEditor({
       if (e instanceof ApiError && e.code === 'guest_quota_exceeded') {
         onRequireLogin?.(e.message)
       } else if (e instanceof ApiError && e.code === 'llm_not_configured') {
-        toast(locale === 'en' ? 'AI service is not configured yet' : '站点暂未配置 AI 密钥', 'error')
+        toast((locale !== 'zh' && locale !== 'zh-TW') ? 'AI service is not configured yet' : '站点暂未配置 AI 密钥', 'error')
       } else {
-        toast(`${locale === 'en' ? 'Polish failed: ' : '润色失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
+        toast(`${(locale !== 'zh' && locale !== 'zh-TW') ? 'Polish failed: ' : '润色失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
       }
     } finally {
       setPolishingKey('')
@@ -346,7 +346,7 @@ export default function StructuredFormEditor({
   const runDraftFromNotes = async (targetKey: string, sectionTitle: string) => {
     const raw = notesInput.trim()
     if (!raw) {
-      toast(locale === 'en' ? 'Please type rough notes first' : '请先用口语简单写几句经历草稿', 'info')
+      toast((locale !== 'zh' && locale !== 'zh-TW') ? 'Please type rough notes first' : '请先用口语简单写几句经历草稿', 'info')
       return
     }
     setNotesLoadingKey(targetKey)
@@ -431,16 +431,16 @@ export default function StructuredFormEditor({
             placeholders.c1,
             placeholders.c2,
             placeholders.c3,
-            locale === 'en' ? 'Col 5 (Location / Tag)' : '第 5 列（地点/补充）',
-            locale === 'en' ? 'Col 6 (Extra)' : '第 6 列（补充信息）',
+            (locale !== 'zh' && locale !== 'zh-TW') ? 'Col 5 (Location / Tag)' : '第 5 列（地点/补充）',
+            (locale !== 'zh' && locale !== 'zh-TW') ? 'Col 6 (Extra)' : '第 6 列（补充信息）',
           ]
     const layoutChoices: ReadonlyArray<{ value: HeaderColLayout; label: string }> = [
-      { value: '1col', label: locale === 'en' ? '1C' : '1列' },
-      { value: '2col', label: locale === 'en' ? '2C' : '2列' },
-      { value: '3col', label: locale === 'en' ? '3C' : '3列' },
-      { value: '4col', label: locale === 'en' ? '4C' : '4列' },
-      ...(colCount >= 5 ? [{ value: '5col' as const, label: locale === 'en' ? '5C' : '5列' }] : []),
-      ...(colCount >= 6 ? [{ value: '6col' as const, label: locale === 'en' ? '6C' : '6列' }] : []),
+      { value: '1col', label: (locale !== 'zh' && locale !== 'zh-TW') ? '1C' : '1列' },
+      { value: '2col', label: (locale !== 'zh' && locale !== 'zh-TW') ? '2C' : '2列' },
+      { value: '3col', label: (locale !== 'zh' && locale !== 'zh-TW') ? '3C' : '3列' },
+      { value: '4col', label: (locale !== 'zh' && locale !== 'zh-TW') ? '4C' : '4列' },
+      ...(colCount >= 5 ? [{ value: '5col' as const, label: (locale !== 'zh' && locale !== 'zh-TW') ? '5C' : '5列' }] : []),
+      ...(colCount >= 6 ? [{ value: '6col' as const, label: (locale !== 'zh' && locale !== 'zh-TW') ? '6C' : '6列' }] : []),
     ]
 
     const patchEntry = (fn: (cur: ExperienceEntry) => ExperienceEntry) => {
@@ -538,7 +538,7 @@ export default function StructuredFormEditor({
     const entryKey = `entry:${entry.id}`
     const activePreview = polishPreview?.targetKey === entryKey ? polishPreview : null
     const badgeInputVal = badgeDrafts[entry.id] ?? ''
-    const summaryLine = entry.cols.filter(Boolean).join(' · ') || (locale === 'en' ? 'Untitled entry' : '未填写条目')
+    const summaryLine = entry.cols.filter(Boolean).join(' · ') || ((locale !== 'zh' && locale !== 'zh-TW') ? 'Untitled entry' : '未填写条目')
 
     return (
       <div
@@ -587,8 +587,8 @@ export default function StructuredFormEditor({
               {colCount < MAX_COL_COUNT && (
                 <button
                   type="button"
-                  title={locale === 'en' ? `Add column (up to ${MAX_COL_COUNT})` : `增加一列（最多 ${MAX_COL_COUNT} 列）`}
-                  aria-label={locale === 'en' ? 'Add column' : '增加一列'}
+                  title={(locale !== 'zh' && locale !== 'zh-TW') ? `Add column (up to ${MAX_COL_COUNT})` : `增加一列（最多 ${MAX_COL_COUNT} 列）`}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Add column' : '增加一列'}
                   onClick={() => switchEntryLayout(countToColLayout(colCount + 1))}
                   className="h-5 w-5 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer transition-colors"
                 >
@@ -617,7 +617,7 @@ export default function StructuredFormEditor({
                   <button
                     type="button"
                     aria-expanded={open}
-                    title={locale === 'en' ? 'Adjust column width ratio & alignment' : '调整各列宽度比例与对齐'}
+                    title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Adjust column width ratio & alignment' : '调整各列宽度比例与对齐'}
                     onClick={toggle}
                     className={`h-6 px-1.5 rounded-[var(--radius-md)] border inline-flex items-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
                       open
@@ -634,27 +634,27 @@ export default function StructuredFormEditor({
 
             <IconButton
               icon="arrow-up"
-              label={locale === 'en' ? 'Move up' : '上移这段'}
+              label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Move up' : '上移这段'}
               size="sm"
               disabled={eIdx === 0}
               onClick={() => moveEntry(-1)}
             />
             <IconButton
               icon="arrow-down"
-              label={locale === 'en' ? 'Move down' : '下移这段'}
+              label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Move down' : '下移这段'}
               size="sm"
               disabled={eIdx === totalEntries - 1}
               onClick={() => moveEntry(1)}
             />
             <IconButton
               icon="copy"
-              label={locale === 'en' ? 'Duplicate entry' : '复制这段'}
+              label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Duplicate entry' : '复制这段'}
               size="sm"
               onClick={duplicateEntry}
             />
             <IconButton
               icon="trash"
-              label={locale === 'en' ? 'Delete entry' : '删除这段'}
+              label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Delete entry' : '删除这段'}
               size="sm"
               onClick={removeEntry}
             />
@@ -733,8 +733,8 @@ export default function StructuredFormEditor({
               <div className="inline-flex items-center gap-1">
                 <input
                   type="text"
-                  aria-label={locale === 'en' ? 'Add tag badge' : '添加小标签'}
-                  placeholder={locale === 'en' ? '+ Tag (e.g. Honors)' : '+ 标签（如 985 / 专利）'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Add tag badge' : '添加小标签'}
+                  placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? '+ Tag (e.g. Honors)' : '+ 标签（如 985 / 专利）'}
                   value={badgeInputVal}
                   onChange={ev => setBadgeDrafts(prev => ({ ...prev, [entry.id]: ev.target.value }))}
                   onKeyDown={ev => {
@@ -756,8 +756,8 @@ export default function StructuredFormEditor({
                 {entry.summary.includes('\n') ? (
                   <textarea
                     rows={2}
-                    aria-label={locale === 'en' ? 'Brief overview' : '补充说明'}
-                    placeholder={locale === 'en' ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Brief overview' : '补充说明'}
+                    placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
                     value={entry.summary}
                     onChange={ev => patchEntry(cur => ({ ...cur, summary: ev.target.value }))}
                     className="flex-1 px-2.5 py-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-secondary)] outline-none resize-y"
@@ -766,14 +766,14 @@ export default function StructuredFormEditor({
                   <InlineRichInput
                     className="flex-1"
                     value={entry.summary}
-                    ariaLabel={locale === 'en' ? 'Brief overview' : '补充说明'}
-                    placeholder={locale === 'en' ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
+                    ariaLabel={(locale !== 'zh' && locale !== 'zh-TW') ? 'Brief overview' : '补充说明'}
+                    placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Brief description or coursework' : '补充说明（如主修课程、项目简介）'}
                     onChange={nextVal => patchEntry(cur => ({ ...cur, summary: nextVal }))}
                   />
                 )}
                 <button
                   type="button"
-                  aria-label={locale === 'en' ? 'Hide note' : '收起简介行'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Hide note' : '收起简介行'}
                   onClick={() => {
                     patchEntry(cur => ({ ...cur, summary: '' }))
                     setOpenSummaries(prev => ({ ...prev, [entry.id]: false }))
@@ -823,7 +823,7 @@ export default function StructuredFormEditor({
                   />
                   <button
                     type="button"
-                    aria-label={locale === 'en' ? 'Remove bullet' : '删除此条要点'}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Remove bullet' : '删除此条要点'}
                     onClick={() =>
                       patchEntry(cur => ({
                         ...cur,
@@ -855,7 +855,7 @@ export default function StructuredFormEditor({
                     size="sm"
                     onClick={() => setOpenSummaries(prev => ({ ...prev, [entry.id]: true }))}
                   >
-                    {locale === 'en' ? '+ Note' : '+ 简介行'}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? '+ Note' : '+ 简介行'}
                   </Button>
                 )}
               </div>
@@ -882,7 +882,7 @@ export default function StructuredFormEditor({
                     }
                   }}
                 >
-                  {locale === 'en' ? 'Notes→Pro' : '口语成稿'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Notes→Pro' : '口语成稿'}
                 </Button>
                 <Button
                   variant="secondary"
@@ -922,7 +922,7 @@ export default function StructuredFormEditor({
                       setCommentDraft('')
                     }}
                   >
-                    {locale === 'en' ? 'Comment' : '批注'}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Comment' : '批注'}
                   </Button>
                 )}
                 {onAskAi && (
@@ -944,7 +944,7 @@ export default function StructuredFormEditor({
                       })
                     }}
                   >
-                    {locale === 'en' ? 'Agent' : '交给 Agent'}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Agent' : '交给 Agent'}
                   </Button>
                 )}
               </div>
@@ -1193,11 +1193,11 @@ export default function StructuredFormEditor({
         <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {inSidebar && (
-              <Badge tone="neutral">{locale === 'en' ? 'Sidebar' : '侧栏'}</Badge>
+              <Badge tone="neutral">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Sidebar' : '侧栏'}</Badge>
             )}
             <input
               type="text"
-              aria-label={locale === 'en' ? 'Section title' : '模块标题'}
+              aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Section title' : '模块标题'}
               value={sec.title}
               onChange={ev => updateSection(sec.id, s => ({ ...s, title: ev.target.value }), inSidebar)}
               className="h-7 min-w-0 flex-1 max-w-[220px] px-1.5 rounded-[var(--radius-sm)] border border-transparent hover:bg-[var(--surface-card)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[13px] font-bold text-[var(--ink-primary)] outline-none transition-colors"
@@ -1226,7 +1226,7 @@ export default function StructuredFormEditor({
                     }
                   }}
                 >
-                  {locale === 'en' ? 'Notes→AI' : '口语生成'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Notes→AI' : '口语生成'}
                 </Button>
                 <Button
                   variant="accent"
@@ -1277,8 +1277,8 @@ export default function StructuredFormEditor({
               <div className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
                 {(
                   [
-                    { v: 'list', label: locale === 'en' ? '1 Col' : '单列' },
-                    { v: '2col-grid', label: locale === 'en' ? '2 Col' : '两列' },
+                    { v: 'list', label: (locale !== 'zh' && locale !== 'zh-TW') ? '1 Col' : '单列' },
+                    { v: '2col-grid', label: (locale !== 'zh' && locale !== 'zh-TW') ? '2 Col' : '两列' },
                   ] as const
                 ).map(opt => {
                   const active = (sec.listLayout ?? 'list') === opt.v
@@ -1308,21 +1308,21 @@ export default function StructuredFormEditor({
               <>
                 <IconButton
                   icon="arrow-up"
-                  label={locale === 'en' ? 'Move section up' : '上移模块'}
+                  label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Move section up' : '上移模块'}
                   size="sm"
                   disabled={secIdx === 0}
                   onClick={() => moveSection(secIdx, -1)}
                 />
                 <IconButton
                   icon="arrow-down"
-                  label={locale === 'en' ? 'Move section down' : '下移模块'}
+                  label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Move section down' : '下移模块'}
                   size="sm"
                   disabled={secIdx === totalSections - 1}
                   onClick={() => moveSection(secIdx, 1)}
                 />
                 <IconButton
                   icon="trash"
-                  label={locale === 'en' ? 'Delete section' : '删除模块'}
+                  label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Delete section' : '删除模块'}
                   size="sm"
                   onClick={() => removeSection(sec.id)}
                 />
@@ -1515,7 +1515,7 @@ export default function StructuredFormEditor({
               )}
               {(!sec.entries || sec.entries.length === 0) && (
                 <div className="py-4 text-center text-xs text-[var(--ink-muted)]">
-                  {locale === 'en' ? 'No entries yet — click "+ Add Entry" above.' : '暂无经历条目，点击右上角「+ 添加一段」即可新增。'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'No entries yet — click "+ Add Entry" above.' : '暂无经历条目，点击右上角「+ 添加一段」即可新增。'}
                 </div>
               )}
             </>
@@ -1527,8 +1527,8 @@ export default function StructuredFormEditor({
                 <div key={item.id} className="flex items-start gap-1.5">
                   <input
                     type="text"
-                    aria-label={locale === 'en' ? 'Category label (optional)' : '分类标签（可选）'}
-                    placeholder={locale === 'en' ? 'Label (opt)' : '分类（可选）'}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Category label (optional)' : '分类标签（可选）'}
+                    placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Label (opt)' : '分类（可选）'}
                     value={item.label}
                     onChange={ev =>
                       updateSection(
@@ -1546,7 +1546,7 @@ export default function StructuredFormEditor({
                     className="flex-1"
                     value={item.text}
                     ariaLabel={`第 ${idx + 1} 项内容`}
-                    placeholder={locale === 'en' ? 'Skill, certificate, or achievement...' : '填写技能、证书或荣誉详情…'}
+                    placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Skill, certificate, or achievement...' : '填写技能、证书或荣誉详情…'}
                     onChange={val =>
                       updateSection(
                         sec.id,
@@ -1571,7 +1571,7 @@ export default function StructuredFormEditor({
                   />
                   <button
                     type="button"
-                    aria-label={locale === 'en' ? 'Remove item' : '删除此条'}
+                    aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Remove item' : '删除此条'}
                     onClick={() =>
                       updateSection(
                         sec.id,
@@ -1632,7 +1632,7 @@ export default function StructuredFormEditor({
                     inSidebar,
                   )
                 }
-                placeholder={locale === 'en' ? 'Write a concise summary...' : '写 2–3 句个人亮点总结…'}
+                placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Write a concise summary...' : '写 2–3 句个人亮点总结…'}
                 className="w-full p-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
               />
               <div className="flex justify-end">
@@ -1661,8 +1661,8 @@ export default function StructuredFormEditor({
                     <div key={it.id} className="flex items-center gap-1.5">
                       <input
                         type="text"
-                        aria-label={locale === 'en' ? 'Field label' : '信息项名称'}
-                        placeholder={locale === 'en' ? 'Label' : '项名称'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Field label' : '信息项名称'}
+                        placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Label' : '项名称'}
                         value={it.label}
                         onChange={ev =>
                           updateSection(
@@ -1680,8 +1680,8 @@ export default function StructuredFormEditor({
                       />
                       <input
                         type="text"
-                        aria-label={locale === 'en' ? 'Field value' : '信息项内容'}
-                        placeholder={locale === 'en' ? 'Value' : '填写内容'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Field value' : '信息项内容'}
+                        placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Value' : '填写内容'}
                         value={it.text}
                         onChange={ev =>
                           updateSection(
@@ -1699,7 +1699,7 @@ export default function StructuredFormEditor({
                       />
                       <button
                         type="button"
-                        aria-label={locale === 'en' ? 'Delete info item' : '删除此信息项'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Delete info item' : '删除此信息项'}
                         onClick={() =>
                           updateSection(
                             sec.id,
@@ -1746,7 +1746,7 @@ export default function StructuredFormEditor({
                             {tbl.headers.length > 1 && (
                               <button
                                 type="button"
-                                aria-label={locale === 'en' ? `Delete column ${cIdx + 1}` : `删除第 ${cIdx + 1} 列`}
+                                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Delete column ${cIdx + 1}` : `删除第 ${cIdx + 1} 列`}
                                 onClick={() =>
                                   updateSection(
                                     sec.id,
@@ -1771,7 +1771,7 @@ export default function StructuredFormEditor({
                           </div>
                         </th>
                       ))}
-                      <th className="w-7 p-1 border-b border-[var(--border-default)]" aria-label={locale === 'en' ? 'Row actions' : '行操作'} />
+                      <th className="w-7 p-1 border-b border-[var(--border-default)]" aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Row actions' : '行操作'} />
                     </tr>
                   </thead>
                   <tbody>
@@ -1807,7 +1807,7 @@ export default function StructuredFormEditor({
                           <button
                             type="button"
                             disabled={tbl.rows.length <= 1}
-                            aria-label={locale === 'en' ? `Delete row ${rIdx + 1}` : `删除第 ${rIdx + 1} 行`}
+                            aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Delete row ${rIdx + 1}` : `删除第 ${rIdx + 1} 行`}
                             onClick={() =>
                               updateSection(
                                 sec.id,
@@ -1853,7 +1853,7 @@ export default function StructuredFormEditor({
                     )
                   }
                 >
-                  {locale === 'en' ? 'Add Row' : '添加一行'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Add Row' : '添加一行'}
                 </Button>
                 <Button
                   variant="ghost"
@@ -1867,7 +1867,7 @@ export default function StructuredFormEditor({
                           ? {
                               ...s,
                               table: {
-                                headers: [...s.table.headers, locale === 'en' ? 'Column' : '新列'],
+                                headers: [...s.table.headers, (locale !== 'zh' && locale !== 'zh-TW') ? 'Column' : '新列'],
                                 rows: s.table.rows.map(r => [...r, '']),
                               },
                             }
@@ -1876,7 +1876,7 @@ export default function StructuredFormEditor({
                     )
                   }
                 >
-                  {locale === 'en' ? 'Add Column' : '添加一列'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Add Column' : '添加一列'}
                 </Button>
               </div>
             </div>
@@ -1885,7 +1885,7 @@ export default function StructuredFormEditor({
 
           {sec.kind === 'raw' && (
             <div className="p-2.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
-              <span>{locale === 'en' ? 'Custom layout block preserved intact.' : '自定义高级排版块（已原样保真）'}</span>
+              <span>{(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom layout block preserved intact.' : '自定义高级排版块（已原样保真）'}</span>
               {onSwitchToCanvas && (
                 <Button variant="secondary" size="sm" onClick={onSwitchToCanvas}>
                   {t('editor.mode.canvas')}
@@ -2003,7 +2003,7 @@ export default function StructuredFormEditor({
             onClick={() => scrollToSection('__images__')}
             className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
           >
-            {locale === 'en' ? `Images (${inlineImages.length})` : `插图 (${inlineImages.length})`}
+            {(locale !== 'zh' && locale !== 'zh-TW') ? `Images (${inlineImages.length})` : `插图 (${inlineImages.length})`}
           </button>
         )}
         {doc.sections.map((sec, idx) => (
@@ -2069,7 +2069,7 @@ export default function StructuredFormEditor({
                     id="cv-form-name"
                     type="text"
                     value={doc.header.name}
-                    placeholder={locale === 'en' ? 'Your Name' : '请输入姓名'}
+                    placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Your Name' : '请输入姓名'}
                     onChange={ev => updateHeader({ name: ev.target.value })}
                     className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-semibold text-[var(--ink-primary)] outline-none"
                   />
@@ -2082,7 +2082,7 @@ export default function StructuredFormEditor({
                     id="cv-form-headline"
                     type="text"
                     value={doc.header.headline}
-                    placeholder={locale === 'en' ? 'Target Role / Headline (optional)' : '求职意向 / 一句话头衔（选填）'}
+                    placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Target Role / Headline (optional)' : '求职意向 / 一句话头衔（选填）'}
                     onChange={ev => updateHeader({ headline: ev.target.value })}
                     className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
                   />
@@ -2111,7 +2111,7 @@ export default function StructuredFormEditor({
                     return (
                     <div key={ct.id} className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
                       <Select
-                        ariaLabel={locale === 'en' ? 'Contact icon' : '图标'}
+                        ariaLabel={(locale !== 'zh' && locale !== 'zh-TW') ? 'Contact icon' : '图标'}
                         controlSize="sm"
                         wrapperClassName="w-24 shrink-0"
                         value={ct.icon ?? ''}
@@ -2123,15 +2123,15 @@ export default function StructuredFormEditor({
                         options={[
                           ...CONTACT_ICON_OPTIONS.map(opt => ({
                             value: opt.value,
-                            label: locale === 'en' ? opt.labelEn : opt.labelZh,
+                            label: (locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.labelZh,
                           })),
                           ...(hasCustomIcon && ct.icon ? [{ value: ct.icon, label: ct.icon }] : []),
                         ]}
                       />
                       <input
                         type="text"
-                        aria-label={locale === 'en' ? 'Contact text' : '联系信息内容'}
-                        placeholder={locale === 'en' ? 'Phone, email, city...' : '电话、邮箱、城市或主页名…'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Contact text' : '联系信息内容'}
+                        placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Phone, email, city...' : '电话、邮箱、城市或主页名…'}
                         value={ct.text}
                         onChange={ev =>
                           updateContacts(prev =>
@@ -2142,8 +2142,8 @@ export default function StructuredFormEditor({
                       />
                       <input
                         type="url"
-                        aria-label={locale === 'en' ? 'Link URL (optional)' : '跳转链接（选填）'}
-                        placeholder={locale === 'en' ? 'Link (opt)' : '链接（选填）'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Link URL (optional)' : '跳转链接（选填）'}
+                        placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Link (opt)' : '链接（选填）'}
                         value={ct.href ?? ''}
                         onChange={ev =>
                           updateContacts(prev =>
@@ -2154,7 +2154,7 @@ export default function StructuredFormEditor({
                       />
                       <button
                         type="button"
-                        aria-label={locale === 'en' ? 'Delete contact' : '删除此条信息'}
+                        aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Delete contact' : '删除此条信息'}
                         onClick={() => updateContacts(prev => prev.filter((_, i) => i !== cIdx))}
                         className="h-7 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--surface-subtle)] cursor-pointer shrink-0"
                       >
@@ -2186,7 +2186,7 @@ export default function StructuredFormEditor({
                   size={14}
                   className="text-[var(--ink-muted)]"
                 />
-                <span>{locale === 'en' ? 'Inline Images & Watermarks' : '正文插图与水印'}</span>
+                <span>{(locale !== 'zh' && locale !== 'zh-TW') ? 'Inline Images & Watermarks' : '正文插图与水印'}</span>
                 {inlineImages.length > 0 && (
                   <Badge tone="neutral">{inlineImages.length}</Badge>
                 )}
@@ -2198,7 +2198,7 @@ export default function StructuredFormEditor({
                   icon="image"
                   onClick={() => inlineImgInputRef.current?.click()}
                 >
-                  {locale === 'en' ? 'Insert Image' : '插入图片'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Insert Image' : '插入图片'}
                 </Button>
               )}
             </div>
@@ -2293,13 +2293,13 @@ export default function StructuredFormEditor({
                                         inlineReplaceInputRef.current?.click()
                                       }}
                                     >
-                                      {locale === 'en' ? 'Replace' : '替换'}
+                                      {(locale !== 'zh' && locale !== 'zh-TW') ? 'Replace' : '替换'}
                                     </Button>
                                   )}
                                   {onRemoveInlineImage && (
                                     <IconButton
                                       icon="trash"
-                                      label={locale === 'en' ? 'Delete image' : '删除图片'}
+                                      label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Delete image' : '删除图片'}
                                       size="sm"
                                       onClick={() =>
                                         onRemoveInlineImage({
@@ -2319,9 +2319,9 @@ export default function StructuredFormEditor({
                                     <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
                                       {(
                                         [
-                                          { v: 'inline', label: locale === 'en' ? 'Inline' : '正文流' },
-                                          { v: 'floating', label: locale === 'en' ? 'Float' : '自由浮动' },
-                                          { v: 'watermark', label: locale === 'en' ? 'Watermark' : '底层水印' },
+                                          { v: 'inline', label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Inline' : '正文流' },
+                                          { v: 'floating', label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Float' : '自由浮动' },
+                                          { v: 'watermark', label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Watermark' : '底层水印' },
                                         ] as const
                                       ).map(opt => (
                                         <button
@@ -2461,7 +2461,7 @@ export default function StructuredFormEditor({
               icon={showAddModule ? 'x' : 'plus'}
               onClick={() => setShowAddModule(v => !v)}
             >
-              {showAddModule ? (locale === 'en' ? 'Close' : '收起') : t('form.addModuleBtn')}
+              {showAddModule ? ((locale !== 'zh' && locale !== 'zh-TW') ? 'Close' : '收起') : t('form.addModuleBtn')}
             </Button>
           </div>
 
@@ -2487,10 +2487,10 @@ export default function StructuredFormEditor({
                         className="p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 hover:border-[var(--brand-ring)] hover:bg-[var(--accent-soft)]/50 text-left cursor-pointer transition-colors"
                       >
                         <div className="text-xs font-semibold text-[var(--ink-primary)]">
-                          + {locale === 'en' ? preset.labelEn : preset.labelZh}
+                          + {(locale !== 'zh' && locale !== 'zh-TW') ? preset.labelEn : preset.labelZh}
                         </div>
                         <div className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5">
-                          {locale === 'en' ? preset.descEn : preset.descZh}
+                          {(locale !== 'zh' && locale !== 'zh-TW') ? preset.descEn : preset.descZh}
                         </div>
                       </button>
                     ))}
@@ -2502,8 +2502,8 @@ export default function StructuredFormEditor({
               <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-default)]">
                 <input
                   type="text"
-                  aria-label={locale === 'en' ? 'Custom section title' : '自定义模块名称'}
-                  placeholder={locale === 'en' ? 'Custom section title (e.g. Open Source, Teaching)...' : '输入自定义模块名称（如：专利清单、开源贡献、教学经历）…'}
+                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom section title' : '自定义模块名称'}
+                  placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom section title (e.g. Open Source, Teaching)...' : '输入自定义模块名称（如：专利清单、开源贡献、教学经历）…'}
                   value={customSecTitle}
                   onChange={ev => setCustomSecTitle(ev.target.value)}
                   onKeyDown={ev => {
@@ -2520,7 +2520,7 @@ export default function StructuredFormEditor({
                   icon="plus"
                   onClick={() => addSectionFromPreset('custom')}
                 >
-                  {locale === 'en' ? 'Add Custom' : '添加自定义'}
+                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Add Custom' : '添加自定义'}
                 </Button>
               </div>
             </div>

@@ -44,7 +44,7 @@ export function initZeroCookieAnalytics(tokenOverride?: string): boolean {
 }
 
 /** 轻量匿名漏斗埋点：仅上报白名单事件名与语言，绝不上报邮箱/简历正文/设备指纹 */
-export function trackFunnelEvent(event: FunnelEventName, locale: 'zh' | 'en' = 'zh'): void {
+export function trackFunnelEvent(event: FunnelEventName, locale: string = 'zh'): void {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return
   const payload = JSON.stringify({ event, locale })
   try {

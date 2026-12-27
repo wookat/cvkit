@@ -112,7 +112,7 @@ interface MasterLiveState {
   defaultPaperOptsJson: string
   items: SnapshotItem[]
   derivedResumeCount: number
-  locale: 'zh' | 'en'
+  locale: string
   mutationCount: number
   lastCreatedResume?: { id: string; title: string; editorUrl: string; liveWatchUrl: string }
 }
@@ -1055,7 +1055,7 @@ export function runMasterAgentStream(
     model?: string
     masterId?: string
     snapshot?: MasterAgentSnapshotInput
-    locale?: 'zh' | 'en'
+    locale?: string
   },
   opts?: {
     fetchFn?: typeof fetch

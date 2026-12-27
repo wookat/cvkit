@@ -91,7 +91,7 @@ export default function TemplateGallery({
 }) {
   const repo = useRepo()
   const { toast } = useFeedback()
-  const { locale, t: tr } = useI18n()
+  const { locale, isZh, t: tr } = useI18n()
 
   const [favs, setFavs] = useState<string[]>([])
   const [usedTemplateIds, setUsedTemplateIds] = useState<string[]>([])
@@ -339,12 +339,9 @@ export default function TemplateGallery({
             </Badge>
             <Badge tone="neutral" size="sm">
               <Icon name="globe" size={11} />
-              <span>{locale === 'en' ? regionProfile.badgeEn : regionProfile.badgeZh}</span>
+              <span>{!isZh ? regionProfile.badgeEn : regionProfile.badgeZh}</span>
             </Badge>
           </div>
-          <p className="text-[12.5px] text-[var(--ink-secondary)]">
-            {locale === 'en' ? regionProfile.tipEn : regionProfile.tipZh}
-          </p>
           <p className="text-[13px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
         </div>
 
@@ -387,7 +384,7 @@ export default function TemplateGallery({
       <div className="space-y-2 pb-1">
         {tab !== 'community' && (
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]/70">
-            <FilterBar label={locale === 'en' ? 'Quick Pick' : '适合我的'} className="min-w-0 flex-1">
+            <FilterBar label={!isZh ? 'Quick Pick' : '适合我的'} className="min-w-0 flex-1">
               {SCENARIO_PRESETS.map(preset => {
                 const selected = activeScenario === preset.id
                 return (
@@ -402,7 +399,7 @@ export default function TemplateGallery({
                         : 'border-transparent bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
-                    {locale === 'en' ? preset.labelEn : preset.labelZh}
+                    {!isZh ? preset.labelEn : preset.labelZh}
                   </button>
                 )
               })}
@@ -505,7 +502,7 @@ export default function TemplateGallery({
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
-                    {locale === 'en' ? opt.labelEn : opt.label}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.label}
                   </button>
                 )
               })}
@@ -543,7 +540,7 @@ export default function TemplateGallery({
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
-                    {locale === 'en' ? opt.labelEn : opt.label}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.label}
                   </button>
                 )
               })}
@@ -581,7 +578,7 @@ export default function TemplateGallery({
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
-                    {locale === 'en' ? opt.labelEn : opt.label}
+                    {(locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.label}
                   </button>
                 )
               })}
@@ -754,7 +751,7 @@ export default function TemplateGallery({
 
                   {(t.pages ?? 1) >= 2 && (
                     <span className="absolute top-2.5 left-2.5 pointer-events-none px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-default)] font-studio-mono text-[10.5px] font-semibold text-[var(--ink-primary)]">
-                      {t.pages ?? 1} {locale === 'en' ? 'Pages' : '页'}
+                      {t.pages ?? 1} {(locale !== 'zh' && locale !== 'zh-TW') ? 'Pages' : '页'}
                     </span>
                   )}
 
@@ -797,7 +794,7 @@ export default function TemplateGallery({
                       </span>
                       {st && st.uses > 0 && (
                         <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
-                          {st.uses} {locale === 'en' ? (st.uses === 1 ? 'use' : 'uses') : '用'}
+                          {st.uses} {(locale !== 'zh' && locale !== 'zh-TW') ? (st.uses === 1 ? 'use' : 'uses') : '用'}
                         </span>
                       )}
                     </div>
@@ -827,7 +824,7 @@ export default function TemplateGallery({
           pvMeta
             ? [
                 LANG_LABEL_MAP[pvMeta.lang],
-                `${pvMeta.pages ?? 1}${locale === 'en' ? 'P' : ' 页'}`,
+                `${pvMeta.pages ?? 1}${(locale !== 'zh' && locale !== 'zh-TW') ? 'P' : ' 页'}`,
                 pvMeta.defaultPaper === 'letter' ? 'US Letter' : 'A4',
                 ...cleanCardTags(pvMeta.tags ?? [], 3),
               ].join(' · ')

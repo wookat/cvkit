@@ -57,7 +57,7 @@ export default function ResumeList({
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
   const { t, locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
 
   const [list, setList] = useState<ResumeSummary[]>([])
   const [progress, setProgress] = useState<ProgressRecord[]>([])

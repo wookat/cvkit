@@ -1,4 +1,4 @@
-# 简记 NoteCV (cvkit) Windows 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
+# 轻记简历 NoteCV (cvkit) Windows 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
 # 用法：
 #   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://notecv.com/setup.ps1').TrimStart([char]0xFEFF)))
 #   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://notecv.com/setup.ps1').TrimStart([char]0xFEFF))) -Bridge

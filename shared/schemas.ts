@@ -201,7 +201,7 @@ export const MasterAgentChatSchema = z.object({
   model: z.string().trim().max(64).optional(),
   masterId: z.string().trim().max(128).optional(),
   snapshot: MasterSnapshotSchema.optional(),
-  locale: z.enum(['zh', 'en']).optional(),
+  locale: z.enum(['zh', 'zh-TW', 'en', 'ja', 'ko', 'de', 'fr']).optional(),
 })
 
 // ---- Resumes ----
@@ -286,7 +286,7 @@ export const AgentChatSchema = z.object({
     targetPages: z.number().int().min(1).max(10).nullable().optional(),
     opts: z.record(z.string(), z.unknown()).optional(),
     jd: z.string().max(6_000).optional(),
-    locale: z.enum(['zh', 'en']).optional(),
+    locale: z.enum(['zh', 'zh-TW', 'en', 'ja', 'ko', 'de', 'fr']).optional(),
     hasPhoto: z.boolean().optional(),
     resumeId: z.string().max(128).optional(),
     masterId: z.string().max(128).nullable().optional(),

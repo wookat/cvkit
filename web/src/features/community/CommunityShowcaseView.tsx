@@ -13,7 +13,7 @@ const STAGE_POOL = ['blue', 'purple', 'green', 'neutral', 'coral', 'amber'] as c
 
 export default function CommunityShowcaseView() {
   const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [resumes, setResumes] = useState<GalleryResumeSummary[] | null>(null)
   const [skins, setSkins] = useState<CommunityTemplateItem[] | null>(null)
 

@@ -31,8 +31,8 @@ export default function MasterProfileHeaderCard({
   defaultOpen?: boolean
 }) {
   const { toast } = useFeedback()
-  const { locale } = useI18n()
-  const isEn = locale === 'en'
+  const { isZh } = useI18n()
+  const isEn = !isZh
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const extraImgInputRef = useRef<HTMLInputElement>(null)
 
@@ -203,10 +203,7 @@ export default function MasterProfileHeaderCard({
           )}
           <Badge tone="accent">{isEn ? 'Personal Archive' : '通用个人档案'}</Badge>
           <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
-            {summaryText ||
-              (isEn
-                ? 'Click to edit personal & academic details (name, contacts, QQ, ORCID, Scholar, avatar & attachments)'
-                : '点击补充个人与学术基础档案（姓名、政治面貌、手机号、QQ、学术主页、头像与附件图片；求职意向在派生简历时按岗定制）')}
+            {summaryText || (isEn ? 'Add personal & academic details' : '完善个人与学术档案')}
           </span>
           {dirty && <Badge tone="warning">{isEn ? 'Unsaved' : '未保存'}</Badge>}
         </div>
@@ -215,19 +212,11 @@ export default function MasterProfileHeaderCard({
 
       {open && (
         <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-6 bg-[var(--surface-card)]">
-          {/* 模式切换 + 隐私与无求职意向说明 */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--radius-lg)] bg-[var(--surface-sky)] px-4 py-2.5 border border-[var(--border-default)]">
-            <p className="min-w-0 flex-1 text-[12px] text-[var(--ink-secondary)] leading-relaxed">
-              {isEn ? (
-                <>
-                  Store your complete personal & academic profile here; <strong>target job objective varies per role and is set when deriving a resume</strong>.
-                </>
-              ) : (
-                <>
-                  大简历存放你的全量个人与学术基础信息；<strong>求职意向随岗位而变，无需填在这里</strong>，按 JD 派生简历时会自动定制。身份证号、家庭地址与紧急联系人仅存本地/个人母库，派生简历与 AI 对话自动脱敏。
-                </>
-              )}
-            </p>
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)]">
+              <Icon name="lock" size={12.5} />
+              <span>{isEn ? 'Private fields stay hidden on export' : '私密字段投递时自动隐藏'}</span>
+            </span>
             <div className="shrink-0">
               <Tabs
                 size="sm"
@@ -235,8 +224,8 @@ export default function MasterProfileHeaderCard({
                 value={mode}
                 onChange={handleModeChange}
                 options={[
-                  { value: 'form', label: isEn ? 'Profile Form' : '档案表单' },
-                  { value: 'markdown', label: isEn ? 'Markdown' : 'Markdown 源码' },
+                  { value: 'form', label: isEn ? 'Form' : '表单' },
+                  { value: 'markdown', label: 'Markdown' },
                 ]}
               />
             </div>
@@ -317,8 +306,8 @@ export default function MasterProfileHeaderCard({
                     />
                     <Input
                       controlSize="sm"
-                      label="英文名 / 拼音（海外/学术可选）"
-                      placeholder="如 Zhixing Chen"
+                      label="英文名 / 拼音"
+                      placeholder="Zhixing Chen"
                       value={profile.englishName}
                       onChange={e => patchProfile(prev => ({ ...prev, englishName: e.target.value }))}
                     />
@@ -371,22 +360,22 @@ export default function MasterProfileHeaderCard({
                     />
                     <Input
                       controlSize="sm"
-                      label="户口所在地（体制/落户可选）"
-                      placeholder="如 上海集体户 / 北京海淀"
+                      label="户口所在地"
+                      placeholder="上海 / 北京"
                       value={profile.hukou}
                       onChange={e => patchProfile(prev => ({ ...prev, hukou: e.target.value }))}
                     />
                     <Input
                       controlSize="sm"
-                      label="婚姻状况（可选）"
-                      placeholder="如 未婚 / 已婚"
+                      label="婚姻状况"
+                      placeholder="未婚 / 已婚"
                       value={profile.maritalStatus}
                       onChange={e => patchProfile(prev => ({ ...prev, maritalStatus: e.target.value }))}
                     />
                     <Input
                       controlSize="sm"
-                      label="健康状况（国企/医护可选）"
-                      placeholder="如 健康 / 良好"
+                      label="健康状况"
+                      placeholder="健康"
                       value={profile.healthStatus}
                       onChange={e => patchProfile(prev => ({ ...prev, healthStatus: e.target.value }))}
                     />
@@ -439,8 +428,8 @@ export default function MasterProfileHeaderCard({
                     />
                     <Input
                       controlSize="sm"
-                      label="职称 / 执业资格（可选）"
-                      placeholder="如 中级工程师 / 执业医师 / CPA"
+                      label="职称 / 执业资格"
+                      placeholder="中级工程师 / CPA"
                       wrapperClassName="sm:col-span-2"
                       value={profile.professionalTitle}
                       onChange={e => patchProfile(prev => ({ ...prev, professionalTitle: e.target.value }))}
@@ -523,31 +512,33 @@ export default function MasterProfileHeaderCard({
                   />
                   <Input
                     controlSize="sm"
-                    label="邮政编码（可选）"
-                    placeholder="如 201203"
+                    label="邮政编码"
+                    placeholder="201203"
                     value={profile.postalCode}
                     onChange={e => patchProfile(prev => ({ ...prev, postalCode: e.target.value }))}
                   />
                   <Input
                     controlSize="sm"
-                    label="海外签证 / 工作许可（出海可选）"
-                    placeholder="如 OPT / H-1B / 欧盟蓝卡 / 可赴海外"
+                    label="签证 / 工作许可"
+                    placeholder="OPT / H-1B / 蓝卡"
                     wrapperClassName="sm:col-span-2"
                     value={profile.visaStatus}
                     onChange={e => patchProfile(prev => ({ ...prev, visaStatus: e.target.value }))}
                   />
                   <Input
                     controlSize="sm"
-                    label="家庭地址（仅存个人大简历，派生简历默认仅保留城市）"
-                    placeholder="详细家庭或通讯地址"
+                    label="家庭地址"
+                    title="投递简历时自动仅保留城市"
+                    placeholder="详细通讯地址"
                     wrapperClassName="sm:col-span-2"
                     value={profile.address}
                     onChange={e => patchProfile(prev => ({ ...prev, address: e.target.value }))}
                   />
                   <Input
                     controlSize="sm"
-                    label="紧急联系人（仅存个人大简历，派生自动隐藏）"
-                    placeholder="姓名 + 关系 + 电话"
+                    label="紧急联系人"
+                    title="投递简历时自动隐藏"
+                    placeholder="姓名 · 关系 · 电话"
                     wrapperClassName="sm:col-span-2"
                     value={profile.emergencyContact}
                     onChange={e => patchProfile(prev => ({ ...prev, emergencyContact: e.target.value }))}
@@ -556,9 +547,10 @@ export default function MasterProfileHeaderCard({
                     <Input
                       controlSize="sm"
                       type={showIdCard ? 'text' : 'password'}
-                      label="身份证号（仅存个人大简历，派生简历与 AI 对话自动脱敏隐藏）"
+                      label="身份证号"
+                      title="仅存于个人档案，投递与 AI 对话自动隐藏"
                       hint={idCardWarn}
-                      placeholder="18 位身份证号（可留空或打星号脱敏填写）"
+                      placeholder="18 位身份证号"
                       wrapperClassName="flex-1 min-w-0"
                       value={profile.idCard}
                       onChange={e => patchProfile(prev => ({ ...prev, idCard: e.target.value }))}

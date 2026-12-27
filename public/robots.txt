@@ -1,4 +1,4 @@
-# NoteCV / 简记 NoteCV (https://notecv.com) — Search & AI Answer Engine Crawler Policy
+# NoteCV / 轻记简历 (https://notecv.com) — Search & AI Answer Engine Crawler Policy
 # Machine-readable product manifests:
 #   https://notecv.com/llms.txt
 #   https://notecv.com/llms-full.txt
