@@ -890,7 +890,7 @@ export default function AiAgentPanel({
           if (!isAuthed) {
             patchAssistant(cur => ({
               ...cur,
-              error: '调用本机 Agent 桥接需要先登录 Zalize 账号并将简历同步上云。',
+              error: '调用本机 Agent 桥接需要先登录账号并将简历同步上云。',
               requireLogin: true,
             }))
             return false
@@ -1524,7 +1524,7 @@ export default function AiAgentPanel({
                     key={m.id}
                     type="button"
                     aria-pressed={active}
-                    title={lockedForGuest ? '登录 Zalize 账号后可切换旗舰 Pro 模型' : m.label}
+                    title={lockedForGuest ? '登录账号后可切换旗舰 Pro 模型' : m.label}
                     onClick={() => {
                       if (lockedForGuest) {
                         login()
@@ -1900,7 +1900,7 @@ export default function AiAgentPanel({
                       <div>{turn.error}</div>
                       {turn.requireLogin && (
                         <Button variant="primary" size="sm" onClick={() => login()}>
-                          登录 Zalize 账号领 10 次免费额度
+                          登录账号领 10 次免费额度
                         </Button>
                       )}
                     </div>

@@ -19,7 +19,7 @@ const TIER_LABEL: Readonly<Record<string, string>> = {
   max: 'Max 会员',
 }
 
-const TIERS = [
+const TIERS_ZH = [
   {
     key: 'free' as const,
     name: '公测免费版 Free',
@@ -35,7 +35,7 @@ const TIERS = [
   {
     key: 'pro' as const,
     name: 'Pro 会员',
-    tagline: '测试阶段限时免费领取 · 或 Z Account 兑换激活',
+    tagline: '测试阶段限时免费领取 · 或兑换码激活',
     highlight: false,
     items: [
       '云端简历不限份数，全自动实时同步与 30 版云端快照',
@@ -53,7 +53,46 @@ const TIERS = [
       '云端简历与大简历母库全不限量，多岗海投无上限',
       '多模态 AI 深度精修、视觉自检与批量 JD 定制全部无限次',
       '全部导出无水印 + 39 工具 MCP / 本机 Bridge / 交互指导完整闭环',
-      '支持 Zalize 跨产品权益互通与 ZAL-* 官方兑换码',
+      '支持跨设备云端同步与官方兑换码秒级激活',
+    ],
+  },
+] as const
+
+const TIERS_EN = [
+  {
+    key: 'free' as const,
+    name: 'Free Beta',
+    tagline: 'Unlimited cloud storage during public beta · No login required',
+    highlight: false,
+    items: [
+      'Start local-first immediately; sign in to auto-sync unlimited cloud resumes',
+      '200 flagship templates across 6 languages (US Letter & A4) + community skins',
+      'Free selectable vector PDF, PNG, editable Word (.docx) & Markdown export',
+      'Claim complimentary Beta Pro / Max perks in 1 click anytime',
+    ],
+  },
+  {
+    key: 'pro' as const,
+    name: 'Pro Plan',
+    tagline: 'Complimentary during public beta · Or activate with a code',
+    highlight: false,
+    items: [
+      'Unlimited cloud resumes with auto sync & 30 version history snapshots',
+      'Unlimited multimodal AI visual review, custom CSS & JD ATS tailoring',
+      'Watermark-free cloud HD PDF / PNG & clean browser print export',
+      'Live Watch Studio: trajectory replay, visual compare & single-step undo',
+    ],
+  },
+  {
+    key: 'max' as const,
+    name: 'Max Plan',
+    tagline: 'Complimentary Beta Gift · Full flagship capabilities unlocked',
+    highlight: true,
+    items: [
+      'Unlimited cloud resumes & Master CV archives for multi-role applications',
+      'Unlimited multimodal AI deep polish, visual inspect & batch JD derive',
+      'All watermark-free exports + 39-tool MCP / Local Bridge / canvas guidance',
+      'Cross-device cloud sync and instant code redemption',
     ],
   },
 ] as const
@@ -128,7 +167,12 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
   const handleClaimBetaGift = async (tier: 'pro' | 'max') => {
     if (!isAuthed) {
-      toast('请先登录 Zalize 账号，即可免费一键领取测试期会员', 'info')
+      toast(
+        isEn
+          ? 'Please sign in first to claim your complimentary beta membership.'
+          : '请先登录账号，即可免费一键领取公测期体验会员',
+        'info',
+      )
       login()
       return
     }
@@ -201,7 +245,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
               >
-                <span>{isEn ? 'Z Account' : 'Z Account 中心'}</span>
+                <span>{isEn ? 'Account Portal' : '账号安全中心'}</span>
                 <Icon name="external-link" size={12} />
               </a>
               <Button
@@ -216,7 +260,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             </>
           ) : (
             <Button variant="primary" size="sm" iconRight="arrow-right" onClick={() => login()}>
-              {isEn ? 'Sign In to Zalize' : '登录 Zalize 账号'}
+              {isEn ? 'Sign In' : '登录账号'}
             </Button>
           )
         }
@@ -259,16 +303,20 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             <Card variant="sky" padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">登录 Zalize 统一账号中心</h2>
-                  <Badge tone="neutral">当前：免登录访客</Badge>
-                  <Badge tone="accent">公测福利开放中</Badge>
+                  <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
+                    {isEn ? 'Sign in to your NoteCV account' : '登录你的简记 NoteCV 账号'}
+                  </h2>
+                  <Badge tone="neutral">{isEn ? 'Guest (Local-First)' : '当前：免登录访客'}</Badge>
+                  <Badge tone="accent">{isEn ? 'Free Beta Open' : '公测福利开放中'}</Badge>
                 </div>
                 <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-xl">
-                  登录后你的所有简历将自动全量同步至云端（公测期不限份数），并可免费一键领取测试期 Pro / Max 体验会员与一键接入本地 AI Agent。
+                  {isEn
+                    ? 'Sign in to automatically sync all resumes and Master CV archives to the cloud (unlimited during beta), claim complimentary Pro / Max perks, and connect local AI agents via 39-tool MCP.'
+                    : '登录后你的所有简历与大简历母库将自动全量同步至云端（公测期不限份数），并可免费一键领取公测期 Pro / Max 体验会员与一键接入本地 AI Agent。'}
                 </p>
               </div>
               <Button variant="primary" size="md" iconRight="arrow-right" className="shrink-0" onClick={() => login()}>
-                立即登录 / 领免费会员
+                {isEn ? 'Sign In / Claim Free Beta' : '立即登录 / 领免费会员'}
               </Button>
             </Card>
           ) : (
@@ -442,7 +490,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 {me?.tier === 'max' ? (
-                  <Badge tone="success">已激活 Max 全套权益</Badge>
+                  <Badge tone="success">{isEn ? 'Max Active' : '已激活 Max 全套权益'}</Badge>
                 ) : (
                   <Button
                     variant="primary"
@@ -451,7 +499,13 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                     loading={claimingTier === 'max'}
                     onClick={() => void handleClaimBetaGift('max')}
                   >
-                    {isAuthed ? '一键免费领取 Max 会员' : '登录后免费领 Max 会员'}
+                    {isEn
+                      ? isAuthed
+                        ? 'Claim Free Beta Max'
+                        : 'Sign In to Claim Free Max'
+                      : isAuthed
+                        ? '一键免费领取 Max 会员'
+                        : '登录后免费领 Max 会员'}
                   </Button>
                 )}
               </div>
@@ -460,7 +514,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
           {/* 3 档权益对比卡（带直达免费领取按钮） */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {TIERS.map(t => {
+            {(isEn ? TIERS_EN : TIERS_ZH).map(t => {
               const currentTier = me?.tier || 'free'
               const isCurrent = isAuthed && currentTier === t.key
               const isHigherActive = isAuthed && t.key === 'pro' && currentTier === 'max'
@@ -477,9 +531,9 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{t.name}</h3>
                       {isCurrent ? (
-                        <Badge tone="success">当前方案</Badge>
+                        <Badge tone="success">{isEn ? 'Current' : '当前方案'}</Badge>
                       ) : t.highlight ? (
-                        <Badge tone="accent">公测推荐</Badge>
+                        <Badge tone="accent">{isEn ? 'Recommended' : '公测推荐'}</Badge>
                       ) : null}
                     </div>
                     <p className="text-[11px] text-[var(--ink-muted)]">{t.tagline}</p>
@@ -497,11 +551,11 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                     <div className="pt-2 border-t border-[var(--border-default)]">
                       {isCurrent ? (
                         <Button variant="secondary" size="sm" className="w-full" disabled icon="check">
-                          已激活此方案
+                          {isEn ? 'Active Plan' : '已激活此方案'}
                         </Button>
                       ) : isHigherActive ? (
                         <Button variant="ghost" size="sm" className="w-full" disabled>
-                          当前已享更高 Max 权益
+                          {isEn ? 'Higher Max Plan Active' : '当前已享更高 Max 权益'}
                         </Button>
                       ) : (
                         <Button
@@ -512,9 +566,13 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                           loading={claimingTier === t.key}
                           onClick={() => void handleClaimBetaGift(t.key)}
                         >
-                          {isAuthed
-                            ? `免费领取测试期 ${t.key.toUpperCase()} 会员`
-                            : `登录后免费领 ${t.key.toUpperCase()}`}
+                          {isEn
+                            ? isAuthed
+                              ? `Claim Free Beta ${t.key.toUpperCase()}`
+                              : `Sign In to Claim ${t.key.toUpperCase()}`
+                            : isAuthed
+                              ? `免费领取测试期 ${t.key.toUpperCase()} 会员`
+                              : `登录后免费领 ${t.key.toUpperCase()}`}
                         </Button>
                       )}
                     </div>
@@ -524,14 +582,18 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             })}
           </div>
 
-          {/* Z Account 官方兑换码（紧凑单行） */}
+          {/* 官方兑换码（紧凑单行） */}
           {isAuthed && (
             <Card padding="lg" className="space-y-3">
               <div className="flex items-center gap-2">
                 <Icon name="key" size={15} className="text-[var(--accent-fg)]" />
-                <h3 className="text-xs font-semibold text-[var(--ink-primary)]">Z Account 官方兑换码</h3>
+                <h3 className="text-xs font-semibold text-[var(--ink-primary)]">
+                  {isEn ? 'Redeem Membership Code' : '官方会员兑换码'}
+                </h3>
                 <span className="text-[11px] text-[var(--ink-muted)]">
-                  已有正式 <code className="font-studio-mono">ZAL-*</code> 兑换码可在此秒级激活
+                  {isEn
+                    ? 'Enter a redemption code to activate membership instantly'
+                    : '已有官方兑换码可在此秒级激活'}
                 </span>
               </div>
               <div className="flex gap-2 items-end flex-wrap">
@@ -620,9 +682,13 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
 
             {!isAuthed ? (
               <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 flex items-center justify-between gap-3 flex-wrap">
-                <span className="text-xs text-[var(--ink-secondary)]">登录 Zalize 账号即可查看与管理个人密钥。</span>
+                <span className="text-xs text-[var(--ink-secondary)]">
+                  {isEn
+                    ? 'Sign in to view and manage your personal API / MCP tokens.'
+                    : '登录账号即可查看与管理个人密钥。'}
+                </span>
                 <Button variant="primary" size="sm" onClick={() => login()}>
-                  立即登录
+                  {isEn ? 'Sign In' : '立即登录'}
                 </Button>
               </div>
             ) : (
@@ -758,21 +824,27 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Icon name="cloud" size={15} className="text-[var(--accent-fg)]" />
-                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">云端自动同步与 JSON 灾备</h2>
-                  <Badge tone="success">公测云端不限量</Badge>
+                  <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
+                    {isEn ? 'Cloud Auto-Sync & JSON Backup' : '云端自动同步与 JSON 灾备'}
+                  </h2>
+                  <Badge tone="success">{isEn ? 'Unlimited Beta Cloud' : '公测云端不限量'}</Badge>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                   {isAuthed
-                    ? `当前账号已实时同步 ${me?.resumeCount ?? 0} 份云端简历（不限数量）；浏览器暂存残留：${localSum.resumes} 份。你也可按需导出或导入本地 JSON 备份。`
-                    : `免登录访客暂存：${localSum.resumes} 份简历 · ${localSum.items} 条母库经历。登录 Zalize 账号后将自动全量迁移至云端。`}
+                    ? isEn
+                      ? `Synced ${me?.resumeCount ?? 0} cloud resumes (unlimited during beta); local browser cache: ${localSum.resumes}. Export or import a full JSON backup anytime.`
+                      : `当前账号已实时同步 ${me?.resumeCount ?? 0} 份云端简历（不限数量）；浏览器暂存残留：${localSum.resumes} 份。你也可按需导出或导入本地 JSON 备份。`
+                    : isEn
+                      ? `Local-first browser drafts: ${localSum.resumes} resumes · ${localSum.items} Master CV blocks. Sign in anytime to sync everything to the cloud automatically.`
+                      : `免登录访客暂存：${localSum.resumes} 份简历 · ${localSum.items} 条母库经历。登录账号后将自动全量迁移至云端。`}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <Button variant="secondary" size="sm" icon="download" onClick={handleExportJsonBackup}>
-                  导出 JSON
+                  {isEn ? 'Export JSON' : '导出 JSON'}
                 </Button>
                 <Button variant="secondary" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
-                  导入 JSON
+                  {isEn ? 'Import JSON' : '导入 JSON'}
                 </Button>
               </div>
             </div>

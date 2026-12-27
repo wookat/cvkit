@@ -103,7 +103,7 @@ export default function TemplateSubmitDialog({
     >
       <div className="space-y-4 text-xs">
         {!isAuthed ? (
-          <Alert tone="info" title="需要登录 Zalize 账号投稿">
+          <Alert tone="info" title="需要登录账号后投稿">
             <div className="mt-2 flex items-center justify-between gap-3 flex-wrap">
               <span>登录后即可提交原创皮肤，并随时追踪审核进度与模板使用人数。</span>
               <Button variant="primary" size="sm" onClick={() => login()}>

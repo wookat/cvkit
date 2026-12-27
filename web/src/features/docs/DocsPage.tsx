@@ -11,6 +11,7 @@ import {
 import { useFeedback } from '../../components/Feedback'
 import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { Badge, Button, Icon, Input, Select } from '../../design-system'
 import { QuickAgentConnectBar } from '../account/AgentIntegrationHub'
 import { getCachedSessionToken } from '../account/agentOneClick'
@@ -261,6 +262,8 @@ export default function DocsPage({
 }) {
   const { toast } = useFeedback()
   const { isAuthed, login } = useAuth()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const chapters = useMemo(() => getDocsChapters(origin), [origin])
   const active = useMemo(() => getDocChapter(slug, origin), [slug, origin])
@@ -312,7 +315,7 @@ export default function DocsPage({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
             <Icon name="book-open" size={14} className="text-[var(--accent-fg)]" />
-            <span>cvkit 使用指南</span>
+            <span>{isEn ? 'NoteCV Documentation' : '简记 NoteCV 使用指南'}</span>
           </div>
           <Badge tone="neutral">
             {active.order} / {chapters.length}
@@ -337,14 +340,14 @@ export default function DocsPage({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
                 <Icon name="book-open" size={14} className="text-[var(--accent-fg)]" />
-                <span>使用指南</span>
+                <span>{isEn ? 'Documentation' : '使用指南'}</span>
               </div>
               <Badge tone="accent">CVMD 1.0</Badge>
             </div>
             <Input
               type="search"
-              aria-label="搜索文档章节"
-              placeholder="搜索语法、水印、MCP…"
+              aria-label={isEn ? 'Search docs' : '搜索文档章节'}
+              placeholder={isEn ? 'Search syntax, MCP, layout…' : '搜索语法、水印、MCP…'}
               value={query}
               onChange={e => setQuery(e.target.value)}
             />
@@ -393,13 +396,15 @@ export default function DocsPage({
 
           {/* 底部快速直达操作卡 */}
           <div className="p-3.5 rounded-[var(--radius-xl)] border border-[var(--accent-border)]/70 bg-[var(--surface-sky)] space-y-2.5">
-            <div className="text-[12px] font-semibold text-[var(--ink-primary)]">边看边动手</div>
+            <div className="text-[12px] font-semibold text-[var(--ink-primary)]">
+              {isEn ? 'Try It Live' : '边看边动手'}
+            </div>
             <div className="flex flex-col gap-1.5">
               <Button variant="primary" size="sm" icon="layout-grid" className="w-full" onClick={onGoTemplates}>
-                挑选 200 套旗舰模板
+                {isEn ? 'Browse 200 Templates' : '挑选 200 套旗舰模板'}
               </Button>
               <Button variant="accent" size="sm" icon="key" className="w-full" onClick={onGoAgentHub}>
-                签发 Agent 密钥
+                {isEn ? 'Generate Agent Key' : '签发 Agent 密钥'}
               </Button>
             </div>
           </div>
@@ -433,6 +438,26 @@ export default function DocsPage({
               ))}
             </div>
           </header>
+
+          {/* 英文模式快速指引横幅：英文用户可直达英文专题与 1 键 MCP 接入 */}
+          {isEn && (
+            <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] px-4 py-3 text-xs text-[var(--ink-secondary)] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Looking for English quick-start guides? Explore{' '}
+                <a href="/en/master-cv" className="text-[var(--accent-fg)] font-medium underline">
+                  Master CV Archive
+                </a>
+                ,{' '}
+                <a href="/en/ats-resume-templates" className="text-[var(--accent-fg)] font-medium underline">
+                  ATS Templates
+                </a>
+                , or copy your 39-tool MCP config below.
+              </span>
+              <a href="/en/privacy" className="text-[var(--accent-fg)] hover:underline font-medium">
+                Privacy &amp; GDPR →
+              </a>
+            </div>
+          )}
 
           {/* AI 接入章节顶部内嵌实时「一键接入」交互条（自动签发真实密钥、一键唤起 Cursor/VS Code/一句话安装） */}
           {(active.slug === 'mcp-setup' || active.slug === 'agent-control') && (

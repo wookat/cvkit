@@ -4,6 +4,7 @@ import { BRAND, brandDisplayName, brandHostOf } from '../../../../shared/brand'
 import { detectRegionProfile } from '../../../../shared/localeRegion'
 import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
+import { trackFunnelEvent } from '../../core/analytics'
 import { useI18n } from '../../core/i18n'
 import { useTheme } from '../../core/theme'
 import { Badge, BrandMark, Button, DropdownMenu, Icon, IconButton, SwatchPicker, Switch } from '../../design-system'
@@ -464,10 +465,28 @@ export default function Landing({
           </p>
 
           <div className="mt-7 grid grid-cols-1 sm:flex sm:items-center sm:justify-center gap-2.5 max-w-[520px] sm:max-w-none mx-auto">
-            <Button variant="primary" size="lg" iconRight="arrow-right" className="w-full sm:w-auto" onClick={onEnter}>
+            <Button
+              variant="primary"
+              size="lg"
+              iconRight="arrow-right"
+              className="w-full sm:w-auto"
+              onClick={() => {
+                trackFunnelEvent('landing_cta', locale)
+                onEnter()
+              }}
+            >
               {isEn ? `Explore ${TOTAL_TEMPLATES} Templates` : `挑选 ${TOTAL_TEMPLATES} 套模板开始`}
             </Button>
-            <Button variant="accent" size="lg" icon="layers" className="w-full sm:w-auto" onClick={goMaster}>
+            <Button
+              variant="accent"
+              size="lg"
+              icon="layers"
+              className="w-full sm:w-auto"
+              onClick={() => {
+                trackFunnelEvent('master_open', locale)
+                goMaster()
+              }}
+            >
               {isEn ? 'Open Master CV Archive' : '建立我的大简历母库'}
             </Button>
             {onOpenResume && (
@@ -573,7 +592,9 @@ export default function Landing({
                           <span className="w-1.5 h-1.5 rounded-full bg-[#126CE0]" aria-hidden="true" />
                           <span>{isEn ? 'Work Experience' : '工作经历'}</span>
                           <span className="text-[var(--border-strong)]">·</span>
-                          <span className="font-studio-mono text-[var(--ink-muted)]">2024.04 - 至今</span>
+                          <span className="font-studio-mono text-[var(--ink-muted)]">
+                            {isEn ? '2024.04 – Present' : '2024.04 - 至今'}
+                          </span>
                         </span>
                         {activeMasterBlock === 'work' && (
                           <span className="text-[11px] font-medium text-[var(--accent-fg)]">
@@ -654,10 +675,12 @@ export default function Landing({
                           <span className="w-1.5 h-1.5 rounded-full bg-[#6D5CE7]" aria-hidden="true" />
                           <span>{isEn ? 'Projects' : '项目经历'}</span>
                         </span>
-                        <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">2025 - 至今</span>
+                        <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
+                          {isEn ? '2025 – Present' : '2025 - 至今'}
+                        </span>
                       </div>
                       <div className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                        {isEn ? 'CVKit · AI-Native Resume Workbench & MCP' : 'CVKit · AI 原生大简历母库与 200 模板工作台'}
+                        {isEn ? 'NoteCV · AI-Native Master CV & 200-Template Studio' : '简记 NoteCV · AI 原生大简历母库与 200 模板工作台'}
                       </div>
                     </button>
 
@@ -684,7 +707,11 @@ export default function Landing({
                           ? `Live Preview · ${branchObj.labelEn}`
                           : `实时大简历纸面 · ${branchObj.labelZh}`}
                       </span>
-                      <span className="font-studio-mono text-[var(--ink-muted)]">A4 · 自动脱敏隐私字段</span>
+                      <span className="font-studio-mono text-[var(--ink-muted)]">
+                        {isEn
+                          ? `${regionProfile.defaultPaper === 'letter' ? 'US Letter' : 'A4'} · Auto Privacy Redaction`
+                          : 'A4 · 自动脱敏隐私字段'}
+                      </span>
                     </div>
                     <div className="aspect-[210/297] w-full bg-[var(--paper-bg,#FFFFFF)] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.6] transition-colors">
                       <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
@@ -749,7 +776,7 @@ export default function Landing({
                               : `星云智联科技 · ${branchObj.roleZh}`}
                           </span>
                           <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
-                            2024.04–至今
+                            {isEn || activeBranch === 'english' ? '2024.04–Present' : '2024.04–至今'}
                           </span>
                         </div>
                         <ul className="list-disc pl-4 mt-1 space-y-1 text-[#3F3F46]">
@@ -774,11 +801,11 @@ export default function Landing({
                         <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
                           <span className="truncate">
                             {isEn || activeBranch === 'english'
-                              ? 'CVKit · AI Resume Workbench & 39-Tool MCP'
-                              : 'CVKit · 大简历母库与 200 模板全栈工作台'}
+                              ? 'NoteCV · Master CV Studio & 39-Tool MCP'
+                              : '简记 NoteCV · 大简历母库与 200 模板全栈工作台'}
                           </span>
                           <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
-                            2025–至今
+                            {isEn || activeBranch === 'english' ? '2025–Present' : '2025–至今'}
                           </span>
                         </div>
                         <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[#3F3F46]">
@@ -1380,17 +1407,39 @@ export default function Landing({
 
             <div className="space-y-2">
               <div className="font-semibold text-[var(--ink-primary)] text-[12.5px]">
-                {isEn ? 'Role Guides' : '按职业找简历'}
+                {isEn ? 'Guides & Comparisons' : '按职业找简历'}
               </div>
               <div className="flex flex-col gap-1.5">
-                <a href="/jianli" className="hover:text-[var(--ink-primary)]">
-                  {isEn ? 'All Role Guides' : '职业简历总导航'}
-                </a>
-                {SEO_ROLE_LINKS.slice(0, 5).map(([slug, label]) => (
-                  <a key={slug} href={`/jianli/${slug}`} className="hover:text-[var(--ink-primary)]">
-                    {label}
-                  </a>
-                ))}
+                {isEn ? (
+                  <>
+                    <a href="/en/ats-resume-templates" className="hover:text-[var(--ink-primary)]">
+                      Free ATS Resume Templates
+                    </a>
+                    <a href="/en/master-cv" className="hover:text-[var(--ink-primary)]">
+                      Master CV &amp; Role Branching
+                    </a>
+                    <a href="/en/alternatives/zety" className="hover:text-[var(--ink-primary)]">
+                      Free Zety Alternative
+                    </a>
+                    <a href="/en/alternatives/resume-io" className="hover:text-[var(--ink-primary)]">
+                      Free Resume.io Alternative
+                    </a>
+                    <a href="/jianli" className="hover:text-[var(--ink-primary)]">
+                      Chinese Role Guides (/jianli)
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <a href="/jianli" className="hover:text-[var(--ink-primary)]">
+                      职业简历总导航
+                    </a>
+                    {SEO_ROLE_LINKS.slice(0, 5).map(([slug, label]) => (
+                      <a key={slug} href={`/jianli/${slug}`} className="hover:text-[var(--ink-primary)]">
+                        {label}
+                      </a>
+                    ))}
+                  </>
+                )}
               </div>
             </div>
 
@@ -1422,12 +1471,15 @@ export default function Landing({
             <span>
               © {new Date().getFullYear()} {brandLabel} · {isEn ? 'Free Master CV & Global Resume Studio' : '免费在线简历与大简历母库工作台'}
             </span>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap">
               <a href={isEn ? '/' : '/en'} className="hover:text-[var(--ink-primary)]">
                 {isEn ? '中文版 (简记)' : 'English (/en)'}
               </a>
-              <a href="/jianli/qianduan/fanwen" className="hover:text-[var(--ink-primary)]">
-                前端简历范文
+              <a href={isEn ? '/en/privacy' : '/privacy'} className="hover:text-[var(--ink-primary)]">
+                {isEn ? 'Privacy Policy' : '隐私政策'}
+              </a>
+              <a href={isEn ? '/en/terms' : '/terms'} className="hover:text-[var(--ink-primary)]">
+                {isEn ? 'Terms of Service' : '服务条款'}
               </a>
               <a href="/sitemap.xml" className="hover:text-[var(--ink-primary)] font-studio-mono">
                 sitemap.xml

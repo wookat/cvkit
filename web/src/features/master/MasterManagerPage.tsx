@@ -977,8 +977,8 @@ export default function MasterManagerPage({
                     if (!isAuthed) {
                       onRequireLogin?.(
                         isEn
-                          ? 'Sign in to Zalize to use AI Interview Builder.'
-                          : 'AI 多轮访谈建库需要登录 Zalize 账号。',
+                          ? 'Sign in to use the AI Interview Builder.'
+                          : 'AI 多轮访谈建库需要登录账号。',
                       )
                       return
                     }

@@ -4,6 +4,7 @@ import { resolveBrandOrigin } from '../../../../shared/brand'
 import type { BridgeDevice } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api } from '../../core/api/client'
+import { useI18n } from '../../core/i18n'
 import { Badge, Button, Card, Icon, Tabs } from '../../design-system'
 import {
   buildClaudeCliCmd,
@@ -36,6 +37,8 @@ export function QuickAgentConnectBar({
   compact?: boolean
 }) {
   const { toast } = useFeedback()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const [token, setToken] = useState(getCachedSessionToken)
   const [shell, setShell] = useState<ShellKind>(detectDefaultShell)
@@ -50,7 +53,12 @@ export function QuickAgentConnectBar({
 
   const withRealToken = async (key: string, fn: (tok: string) => Promise<void> | void) => {
     if (!isAuthed) {
-      toast('请先登录 Zalize 账号，系统将自动签发专属接入密钥', 'info')
+      toast(
+        isEn
+          ? 'Please sign in first to auto-provision your personal MCP token.'
+          : '请先登录账号，系统将自动签发专属接入密钥',
+        'info',
+      )
       onLogin()
       return
     }
@@ -73,12 +81,14 @@ export function QuickAgentConnectBar({
         <div className="flex items-center gap-1.5 flex-wrap">
           <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
           <span className="text-xs font-semibold text-[var(--ink-primary)]">
-            一键零门槛接入（自动签发真实密钥 · 免手工改配置）
+            {isEn
+              ? '1-Click Agent Setup (auto-mints real key · zero manual config)'
+              : '一键零门槛接入（自动签发真实密钥 · 免手工改配置）'}
           </span>
-          <Badge tone="accent">39 MCP 工具</Badge>
+          <Badge tone="accent">{isEn ? '39 MCP Tools' : '39 MCP 工具'}</Badge>
           {token && (
             <Badge tone="success">
-              密钥已就绪 {token.slice(0, 8)}…
+              {isEn ? `Key Ready ${token.slice(0, 8)}…` : `密钥已就绪 ${token.slice(0, 8)}…`}
             </Badge>
           )}
         </div>
@@ -193,6 +203,8 @@ export default function AgentIntegrationHub({
   onError?: (msg: string) => void
 }) {
   const { toast } = useFeedback()
+  const { locale } = useI18n()
+  const isEn = locale === 'en'
   const [sessionToken, setSessionToken] = useState(getCachedSessionToken)
   const [shellTab, setShellTab] = useState<ShellKind>(detectDefaultShell)
   const [rawTab, setRawTab] = useState<RawClientTab>('antigravity')
@@ -210,11 +222,16 @@ export default function AgentIntegrationHub({
   }, [isAuthed, tokenCount])
 
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
-  const tokenDisplay = sessionToken || 'cvk_点击任意一键按钮自动签发'
+  const tokenDisplay = sessionToken || (isEn ? 'cvk_click_any_1click_button_to_auto_mint' : 'cvk_点击任意一键按钮自动签发')
 
   const runAction = async (key: string, fn: (tok: string) => Promise<void> | void) => {
     if (!isAuthed) {
-      toast('请先登录 Zalize 账号，系统将自动签发专属接入密钥', 'info')
+      toast(
+        isEn
+          ? 'Please sign in first to auto-provision your personal MCP token.'
+          : '请先登录账号，系统将自动签发专属接入密钥',
+        'info',
+      )
       onLogin()
       return
     }

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { initZeroCookieAnalytics } from './core/analytics'
 import { AuthProvider } from './core/auth'
 import { I18nProvider } from './core/i18n'
 import { attemptStaleChunkReload } from './core/lazyWithRetry'
@@ -12,10 +13,11 @@ if (typeof window !== 'undefined') {
     event.preventDefault()
     attemptStaleChunkReload()
   })
+  initZeroCookieAnalytics()
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary fallbackTitle="cvkit 渲染遇到意外错误">
+  <ErrorBoundary fallbackTitle="简记 NoteCV 渲染遇到意外错误">
     <I18nProvider>
       <AuthProvider>
         <TooltipProvider>

@@ -525,7 +525,7 @@ export default function LiveWatchPage({
     mode: 'cherry-pick' | 'rollback-to-before' = 'cherry-pick',
   ) => {
     if (!canControl) {
-      toast('请先登录该简历所属的 Zalize 账号后再执行单步撤回', 'info')
+      toast('请先登录该简历所属账号后再执行单步撤回', 'info')
       login()
       return
     }

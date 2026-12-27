@@ -1,5 +1,5 @@
 // /en — English Zero-JS GEO/SEO Landing Page backed by the live Vite SPA asset bundle (100/100 AI citability + instant React hydration)
-import { BRAND, brandOgImageUrl } from '../shared/brand'
+import { BRAND, brandOgImageUrl } from '../../shared/brand'
 
 const EN_TITLE = 'NoteCV — Free Master CV & ATS Resume Builder (200 Templates)'
 const EN_DESC =
@@ -134,9 +134,10 @@ const EN_ROOT_SNAPSHOT = `
         <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid #E2EAF4">
           <a href="/en" style="font-size:18px;font-weight:700;color:#141B29;text-decoration:none">NoteCV</a>
           <nav aria-label="Main Navigation" style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
-            <a href="/master" style="color:#126CE0">Master CV Archive</a>
-            <a href="/templates" style="color:#126CE0">200 Templates</a>
-            <a href="/gallery" style="color:#126CE0">Gallery</a>
+            <a href="/en/master-cv" style="color:#126CE0">Master CV Archive</a>
+            <a href="/en/ats-resume-templates" style="color:#126CE0">ATS Templates</a>
+            <a href="/en/alternatives/zety" style="color:#126CE0">vs Zety</a>
+            <a href="/en/alternatives/resume-io" style="color:#126CE0">vs Resume.io</a>
             <a href="/docs/mcp-setup" style="color:#126CE0">39-Tool MCP</a>
             <a href="/" style="color:#126CE0">中文版 (简记)</a>
           </nav>
@@ -156,8 +157,8 @@ const EN_ROOT_SNAPSHOT = `
         <section style="padding:20px 0;border-top:1px solid #E2EAF4">
           <h2 style="font-size:20px;margin:0 0 10px">Three Core Pillars Built for Real Global Job Searches</h2>
           <ul>
-            <li><strong>Master CV Archive &amp; Role Branching (/master)</strong>: Store all career, academic (ORCID, Google Scholar), and personal metadata once, derive multiple role/language branches, and automatically redact sensitive fields when generating target resumes.</li>
-            <li><strong>200 ATS-Clean Templates · 6 Languages · US Letter &amp; A4 (/templates)</strong>: Switch between photo-free US Letter resumes, UK/EU A4 GDPR-friendly CVs, and bilingual Asia/GCC layouts across 4 synchronized modes (Form, Direct Canvas, CVMD 1.0 Markdown, Scoped Custom CSS).</li>
+            <li><strong>Master CV Archive &amp; Role Branching (/en/master-cv)</strong>: Store all career, academic (ORCID, Google Scholar), and personal metadata once, derive multiple role/language branches, and automatically redact sensitive fields when generating target resumes.</li>
+            <li><strong>200 ATS-Clean Templates · 6 Languages · US Letter &amp; A4 (/en/ats-resume-templates)</strong>: Switch between photo-free US Letter resumes, UK/EU A4 GDPR-friendly CVs, and bilingual Asia/GCC layouts across 4 synchronized modes (Form, Direct Canvas, CVMD 1.0 Markdown, Scoped Custom CSS).</li>
             <li><strong>Manual + Cloud AI Agent + 39-Tool MCP (/docs/mcp-setup)</strong>: Edit zero-AI manually, run instant JD keyword ATS checks with our multimodal Cloud Agent, or connect local agents (Claude Code, Codex, Antigravity, Cursor) via standard MCP.</li>
           </ul>
         </section>
@@ -220,6 +221,10 @@ const EN_ROOT_SNAPSHOT = `
           <details open><summary><strong>Which languages and paper sizes are supported?</strong></summary><p>English, Chinese, Japanese, Korean, German, and French across both US Letter (8.5×11 in) and A4 (210×297 mm).</p></details>
           <details open><summary><strong>How do I connect Claude Code, Codex, Antigravity, or Cursor via MCP?</strong></summary><p>Create a personal token in Account Settings and connect any MCP client to /api/mcp (39 tools) using /docs/mcp-setup.</p></details>
         </section>
+
+        <footer style="padding:20px 0;border-top:1px solid #E2EAF4;font-size:13px;color:#5B6B84">
+          <p>Explore NoteCV: <a href="/en/ats-resume-templates">ATS Resume Templates</a> · <a href="/en/master-cv">Master CV Archive</a> · <a href="/en/alternatives/zety">Free Zety Alternative</a> · <a href="/en/alternatives/resume-io">Free Resume.io Alternative</a> · <a href="/en/privacy">Privacy Policy</a> · <a href="/en/terms">Terms of Service</a> · <a href="/llms.txt">llms.txt</a></p>
+        </footer>
       </main>`
 
 export function rewriteHtmlToEnglish(sourceHtml: string, origin: string): string {
@@ -256,7 +261,7 @@ export function rewriteHtmlToEnglish(sourceHtml: string, origin: string): string
     )
     .replace(
       /<meta\s+property="og:description"[\s\S]*?\/>/,
-      `<meta property="og:description" content="${EN_DESC}" />`,
+      `<meta name="og:description" content="${EN_DESC}" />`.replace('name="og:description"', 'property="og:description"'),
     )
     .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/, `<meta property="og:image" content="${ogImg}" />`)
     .replace(

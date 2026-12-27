@@ -45,7 +45,7 @@ export default function CommunityPage({ initialTab = 'guides', initialId, onRequ
 
   const openPostComposer = () => {
     if (!isAuthed) {
-      onRequireLogin?.(isEn ? 'Sign in to publish a community post.' : '在实战广场发帖需先登录 Zalize 账号。')
+      onRequireLogin?.(isEn ? 'Sign in to publish a community post.' : '在实战广场发帖需先登录账号。')
       return
     }
     if (tab !== 'posts') switchTab('posts')
@@ -54,7 +54,7 @@ export default function CommunityPage({ initialTab = 'guides', initialId, onRequ
 
   const openMjComposer = () => {
     if (!isAuthed) {
-      onRequireLogin?.(isEn ? 'Sign in to share an interview debrief.' : '投递面经需先登录 Zalize 账号。')
+      onRequireLogin?.(isEn ? 'Sign in to share an interview debrief.' : '投递面经需先登录账号。')
       return
     }
     if (tab !== 'mianjing') switchTab('mianjing')

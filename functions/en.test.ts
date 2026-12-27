@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { rewriteHtmlToEnglish } from './en'
+import { rewriteHtmlToEnglish } from './en/index'
 
 const WEB_INDEX_HTML = readFileSync(resolve(process.cwd(), 'web/index.html'), 'utf8')
 // Simulate Vite production build where <script type="module"> is hoisted into <head> and </div> precedes </body>

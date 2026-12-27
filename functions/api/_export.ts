@@ -12,6 +12,7 @@ import {
 import { resolveEffectiveEntitlements, resolvePrincipal } from '../_auth'
 import { renderPaper, sanitizePaperOptions, sanitizePhotoDataUrl, templateSeed } from '../_paper'
 import { isPaidTier } from '../_quota'
+import { verifyTurnstileIfConfigured } from '../_turnstile'
 import { rateLimit, rl429, safeWaitUntil, type ApiContext } from './_ctx'
 import { logJson, problem, zodFieldErrors } from './_errors'
 
@@ -240,8 +241,15 @@ export default function exportRoute() {
       c.set('userId', principal.userId)
       if (!(await rateLimit(c, 'exp:u', 10))) return rl429(c)
     } else {
+      const tsCheck = await verifyTurnstileIfConfigured(c.env, c.req.raw)
+      if (!tsCheck.ok) {
+        return problem(c, 403, 'forbidden', '请完成人机安全验证后再继续云端导出')
+      }
       if (!(await rateLimit(c, 'exp:guest', 3))) {
-        return rl429(c, '访客导出太频繁（每分钟限 3 次），登录 Zalize 账号可享更高额度')
+        return rl429(c, '访客导出太频繁（每分钟限 3 次），登录账号可享更高额度')
+      }
+      if (!(await rateLimit(c, 'exp:guest:day', 30, 86_400))) {
+        return rl429(c, '今日免登录云端导出次数已达上限（30 次/天），请登录账号或使用浏览器打印保存 PDF')
       }
     }
 

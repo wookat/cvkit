@@ -558,6 +558,9 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       if (!(await rateLimit(c, 'media:user', 30, 60))) return rl429(c)
     } else {
       if (!(await rateLimit(c, 'media:guest', 10, 60))) return rl429(c)
+      if (!(await rateLimit(c, 'media:guest:day', 40, 86_400))) {
+        return rl429(c, '今日免登录图片上传次数已达上限（40 次/天），登录账号可享更高额度')
+      }
     }
 
     if (!c.env.MEDIA) {
@@ -618,6 +621,38 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
   })
 
   app.post('/export', exportRoute())
+
+  // POST /metrics/event — 零 Cookie 匿名产品漏斗计数（严格白名单事件名，不记录 IP/邮箱/简历正文）
+  const FUNNEL_EVENT_SET = new Set([
+    'landing_cta',
+    'template_pick',
+    'master_open',
+    'export_pdf',
+    'export_png',
+    'export_docx',
+    'export_md',
+    'ai_assist',
+  ])
+  app.post('/metrics/event', async c => {
+    const raw = (await c.req.json().catch(() => null)) as { event?: unknown; locale?: unknown } | null
+    const ev = typeof raw?.event === 'string' ? raw.event : ''
+    if (!FUNNEL_EVENT_SET.has(ev)) {
+      return c.json({ ok: false }, 400)
+    }
+    const loc = raw?.locale === 'en' ? 'en' : 'zh'
+    if (c.env.UPSTASH_KV && (await rateLimit(c, 'metrics:ev', 30, 60))) {
+      const day = new Date().toISOString().slice(0, 10)
+      const key = `funnel:${day}:${ev}:${loc}`
+      safeWaitUntil(
+        c,
+        (async () => {
+          const cur = Number((await c.env.UPSTASH_KV.get(key)) || 0)
+          await c.env.UPSTASH_KV.put(key, String(cur + 1), { expirationTtl: 86_400 * 35 })
+        })(),
+      )
+    }
+    return c.json({ ok: true })
+  })
 
   app.post('/measure', async c => {
     const principal = await resolvePrincipal(c.req.raw, c.env, {

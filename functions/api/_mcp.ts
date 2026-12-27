@@ -130,7 +130,7 @@ export default function mcpRoute() {
       waitUntil: p => safeWaitUntil(c, p),
     })
     if (!principal) {
-      return problem(c, 401, 'unauthorized', '需要有效的 Z Account JWT 或个人 MCP 令牌（cvk_*）')
+      return problem(c, 401, 'unauthorized', '需要有效的登录凭证或个人 MCP 令牌（cvk_*）')
     }
     const userId = principal.userId
     const origin = new URL(c.req.url).origin

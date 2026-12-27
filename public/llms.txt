@@ -14,6 +14,12 @@
 
 - [Home — Chinese (简记 NoteCV)](https://notecv.com/): Product overview, interactive Master CV branch & live A4 preview, comparison table, and FAQs.
 - [Home — English Global (NoteCV)](https://notecv.com/en): English global landing page highlighting Master CV branching, anti-subscription-trap free ATS PDF/DOCX export, and 39-tool MCP.
+- [Free ATS-Friendly Resume Templates (EN)](https://notecv.com/en/ats-resume-templates): Curated English US Letter & A4 ATS templates with built-in keyword check and free PDF/Word export.
+- [Master CV Archive & Role Branching (EN)](https://notecv.com/en/master-cv): Write career history once, branch per role, auto-redact sensitive fields, and derive JD-matched resumes in one click.
+- [Free Zety Alternative (EN)](https://notecv.com/en/alternatives/zety): Side-by-side comparison showing how NoteCV removes the $29/mo subscription trap with free vector PDF & editable Word export.
+- [Free Resume.io Alternative (EN)](https://notecv.com/en/alternatives/resume-io): Comparison with Resume.io highlighting no-login GDPR local-first editing, Master CV branching, and 39-tool MCP.
+- [Privacy Policy (ZH / EN)](https://notecv.com/privacy) & [English Privacy Policy](https://notecv.com/en/privacy): Local-first storage, sensitive field redaction, zero AI training, and GDPR/PIPL deletion rights.
+- [Terms of Service (ZH / EN)](https://notecv.com/terms) & [English Terms](https://notecv.com/en/terms): 100% user ownership and transparent free public beta terms.
 - [Master CV Archive (大简历母库)](https://notecv.com/master): Manage full personal/academic profile, experience blocks, role branches, timeline, and JD derivation.
 - [200 Flagship Templates Gallery](https://notecv.com/templates): Region-adaptive gallery of 200 official templates + community skins across 6 languages.
 - [Role Resume Guides & Samples (职业简历导航)](https://notecv.com/jianli): 13 occupation hubs with resume templates, writing guides (`/zenmexie`), and full annotated samples (`/fanwen`).

@@ -13,12 +13,13 @@ import { consumeAiCredit, refundAiCredit } from '../_quota'
 import { extractByokOverride, resolveLlmConfig, type ByokOverride, type LlmEnv } from '../_llm'
 import { sanitizePaperOptions } from '../_paper'
 import { TPL_SET } from '../_catalog'
+import { verifyTurnstileIfConfigured, type TurnstileEnv } from '../_turnstile'
 import * as s from '../schema'
 import { extractBearerToken, type MembershipTier } from '../../shared/zalize-auth'
 import type { PaperOptions } from '../../web/src/features/resume/renderContract'
 import { problem } from './_errors'
 
-export type Bindings = AuthEnv & LlmEnv & {
+export type Bindings = AuthEnv & LlmEnv & TurnstileEnv & {
   RENDERER?: Fetcher
   ASSETS?: { fetch: (r: Request) => Promise<Response> }
   MEDIA?: R2Bucket
@@ -364,6 +365,13 @@ export async function guardAiOptional(
   }
 
   // 访客分支：仅信任 Cloudflare 边缘注入的 cf-connecting-ip，绝不信任客户端可伪造的 x-forwarded-for
+  const tsCheck = await verifyTurnstileIfConfigured(c.env, c.req.raw)
+  if (!tsCheck.ok) {
+    return {
+      ok: false,
+      res: problem(c, 403, 'forbidden', '请完成人机安全验证后再继续免登录 AI 体验'),
+    }
+  }
   if (!(await rateLimit(c, `${bucket}:guest_burst`, 6, 60))) return { ok: false, res: rl429(c) }
   const ip = (c.req.header('cf-connecting-ip') || 'anon').trim().slice(0, 64)
   const ipHash = await hashGuestIp(ip)
@@ -389,7 +397,7 @@ export async function guardAiOptional(
             c,
             403,
             'guest_quota_exceeded',
-            `今日 ${guestDailyLimit} 次免登录 AI 体验已用完，登录 Zalize 账号立领 10 次免费额度（每日签到再送 +3 次）`,
+            `今日 ${guestDailyLimit} 次免登录 AI 体验已用完，登录账号立领 10 次免费额度（每日签到再送 +3 次）`,
           ),
         }
       }
@@ -418,7 +426,7 @@ export async function guardAiOptional(
         c,
         403,
         'guest_quota_exceeded',
-        `今日 ${guestDailyLimit} 次免登录 AI 体验已用完，登录 Zalize 账号立领 10 次免费额度（每日签到再送 +3 次）`,
+        `今日 ${guestDailyLimit} 次免登录 AI 体验已用完，登录账号立领 10 次免费额度（每日签到再送 +3 次）`,
       ),
     }
   }

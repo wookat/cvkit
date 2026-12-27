@@ -221,7 +221,7 @@ export function EngagementPanel({
 
   const handleLike = async () => {
     if (!isAuthed) {
-      onRequireLogin?.(isEn ? 'Sign in to upvote this content.' : '点赞互动需先登录 Zalize 账号。')
+      onRequireLogin?.(isEn ? 'Sign in to upvote this content.' : '点赞互动需先登录账号。')
       return
     }
     setLiking(true)
@@ -237,7 +237,7 @@ export function EngagementPanel({
 
   const handleComment = async () => {
     if (!isAuthed) {
-      onRequireLogin?.(isEn ? 'Sign in to join the discussion.' : '发表评论需先登录 Zalize 账号。')
+      onRequireLogin?.(isEn ? 'Sign in to join the discussion.' : '发表评论需先登录账号。')
       return
     }
     const text = cmt.trim()

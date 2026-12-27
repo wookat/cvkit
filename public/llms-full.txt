@@ -73,6 +73,12 @@ Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then c
 
 - Chinese Homepage (简记 NoteCV): https://notecv.com/
 - English Global Homepage (NoteCV): https://notecv.com/en
+- English ATS Resume Templates: https://notecv.com/en/ats-resume-templates
+- English Master CV Archive Guide: https://notecv.com/en/master-cv
+- Free Zety Alternative: https://notecv.com/en/alternatives/zety
+- Free Resume.io Alternative: https://notecv.com/en/alternatives/resume-io
+- Privacy Policy (ZH / EN): https://notecv.com/privacy · https://notecv.com/en/privacy
+- Terms of Service (ZH / EN): https://notecv.com/terms · https://notecv.com/en/terms
 - Master CV Archive: https://notecv.com/master
 - 200 Flagship Templates: https://notecv.com/templates
 - Role Resume Guides Hub: https://notecv.com/jianli

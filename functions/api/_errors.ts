@@ -2,6 +2,7 @@
 import type { Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { ZodError } from 'zod'
+import { BRAND } from '../../shared/brand'
 import type { ApiProblem, ProblemFieldError } from '../../shared/types'
 
 export type ErrorCode =
@@ -63,7 +64,7 @@ export function problem(
 ): Response {
   const requestId = (c.get('requestId') as string | undefined) || c.req.header('x-request-id') || `req_${crypto.randomUUID()}`
   const body: ApiProblem = {
-    type: `https://codecv.zalize.com/errors/${code}`,
+    type: `${BRAND.defaultOrigin}/errors/${code}`,
     title: opts?.title || DEFAULT_TITLES[code],
     status,
     code,

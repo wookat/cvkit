@@ -199,7 +199,7 @@ export default function ResumeList({
 
   const setShareState = async (r: ResumeSummary, nextOn: boolean) => {
     if (!isAuthed) {
-      onRequireLogin?.('生成公开分享链接（/r/:id）需要将简历保存在云端，请先登录 Zalize 账号。')
+      onRequireLogin?.(isEn ? 'Sign in to create a cloud public share link (/r/:id).' : '生成公开分享链接（/r/:id）需要将简历保存在云端，请先登录账号。')
       return
     }
     if (isLocalId(r.id)) {
@@ -212,11 +212,11 @@ export default function ResumeList({
         const md = src.contentMd || ''
         const detected: string[] = []
         if (/(?:\+?86[\s-]?)?1[3-9]\d[\s-]?\d{4}[\s-]?\d{4}/.test(md)) detected.push('手机号')
-        if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(md)) detected.push('电子邮箱')
-        if (/家庭地址|家庭住址|联系地址/.test(md)) detected.push('家庭地址')
-        if (/身份证|证件号|\b[1-9]\d{5}(?:19|20)\d{9}[\dXx]\b/.test(md)) detected.push('身份证号')
+        if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(md)) detected.push(isEn ? 'Email address' : '电子邮箱')
+        if (/家庭地址|家庭住址|联系地址/.test(md)) detected.push(isEn ? 'Home address' : '家庭地址')
+        if (/身份证|证件号|\b[1-9]\d{5}(?:19|20)\d{9}[\dXx]\b/.test(md)) detected.push(isEn ? 'ID number' : '身份证号')
         if (/!\[[^\]]*\]\([^)]+\)/.test(md) || src.extras?.some(e => e.fieldKey === 'photo' && e.valueMd)) {
-          detected.push('照片/图片')
+          detected.push(isEn ? 'Photo / images' : '照片/图片')
         }
         const warnLines = isEn
           ? [
@@ -482,7 +482,7 @@ export default function ResumeList({
               onClick={async () => {
                 if (!isAuthed) {
                   onRequireLogin?.(
-                    isEn ? 'Sign in to Zalize to batch-enable public sharing.' : '批量开启公开分享需先登录 Zalize 账号。',
+                    isEn ? 'Sign in to batch-enable public sharing.' : '批量开启公开分享需先登录账号。',
                   )
                   return
                 }

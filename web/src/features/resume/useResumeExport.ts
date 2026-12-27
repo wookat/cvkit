@@ -3,7 +3,9 @@ import { useCallback, useRef, useState, type RefObject } from 'react'
 import { BRAND, brandWatermarkText } from '../../../../shared/brand'
 import { escapeAttr } from '../../../../shared/mth/utils'
 import { useFeedback } from '../../components/Feedback'
+import { trackFunnelEvent } from '../../core/analytics'
 import { api, ApiError } from '../../core/api/client'
+import { useI18n } from '../../core/i18n'
 import { skinHref, type CatalogEntry } from './composer'
 import { buildHighFidelityDocxBytes } from './docxExport'
 import { expandMediaUrlsForExport } from './imageMarkdown'
@@ -297,6 +299,7 @@ export function useResumeExport(params: {
   previewRef: RefObject<PreviewHandle | null>
 }) {
   const { toast } = useFeedback()
+  const { locale } = useI18n()
   const [exporting, setExporting] = useState<'' | 'pdf' | 'png'>('')
   const paramsRef = useRef(params)
   paramsRef.current = params
@@ -331,7 +334,8 @@ export function useResumeExport(params: {
         a.download = `${baseName}.${kind}`
         a.click()
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
-        toast(`已导出 ${kind.toUpperCase()}`, 'success')
+        trackFunnelEvent(kind === 'pdf' ? 'export_pdf' : 'export_png', locale)
+        toast(locale === 'en' ? `Exported ${kind.toUpperCase()}` : `已导出 ${kind.toUpperCase()}`, 'success')
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
         toast(`导出失败：${msg}`, 'error')
@@ -354,7 +358,8 @@ export function useResumeExport(params: {
       a.download = `${baseName}.md`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      toast('已下载 Markdown 源文件', 'success')
+      trackFunnelEvent('export_md', locale)
+      toast(locale === 'en' ? 'Downloaded Markdown (.md)' : '已下载 Markdown 源文件', 'success')
     },
     [toast],
   )
@@ -381,7 +386,11 @@ export function useResumeExport(params: {
         a.download = `${baseName}.docx`
         a.click()
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
-        toast('已导出高保真可编辑 Word (.docx)', 'success')
+        trackFunnelEvent('export_docx', locale)
+        toast(
+          locale === 'en' ? 'Exported editable Word (.docx)' : '已导出高保真可编辑 Word (.docx)',
+          'success',
+        )
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
         toast(`导出 Word 失败：${msg}`, 'error')
@@ -415,6 +424,7 @@ export function useResumeExport(params: {
     w.document.open()
     w.document.write(html)
     w.document.close()
+    trackFunnelEvent('export_pdf', locale)
     // 严格遵守 CSP script-src 'self'（无 inline script），等待样式/字体/图片就绪后再触发打印
     void waitForPrintDocumentReady(w).finally(() => {
       if (w.closed) return
