@@ -5,6 +5,10 @@ import type { Locale } from '../../core/i18n'
 export type GalleryCatKey = 'featured' | 'campus' | 'tech' | 'business' | 'academic' | 'global'
 
 export interface LandingCopy {
+  heroBadge: string
+  heroSub: string
+  quickCatsLabel: string
+  studioStatus: string
   heroStats: ReadonlyArray<{ value: string; label: string }>
   galleryHeading: string
   gallerySub: string
@@ -79,6 +83,10 @@ export interface LandingCopy {
 }
 
 const ZH: LandingCopy = {
+  heroBadge: '200+ 套原创专业版式 · 免登录免费导出 PDF / Word',
+  heroSub: '把教育、实习、项目统一记在大简历母库，按目标岗位一键派生定制简历，直接导出可复制文本的高清 PDF 与可编辑 Word。',
+  quickCatsLabel: '按场景快速选版式：',
+  studioStatus: '点击左侧经历分支实时联动 · 一页自动对齐',
   heroStats: [
     { value: '200+', label: '原创专业版式' },
     { value: '6 语种', label: 'A4 / US Letter 切换' },
@@ -202,6 +210,10 @@ const ZH: LandingCopy = {
 
 const ZH_TW: LandingCopy = {
   ...ZH,
+  heroBadge: '200+ 套原創專業版型 · 免登入免費匯出 PDF / Word',
+  heroSub: '將學歷、實習與專案集中記在大履歷母庫，依目標職缺一鍵派生專屬履歷，直接匯出可選取文字的高畫質 PDF 與可編輯 Word。',
+  quickCatsLabel: '依情境快速選版型：',
+  studioStatus: '點擊左側經歷分支即時連動 · 單頁自動對齊',
   heroStats: [
     { value: '200+', label: '原創專業版型' },
     { value: '6 語種', label: 'A4 / US Letter 切換' },
@@ -287,6 +299,10 @@ const ZH_TW: LandingCopy = {
 }
 
 const EN: LandingCopy = {
+  heroBadge: '200+ ATS-Clean Templates · Free PDF & Word Export',
+  heroSub: 'Keep every role, project, and publication in one Master CV. Branch a tailored resume for each job in seconds and export selectable PDF or editable Word free.',
+  quickCatsLabel: 'Jump to templates:',
+  studioStatus: 'Click any branch on the left to preview live · Auto 1-page fit',
   heroStats: [
     { value: '200+', label: 'ATS-Clean Templates' },
     { value: '6 Languages', label: 'US Letter & A4' },
@@ -422,6 +438,10 @@ const EN: LandingCopy = {
 
 const JA: LandingCopy = {
   ...EN,
+  heroBadge: '200種以上の洗練テンプレート · 登録不要でPDF / Word無料出力',
+  heroSub: '学歴・職歴・実績をマスター経歴庫に一度まとめ、応募職種に合わせて最適な履歴書・職務経歴書をワンクリック派生。',
+  quickCatsLabel: '目的別にテンプレートを見る：',
+  studioStatus: '左の経歴バリエーションをクリックしてリアルタイム切替',
   heroStats: [
     { value: '200+', label: '洗練テンプレート' },
     { value: '6言語', label: 'A4 / US Letter 対応' },
@@ -517,6 +537,10 @@ const JA: LandingCopy = {
 
 const KO: LandingCopy = {
   ...EN,
+  heroBadge: '200+ 검증된 템플릿 · 가입 없이 PDF / Word 무료 내보내기',
+  heroSub: '학력·경력·프로젝트를 마스터 경력함에 한 번만 정리하고, 지원 직무에 맞는 맞춤형 이력서를 원클릭으로 생성하세요.',
+  quickCatsLabel: '직무별 템플릿 바로가기:',
+  studioStatus: '왼쪽 경력 분기를 클릭해 실시간 미리보기 · 1페이지 자동 정렬',
   heroStats: [
     { value: '200+', label: '검증된 템플릿' },
     { value: '6개 언어', label: 'A4 / US Letter 전환' },
@@ -611,6 +635,10 @@ const KO: LandingCopy = {
 
 const DE: LandingCopy = {
   ...EN,
+  heroBadge: '200+ ATS-klare Vorlagen · Gratis PDF- & Word-Export',
+  heroSub: 'Pflegen Sie alle Stationen einmal im Master-CV, leiten Sie pro Stelle die passende Version ab und laden Sie durchsuchbares PDF & Word kostenlos herunter.',
+  quickCatsLabel: 'Direkt zu den Vorlagen:',
+  studioStatus: 'Variante links anklicken für Live-Vorschau · Automatische 1-Seiten-Passung',
   heroStats: [
     { value: '200+', label: 'ATS-klare Vorlagen' },
     { value: '6 Sprachen', label: 'DIN A4 & US Letter' },
@@ -717,6 +745,10 @@ const DE: LandingCopy = {
 
 const FR: LandingCopy = {
   ...EN,
+  heroBadge: '200+ modèles ATS épurés · Export PDF & Word gratuit',
+  heroSub: 'Centralisez tout votre parcours dans un seul Master CV, générez une version ciblée par offre en un clic et exportez gratuitement en PDF et Word.',
+  quickCatsLabel: 'Accès rapide aux modèles :',
+  studioStatus: 'Cliquez sur une variante à gauche pour prévisualiser · Ajustement 1 page',
   heroStats: [
     { value: '200+', label: 'Modèles ATS épurés' },
     { value: '6 langues', label: 'A4 & US Letter' },

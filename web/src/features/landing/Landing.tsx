@@ -317,7 +317,7 @@ export default function Landing({
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
       {/* 60px 纯白克制顶栏 */}
       <header className="sticky top-0 z-[var(--z-header)] h-[60px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1200px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="max-w-[1320px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <a
               href={homePath}
@@ -410,470 +410,555 @@ export default function Landing({
       </header>
 
       <main className="flex-1">
-        {/* 1. 明朗首屏 + 3 项硬核数字条 + 实时交互演示台 */}
-        <section className="max-w-[960px] mx-auto text-center pt-12 sm:pt-16 pb-10 px-5">
-          <h1
-            className={`text-[30px] sm:text-[44px] font-bold leading-[1.18] text-[var(--ink-primary)] ${
-              isZh ? 'tracking-normal' : 'tracking-[-0.03em]'
-            }`}
-          >
-            {t('landing.hero.h1')}
-          </h1>
-
-          <p className="mt-4 text-[15px] sm:text-[17px] text-[var(--ink-secondary)] max-w-[560px] mx-auto leading-relaxed">
-            {t('landing.hero.subtitle')}
-          </p>
-
-          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-[440px] sm:max-w-none mx-auto">
-            <Button
-              variant="primary"
-              size="lg"
-              iconRight="arrow-right"
-              className="w-full sm:w-auto px-6"
-              onClick={() => {
-                trackFunnelEvent('landing_cta', locale)
-                onEnter()
-              }}
-            >
-              {t('landing.hero.ctaStart')}
-            </Button>
-            <Button
-              variant="accent"
-              size="lg"
-              icon="layers"
-              className="w-full sm:w-auto px-6"
-              onClick={() => {
-                trackFunnelEvent('master_open', locale)
-                goMaster()
-              }}
-            >
-              {t('nav.master')}
-            </Button>
-            {onOpenResume && (
-              <QuickImportButton
-                size="lg"
-                variant="ghost"
-                className="w-full sm:w-auto"
-                onImported={onOpenResume}
-              />
-            )}
-          </div>
-
-          {/* 3 项数字信任条 */}
-          <div className="mt-8 inline-grid grid-cols-3 divide-x divide-[var(--border-default)] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)]/55 px-2 py-2.5">
-            {copy.heroStats.map(stat => (
-              <div key={stat.value} className="px-4 sm:px-6 text-center">
-                <div className="text-[15px] sm:text-[17px] font-bold text-[var(--ink-primary)]">{stat.value}</div>
-                <div className="text-[11.5px] text-[var(--ink-muted)] mt-0.5">{stat.label}</div>
+        {/* 1. 宽屏 12 栏非对称 Split Hero：左 5 栏核心价值 + CTA + 指标 + 快捷场景，右 7 栏首屏完整实时交互工作台 */}
+        <section className="max-w-[1320px] mx-auto px-4 sm:px-6 pt-6 pb-8 lg:pt-8 lg:pb-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 xl:gap-10 items-center">
+            {/* 左 5 栏：清晰品牌主张 + 行动按钮 + 硬核指标条 + 快捷分类入口 */}
+            <div className="lg:col-span-5 space-y-5 text-left">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[12px] font-semibold">
+                <Icon name="sparkles" size={13} />
+                <span>{copy.heroBadge}</span>
               </div>
-            ))}
-          </div>
-        </section>
 
-        {/* 1B. 首屏实时交互工作台 */}
-        <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pb-20">
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] canvas-stage p-4 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between gap-3 flex-wrap pb-3.5 border-b border-[var(--border-default)]/70">
-              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface-card)] border border-[var(--border-default)]">
-                <button
-                  type="button"
-                  aria-pressed={demoTab === 'master'}
-                  onClick={() => setDemoTab('master')}
-                  className={`min-h-7 px-3.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                    demoTab === 'master'
-                      ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
+              <h1
+                className={`text-[34px] sm:text-[42px] xl:text-[48px] font-bold leading-[1.15] text-[var(--ink-primary)] ${
+                  isZh ? 'tracking-normal' : 'tracking-[-0.03em]'
+                }`}
+              >
+                {locale === 'zh' ? (
+                  <>
+                    经历记一次，
+                    <br />
+                    <span className="text-[var(--accent-fg)]">简历随手出</span>
+                  </>
+                ) : locale === 'zh-TW' ? (
+                  <>
+                    經歷記一次，
+                    <br />
+                    <span className="text-[var(--accent-fg)]">履歷隨手出</span>
+                  </>
+                ) : (
+                  t('landing.hero.h1')
+                )}
+              </h1>
+
+              <p className="text-[15px] sm:text-[15.5px] text-[var(--ink-secondary)] leading-[1.7] max-w-[500px]">
+                {copy.heroSub}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  iconRight="arrow-right"
+                  className="px-6"
+                  onClick={() => {
+                    trackFunnelEvent('landing_cta', locale)
+                    onEnter()
+                  }}
+                >
+                  {t('landing.hero.ctaStart')}
+                </Button>
+                <Button
+                  variant="accent"
+                  size="lg"
+                  icon="layers"
+                  className="px-5"
+                  onClick={() => {
+                    trackFunnelEvent('master_open', locale)
+                    goMaster()
+                  }}
                 >
                   {t('nav.master')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={demoTab === 'form'}
-                  onClick={() => setDemoTab('form')}
-                  className={`min-h-7 px-3.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                    demoTab === 'form'
-                      ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {t('editor.mode.form')}
-                </button>
+                </Button>
+                {onOpenResume && (
+                  <QuickImportButton
+                    size="lg"
+                    variant="secondary"
+                    onImported={onOpenResume}
+                  />
+                )}
               </div>
 
-              <div className="flex items-center gap-3">
-                <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
+              {/* 满宽 3 项数字信任条 */}
+              <div className="grid grid-cols-3 divide-x divide-[var(--border-default)] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)]/70 py-3">
+                {copy.heroStats.map(stat => (
+                  <div key={stat.value} className="px-3 sm:px-4 text-center">
+                    <div className="text-[15px] sm:text-[16px] font-bold text-[var(--ink-primary)]">{stat.value}</div>
+                    <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 truncate">{stat.label}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 场景分类直达胶囊（点击直接切换下方模板墙并平滑定位） */}
+              <div className="space-y-2 pt-0.5">
+                <div className="text-[12px] font-medium text-[var(--ink-muted)]">{copy.quickCatsLabel}</div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {copy.galleryCats.map(cat => {
+                    const active = galleryCat === cat.key
+                    return (
+                      <button
+                        key={cat.key}
+                        type="button"
+                        onClick={() => {
+                          setGalleryCat(cat.key)
+                          document.getElementById('templates-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }}
+                        className={`h-7 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/40 font-semibold'
+                            : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             </div>
 
-            {demoTab === 'master' ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                <div className="lg:col-span-5 flex flex-col justify-between gap-3">
-                  <div className="space-y-2.5">
-                    <div
-                      onClick={() => setActiveMasterBlock('work')}
-                      className={`rounded-[var(--radius-xl)] border p-4 bg-[var(--surface-card)] cursor-pointer transition-colors space-y-2.5 ${
-                        activeMasterBlock === 'work'
-                          ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/35'
-                          : 'border-[var(--border-default)] hover:border-[var(--border-floating)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-muted)]">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#126CE0]" aria-hidden="true" />
-                          <span>{isZh ? '工作经历' : 'Experience'}</span>
-                        </span>
-                        <span className="font-studio-mono">2024 – {isZh ? '至今' : 'Now'}</span>
-                      </div>
-                      <div className="text-[14px] font-semibold text-[var(--ink-primary)]">
-                        {isZh ? '星云科技 · 平台研发' : 'Nebula AI · Platform Lead'}
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                        {MASTER_BRANCHES.map(b => {
-                          const on = activeBranch === b.key
-                          return (
-                            <button
-                              key={b.key}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={e => {
-                                e.stopPropagation()
-                                setActiveBranch(b.key)
-                                setActiveMasterBlock('work')
-                              }}
-                              className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium cursor-pointer transition-colors ${
-                                on
-                                  ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
-                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
-                              }`}
-                            >
-                              {isZh ? b.labelZh : b.labelEn}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-
+            {/* 右 7 栏：首屏完整呈现、绝不腰斩的实时交互简历工作台 */}
+            <div className="lg:col-span-7">
+              <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] canvas-stage p-3.5 sm:p-4 space-y-3">
+                {/* 顶栏：模式切换 + 主题色盘 + ATS 命中徽章 */}
+                <div className="flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-[var(--border-default)]/75">
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--surface-card)] border border-[var(--border-default)]">
                     <button
                       type="button"
-                      onClick={() => setActiveMasterBlock('edu')}
-                      className={`w-full text-left rounded-[var(--radius-xl)] border p-3.5 bg-[var(--surface-card)] cursor-pointer transition-colors space-y-1 ${
-                        activeMasterBlock === 'edu'
-                          ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/35'
-                          : 'border-[var(--border-default)] hover:border-[var(--border-floating)]'
+                      aria-pressed={demoTab === 'master'}
+                      onClick={() => setDemoTab('master')}
+                      className={`min-h-7 px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        demoTab === 'master'
+                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11.5px] text-[var(--ink-muted)]">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0E8A56]" aria-hidden="true" />
-                          <span>{isZh ? '教育背景' : 'Education'}</span>
-                        </span>
-                        <span className="font-studio-mono">2020 – 2023</span>
-                      </div>
-                      <div className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                        {isZh ? '浙江大学 · 计算机硕士' : 'Zhejiang Univ. · M.Eng CS'}
-                      </div>
+                      {t('nav.master')}
                     </button>
-
                     <button
                       type="button"
-                      onClick={() => setActiveMasterBlock('proj')}
-                      className={`w-full text-left rounded-[var(--radius-xl)] border p-3.5 bg-[var(--surface-card)] cursor-pointer transition-colors space-y-1 ${
-                        activeMasterBlock === 'proj'
-                          ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/35'
-                          : 'border-[var(--border-default)] hover:border-[var(--border-floating)]'
+                      aria-pressed={demoTab === 'form'}
+                      onClick={() => setDemoTab('form')}
+                      className={`min-h-7 px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        demoTab === 'form'
+                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11.5px] text-[var(--ink-muted)]">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#6D5CE7]" aria-hidden="true" />
-                          <span>{isZh ? '项目经历' : 'Projects'}</span>
-                        </span>
-                        <span className="font-studio-mono">2025 – {isZh ? '至今' : 'Now'}</span>
-                      </div>
-                      <div className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                        {isZh ? '轻记简历 · 实时文档引擎' : 'NoteCV · Live Layout Engine'}
-                      </div>
+                      {t('editor.mode.form')}
                     </button>
                   </div>
 
-                  <Button
-                    variant="primary"
-                    size="md"
-                    iconRight="arrow-right"
-                    className="w-full"
-                    onClick={() => {
-                      trackFunnelEvent('master_open', locale)
-                      goMaster()
-                    }}
-                  >
-                    {t('landing.demo.enter')}
-                  </Button>
+                  <div className="flex items-center gap-2.5">
+                    <SwatchPicker value={heroAccent} options={HERO_SWATCHES} onChange={setHeroAccent} />
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-semibold font-studio-mono">
+                      <Icon name="check" size={11} />
+                      <span>ATS 96%</span>
+                    </span>
+                  </div>
                 </div>
 
-                <div className="lg:col-span-7 flex flex-col items-center justify-center">
-                  <div className="w-full max-w-[430px]">
-                    <div className="aspect-[210/297] w-full bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.62] transition-colors">
-                      <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
-                        <div className="text-[17px] font-bold tracking-tight text-[#111114]">
-                          {showEnglishPaper ? 'Alex Chen' : '陈知行'}
+                {demoTab === 'master' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
+                    {/* 左侧母库卡片：点击分块或岗位分支实时驱动右侧纸面 */}
+                    <div className="md:col-span-5 flex flex-col justify-between gap-2.5">
+                      <div className="space-y-2">
+                        <div
+                          onClick={() => setActiveMasterBlock('work')}
+                          className={`rounded-[var(--radius-lg)] border p-3 bg-[var(--surface-card)] cursor-pointer transition-colors space-y-2 ${
+                            activeMasterBlock === 'work'
+                              ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/45'
+                              : 'border-[var(--border-default)] hover:border-[var(--border-floating)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#126CE0]" aria-hidden="true" />
+                              <span>{isZh ? '工作经历' : 'Experience'}</span>
+                            </span>
+                            <span className="font-studio-mono">2024–{isZh ? '至今' : 'Now'}</span>
+                          </div>
+                          <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                            {isZh ? '星云科技 · 平台研发' : 'Nebula AI · Platform Lead'}
+                          </div>
+                          <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                            {MASTER_BRANCHES.map(b => {
+                              const on = activeBranch === b.key
+                              return (
+                                <button
+                                  key={b.key}
+                                  type="button"
+                                  aria-pressed={on}
+                                  onClick={e => {
+                                    e.stopPropagation()
+                                    setActiveBranch(b.key)
+                                    setActiveMasterBlock('work')
+                                  }}
+                                  className={`h-6 px-2 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                                    on
+                                      ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                                      : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
+                                  }`}
+                                >
+                                  {isZh ? b.labelZh : b.labelEn}
+                                </button>
+                              )
+                            })}
+                          </div>
                         </div>
-                        <div className="text-[9.5px] text-[#52525B] mt-0.5">
-                          {showEnglishPaper
-                            ? 'San Francisco · alex@example.com · github.com/alexchen'
-                            : '上海 · 138-0571-8826 · chen@example.com · github.com/chen'}
-                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveMasterBlock('edu')}
+                          className={`w-full text-left rounded-[var(--radius-lg)] border p-3 bg-[var(--surface-card)] cursor-pointer transition-colors space-y-1 ${
+                            activeMasterBlock === 'edu'
+                              ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/45'
+                              : 'border-[var(--border-default)] hover:border-[var(--border-floating)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#0E8A56]" aria-hidden="true" />
+                              <span>{isZh ? '教育背景' : 'Education'}</span>
+                            </span>
+                            <span className="font-studio-mono">2020–2023</span>
+                          </div>
+                          <div className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                            {isZh ? '浙江大学 · 计算机硕士' : 'Zhejiang Univ. · M.Eng CS'}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-muted)]">
+                            {isZh ? 'GPA 3.92 / 4.0 · 国家奖学金' : 'GPA 3.92 / 4.0 · Merit Fellow'}
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveMasterBlock('proj')}
+                          className={`w-full text-left rounded-[var(--radius-lg)] border p-3 bg-[var(--surface-card)] cursor-pointer transition-colors space-y-1 ${
+                            activeMasterBlock === 'proj'
+                              ? 'border-[var(--brand-ring)] bg-[var(--surface-sky)]/45'
+                              : 'border-[var(--border-default)] hover:border-[var(--border-floating)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#6D5CE7]" aria-hidden="true" />
+                              <span>{isZh ? '项目经历' : 'Projects'}</span>
+                            </span>
+                            <span className="font-studio-mono">2025–{isZh ? '至今' : 'Now'}</span>
+                          </div>
+                          <div className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                            {isZh ? '轻记简历 · 实时文档引擎' : 'NoteCV · Live Layout Engine'}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-muted)]">
+                            {isZh ? '200 套官方版式 · 6 语种导出' : '200 templates · 6 languages'}
+                          </div>
+                        </button>
                       </div>
 
-                      <div
-                        className={`mb-2.5 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors ${
-                          activeMasterBlock === 'edu' ? 'bg-[#126CE0]/10' : ''
-                        }`}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        iconRight="arrow-right"
+                        className="w-full"
+                        onClick={() => {
+                          trackFunnelEvent('master_open', locale)
+                          goMaster()
+                        }}
                       >
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">
-                            {showEnglishPaper ? 'Education' : '教育背景'}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
-                          <span className="truncate">
-                            {showEnglishPaper
-                              ? 'Zhejiang University · M.Eng CS (GPA 3.92)'
-                              : '浙江大学 · 计算机科学与技术（硕士 · GPA 3.92）'}
-                          </span>
-                          <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
-                            2020–2023
-                          </span>
-                        </div>
-                      </div>
+                        {t('landing.demo.enter')}
+                      </Button>
+                    </div>
 
-                      <div
-                        className={`mb-2.5 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors ${
-                          activeMasterBlock === 'work' ? 'bg-[#126CE0]/10' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                            <span className="font-bold text-[10.5px] text-[#111114]">
-                              {showEnglishPaper ? 'Experience' : '工作经历'}
+                    {/* 右侧完整简历成稿纸面（100% 完整展示在首屏内） */}
+                    <div className="md:col-span-7 flex flex-col">
+                      <div className="w-full flex-1 bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-4 sm:p-5 text-[9.5px] leading-[1.55] flex flex-col justify-between transition-colors">
+                        <div>
+                          <div className="pb-2 mb-2.5 border-b flex items-baseline justify-between gap-2" style={{ borderColor: `${heroAccent}44` }}>
+                            <div>
+                              <div className="text-[15.5px] font-bold tracking-tight text-[#111114]">
+                                {showEnglishPaper ? 'Alex Chen' : '陈知行'}
+                              </div>
+                              <div className="text-[9px] text-[#52525B] mt-0.5">
+                                {showEnglishPaper
+                                  ? 'San Francisco · alex@example.com · github.com/alexchen'
+                                  : '上海 · 138-0571-8826 · chen@example.com · github.com/chen'}
+                              </div>
+                            </div>
+                            <span
+                              className="text-[8.5px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                              style={{ backgroundColor: `${heroAccent}16`, color: heroAccent }}
+                            >
+                              {isZh ? branchObj.labelZh : branchObj.labelEn}
                             </span>
                           </div>
-                          <span
-                            className="text-[8.5px] font-semibold px-1.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: `${heroAccent}18`, color: heroAccent }}
-                          >
-                            {isZh ? branchObj.labelZh : branchObj.labelEn}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
-                          <span className="truncate">
-                            {showEnglishPaper
-                              ? `Nebula AI · ${branchObj.roleEn}`
-                              : `星云科技 · ${branchObj.roleZh}`}
-                          </span>
-                          <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
-                            {showEnglishPaper ? '2024–Now' : '2024–至今'}
-                          </span>
-                        </div>
-                        <ul className="list-disc pl-4 mt-1 space-y-1 text-[#3F3F46]">
-                          {(showEnglishPaper ? branchObj.bulletsEn : branchObj.bulletsZh).map(line => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      </div>
 
-                      <div
-                        className={`mb-2.5 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors ${
-                          activeMasterBlock === 'proj' ? 'bg-[#126CE0]/10' : ''
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">
-                            {showEnglishPaper ? 'Projects' : '项目经历'}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline justify-between font-semibold text-[#18181B]">
-                          <span className="truncate">
-                            {showEnglishPaper
-                              ? 'NoteCV · Multi-Column Layout Engine'
-                              : '轻记简历 · 多栏实时排版引擎'}
-                          </span>
-                          <span className="font-studio-mono font-normal text-[#71717A] text-[9px] shrink-0">
-                            {showEnglishPaper ? '2025–Now' : '2025–至今'}
-                          </span>
-                        </div>
-                        <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[#3F3F46]">
-                          <li>
-                            {showEnglishPaper
-                              ? 'Built 200 calibrated templates with clean PDF & editable Word export.'
-                              : '支持 200 套版式一键切换与高清 PDF / 可编辑 Word 导出。'}
-                          </li>
-                        </ul>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">
-                            {showEnglishPaper ? 'Skills' : '专业技能'}
-                          </span>
-                        </div>
-                        <div className="text-[#3F3F46]">
-                          TypeScript · React · Go · Distributed Systems · Cloud Architecture
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                <div className="lg:col-span-5 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] p-4 flex flex-col justify-between gap-4">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
-                        {t('landing.demo.layoutLabel')}
-                      </span>
-                      <div className="inline-flex rounded-[var(--radius-md)] border border-[var(--border-default)] p-0.5 bg-[var(--surface-subtle)]">
-                        {(['2col', '3col'] as const).map(c => (
-                          <button
-                            key={c}
-                            type="button"
-                            onClick={() => setDemoCols(c)}
-                            className={`h-6 px-2.5 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors ${
-                              demoCols === c
-                                ? 'bg-[var(--surface-card)] text-[var(--ink-primary)]'
-                                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                          <div
+                            className={`mb-2 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors ${
+                              activeMasterBlock === 'edu' ? 'bg-[#126CE0]/10' : ''
                             }`}
                           >
-                            {c === '2col' ? t('landing.demo.col2') : t('landing.demo.col3')}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                              <span className="font-bold text-[10px] text-[#111114]">
+                                {showEnglishPaper ? 'Education' : '教育背景'}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline justify-between font-semibold text-[#18181B] gap-2">
+                              <span className="truncate">
+                                {showEnglishPaper
+                                  ? 'Zhejiang University · M.Eng CS (GPA 3.92)'
+                                  : '浙江大学 · 计算机科学与技术（硕士 · GPA 3.92）'}
+                              </span>
+                              <span className="font-studio-mono font-normal text-[#71717A] text-[8.5px] shrink-0">
+                                2020–2023
+                              </span>
+                            </div>
+                          </div>
 
-                    <div className="space-y-2">
-                      {(
-                        [
-                          ['intern1', isZh ? '字节跳动 · 算法实习' : 'ByteDance · ML Intern'],
-                          ['intern2', isZh ? '阿里云 · 系统研发' : 'Alibaba Cloud · Systems'],
-                          ['research', isZh ? '顶会论文与专利' : 'Publications & Patents'],
-                        ] as const
-                      ).map(([k, label]) => (
-                        <div
-                          key={k}
-                          className="flex items-center justify-between px-3 py-2.5 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50"
-                        >
-                          <span className="text-[12.5px] text-[var(--ink-primary)] font-medium">{label}</span>
-                          <Switch
-                            checked={entries[k]}
-                            onCheckedChange={val => setEntries(prev => ({ ...prev, [k]: val }))}
-                            label={label}
-                            hideLabel
-                          />
+                          <div
+                            className={`mb-2 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors ${
+                              activeMasterBlock === 'work' ? 'bg-[#126CE0]/10' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                              <span className="font-bold text-[10px] text-[#111114]">
+                                {showEnglishPaper ? 'Experience' : '工作经历'}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline justify-between font-semibold text-[#18181B] gap-2">
+                              <span className="truncate">
+                                {showEnglishPaper
+                                  ? `Nebula AI · ${branchObj.roleEn}`
+                                  : `星云科技 · ${branchObj.roleZh}`}
+                              </span>
+                              <span className="font-studio-mono font-normal text-[#71717A] text-[8.5px] shrink-0">
+                                {showEnglishPaper ? '2024–Now' : '2024–至今'}
+                              </span>
+                            </div>
+                            <ul className="list-disc pl-3.5 mt-1 space-y-0.5 text-[#3F3F46]">
+                              {(showEnglishPaper ? branchObj.bulletsEn : branchObj.bulletsZh).map(line => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div
+                            className={`mb-2 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors ${
+                              activeMasterBlock === 'proj' ? 'bg-[#126CE0]/10' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                              <span className="font-bold text-[10px] text-[#111114]">
+                                {showEnglishPaper ? 'Projects' : '项目经历'}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline justify-between font-semibold text-[#18181B] gap-2">
+                              <span className="truncate">
+                                {showEnglishPaper
+                                  ? 'NoteCV · Multi-Column Layout Engine'
+                                  : '轻记简历 · 多栏实时排版引擎'}
+                              </span>
+                              <span className="font-studio-mono font-normal text-[#71717A] text-[8.5px] shrink-0">
+                                {showEnglishPaper ? '2025–Now' : '2025–至今'}
+                              </span>
+                            </div>
+                            <ul className="list-disc pl-3.5 mt-0.5 space-y-0.5 text-[#3F3F46]">
+                              <li>
+                                {showEnglishPaper
+                                  ? 'Built 200 calibrated templates with clean PDF & editable Word export.'
+                                  : '支持 200 套版式一键切换与高清 PDF / 可编辑 Word 导出。'}
+                              </li>
+                            </ul>
+                          </div>
                         </div>
-                      ))}
+
+                        <div className="pt-2 border-t border-[#E4E4E7]">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                            <span className="font-bold text-[10px] text-[#111114]">
+                              {showEnglishPaper ? 'Skills' : '专业技能'}
+                            </span>
+                          </div>
+                          <div className="text-[#3F3F46]">
+                            TypeScript · React · Go · Distributed Systems · Cloud Architecture
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
+                    <div className="md:col-span-5 rounded-[var(--radius-lg)] bg-[var(--surface-card)] border border-[var(--border-default)] p-3.5 flex flex-col justify-between gap-3">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12px] font-semibold text-[var(--ink-primary)]">
+                            {t('landing.demo.layoutLabel')}
+                          </span>
+                          <div className="inline-flex rounded-[var(--radius-md)] border border-[var(--border-default)] p-0.5 bg-[var(--surface-subtle)]">
+                            {(['2col', '3col'] as const).map(c => (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() => setDemoCols(c)}
+                                className={`h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium cursor-pointer transition-colors ${
+                                  demoCols === c
+                                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)]'
+                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                                }`}
+                              >
+                                {c === '2col' ? t('landing.demo.col2') : t('landing.demo.col3')}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
 
-                  <Button variant="primary" size="md" iconRight="arrow-right" className="w-full" onClick={onEnter}>
-                    {t('landing.demo.enter')}
-                  </Button>
-                </div>
-
-                <div className="lg:col-span-7 flex items-center justify-center">
-                  <div className="w-full max-w-[430px] aspect-[210/297] bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-5 sm:p-6 overflow-hidden text-[10px] leading-[1.62]">
-                    <div className="pb-2.5 mb-3 border-b" style={{ borderColor: `${heroAccent}44` }}>
-                      <div className="text-[17px] font-bold text-[#111114]">{isZh ? '林见微' : 'Mia Lin'}</div>
-                      <div className="text-[9.5px] text-[#52525B] mt-0.5">
-                        {isZh ? '产品与研发 · mia@example.com' : 'Product & Engineering · mia@example.com'}
+                        <div className="space-y-2">
+                          {(
+                            [
+                              ['intern1', isZh ? '字节跳动 · 算法实习' : 'ByteDance · ML Intern'],
+                              ['intern2', isZh ? '阿里云 · 系统研发' : 'Alibaba Cloud · Systems'],
+                              ['research', isZh ? '顶会论文与专利' : 'Publications & Patents'],
+                            ] as const
+                          ).map(([k, label]) => (
+                            <div
+                              key={k}
+                              className="flex items-center justify-between px-3 py-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50"
+                            >
+                              <span className="text-[12px] text-[var(--ink-primary)] font-medium">{label}</span>
+                              <Switch
+                                checked={entries[k]}
+                                onCheckedChange={val => setEntries(prev => ({ ...prev, [k]: val }))}
+                                label={label}
+                                hideLabel
+                              />
+                            </div>
+                          ))}
+                        </div>
                       </div>
+
+                      <Button variant="primary" size="sm" iconRight="arrow-right" className="w-full" onClick={onEnter}>
+                        {t('landing.demo.enter')}
+                      </Button>
                     </div>
 
-                    {entries.intern1 && (
-                      <div className="mb-3">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">
-                            {isZh ? '实习经历' : 'Experience'}
-                          </span>
+                    <div className="md:col-span-7 flex flex-col">
+                      <div className="w-full flex-1 bg-[#FFFFFF] text-[#18181B] border border-[var(--border-floating)] rounded-[var(--radius-sm)] p-4 sm:p-5 text-[9.5px] leading-[1.55]">
+                        <div className="pb-2 mb-2.5 border-b" style={{ borderColor: `${heroAccent}44` }}>
+                          <div className="text-[15.5px] font-bold text-[#111114]">{isZh ? '林见微' : 'Mia Lin'}</div>
+                          <div className="text-[9px] text-[#52525B] mt-0.5">
+                            {isZh ? '产品与研发 · mia@example.com' : 'Product & Engineering · mia@example.com'}
+                          </div>
                         </div>
-                        <div
-                          className={`grid gap-1 font-semibold text-[#18181B] ${
-                            demoCols === '3col' ? 'grid-cols-3' : 'grid-cols-2'
-                          }`}
-                        >
-                          <span>{isZh ? '字节跳动' : 'ByteDance'}</span>
-                          {demoCols === '3col' && (
-                            <span className="text-center font-normal text-[#52525B]">
-                              {isZh ? '算法实习' : 'ML Intern'}
-                            </span>
-                          )}
-                          <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
-                            2025.06–09
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[#3F3F46]">
-                          {isZh
-                            ? '优化检索重排链路，核心指标提升 6.4%，延迟下降 32%。'
-                            : 'Optimized ranking pipeline, improving CTR by 6.4% and cutting latency by 32%.'}
-                        </p>
-                      </div>
-                    )}
 
-                    {entries.intern2 && (
-                      <div className="mb-3">
-                        <div
-                          className={`grid gap-1 font-semibold text-[#18181B] ${
-                            demoCols === '3col' ? 'grid-cols-3' : 'grid-cols-2'
-                          }`}
-                        >
-                          <span>{isZh ? '阿里云' : 'Alibaba Cloud'}</span>
-                          {demoCols === '3col' && (
-                            <span className="text-center font-normal text-[#52525B]">
-                              {isZh ? '系统研发' : 'Systems'}
-                            </span>
-                          )}
-                          <span className="text-right font-studio-mono font-normal text-[#71717A] text-[9px]">
-                            2024.07–09
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[#3F3F46]">
-                          {isZh
-                            ? '改造时序写入缓冲，单节点吞吐提升 2.1 倍。'
-                            : 'Reworked ingestion buffer, doubling single-node throughput.'}
-                        </p>
-                      </div>
-                    )}
+                        {entries.intern1 && (
+                          <div className="mb-2.5">
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                              <span className="font-bold text-[10px] text-[#111114]">
+                                {isZh ? '实习经历' : 'Experience'}
+                              </span>
+                            </div>
+                            <div
+                              className={`grid gap-1 font-semibold text-[#18181B] ${
+                                demoCols === '3col' ? 'grid-cols-3' : 'grid-cols-2'
+                              }`}
+                            >
+                              <span>{isZh ? '字节跳动' : 'ByteDance'}</span>
+                              {demoCols === '3col' && (
+                                <span className="text-center font-normal text-[#52525B]">
+                                  {isZh ? '算法实习' : 'ML Intern'}
+                                </span>
+                              )}
+                              <span className="text-right font-studio-mono font-normal text-[#71717A] text-[8.5px]">
+                                2025.06–09
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[#3F3F46]">
+                              {isZh
+                                ? '优化检索重排链路，核心指标提升 6.4%，延迟下降 32%。'
+                                : 'Optimized ranking pipeline, improving CTR by 6.4% and cutting latency by 32%.'}
+                            </p>
+                          </div>
+                        )}
 
-                    {entries.research && (
-                      <div>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
-                          <span className="font-bold text-[10.5px] text-[#111114]">
-                            {isZh ? '科研与发表' : 'Research'}
-                          </span>
-                        </div>
-                        <p className="text-[#3F3F46]">
-                          {isZh
-                            ? '以第一作者发表国际顶会论文 1 篇，获国家发明专利 2 项。'
-                            : 'First-author top-tier conference paper and 2 granted patents.'}
-                        </p>
+                        {entries.intern2 && (
+                          <div className="mb-2.5">
+                            <div
+                              className={`grid gap-1 font-semibold text-[#18181B] ${
+                                demoCols === '3col' ? 'grid-cols-3' : 'grid-cols-2'
+                              }`}
+                            >
+                              <span>{isZh ? '阿里云' : 'Alibaba Cloud'}</span>
+                              {demoCols === '3col' && (
+                                <span className="text-center font-normal text-[#52525B]">
+                                  {isZh ? '系统研发' : 'Systems'}
+                                </span>
+                              )}
+                              <span className="text-right font-studio-mono font-normal text-[#71717A] text-[8.5px]">
+                                2024.07–09
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[#3F3F46]">
+                              {isZh
+                                ? '改造时序写入缓冲，单节点吞吐提升 2.1 倍。'
+                                : 'Reworked ingestion buffer, doubling single-node throughput.'}
+                            </p>
+                          </div>
+                        )}
+
+                        {entries.research && (
+                          <div>
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <span className="w-1.5 h-1.5 rounded-[1.5px]" style={{ backgroundColor: heroAccent }} />
+                              <span className="font-bold text-[10px] text-[#111114]">
+                                {isZh ? '科研与发表' : 'Research'}
+                              </span>
+                            </div>
+                            <p className="text-[#3F3F46]">
+                              {isZh
+                                ? '以第一作者发表国际顶会论文 1 篇，获国家发明专利 2 项。'
+                                : 'First-author top-tier conference paper and 2 granted patents.'}
+                            </p>
+                          </div>
+                        )}
                       </div>
-                    )}
+                    </div>
+                  </div>
+                )}
+
+                {/* 底部画布状态条：实时联动提示 + 多格式免费导出徽章 */}
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-2.5 border-t border-[var(--border-default)]/75 text-[11px] text-[var(--ink-muted)]">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-success-fg)]" aria-hidden="true" />
+                    <span>{copy.studioStatus}</span>
+                  </span>
+                  <div className="flex items-center gap-1 font-studio-mono text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)]">
+                      A4 / Letter
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)]">
+                      PDF
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)]">
+                      DOCX
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)]">
+                      PNG
+                    </span>
                   </div>
                 </div>
               </div>
-            )}
+            </div>
           </div>
         </section>
 
-        {/* 2. 互动分类模板画廊（对标 Resume.io / FlowCV：6 大分类胶囊即时切换 + PDF/DOCX 标注） */}
-        <section className="border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45 py-16 sm:py-20">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-7">
+        {/* 2. 互动分类模板画廊（紧接首屏，1920p 下首屏底部直接露出彩色真实模板墙） */}
+        <section id="templates-showcase" className="border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45 py-10 sm:py-14">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-7">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
                 <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)] leading-tight">
@@ -955,8 +1040,8 @@ export default function Landing({
         </section>
 
         {/* 3. 产品实景展台 #1（左图右文）：大简历母库 — 1 份母库一键派生 3 份不同岗位简历 */}
-        <section className="py-16 sm:py-24 border-t border-[var(--border-default)]">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* 左：可视化母库 → 3 份派生简历互动图景 */}
             <div className="lg:col-span-7 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-5 sm:p-7 space-y-4">
               {/* 母库源头卡 */}
@@ -1055,8 +1140,8 @@ export default function Landing({
         </section>
 
         {/* 4. 产品实景展台 #2（左文右图）：AI 口语变 STAR + 实时 JD 关键词雷达 */}
-        <section className="py-16 sm:py-24 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-5 space-y-5 order-2 lg:order-1">
               <Badge tone="accent" size="md">{copy.showcase2.eyebrow}</Badge>
               <h2 className="text-[24px] sm:text-[30px] font-bold leading-[1.22] text-[var(--ink-primary)]">
@@ -1137,8 +1222,8 @@ export default function Landing({
         </section>
 
         {/* 5. 产品实景展台 #3（左图右文）：全球 6 语种 × A4 / US Letter & 无照 ATS 实时切换 */}
-        <section className="py-16 sm:py-24 border-t border-[var(--border-default)]">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-7 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-5 sm:p-6 space-y-4">
               {/* 互动纸幅 & 无照开关条 */}
               <div className="flex items-center justify-between gap-3 flex-wrap rounded-[var(--radius-lg)] bg-[var(--surface-card)] border border-[var(--border-default)] px-4 py-2.5">
@@ -1236,8 +1321,8 @@ export default function Landing({
         </section>
 
         {/* 6. 三步清晰流程 */}
-        <section className="py-16 sm:py-20 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-9">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-9">
             <div className="text-center max-w-[600px] mx-auto">
               <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)]">
                 {copy.stepsHeading}
@@ -1263,8 +1348,8 @@ export default function Landing({
         </section>
 
         {/* 7. 8 大场景直达网格 + 开放 AI 助手协作卡 */}
-        <section className="py-16 sm:py-20 border-t border-[var(--border-default)]">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-12">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-12">
             <div className="space-y-7">
               <div className="text-center max-w-[620px] mx-auto">
                 <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)]">
@@ -1336,8 +1421,8 @@ export default function Landing({
         </section>
 
         {/* 8. 折叠式常见问题（默认收起，页面干净不臃肿） */}
-        <section className="py-16 sm:py-20 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
-          <div className="max-w-[820px] mx-auto px-4 sm:px-6 space-y-7">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
+          <div className="max-w-[920px] mx-auto px-4 sm:px-6 space-y-7">
             <div className="text-center">
               <h2 className="text-[24px] sm:text-[28px] font-bold text-[var(--ink-primary)]">
                 {copy.faqHeading}
@@ -1357,8 +1442,8 @@ export default function Landing({
         </section>
 
         {/* 9. 收口行动区 */}
-        <section className="py-16 sm:py-20 border-t border-[var(--border-default)]">
-          <div className="max-w-[960px] mx-auto px-4 sm:px-6">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
             <div className="rounded-[var(--radius-xl)] border border-[var(--brand-ring)]/40 bg-[var(--surface-sky)] px-6 py-12 sm:px-12 text-center space-y-5">
               <h2 className="text-[24px] sm:text-[32px] font-bold text-[var(--ink-primary)]">
                 {copy.ctaTitle}
@@ -1399,7 +1484,7 @@ export default function Landing({
 
       {/* 结构化 4 栏页脚 */}
       <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-10 px-4 sm:px-6 text-[12.5px] text-[var(--ink-muted)]">
-        <div className="max-w-[1160px] mx-auto space-y-8">
+        <div className="max-w-[1320px] mx-auto space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             <div className="space-y-2.5">
               <a href={homePath} className="inline-flex items-center gap-2 font-bold text-[15px] text-[var(--ink-primary)]">
