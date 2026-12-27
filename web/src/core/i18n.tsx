@@ -33,7 +33,7 @@ const ZH = {
   'nav.loginLocal': '本地模式 · 登录',
   'nav.login': '登录',
   'nav.logout': '退出登录',
-  'nav.homeTitle': '返回 cvkit 官网首页',
+  'nav.homeTitle': '返回 简记 NoteCV 官网首页',
   'nav.themeToLight': '切换至浅色画布',
   'nav.themeToDark': '切换至深色画布',
   'nav.langSwitch': '切换语言 (Switch to English)',
@@ -295,7 +295,7 @@ const EN: Record<I18nKey, string> = {
   'nav.loginLocal': 'Local · Sign in',
   'nav.login': 'Sign in',
   'nav.logout': 'Sign out',
-  'nav.homeTitle': 'Back to cvkit home',
+  'nav.homeTitle': 'Back to NoteCV home',
   'nav.themeToLight': 'Switch to light canvas',
   'nav.themeToDark': 'Switch to dark canvas',
   'nav.langSwitch': 'Switch language (切换中文)',
@@ -532,7 +532,19 @@ export const I18N_DICT: Readonly<Record<Locale, Readonly<Record<I18nKey, string>
   en: EN,
 }
 
-export function detectInitialLocale(stored: string | null | undefined, browserLang: string | null | undefined): Locale {
+export function detectInitialLocale(
+  stored: string | null | undefined,
+  browserLang: string | null | undefined,
+  pathname?: string,
+  search?: string,
+): Locale {
+  const cleanPath = (pathname || '').replace(/\/+$/, '')
+  if (cleanPath === '/en' || cleanPath.startsWith('/en/')) return 'en'
+  if (cleanPath === '/zh' || cleanPath.startsWith('/zh/')) return 'zh'
+  if (search) {
+    const qLang = new URLSearchParams(search).get('lang')?.trim().toLowerCase()
+    if (qLang === 'en' || qLang === 'zh') return qLang
+  }
   if (stored === 'zh' || stored === 'en') return stored
   const lang = (browserLang || '').trim().toLowerCase()
   if (!lang) return 'zh'
@@ -569,7 +581,12 @@ function readStoredLocale(): string | null {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() =>
-    detectInitialLocale(readStoredLocale(), typeof navigator !== 'undefined' ? navigator.language : ''),
+    detectInitialLocale(
+      readStoredLocale(),
+      typeof navigator !== 'undefined' ? navigator.language : '',
+      typeof location !== 'undefined' ? location.pathname : '',
+      typeof location !== 'undefined' ? location.search : '',
+    ),
   )
 
   useEffect(() => {

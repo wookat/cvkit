@@ -144,6 +144,11 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     return { page: staticPage, templateId: '', exampleId: '' }
   }
 
+  // /en 与 /zh 显式语言落地页路由（直接渲染对应语言的正式官网落地页）
+  if (cleanPath === '/en' || cleanPath === '/zh') {
+    return { page: 'landing', templateId: '', exampleId: '' }
+  }
+
   // 根路径 `/` 始终展示正式产品官网落地页，工作台与模板社区使用显式路径 `/templates`、`/resumes`
   return {
     page: 'landing',

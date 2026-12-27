@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# cvkit macOS / Linux 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
+# 简记 NoteCV (cvkit) macOS / Linux 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
 # 用法：
-#   CVKIT_TOKEN='cvk_xxx' curl -fsSL 'https://codecv.zalize.com/setup.sh' | bash
-#   CVKIT_TOKEN='cvk_xxx' curl -fsSL 'https://codecv.zalize.com/setup.sh' | bash -s -- --bridge
+#   CVKIT_TOKEN='cvk_xxx' curl -fsSL 'https://notecv.com/setup.sh' | bash
+#   CVKIT_TOKEN='cvk_xxx' curl -fsSL 'https://notecv.com/setup.sh' | bash -s -- --bridge
 set -euo pipefail
 
 TOKEN="${CVKIT_TOKEN:-}"
-SERVER="${CVKIT_SERVER:-https://codecv.zalize.com}"
+SERVER="${CVKIT_SERVER:-https://notecv.com}"
 RUNNER="${CVKIT_RUNNER:-auto}"
 WORKSPACE="${CVKIT_WORKSPACE:-}"
 RUN_BRIDGE=0

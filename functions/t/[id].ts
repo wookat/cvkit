@@ -21,7 +21,7 @@ export const onRequestGet: PagesFunction = async context => {
   const name = d.name || `简历模板 ${id}`
   const desc = (d.description || '').slice(0, 160)
   const tags: string[] = Array.isArray(d.tags) ? d.tags : []
-  const title = `${name} - 免费在线简历模板 | cvkit`
+  const title = `${name} - 免费在线简历模板 | ${BRAND.nameZh}`
   const cover = coverHref(id, d.slug)
   const rel = occupationsForTemplate(id)
   const metaDesc = desc || `${name}免费在线简历模板，免登录在线填表、画布直改与 Markdown 编辑，支持大简历母库一键套用及免费高清 PDF / PNG / Word 导出。`
@@ -85,7 +85,7 @@ ${ssrHeaderHtml('templates')}
 <h1>${esc(name)}</h1>
 <div>${tags.map(t => `<span class="tag">${esc(String(t))}</span>`).join('')}</div>
 <p>${esc(desc)}</p>
-<p>使用 cvkit 免登录在线编辑此模板：支持原始源码 / 标准 MD / 画布直改 / AI Agent MCP 四种模式，一键导出高清 PDF / PNG / Markdown。</p>
+<p>使用 ${esc(BRAND.nameZh)} 免登录在线编辑此模板：支持原始源码 / 标准 MD / 画布直改 / AI Agent MCP 四种模式，一键导出高清 PDF / PNG / Word / Markdown。</p>
 <a class="cta" href="/editor?tpl=${esc(id)}">免费使用此模板 →</a>${rel.length ? `<p class="rel" style="margin-top:18px;font-size:13.5px">相关职业：${rel.map(o => `<a href="/jianli/${esc(o.slug)}">${esc(o.name)}简历模板</a> · <a href="/jianli/${esc(o.slug)}/zenmexie">${esc(o.name)}简历怎么写</a>`).join('　')}</p>` : ''}
 </div></div></div></main></body></html>`
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600', 'content-security-policy': CSP_HEADER, 'x-content-type-options': 'nosniff' } })

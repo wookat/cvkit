@@ -1,6 +1,7 @@
 // 产品官网落地页（/）：纯白晴蓝扁平设计系统 · 统一品牌主标 · 交互式「大简历母库多分支 / 极简填表」双模演示 · 三大核心壁垒 · 8 套跨行业精选 · GEO 对比表 & FAQ
 import { useState } from 'react'
-import { BRAND, brandHostOf } from '../../../../shared/brand'
+import { BRAND, brandDisplayName, brandHostOf } from '../../../../shared/brand'
+import { detectRegionProfile } from '../../../../shared/localeRegion'
 import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
 import { useI18n } from '../../core/i18n'
@@ -148,13 +149,13 @@ const COMPARE_ROWS: ReadonlyArray<{
 }> = [
   {
     dimZh: '免登录与导出收费',
-    dimEn: 'No-login & Export',
+    dimEn: 'No-Login & Pricing',
     cvkitZh: '免登录即写，高清矢量 PDF / PNG / 可编辑 Word / MD 免费导出',
-    cvkitEn: 'Start without login; free vector PDF, PNG, editable Word & MD export',
+    cvkitEn: 'Start without login; free vector PDF, PNG, editable .docx & MD — zero $29/mo renewal trap',
     wordZh: '本地免费，但手动调边距与换页耗时易错位',
-    wordEn: 'Free locally, tedious manual margins and page breaks',
+    wordEn: 'Free locally, tedious manual spacing and broken page breaks',
     paidZh: '多数需先注册，导出高清 PDF 或换模板常遇付费墙',
-    paidEn: 'Account required; PDF export & templates often paywalled',
+    paidEn: 'Free tier stuck on .txt; $2 trial auto-renews at ~$26–$30 every 4 weeks',
   },
   {
     dimZh: '多岗位版本管理',
@@ -200,40 +201,40 @@ const COMPARE_ROWS: ReadonlyArray<{
 
 const LANDING_FAQS: ReadonlyArray<{ qZh: string; aZh: string; qEn: string; aEn: string }> = [
   {
-    qZh: 'cvkit 制作和导出 PDF / Word 简历真的免费吗？必须先注册登录吗？',
-    aZh: '打开 cvkit 即可直接挑选模板或建立大简历母库，无需注册登录，草稿自动保存在本地浏览器。基础编辑、全部 200 套官方旗舰模板切换，以及高清矢量 PDF、PNG、可编辑 Word（.docx）和 Markdown 导出均免费可用；登录账号后额外获得多端云同步、公开分享页与个人 MCP 令牌。',
-    qEn: 'Is cvkit really free to edit and export PDF / Word resumes, and do I need an account?',
-    aEn: 'You can start immediately in your browser without signing up. Core editing, all 200 official flagship templates, and vector PDF, PNG, editable Word (.docx), and Markdown exports are free. Signing in adds cloud sync, shareable links, and personal MCP tokens.',
+    qZh: '简记 NoteCV 制作和导出 PDF / Word 简历真的免费吗？必须先注册登录吗？',
+    aZh: '打开简记 NoteCV 即可直接挑选模板或建立大简历母库，无需注册登录，草稿自动保存在本地浏览器。基础编辑、全部 200 套官方旗舰模板切换，以及高清矢量 PDF、PNG、可编辑 Word（.docx）和 Markdown 导出均免费可用；登录账号后额外获得多端云同步、公开分享页与个人 MCP 令牌。',
+    qEn: 'Is NoteCV really free without a $29/month subscription trap?',
+    aEn: 'Yes. Start immediately in your browser without signing up. Core editing, all 200 official flagship templates, and selectable vector PDF, PNG, editable Word (.docx), and Markdown exports are free — with zero surprise 4-week auto-renewals.',
   },
   {
     qZh: '什么是「大简历母库」？它和普通做一份简历有什么区别？',
-    aZh: '普通简历工具每投一个岗位都要复制一份文档反复删改。cvkit 的大简历母库让你像维护个人档案馆一样，把所有教育、实习、工作、科研、项目与个人/学术信息一次性录全；同一段经历可以派生多个岗位侧重分支（如后端高并发版、全栈版、一页精简版、英文版），投递时粘贴目标 JD 即可一键勾选匹配分支并套用任意模板生成定制简历。',
+    aZh: '普通简历工具每投一个岗位都要复制一份文档反复删改。简记 NoteCV 的大简历母库让你像维护个人档案馆一样，把所有教育、实习、工作、科研、项目与个人/学术信息一次性录全；同一段经历可以派生多个岗位侧重分支（如后端高并发版、全栈版、一页精简版、英文版），投递时粘贴目标 JD 即可一键勾选匹配分支并套用任意模板生成定制简历。',
     qEn: 'What is the Master CV Archive and how does it differ from a regular resume file?',
-    aEn: 'Instead of juggling 10 separate Word files, the Master CV Archive stores all your education, work, research, projects, and personal/academic details in one place. Each experience supports multiple role-specific branches, so you can paste any job description and derive a tailored resume in one click.',
+    aEn: 'Instead of juggling 10 separate Word files, NoteCV Master CV Archive stores all your education, work, research, projects, and personal/academic details in one place. Each experience supports multiple role-specific branches, so you can paste any job description and derive a tailored resume in one click.',
   },
   {
     qZh: '导出的简历能通过大厂和外企的 ATS 机筛系统吗？',
-    aZh: '可以。cvkit 导出的矢量 PDF 与 .docx 保留干净、按正常阅读顺序排列的可复制文字层，不会使用破坏解析的浮层文本框或整页截图。编辑器内置 ATS 关键词体检工具，可对照目标 JD 实时检查关键词覆盖、量化成果密度与模块完整度。',
-    qEn: 'Are exported resumes compatible with enterprise ATS screeners?',
-    aEn: 'Yes. Exported PDFs and .docx files keep clean selectable text in natural reading order with zero floating text-box traps. You can also run the built-in ATS audit against any JD to inspect keyword coverage and impact quantification.',
+    aZh: '可以。简记 NoteCV 导出的矢量 PDF 与 .docx 保留干净、按正常阅读顺序排列的可复制文字层，不会使用破坏解析的浮层文本框或整页截图。编辑器内置 ATS 关键词体检工具，可对照目标 JD 实时检查关键词覆盖、量化成果密度与模块完整度。',
+    qEn: 'Are exported resumes compatible with US, UK, and European ATS screeners?',
+    aEn: 'Yes. Exported PDFs and .docx files keep clean selectable text in natural reading order with zero floating text-box traps, photo-free US Letter & A4 layouts, and an instant built-in ATS keyword audit.',
   },
   {
     qZh: '大简历母库里填写了身份证号、家庭地址等隐私信息安全吗？',
     aZh: '大简历母库支持完整记录个人档案以便日常查阅与网申填表；当你按 JD 派生投递简历或调用 AI 助手润色时，系统会自动脱敏隐藏身份证号、详细家庭地址与紧急联系人，且默认不把附件图片带入投递简历，避免隐私误泄。',
-    qEn: 'How are sensitive personal details protected inside the Master CV Archive?',
-    aEn: 'ID numbers, full street addresses, and emergency contacts stay in your private archive only. Whenever you derive a tailored resume or invoke AI rewriting, cvkit automatically redacts those fields and omits attachment images by default.',
+    qEn: 'How does NoteCV protect GDPR privacy and sensitive personal details?',
+    aEn: 'NoteCV is local-first in your browser with no forced cloud upload. ID numbers, full street addresses, and emergency contacts stay in your private archive only and are automatically redacted whenever you derive a resume or call AI rewriting.',
   },
   {
     qZh: '支持英文、日文、韩文、德法语简历以及 US Letter 纸幅吗？',
     aZh: '支持。200 套官方旗舰模板涵盖中、英、日、韩、德、法 6 种纯语种简历版式，覆盖欧美外企、日企履历书/职务经历书、海外申博学术 CV 等场景，并支持 A4（210×297mm）与 US Letter（8.5×11in）双纸幅一键切换。',
-    qEn: 'Does cvkit support multi-language resumes and US Letter paper size?',
-    aEn: 'Yes. The 200 flagship templates cover Chinese, English, Japanese, Korean, German, and French layouts with 1-click switching between A4 (210×297 mm) and US Letter (8.5×11 in).',
+    qEn: 'Does NoteCV support multi-language resumes and both US Letter and A4?',
+    aEn: 'Yes. The 200 flagship templates cover English, Chinese, Japanese, Korean, German, and French layouts with 1-click switching between US Letter (8.5×11 in) and A4 (210×297 mm).',
   },
   {
     qZh: '怎么用本地的 Claude Code、Codex、Antigravity 或 Cursor 帮我改简历？',
-    aZh: '在账号中心生成一个个人 cvk_* 令牌后，可按「使用指南 → MCP 接入」或 /install.md 一句话接入 cvkit 的 39 工具标准 MCP 接口（/api/mcp）。本地 Agent 可直接读取你的大简历母库、新增岗位分支、精确按行改写简历并做 ATS 审计，你还能在实时导播台同步查看每一处修改。',
+    aZh: '在账号中心生成一个个人 cvk_* 令牌后，可按「使用指南 → MCP 接入」或 /install.md 一句话接入简记 NoteCV 的 39 工具标准 MCP 接口（/api/mcp）。本地 Agent 可直接读取你的大简历母库、新增岗位分支、精确按行改写简历并做 ATS 审计，你还能在实时导播台同步查看每一处修改。',
     qEn: 'How can I connect Claude Code, Codex, Antigravity, or Cursor via MCP?',
-    aEn: 'Create a personal cvk_* token in Account Settings and connect any MCP client to the /api/mcp endpoint (39 tools) using the 1-line guide at /docs/mcp-setup. Your agent can update your Master CV, patch resumes line-by-line, and stream edits to Live Watch.',
+    aEn: 'Create a personal token in Account Settings and connect any MCP client to /api/mcp (39 tools) using the 1-line guide at /docs/mcp-setup. Your agent can update your Master CV, patch resumes line-by-line, and stream edits to Live Watch.',
   },
 ] as const
 
@@ -283,6 +284,8 @@ export default function Landing({
   const { dark, toggleDark } = useTheme()
   const { locale, toggleLocale, t } = useI18n()
   const isEn = locale === 'en'
+  const brandLabel = brandDisplayName(locale)
+  const regionProfile = detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale)
 
   const [demoTab, setDemoTab] = useState<'master' | 'form'>('master')
   const [heroAccent, setHeroAccent] = useState('#126CE0')
@@ -301,11 +304,11 @@ export default function Landing({
         <div className="max-w-[1200px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <a
-              href="/"
+              href={isEn ? '/en' : '/'}
               className="flex items-center gap-2 font-bold text-[16px] tracking-normal text-[var(--ink-primary)] shrink-0"
             >
               <BrandMark size={22} />
-              <span>cvkit</span>
+              <span>{brandLabel}</span>
             </a>
             <nav aria-label="官网导航" className="hidden md:flex items-center gap-1 text-[13px] font-medium">
               <button
@@ -480,9 +483,9 @@ export default function Landing({
           {/* 4 项硬核事实信任条 */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12.5px] text-[var(--ink-secondary)]">
             {[
-              isEn ? 'No sign-up to start' : '免登录即写，草稿存本地',
+              isEn ? 'No sign-up · Zero $29/mo trap' : '免登录即写，草稿存本地',
               isEn ? 'Free vector PDF & editable .docx' : '矢量 PDF / Word 免费导出',
-              isEn ? '6 languages · A4 & US Letter' : '6 语种 · A4 / US Letter',
+              isEn ? regionProfile.badgeEn : regionProfile.badgeZh,
               isEn ? 'Cloud AI Agent + 39-tool MCP' : '云端 AI Agent + 39 工具 MCP',
             ].map(item => (
               <span key={item} className="inline-flex items-center gap-1.5">
@@ -1049,7 +1052,7 @@ export default function Landing({
         <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-16 space-y-6">
           <div className="text-center max-w-[680px] mx-auto space-y-1.5">
             <h2 className="text-[20px] sm:text-[24px] font-bold tracking-normal text-[var(--ink-primary)]">
-              {isEn ? 'Three Core Pillars Built for Real Job Searches' : '一次沉淀，终身复用：cvkit 的三大核心能力'}
+              {isEn ? 'Three Core Pillars Built for Real Global Job Searches' : `一次沉淀，终身复用：${BRAND.shortZh}的三大核心能力`}
             </h2>
             <p className="text-[13.5px] text-[var(--ink-secondary)]">
               {isEn
@@ -1211,11 +1214,11 @@ export default function Landing({
         <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-16 space-y-5">
           <div className="text-center max-w-[680px] mx-auto space-y-1.5">
             <h2 className="text-[20px] sm:text-[24px] font-bold tracking-normal text-[var(--ink-primary)]">
-              {isEn ? 'How cvkit Compares to Word & Paid Resume Sites' : '为什么越来越多求职者改用 cvkit'}
+              {isEn ? 'NoteCV vs Zety / Resume.io vs Word' : `为什么越来越多求职者改用${brandLabel}`}
             </h2>
             <p className="text-[13px] text-[var(--ink-secondary)]">
               {isEn
-                ? 'A transparent, side-by-side look at workflow speed, multi-role management, ATS compatibility, and export cost.'
+                ? 'A transparent, side-by-side look at pricing honesty, Master CV multi-role branching, ATS readiness, and MCP support.'
                 : '从免登录体验、多岗位分支维护、排版稳定性到高清 PDF / Word 导出成本，一眼看清差异。'}
             </p>
           </div>
@@ -1230,14 +1233,14 @@ export default function Landing({
                   <th className="py-3.5 px-4 font-semibold text-[var(--accent-fg)] bg-[var(--surface-sky)] w-[32%]">
                     <span className="inline-flex items-center gap-2">
                       <BrandMark size={16} />
-                      <span>cvkit</span>
+                      <span>{brandLabel}</span>
                     </span>
                   </th>
                   <th className="py-3.5 px-4 font-semibold text-[var(--ink-secondary)] w-[25%]">
-                    {isEn ? 'Word / WPS' : 'Word / WPS'}
+                    {isEn ? 'Word / Google Docs' : 'Word / WPS'}
                   </th>
                   <th className="py-3.5 px-4 font-semibold text-[var(--ink-secondary)] w-[25%]">
-                    {isEn ? 'Traditional Paid Builders' : '传统收费简历网站'}
+                    {isEn ? 'Zety / Resume.io' : '传统收费简历网站'}
                   </th>
                 </tr>
               </thead>
@@ -1341,14 +1344,14 @@ export default function Landing({
         <div className="max-w-[1200px] mx-auto space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             <div className="col-span-2 md:col-span-1 space-y-2.5">
-              <a href="/" className="inline-flex items-center gap-2 font-bold text-[15px] text-[var(--ink-primary)]">
+              <a href={isEn ? '/en' : '/'} className="inline-flex items-center gap-2 font-bold text-[15px] text-[var(--ink-primary)]">
                 <BrandMark size={20} />
-                <span>{BRAND.name}</span>
+                <span>{brandLabel}</span>
               </a>
               <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">
                 {isEn
-                  ? 'No-login Master CV Archive & all-industry resume studio with 200 flagship templates and 39-tool MCP.'
-                  : '免登录全行业大简历母库与在线简历工作台，提供 200 套官方旗舰模板、多模态 AI Agent 与 39 工具 MCP。'}
+                  ? regionProfile.complianceNoteEn
+                  : regionProfile.complianceNoteZh}
               </p>
               <div className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
                 {brandHostOf(typeof location !== 'undefined' ? location.origin : '')}
@@ -1417,14 +1420,14 @@ export default function Landing({
 
           <div className="pt-5 border-t border-[var(--border-default)] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11.5px]">
             <span>
-              © {new Date().getFullYear()} {BRAND.name} · {isEn ? 'Free Online Resume & Master CV Studio' : '免费在线简历与大简历母库工作台'}
+              © {new Date().getFullYear()} {brandLabel} · {isEn ? 'Free Master CV & Global Resume Studio' : '免费在线简历与大简历母库工作台'}
             </span>
             <div className="flex items-center gap-4">
+              <a href={isEn ? '/' : '/en'} className="hover:text-[var(--ink-primary)]">
+                {isEn ? '中文版 (简记)' : 'English (/en)'}
+              </a>
               <a href="/jianli/qianduan/fanwen" className="hover:text-[var(--ink-primary)]">
                 前端简历范文
-              </a>
-              <a href="/jianli/kaoyan-fushi" className="hover:text-[var(--ink-primary)]">
-                考研复试模板
               </a>
               <a href="/sitemap.xml" className="hover:text-[var(--ink-primary)] font-studio-mono">
                 sitemap.xml

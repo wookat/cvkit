@@ -11,10 +11,10 @@
 
 将以下文件下载到标准 Skill 目录（优先全局 `~/.agents/skills/cvkit/`；若当前为项目级工作区也可同时写入 `.agents/skills/cvkit/`；若检测到 `~/.claude/` 存在也同步一份到 `~/.claude/skills/cvkit/`）：
 
-- 基础地址：`https://codecv.zalize.com/skills/cvkit`
+- 基础地址：`https://notecv.com/skills/cvkit`
 - 必下文件清单（共 12 份）：
-  1. `SKILL.md` → `https://codecv.zalize.com/skills/cvkit/SKILL.md`
-  2. `references/syntax.md` → `https://codecv.zalize.com/skills/cvkit/references/syntax.md`
+  1. `SKILL.md` → `https://notecv.com/skills/cvkit/SKILL.md`
+  2. `references/syntax.md` → `https://notecv.com/skills/cvkit/references/syntax.md`
   3. `references/playbooks/01-campus-intern.md`
   4. `references/playbooks/02-social-career-change.md`
   5. `references/playbooks/03-executive-freelance-founder.md`
@@ -30,49 +30,49 @@
 
 - **macOS / Linux**:
   ```bash
-  CVKIT_TOKEN="<USER_TOKEN>" curl -fsSL "https://codecv.zalize.com/setup.sh" | bash
+  CVKIT_TOKEN="<USER_TOKEN>" curl -fsSL "https://notecv.com/setup.sh" | bash
   ```
 - **Windows PowerShell**:
   ```powershell
-  $env:CVKIT_TOKEN="<USER_TOKEN>"; & ([scriptblock]::Create((irm "https://codecv.zalize.com/setup.ps1").TrimStart([char]0xFEFF)))
+  $env:CVKIT_TOKEN="<USER_TOKEN>"; & ([scriptblock]::Create((irm "https://notecv.com/setup.ps1").TrimStart([char]0xFEFF)))
   ```
 
 ---
 
 ## Step 2 · 按当前客户端类型自动接入 cvkit MCP Server
 
-MCP Endpoint：`https://codecv.zalize.com/api/mcp`（Streamable HTTP，Header：`Authorization: Bearer <USER_TOKEN>`）
+MCP Endpoint：`https://notecv.com/api/mcp`（Streamable HTTP，Header：`Authorization: Bearer <USER_TOKEN>`）
 
 请根据你当前所处的客户端自动执行对应配置（若 Step 1 已运行官方 `setup.sh` / `setup.ps1`，请核对配置文件已包含 `cvkit`）：
 
 1. **Claude Code**（`--scope user` 全局生效）：
    ```bash
-   claude mcp add --scope user --transport http cvkit "https://codecv.zalize.com/api/mcp" --header "Authorization: Bearer <USER_TOKEN>"
+   claude mcp add --scope user --transport http cvkit "https://notecv.com/api/mcp" --header "Authorization: Bearer <USER_TOKEN>"
    ```
 2. **Codex CLI (`~/.codex/config.toml`)**：合并写入以下区块（若已存在 `[mcp_servers.cvkit]` 则原地更新）：
    ```toml
    [mcp_servers.cvkit]
-   url = "https://codecv.zalize.com/api/mcp"
+   url = "https://notecv.com/api/mcp"
    http_headers = { Authorization = "Bearer <USER_TOKEN>" }
    ```
 3. **Antigravity (`~/.gemini/config/mcp_config.json`)**：在 `mcpServers` 下合并写入：
    ```json
    "cvkit": {
-     "serverUrl": "https://codecv.zalize.com/api/mcp",
+     "serverUrl": "https://notecv.com/api/mcp",
      "headers": { "Authorization": "Bearer <USER_TOKEN>" }
    }
    ```
 4. **Cursor (`~/.cursor/mcp.json` 或 `.cursor/mcp.json`)**：在 `mcpServers` 下合并写入：
    ```json
    "cvkit": {
-     "url": "https://codecv.zalize.com/api/mcp",
+     "url": "https://notecv.com/api/mcp",
      "headers": { "Authorization": "Bearer <USER_TOKEN>" }
    }
    ```
 5. **Windsurf (`~/.codeium/windsurf/mcp_config.json`)**：在 `mcpServers` 下合并写入：
    ```json
    "cvkit": {
-     "serverUrl": "https://codecv.zalize.com/api/mcp",
+     "serverUrl": "https://notecv.com/api/mcp",
      "headers": { "Authorization": "Bearer <USER_TOKEN>" }
    }
    ```
@@ -83,7 +83,7 @@ MCP Endpoint：`https://codecv.zalize.com/api/mcp`（Streamable HTTP，Header：
 
 1. 若当前会话已立即加载 MCP 工具，直接调用 `template_list({ limit: 3 })` 验证返回 200 套官方旗舰模板成功；
 2. 若当前客户端需要重启会话才能加载新写入的 MCP 配置，可先用 HTTP 请求验证令牌有效：
-   `GET https://codecv.zalize.com/api/resumes`（携带 `Authorization: Bearer <USER_TOKEN>`，返回 `200` 即认证成功），并提醒用户「**新开一轮对话或重启客户端即可自动启用全部 39 个 cvkit MCP 工具**」。
+   `GET https://notecv.com/api/resumes`（携带 `Authorization: Bearer <USER_TOKEN>`，返回 `200` 即认证成功），并提醒用户「**新开一轮对话或重启客户端即可自动启用全部 39 个 cvkit MCP 工具**」。
 3. 安装成功后，用简洁中文告诉用户：
    - ✅ 已安装 cvkit Skill + 10 份全场景 Playbook（覆盖 22 种求职/升学/学术/出海场景 + 8 类人群 + 16 行业 KPI）；
    - ✅ 已完成 39 个 MCP 工具接入并校验令牌有效（公测阶段云端简历不限数量，网页端「账号与会员 → 会员与测试礼包」可免费一键领取 Pro / Max 会员）；

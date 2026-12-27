@@ -1,10 +1,10 @@
-# cvkit Windows 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
+# 简记 NoteCV (cvkit) Windows 一键安装与接入脚本（Skill + 10 套全场景 Playbook + MCP 自动配置 + 可选本地 Bridge）
 # 用法：
-#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://codecv.zalize.com/setup.ps1').TrimStart([char]0xFEFF)))
-#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://codecv.zalize.com/setup.ps1').TrimStart([char]0xFEFF))) -Bridge
+#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://notecv.com/setup.ps1').TrimStart([char]0xFEFF)))
+#   $env:CVKIT_TOKEN='cvk_xxx'; & ([scriptblock]::Create((irm 'https://notecv.com/setup.ps1').TrimStart([char]0xFEFF))) -Bridge
 param(
   [string]$Token = $env:CVKIT_TOKEN,
-  [string]$Server = $(if ($env:CVKIT_SERVER) { $env:CVKIT_SERVER } else { 'https://codecv.zalize.com' }),
+  [string]$Server = $(if ($env:CVKIT_SERVER) { $env:CVKIT_SERVER } else { 'https://notecv.com' }),
   [string]$Runner = $(if ($env:CVKIT_RUNNER) { $env:CVKIT_RUNNER } else { 'auto' }),
   [string]$Workspace = $env:CVKIT_WORKSPACE,
   [switch]$Bridge,

@@ -1,7 +1,7 @@
 {
-  "name": "cvkit — 大简历母库与全行业在线简历工作台",
-  "short_name": "cvkit",
-  "description": "免登录在线简历制作与大简历母库工作台：200 套官方旗舰多语种模板、AI Agent、39 工具 MCP，免费导出高清 PDF 与可编辑 Word。",
+  "name": "简记 NoteCV — 大简历母库与全球在线简历工作台",
+  "short_name": "NoteCV",
+  "description": "免登录在线简历制作与大简历母库工作台：200 套 6 语种官方旗舰模板、多岗位分支与按 JD 派生、AI Agent 与 39 工具 MCP，免费导出高清 PDF 与可编辑 Word。",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

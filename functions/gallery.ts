@@ -34,16 +34,16 @@ export const onRequestGet: PagesFunction = async context => {
       {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
-        name: 'cvkit 简历广场 — 用户公开简历案例库',
-        description: 'cvkit 用户公开分享的真实简历案例库，覆盖前后端、算法、产品、数据、考研等岗位，一键套用同款模板。',
+        name: `${BRAND.nameZh} 简历广场 — 用户公开简历案例库`,
+        description: `${BRAND.nameZh} 用户公开分享的真实简历案例库，覆盖前后端、算法、产品、数据、考研等岗位，一键套用同款模板。`,
         url: canonical,
       },
     ]
     const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
-<title>简历广场 | cvkit——用户真实简历案例库</title>
-<meta name="description" content="cvkit 用户公开分享的中文简历案例库，覆盖前端/后端/算法/产品等岗位，一键套用同款模板。">
-<meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(canonical)}"><meta property="og:title" content="简历广场 | cvkit——用户真实简历案例库"><meta property="og:description" content="浏览真实公开简历排版案例，支持一键套用同款官方旗舰模板免费制作。"><meta property="og:image" content="${esc(ogImg)}">
+<title>简历广场 | ${esc(BRAND.nameZh)}——用户真实简历案例库</title>
+<meta name="description" content="${esc(BRAND.nameZh)} 用户公开分享的中文简历案例库，覆盖前端/后端/算法/产品等岗位，一键套用同款模板。">
+<meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(canonical)}"><meta property="og:title" content="简历广场 | ${esc(BRAND.nameZh)}——用户真实简历案例库"><meta property="og:description" content="浏览真实公开简历排版案例，支持一键套用同款官方旗舰模板免费制作。"><meta property="og:image" content="${esc(ogImg)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(ogImg)}">
 <link rel="canonical" href="${esc(canonical)}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">

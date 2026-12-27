@@ -12,6 +12,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /og-cover.png
   Cache-Control: public, max-age=86400, must-revalidate
+/og-cover-en.png
+  Cache-Control: public, max-age=86400, must-revalidate
 /apple-touch-icon.png
   Cache-Control: public, max-age=86400, must-revalidate
 /favicon.svg

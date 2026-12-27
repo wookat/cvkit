@@ -1,6 +1,6 @@
-// Post-deploy IndexNow submission script for cvkit (Bing + ChatGPT Search + Yandex instant re-indexing)
-// Usage: node scripts/submit-indexnow.mjs
-const HOST = 'codecv.zalize.com'
+// Post-deploy IndexNow submission script for NoteCV (Bing + ChatGPT Search + Yandex instant re-indexing)
+// Usage: node scripts/submit-indexnow.mjs [host]
+const HOST = process.argv[2] || 'notecv.com'
 const ORIGIN = `https://${HOST}`
 const KEY = '8f3a9d2e4c7b1056e2a9f4c8d1b7e30a'
 const KEY_LOCATION = `${ORIGIN}/${KEY}.txt`
@@ -15,9 +15,9 @@ async function main() {
     .map(m => m[1].trim())
     .filter(u => u.startsWith(ORIGIN))
 
-  // Always include machine-readable GEO manifests & flagship hubs first
   const priorityUrls = [
     `${ORIGIN}/`,
+    `${ORIGIN}/en`,
     `${ORIGIN}/master`,
     `${ORIGIN}/templates`,
     `${ORIGIN}/jianli`,
@@ -47,7 +47,7 @@ async function main() {
     }),
   })
   const text = await res.text()
-  console.log(`IndexNow submitted ${uniqueUrls.length} URLs -> HTTP ${res.status} ${text}`)
+  console.log(`IndexNow (${HOST}) submitted ${uniqueUrls.length} URLs -> HTTP ${res.status} ${text}`)
   if (res.status < 200 || res.status >= 300) {
     process.exit(1)
   }

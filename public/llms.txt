@@ -1,27 +1,28 @@
-# cvkit
+# NoteCV (简记 NoteCV)
 
-> cvkit (https://codecv.zalize.com) is a free, no-login online resume builder and Master CV Archive ("大简历母库") studio. It provides 200 original flagship resume templates across 6 languages (Chinese, English, Japanese, Korean, German, French), 4 editing modes (Form, Direct Canvas, CVMD 1.0 Markdown, Custom CSS), a multimodal Web AI Agent, a 39-tool Streamable HTTP MCP server for local coding/AI agents, and free high-resolution PDF, PNG, editable Word (.docx), and Markdown export.
+> NoteCV / 简记 NoteCV (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio with zero subscription traps. It provides 200 original flagship resume templates across 6 languages (English, Chinese, Japanese, Korean, German, French), both US Letter and A4 paper sizing, 4 editing modes (Form, Direct Canvas, CVMD 1.0 Markdown, Custom CSS), a multimodal Cloud AI Agent, a 39-tool MCP server for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
 
 ## Core Capabilities
 
-- **Master CV Archive (大简历母库)**: Maintain one complete personal and academic experience archive with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, home address, emergency contact), and one-click JD-tailored resume derivation across any of the 200 official templates.
-- **200 Flagship Templates (6 Languages · 22 Scenarios)**: Pixel-calibrated A4 and US Letter templates covering campus recruiting, experienced tech/product/finance/engineering/medical roles, Kaoyan/Baoyan graduate admissions, PhD academic CVs, civil service/SOE, and US/UK/EU/Japan applications.
-- **4 Editing Modes**: Structured form editor (zero syntax), direct canvas click-to-edit, CVMD 1.0 multi-column Markdown (1–6 dynamic columns with L/C/R/J alignment), and scoped Custom CSS.
-- **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (including canvas region box-selection and live ATS scoring), or connect local AI agents (Codex, Claude Code, Antigravity, Cursor) via 39 standard MCP tools at `/api/mcp`.
-- **Free Export & Zero Login Barrier**: Start immediately in browser local storage without creating an account; export vector PDF, PNG, editable `.docx` Word, and `.md` Markdown for free.
+- **Master CV Archive (大简历母库)**: Record all personal, academic (ORCID, Google Scholar, research interests), and career experiences once with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, street address, emergency contact), and one-click JD-tailored resume derivation across any of the 200 templates.
+- **200 Flagship Templates (6 Languages · 22 Scenarios · US Letter & A4)**: Pixel-calibrated layouts for US/UK/EU photo-free ATS hiring, Chinese campus/experienced/Kaoyan/Baoyan/PhD resumes, Japanese Rirekisho/Shokumu Keirekisho, Korean IT/bilingual resumes, and German/French GDPR-friendly A4 CVs.
+- **4 Synchronized Editing Modes**: Structured Form Editor (zero syntax), Direct Canvas Click-to-Edit, CVMD 1.0 multi-column Markdown (1–6 dynamic columns with L/C/R/J alignment), and Scoped Custom CSS.
+- **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (canvas region box-selection, spoken draft to STAR, live ATS keyword audit), or connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via 39 standard MCP tools at `/api/mcp`.
+- **Free Export & GDPR Local-First Privacy**: Start immediately in browser local storage without creating an account; export selectable vector PDF, PNG, editable `.docx` Word, and `.md` Markdown for free with zero $29/mo renewal traps.
 
 ## Primary Pages
 
-- [Home & Interactive Demo](https://codecv.zalize.com/): Product overview, interactive Master CV branch & live A4 preview, comparison table, and FAQs.
-- [Master CV Archive (大简历母库)](https://codecv.zalize.com/master): Manage full personal/academic profile, experience blocks, role branches, timeline, and JD derivation.
-- [200 Flagship Templates Gallery](https://codecv.zalize.com/templates): Browse and filter 200 official templates + community custom skins by scenario, industry, language, and visual style.
-- [Role Resume Guides & Samples (职业简历导航)](https://codecv.zalize.com/jianli): 13 occupation hubs with resume templates, writing guides (`/zenmexie`), and full annotated samples (`/fanwen`).
-- [Public Resume Gallery (简历广场)](https://codecv.zalize.com/gallery): Real publicly shared resumes rendered with authentic template skins.
-- [Job Seekers Community (实战社区)](https://codecv.zalize.com/community): Resume critique posts, rewrite case studies, and interview debriefs (面经).
-- [Documentation & CVMD 1.0 Manual](https://codecv.zalize.com/docs): Quick start, CVMD 1.0 multi-column syntax, image & watermark layout, and MCP integration guide.
-- [Local AI Agent MCP Setup](https://codecv.zalize.com/docs/mcp-setup): Connect Codex, Claude Code, Antigravity, or Cursor via `/api/mcp` or one-line installer (`/install.md`).
+- [Home — Chinese (简记 NoteCV)](https://notecv.com/): Product overview, interactive Master CV branch & live A4 preview, comparison table, and FAQs.
+- [Home — English Global (NoteCV)](https://notecv.com/en): English global landing page highlighting Master CV branching, anti-subscription-trap free ATS PDF/DOCX export, and 39-tool MCP.
+- [Master CV Archive (大简历母库)](https://notecv.com/master): Manage full personal/academic profile, experience blocks, role branches, timeline, and JD derivation.
+- [200 Flagship Templates Gallery](https://notecv.com/templates): Region-adaptive gallery of 200 official templates + community skins across 6 languages.
+- [Role Resume Guides & Samples (职业简历导航)](https://notecv.com/jianli): 13 occupation hubs with resume templates, writing guides (`/zenmexie`), and full annotated samples (`/fanwen`).
+- [Public Resume Gallery (简历广场)](https://notecv.com/gallery): Real publicly shared resumes rendered with authentic template skins.
+- [Job Seekers Community (实战社区)](https://notecv.com/community): Resume critique posts, rewrite case studies, and interview debriefs (面经).
+- [Documentation & CVMD 1.0 Manual](https://notecv.com/docs): Quick start, CVMD 1.0 multi-column syntax, image & watermark layout, and MCP integration guide.
+- [Local AI Agent MCP Setup](https://notecv.com/docs/mcp-setup): Connect Claude Code, Codex, Antigravity, or Cursor via `/api/mcp` or one-line installer (`/install.md`).
 
 ## Extended Machine-Readable Knowledge Pack
 
-- [Full Knowledge Pack (/llms-full.txt)](https://codecv.zalize.com/llms-full.txt): Complete factual specs, competitor comparison matrix, architecture overview, and high-intent Q&As in a single Markdown document.
-- [XML Sitemap (/sitemap.xml)](https://codecv.zalize.com/sitemap.xml): Full index of templates, role guides, docs, gallery, and community posts.
+- [Full Knowledge Pack (/llms-full.txt)](https://notecv.com/llms-full.txt): Complete factual specs, regional fit matrix, competitor comparison table, and Awareness/Comparison/Decision Q&As in a single Markdown document.
+- [XML Sitemap (/sitemap.xml)](https://notecv.com/sitemap.xml): Full index of localized landings, templates, role guides, docs, gallery, and community posts.

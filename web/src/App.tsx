@@ -1,5 +1,6 @@
 // cvkit 主应用壳：48px Figma Studio UI3 扁平顶栏 + 懒加载 ⌘K 命令面板 + 56px 移动端底部 4-Tab 导航 + SPA History 路由 + 静默 SSO
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { brandDisplayName } from '../../shared/brand'
 import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
 import LoginPromptModal from './components/LoginPromptModal'
@@ -336,11 +337,11 @@ export default function App() {
             className="inline-flex items-center gap-2 font-semibold text-[15px] tracking-normal text-[var(--ink-primary)] mr-1 sm:mr-3 cursor-pointer shrink-0"
           >
             <BrandMark size={20} />
-            <span>cvkit</span>
+            <span>{brandDisplayName(locale)}</span>
           </button>
 
           <span className="lg:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
-            {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : 'cvkit'}
+            {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : brandDisplayName(locale)}
           </span>
 
           <nav aria-label="主导航" className="hidden lg:flex items-center gap-1.5">

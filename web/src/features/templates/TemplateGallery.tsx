@@ -1,5 +1,6 @@
 // 旗舰模板社区：官方旗舰 (200) · 社区原创 · 我的收藏 | 四态排序（默认推荐/猜你喜欢/使用最多/最热门）| 正交四轴筛选（6 纯语种 × 8 场景 × 7 行业 × 7 风格）
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { detectRegionProfile } from '../../../../shared/localeRegion'
 import { DEFAULT_TEMPLATE_ID, type TemplateLang } from '../../../../shared/templateCatalogMeta'
 import type { CommunityTemplateItem, TemplateStatEntry } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
@@ -138,7 +139,11 @@ export default function TemplateGallery({
     [favs, usedTemplateIds, signalRev],
   )
 
-  const browserLang: TemplateLang = locale === 'en' ? 'en' : 'zh'
+  const regionProfile = useMemo(
+    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale),
+    [locale],
+  )
+  const browserLang: TemplateLang = regionProfile.preferredTemplateLang
 
   const shown = useMemo(() => {
     if (tab === 'community') return []
@@ -332,7 +337,14 @@ export default function TemplateGallery({
                 ? `${shownCommunity.length} / ${communityTpls.length}`
                 : tr('tpl.count', { shown: shown.length, total: ALL_ENTRIES.length })}
             </Badge>
+            <Badge tone="neutral" size="sm">
+              <Icon name="globe" size={11} />
+              <span>{locale === 'en' ? regionProfile.badgeEn : regionProfile.badgeZh}</span>
+            </Badge>
           </div>
+          <p className="text-[12.5px] text-[var(--ink-secondary)]">
+            {locale === 'en' ? regionProfile.tipEn : regionProfile.tipZh}
+          </p>
           <p className="text-[13px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
         </div>
 

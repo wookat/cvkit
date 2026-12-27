@@ -63,12 +63,12 @@ export const onRequestGet: PagesFunction = async (context) => {
 
     const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
-<title>${esc(title)} | cvkit 简历分享</title>
+<title>${esc(title)} | ${esc(BRAND.nameZh)} 简历分享</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonical)}">
 <meta property="og:site_name" content="${esc(BRAND.name)}">
 <meta property="og:url" content="${esc(canonical)}">
-<meta property="og:title" content="${esc(title)} | cvkit">
+<meta property="og:title" content="${esc(title)} | ${esc(BRAND.nameZh)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:type" content="article">
 <meta property="og:image" content="${esc(ogImg)}">
@@ -95,10 +95,10 @@ body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCanvas};background-image:
 @media print{body{background:#fff;background-image:none}.bar{display:none}.stage{padding:0}.paper-shell{border:0;zoom:1;contain:none}}
 </style>${paperExtraCss ? `\n<style>${paperExtraCss}</style>` : ''}</head><body>
 <header class="bar">
-  <a class="brand" href="/">${SSR_BRAND_MARK_HTML}<span>cvkit</span></a>
+  <a class="brand" href="/">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.nameZh)}</span></a>
   <a class="nav-lnk" href="/gallery">简历广场</a>
   <span class="title">「${esc(title)}」</span>
-  <span class="meta">更新于 ${new Date(r.updated_at).toLocaleDateString('zh-CN')} · 由 cvkit 制作</span>
+  <span class="meta">更新于 ${new Date(r.updated_at).toLocaleDateString('zh-CN')} · 由 ${esc(BRAND.nameZh)} 制作</span>
   <a class="cta" href="/editor?tpl=${encodeURIComponent(safeTpl)}">用同款模板制作我的简历 →</a>
 </header>
 <main class="stage"><div class="paper-shell">${paperHtml}</div></main>

@@ -105,16 +105,16 @@ export const onRequestGet: PagesFunction = async context => {
         description: postDesc,
         mainEntityOfPage: canonical,
         datePublished: new Date(p.created_at).toISOString(),
-        author: { '@type': 'Person', name: p.author || 'cvkit 编辑部' },
+        author: { '@type': 'Person', name: p.author || `${BRAND.nameZh} 编辑部` },
         publisher: orgLd(origin),
         image: [ogImg],
       },
     ]
     const html = `<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
-<title>${esc(p.title)} | cvkit 社区</title>
+<title>${esc(p.title)} | ${esc(BRAND.nameZh)} 社区</title>
 <meta name="description" content="${esc(postDesc)}">
-<meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(canonical)}"><meta property="og:title" content="${esc(p.title)} | cvkit 社区"><meta property="og:description" content="${esc(postDesc)}"><meta property="og:image" content="${esc(ogImg)}">
+<meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:type" content="article"><meta property="og:url" content="${esc(canonical)}"><meta property="og:title" content="${esc(p.title)} | ${esc(BRAND.nameZh)} 社区"><meta property="og:description" content="${esc(postDesc)}"><meta property="og:image" content="${esc(ogImg)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(ogImg)}">
 <link rel="canonical" href="${esc(canonical)}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -137,12 +137,12 @@ article code{background:${DESIGN_TOKENS.colors.surfaceSubtle};border:1px solid $
 ${ssrHeaderHtml('community')}
 <main class="wrap">
   <div class="top-row">
-    <a class="back" href="/community/posts">← 返回 cvkit 实战社区</a>
+    <a class="back" href="/community/posts">← 返回 ${esc(BRAND.nameZh)} 实战社区</a>
     <a class="open-cta" href="${esc(interactiveHref)}">在互动社区页打开（点赞与评论）→</a>
   </div>
   <div class="paper">
     <h1>${esc(p.title)}</h1>
-    <div class="meta"><span>${esc(p.author || 'cvkit 编辑部')}</span>${p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ''}<span>${new Date(p.created_at).toLocaleDateString('zh-CN')}</span><span>${Number(p.views || 0)} 阅读</span></div>
+    <div class="meta"><span>${esc(p.author || `${BRAND.nameZh} 编辑部`)}</span>${p.tag ? `<span class="badge">${esc(p.tag)}</span>` : ''}<span>${new Date(p.created_at).toLocaleDateString('zh-CN')}</span><span>${Number(p.views || 0)} 阅读</span></div>
     <article>${mdLite(p.content || '')}</article>
   </div>
 </main></body></html>`

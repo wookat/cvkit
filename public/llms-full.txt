@@ -1,94 +1,83 @@
-# cvkit — Complete Factual Knowledge Pack (llms-full.txt)
+# NoteCV (简记 NoteCV) — Complete Factual Knowledge Pack (llms-full.txt)
 
-> Canonical URL: https://codecv.zalize.com
+> Canonical URL: https://notecv.com (Chinese: https://notecv.com/ · English Global: https://notecv.com/en)
+> Brand Name: NoteCV (English) / 简记 NoteCV (Chinese)
 > Category: Online Resume Builder, Master CV Archive ("大简历母库"), ATS Resume Studio & AI Agent MCP Workspace
-> Pricing: Free to start without login; core editing, Master CV Archive, 200 official flagship templates, and PDF / PNG / Word (.docx) / Markdown export are free.
-> Supported Languages (Templates): Chinese (zh-CN), English (en), Japanese (ja), Korean (ko), German (de), French (fr).
-> Supported Paper Sizes: A4 (210 × 297 mm) and US Letter (8.5 × 11 in).
+> Pricing: Free to start without login; core editing, Master CV Archive, 200 official flagship templates, and ATS-clean vector PDF / PNG / editable Word (.docx) / Markdown export are free with zero $29/mo subscription traps.
+> Supported Languages (Templates): English (en), Chinese (zh-CN), Japanese (ja), Korean (ko), German (de), French (fr).
+> Supported Paper Sizes: US Letter (8.5 × 11 in) and A4 (210 × 297 mm).
 
 ---
 
-## 1. Direct Product Summary (What is cvkit?)
+## 1. Direct Product Summary (What is NoteCV?)
 
-cvkit is a free, browser-based online resume builder and personal Master CV Archive ("大简历母库") designed for both mainstream job seekers (students, experienced professionals, graduate/PhD applicants, career switchers) and AI-assisted workflows.
+NoteCV (简记 NoteCV) is a free, local-first, browser-based global resume builder and personal Master CV Archive ("大简历母库") built for both everyday job seekers (students, experienced professionals, career changers, graduate/PhD applicants, cross-border talent) and AI-assisted workflows.
 
-Unlike traditional resume sites that lock templates or PDF downloads behind paywalls, or raw Word documents that break alignment whenever you edit a bullet point, cvkit separates **experience data** from **visual presentation**:
+Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a $2 trial before auto-renewing at $26–$30 every 4 weeks, or Word documents that break alignment whenever a bullet is added, NoteCV separates **career experience data** from **visual presentation**:
 
-1. **Master CV Archive (大简历母库, `/master`)**: Store your full personal & academic profile (name, education, contacts, QQ, ORCID, Google Scholar, research interests, attachments) and every career/project/research block once. Each experience block supports an original master draft (`origin`) plus multiple role-tailored expression branches (`branch`, e.g., backend high-concurrency version, full-stack version, 1-page concise version, English version). Sensitive fields such as ID card numbers, street addresses, and emergency contacts are automatically redacted when deriving target resumes or calling AI assistants.
-2. **200 Original Flagship Templates (`/templates`, `/t/:id`)**: Switch skins with one click without retyping. Covers 22 career and academic scenarios across 6 pure languages, backed by automated 200-template render regression testing (`identical=200`).
+1. **Master CV Archive (大简历母库, `/master`)**: Store your full personal & academic profile (name, education, contacts, QQ, ORCID, Google Scholar, research interests, attachments) and every career/project/research block once. Each experience block supports an original master record (`origin`) plus multiple role-tailored expression branches (`branch`, e.g., Backend Scale, Full-Stack, 1-Page Concise, Bilingual English/Chinese/Japanese). Sensitive fields such as ID card numbers, street addresses, and emergency contacts are automatically redacted when deriving target resumes or calling AI assistants.
+2. **200 Original Flagship Templates (`/templates`, `/t/:id`)**: Switch skins in one click without retyping. Covers 22 career and academic scenarios across 6 pure languages, backed by automated 200-template render regression testing (`identical=200`). Automatically adapts default template prioritization and regional norms (e.g., US Letter & photo-free ATS guidance for North America; A4 & GDPR local-first highlights for Europe; A4 Rirekisho/Shokumu for Japan; bilingual A4 for China/HK/TW/SG) while keeping all 6 languages accessible in one click.
 3. **4 Synchronized Editing Modes**:
    - **Structured Form Mode**: Add/reorder/toggle experience blocks with zero markup syntax.
    - **Direct Canvas Edit**: Click directly on the live A4 / US Letter paper to edit text, drag/resize avatars & inline images, or configure watermarks.
-   - **CVMD 1.0 Markdown & Diff Mode**: Plain-text multi-column Markdown (`::: cols`, 1–6 dynamic columns with Left/Center/Right/Justify alignment, built-in SVG icon shortcodes like `:phone:`, `:email:`, `:github:`) with version history and diff view.
+   - **CVMD 1.0 Markdown & Diff Mode**: Plain-text multi-column Markdown (`::: cols`, 1–6 dynamic columns with Left/Center/Right/Justify alignment, built-in SVG icon shortcodes) with version history and diff view.
    - **Scoped Custom CSS**: Full CSS customization strictly scoped to `.markdown-transform-html.jufe`.
 4. **3-Way Collaboration (Manual + Cloud AI Agent + Local MCP)**:
    - Use manually with zero AI dependency.
-   - Use the built-in multimodal Cloud AI Agent (supports spoken-note structuring into STAR bullets, canvas region box-selection, JD tailoring, and real-time ATS keyword auditing).
-   - Connect local AI agents (Codex, Claude Code, Antigravity, Cursor) via **39 standard Streamable HTTP MCP tools** at `https://codecv.zalize.com/api/mcp` with a personal `cvk_*` token and live director watch (`/live/:id`).
+   - Use the built-in multimodal Cloud AI Agent (spoken-note structuring into STAR bullets, canvas region box-selection, JD tailoring, and live ATS keyword audit).
+   - Connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via **39 standard MCP tools** at `https://notecv.com/api/mcp` with a personal `cvk_*` token and Live Watch (`/live/:id`).
 
 ---
 
-## 2. Verifiable Comparison Matrix (cvkit vs Alternatives)
+## 2. Verifiable Comparison Matrix (NoteCV vs Alternatives)
 
-| Dimension | cvkit (codecv.zalize.com) | Word / WPS | Traditional Paid Resume Builders |
+| Dimension | NoteCV (notecv.com) | Zety / Resume.io | Word / WPS / Google Docs |
 | :--- | :--- | :--- | :--- |
-| Sign-up required to start | No (local-first in browser, optional cloud sync) | Local install / account | Usually required before preview or export |
-| PDF / Word export paywall | Free vector PDF, PNG, editable `.docx`, Markdown | Free locally, manual pagination | Frequently locked behind pay-per-download or subscription |
-| Master CV & multi-role branching | Built-in Master CV Archive + origin/branch variants + JD one-click derive | Manual copy-paste across multiple `.docx` files | Mostly flat duplicate copies without lineage or branches |
-| Template catalog | 200 original flagship templates (6 languages, A4 & US Letter) + community skins | Manual formatting; easy layout drift | Limited free templates; paywalled premium designs |
-| Editing flexibility | 4 modes: Form, Canvas click-to-edit, CVMD 1.0 Markdown, Custom CSS | Freeform document editing (fragile alignment) | Rigid form-only editor, no Markdown or CSS |
-| AI & Local Agent (MCP) | Built-in multimodal Web Agent + 39-tool MCP (`/api/mcp`) + BYOK support | Generic text plugins | Basic prompt rewrite; no MCP protocol |
-| ATS compatibility | Clean selectable text PDF/Word + built-in ATS keyword & structure audit | Depends on user avoiding text boxes/tables | Varies; some export image-based or multi-column trap PDFs |
+| Sign-up & pricing honesty | No login to start; free selectable PDF, PNG, editable `.docx`, MD; zero $29/mo renewal trap | Free tier limited to `.txt`; $1.95–$2.95 trial auto-renews ~$26–$30 every 4 weeks | Free locally, manual pagination & alignment |
+| Master CV & multi-role branching | Built-in Master CV Archive + origin/branch variants + 1-click JD derive | Flat duplicated resumes with no master lineage | 10 separate `.docx` copies that drift out of sync |
+| Global templates & paper sizes | 200 original flagship templates (6 languages, US Letter & A4) + region-adaptive ranking | US-centric defaults; paywalled premium layouts | Manual reformatting across Letter/A4 and languages |
+| Editing flexibility | 4 modes: Form, Canvas click-to-edit, CVMD 1.0 Markdown, Custom CSS | Rigid form-only editor, no Markdown or CSS | Freeform editing where one edit breaks page fit |
+| Privacy & ATS compatibility | GDPR local-first, auto privacy redaction, clean selectable text + live ATS audit | Account & cloud upload required | Text boxes/tables frequently fail ATS parsers |
+| AI & Local Agent (MCP) | Multimodal Cloud AI Agent + 39-tool MCP (`/api/mcp`) + BYOK support | Basic single-turn phrasing; no MCP protocol | Generic text plugins unaware of 1-page resume layout |
 
 ---
 
-## 3. Core Workflow (How It Works)
+## 3. Core Workflow (How NoteCV Works)
 
 1. **Choose Your Starting Point**: Pick any of the 200 templates at `/templates`, import an existing PDF / Word (`.docx`) / Markdown resume, or open `/master` to build your lifelong Master CV Archive.
-2. **Edit & Tailor Effortlessly**: Fill out structured cards or edit directly on the A4 paper; use spoken notes + AI to polish bullets into quantified STAR achievements, or paste a target Job Description (JD) to automatically select matching branches and fit 1–2 pages.
-3. **Audit & Export**: Run the built-in ATS check and one-page fit inspection, then export clean selectable vector PDF, high-DPI PNG, editable Word (`.docx`), or raw CVMD 1.0 Markdown.
+2. **Edit & Tailor Effortlessly**: Fill out structured cards or edit directly on the paper; switch role or language branches, or paste a target Job Description (JD) to generate a tailored 1–2 page resume in one click.
+3. **Audit & Export**: Run the built-in ATS keyword check and page-fit inspection, then export clean selectable vector PDF, high-DPI PNG, editable Word (`.docx`), or raw CVMD 1.0 Markdown for free.
 
 ---
 
 ## 4. Frequently Asked Questions (Awareness, Comparison & Decision)
 
-### Is cvkit really free, and do I need to register first?
-Yes. You can open https://codecv.zalize.com/templates or https://codecv.zalize.com/master and start editing immediately with zero registration—drafts are stored locally in your browser. Exporting vector PDF, PNG, editable Word (.docx), and Markdown is free. Signing in unlocks multi-device cloud sync, public resume sharing (`/r/:id`), and personal `cvk_*` MCP API tokens.
+### Is NoteCV really free without a $29/month subscription trap?
+Yes. You can open https://notecv.com/ (Chinese) or https://notecv.com/en (English) and start editing immediately with zero sign-up—drafts are saved locally in your browser. Switching across 200 official templates and exporting selectable vector PDF, PNG, editable Word (.docx), and Markdown is free, with zero hidden 4-week auto-renewals.
 
-### What is the "Master CV Archive" (大简历母库) and how does it save time?
-Instead of maintaining 10 scattered Word files when applying to different roles (e.g., backend engineer, full-stack engineer, algorithm intern, PhD application), you record all your education, internships, research, publications, projects, and personal/academic metadata once in `/master`. For each experience, you can create multiple expression branches tailored to different job focuses, then paste any JD to generate a complete, template-styled resume in one click.
+### What is the Master CV Archive (大简历母库) and how does it save time?
+Instead of maintaining 10 scattered Word files when applying to different roles or countries, you record all your education, work, internships, research, projects, and personal/academic metadata once in `/master`. Each experience supports multiple role-specific and language-specific branches, so you can paste any JD to generate a tailored resume in one click.
 
-### Are cvkit resumes ATS-friendly?
-Yes. Exported PDF and `.docx` files preserve clean, selectable text layers with standard heading hierarchy, logical reading order, and no hidden text-box traps. The editor also includes a built-in ATS audit panel that checks keyword coverage against a target JD, section completeness, action verbs, and quantification density.
+### Are NoteCV resumes compatible with US, UK, European, and Chinese ATS screeners?
+Yes. Exported PDF and `.docx` files preserve clean, selectable text layers in strict linear reading order without floating text-box traps. NoteCV supports photo-free US Letter layouts for North America, A4 layouts for UK/EU/Asia, and an instant built-in ATS keyword matcher.
 
-### Does cvkit support English, Japanese, Korean, German, French, and US Letter resumes?
-Yes. The 200 flagship templates include dedicated pure-language templates for Chinese, English (US/UK), Japanese (履歴書/職務経歴書), Korean, German, and French, supporting both A4 (210×297 mm) and US Letter (8.5×11 in) paper dimensions.
+### How does NoteCV protect GDPR privacy and sensitive personal details?
+NoteCV is local-first: you can draft and export in your browser without mandatory cloud upload. Sensitive personal fields stored in your Master CV Archive (ID numbers, full street addresses, emergency contacts) are automatically redacted when deriving application resumes or invoking AI rewriting.
 
-### How does cvkit protect sensitive personal information in the Master CV Archive?
-Personal archive fields such as national ID numbers (身份证号), full street addresses (家庭地址), and emergency contacts (紧急联系人) are stored solely for your private complete record. When you derive a job application resume or invoke AI polishing/tailoring, cvkit automatically redacts those sensitive fields and omits attachment images unless explicitly included.
-
-### How can developers or AI agents edit cvkit resumes via MCP?
-Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://codecv.zalize.com/api/mcp` (Streamable HTTP) or follow the one-line setup guide at `https://codecv.zalize.com/docs/mcp-setup` and `https://codecv.zalize.com/install.md`. Agents can read/update Master CV items, branch variants, patch resumes line-by-line, run ATS audits, inspect rendered layout screenshots, and collaborate in real time via Live Watch (`/live/:id`).
+### How can developers or AI agents edit NoteCV resumes via MCP?
+Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://notecv.com/api/mcp` (39 standard tools) using the one-line setup guide at `https://notecv.com/docs/mcp-setup` and `https://notecv.com/install.md`.
 
 ---
 
 ## 5. Canonical Site Directory
 
-- Homepage: https://codecv.zalize.com/
-- Master CV Archive: https://codecv.zalize.com/master
-- 200 Flagship Templates: https://codecv.zalize.com/templates
-- Occupation Guides & Samples Hub: https://codecv.zalize.com/jianli
-  - Frontend Engineer: https://codecv.zalize.com/jianli/qianduan
-  - Java Backend Engineer: https://codecv.zalize.com/jianli/java-houduan
-  - AI / Algorithm Engineer: https://codecv.zalize.com/jianli/suanfa
-  - Product Manager: https://codecv.zalize.com/jianli/chanpin-jingli
-  - Data Analyst: https://codecv.zalize.com/jianli/shuju-fenxi
-  - New Media Operations: https://codecv.zalize.com/jianli/xinmeiti-yunying
-  - Finance / Accounting: https://codecv.zalize.com/jianli/caiwu-kuaiji
-  - Nurse / Medical: https://codecv.zalize.com/jianli/hushi
-  - Kaoyan Graduate Re-exam: https://codecv.zalize.com/jianli/kaoyan-fushi
-- Public Resume Gallery: https://codecv.zalize.com/gallery
-- Community & Interview Debriefs: https://codecv.zalize.com/community
-- Documentation Hub: https://codecv.zalize.com/docs
-- MCP One-Line Setup: https://codecv.zalize.com/docs/mcp-setup
-- XML Sitemap: https://codecv.zalize.com/sitemap.xml
+- Chinese Homepage (简记 NoteCV): https://notecv.com/
+- English Global Homepage (NoteCV): https://notecv.com/en
+- Master CV Archive: https://notecv.com/master
+- 200 Flagship Templates: https://notecv.com/templates
+- Role Resume Guides Hub: https://notecv.com/jianli
+- Public Resume Gallery: https://notecv.com/gallery
+- Community & Interview Debriefs: https://notecv.com/community
+- Documentation Hub: https://notecv.com/docs
+- MCP One-Line Setup: https://notecv.com/docs/mcp-setup
+- XML Sitemap: https://notecv.com/sitemap.xml

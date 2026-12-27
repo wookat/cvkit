@@ -1,7 +1,7 @@
-# cvkit (https://codecv.zalize.com) — Search & AI Answer Engine Crawler Policy
+# NoteCV / 简记 NoteCV (https://notecv.com) — Search & AI Answer Engine Crawler Policy
 # Machine-readable product manifests:
-#   https://codecv.zalize.com/llms.txt
-#   https://codecv.zalize.com/llms-full.txt
+#   https://notecv.com/llms.txt
+#   https://notecv.com/llms-full.txt
 
 User-agent: OAI-SearchBot
 User-agent: GPTBot
@@ -30,4 +30,4 @@ Disallow: /live/
 Disallow: /account
 Disallow: /editor
 
-Sitemap: https://codecv.zalize.com/sitemap.xml
+Sitemap: https://notecv.com/sitemap.xml
