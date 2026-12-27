@@ -490,32 +490,17 @@ export default function Landing({
                 ))}
               </div>
 
-              {/* 场景分类直达胶囊（点击直接切换下方模板墙并平滑定位） */}
-              <div className="space-y-2 pt-0.5">
-                <div className="text-[12px] font-medium text-[var(--ink-muted)]">{copy.quickCatsLabel}</div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {copy.galleryCats.map(cat => {
-                    const active = galleryCat === cat.key
-                    return (
-                      <button
-                        key={cat.key}
-                        type="button"
-                        onClick={() => {
-                          setGalleryCat(cat.key)
-                          document.getElementById('templates-showcase')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                        }}
-                        className={`h-7 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/40 font-semibold'
-                            : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--ink-primary)]'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+              {/* 4 项核心能力清单（无重复分类胶囊，直击用户核心顾虑） */}
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 pt-0.5 text-[12.5px] text-[var(--ink-secondary)]">
+                {copy.heroHighlights.map(item => (
+                  <li key={item} className="flex items-center gap-2 min-w-0">
+                    <span className="w-4 h-4 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                      <Icon name="check" size={10} />
+                    </span>
+                    <span className="truncate">{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* 右 7 栏：首屏完整呈现、绝不腰斩的实时交互简历工作台 */}

@@ -7,7 +7,7 @@ export type GalleryCatKey = 'featured' | 'campus' | 'tech' | 'business' | 'acade
 export interface LandingCopy {
   heroBadge: string
   heroSub: string
-  quickCatsLabel: string
+  heroHighlights: ReadonlyArray<string>
   studioStatus: string
   heroStats: ReadonlyArray<{ value: string; label: string }>
   galleryHeading: string
@@ -85,7 +85,7 @@ export interface LandingCopy {
 const ZH: LandingCopy = {
   heroBadge: '200+ 套原创专业版式 · 免登录免费导出 PDF / Word',
   heroSub: '把教育、实习、项目统一记在大简历母库，按目标岗位一键派生定制简历，直接导出可复制文本的高清 PDF 与可编辑 Word。',
-  quickCatsLabel: '按场景快速选版式：',
+  heroHighlights: ['免登录即写即导', '原生可选中文字 PDF', '内置 JD 关键词体检', '支持本地 AI 协同'],
   studioStatus: '点击左侧经历分支实时联动 · 一页自动对齐',
   heroStats: [
     { value: '200+', label: '原创专业版式' },
@@ -212,7 +212,7 @@ const ZH_TW: LandingCopy = {
   ...ZH,
   heroBadge: '200+ 套原創專業版型 · 免登入免費匯出 PDF / Word',
   heroSub: '將學歷、實習與專案集中記在大履歷母庫，依目標職缺一鍵派生專屬履歷，直接匯出可選取文字的高畫質 PDF 與可編輯 Word。',
-  quickCatsLabel: '依情境快速選版型：',
+  heroHighlights: ['免登入即寫即匯出', '原生可選取文字 PDF', '內建 JD 關鍵字比對', '支援本地 AI 協同'],
   studioStatus: '點擊左側經歷分支即時連動 · 單頁自動對齊',
   heroStats: [
     { value: '200+', label: '原創專業版型' },
@@ -301,7 +301,7 @@ const ZH_TW: LandingCopy = {
 const EN: LandingCopy = {
   heroBadge: '200+ ATS-Clean Templates · Free PDF & Word Export',
   heroSub: 'Keep every role, project, and publication in one Master CV. Branch a tailored resume for each job in seconds and export selectable PDF or editable Word free.',
-  quickCatsLabel: 'Jump to templates:',
+  heroHighlights: ['No sign-up wall', 'Selectable text PDF & DOCX', 'Built-in JD keyword check', 'MCP AI Agent ready'],
   studioStatus: 'Click any branch on the left to preview live · Auto 1-page fit',
   heroStats: [
     { value: '200+', label: 'ATS-Clean Templates' },
@@ -440,7 +440,7 @@ const JA: LandingCopy = {
   ...EN,
   heroBadge: '200種以上の洗練テンプレート · 登録不要でPDF / Word無料出力',
   heroSub: '学歴・職歴・実績をマスター経歴庫に一度まとめ、応募職種に合わせて最適な履歴書・職務経歴書をワンクリック派生。',
-  quickCatsLabel: '目的別にテンプレートを見る：',
+  heroHighlights: ['登録不要ですぐ開始', 'テキスト選択可能な PDF', '求人キーワード自動診断', 'ローカル AI 連携対応'],
   studioStatus: '左の経歴バリエーションをクリックしてリアルタイム切替',
   heroStats: [
     { value: '200+', label: '洗練テンプレート' },
@@ -539,7 +539,7 @@ const KO: LandingCopy = {
   ...EN,
   heroBadge: '200+ 검증된 템플릿 · 가입 없이 PDF / Word 무료 내보내기',
   heroSub: '학력·경력·프로젝트를 마스터 경력함에 한 번만 정리하고, 지원 직무에 맞는 맞춤형 이력서를 원클릭으로 생성하세요.',
-  quickCatsLabel: '직무별 템플릿 바로가기:',
+  heroHighlights: ['가입 없이 즉시 작성', '텍스트 선택 가능 PDF', 'JD 키워드 매칭 진단', '로컬 AI 에이전트 연동'],
   studioStatus: '왼쪽 경력 분기를 클릭해 실시간 미리보기 · 1페이지 자동 정렬',
   heroStats: [
     { value: '200+', label: '검증된 템플릿' },
@@ -637,7 +637,7 @@ const DE: LandingCopy = {
   ...EN,
   heroBadge: '200+ ATS-klare Vorlagen · Gratis PDF- & Word-Export',
   heroSub: 'Pflegen Sie alle Stationen einmal im Master-CV, leiten Sie pro Stelle die passende Version ab und laden Sie durchsuchbares PDF & Word kostenlos herunter.',
-  quickCatsLabel: 'Direkt zu den Vorlagen:',
+  heroHighlights: ['Ohne Konto starten', 'Durchsuchbares PDF & DOCX', 'Integrierter Keyword-Check', 'Bereit für lokale KI-Agents'],
   studioStatus: 'Variante links anklicken für Live-Vorschau · Automatische 1-Seiten-Passung',
   heroStats: [
     { value: '200+', label: 'ATS-klare Vorlagen' },
@@ -747,7 +747,7 @@ const FR: LandingCopy = {
   ...EN,
   heroBadge: '200+ modèles ATS épurés · Export PDF & Word gratuit',
   heroSub: 'Centralisez tout votre parcours dans un seul Master CV, générez une version ciblée par offre en un clic et exportez gratuitement en PDF et Word.',
-  quickCatsLabel: 'Accès rapide aux modèles :',
+  heroHighlights: ['Sans inscription', 'PDF texte & Word (.docx)', 'Audit mots-clés intégré', 'Compatible agents IA MCP'],
   studioStatus: 'Cliquez sur une variante à gauche pour prévisualiser · Ajustement 1 page',
   heroStats: [
     { value: '200+', label: 'Modèles ATS épurés' },
