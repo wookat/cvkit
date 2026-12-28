@@ -8,6 +8,8 @@ import { navigate, parseRoute, type AuthPageMode } from '../../core/router'
 import { useTheme } from '../../core/theme'
 import { Alert, BrandMark, Button, Icon, IconButton, Input } from '../../design-system'
 import { AUTH_COPY } from './authCopy'
+import { evaluatePasswordStrength } from './passwordStrength'
+import PasswordStrengthMeter from './PasswordStrengthMeter'
 
 interface AuthConfigResponse {
   configured?: boolean
@@ -123,8 +125,10 @@ export default function AuthPage({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [otp, setOtp] = useState('')
   const [showPwd, setShowPwd] = useState(false)
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false)
 
   const [busy, setBusy] = useState(false)
   const [sendingOtp, setSendingOtp] = useState(false)
@@ -349,6 +353,19 @@ export default function AuthPage({
         setErr(copy.errPasswordMin)
         return
       }
+      const strength = evaluatePasswordStrength(password, { email: cleanEmail, name })
+      if (!strength.isAcceptable) {
+        setErr(copy.errPasswordTooWeak)
+        return
+      }
+      if (!confirmPassword) {
+        setErr(copy.errConfirmRequired)
+        return
+      }
+      if (confirmPassword !== password) {
+        setErr(copy.errPasswordMismatch)
+        return
+      }
       if (siteKey && !turnstileToken) {
         setErr(copy.errTurnstile)
         return
@@ -417,6 +434,19 @@ export default function AuthPage({
         setErr(copy.errPasswordMin)
         return
       }
+      const strength = evaluatePasswordStrength(newPassword, { email: cleanEmail })
+      if (!strength.isAcceptable) {
+        setErr(copy.errPasswordTooWeak)
+        return
+      }
+      if (!confirmPassword) {
+        setErr(copy.errConfirmRequired)
+        return
+      }
+      if (confirmPassword !== newPassword) {
+        setErr(copy.errPasswordMismatch)
+        return
+      }
       setBusy(true)
       try {
         const { ok, data } = await postAuthJson('/api/auth/password/reset', {
@@ -430,6 +460,7 @@ export default function AuthPage({
         }
         setPassword('')
         setNewPassword('')
+        setConfirmPassword('')
         setOtp('')
         setMode('login')
         setSignInMethod('password')
@@ -470,9 +501,9 @@ export default function AuthPage({
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 全站统一 64px 纯白顶栏 */}
-      <header className="h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* 全站统一纯白顶栏 */}
+      <header className="h-[56px] sm:h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1360px] 2xl:max-w-[1520px] mx-auto h-full px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
           <a
             href={homePath}
             onClick={e => {
@@ -577,6 +608,8 @@ export default function AuthPage({
                         setErr('')
                         setInfo('')
                         setOtp('')
+                        setNewPassword('')
+                        setConfirmPassword('')
                       }}
                       className="text-[13px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
                     >
@@ -598,13 +631,62 @@ export default function AuthPage({
                   />
                   <button
                     type="button"
-                    aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    aria-label={showPwd ? copy.hidePasswordAria : copy.showPasswordAria}
                     onClick={() => setShowPwd(v => !v)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
                   >
                     <Icon name={showPwd ? 'eye-off' : 'eye'} size={15} />
                   </button>
                 </div>
+                {mode === 'register' && <PasswordStrengthMeter password={password} email={email} name={name} />}
+              </div>
+            )}
+
+            {mode === 'register' && (
+              <div className="space-y-1.5">
+                <label htmlFor="auth-confirm-password" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                  {copy.confirmPasswordLabel}
+                </label>
+                <div className="relative">
+                  <Input
+                    id="auth-confirm-password"
+                    controlSize="lg"
+                    type={showConfirmPwd ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    aria-invalid={confirmPassword.length > 0 && confirmPassword !== password ? 'true' : undefined}
+                    value={confirmPassword}
+                    onChange={e => setConfirmPassword(e.target.value)}
+                    placeholder={copy.confirmPasswordPlaceholder}
+                    className={`pr-10 ${
+                      confirmPassword.length > 0 && confirmPassword !== password
+                        ? 'border-[var(--status-danger-fg)]'
+                        : ''
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showConfirmPwd ? copy.hidePasswordAria : copy.showPasswordAria}
+                    onClick={() => setShowConfirmPwd(v => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                  >
+                    <Icon name={showConfirmPwd ? 'eye-off' : 'eye'} size={15} />
+                  </button>
+                </div>
+                {confirmPassword.length > 0 && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`flex items-center gap-1 text-[12px] ${
+                      confirmPassword === password
+                        ? 'text-[var(--status-success-fg)]'
+                        : 'text-[var(--status-danger-fg)]'
+                    }`}
+                  >
+                    <Icon name={confirmPassword === password ? 'check' : 'x'} size={12.5} className="shrink-0" />
+                    <span>{confirmPassword === password ? copy.pwdMatchOk : copy.errPasswordMismatch}</span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -648,21 +730,81 @@ export default function AuthPage({
             )}
 
             {mode === 'reset' && (
-              <div className="space-y-1.5">
-                <label htmlFor="auth-new-pwd" className="block text-[13px] font-medium text-[var(--ink-primary)]">
-                  {copy.newPasswordLabel}
-                </label>
-                <Input
-                  id="auth-new-pwd"
-                  controlSize="lg"
-                  type={showPwd ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  required
-                  value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)}
-                  placeholder={copy.newPasswordPlaceholder}
-                />
-              </div>
+              <>
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-new-pwd" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                    {copy.newPasswordLabel}
+                  </label>
+                  <div className="relative">
+                    <Input
+                      id="auth-new-pwd"
+                      controlSize="lg"
+                      type={showPwd ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      placeholder={copy.newPasswordPlaceholder}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showPwd ? copy.hidePasswordAria : copy.showPasswordAria}
+                      onClick={() => setShowPwd(v => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                    >
+                      <Icon name={showPwd ? 'eye-off' : 'eye'} size={15} />
+                    </button>
+                  </div>
+                  <PasswordStrengthMeter password={newPassword} email={email} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-reset-confirm-pwd" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                    {copy.confirmPasswordLabel}
+                  </label>
+                  <div className="relative">
+                    <Input
+                      id="auth-reset-confirm-pwd"
+                      controlSize="lg"
+                      type={showConfirmPwd ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      aria-invalid={confirmPassword.length > 0 && confirmPassword !== newPassword ? 'true' : undefined}
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      placeholder={copy.confirmPasswordPlaceholder}
+                      className={`pr-10 ${
+                        confirmPassword.length > 0 && confirmPassword !== newPassword
+                          ? 'border-[var(--status-danger-fg)]'
+                          : ''
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      aria-label={showConfirmPwd ? copy.hidePasswordAria : copy.showPasswordAria}
+                      onClick={() => setShowConfirmPwd(v => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                    >
+                      <Icon name={showConfirmPwd ? 'eye-off' : 'eye'} size={15} />
+                    </button>
+                  </div>
+                  {confirmPassword.length > 0 && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={`flex items-center gap-1 text-[12px] ${
+                        confirmPassword === newPassword
+                          ? 'text-[var(--status-success-fg)]'
+                          : 'text-[var(--status-danger-fg)]'
+                      }`}
+                    >
+                      <Icon name={confirmPassword === newPassword ? 'check' : 'x'} size={12.5} className="shrink-0" />
+                      <span>{confirmPassword === newPassword ? copy.pwdMatchOk : copy.errPasswordMismatch}</span>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
 
             {siteKey && mode !== 'verify' && <div ref={turnstileRef} className="pt-1" />}
@@ -739,6 +881,7 @@ export default function AuthPage({
                     setErr('')
                     setInfo('')
                     setOtp('')
+                    setConfirmPassword('')
                   }}
                   className="font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
                 >
@@ -755,6 +898,7 @@ export default function AuthPage({
                     setErr('')
                     setInfo('')
                     setOtp('')
+                    setConfirmPassword('')
                   }}
                   className="font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
                 >
@@ -769,6 +913,7 @@ export default function AuthPage({
                     setMode(mode === 'verify' ? 'register' : 'login')
                     setErr('')
                     setInfo('')
+                    setConfirmPassword('')
                   }}
                   className="font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
                 >

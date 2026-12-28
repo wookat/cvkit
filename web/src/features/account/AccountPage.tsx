@@ -10,6 +10,9 @@ import { useI18n } from '../../core/i18n'
 import { localStore } from '../../core/localStore'
 import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Alert, Badge, Button, Card, Dialog, Icon, Input, PageHeader, PageShell, Tabs } from '../../design-system'
+import { AUTH_COPY } from '../auth/authCopy'
+import { evaluatePasswordStrength } from '../auth/passwordStrength'
+import PasswordStrengthMeter from '../auth/PasswordStrengthMeter'
 import AgentIntegrationHub from './AgentIntegrationHub'
 import { copyTextReliable, setCachedSessionToken } from './agentOneClick'
 
@@ -113,7 +116,9 @@ function parseTabFromHash(): AccountTab {
 export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
   const { locale, isZh } = useI18n()
-  const ac = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).account
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const ac = wc.account
+  const authCopy = AUTH_COPY[locale] ?? AUTH_COPY.en
   const isEn = !isZh
   const { toast, confirm } = useFeedback()
   const tierLabel = (tier: string) =>
@@ -136,6 +141,10 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   const [pwdOpen, setPwdOpen] = useState(false)
   const [curPwd, setCurPwd] = useState('')
   const [nextPwd, setNextPwd] = useState('')
+  const [confirmPwd, setConfirmPwd] = useState('')
+  const [showCurPwd, setShowCurPwd] = useState(false)
+  const [showNewPwd, setShowNewPwd] = useState(false)
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false)
   const [pwdBusy, setPwdBusy] = useState(false)
   const [pwdErr, setPwdErr] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -143,7 +152,24 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   const handleChangePassword = async () => {
     setPwdErr('')
     if (nextPwd.length < 8) {
-      setPwdErr(isEn ? 'New password must be at least 8 characters.' : '新密码长度至少需要 8 位字符')
+      setPwdErr(authCopy.errPasswordMin)
+      return
+    }
+    const strength = evaluatePasswordStrength(nextPwd, { email: me?.email, name: me?.name })
+    if (!strength.isAcceptable) {
+      setPwdErr(authCopy.errPasswordTooWeak)
+      return
+    }
+    if (curPwd && curPwd === nextPwd) {
+      setPwdErr(authCopy.errSameAsCurrent)
+      return
+    }
+    if (!confirmPwd) {
+      setPwdErr(authCopy.errConfirmRequired)
+      return
+    }
+    if (confirmPwd !== nextPwd) {
+      setPwdErr(authCopy.errPasswordMismatch)
       return
     }
     setPwdBusy(true)
@@ -159,15 +185,16 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
       })
       const data = (await res.json().catch(() => ({}))) as { detail?: string; message?: string; error?: string }
       if (!res.ok) {
-        setPwdErr(data.detail || data.message || data.error || (isEn ? 'Failed to update password.' : '修改密码失败'))
+        setPwdErr(data.detail || data.message || data.error || authCopy.errGeneric)
         return
       }
       setCurPwd('')
       setNextPwd('')
+      setConfirmPwd('')
       setPwdOpen(false)
-      toast(isEn ? 'Password updated.' : '密码已更新', 'success')
+      toast(authCopy.changePwdSuccess, 'success')
     } catch {
-      setPwdErr(isEn ? 'Network error. Please try again.' : '网络异常，请稍后重试')
+      setPwdErr(authCopy.errGeneric)
     } finally {
       setPwdBusy(false)
     }
@@ -284,6 +311,10 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                   setPwdErr('')
                   setCurPwd('')
                   setNextPwd('')
+                  setConfirmPwd('')
+                  setShowCurPwd(false)
+                  setShowNewPwd(false)
+                  setShowConfirmPwd(false)
                   setPwdOpen(true)
                 }}
               >
@@ -884,51 +915,111 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
       <Dialog
         open={pwdOpen}
         onClose={() => setPwdOpen(false)}
-        title={isEn ? 'Change Password' : '修改登录密码'}
-        description={
-          isEn
-            ? 'Update your password directly here. Leave current password blank if you signed up via email code.'
-            : '直接在本站更新登录密码；若之前通过邮箱验证码注册，当前密码可留空。'
-        }
+        title={authCopy.changePwdTitle}
+        description={authCopy.changePwdDesc}
         size="sm"
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={() => setPwdOpen(false)}>
-              {isEn ? 'Cancel' : '取消'}
+              {wc.common.cancel}
             </Button>
             <Button variant="primary" size="sm" loading={pwdBusy} onClick={() => void handleChangePassword()}>
-              {isEn ? 'Save Password' : '保存新密码'}
+              {authCopy.savePasswordBtn}
             </Button>
           </>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {pwdErr && <Alert tone="danger">{pwdErr}</Alert>}
           <div className="space-y-1.5">
             <label htmlFor="acct-cur-pwd" className="block text-xs font-medium text-[var(--ink-primary)]">
-              {isEn ? 'Current password (optional)' : '当前密码（选填）'}
+              {authCopy.currentPasswordLabel}
             </label>
-            <Input
-              id="acct-cur-pwd"
-              type="password"
-              autoComplete="current-password"
-              value={curPwd}
-              onChange={e => setCurPwd(e.target.value)}
-              placeholder={isEn ? 'Enter current password' : '输入当前密码'}
-            />
+            <div className="relative">
+              <Input
+                id="acct-cur-pwd"
+                type={showCurPwd ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={curPwd}
+                onChange={e => setCurPwd(e.target.value)}
+                placeholder={authCopy.currentPasswordPlaceholder}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                aria-label={showCurPwd ? authCopy.hidePasswordAria : authCopy.showPasswordAria}
+                onClick={() => setShowCurPwd(v => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+              >
+                <Icon name={showCurPwd ? 'eye-off' : 'eye'} size={15} />
+              </button>
+            </div>
           </div>
+
           <div className="space-y-1.5">
             <label htmlFor="acct-new-pwd" className="block text-xs font-medium text-[var(--ink-primary)]">
-              {isEn ? 'New password' : '新密码'}
+              {authCopy.newPasswordLabel}
             </label>
-            <Input
-              id="acct-new-pwd"
-              type="password"
-              autoComplete="new-password"
-              value={nextPwd}
-              onChange={e => setNextPwd(e.target.value)}
-              placeholder={isEn ? 'At least 8 characters' : '至少 8 位字符'}
-            />
+            <div className="relative">
+              <Input
+                id="acct-new-pwd"
+                type={showNewPwd ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={nextPwd}
+                onChange={e => setNextPwd(e.target.value)}
+                placeholder={authCopy.newPasswordPlaceholder}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                aria-label={showNewPwd ? authCopy.hidePasswordAria : authCopy.showPasswordAria}
+                onClick={() => setShowNewPwd(v => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+              >
+                <Icon name={showNewPwd ? 'eye-off' : 'eye'} size={15} />
+              </button>
+            </div>
+            <PasswordStrengthMeter password={nextPwd} email={me?.email} name={me?.name} />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="acct-confirm-pwd" className="block text-xs font-medium text-[var(--ink-primary)]">
+              {authCopy.confirmPasswordLabel}
+            </label>
+            <div className="relative">
+              <Input
+                id="acct-confirm-pwd"
+                type={showConfirmPwd ? 'text' : 'password'}
+                autoComplete="new-password"
+                aria-invalid={confirmPwd.length > 0 && confirmPwd !== nextPwd ? 'true' : undefined}
+                value={confirmPwd}
+                onChange={e => setConfirmPwd(e.target.value)}
+                placeholder={authCopy.confirmPasswordPlaceholder}
+                className={`pr-10 ${
+                  confirmPwd.length > 0 && confirmPwd !== nextPwd ? 'border-[var(--status-danger-fg)]' : ''
+                }`}
+              />
+              <button
+                type="button"
+                aria-label={showConfirmPwd ? authCopy.hidePasswordAria : authCopy.showPasswordAria}
+                onClick={() => setShowConfirmPwd(v => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+              >
+                <Icon name={showConfirmPwd ? 'eye-off' : 'eye'} size={15} />
+              </button>
+            </div>
+            {confirmPwd.length > 0 && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`flex items-center gap-1 text-[12px] ${
+                  confirmPwd === nextPwd ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'
+                }`}
+              >
+                <Icon name={confirmPwd === nextPwd ? 'check' : 'x'} size={12.5} className="shrink-0" />
+                <span>{confirmPwd === nextPwd ? authCopy.pwdMatchOk : authCopy.errPasswordMismatch}</span>
+              </div>
+            )}
           </div>
         </div>
       </Dialog>
