@@ -181,6 +181,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
         body: JSON.stringify({
           ...(curPwd ? { currentPassword: curPwd } : {}),
           newPassword: nextPwd,
+          locale,
         }),
       })
       const data = (await res.json().catch(() => ({}))) as { detail?: string; message?: string; error?: string }

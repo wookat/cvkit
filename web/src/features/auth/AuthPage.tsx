@@ -244,7 +244,7 @@ export default function AuthPage({
       const { ok, data } = await postAuthJson('/api/auth/otp/send', {
         email: email.trim(),
         purpose,
-        locale: isZh ? 'zh' : 'en',
+        locale,
         ...(turnstileToken ? { turnstileToken } : {}),
       })
       if (!ok) {
@@ -269,7 +269,7 @@ export default function AuthPage({
         email: email.trim(),
         password,
         ...(name.trim() ? { name: name.trim() } : {}),
-        locale: isZh ? 'zh' : 'en',
+        locale,
       })
       if (!ok) setErr(errorTextFrom(data, copy.errGeneric))
       else {
@@ -376,7 +376,7 @@ export default function AuthPage({
           email: cleanEmail,
           password,
           ...(name.trim() ? { name: name.trim() } : {}),
-          locale: isZh ? 'zh' : 'en',
+          locale,
           ...(turnstileToken ? { turnstileToken } : {}),
         })
         if (!ok) {
@@ -453,6 +453,7 @@ export default function AuthPage({
           email: cleanEmail,
           otp: otp.trim(),
           newPassword,
+          locale,
         })
         if (!ok) {
           setErr(errorTextFrom(data, copy.errGeneric))

@@ -103,6 +103,11 @@ function makeMockEnv(opts: {
           { headers: { 'Content-Type': 'application/json' } },
         )
       }
+      if (u.pathname === '/api/v1/headless/otp/send' || u.pathname === '/api/v1/headless/register') {
+        return new Response(JSON.stringify({ ok: true, sent: true }), {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
       if (u.pathname === '/api/v1/headless/oauth/google/callback') {
         return new Response(
           JSON.stringify({ accessToken: opts.validJwt, refreshToken: 'rt_oauth_789', expiresIn: 900 }),
@@ -259,5 +264,39 @@ describe('White-Label Headless Auth BFF (/api/auth/*)', () => {
     // Open redirect sanitized back to safe /templates
     expect(oauthCb.headers.get('location')).toBe('/templates')
     expect(oauthCb.headers.getSetCookie().some(c => c.startsWith('notecv_at='))).toBe(true)
+
+    // 7. 4-tier email locale forwarding on /api/auth/otp/send and /api/auth/register
+    const otpJaRes = await app.fetch(
+      new Request('https://notecv.com/api/auth/otp/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://notecv.com',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'CF-IPCountry': 'US',
+        },
+        body: JSON.stringify({ email: 'kenta@example.jp', purpose: 'login', locale: 'ja' }),
+      }),
+      env,
+    )
+    expect(otpJaRes.status).toBe(200)
+    const jaCall = calls.find(x => x.path === '/api/v1/headless/otp/send')
+    expect((jaCall?.body as { locale?: string })?.locale).toBe('ja')
+
+    const regFallbackRes = await app.fetch(
+      new Request('https://notecv.com/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://notecv.com',
+          'CF-IPCountry': 'DE',
+        },
+        body: JSON.stringify({ email: 'lukas@example.de', password: 'NoteCV#2026!' }),
+      }),
+      env,
+    )
+    expect(regFallbackRes.status).toBe(200)
+    const deCall = calls.find(x => x.path === '/api/v1/headless/register')
+    expect((deCall?.body as { locale?: string })?.locale).toBe('de')
   })
 })

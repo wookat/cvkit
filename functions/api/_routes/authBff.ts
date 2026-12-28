@@ -2,6 +2,7 @@
 // 走 Cloudflare Service Binding (env.ZACCOUNT) 0ms 内网直连，颁发第一方 HttpOnly Cookie，绝不向浏览器暴露 App Key 或原始令牌
 import type { Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { resolveEmailLocale, type EmailLocale } from '../../../shared/emailTemplates'
 import {
   ACCESS_COOKIE,
   OAUTH_STATE_COOKIE,
@@ -158,6 +159,43 @@ function checkSameOriginCsrf(c: ApiContext): Response | null {
   return null
 }
 
+function getCfCountry(c: ApiContext): string | null {
+  const fromHeader = c.req.header('cf-ipcountry')
+  if (fromHeader) return fromHeader
+  const cf = (c.req.raw as Request & { cf?: { country?: string } }).cf
+  return typeof cf?.country === 'string' ? cf.country : null
+}
+
+async function resolveAndPersistEmailLocale(
+  c: ApiContext,
+  body: Record<string, unknown>,
+  opts: { email?: string; userId?: string } = {},
+): Promise<EmailLocale> {
+  const explicitLocale = typeof body.locale === 'string' ? body.locale : null
+  const kvKey = opts.userId
+    ? `email_locale:u:${opts.userId}`
+    : opts.email
+      ? `email_locale:e:${opts.email.trim().toLowerCase()}`
+      : null
+
+  let storedLocale: string | null = null
+  if (!explicitLocale && kvKey && c.env.UPSTASH_KV) {
+    storedLocale = await c.env.UPSTASH_KV.get(kvKey).catch(() => null)
+  }
+
+  const resolved = resolveEmailLocale({
+    explicitLocale,
+    userLocale: storedLocale,
+    acceptLanguage: c.req.header('accept-language'),
+    cfCountry: getCfCountry(c),
+  })
+
+  if (kvKey && c.env.UPSTASH_KV && (explicitLocale || !storedLocale)) {
+    await c.env.UPSTASH_KV.put(kvKey, resolved, { expirationTtl: 180 * 24 * 3600 }).catch(() => {})
+  }
+  return resolved
+}
+
 async function callUpstream(
   c: ApiContext,
   path: string,
@@ -166,6 +204,7 @@ async function callUpstream(
     body?: unknown
     bearerToken?: string
     useAppKey?: boolean
+    resolvedLocale?: EmailLocale
   } = {},
 ): Promise<Response> {
   const useAppKey = init.useAppKey !== false
@@ -184,6 +223,10 @@ async function callUpstream(
   if (clientIp) headers.set('X-Forwarded-For', clientIp)
   const ua = c.req.header('user-agent')
   if (ua) headers.set('User-Agent', ua)
+  const acceptLang = init.resolvedLocale || c.req.header('accept-language')
+  if (acceptLang) headers.set('Accept-Language', acceptLang)
+  const country = getCfCountry(c)
+  if (country) headers.set('X-User-Country', country)
 
   const reqInit: RequestInit = {
     method: init.method || 'GET',
@@ -277,12 +320,18 @@ export function registerAuthBffRoutes(app: Hono<ApiEnv>) {
     })
   })
 
-  // 2. 邮箱 + 密码注册（触发白标验证码邮件）
+  // 2. 邮箱 + 密码注册（按 4 级语言判定透传 7 语种并触发白标验证码邮件）
   app.post('/auth/register', async c => {
     const csrf = checkSameOriginCsrf(c)
     if (csrf) return csrf
     const body = await readJsonBody(c)
-    const res = await callUpstream(c, '/api/v1/headless/register', { method: 'POST', body })
+    const emailStr = typeof body.email === 'string' ? body.email : undefined
+    const resolvedLocale = await resolveAndPersistEmailLocale(c, body, { email: emailStr })
+    const res = await callUpstream(c, '/api/v1/headless/register', {
+      method: 'POST',
+      body: { ...body, locale: resolvedLocale },
+      resolvedLocale,
+    })
     const data = await parseJsonSafe(res)
     if (!res.ok) return upstreamErrorResponse(c, res.status, data, '注册失败，请检查输入')
     const tokens = extractTokens(data)
@@ -334,15 +383,23 @@ export function registerAuthBffRoutes(app: Hono<ApiEnv>) {
     )
   })
 
-  // 5. 发送邮箱验证码（登录 / 重置密码）
+  // 5. 发送邮箱验证码（登录 / 重置密码，按 4 级语言判定透传 7 语种）
   app.post('/auth/otp/send', async c => {
     const csrf = checkSameOriginCsrf(c)
     if (csrf) return csrf
     const body = await readJsonBody(c)
-    const res = await callUpstream(c, '/api/v1/headless/otp/send', { method: 'POST', body })
+    const emailStr = typeof body.email === 'string' ? body.email : undefined
+    const resolvedLocale = await resolveAndPersistEmailLocale(c, body, { email: emailStr })
+    const res = await callUpstream(c, '/api/v1/headless/otp/send', {
+      method: 'POST',
+      body: { ...body, locale: resolvedLocale },
+      resolvedLocale,
+    })
     const data = await parseJsonSafe(res)
     if (!res.ok) return upstreamErrorResponse(c, res.status, data, '验证码发送失败，请稍后重试')
-    return c.json({ ok: true, ...(isRecord(data) ? data : {}) }, 200, { 'Cache-Control': 'no-store' })
+    return c.json({ ok: true, locale: resolvedLocale, ...(isRecord(data) ? data : {}) }, 200, {
+      'Cache-Control': 'no-store',
+    })
   })
 
   // 6. 邮箱验证码登录（新用户自动建号）-> 写入第一方 HttpOnly Cookie
@@ -367,17 +424,25 @@ export function registerAuthBffRoutes(app: Hono<ApiEnv>) {
     const csrf = checkSameOriginCsrf(c)
     if (csrf) return csrf
     const body = await readJsonBody(c)
-    const res = await callUpstream(c, '/api/v1/headless/password/reset', { method: 'POST', body })
+    const emailStr = typeof body.email === 'string' ? body.email : undefined
+    const resolvedLocale = await resolveAndPersistEmailLocale(c, body, { email: emailStr })
+    const res = await callUpstream(c, '/api/v1/headless/password/reset', {
+      method: 'POST',
+      body: { ...body, locale: resolvedLocale },
+      resolvedLocale,
+    })
     const data = await parseJsonSafe(res)
     if (!res.ok) return upstreamErrorResponse(c, res.status, data, '重置密码失败')
     return c.json({ ok: true, ...stripSensitiveFields(data) }, 200, { 'Cache-Control': 'no-store' })
   })
 
-  // 8. 登录态修改密码（自动读取第一方 Cookie，过期自动续签）
+  // 8. 登录态修改密码（自动读取第一方 Cookie，过期自动续签，并透传用户 7 语种偏好）
   app.post('/auth/password/change', async c => {
     const csrf = checkSameOriginCsrf(c)
     if (csrf) return csrf
     const body = await readJsonBody(c)
+    const resolvedLocale = await resolveAndPersistEmailLocale(c, body)
+    const forwardBody = { ...body, locale: resolvedLocale }
     const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
     let accessToken = readCookie(c.req.raw, ACCESS_COOKIE)
     if (!accessToken) {
@@ -391,8 +456,9 @@ export function registerAuthBffRoutes(app: Hono<ApiEnv>) {
 
     let res = await callUpstream(c, '/api/v1/headless/password/change', {
       method: 'POST',
-      body,
+      body: forwardBody,
       bearerToken: accessToken,
+      resolvedLocale,
     })
     if (res.status === 401) {
       const refreshed = await refreshWithCookie(c)
@@ -400,8 +466,9 @@ export function registerAuthBffRoutes(app: Hono<ApiEnv>) {
         appendSessionCookies(headers, c.req.raw, refreshed.tokens)
         res = await callUpstream(c, '/api/v1/headless/password/change', {
           method: 'POST',
-          body,
+          body: forwardBody,
           bearerToken: refreshed.tokens.accessToken,
+          resolvedLocale,
         })
       }
     }
