@@ -779,8 +779,8 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 ? 'Try switching to "All" stages or clearing your search query.'
                 : '试试切换到「全部」阶段或清空搜索关键词。'
               : isEn
-                ? 'Add your first application above to track 8 funnel stages and full status history.'
-                : '在上方录入第一条投递，系统会自动追踪 8 个面试阶段与历史时间线。'
+                ? 'Record your first application to track 8 interview stages and full status history.'
+                : '录入第一条投递后，系统会自动追踪 8 个面试阶段与历史时间线。'
           }
           action={
             list.length ? (
@@ -793,6 +793,10 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 }}
               >
                 {isEn ? 'Show All' : '查看全部记录'}
+              </Button>
+            ) : !showAddForm ? (
+              <Button variant="primary" size="sm" icon="plus" onClick={() => setShowAddForm(true)}>
+                {isEn ? 'Add First Application' : '记录第一条投递'}
               </Button>
             ) : undefined
           }

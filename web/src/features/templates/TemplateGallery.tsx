@@ -478,7 +478,7 @@ export default function TemplateGallery({
               <Select
                 ariaLabel={tr('tpl.sortLabel')}
                 controlSize="sm"
-                wrapperClassName="w-[126px]"
+                wrapperClassName="w-[156px]"
                 className="rounded-full"
                 value={sortMode}
                 onValueChange={v => setSortMode(v as TemplateSortMode)}
