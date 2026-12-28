@@ -18,12 +18,38 @@ export interface AuthPrincipal {
   rawToken: string
 }
 
+export const ACCESS_COOKIE = 'notecv_at'
+export const REFRESH_COOKIE = 'notecv_rt'
+export const OAUTH_STATE_COOKIE = 'notecv_oauth_state'
+
 export interface AuthEnv {
   DB: D1Database
   UPSTASH_KV: KVNamespace
   ZACCOUNT?: Fetcher
   ZACCOUNT_ISSUER?: string
   ZACCOUNT_SERVICE_TOKEN?: string
+  ZALIZE_APP_KEY?: string
+  ZALIZE_APP_SLUG?: string
+}
+
+export function readCookie(request: Request, name: string): string | null {
+  const raw = request.headers.get('cookie')
+  if (!raw) return null
+  for (const part of raw.split(';')) {
+    const eq = part.indexOf('=')
+    if (eq <= 0) continue
+    const k = part.slice(0, eq).trim()
+    if (k === name) {
+      const val = part.slice(eq + 1).trim()
+      if (!val) return null
+      try {
+        return decodeURIComponent(val)
+      } catch {
+        return val
+      }
+    }
+  }
+  return null
 }
 
 export interface EffectiveEntitlements {
@@ -49,7 +75,7 @@ export interface UserStateRow {
 }
 
 const DEFAULT_ISSUER = 'https://account.zalize.com'
-const APP_SLUG = 'cvkit'
+const DEFAULT_APP_SLUG = 'notecv'
 const ENT_CACHE_TTL_MS = 15_000
 
 const verifierCache = new WeakMap<object, Map<string, ReturnType<typeof createZalizeVerifier>>>()
@@ -182,11 +208,13 @@ export async function resolvePrincipal(
   env: AuthEnv,
   opts: { allowMcpToken?: boolean; waitUntil?: (p: Promise<unknown>) => void } = {},
 ): Promise<AuthPrincipal | null> {
-  const token = extractBearerToken(request)
+  const bearer = extractBearerToken(request)
+  const cookieToken = !bearer ? readCookie(request, ACCESS_COOKIE) : null
+  const token = bearer || cookieToken
   if (!token) return null
 
   if (token.startsWith('cvk_')) {
-    if (!opts.allowMcpToken) return null
+    if (!bearer || !opts.allowMcpToken) return null
     const hash = await sha256Hex(token)
     const row = await env.DB.prepare('SELECT id, user_id FROM mcp_tokens WHERE token_hash = ? LIMIT 1')
       .bind(hash)
@@ -263,9 +291,11 @@ export async function resolveEffectiveEntitlements(
     isLifetime: boolean
   } | null = null
 
+  const appSlug = (env.ZALIZE_APP_SLUG || DEFAULT_APP_SLUG).trim() || DEFAULT_APP_SLUG
+
   if (principal.authKind === 'jwt') {
     try {
-      const live = await verifier.fetchEntitlements({ appSlug: APP_SLUG, bearerToken: principal.rawToken })
+      const live = await verifier.fetchEntitlements({ appSlug, bearerToken: principal.rawToken })
       resolved = {
         tier: live.tier,
         isPro: live.isPro,
@@ -301,7 +331,7 @@ export async function resolveEffectiveEntitlements(
     if (env.ZACCOUNT_SERVICE_TOKEN) {
       try {
         const live = await verifier.fetchEntitlements({
-          appSlug: APP_SLUG,
+          appSlug,
           serviceToken: env.ZACCOUNT_SERVICE_TOKEN,
           userId: principal.userId,
         })

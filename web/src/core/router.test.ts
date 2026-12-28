@@ -11,6 +11,18 @@ describe('History SPA router', () => {
     expect(parseRoute('/account', '')).toMatchObject({ page: 'account' })
     expect(parseRoute('/admin', '')).toMatchObject({ page: 'admin' })
     expect(parseRoute('/builder', '')).toMatchObject({ page: 'builder' })
+    expect(parseRoute('/login', '?returnTo=/master')).toMatchObject({
+      page: 'login',
+      authMode: 'login',
+      returnTo: '/master',
+    })
+    expect(parseRoute('/register', '')).toMatchObject({ page: 'login', authMode: 'register' })
+    const evilLogin = parseRoute('/login', '?returnTo=https://evil.example')
+    expect(evilLogin.page).toBe('login')
+    expect(evilLogin.returnTo).toBeUndefined()
+    expect(buildRouteUrl({ page: 'login', returnTo: '/master', authMode: 'register' })).toBe(
+      '/login?mode=register&returnTo=%2Fmaster',
+    )
   })
 
   it('keeps backward compatibility with legacy /?r= and /?tpl= links and /editor routes', () => {

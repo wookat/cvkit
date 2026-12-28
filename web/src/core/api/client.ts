@@ -54,6 +54,35 @@ import type { PaperOptions } from '../../features/resume/renderContract'
 
 const BASE = '/api'
 
+// 并发 401 刷新去重：避免 15 分钟 Access JWT 过期时并发请求重复轮换 Refresh Token
+let inFlightRefresh: Promise<boolean> | null = null
+
+export async function refreshFirstPartySession(): Promise<boolean> {
+  if (inFlightRefresh) return inFlightRefresh
+  inFlightRefresh = (async () => {
+    try {
+      const res = await fetch(`${BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+      return res.ok
+    } catch {
+      return false
+    } finally {
+      inFlightRefresh = null
+    }
+  })()
+  return inFlightRefresh
+}
+
+function isLegacyZalizeSubdomain(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.location.hostname.endsWith('.zalize.com')
+  } catch {
+    return false
+  }
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -71,19 +100,24 @@ export class ApiError extends Error {
 }
 
 async function doFetch(path: string, init: RequestInit | undefined, forceRefresh: boolean): Promise<Response> {
-  const token = await zalizeAuth.getToken({ forceRefresh }).catch(() => null)
+  if (forceRefresh) {
+    await refreshFirstPartySession()
+  }
+  const legacyToken = isLegacyZalizeSubdomain()
+    ? await zalizeAuth.getToken({ forceRefresh }).catch(() => null)
+    : null
   const method = (init?.method || 'GET').toUpperCase()
   const hasBody = init?.body !== undefined && method !== 'GET' && method !== 'HEAD'
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
   const byokHeaders = isAiRequestPath(path) ? buildByokHeaders() : {}
   const headers: Record<string, string> = {
     ...(hasBody && !isFormData ? { 'content-type': 'application/json' } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {}),
     ...byokHeaders,
     ...(init?.headers as Record<string, string> | undefined),
   }
   try {
-    return await fetch(BASE + path, { ...init, headers })
+    return await fetch(BASE + path, { ...init, credentials: 'same-origin', headers })
   } catch (err: unknown) {
     if ((err as { name?: string })?.name === 'AbortError') throw err
     throw new ApiError('网络连接中断或服务器暂时不可达，请检查网络后重试', 0, 'network_error')

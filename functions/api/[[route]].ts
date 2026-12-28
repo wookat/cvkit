@@ -5,6 +5,7 @@ import { resolvePrincipal } from '../_auth'
 import { now, safeWaitUntil, type ApiEnv } from './_ctx'
 import { logJson, problem, zodFieldErrors } from './_errors'
 import { registerPublicRoutes } from './_routes/public'
+import { registerAuthBffRoutes } from './_routes/authBff'
 import { registerAccountRoutes } from './_routes/account'
 import { registerMasterRoutes } from './_routes/master'
 import { registerResumeRoutes } from './_routes/resumes'
@@ -36,18 +37,19 @@ app.use('*', async (c, next) => {
   }
 })
 
-// 1. 公开读、可选鉴权导出/测量、双模鉴权 MCP、免登录可用双模 AI Agent
+// 1. 公开读、白标无头认证 BFF、可选鉴权导出/测量、双模鉴权 MCP、免登录可用双模 AI Agent
 registerPublicRoutes(app)
+registerAuthBffRoutes(app)
 registerPublicTemplateRoutes(app)
 registerPublicAiRoutes(app)
 
-// 2. Z Account JWT / 个人 cvk_* API 密钥鉴权闸 + 私有 API 禁缓存（/mcp-tokens 与 /admin/* 内部严格限 JWT）
+// 2. Z Account JWT (Bearer / 第一方 HttpOnly Cookie) / 个人 cvk_* API 密钥鉴权闸 + 私有 API 禁缓存
 app.use('*', async (c, next) => {
   const principal = await resolvePrincipal(c.req.raw, c.env, {
     allowMcpToken: true,
     waitUntil: p => safeWaitUntil(c, p),
   })
-  if (!principal) return problem(c, 401, 'unauthorized', '请先登录 Zalize 账号或提供有效的个人 API 令牌（cvk_*）')
+  if (!principal) return problem(c, 401, 'unauthorized', '请先登录账号或提供有效的个人 API 令牌（cvk_*）')
   c.set('principal', principal)
   c.set('userId', principal.userId)
   await next()

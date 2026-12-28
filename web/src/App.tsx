@@ -28,6 +28,7 @@ import {
 
 const CommandPalette = lazyWithRetry(() => import('./components/CommandPalette'))
 const Landing = lazyWithRetry(() => import('./features/landing/Landing'))
+const AuthPage = lazyWithRetry(() => import('./features/auth/AuthPage'))
 const ResumeList = lazyWithRetry(() => import('./features/resume/ResumeList'))
 const TemplateGallery = lazyWithRetry(() => import('./features/templates/TemplateGallery'))
 const EditorPage = lazyWithRetry(() => import('./features/resume/EditorPage'))
@@ -60,6 +61,7 @@ const CORE_TABS: ReadonlyArray<{ key: PageKey; labelKey: I18nKey; mobileKey: I18
 
 const PAGE_TITLE_KEY: Readonly<Record<PageKey, I18nKey | null>> = {
   landing: null,
+  login: 'nav.login',
   templates: 'nav.templates',
   editor: 'nav.editor',
   live: 'nav.live',
@@ -225,6 +227,21 @@ export default function App() {
       />
     </Suspense>
   ) : null
+
+  // 全白标独立登录 / 注册页（/login, /register，全程停留在 notecv.com）
+  if (route.page === 'login') {
+    return (
+      <ErrorBoundary fallbackTitle="登录页加载遇到意外错误">
+        <Suspense fallback={PAGE_FALLBACK}>
+          <AuthPage
+            initialMode={route.authMode ?? 'login'}
+            returnTo={route.returnTo}
+            initialError={route.authError}
+          />
+        </Suspense>
+      </ErrorBoundary>
+    )
+  }
 
   // 正式产品官网落地页（/ 永远可访问；已登录与有草稿用户展示直达工作台入口）
   if (route.page === 'landing') {

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 export type PageKey =
   | 'landing'
+  | 'login'
   | 'templates'
   | 'editor'
   | 'live'
@@ -17,6 +18,7 @@ export type PageKey =
 
 export type MasterViewTab = 'blocks' | 'profile' | 'preview' | 'history'
 export type CommunityTab = 'guides' | 'posts' | 'mianjing' | 'showcase'
+export type AuthPageMode = 'login' | 'register' | 'reset'
 
 export interface AppRoute {
   page: PageKey
@@ -33,6 +35,9 @@ export interface AppRoute {
   masterId?: string
   openCapture?: boolean
   openJd?: boolean
+  returnTo?: string
+  authMode?: AuthPageMode
+  authError?: string
 }
 
 const ROUTE_EVENT = 'cvkit:route'
@@ -63,6 +68,27 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   const ctpl = qs.get('ctpl') || undefined
   const ex = qs.get('ex') || ''
   const cleanPath = pathname.replace(/\/+$/, '') || '/'
+
+  // 白标独立登录 / 注册页：/login, /signin, /register
+  if (cleanPath === '/login' || cleanPath === '/signin' || cleanPath === '/register') {
+    const rawMode = qs.get('mode')
+    const authMode: AuthPageMode =
+      cleanPath === '/register' || rawMode === 'register'
+        ? 'register'
+        : rawMode === 'reset'
+          ? 'reset'
+          : 'login'
+    const rawRet = qs.get('returnTo') || qs.get('redirect') || ''
+    const safeRet = rawRet.startsWith('/') && !rawRet.startsWith('//') ? rawRet : undefined
+    return {
+      page: 'login',
+      templateId: '',
+      exampleId: '',
+      authMode,
+      ...(safeRet ? { returnTo: safeRet } : {}),
+      ...(qs.get('error') ? { authError: qs.get('error') || undefined } : {}),
+    }
+  }
 
   // 官方内置帮助文档路由：/docs 与 /docs/:slug
   if (cleanPath === '/docs') {
@@ -167,6 +193,15 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 
 export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): string {
   if (route.page === 'landing') return '/'
+  if (route.page === 'login') {
+    const qs = new URLSearchParams()
+    if (route.authMode && route.authMode !== 'login') qs.set('mode', route.authMode)
+    if (route.returnTo?.startsWith('/') && !route.returnTo.startsWith('//')) {
+      qs.set('returnTo', route.returnTo)
+    }
+    const str = qs.toString()
+    return str ? `/login?${str}` : '/login'
+  }
   if (route.page === 'docs') {
     return route.docSlug && route.docSlug !== 'quick-start'
       ? `/docs/${encodeURIComponent(route.docSlug)}`

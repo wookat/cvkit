@@ -7,7 +7,7 @@ import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { localStore } from '../../core/localStore'
-import { Alert, Badge, Button, Card, Icon, Input, PageHeader, PageShell, Tabs } from '../../design-system'
+import { Alert, Badge, Button, Card, Dialog, Icon, Input, PageHeader, PageShell, Tabs } from '../../design-system'
 import AgentIntegrationHub from './AgentIntegrationHub'
 import { copyTextReliable, setCachedSessionToken } from './agentOneClick'
 
@@ -130,7 +130,45 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   const [tokName, setTokName] = useState('')
   const [newToken, setNewToken] = useState('')
   const [copiedTok, setCopiedTok] = useState(false)
+  const [pwdOpen, setPwdOpen] = useState(false)
+  const [curPwd, setCurPwd] = useState('')
+  const [nextPwd, setNextPwd] = useState('')
+  const [pwdBusy, setPwdBusy] = useState(false)
+  const [pwdErr, setPwdErr] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const handleChangePassword = async () => {
+    setPwdErr('')
+    if (nextPwd.length < 8) {
+      setPwdErr(isEn ? 'New password must be at least 8 characters.' : '新密码长度至少需要 8 位字符')
+      return
+    }
+    setPwdBusy(true)
+    try {
+      const res = await fetch('/api/auth/password/change', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(curPwd ? { currentPassword: curPwd } : {}),
+          newPassword: nextPwd,
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { detail?: string; message?: string; error?: string }
+      if (!res.ok) {
+        setPwdErr(data.detail || data.message || data.error || (isEn ? 'Failed to update password.' : '修改密码失败'))
+        return
+      }
+      setCurPwd('')
+      setNextPwd('')
+      setPwdOpen(false)
+      toast(isEn ? 'Password updated.' : '密码已更新', 'success')
+    } catch {
+      setPwdErr(isEn ? 'Network error. Please try again.' : '网络异常，请稍后重试')
+    } finally {
+      setPwdBusy(false)
+    }
+  }
 
   const switchTab = useCallback((next: AccountTab) => {
     setTab(next)
@@ -239,15 +277,19 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
         actions={
           isAuthed && me ? (
             <>
-              <a
-                href="https://account.zalize.com/"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="lock"
+                onClick={() => {
+                  setPwdErr('')
+                  setCurPwd('')
+                  setNextPwd('')
+                  setPwdOpen(true)
+                }}
               >
-                <span>{isEn ? 'Account Portal' : '账号安全中心'}</span>
-                <Icon name="external-link" size={12} />
-              </a>
+                {isEn ? 'Change Password' : '修改密码'}
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -850,6 +892,58 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           </Card>
         </div>
       )}
+
+      <Dialog
+        open={pwdOpen}
+        onClose={() => setPwdOpen(false)}
+        title={isEn ? 'Change Password' : '修改登录密码'}
+        description={
+          isEn
+            ? 'Update your password directly here. Leave current password blank if you signed up via email code.'
+            : '直接在本站更新登录密码；若之前通过邮箱验证码注册，当前密码可留空。'
+        }
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setPwdOpen(false)}>
+              {isEn ? 'Cancel' : '取消'}
+            </Button>
+            <Button variant="primary" size="sm" loading={pwdBusy} onClick={() => void handleChangePassword()}>
+              {isEn ? 'Save Password' : '保存新密码'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {pwdErr && <Alert tone="danger">{pwdErr}</Alert>}
+          <div className="space-y-1.5">
+            <label htmlFor="acct-cur-pwd" className="block text-xs font-medium text-[var(--ink-primary)]">
+              {isEn ? 'Current password (optional)' : '当前密码（选填）'}
+            </label>
+            <Input
+              id="acct-cur-pwd"
+              type="password"
+              autoComplete="current-password"
+              value={curPwd}
+              onChange={e => setCurPwd(e.target.value)}
+              placeholder={isEn ? 'Enter current password' : '输入当前密码'}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="acct-new-pwd" className="block text-xs font-medium text-[var(--ink-primary)]">
+              {isEn ? 'New password' : '新密码'}
+            </label>
+            <Input
+              id="acct-new-pwd"
+              type="password"
+              autoComplete="new-password"
+              value={nextPwd}
+              onChange={e => setNextPwd(e.target.value)}
+              placeholder={isEn ? 'At least 8 characters' : '至少 8 位字符'}
+            />
+          </div>
+        </div>
+      </Dialog>
     </PageShell>
   )
 }

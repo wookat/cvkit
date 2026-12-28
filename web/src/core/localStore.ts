@@ -544,7 +544,7 @@ export function createLocalStore(backing?: StorageLike) {
     } catch (err: unknown) {
       const e = err as { name?: string; message?: string }
       if (e?.name === 'QuotaExceededError' || /quota/i.test(String(e?.message))) {
-        throw new Error('本地存储空间已满，请压缩照片、删除旧草稿或登录 Zalize 账号同步到云端')
+        throw new Error('本地存储空间已满，请压缩照片、删除旧草稿或登录账号同步到云端')
       }
       throw err
     }

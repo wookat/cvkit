@@ -485,7 +485,6 @@ describe('overhauled /api/* and /api/mcp', () => {
     const { env } = makeEnv({ pub: key.pub })
     for (const [method, path] of [
       ['POST', '/api/auth/login'],
-      ['POST', '/api/auth/register'],
       ['GET', '/api/orders'],
       ['POST', '/api/migrate/v1'],
     ] as const) {
