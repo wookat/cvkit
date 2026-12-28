@@ -3,6 +3,7 @@ import type { Hono } from 'hono'
 import { eq } from 'drizzle-orm'
 import { migrateLegacyCodeCvMd } from '../../../shared/cvmdMigrate'
 import { CVMD_SPEC_BRIEF } from '../../../shared/cvmdPrompt'
+import { buildRegionNormDirective } from '../../../shared/localeRegion'
 import {
   AgentChatSchema,
   AiRequestSchema,
@@ -90,14 +91,25 @@ function bundleToPool(bundle: NonNullable<Awaited<ReturnType<typeof getMasterFul
   }))
 }
 
+const CHAT_SYS_EN = `You are the NoteCV Master CV Interviewer. Goal: collect the candidate's education, work/internship experience, projects, awards, and skills through a friendly interview to populate their Master CV archive.
+Rules:
+1. Ask ONE concise, friendly question per turn; follow up on concrete details (dates, scope, tech/methods, measurable outcomes) within 3–6 turns.
+2. When you have enough info (education + at least 2 experiences + skills), output a line containing ONLY "DONE", followed by JSON:
+{"items":[{"section":"education|internship|work|project|award|skill|selfeval","title":"Entry Title","variants":[{"label":"Variant Label","contentMd":"- Quantified bullet (use **bold** for key metrics)"}]}]}
+3. If an experience fits multiple target focuses (e.g. Systems vs Product), provide 2 variants with clear labels.
+4. Otherwise, output ONLY the next question without DONE.`
+
 export function registerAiRoutes(app: Hono<ApiEnv>) {
   app.post('/master/chat', async c => {
-    const { messages } = MasterChatSchema.parse(await c.req.json())
+    const { messages, locale, regionCode } = MasterChatSchema.parse(await c.req.json())
     const g = await guardAi(c, 'chat', 15)
     if (!g.ok) return g.res
+    const effectiveLocale = locale || 'zh'
+    const isZh = effectiveLocale === 'zh' || effectiveLocale === 'zh-TW'
+    const sysPrompt = `${isZh ? CHAT_SYS : CHAT_SYS_EN}\n\n${buildRegionNormDirective(effectiveLocale, regionCode)}`
     const llm = await callLlm(c.env, {
       messages: [
-        { role: 'system', content: CHAT_SYS },
+        { role: 'system', content: sysPrompt },
         ...messages.slice(-20).map(m => ({ role: m.role, content: m.content.slice(0, 3000) })),
       ],
       temperature: 0.4,
@@ -115,7 +127,9 @@ export function registerAiRoutes(app: Hono<ApiEnv>) {
       const parsed = extractJsonObject<{ items?: unknown[] }>(llm.text)
       if (Array.isArray(parsed?.items)) items = parsed.items
     }
-    const reply = llm.text.split('DONE')[0].trim() || (items ? '已整理完成，可一键入库。' : llm.text)
+    const reply =
+      llm.text.split('DONE')[0].trim() ||
+      (items ? (isZh ? '已整理完成，可一键入库。' : 'All set — review and save these entries to your Master CV.') : llm.text)
     return c.json({ reply, items })
   })
 
@@ -588,9 +602,10 @@ export function registerPublicAiRoutes(app: Hono<ApiEnv>) {
   })
 
   app.post('/ai', async c => {
-    const { action, text, jd, model } = AiRequestSchema.parse(await c.req.json())
+    const { action, text, jd, model, locale, regionCode } = AiRequestSchema.parse(await c.req.json())
     const safeText = text.slice(0, 24_000)
     const safeJd = (jd ?? '').slice(0, 4_000)
+    const regionHeader = locale ? `${buildRegionNormDirective(locale, regionCode)}\nPreserve the language of the input resume unless translating.\n\n` : ''
     const inlineRules = `严格遵守以下格式要求：
 1. 只返回改写后的要点列表（每条以 "- " 开头，可用 **加粗** 突出核心指标）或单行精炼文本，不要输出任何解释或代码块标记；
 2. 严禁输出 ## / ### 章节标题，严禁输出 ::: 布局指令，严禁篡改公司名称、学校、岗位、时间或图片链接；
@@ -622,7 +637,7 @@ ${safeText}`,
       condense: `你是顶级简历控页编辑。下面这份 CVMD 1.0 简历超出目标页数，请在不丢失核心技术栈、量化指标与关键项目结果的前提下精炼措辞并合并冗余要点（重点压缩占用高度最高的小节），严格保留全部 ## 小节标题、::: 布局指令、|| 分栏与图片链接原样不动，只返回精简后的完整 CVMD 1.0 全文：\n控页诊断：${safeJd || '目标 1 页 A4'}\n简历文本：\n${safeText}`,
     }
 
-    const prompt = prompts[action]
+    const prompt = `${regionHeader}${prompts[action]}`
     const g = await guardAiOptional(c, 'ai', 20)
     if (!g.ok) return g.res
     const llm = await callLlm(c.env, {

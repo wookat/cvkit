@@ -13,6 +13,8 @@ import { formatRatioSummary, resolveColumnAligns, resolveColumnWidths } from '..
 import { convertResumeDOM } from '../../../../shared/mth/render'
 import type { AgentQuoteItem, AgentSelectionContext, LiveGuidanceRect } from '../../../../shared/types'
 import { api, ApiError } from '../../core/api/client'
+import { fmtEditor, getEditorCopy } from '../../core/editorCopy'
+import { useI18n } from '../../core/i18n'
 import { Icon, Skeleton } from '../../design-system'
 import {
   applyCanvasLineEdit,
@@ -356,6 +358,9 @@ const PreviewPane = forwardRef<
   },
   apiRef,
 ) {
+  const { locale } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const containerRef = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLDivElement | null>(null)
@@ -2797,13 +2802,13 @@ const PreviewPane = forwardRef<
 
                   <button
                     type="button"
-                    title="完成本行编辑（Esc）"
+                    title={`${ec.modals.done} (Esc)`}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => finishTextEdit(true)}
                     className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                   >
                     <Icon name="check" size={11.5} />
-                    <span>完成</span>
+                    <span>{ec.modals.done}</span>
                   </button>
                 </div>
               )}
@@ -2815,7 +2820,7 @@ const PreviewPane = forwardRef<
                 return (
                   <div className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px]">
                     <span className="px-1.5 font-studio-mono text-[10.5px] text-[var(--accent-fg)] font-semibold">
-                      第 {fc.activeColIdx + 1}/{fc.columns.length} 列
+                      {isZh ? `第 ${fc.activeColIdx + 1}/${fc.columns.length} 列` : `Col ${fc.activeColIdx + 1}/${fc.columns.length}`}
                     </span>
                     {(['left', 'center', 'right', 'justify'] as const).map(al => {
                       const active = curCol?.align === al
@@ -2829,18 +2834,18 @@ const PreviewPane = forwardRef<
                               : 'align-justify'
                       const label =
                         al === 'left'
-                          ? '左对齐'
+                          ? ec.canvas.alignLeft
                           : al === 'center'
-                            ? '居中对齐'
+                            ? ec.canvas.alignCenter
                             : al === 'right'
-                              ? '右对齐'
-                              : '两端对齐'
+                              ? ec.canvas.alignRight
+                              : ec.canvas.alignJustify
                       return (
                         <button
                           key={al}
                           type="button"
-                          title={`本列${label}`}
-                          aria-label={`本列${label}`}
+                          title={label}
+                          aria-label={label}
                           aria-pressed={active}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleFlexAlign(al)}
@@ -3509,14 +3514,14 @@ const PreviewPane = forwardRef<
                 ? 'bg-[var(--status-warning-fg)]'
                 : 'bg-[var(--status-success-fg)]'
           const pageStatusText = !cssReady
-            ? `${paperDim.label} · 测算版面中…`
+            ? `${paperDim.label} · ${isZh ? '测算版面中…' : 'Measuring…'}`
             : targetPages
               ? metrics.fits
-                ? `${paperDim.label} · ${metrics.pageCount}/${targetPages} 页 · 已用 ${Math.min(100, Math.round((metrics.contentHeightPx / (targetPages * pageH)) * 100))}%`
-                : `${paperDim.label} · 超出 ${targetPages} 页 +${overTargetMm}mm`
+                ? `${paperDim.label} · ${fmtEditor(ec.canvas.pagesCount, { cur: metrics.pageCount, total: targetPages })} · ${fmtEditor(ec.canvas.usedPct, { pct: Math.min(100, Math.round((metrics.contentHeightPx / (targetPages * pageH)) * 100)) })}`
+                : `${paperDim.label} · ${isZh ? `超出 ${targetPages} 页 +${overTargetMm}mm` : `Over ${targetPages}p (+${overTargetMm}mm)`}`
               : metrics.pageCount <= 1
-                ? `${paperDim.label} · 1 页内 · 已用 ${Math.min(100, singleFillPct)}%`
-                : `${paperDim.label} · 共 ${metrics.pageCount} 页 · 超 1 页 +${overSingleMm}mm`
+                ? `${paperDim.label} · ${fmtEditor(ec.canvas.pagesCount, { cur: 1, total: 1 })} · ${fmtEditor(ec.canvas.usedPct, { pct: Math.min(100, singleFillPct) })}`
+                : `${paperDim.label} · ${fmtEditor(ec.canvas.pagesCount, { cur: metrics.pageCount, total: metrics.pageCount })} · ${isZh ? `超 1 页 +${overSingleMm}mm` : `+${overSingleMm}mm over 1p`}`
 
           const stridePx = pageH + PAGE_GAP_PX
           const pagedTotalH = metrics.pageCount * pageH + Math.max(0, metrics.pageCount - 1) * PAGE_GAP_PX
@@ -3531,13 +3536,13 @@ const PreviewPane = forwardRef<
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium shrink-0 ${pageStatusTone}`}
-                    title={`当前正文自然高度 ${metrics.contentHeightPx}px（单页 ${paperDim.label} 高度 ${pageH}px / ${paperDim.dimLabel}）`}
+                    title={`${metrics.contentHeightPx}px / ${paperDim.label} (${paperDim.dimLabel})`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pageStatusDot}`} aria-hidden="true" />
                     <span>{pageStatusText}</span>
                   </span>
                   <span className="hidden md:inline text-[11px] text-[var(--ink-muted)] truncate">
-                    {templateName || '简历预览'}
+                    {templateName || (isZh ? '简历预览' : 'Preview')}
                   </span>
                 </div>
 
@@ -3546,7 +3551,7 @@ const PreviewPane = forwardRef<
                     <button
                       type="button"
                       aria-pressed={boxSelectMode}
-                      title="框选简历任意视觉区域（文字、间距、标题样式），连同局部截图与行号/CSS 一起指给 AI Agent 修改"
+                      title={ec.canvas.selectRegionForAgent}
                       onPointerDown={e => e.stopPropagation()}
                       onClick={() => {
                         if (activeEditRef.current) finishTextEdit(true)
@@ -3560,13 +3565,13 @@ const PreviewPane = forwardRef<
                       }`}
                     >
                       <Icon name="box-select" size={12} />
-                      <span>{boxSelectMode ? '拖拽框选中 (Esc 退出)' : boxSelectLabel || '框选指给 Agent'}</span>
+                      <span>{boxSelectMode ? ec.canvas.cancelSelectRegion : boxSelectLabel || ec.canvas.selectRegionForAgent}</span>
                     </button>
                   )}
                   {onPaperViewChange && (
                     <div
                       role="toolbar"
-                      aria-label="画板分页视图"
+                      aria-label={isZh ? '画板分页视图' : 'Canvas page view'}
                       className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)]"
                       onPointerDown={e => e.stopPropagation()}
                     >
@@ -3574,18 +3579,18 @@ const PreviewPane = forwardRef<
                         [
                           {
                             id: 'paged',
-                            label: '固定分页',
-                            tip: `按固定 ${paperDim.label} 纸张尺寸（${paperDim.dimLabel}）分张显示，直观感知每页满溢`,
+                            label: ec.canvas.viewPaged,
+                            tip: ec.canvas.viewPaged,
                           },
                           {
                             id: 'stitched',
-                            label: '连续拼接',
-                            tip: `多页无缝拼接在一起，以虚线标示每页 ${paperDim.label} 真实底线`,
+                            label: ec.canvas.viewContinuous,
+                            tip: ec.canvas.viewContinuous,
                           },
                           {
                             id: 'infinite',
-                            label: '无限高度',
-                            tip: '画布随内容无限延展，不受分页打断（顶部状态条仍实时显示页高占用）',
+                            label: ec.canvas.viewInfinite,
+                            tip: ec.canvas.viewInfinite,
                           },
                         ] as const
                       ).map(item => {

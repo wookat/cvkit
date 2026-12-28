@@ -114,7 +114,7 @@ export function QuickAgentConnectBar({
           loading={busyKey === 'prompt'}
           onClick={() =>
             void withRealToken('prompt', async tok => {
-              const ok = await copyTextReliable(buildOneSentencePrompt(origin, tok))
+              const ok = await copyTextReliable(buildOneSentencePrompt(origin, tok, locale))
               if (ok) markCopied('prompt', '一句话自动安装指令（发给任意 AI Agent 即可）')
               else toast('复制被浏览器阻止，请重试', 'error')
             })
@@ -280,7 +280,7 @@ export default function AgentIntegrationHub({
     },
     curl: {
       hint: 'Open REST API（同一把 cvk_* 密钥同时解锁全部简历业务接口与云端导出）',
-      code: buildRestCurlSnippet(origin, tokenDisplay),
+      code: buildRestCurlSnippet(origin, tokenDisplay, locale),
     },
   }
 
@@ -319,7 +319,7 @@ export default function AgentIntegrationHub({
             loading={busyKey === 'one-sentence'}
             onClick={() =>
               void runAction('one-sentence', tok =>
-                copyWithFeedback('one-sentence', buildOneSentencePrompt(origin, tok), '一句话自动安装指令'),
+                copyWithFeedback('one-sentence', buildOneSentencePrompt(origin, tok, locale), isEn ? '1-Line Auto-Setup Prompt' : '一句话自动安装指令'),
               )
             }
           >
@@ -585,7 +585,7 @@ export default function AgentIntegrationHub({
               loading={busyKey === 'rest-curl'}
               onClick={() =>
                 void runAction('rest-curl', tok =>
-                  copyWithFeedback('rest-curl', buildRestCurlSnippet(origin, tok), 'REST API curl 示例'),
+                  copyWithFeedback('rest-curl', buildRestCurlSnippet(origin, tok, locale), isEn ? 'REST API curl example' : 'REST API curl 示例'),
                 )
               }
             >
@@ -747,7 +747,7 @@ export default function AgentIntegrationHub({
                           ? buildClaudeCliCmd(origin, tok)
                           : rawTab === 'cursor'
                             ? buildMcpJson(origin, tok, 'url')
-                            : buildRestCurlSnippet(origin, tok)
+                            : buildRestCurlSnippet(origin, tok, locale)
                   return copyWithFeedback(`raw:${rawTab}`, freshCode, '带真实密钥的配置代码')
                 })
               }

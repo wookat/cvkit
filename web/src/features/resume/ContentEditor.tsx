@@ -81,6 +81,7 @@ import {
   type ImagePlacement,
   type InlineImageConfig,
 } from './renderContract'
+import { useI18n } from '../../core/i18n'
 import { filterSlashCommands, type SlashCommandItem } from './slashCommands'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -1184,6 +1185,7 @@ const ContentEditor = forwardRef<
   },
   ref,
 ) {
+  const { locale } = useI18n()
   const host = useRef<HTMLDivElement>(null)
   const imgInputRef = useRef<HTMLInputElement>(null)
   const imgReplaceInputRef = useRef<HTMLInputElement>(null)
@@ -1228,9 +1230,9 @@ const ContentEditor = forwardRef<
 
   const filteredSlash = useMemo(() => {
     if (!slashState) return []
-    const all = filterSlashCommands(slashState.query)
+    const all = filterSlashCommands(slashState.query, locale)
     return slashState.inlineOnly ? all.filter(x => x.insertKind === 'ai' || x.insertKind === 'inline') : all
-  }, [slashState])
+  }, [slashState, locale])
   const filteredSlashRef = useRef<readonly SlashCommandItem[]>(filteredSlash)
   filteredSlashRef.current = filteredSlash
 

@@ -4,6 +4,8 @@ import {
   BYOK_STORAGE_KEY,
   buildByokHeaders,
   clearByokConfig,
+  defaultByokConfigForLocale,
+  getByokPresetsForLocale,
   isAiRequestPath,
   isByokActive,
   loadByokConfig,
@@ -147,5 +149,17 @@ describe('web/src/core/byok (browser-local BYOK store)', () => {
     for (const p of nonAiPaths) {
       expect(isAiRequestPath(p), `expected non-AI path: ${p}`).toBe(false)
     }
+  })
+
+  it('orders and filters BYOK presets by region/locale (hiding SiliconFlow outside Mainland China)', () => {
+    const enPresets = getByokPresetsForLocale('en').map(p => p.id)
+    expect(enPresets[0]).toBe('openai')
+    expect(enPresets).not.toContain('siliconflow')
+    expect(defaultByokConfigForLocale('en').preset).toBe('openai')
+
+    const zhPresets = getByokPresetsForLocale('zh').map(p => p.id)
+    expect(zhPresets[0]).toBe('deepseek')
+    expect(zhPresets).toContain('siliconflow')
+    expect(defaultByokConfigForLocale('zh').preset).toBe('deepseek')
   })
 })

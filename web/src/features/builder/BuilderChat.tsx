@@ -1,10 +1,12 @@
 // AI 对话式建库：访谈官多轮提问 → 结构化条目 + 多版本预览 → 一键入大简历（RichMarkdown 渲染 + IME 防误触 + 平板高度对齐）
 import { useEffect, useRef, useState } from 'react'
+import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import { useFeedback } from '../../components/Feedback'
 import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type ChatStructuredItem } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useByokConfig } from '../../core/byok'
+import { useI18n } from '../../core/i18n'
 import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Badge, Button, Card, Icon } from '../../design-system'
@@ -25,13 +27,22 @@ export default function BuilderChat({
 }) {
   const { isAuthed } = useAuth()
   const { active: byokActive } = useByokConfig()
+  const { locale } = useI18n()
+  const isZh = locale === 'zh' || locale === 'zh-TW'
+  const regionProfile = detectRegionProfile(
+    typeof navigator !== 'undefined' ? navigator.language : '',
+    locale,
+    readEdgeGeoCountry(),
+  )
   const repo = useRepo()
   const { toast } = useFeedback()
 
   const [msgs, setMsgs] = useState<Msg[]>([
     {
       role: 'assistant',
-      content: '你好，我来帮你梳理大简历母库。先聊聊你的**教育背景**吧？（学校 / 专业 / 学历 / 时间）',
+      content: isZh
+        ? '你好，我来帮你梳理大简历母库。先聊聊你的**教育背景**吧？（学校 / 专业 / 学历 / 时间）'
+        : "Hi! I'll help you build your Master CV through a quick interview. Let's start with your **Education** (University, Degree, Major & Graduation Year).",
     },
   ])
   const [input, setInput] = useState('')
@@ -50,7 +61,11 @@ export default function BuilderChat({
 
   const send = async () => {
     if (!isAuthed && !byokActive) {
-      onRequireLogin?.('AI 访谈建库需要调用大模型，请登录领免费额度，或前往「账号与设置」自接模型（BYOK）。')
+      onRequireLogin?.(
+        isZh
+          ? 'AI 访谈建库需要调用大模型，请登录领免费额度，或前往「账号与设置」自接模型（BYOK）。'
+          : 'AI Interview Builder requires an AI model. Sign in for free credits, or connect your own API key (BYOK) in Account Settings.',
+      )
       return
     }
     const text = input.trim()
@@ -60,14 +75,16 @@ export default function BuilderChat({
     setInput('')
     setBusy(true)
     try {
-      const r = await api.masterChat(next)
+      const r = await api.masterChat(next, { locale, regionCode: regionProfile.code })
       setMsgs([...next, { role: 'assistant', content: r.reply }])
       if (r.items?.length) setItems(r.items)
     } catch (e: unknown) {
       const hint =
         e instanceof ApiError && e.code === 'llm_not_configured'
-          ? '服务端暂未配置默认模型，可在「账号与设置 → 自接模型（BYOK）」接入自己的密钥继续使用。'
-          : `出了点问题：${(e instanceof Error ? e.message : String(e)).slice(0, 80)}`
+          ? isZh
+            ? '服务端暂未配置默认模型，可在「账号与设置 → 自接模型（BYOK）」接入自己的密钥继续使用。'
+            : 'No default model configured on server. Add your own API key (BYOK) under Account Settings to continue.'
+          : `${isZh ? '出了点问题：' : 'Something went wrong: '}${(e instanceof Error ? e.message : String(e)).slice(0, 80)}`
       setMsgs([...next, { role: 'assistant', content: hint }])
     } finally {
       setBusy(false)
@@ -113,10 +130,10 @@ export default function BuilderChat({
         <div className="flex items-center gap-2">
           <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
           <h1 className="font-semibold text-[20px] sm:text-[22px] tracking-normal text-[var(--ink-primary)]">
-            AI 访谈建库
+            {isZh ? 'AI 访谈建库' : 'AI Interview Builder'}
           </h1>
           <Button variant="ghost" size="sm" icon="key" onClick={() => navigate({ page: 'account' }, { hash: 'security' })}>
-            自接模型
+            {isZh ? '自接模型' : 'Own Key'}
           </Button>
         </div>
         <Button

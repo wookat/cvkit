@@ -1,5 +1,7 @@
 // Word / Codex 风格统一选区悬浮条（自适应上方/下方防遮挡 · 支持局部排版 + 一键引用到 Agent + 行内批注）
 import { useEffect, useState } from 'react'
+import { getEditorCopy } from '../../core/editorCopy'
+import { useI18n } from '../../core/i18n'
 import { Icon } from '../../design-system'
 import type { InlineFormatKind } from './canvasEdit'
 
@@ -28,6 +30,9 @@ export default function SelectionActionBubble({
   onSubmitComment?: (comment: string) => void
   onClose?: () => void
 }) {
+  const { locale } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const [commentOpen, setCommentOpen] = useState(false)
   const [draft, setDraft] = useState('')
 
@@ -59,12 +64,11 @@ export default function SelectionActionBubble({
   return (
     <div
       role="toolbar"
-      aria-label="选中文本快捷工具条"
+      aria-label={isZh ? '选中文本快捷工具条' : 'Selection formatting toolbar'}
       data-cv-selection-bubble="1"
       className="fixed z-[var(--z-popover)] -translate-x-1/2 rounded-[var(--radius-md)] border border-[var(--border-floating)] bg-[var(--surface-card)] p-1 space-y-1.5"
       style={{ top, left }}
       onMouseDown={e => {
-        // 阻止点击按钮时清除文本选区；仅放行内部输入框聚焦
         if ((e.target as HTMLElement).tagName !== 'INPUT') {
           e.preventDefault()
         }
@@ -76,8 +80,8 @@ export default function SelectionActionBubble({
           <>
             <button
               type="button"
-              title="加粗选中文字（Ctrl+B）"
-              aria-label="加粗选中文字"
+              title={`${ec.canvas.bold} (Ctrl+B)`}
+              aria-label={ec.canvas.bold}
               onClick={() => onFormat('strong')}
               className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
             >
@@ -85,8 +89,8 @@ export default function SelectionActionBubble({
             </button>
             <button
               type="button"
-              title="斜体（Ctrl+I）"
-              aria-label="斜体"
+              title={`${ec.canvas.italic} (Ctrl+I)`}
+              aria-label={ec.canvas.italic}
               onClick={() => onFormat('i')}
               className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
             >
@@ -94,22 +98,22 @@ export default function SelectionActionBubble({
             </button>
             <button
               type="button"
-              title="行内技能/标签胶囊"
-              aria-label="行内标签"
+              title={ec.canvas.inlineCode}
+              aria-label={ec.canvas.inlineCode}
               onClick={() => onFormat('code')}
               className="h-6 px-1.5 rounded-[var(--radius-sm)] inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <Icon name="code" size={12} />
-              <span>标签</span>
+              <span>{isZh ? '标签' : 'Tag'}</span>
             </button>
             <button
               type="button"
-              title="暖黄荧光高亮（==文字==）"
-              aria-label="荧光高亮"
+              title={ec.canvas.highlight}
+              aria-label={ec.canvas.highlight}
               onClick={() => onFormat('highlight')}
               className="h-6 px-1.5 rounded-[var(--radius-sm)] inline-flex items-center text-[11px] font-semibold bg-[#fef08a]/80 text-[#713f12] hover:bg-[#fef08a] cursor-pointer transition-colors"
             >
-              高亮
+              {ec.canvas.highlight}
             </button>
             {(onQuote || onSubmitComment) && (
               <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
@@ -120,7 +124,7 @@ export default function SelectionActionBubble({
         {onQuote && (
           <button
             type="button"
-            title="引用选中内容到右侧 AI Agent 输入框（Codex 式上下文引用）"
+            title={ec.canvas.askAiSelection}
             onClick={() => {
               onQuote()
               onClose?.()
@@ -128,7 +132,7 @@ export default function SelectionActionBubble({
             className="h-6 px-2 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] hover:bg-[var(--action-primary-bg)] hover:text-[var(--action-primary-fg)] inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
           >
             <Icon name="quote" size={11.5} />
-            <span>引用</span>
+            <span>{isZh ? '引用' : 'Quote'}</span>
           </button>
         )}
 
@@ -136,7 +140,7 @@ export default function SelectionActionBubble({
           <button
             type="button"
             aria-expanded={commentOpen}
-            title="添加审阅批注到待处理队列（支持标多处后一键批量执行）"
+            title={ec.canvas.addComment}
             onClick={() => setCommentOpen(v => !v)}
             className={`h-6 px-2 rounded-[var(--radius-sm)] border inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
               commentOpen
@@ -145,14 +149,14 @@ export default function SelectionActionBubble({
             }`}
           >
             <Icon name="comment-add" size={11.5} />
-            <span>批注</span>
+            <span>{ec.canvas.addComment}</span>
           </button>
         )}
 
         {onSaveToMaster && (
           <button
             type="button"
-            title="将这段优质经历回存到大简历母库（支持新建或追加分支）"
+            title={ec.modals.saveToMasterTitle}
             onClick={() => {
               onSaveToMaster()
               onClose?.()
@@ -160,7 +164,7 @@ export default function SelectionActionBubble({
             className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--comp-fg)]/35 bg-[var(--comp-soft)] text-[var(--comp-fg)] hover:bg-[var(--comp-fg)] hover:text-white inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
           >
             <Icon name="layers" size={11.5} />
-            <span>存母库</span>
+            <span>{ec.modals.saveToMasterBtn}</span>
           </button>
         )}
       </div>
@@ -175,8 +179,8 @@ export default function SelectionActionBubble({
           <input
             type="text"
             autoFocus
-            aria-label="输入批注意见"
-            placeholder="写下修改意见，回车加入队列…"
+            aria-label={ec.canvas.addComment}
+            placeholder={isZh ? '写下修改意见，回车加入队列…' : 'Write feedback and press Enter…'}
             value={draft}
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => {
@@ -196,7 +200,7 @@ export default function SelectionActionBubble({
             onClick={submit}
             className="h-6 px-2 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] disabled:opacity-45 text-[11px] font-medium cursor-pointer shrink-0"
           >
-            加入
+            {isZh ? '加入' : 'Add'}
           </button>
         </div>
       )}

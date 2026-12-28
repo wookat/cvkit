@@ -1,6 +1,8 @@
 // 全局反馈原语：Sonner 零阴影扁平 Toast 通知 + Base UI Dialog Confirm / Prompt 弹窗
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { Toaster, toast as sonnerToast } from 'sonner'
+import { getEditorCopy } from '../core/editorCopy'
+import { useI18n } from '../core/i18n'
 import { Button, Dialog, Input } from '../design-system'
 
 type ToastKind = 'info' | 'success' | 'error'
@@ -30,6 +32,9 @@ export interface FeedbackApi {
 const FeedbackCtx = createContext<FeedbackApi | null>(null)
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const { locale } = useI18n()
+  const modalCopy = getEditorCopy(locale).modals
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const [dialog, setDialog] = useState<ConfirmReq | PromptReq | null>(null)
   const [inputVal, setInputVal] = useState('')
 
@@ -39,17 +44,26 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     else sonnerToast(text)
   }, [])
 
-  const confirm = useCallback((message: string, opts?: { title?: string; danger?: boolean }) => {
-    return new Promise<boolean>(resolve => {
-      setDialog(prev => {
-        if (prev) {
-          if (prev.kind === 'confirm') prev.resolve(false)
-          else prev.resolve(null)
-        }
-        return { kind: 'confirm', title: opts?.title || '请确认', message, danger: opts?.danger, resolve }
+  const confirm = useCallback(
+    (message: string, opts?: { title?: string; danger?: boolean }) => {
+      return new Promise<boolean>(resolve => {
+        setDialog(prev => {
+          if (prev) {
+            if (prev.kind === 'confirm') prev.resolve(false)
+            else prev.resolve(null)
+          }
+          return {
+            kind: 'confirm',
+            title: opts?.title || (isZh ? '请确认' : modalCopy.confirm),
+            message,
+            danger: opts?.danger,
+            resolve,
+          }
+        })
       })
-    })
-  }, [])
+    },
+    [isZh, modalCopy.confirm],
+  )
 
   const prompt = useCallback((title: string, defaultValue = '', placeholder = '') => {
     setInputVal(defaultValue)
@@ -112,14 +126,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={closeDialog}>
-              取消
+              {modalCopy.cancel}
             </Button>
             <Button
               variant={dialog?.kind === 'confirm' && dialog.danger ? 'danger' : 'primary'}
               size="sm"
               onClick={submitDialog}
             >
-              确定
+              {modalCopy.confirm}
             </Button>
           </>
         }

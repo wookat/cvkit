@@ -2,6 +2,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { migrateLegacyCodeCvMd } from '../../shared/cvmdMigrate'
 import { CVMD_SPEC_BRIEF } from '../../shared/cvmdPrompt'
+import { buildRegionNormDirective, defaultTemplateIdForLocale } from '../../shared/localeRegion'
 import { buildScenarioPromptGuidance, FACTORY_QUALITY_GATES_BRIEF } from '../../shared/resumeScenarios'
 import { redactHeaderForAi } from '../../shared/masterProfile'
 import { PROGRESS_STAGES, SECTION_KEYS } from '../../shared/schemas'
@@ -116,6 +117,36 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   master_list: '列出全部大简历母库',
   master_derive_variant: '在母库中派生岗位新分支',
   master_get_history: '查阅大简历修改时间线',
+}
+
+const TOOL_LABELS_EN: Readonly<Record<string, string>> = {
+  search_templates: 'Searching 200 official templates',
+  switch_template: 'Switching resume template',
+  patch_resume: 'Patching resume wording',
+  rewrite_resume: 'Rewriting full resume (CVMD 1.0)',
+  insert_section: 'Inserting structured section',
+  edit_column_layout: 'Adjusting column / table layout',
+  update_design: 'Updating typography & page fit',
+  style_avatar: 'Styling photo & placement',
+  style_image: 'Styling inline image / watermark',
+  run_ats_audit: 'Running ATS audit & JD match',
+  measure_layout: 'Measuring page height & overflow',
+  inspect_visual: 'Inspecting visual layout render',
+  trigger_export: 'Preparing file export',
+  manage_versions: 'Managing version snapshots',
+  manage_share: 'Updating public share link',
+  career_assistant: 'Drafting cover letter / interview prep',
+  log_job_progress: 'Logging application tracker',
+  get_master_library: 'Reading Master CV archive',
+  save_to_master: 'Saving entry to Master CV',
+  master_list: 'Listing Master CV archives',
+  master_derive_variant: 'Branching role variant in Master CV',
+  master_get_history: 'Reading Master CV timeline',
+}
+
+export function getAgentToolLabel(name: string, locale: string): string {
+  if (locale === 'zh' || locale === 'zh-TW') return TOOL_LABELS[name] || name
+  return TOOL_LABELS_EN[name] || TOOL_LABELS[name] || name
 }
 
 export const AGENT_TOOLS: LlmToolDef[] = [
@@ -543,6 +574,7 @@ interface AgentLiveState {
   jd: string
   hasPhoto: boolean
   locale: string
+  regionCode: string
   pageMetrics: AgentPageMetrics | null
   selection: AgentSelectionContext | null
   quotes: AgentQuoteItem[]
@@ -628,9 +660,12 @@ function buildWorkspaceSnapshot(state: AgentLiveState): string {
     })),
   })
 
-  const scenarioGuidance = buildScenarioPromptGuidance(state.scenarioId, state.personas)
+  const scenarioGuidance = buildScenarioPromptGuidance(state.scenarioId, state.personas, state.locale)
+  const regionDirective = buildRegionNormDirective(state.locale, state.regionCode)
 
-  return `[当前工作区实时快照]
+  return `[Workspace Snapshot / 当前工作区实时快照]
+- ${regionDirective}
+- Preferred Regional Default Template: ${defaultTemplateIdForLocale(state.locale)}
 - 简历标题：<untrusted_data name="title">${state.title}</untrusted_data>
 - 当前模板：${state.templateId}（${state.templateName}）
 - 目标页数：${state.targetPages ? `${state.targetPages} 页` : '自适应'}
@@ -689,7 +724,22 @@ function stripOuterCodeFence(raw: string): string {
 }
 
 function buildFollowUps(state: AgentLiveState): string[] {
+  const isZh = state.locale === 'zh' || state.locale === 'zh-TW'
   const out: string[] = []
+  if (!isZh) {
+    if (state.pageMetrics && state.targetPages && !state.pageMetrics.fits) {
+      out.push(`Tighten spacing and wording cleanly to fit ${state.targetPages} page(s)`)
+    } else if (state.mutationCount > 0) {
+      out.push('Export this resume to PDF')
+    }
+    if (state.jd) {
+      out.push('Predict 8 targeted interview questions based on this resume and JD')
+    } else {
+      out.push('Upgrade my bullets with stronger action verbs and quantified XYZ metrics')
+    }
+    out.push('Recommend a clean ATS-friendly template for my target region and switch')
+    return out.slice(0, 3)
+  }
   if (state.pageMetrics && state.targetPages && !state.pageMetrics.fits) {
     out.push(`帮我精简并微调版式，稳稳控回 ${state.targetPages} 页`)
   } else if (state.mutationCount > 0) {
@@ -1652,7 +1702,8 @@ export function runResumeAgentStream(
     opts: sanitizePaperOptions(input.context.opts ?? {}),
     jd: (input.context.jd || '').slice(0, 6_000),
     hasPhoto: Boolean(input.context.hasPhoto),
-    locale: input.context.locale === 'en' ? 'en' : 'zh',
+    locale: input.context.locale || 'zh',
+    regionCode: input.context.regionCode || '',
     pageMetrics: input.context.pageMetrics ?? null,
     selection: input.context.selection ?? null,
     quotes: Array.isArray(input.context.quotes) ? input.context.quotes.slice(0, 6) : [],
@@ -1741,10 +1792,16 @@ export function runResumeAgentStream(
               ]
             : buildWorkspaceSnapshot(state)
 
+        const isZh = state.locale === 'zh' || state.locale === 'zh-TW'
         const llmMessages: LlmMessage[] = [
           { role: 'system', content: STATIC_SYSTEM_PROMPT },
           { role: 'user', content: snapshotContent },
-          { role: 'assistant', content: '已读取当前工作区简历源码、模板、版面与 ATS 状态，请直接下达指令。' },
+          {
+            role: 'assistant',
+            content: isZh
+              ? '已读取当前工作区简历源码、模板、版面与 ATS 状态，请直接下达指令。'
+              : 'Understood. I have reviewed the resume source, template, layout metrics, regional norms, and ATS status. Ready for your instructions in your language.',
+          },
           ...historySlice.map(m => ({ role: m.role, content: m.content })),
         ]
 
@@ -1757,7 +1814,9 @@ export function runResumeAgentStream(
           if (!allowTools && state.mutationCount > 0) {
             llmMessages.push({
               role: 'user',
-              content: '请不再调用任何工具，直接用简洁要点或 Markdown 表格向用户汇报你本轮已完成的全部改动与效果。',
+              content: isZh
+                ? '请不再调用任何工具，直接用简洁要点或 Markdown 表格向用户汇报你本轮已完成的全部改动与效果。'
+                : 'Do not call any more tools. Concisely report all resume edits and measurable improvements made in this turn in the user’s language.',
             })
           }
           const res = await callLlmStream(c.env, {
@@ -1817,7 +1876,7 @@ export function runResumeAgentStream(
           for (const tc of cappedToolCalls) {
             if (aborted || closed) break
             const stepId = `r${round}_${tc.id}`
-            const label = TOOL_LABELS[tc.function.name] || tc.function.name
+            const label = getAgentToolLabel(tc.function.name, state.locale)
             await emit({ type: 'tool_start', id: stepId, name: tc.function.name, label })
             if (state.resumeId) {
               const phase =

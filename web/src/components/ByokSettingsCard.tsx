@@ -1,28 +1,39 @@
-// 浏览器本地自接模型（BYOK）配置卡片与弹窗：支持主流服务商预设、HTTPS 校验、一键连通性测试与免登录即时启用
-import { useEffect, useState } from 'react'
+// 浏览器本地自接模型（BYOK）配置卡片与弹窗：按语言区域优先排序服务商预设、HTTPS 校验、一键连通性测试与免登录即时启用
+import { useEffect, useMemo, useState } from 'react'
 import type { ByokConfig, ByokPresetId } from '../../../shared/types'
 import { api } from '../core/api/client'
-import { BYOK_PRESETS, buildByokHeaders, isByokActive, useByokConfig } from '../core/byok'
+import {
+  buildByokHeaders,
+  defaultByokConfigForLocale,
+  getByokPresetsForLocale,
+  isByokActive,
+  useByokConfig,
+} from '../core/byok'
+import { fmtEditor, getEditorCopy } from '../core/editorCopy'
 import { useI18n } from '../core/i18n'
 import { Alert, Badge, Button, Card, Combobox, Dialog, Icon, Input, Switch } from '../design-system'
 import { useFeedback } from './Feedback'
 
 function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved?: () => void }) {
   const { locale } = useI18n()
-  const isEn = locale !== 'zh' && locale !== 'zh-TW'
+  const ec = getEditorCopy(locale).byok
+  const isZh = locale === 'zh' || locale === 'zh-TW'
+  const presets = useMemo(() => getByokPresetsForLocale(locale), [locale])
   const { config, active, save, clear } = useByokConfig()
   const { toast } = useFeedback()
-  const [draft, setDraft] = useState<ByokConfig>(config)
+  const [draft, setDraft] = useState<ByokConfig>(() =>
+    config.apiKey ? config : { ...defaultByokConfigForLocale(locale), enabled: config.enabled },
+  )
   const [showKey, setShowKey] = useState(false)
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null)
 
   useEffect(() => {
-    setDraft(config)
-  }, [config])
+    setDraft(config.apiKey ? config : { ...defaultByokConfigForLocale(locale), enabled: config.enabled })
+  }, [config, locale])
 
   const selectPreset = (presetId: ByokPresetId) => {
-    const p = BYOK_PRESETS.find(x => x.id === presetId)
+    const p = presets.find(x => x.id === presetId)
     if (!p) return
     setTestResult(null)
     setDraft(prev => ({
@@ -36,19 +47,19 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
   const handleTest = async () => {
     const headers = buildByokHeaders(draft, { ignoreEnabled: true })
     if (!Object.keys(headers).length) {
-      setTestResult({ ok: false, msg: '请填写合法的公网 HTTPS Base URL、API Key 与模型名称' })
+      setTestResult({ ok: false, msg: ec.errInvalidConfig })
       return
     }
     setTesting(true)
     setTestResult(null)
     try {
       const res = await api.testByok(headers)
-      setTestResult({ ok: true, msg: `连通成功：${res.model}（耗时 ${res.latencyMs}ms）` })
-      toast(`自接模型 ${res.model} 测试通过`, 'success')
+      setTestResult({ ok: true, msg: fmtEditor(ec.testOk, { model: res.model, ms: res.latencyMs }) })
+      toast(fmtEditor(ec.testPassToast, { model: res.model }), 'success')
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e)
       setTestResult({ ok: false, msg })
-      toast(`测试失败：${msg}`, 'error')
+      toast(fmtEditor(ec.testFailToast, { msg }), 'error')
     } finally {
       setTesting(false)
     }
@@ -56,21 +67,24 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
 
   const handleSave = () => {
     if (draft.enabled && !isByokActive(draft)) {
-      setTestResult({ ok: false, msg: '启用自接模型前，请填写完整的 HTTPS Base URL、API Key 与模型名称' })
+      setTestResult({ ok: false, msg: ec.errEnableIncomplete })
       return
     }
     save(draft)
-    toast(draft.enabled ? `已启用自接模型：${draft.model.trim()}` : '已保存配置（当前未启用）', 'success')
+    toast(
+      draft.enabled ? fmtEditor(ec.savedEnabledToast, { model: draft.model.trim() }) : ec.savedDisabledToast,
+      'success',
+    )
     onSaved?.()
   }
 
   const handleClear = () => {
     clear()
     setTestResult(null)
-    toast('已清除本地保存的 API Key 与自接模型配置')
+    toast(ec.clearedToast)
   }
 
-  const currentPreset = BYOK_PRESETS.find(p => p.id === draft.preset)
+  const currentPreset = presets.find(p => p.id === draft.preset)
 
   return (
     <div className="space-y-3.5">
@@ -78,41 +92,25 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 flex-wrap">
             <Icon name="key" size={14} className="text-[var(--accent-fg)]" />
-            <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-              {isEn ? 'Bring Your Own AI Model (BYOK)' : '接入自己的 AI 模型（BYOK）'}
-            </span>
+            <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">{ec.title}</span>
             <Badge tone={active ? 'success' : 'neutral'}>
-              {active
-                ? isEn
-                  ? `Active · ${config.model}`
-                  : `已生效 · ${config.model}`
-                : isEn
-                  ? 'Off (Platform default)'
-                  : '未启用（使用平台默认）'}
+              {active ? `${ec.activePrefix}${config.model}` : ec.offLabel}
             </Badge>
           </div>
-          {!compact && (
-            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              {isEn
-                ? 'Configure any OpenAI-compatible HTTPS endpoint (OpenAI / DeepSeek / OpenRouter / Gemini) without signing in. All AI Agents & note structuring use your own quota.'
-                : '无需登录即可配置 OpenAI / DeepSeek / OpenRouter / Gemini / 硅基流动等任意兼容 HTTPS 端点；启用后网页简历 Agent、大简历 Agent 与口语整理全部走你的自有额度，不扣平台次数。'}
-            </p>
-          )}
+          {!compact && <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ec.desc}</p>}
         </div>
         <Switch
           checked={draft.enabled}
           onCheckedChange={v => setDraft(prev => ({ ...prev, enabled: v }))}
-          label={isEn ? 'Enable BYOK' : '启用自接模型'}
+          label={ec.enableSwitch}
         />
       </div>
 
-      {/* 服务商快速预设 */}
+      {/* 服务商快速预设（按地区自动排序与过滤） */}
       <div className="space-y-1.5">
-        <div className="text-[11.5px] font-medium text-[var(--ink-secondary)]">
-          {isEn ? 'Provider Preset' : '选择服务商预设'}
-        </div>
+        <div className="text-[11.5px] font-medium text-[var(--ink-secondary)]">{ec.providerPreset}</div>
         <div className="flex items-center gap-1.5 flex-wrap">
-          {BYOK_PRESETS.map(p => (
+          {presets.map(p => (
             <button
               key={p.id}
               type="button"
@@ -123,16 +121,18 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
                   : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              {p.label}
+              {isZh ? p.label : p.labelEn}
             </button>
           ))}
         </div>
-        {currentPreset && <p className="text-[11px] text-[var(--ink-muted)]">{currentPreset.hint}</p>}
+        {currentPreset && (
+          <p className="text-[11px] text-[var(--ink-muted)]">{isZh ? currentPreset.hint : currentPreset.hintEn}</p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <Input
-          label={isEn ? 'API Base URL (Public HTTPS only)' : 'API Base URL（仅公网 HTTPS）'}
+          label={ec.baseUrlLabel}
           placeholder="https://api.openai.com/v1"
           value={draft.baseUrl}
           onChange={e => setDraft(prev => ({ ...prev, baseUrl: e.target.value }))}
@@ -140,13 +140,13 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
         />
         <div className="space-y-1.5">
           <Combobox
-            label={isEn ? 'Model ID' : '模型名称（Model ID）'}
+            label={ec.modelLabel}
             allowCustomValue
-            placeholder="gpt-4o-mini / deepseek-chat / gemini-2.5-flash"
+            placeholder="gpt-4o-mini / claude-3.5-sonnet / gemini-2.5-flash"
             value={draft.model}
             onValueChange={val => setDraft(prev => ({ ...prev, model: val }))}
-            options={BYOK_PRESETS.flatMap(p =>
-              p.suggestedModels.map(mid => ({ value: mid, label: mid, group: p.label })),
+            options={presets.flatMap(p =>
+              p.suggestedModels.map(mid => ({ value: mid, label: mid, group: isZh ? p.label : p.labelEn })),
             )}
             className="font-studio-mono text-xs"
           />
@@ -173,7 +173,7 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
 
       <div className="flex items-end gap-2">
         <Input
-          label={isEn ? 'API Key (Stored locally in this browser only)' : 'API Key（仅保存在当前浏览器本地）'}
+          label={ec.apiKeyLabel}
           type={showKey ? 'text' : 'password'}
           autoComplete="off"
           placeholder="sk-..."
@@ -186,42 +186,30 @@ function ByokFormBody({ compact = false, onSaved }: { compact?: boolean; onSaved
           variant="secondary"
           size="md"
           icon={showKey ? 'eye-off' : 'eye'}
-          aria-label={showKey ? (isEn ? 'Hide API Key' : '隐藏 API Key') : isEn ? 'Show API Key' : '显示 API Key'}
+          aria-label={showKey ? ec.hide : ec.show}
           onClick={() => setShowKey(v => !v)}
         >
-          {showKey ? (isEn ? 'Hide' : '隐藏') : isEn ? 'Show' : '查看'}
+          {showKey ? ec.hide : ec.show}
         </Button>
       </div>
 
-      {testResult && (
-        <Alert tone={testResult.ok ? 'success' : 'danger'}>{testResult.msg}</Alert>
-      )}
+      {testResult && <Alert tone={testResult.ok ? 'success' : 'danger'}>{testResult.msg}</Alert>}
 
       <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] px-3.5 py-2.5 text-[11.5px] text-[var(--ink-secondary)] flex items-start gap-2">
         <Icon name="shield" size={13} className="text-[var(--ink-muted)] shrink-0 mt-0.5" />
-        <span>
-          {isEn ? (
-            <>
-              Privacy notice: Your API key is stored only in browser <code className="font-studio-mono">localStorage</code> and never persisted to cvkit databases or logs. Requests are relayed over HTTPS solely to your target endpoint.
-            </>
-          ) : (
-            <>
-              安全声明：你的 API Key 仅存储在当前浏览器 <code className="font-studio-mono">localStorage</code>，绝不写入 cvkit 数据库或日志；请求时仅通过 HTTPS 加密头临时透传至目标模型服务商。
-            </>
-          )}
-        </span>
+        <span>{ec.privacyNote}</span>
       </div>
 
       <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
         <Button variant="ghost" size="sm" icon="trash" onClick={handleClear}>
-          {isEn ? 'Clear Local Key' : '清除本地密钥'}
+          {ec.clearBtn}
         </Button>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" loading={testing} onClick={() => void handleTest()}>
-            {isEn ? 'Test Connection' : '测试连通性'}
+            {ec.testBtn}
           </Button>
           <Button variant="primary" size="sm" icon="check" onClick={handleSave}>
-            {isEn ? 'Save Locally' : '保存本地配置'}
+            {ec.saveBtn}
           </Button>
         </div>
       </div>
@@ -239,19 +227,9 @@ export default function ByokSettingsCard() {
 
 export function ByokSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { locale } = useI18n()
-  const isEn = locale !== 'zh' && locale !== 'zh-TW'
+  const ec = getEditorCopy(locale).byok
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={isEn ? 'Custom AI Model (BYOK)' : '自接 AI 模型配置（BYOK）'}
-      description={
-        isEn
-          ? 'Use your own OpenAI-compatible API key stored strictly in this browser without consuming platform credits.'
-          : '配置你自己的 OpenAI 兼容模型密钥，仅保存在当前浏览器本地，免扣平台额度。'
-      }
-      size="lg"
-    >
+    <Dialog open={open} onClose={onClose} title={ec.dialogTitle} description={ec.dialogDesc} size="lg">
       <ByokFormBody compact onSaved={onClose} />
     </Dialog>
   )

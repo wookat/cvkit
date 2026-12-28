@@ -1,6 +1,8 @@
 // 简历版本快照抽屉（Word 风格撤回 / 回放时间轴 + 自动演变回放 + 实时画布预览与差异对比）
 import { useEffect, useMemo, useState } from 'react'
 import type { ResumeVersion } from '../../../../shared/types'
+import { getEditorCopy } from '../../core/editorCopy'
+import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { Badge, Button, Drawer, EmptyState, Icon } from '../../design-system'
 
@@ -40,6 +42,9 @@ export default function VersionHistoryDrawer({
   onRestore: (vid: string) => void
   onClose: () => void
 }) {
+  const { locale } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const [playing, setPlaying] = useState(false)
   const [savingSnap, setSavingSnap] = useState(false)
 
@@ -124,12 +129,8 @@ export default function VersionHistoryDrawer({
     <Drawer
       open={open}
       onClose={handleClose}
-      title="版本快照与回放"
-      description={
-        isLocalId(rid)
-          ? '本地自动保留最近 20 版快照，支持单步撤回、时间轴回放与随时恢复'
-          : '云端自动保留最近 30 版快照，支持单步撤回、时间轴回放与随时恢复'
-      }
+      title={ec.modals.historyTitle}
+      description={isLocalId(rid) ? ec.modals.historyDescLocal : ec.modals.historyDescCloud}
       side="right"
       widthClass="w-full max-w-[440px]"
     >
@@ -139,7 +140,7 @@ export default function VersionHistoryDrawer({
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[var(--ink-primary)] inline-flex items-center gap-1.5">
               <Icon name="history" size={14} className="text-[var(--accent-fg)]" />
-              <span>时间轴控制台</span>
+              <span>{isZh ? '时间轴控制台' : 'Timeline Controls'}</span>
             </span>
             {onSaveSnapshot && (
               <Button
@@ -149,7 +150,7 @@ export default function VersionHistoryDrawer({
                 loading={savingSnap}
                 onClick={() => void handleManualSnapshot()}
               >
-                立即保存快照
+                {isZh ? '立即保存快照' : 'Save Snapshot'}
               </Button>
             )}
           </div>

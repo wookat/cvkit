@@ -218,6 +218,57 @@ export function getProfileNormForLocale(locale: string): ProfileRegionNorm {
   return 'intl'
 }
 
+export function defaultTemplateIdForLocale(locale: string): string {
+  if (locale === 'ja') return 'fg_181_ja_shokumu_swe'
+  if (locale === 'ko') return 'fg_189_ko_backend_swe'
+  if (locale === 'de') return 'fg_196_de_software_eng'
+  if (locale === 'fr') return 'fg_200_fr_ingenieur_data'
+  if (locale === 'zh' || locale === 'zh-TW') return 'fg_26_cn_tech_senior'
+  return 'fg_01_ivy_classic'
+}
+
+export function buildRegionNormDirective(locale: string, regionCode?: string | null): string {
+  const loc = (locale || 'en').trim()
+  const reg = (regionCode || '').trim().toLowerCase()
+  const langName: Record<string, string> = {
+    en: 'English',
+    zh: 'Simplified Chinese (简体中文)',
+    'zh-TW': 'Traditional Chinese (繁體中文)',
+    ja: 'Japanese (日本語)',
+    ko: 'Korean (한국어)',
+    de: 'German (Deutsch)',
+    fr: 'French (Français)',
+  }
+  const targetLang = langName[loc] ?? 'English'
+
+  if (loc === 'zh') {
+    return `Language & Regional Standard: Respond in ${targetLang}. Default to A4 paper, concise STAR/XYZ quantified bullets, and Mainland China recruiting norms (or HK/TW/SG A4 bilingual style when region=${reg || 'cn'}).`
+  }
+  if (loc === 'zh-TW') {
+    return `Language & Regional Standard: Respond in ${targetLang} (use Taiwanese/HK terminology such as 履歷, 專案, 績效). Default to A4 paper, photo optional, do NOT add Mainland-specific fields like 政治面貌 or 考研/保研 unless the user explicitly asks.`
+  }
+  if (loc === 'ja') {
+    return `Language & Regional Standard: Respond in ${targetLang} using polite business Japanese (敬語・職務経歴書/履歴書 tone). Default to A4 paper, chronological/reverse-chronological 職務要約・職務経歴・活かせる経験・自己PR conventions. Never introduce Chinese recruiting jargon.`
+  }
+  if (loc === 'ko') {
+    return `Language & Regional Standard: Respond in ${targetLang}. Default to A4 paper following Korean 이력서 / 경력기술서 conventions (핵심 역량, 경력 사항, 프로젝트 성과 with clear KPIs). Never introduce Chinese recruiting jargon.`
+  }
+  if (loc === 'de') {
+    return `Language & Regional Standard: Respond in ${targetLang}. Default to DIN A4 paper following German Lebenslauf & EU GDPR norms (clear reverse-chronological dates MM/YYYY, concise factual achievements, photo optional, avoid unnecessary sensitive personal data).`
+  }
+  if (loc === 'fr') {
+    return `Language & Regional Standard: Respond in ${targetLang}. Default to A4 paper following French CV & EU RGPD norms (Profil, Expériences Professionnelles, Formation, Compétences, Langues with CEFR levels, concise quantified impact).`
+  }
+  // English (NA vs UK/AU vs EU/SG)
+  if (reg === 'uk-au') {
+    return `Language & Regional Standard: Respond in English (UK/AU conventions). Default to A4 paper, strictly photo-free ATS layout (atsBlind: true, NO headshot, age, DOB, gender, marital status, or political affiliation), strong action verbs and Google XYZ quantified impact.`
+  }
+  if (reg === 'eu' || reg === 'hk-tw-sg') {
+    return `Language & Regional Standard: Respond in English (International A4 conventions). Default to A4 paper, clean ATS single-column readability, concise quantified XYZ bullets, avoid China-specific domestic terms.`
+  }
+  return `Language & Regional Standard: Respond in English (North America ATS conventions). Default to US Letter paper, strictly photo-free EEOC-compliant layout (atsBlind: true, NEVER add photo, age, DOB, gender, marital status, or political affiliation), strong past-tense action verbs with Google XYZ metrics.`
+}
+
 export function formatRegionalDate(value: string | number | Date | null | undefined, locale: string): string {
   if (!value) return '—'
   const d = value instanceof Date ? value : new Date(value)

@@ -2,12 +2,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveBrandOrigin } from '../../../../shared/brand'
 import { compactDiffLines, computeSimpleLineDiff } from '../../../../shared/cvmdPrompt'
+import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import {
   getPersonaById,
+  getPersonaHint,
+  getPersonaLabel,
   getScenarioById,
-  RESUME_SCENARIOS,
+  getScenarioGroupLabel,
+  getScenarioHint,
+  getScenarioLabel,
+  getVisiblePersonasForLocale,
+  getVisibleScenariosForLocale,
   SCENARIO_GROUPS,
-  SPECIAL_PERSONAS,
 } from '../../../../shared/resumeScenarios'
 import type {
   AgentMutation,
@@ -24,6 +30,7 @@ import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type ChatTurn } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useByokConfig } from '../../core/byok'
+import { fmtEditor, getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Alert, Badge, Button, Combobox, Icon, IconButton, Select, Textarea } from '../../design-system'
 import {
@@ -333,6 +340,9 @@ function finalizeSegmentsOnEnd(segments: AgentTurnSegment[], interruptedMsg?: st
 }
 
 function TurnDiffBox({ before, after }: { before: string; after: string }) {
+  const { locale } = useI18n()
+  const ec = getEditorCopy(locale).agent
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const [open, setOpen] = useState(false)
   const { rows, added, removed } = useMemo(() => {
     const full = computeSimpleLineDiff(before, after)
@@ -356,7 +366,7 @@ function TurnDiffBox({ before, after }: { before: string; after: string }) {
       >
         <span className="flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
           <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-          <span>查看改写对比</span>
+          <span>{open ? ec.hideDiff : ec.viewDiff}</span>
         </span>
         <span className="font-studio-mono text-[11px] tabular-nums flex items-center gap-1.5">
           {added > 0 && <span className="text-[var(--status-success-fg)]">+{added}</span>}
@@ -369,7 +379,7 @@ function TurnDiffBox({ before, after }: { before: string; after: string }) {
             if (r.kind === 'ellipsis') {
               return (
                 <div key={`e_${i}`} className="px-2 py-0.5 text-[var(--ink-muted)] bg-[var(--surface-subtle)]/50">
-                  ⋯ 省略 {r.skipped} 行未改动内容
+                  {isZh ? `⋯ 省略 ${r.skipped} 行未改动内容` : `⋯ ${r.skipped} unchanged lines omitted`}
                 </div>
               )
             }
@@ -404,6 +414,9 @@ function ToolGroupCard({
   onToggle: () => void
   onJumpToLine?: (line: number) => void
 }) {
+  const { locale } = useI18n()
+  const ec = getEditorCopy(locale).agent
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const hasRunning = group.tools.some(t => t.status === 'running')
   const errCount = group.tools.filter(t => t.status === 'error').length
   const isOpen = hasRunning || expanded
@@ -436,10 +449,12 @@ function ToolGroupCard({
           />
           <span className="truncate">
             {hasRunning
-              ? `正在执行（${group.tools.filter(t => t.status !== 'running').length}/${group.tools.length}）`
+              ? fmtEditor(ec.runningSteps, { count: group.tools.length })
               : errCount > 0
-                ? `已完成 ${group.tools.length} 步操作（${errCount} 步异常）`
-                : `已完成 ${group.tools.length} 步操作`}
+                ? isZh
+                  ? `已完成 ${group.tools.length} 步操作（${errCount} 步异常）`
+                  : `${fmtEditor(ec.doneSteps, { count: group.tools.length })} (${errCount} failed)`
+                : fmtEditor(ec.doneSteps, { count: group.tools.length })}
           </span>
         </span>
         <span className="flex items-center gap-1 shrink-0">
@@ -758,7 +773,7 @@ export default function AiAgentPanel({
     }
   }, [autoToken, isAuthed, login])
 
-  const buildOneSentenceInstallPrompt = (tok: string) => buildOneSentencePrompt(origin, tok)
+  const buildOneSentenceInstallPrompt = (tok: string) => buildOneSentencePrompt(origin, tok, locale)
 
   const buildOneLineBridgeCmd = (tok: string) =>
     buildTerminalSetupCmd(origin, tok, detectDefaultShell(), true)
@@ -769,18 +784,57 @@ export default function AiAgentPanel({
     window.location.href = client === 'cursor' ? buildCursorDeepLink(origin, tok) : buildVsCodeDeepLink(origin, tok)
   }
 
+  const ec = getEditorCopy(locale).agent
+  const isZhUi = locale === 'zh' || locale === 'zh-TW'
+  const regionProfile = useMemo(
+    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale, readEdgeGeoCountry()),
+    [locale],
+  )
+  const visibleScenarios = useMemo(
+    () => getVisibleScenariosForLocale(locale, regionProfile.code),
+    [locale, regionProfile.code],
+  )
+  const visiblePersonas = useMemo(() => getVisiblePersonasForLocale(locale), [locale])
+  const groupLabelMap = useMemo(
+    () => new Map(SCENARIO_GROUPS.map(g => [g.id, getScenarioGroupLabel(g, locale)])),
+    [locale],
+  )
+
   const buildDirectEditPrompt = () => {
-    const scenarioText = activeScenario ? `${activeScenario.label}（${activeScenario.id}）` : ''
+    const scenarioText = activeScenario ? `${getScenarioLabel(activeScenario, locale)} (${activeScenario.id})` : ''
     const personaText = personas
-      .map(id => getPersonaById(id)?.label)
+      .map(id => {
+        const p = getPersonaById(id)
+        return p ? getPersonaLabel(p, locale) : ''
+      })
       .filter(Boolean)
-      .join('、')
+      .join(', ')
+    if (!isZhUi) {
+      const commentLines = pendingComments.map(
+        (c, i) =>
+          `  ${i + 1}. [${c.line ? `L${c.line}` : c.sectionTitle || 'Global'}] "${c.excerpt.slice(0, 60)}" -> ${c.comment}`,
+      )
+      return [
+        `Use NoteCV MCP tools to edit my resume (follow regional norms, never fabricate numbers, use [~X%] placeholders for missing metrics):`,
+        resumeId ? `- resumeId: ${resumeId}` : `- Local draft (template ${templateId}; sync to cloud first for resumeId)`,
+        scenarioText ? `- Target Playbook: ${scenarioText}` : '',
+        personaText ? `- Candidate Profile: ${personaText}` : '',
+        targetJd.trim() ? `- Target JD:\n${targetJd.slice(0, 800)}` : '',
+        commentLines.length > 0
+          ? `- Apply these ${commentLines.length} review comments:\n${commentLines.join('\n')}`
+          : input.trim()
+            ? `- Instruction: ${input.trim()}`
+            : `- Instruction: Extract quantified impact from my local repo/notes, patch this resume with resume_patch, and verify with resume_inspect.`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    }
     const commentLines = pendingComments.map(
       (c, i) =>
         `  ${i + 1}. [${c.line ? `L${c.line}` : c.sectionTitle || '全局'}] 原文「${c.excerpt.slice(0, 60)}」→ 修改意见：${c.comment}`,
     )
     return [
-      `请用 cvkit MCP 编辑我的简历并遵守四道出厂质量闸（不编造数字，缺指标用 [约 X%] 占位）：`,
+      `请用 NoteCV MCP 编辑我的简历并遵守四道出厂质量闸（不编造数字，缺指标用 [约 X%] 占位）：`,
       resumeId ? `- resumeId: ${resumeId}` : `- 当前为本地草稿（模板 ${templateId}，请先点击同步上云获取 resumeId）`,
       scenarioText ? `- 场景定位: ${scenarioText}` : '',
       personaText ? `- 特殊人群策略: ${personaText}` : '',
@@ -1032,6 +1086,7 @@ export default function AiAgentPanel({
               opts: snap.opts as Record<string, unknown>,
               jd: effectiveJd || undefined,
               locale: snap.locale,
+              regionCode: regionProfile.code,
               hasPhoto: snap.hasPhoto,
               resumeId: snap.resumeId,
               masterId: snap.masterId,
@@ -1204,6 +1259,74 @@ export default function AiAgentPanel({
       label: string
       prompt: string
     }> = []
+    if (!isZhUi) {
+      const targetPaperLabel = regionProfile.defaultPaper === 'letter' ? 'US Letter' : 'A4'
+      if (pageMetrics && targetPages && !pageMetrics.fits) {
+        items.push({
+          icon: 'sliders',
+          label: `Fit cleanly to ${targetPages} page(s) (+${pageMetrics.overflowPx}px over)`,
+          prompt: `My resume targets ${targetPages} page(s) and currently overflows by ${pageMetrics.overflowPx}px. Tighten verbose bullets first, then gently tune spacing/margins to fit cleanly on ${targetPages} page(s) without losing key metrics.`,
+        })
+      }
+      if (targetJd.trim()) {
+        items.push({
+          icon: 'check',
+          label: `Tailor to pasted JD (${atsBaseline.jdMatch?.percent ?? 0}% match)`,
+          prompt:
+            'Tailor my experience wording to naturally align with the pasted target JD (never fabricate experience), then run run_ats_audit and report the updated match score.',
+        })
+      } else {
+        items.push({
+          icon: 'sparkles',
+          label:
+            locale === 'ja'
+              ? '職務経歴書の表現・定量実績をプロ水準へ推敲'
+              : locale === 'de'
+                ? 'Berufserfahrung mit Kennzahlen & klaren Verben schärfen'
+                : locale === 'fr'
+                  ? 'Renforcer mes expériences avec des résultats chiffrés'
+                  : locale === 'ko'
+                    ? '경력 항목을 정량 성과 중심으로 업그레이드'
+                    : 'Upgrade bullets with strong action verbs & XYZ metrics',
+          prompt:
+            locale === 'ja'
+              ? '現在の履歴書・職務経歴書全体を見直し、敬語と定量実績（数値・規模・改善幅）が明確に伝わるよう直接修正してください。完了後に ATS チェックも実行してください。'
+              : 'Review my entire resume and directly upgrade weak bullets using strong action verbs and quantified Google XYZ outcomes (use [~X%] placeholders if numbers are missing), then run run_ats_audit.',
+        })
+      }
+      items.push(
+        {
+          icon: 'palette',
+          label:
+            locale === 'ja'
+              ? '視覚プレビュー診断＋余白・デザイン微調整'
+              : 'Visual review & subtle layout polish',
+          prompt:
+            'Call inspect_visual to visually inspect the rendered resume, diagnose spacing, hierarchy, and whitespace balance, then apply restrained layout/CSS refinements and confirm visually.',
+        },
+        {
+          icon: 'layout-grid',
+          label:
+            locale === 'ja'
+              ? '職種に最適な日本語テンプレートへ切替'
+              : `Recommend & switch to a clean ${targetPaperLabel} ATS template`,
+          prompt: `Analyze my target role and region (${regionProfile.code}, ${targetPaperLabel}), search our 200-template library in my language, switch to the cleanest recruiter-ready template, and fine-tune accent color and spacing.`,
+        },
+        {
+          icon: 'file-text',
+          label:
+            regionProfile.photoNorm === 'avoid'
+              ? `Check ${targetPaperLabel} & photo-free ATS compliance`
+              : `Tailor formatting & tone for ${regionProfile.badgeEn}`,
+          prompt:
+            regionProfile.photoNorm === 'avoid'
+              ? `Ensure this resume strictly follows ${targetPaperLabel} photo-free ATS / EEOC norms (atsBlind: true, paperSize: "${regionProfile.defaultPaper}", zero first-person pronouns, crisp 1-page flow), then run run_ats_audit.`
+              : `Review layout, section order, and tone for ${regionProfile.badgeEn} hiring standards (${targetPaperLabel}), apply improvements directly, and verify with run_ats_audit.`,
+        },
+      )
+      return items.slice(0, 4)
+    }
+
     if (pageMetrics && targetPages && !pageMetrics.fits) {
       items.push({
         icon: 'sliders',
@@ -1242,7 +1365,7 @@ export default function AiAgentPanel({
       },
     )
     return items.slice(0, 4)
-  }, [atsBaseline.jdMatch?.percent, pageMetrics, targetJd, targetPages])
+  }, [atsBaseline.jdMatch?.percent, isZhUi, locale, pageMetrics, regionProfile, targetJd, targetPages])
 
   const handleExecuteAllComments = async () => {
     if (!pendingComments.length || streaming) return
@@ -1292,7 +1415,7 @@ export default function AiAgentPanel({
 
   return (
     <section
-      aria-label="AI 简历 Agent 工作台"
+      aria-label={ec.ariaLabel}
       className={`h-full flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)] ${
         embedded || isPopout ? '' : 'border-l border-[var(--border-default)]'
       }`}
@@ -1302,16 +1425,16 @@ export default function AiAgentPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-2 h-2 rounded-full bg-[var(--accent-fg)] shrink-0" />
-            <h2 className="text-[13px] font-semibold truncate">AI 简历 Agent</h2>
+            <h2 className="text-[13px] font-semibold truncate">{ec.title}</h2>
             <Badge tone="accent" className="font-studio-mono text-[11px]">
-              直控画布
+              {ec.liveBadge}
             </Badge>
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
             {onTogglePopout && (
               <IconButton
                 icon={isPopout ? 'minimize' : 'maximize'}
-                label={isPopout ? '停靠回右侧栏' : '浮动宽屏查看表格与 Diff'}
+                label={isPopout ? ec.dockBack : ec.popoutWide}
                 size="sm"
                 onClick={onTogglePopout}
               />
@@ -1319,17 +1442,17 @@ export default function AiAgentPanel({
             {turns.length > 0 && (
               <IconButton
                 icon="refresh"
-                label="开启新对话"
+                label={ec.newChat}
                 size="sm"
                 disabled={streaming}
                 onClick={() => setTurns([])}
               />
             )}
-            {onClose && <IconButton icon="x" label="关闭 AI Agent" size="sm" onClick={onClose} />}
+            {onClose && <IconButton icon="x" label={ec.close} size="sm" onClick={onClose} />}
           </div>
         </div>
 
-        {/* 执行引擎切换：云端免安装 DeepSeek vs 本机 Agent Bridge */}
+        {/* 执行引擎切换：云端 Agent vs 本地 Agent */}
         <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] border border-[var(--border-default)]">
           <button
             type="button"
@@ -1342,7 +1465,7 @@ export default function AiAgentPanel({
             }`}
           >
             <Icon name="cloud" size={12} />
-            <span>云端 Agent</span>
+            <span>{ec.cloudAgent}</span>
           </button>
           <button
             type="button"
@@ -1355,11 +1478,11 @@ export default function AiAgentPanel({
             }`}
           >
             <Icon name="laptop" size={12} />
-            <span>本地 Agent</span>
+            <span>{ec.localAgent}</span>
             {bridgeDevices.length > 0 && (
               <span
                 className="w-1.5 h-1.5 rounded-full bg-[var(--status-success-fg)] shrink-0"
-                title={`${bridgeDevices.length} 台本机设备在线`}
+                title={fmtEditor(ec.devicesOnline, { count: bridgeDevices.length })}
               />
             )}
           </button>
@@ -1368,10 +1491,9 @@ export default function AiAgentPanel({
         {/* 本地 Agent 零门槛开箱即用区 / 云端模型与额度条 */}
         {engine === 'local' ? (
           <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 p-2 space-y-2 text-[11px]">
-            {/* 本地草稿在面板内直接一键上云（不再让用户去顶部 ··· 找按钮） */}
             {isLocalDraft && onSyncToCloud && (
               <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--radius-sm)] border border-[var(--brand-ring)]/60 bg-[var(--accent-soft)]/50 text-[var(--accent-fg)]">
-                <span className="truncate font-medium">本地草稿需同步上云，本机 Agent 才能实时改画布</span>
+                <span className="truncate font-medium">{ec.localDraftHint}</span>
                 <Button
                   variant="primary"
                   size="sm"
@@ -1380,7 +1502,7 @@ export default function AiAgentPanel({
                   onClick={onSyncToCloud}
                   className="h-6 px-2 text-[11px] shrink-0"
                 >
-                  一键上云
+                  {ec.syncCloudBtn}
                 </Button>
               </div>
             )}
@@ -1391,7 +1513,7 @@ export default function AiAgentPanel({
                   <span className="w-2 h-2 rounded-full bg-[var(--status-success-fg)] shrink-0" />
                   {bridgeDevices.length > 1 ? (
                     <Select
-                      ariaLabel="选择本机桥接设备"
+                      ariaLabel={ec.selectDevice}
                       controlSize="xs"
                       wrapperClassName="flex-1 min-w-0"
                       value={activeBridgeDevice.id}
@@ -1400,27 +1522,28 @@ export default function AiAgentPanel({
                     />
                   ) : (
                     <span className="font-medium text-[var(--ink-primary)] truncate">
-                      已连接：{activeBridgeDevice.deviceName} · {activeBridgeDevice.runner}
+                      {fmtEditor(ec.connectedDevice, {
+                        name: activeBridgeDevice.deviceName,
+                        runner: activeBridgeDevice.runner,
+                      })}
                     </span>
                   )}
                 </div>
                 <Badge tone={activeBridgeDevice.mode === 'workspace-ro' ? 'warning' : 'success'}>
-                  {activeBridgeDevice.mode === 'workspace-ro' ? '只读目录' : 'MCP 沙箱'}
+                  {activeBridgeDevice.mode === 'workspace-ro' ? ec.modeReadOnly : ec.modeSandbox}
                 </Badge>
               </div>
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-semibold text-[var(--ink-primary)]">一句话零成本接入本机 Agent</span>
+                  <span className="font-semibold text-[var(--ink-primary)]">{ec.localTitle}</span>
                   {autoToken && (
                     <span className="font-studio-mono text-[10px] text-[var(--status-success-fg)]">
-                      令牌已就绪 ({autoToken.slice(0, 8)}…)
+                      {fmtEditor(ec.tokenReady, { prefix: autoToken.slice(0, 8) })}
                     </span>
                   )}
                 </div>
-                <div className="text-[var(--ink-secondary)] leading-snug">
-                  自动签发真实令牌，无需手动填配置！粘贴到 Codex / Claude Code / Antigravity / Cursor 即可直控画布：
-                </div>
+                <div className="text-[var(--ink-secondary)] leading-snug">{ec.localDesc}</div>
                 <div className="grid grid-cols-1 gap-1.5">
                   <button
                     type="button"
@@ -1431,10 +1554,10 @@ export default function AiAgentPanel({
                     <Icon name={copiedAction === 'install' ? 'check' : 'sparkles'} size={12} />
                     <span>
                       {mintingToken
-                        ? '正在自动签发真实令牌…'
+                        ? ec.mintingToken
                         : copiedAction === 'install'
-                          ? '已复制！直接发给 Codex / Claude / Cursor'
-                          : '推荐 · 复制一句话自动安装（免终端）'}
+                          ? ec.copiedInstall
+                          : ec.copyInstallBtn}
                     </span>
                   </button>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1445,7 +1568,7 @@ export default function AiAgentPanel({
                       className="h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
                       <Icon name="external-link" size={11.5} />
-                      <span className="truncate">一键唤起 Cursor</span>
+                      <span className="truncate">{ec.launchCursor}</span>
                     </button>
                     <button
                       type="button"
@@ -1454,7 +1577,7 @@ export default function AiAgentPanel({
                       className="h-7 px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-[var(--ink-primary)] font-medium inline-flex items-center justify-center gap-1 cursor-pointer truncate"
                     >
                       <Icon name="external-link" size={11.5} />
-                      <span className="truncate">一键唤起 VS Code</span>
+                      <span className="truncate">{ec.launchVsCode}</span>
                     </button>
                     <button
                       type="button"
@@ -1464,7 +1587,7 @@ export default function AiAgentPanel({
                     >
                       <Icon name={copiedAction === 'bridge' ? 'check' : 'terminal'} size={11.5} />
                       <span className="truncate">
-                        {copiedAction === 'bridge' ? '已复制命令' : '1 行命令启 Bridge'}
+                        {copiedAction === 'bridge' ? ec.copiedBridge : ec.copyBridgeBtn}
                       </span>
                     </button>
                     <button
@@ -1482,21 +1605,21 @@ export default function AiAgentPanel({
                     >
                       <Icon name={copiedAction === 'prompt' ? 'check' : 'copy'} size={11.5} />
                       <span className="truncate">
-                        {copiedAction === 'prompt' ? '已复制指令' : '一句话改当前简历'}
+                        {copiedAction === 'prompt' ? ec.copiedPrompt : ec.copyPromptBtn}
                       </span>
                     </button>
                   </div>
                 </div>
                 {tokenErr && <div className="text-[10.5px] text-[var(--status-danger-fg)]">{tokenErr}</div>}
                 <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)] pt-0.5">
-                  <span>支持自动识别 claude / codex / opencode</span>
+                  <span>{ec.localFooterNote}</span>
                   <a
                     href="/account#agent"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[var(--accent-fg)] hover:underline"
                   >
-                    令牌管理 →
+                    {ec.manageTokens}
                   </a>
                 </div>
               </div>
@@ -1509,10 +1632,10 @@ export default function AiAgentPanel({
               type="button"
               onClick={() => setByokOpen(true)}
               className="h-6 px-2 rounded-[var(--radius-md)] border border-[var(--comp-border)] bg-[var(--comp-soft)] text-[11px] font-medium text-[var(--comp-fg)] inline-flex items-center gap-1 cursor-pointer max-w-[200px]"
-              title="当前使用浏览器本地自接模型（点击修改或关闭）"
+              title={ec.byokActiveTitle}
             >
               <Icon name="key" size={11} />
-              <span className="truncate">自接：{byokCfg.model}</span>
+              <span className="truncate">{ec.byokBadgePrefix}{byokCfg.model}</span>
             </button>
           ) : models.length > 1 ? (
             <div className="flex items-center gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] border border-[var(--border-default)] max-w-full">
@@ -1524,7 +1647,7 @@ export default function AiAgentPanel({
                     key={m.id}
                     type="button"
                     aria-pressed={active}
-                    title={lockedForGuest ? '登录账号后可切换旗舰 Pro 模型' : m.label}
+                    title={lockedForGuest ? ec.loginForProModel : m.label}
                     onClick={() => {
                       if (lockedForGuest) {
                         login()
@@ -1548,7 +1671,7 @@ export default function AiAgentPanel({
             </div>
           ) : (
             <span className="text-[11px] text-[var(--ink-muted)] truncate">
-              {aiInfo?.configured ? `${aiInfo.provider} 引擎` : 'AI 引擎'}
+              {aiInfo?.configured ? `${aiInfo.provider} ${ec.engineSuffix}` : ec.aiEngine}
             </span>
           )}
 
@@ -1558,26 +1681,26 @@ export default function AiAgentPanel({
                 type="button"
                 onClick={() => setByokOpen(true)}
                 className="h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1 cursor-pointer"
-                title="接入你自己的 OpenAI / DeepSeek / OpenRouter / Gemini 密钥"
+                title={ec.byokBtnTitle}
               >
                 <Icon name="key" size={11} />
-                <span>自接模型</span>
+                <span>{ec.byokBtn}</span>
               </button>
             )}
             {byokActive ? (
-              <Badge tone="success" className="shrink-0">免扣额度</Badge>
+              <Badge tone="success" className="shrink-0">{ec.byokFreeQuota}</Badge>
             ) : isAuthed && me ? (
               <Badge tone={me.isPro ? 'accent' : 'neutral'} className="shrink-0">
-                {me.isPro ? 'Pro 无限次' : `余 ${me.aiCredits} 次`}
+                {me.isPro ? ec.proUnlimited : fmtEditor(ec.creditsLeft, { count: me.aiCredits })}
               </Badge>
             ) : (
               <button
                 type="button"
                 onClick={() => login()}
                 className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
-                title="未登录每日免费体验 5 次，登录立领 10 次"
+                title={ec.guestTooltip}
               >
-                {guestRemaining !== null ? `免登录余 ${guestRemaining}/5 次` : '免登录免费用 · 登录领 10 次'}
+                {guestRemaining !== null ? fmtEditor(ec.guestRemaining, { count: guestRemaining }) : ec.guestFreeCta}
               </button>
             )}
           </div>
@@ -1585,28 +1708,26 @@ export default function AiAgentPanel({
         </div>
         )}
 
-        {/* 四轴专业场景 Playbook 选择器（22 大场景 + 8 特殊人群叠加） */}
+        {/* 按语言区域自动过滤排序的专业场景 Playbook 选择器 */}
         {onScenarioChange && (
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
               <div className="flex items-center gap-1 flex-1 min-w-0">
                 <Icon name="playbook" size={12} className="text-[var(--accent-fg)] shrink-0" />
                 <Combobox
-                  ariaLabel="选择简历专业场景 Playbook"
+                  ariaLabel={ec.playbookAria}
                   controlSize="xs"
                   wrapperClassName="flex-1 min-w-0"
-                  placeholder="通用场景（22 类专家 Playbook 可选）"
+                  placeholder={ec.playbookPlaceholder}
                   value={scenarioId}
                   onValueChange={onScenarioChange}
                   options={[
-                    { value: '', label: '通用场景（22 类专家 Playbook 可选）' },
-                    ...SCENARIO_GROUPS.flatMap(g =>
-                      RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => ({
-                        value: sc.id,
-                        label: sc.label,
-                        group: g.label,
-                      })),
-                    ),
+                    { value: '', label: ec.playbookPlaceholder },
+                    ...visibleScenarios.map(sc => ({
+                      value: sc.id,
+                      label: getScenarioLabel(sc, locale),
+                      group: groupLabelMap.get(sc.group) ?? sc.group,
+                    })),
                   ]}
                 />
               </div>
@@ -1621,25 +1742,28 @@ export default function AiAgentPanel({
                       : 'border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {personas.length > 0 ? `人群 +${personas.length}` : '+ 人群'}
+                  {personas.length > 0 ? fmtEditor(ec.personaCount, { count: personas.length }) : ec.personaAdd}
                 </button>
               )}
             </div>
             {activeScenario && (
-              <div className="text-[10.5px] text-[var(--ink-muted)] truncate pl-4" title={activeScenario.shortHint}>
-                {activeScenario.shortHint}
+              <div
+                className="text-[10.5px] text-[var(--ink-muted)] truncate pl-4"
+                title={getScenarioHint(activeScenario, locale)}
+              >
+                {getScenarioHint(activeScenario, locale)}
               </div>
             )}
             {personaOpen && onPersonasChange && (
               <div className="p-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex flex-wrap gap-1">
-                {SPECIAL_PERSONAS.map(p => {
+                {visiblePersonas.map(p => {
                   const selected = personas.includes(p.id)
                   return (
                     <button
                       key={p.id}
                       type="button"
                       aria-pressed={selected}
-                      title={p.hint}
+                      title={getPersonaHint(p, locale)}
                       onClick={() =>
                         onPersonasChange(
                           selected ? personas.filter(x => x !== p.id) : [...personas, p.id].slice(0, 4),
@@ -1651,7 +1775,7 @@ export default function AiAgentPanel({
                           : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      {p.label}
+                      {getPersonaLabel(p, locale)}
                     </button>
                   )
                 })}
@@ -1673,7 +1797,9 @@ export default function AiAgentPanel({
                   : 'bg-[var(--surface-subtle)] border-[var(--border-default)] text-[var(--ink-secondary)]'
               }`}
             >
-              {pageMetrics.pageCount}页{targetPages && !pageMetrics.fits ? ` +${pageMetrics.overflowPx}px` : ''}
+              {pageMetrics.pageCount}
+              {isZhUi ? '页' : 'p'}
+              {targetPages && !pageMetrics.fits ? ` +${pageMetrics.overflowPx}px` : ''}
             </span>
           )}
           <span className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] border border-[var(--border-default)] font-studio-mono tabular-nums text-[var(--ink-secondary)]">
@@ -1688,32 +1814,37 @@ export default function AiAgentPanel({
                 : 'bg-[var(--surface-subtle)] border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            {targetJd.trim() ? '已关联 JD ▾' : '+ 粘贴目标 JD'}
+            {targetJd.trim() ? `${ec.jdActive} ▾` : `+ ${ec.jdToggle}`}
           </button>
         </div>
 
         {jdOpen && (
           <div className="pt-1 space-y-1">
             <Textarea
-              aria-label="目标岗位 JD（与 ATS 体检联动）"
+              aria-label={ec.jdToggle}
               rows={3}
               className="text-[12px]"
-              placeholder="粘贴目标岗位 JD，Agent 改稿与 ATS 体检将自动同步使用这份 JD…"
+              placeholder={ec.jdPlaceholder}
               value={targetJd}
               onChange={e => onTargetJdChange(e.target.value)}
             />
             {targetJd.trim() && (
               <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
                 <span>
-                  当前关键词命中 <strong className="text-[var(--accent-fg)]">{atsBaseline.jdMatch?.percent ?? 0}%</strong>
-                  {atsBaseline.jdMatch?.missing.length ? ` · 缺 ${atsBaseline.jdMatch.missing.length} 词` : ''}
+                  {isZhUi ? '当前关键词命中 ' : 'Keyword match '}
+                  <strong className="text-[var(--accent-fg)]">{atsBaseline.jdMatch?.percent ?? 0}%</strong>
+                  {atsBaseline.jdMatch?.missing.length
+                    ? isZhUi
+                      ? ` · 缺 ${atsBaseline.jdMatch.missing.length} 词`
+                      : ` · ${atsBaseline.jdMatch.missing.length} missing`
+                    : ''}
                 </span>
                 <button
                   type="button"
                   onClick={() => onTargetJdChange('')}
                   className="text-[var(--status-danger-fg)] hover:underline cursor-pointer"
                 >
-                  清空 JD
+                  {ec.clearComments}
                 </button>
               </div>
             )}
@@ -1735,16 +1866,14 @@ export default function AiAgentPanel({
             <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
                 <Icon name="sparkles" size={14} className="text-[var(--accent-fg)]" />
-                <span>直接说目标，我会动手改好画布</span>
+                <span>{ec.emptyTitle}</span>
               </div>
-              <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                支持多模态视觉看图自检、画布「框选指给 Agent」截图精修、选区引用与批注队列批量执行、编写自定义 CSS、1–6 列多栏与两端对齐、切换 200 套官方旗舰模板与 ATS 体检，每轮修改均支持 Diff 对比与一键撤销。
-              </p>
+              <p className="text-[12px] leading-relaxed text-[var(--ink-secondary)]">{ec.emptyDesc}</p>
             </div>
 
             <div className="space-y-1.5">
               <div className="text-[11.5px] font-semibold text-[var(--ink-muted)] px-0.5">
-                快捷任务
+                {isZhUi ? '快捷任务' : 'Quick Actions'}
               </div>
               {quickMissions.map(m => (
                 <button
@@ -1858,7 +1987,7 @@ export default function AiAgentPanel({
                       className="inline-flex items-center gap-1 h-6 px-2 rounded-[var(--radius-sm)] text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
                     >
                       <Icon name={copiedTurnId === turn.id ? 'check' : 'copy'} size={12} />
-                      <span>{copiedTurnId === turn.id ? '已复制全文' : '复制回复'}</span>
+                      <span>{copiedTurnId === turn.id ? ec.copiedReply : ec.copyReply}</span>
                     </button>
                   </div>
                 )}
@@ -1872,10 +2001,14 @@ export default function AiAgentPanel({
                     <div className="flex items-center justify-between gap-2 px-1">
                       <span className="text-[11px] text-[var(--ink-muted)]">
                         {turn.reverted
-                          ? '已撤销本轮改动'
+                          ? ec.reverted
                           : turn.superseded
-                            ? '已被更早撤销覆盖'
-                            : `已实时应用 ${turn.mutationCount} 项改动至画布`}
+                            ? isZhUi
+                              ? '已被更早撤销覆盖'
+                              : 'Superseded by earlier undo'
+                            : isZhUi
+                              ? `已实时应用 ${turn.mutationCount} 项改动至画布`
+                              : `Applied ${turn.mutationCount} edit(s) live to canvas`}
                       </span>
                       {!turn.reverted && !turn.superseded && (
                         <Button
@@ -1886,7 +2019,7 @@ export default function AiAgentPanel({
                           disabled={streaming}
                           onClick={() => handleRevertTurn(turn)}
                         >
-                          撤销本轮改动
+                          {ec.revertTurn}
                         </Button>
                       )}
                     </div>
@@ -2100,7 +2233,7 @@ export default function AiAgentPanel({
 
         <div className="flex items-end gap-1.5">
           <textarea
-            aria-label="向 AI 简历 Agent 下达指令"
+            aria-label={ec.ariaLabel}
             rows={2}
             value={input}
             onChange={e => setInput(e.target.value)}
@@ -2110,11 +2243,7 @@ export default function AiAgentPanel({
                 void sendMessage(input)
               }
             }}
-            placeholder={
-              locale === 'en'
-                ? 'Tell the Agent what to edit, style, tailor, or check… (Enter to send)'
-                : '直接吩咐：如「帮我量化字节实习、字号压回 1 页、换套极简皮肤」…'
-            }
+            placeholder={ec.inputPlaceholder}
             className="flex-1 min-h-[54px] max-h-32 px-2.5 py-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-[13px] leading-[1.5] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] resize-none outline-none transition-colors"
           />
           {streaming ? (
@@ -2129,7 +2258,7 @@ export default function AiAgentPanel({
                 abortRef.current?.abort()
               }}
             >
-              停止
+              {ec.stop}
             </Button>
           ) : (
             <Button
@@ -2140,7 +2269,7 @@ export default function AiAgentPanel({
               className="h-[54px] px-3 shrink-0"
               onClick={() => void sendMessage(input)}
             >
-              执行
+              {ec.send}
             </Button>
           )}
         </div>

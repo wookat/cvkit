@@ -1,6 +1,7 @@
 // Figma UI3 右侧排版属性检查器（248px 桌面常驻可折叠 + 移动端 Popover 复用，含全模板头像与正文图片直控）
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '../../components/Feedback'
+import { fmtEditor, getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Button, ColorField, Combobox, Icon, Select, Slider, SwatchPicker, Switch } from '../../design-system'
 import AtsCheckPanel from './AtsCheckPanel'
@@ -168,6 +169,44 @@ export default function InspectorPanel({
   hideHeaderTabs = false,
 }: InspectorPanelProps) {
   const { locale, t } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
+  const swatches = useMemo(
+    () => STUDIO_SWATCHES.map((s, idx) => ({ hex: s.hex, label: ec.inspector.swatches[idx] ?? s.label })),
+    [ec.inspector.swatches],
+  )
+  const avatarShapeOptions = useMemo<ReadonlyArray<{ value: AvatarShape; label: string }>>(
+    () => [
+      { value: 'circle', label: ec.inspector.shapeCircle },
+      { value: 'round-square', label: ec.inspector.shapeRound },
+      { value: 'square', label: ec.inspector.shapeSquare },
+    ],
+    [ec.inspector.shapeCircle, ec.inspector.shapeRound, ec.inspector.shapeSquare],
+  )
+  const avatarBorderColors = useMemo(
+    () =>
+      AVATAR_BORDER_COLORS.map((c, idx) => ({
+        ...c,
+        label: ec.inspector.borderColors[idx] ?? c.label,
+      })),
+    [ec.inspector.borderColors],
+  )
+  const imageShadowOptions = useMemo<ReadonlyArray<{ value: ImageShadow; label: string }>>(
+    () => [
+      { value: 'none', label: ec.inspector.shadowNone },
+      { value: 'soft', label: ec.inspector.shadowSoft },
+      { value: 'strong', label: ec.inspector.shadowStrong },
+    ],
+    [ec.inspector.shadowNone, ec.inspector.shadowSoft, ec.inspector.shadowStrong],
+  )
+  const imageLayerOptions = useMemo<ReadonlyArray<{ value: ImagePlacement; label: string }>>(
+    () => [
+      { value: 'inline', label: ec.inspector.layerInline },
+      { value: 'floating', label: ec.inspector.layerFloating },
+      { value: 'watermark', label: ec.inspector.layerWatermark },
+    ],
+    [ec.inspector.layerInline, ec.inspector.layerFloating, ec.inspector.layerWatermark],
+  )
   const { confirm } = useFeedback()
   const [localTab, setLocalTab] = useState<'style' | 'ats'>('style')
   const panelTab = activeTab ?? localTab
@@ -370,7 +409,7 @@ export default function InspectorPanel({
               </button>
             </div>
           ) : (
-            <span className="text-[11px] font-medium text-[var(--ink-muted)]">版面与样式属性</span>
+            <span className="text-[11px] font-medium text-[var(--ink-muted)]">{ec.inspector.heading}</span>
           )}
           {!compact && panelTab === 'style' && (
             <button
@@ -389,15 +428,10 @@ export default function InspectorPanel({
                   onAutoFitZoomChange(true)
                 }
                 if (elemOverrideCount > 0 || hasCustomCss) {
-                  void confirm(
-                    locale === 'en'
-                      ? 'This will clear your custom element spacing, font sizes, margins, and custom CSS.'
-                      : '将清空自定义页边距、逐元素间距/字号微调及自定义 CSS，恢复为模板默认样式。',
-                    {
-                      title: (locale !== 'zh' && locale !== 'zh-TW') ? 'Reset All Styling?' : '确定重置全部排版样式？',
-                      danger: true,
-                    },
-                  ).then(ok => {
+                  void confirm(ec.inspector.resetConfirm, {
+                    title: ec.inspector.resetConfirmTitle,
+                    danger: true,
+                  }).then(ok => {
                     if (ok) doReset()
                   })
                 } else {
@@ -406,7 +440,7 @@ export default function InspectorPanel({
               }}
               className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
             >
-              {t('inspector.reset')}
+              {ec.inspector.reset}
             </button>
           )}
         </div>
@@ -511,21 +545,21 @@ export default function InspectorPanel({
         <div className="space-y-1.5 pt-0.5">
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10.5px]">
-              <span className="text-[var(--ink-muted)]">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Letter Spacing' : '字间距'}</span>
+              <span className="text-[var(--ink-muted)]">{ec.inspector.letterSpacing}</span>
               {opts.letterSpacing !== undefined && (
                 <button
                   type="button"
                   onClick={() => onOptsChange({ ...opts, letterSpacing: undefined })}
                   className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
                 >
-                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
+                  {ec.inspector.reset}
                 </button>
               )}
             </div>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease letter spacing' : '减小字间距'}
+                aria-label={`${ec.inspector.letterSpacing} -`}
                 onClick={() => stepLetterSpacing(-0.2)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -534,13 +568,11 @@ export default function InspectorPanel({
               <span className="font-studio-mono text-[11px] font-medium">
                 {opts.letterSpacing !== undefined
                   ? `${opts.letterSpacing > 0 ? '+' : ''}${opts.letterSpacing}px`
-                  : locale === 'en'
-                    ? 'Auto'
-                    : '默认'}
+                  : ec.inspector.defaultLabel}
               </span>
               <button
                 type="button"
-                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase letter spacing' : '增大字间距'}
+                aria-label={`${ec.inspector.letterSpacing} +`}
                 onClick={() => stepLetterSpacing(0.2)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -552,34 +584,32 @@ export default function InspectorPanel({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
-                <span className="text-[var(--ink-muted)]">
-                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Paragraph Gap' : '段落间距'}
-                </span>
+                <span className="text-[var(--ink-muted)]">{ec.inspector.paragraphGap}</span>
                 {opts.paragraphGap !== undefined && (
                   <button
                     type="button"
                     onClick={() => onOptsChange({ ...opts, paragraphGap: undefined })}
                     className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
                   >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
+                    {ec.inspector.reset}
                   </button>
                 )}
               </div>
               <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
                 <button
                   type="button"
-                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease paragraph gap' : '减小段落间距'}
+                  aria-label={`${ec.inspector.paragraphGap} -`}
                   onClick={() => stepSpacing('paragraphGap', -1)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="minus" size={11.5} />
                 </button>
                 <span className="font-studio-mono text-[11px] font-medium">
-                  {opts.paragraphGap !== undefined ? `${opts.paragraphGap}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
+                  {opts.paragraphGap !== undefined ? `${opts.paragraphGap}px` : ec.inspector.defaultLabel}
                 </span>
                 <button
                   type="button"
-                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase paragraph gap' : '增大段落间距'}
+                  aria-label={`${ec.inspector.paragraphGap} +`}
                   onClick={() => stepSpacing('paragraphGap', 1)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
@@ -590,34 +620,32 @@ export default function InspectorPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
-                <span className="text-[var(--ink-muted)]">
-                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Section Gap' : '模块间距'}
-                </span>
+                <span className="text-[var(--ink-muted)]">{ec.inspector.moduleGap}</span>
                 {opts.moduleGap !== undefined && (
                   <button
                     type="button"
                     onClick={() => onOptsChange({ ...opts, moduleGap: undefined })}
                     className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
                   >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Reset' : '默认'}
+                    {ec.inspector.reset}
                   </button>
                 )}
               </div>
               <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
                 <button
                   type="button"
-                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease section gap' : '减小模块间距'}
+                  aria-label={`${ec.inspector.moduleGap} -`}
                   onClick={() => stepSpacing('moduleGap', -2)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Icon name="minus" size={11.5} />
                 </button>
                 <span className="font-studio-mono text-[11px] font-medium">
-                  {opts.moduleGap !== undefined ? `${opts.moduleGap}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
+                  {opts.moduleGap !== undefined ? `${opts.moduleGap}px` : ec.inspector.defaultLabel}
                 </span>
                 <button
                   type="button"
-                  aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase section gap' : '增大模块间距'}
+                  aria-label={`${ec.inspector.moduleGap} +`}
                   onClick={() => stepSpacing('moduleGap', 2)}
                   className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
@@ -631,24 +659,22 @@ export default function InspectorPanel({
         {/* 页边距步进（上下 / 左右）+ 正文两端对齐 */}
         <div className="grid grid-cols-2 gap-2 pt-0.5">
           <div className="space-y-1">
-            <span className="text-[10.5px] text-[var(--ink-muted)]">
-              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Top/Bottom Margin' : '上下页边距'}
-            </span>
+            <span className="text-[10.5px] text-[var(--ink-muted)]">{ec.inspector.marginY}</span>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease vertical page margin' : '减小上下页边距'}
+                aria-label={`${ec.inspector.marginY} -`}
                 onClick={() => stepMargin('marginY', -4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
               <span className="font-studio-mono text-[11px] font-medium">
-                {opts.marginY !== undefined ? `${opts.marginY}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
+                {opts.marginY !== undefined ? `${opts.marginY}px` : ec.inspector.defaultLabel}
               </span>
               <button
                 type="button"
-                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase vertical page margin' : '增大上下页边距'}
+                aria-label={`${ec.inspector.marginY} +`}
                 onClick={() => stepMargin('marginY', 4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -658,24 +684,22 @@ export default function InspectorPanel({
           </div>
 
           <div className="space-y-1">
-            <span className="text-[10.5px] text-[var(--ink-muted)]">
-              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Left/Right Margin' : '左右页边距'}
-            </span>
+            <span className="text-[10.5px] text-[var(--ink-muted)]">{ec.inspector.marginX}</span>
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Decrease horizontal page margin' : '减小左右页边距'}
+                aria-label={`${ec.inspector.marginX} -`}
                 onClick={() => stepMargin('marginX', -4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <Icon name="minus" size={11.5} />
               </button>
               <span className="font-studio-mono text-[11px] font-medium">
-                {opts.marginX !== undefined ? `${opts.marginX}px` : (locale !== 'zh' && locale !== 'zh-TW') ? 'Auto' : '默认'}
+                {opts.marginX !== undefined ? `${opts.marginX}px` : ec.inspector.defaultLabel}
               </span>
               <button
                 type="button"
-                aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Increase horizontal page margin' : '增大左右页边距'}
+                aria-label={`${ec.inspector.marginX} +`}
                 onClick={() => stepMargin('marginX', 4)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -686,13 +710,11 @@ export default function InspectorPanel({
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <span className="text-[11px] text-[var(--ink-secondary)]">
-            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Justify body text' : '正文段落两端对齐'}
-          </span>
+          <span className="text-[11px] text-[var(--ink-secondary)]">{ec.inspector.justifyBody}</span>
           <Switch
             checked={Boolean(opts.justify)}
             onCheckedChange={checked => onOptsChange({ ...opts, justify: checked || undefined })}
-            label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Justify body text' : '正文段落两端对齐'}
+            label={ec.inspector.justifyBody}
             hideLabel
           />
         </div>
@@ -704,28 +726,26 @@ export default function InspectorPanel({
           className="w-full"
           onClick={openElementMatrix}
         >
-          {locale === 'en'
-            ? `Element Spacing & Sizes${elemOverrideCount > 0 ? ` (${elemOverrideCount})` : ''}`
-            : `微调元素间距与字号${elemOverrideCount > 0 ? ` (${elemOverrideCount})` : ''}`}
+          {`${ec.inspector.fineTuneElements}${elemOverrideCount > 0 ? ` (${elemOverrideCount})` : ''}`}
         </Button>
       </div>
 
       {/* 3. 简历点缀色（带深/浅双主题可见圈边 + 自定义 2D 色盘 ColorField） */}
       <div className="p-3 border-b border-[var(--border-default)] space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold">{t('inspector.accentColor')}</span>
+          <span className="text-[11px] font-semibold">{ec.inspector.accentColor}</span>
           <ColorField
-            ariaLabel="自定义主题色"
+            ariaLabel={ec.inspector.accentColor}
             controlSize="xs"
             value={colorInputVal}
-            swatches={STUDIO_SWATCHES}
+            swatches={swatches}
             onChange={hex => onOptsChange({ ...opts, color: hex })}
           />
         </div>
         <SwatchPicker
           columns={4}
           value={colorInputVal}
-          options={STUDIO_SWATCHES}
+          options={swatches}
           onChange={hex => onOptsChange({ ...opts, color: hex })}
         />
       </div>
@@ -811,7 +831,7 @@ export default function InspectorPanel({
         {avatarVisible && (
           <div className="space-y-2 pt-0.5">
             <div className="grid grid-cols-3 gap-1">
-              {AVATAR_SHAPE_OPTIONS.map(opt => {
+              {avatarShapeOptions.map(opt => {
                 const active = curShape === opt.value
                 return (
                   <button
@@ -833,11 +853,11 @@ export default function InspectorPanel({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10.5px]">
-                <span className="text-[var(--ink-muted)]">头像宽度</span>
+                <span className="text-[var(--ink-muted)]">{ec.inspector.avatarWidth}</span>
                 <span className="font-studio-mono text-[var(--ink-secondary)]">{curWidth}px</span>
               </div>
               <Slider
-                label="头像宽度"
+                label={ec.inspector.avatarWidth}
                 min={48}
                 max={180}
                 step={2}
@@ -851,7 +871,7 @@ export default function InspectorPanel({
                 <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">X</span>
                 <input
                   type="number"
-                  aria-label="头像横坐标 X"
+                  aria-label="X"
                   min={0}
                   max={750}
                   step={4}
@@ -864,7 +884,7 @@ export default function InspectorPanel({
                 <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">Y</span>
                 <input
                   type="number"
-                  aria-label="头像纵坐标 Y"
+                  aria-label="Y"
                   min={0}
                   max={1080}
                   step={4}
@@ -877,9 +897,9 @@ export default function InspectorPanel({
 
             <div className="space-y-1.5 pt-0.5">
               <div className="flex items-center justify-between text-[10.5px]">
-                <span className="text-[var(--ink-muted)]">边框粗细</span>
+                <span className="text-[var(--ink-muted)]">{ec.inspector.borderWidth}</span>
                 <span className="font-studio-mono text-[var(--ink-secondary)]">
-                  {curBorderWidth === 0 ? '无' : `${curBorderWidth}px`}
+                  {curBorderWidth === 0 ? ec.inspector.borderNone : `${curBorderWidth}px`}
                 </span>
               </div>
               <div className="grid grid-cols-5 gap-1">
@@ -902,7 +922,7 @@ export default function InspectorPanel({
                           : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                       }`}
                     >
-                      {bw === 0 ? '无' : `${bw}px`}
+                      {bw === 0 ? ec.inspector.borderNone : `${bw}px`}
                     </button>
                   )
                 })}
@@ -911,14 +931,14 @@ export default function InspectorPanel({
               {curBorderWidth > 0 && (
                 <div className="flex items-center justify-between gap-1 pt-0.5">
                   <div className="flex items-center gap-1 flex-wrap">
-                    {AVATAR_BORDER_COLORS.map(c => {
+                    {avatarBorderColors.map(c => {
                       const active = curBorderColor.toLowerCase() === c.value.toLowerCase()
                       return (
                         <button
                           key={c.value}
                           type="button"
                           title={c.label}
-                          aria-label={`边框颜色：${c.label}`}
+                          aria-label={`${ec.inspector.borderColor}: ${c.label}`}
                           aria-pressed={active}
                           onClick={() => patchAvatar({ borderColor: c.value })}
                           className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] text-[10.5px] cursor-pointer border ${
@@ -931,26 +951,26 @@ export default function InspectorPanel({
                             className="w-2.5 h-2.5 rounded-full border border-[var(--border-strong)] shrink-0"
                             style={{ backgroundColor: c.swatch }}
                           />
-                          {c.value === 'accent' && <span>主题</span>}
+                          {c.value === 'accent' && <span>{c.label}</span>}
                         </button>
                       )
                     })}
                   </div>
                   <ColorField
-                    ariaLabel="自定义头像边框颜色"
+                    ariaLabel={ec.inspector.borderColor}
                     controlSize="xs"
                     value={curBorderColor}
-                    swatches={STUDIO_SWATCHES}
-                    specialOptions={[{ value: 'accent', label: '跟随主题色', previewColor: colorInputVal }]}
+                    swatches={swatches}
+                    specialOptions={[{ value: 'accent', label: ec.inspector.accentColor, previewColor: colorInputVal }]}
                     onChange={val => patchAvatar({ borderColor: val })}
                   />
                 </div>
               )}
 
               <div className="flex items-center justify-between text-[10.5px] pt-0.5">
-                <span className="text-[var(--ink-muted)]">头像阴影</span>
+                <span className="text-[var(--ink-muted)]">{ec.inspector.shadow}</span>
                 <div className="grid grid-cols-3 gap-1 w-32">
-                  {IMAGE_SHADOW_OPTIONS.map(sOpt => {
+                  {imageShadowOptions.map(sOpt => {
                     const active = curAvatarShadow === sOpt.value
                     return (
                       <button
@@ -978,12 +998,14 @@ export default function InspectorPanel({
                 onClick={onClearPhoto}
                 className="text-[10.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:underline cursor-pointer"
               >
-                清除自定义照片，还原模板占位图
+                {isZh ? '清除自定义照片，还原模板占位图' : 'Clear uploaded photo & restore default'}
               </button>
             )}
 
             <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
-              画布上可直接点击头像拖拽移动、拉右下角缩放或双击替换
+              {isZh
+                ? '画布上可直接点击头像拖拽移动、拉右下角缩放或双击替换'
+                : 'Drag the photo directly on the canvas to reposition, resize, or double-click to replace.'}
             </p>
           </div>
         )}
@@ -999,7 +1021,9 @@ export default function InspectorPanel({
         </Button>
 
         <p className="text-[10px] leading-relaxed text-[var(--ink-muted)]">
-          图片采用公开短链托管，请勿上传证件原件
+          {isZh
+            ? '图片采用公开短链托管，请勿上传证件原件'
+            : 'Uploaded images are hosted via public short URLs. Avoid uploading ID documents.'}
         </p>
 
         {inlineImages.length > 0 && onUpdateImageConfig && (
@@ -1011,7 +1035,7 @@ export default function InspectorPanel({
               className="w-full flex items-center justify-between text-left cursor-pointer"
             >
               <span className="text-[11px] font-semibold text-[var(--ink-primary)]">
-                正文插图与水印 ({inlineImages.length})
+                {fmtEditor(ec.inspector.inlineImagesCount, { count: inlineImages.length })}
               </span>
               <Icon name={imagesOpen ? 'chevron-down' : 'chevron-right'} size={13} className="text-[var(--ink-muted)]" />
             </button>
@@ -1105,7 +1129,7 @@ export default function InspectorPanel({
                       </div>
 
                       <div className="grid grid-cols-3 gap-1">
-                        {IMAGE_LAYER_OPTIONS.map(opt => {
+                        {imageLayerOptions.map(opt => {
                           const active = placement === opt.value
                           return (
                             <button
@@ -1127,11 +1151,11 @@ export default function InspectorPanel({
 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-[10px]">
-                          <span className="text-[var(--ink-muted)]">宽度</span>
+                          <span className="text-[var(--ink-muted)]">{ec.inspector.imageWidth}</span>
                           <span className="font-studio-mono text-[var(--ink-secondary)]">{width}px</span>
                         </div>
                         <Slider
-                          label="图片宽度"
+                          label={ec.inspector.imageWidth}
                           min={40}
                           max={720}
                           step={4}
@@ -1203,13 +1227,13 @@ export default function InspectorPanel({
 
                           <div className="space-y-1">
                             <div className="flex items-center justify-between text-[10px]">
-                              <span className="text-[var(--ink-muted)]">不透明度</span>
+                              <span className="text-[var(--ink-muted)]">{ec.inspector.opacity}</span>
                               <span className="font-studio-mono text-[var(--ink-secondary)]">
                                 {Math.round(opacity * 100)}%
                               </span>
                             </div>
                             <Slider
-                              label="图片不透明度"
+                              label={ec.inspector.opacity}
                               min={5}
                               max={100}
                               step={1}
@@ -1226,7 +1250,7 @@ export default function InspectorPanel({
                               className="w-full"
                               onClick={() => onToggleWatermarkEdit(item.key)}
                             >
-                              {isEditingWm ? '完成画布定位' : '画布拖动定位'}
+                              {isEditingWm ? ec.inspector.doneWatermark : ec.inspector.editWatermark}
                             </Button>
                           )}
                         </div>
@@ -1296,14 +1320,14 @@ export default function InspectorPanel({
           </div>
           <div
             role="toolbar"
-            aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Canvas Page Mode' : '画板分页模式'}
+            aria-label={isZh ? '画板分页模式' : 'Canvas Page Mode'}
             className="grid grid-cols-3 gap-1 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]"
           >
             {(
               [
-                { id: 'paged', zh: '固定分页', en: 'Paged' },
-                { id: 'stitched', zh: '连续拼接', en: 'Stitched' },
-                { id: 'infinite', zh: '无限高度', en: 'Infinite' },
+                { id: 'paged', label: ec.canvas.viewPaged },
+                { id: 'stitched', label: ec.canvas.viewContinuous },
+                { id: 'infinite', label: ec.canvas.viewInfinite },
               ] as const
             ).map(item => {
               const active = resolvePaperViewMode(opts) === item.id
@@ -1325,7 +1349,7 @@ export default function InspectorPanel({
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {(locale !== 'zh' && locale !== 'zh-TW') ? item.en : item.zh}
+                  {item.label}
                 </button>
               )
             })}
@@ -1408,13 +1432,7 @@ export default function InspectorPanel({
                 className="w-full"
                 onClick={() => setCssModalOpen(true)}
               >
-                {locale === 'en'
-                  ? hasCustomCss
-                    ? 'Custom CSS (Active)'
-                    : 'Custom Scoped CSS'
-                  : hasCustomCss
-                    ? '自定义样式 CSS（已生效）'
-                    : '自定义样式 CSS'}
+                {hasCustomCss ? `${ec.inspector.customCss} (${ec.inspector.customCssActive})` : ec.inspector.customCssEdit}
               </Button>
             </div>
           </div>

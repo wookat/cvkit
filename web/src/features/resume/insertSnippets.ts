@@ -119,6 +119,114 @@ export const INSERT_SNIPPETS: ReadonlyArray<InsertSnippet> = [
   },
 ]
 
+const INSERT_SNIPPETS_EN: ReadonlyArray<InsertSnippet> = [
+  {
+    id: 'internship',
+    category: 'section',
+    label: 'Work / Internship',
+    desc: 'Company · Role · Dates + impact bullets',
+    markdown: [
+      '{34L 33C 33R} **Company Name** || Role Title || Jun 2024 – Present',
+      '- **Core Impact**: Designed and delivered core workflow improvements, lifting key metric by **24%**',
+      '- **Reliability**: Built automated monitoring & CI pipeline, reducing p95 latency by **38%**',
+    ].join('\n'),
+    firstEditableOffset: 0,
+  },
+  {
+    id: 'project',
+    category: 'section',
+    label: 'Project Experience',
+    desc: 'Project · Role · Dates + tech stack',
+    markdown: [
+      '{34L 33C 33R} **Project Name** || Lead Builder || Mar 2024 – Dec 2024',
+      '- **Stack**: `TypeScript` `React` `Node.js` `PostgreSQL`',
+      '- **Outcome**: Architected end-to-end solution serving **50K+** active users with **99.9%** uptime',
+    ].join('\n'),
+    firstEditableOffset: 0,
+  },
+  {
+    id: 'education',
+    category: 'section',
+    label: 'Education',
+    desc: 'University · Degree & Major · Dates',
+    markdown: '{34L 33C 33R} **University Name** || B.S. in Computer Science || Sep 2021 – Jun 2025',
+    firstEditableOffset: 0,
+  },
+  {
+    id: 'skills',
+    category: 'section',
+    label: 'Skills Section',
+    desc: 'Structured ## Skills heading & categories',
+    markdown: [
+      '## Skills',
+      '- **Languages & Frameworks**: TypeScript, Python, React, Node.js, SQL',
+      '- **Cloud & Tools**: AWS, Docker, Kubernetes, CI/CD, Git',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'awards',
+    category: 'section',
+    label: 'Honors & Awards',
+    desc: 'Structured ## Honors & Awards list',
+    markdown: [
+      '## Honors & Awards',
+      '- **National Award**: Competition or Fellowship Name (2024)',
+      '- **Dean’s List**: Merit Scholarship / Magna Cum Laude',
+    ].join('\n'),
+    firstEditableOffset: 1,
+  },
+  {
+    id: 'row-2col',
+    category: 'layout',
+    label: '2-Column Row (Left · Right)',
+    desc: 'Left title + right-aligned date/location',
+    markdown: '{65L 35R} **Left Heading** || Jan 2024 – Dec 2024',
+    firstEditableOffset: 0,
+  },
+  {
+    id: 'row-3col',
+    category: 'layout',
+    label: '3-Column Row (L · C · R)',
+    desc: 'Company · Role · Dates aligned vertically',
+    markdown: '{34L 33C 33R} **Company / Org** || Role / Title || Jan 2024 – Dec 2024',
+    firstEditableOffset: 0,
+  },
+  {
+    id: 'row-4col',
+    category: 'layout',
+    label: '4-Column Info Row',
+    desc: 'Four equal columns for metrics or metadata',
+    markdown: '{25L 25C 25C 25R} Item 1 || Item 2 || Item 3 || Item 4',
+    firstEditableOffset: 0,
+  },
+  {
+    id: 'table-3col',
+    category: 'layout',
+    label: '3-Column Table',
+    desc: 'Editable Markdown table with column alignment',
+    markdown: [
+      '| Category | Core Skills | Level |',
+      '| :--- | :---: | ---: |',
+      '| Frontend | React / TypeScript / Vite | Expert |',
+      '| Backend | Node.js / SQL / Serverless | Proficient |',
+    ].join('\n'),
+    firstEditableOffset: 2,
+  },
+  {
+    id: 'divider',
+    category: 'layout',
+    label: 'Accent Divider',
+    desc: 'Clean horizontal --- rule',
+    markdown: '---',
+    firstEditableOffset: 0,
+  },
+]
+
+export function getInsertSnippets(locale: string): ReadonlyArray<InsertSnippet> {
+  return locale === 'zh' || locale === 'zh-TW' ? INSERT_SNIPPETS : INSERT_SNIPPETS_EN
+}
+
 /**
  * 在指定行之后安全插入模块：
  * - 若 afterLineIdx 位于页眉（::: header / ::: headStart）、多栏块或表格内部，自动跳转到块尾后插入；

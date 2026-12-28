@@ -1,5 +1,6 @@
 // 高级作用域自定义 CSS 弹窗（自动限定在 .markdown-transform-html.jufe 纸张内、屏蔽外部请求/脚本，预览与导出四端一致）
 import { useEffect, useState } from 'react'
+import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Button, Dialog } from '../../design-system'
 import { MAX_CUSTOM_CSS_CHARS, sanitizeCustomCss, scopeCustomCss } from './renderContract'
@@ -31,6 +32,8 @@ export interface CustomCssModalProps {
 
 export default function CustomCssModal({ open, onClose, value, onSave }: CustomCssModalProps) {
   const { locale } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const [draft, setDraft] = useState(value ?? '')
 
   useEffect(() => {
@@ -49,18 +52,14 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
     <Dialog
       open={open}
       onClose={onClose}
-      title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom Scoped CSS' : '自定义简历样式 (CSS)'}
-      description={
-        locale === 'en'
-          ? 'Selectors are automatically scoped to the resume paper (.markdown-transform-html). You can also edit side-by-side in "Markdown → Custom CSS" or ask AI Agent to style it visually.'
-          : '所有选择器会自动限定在简历纸张作用域内，绝不影响编辑器界面；也可切到「Markdown → 自定义 CSS」分屏实时调样式，或让 AI Agent 先看图再写 CSS 美化。'
-      }
+      title={ec.modals.customCssTitle}
+      description={ec.modals.customCssDesc}
       size="md"
     >
       <div className="space-y-3">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[11px] text-[var(--ink-muted)]">
-            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Quick snippets:' : '常用示例：'}
+            {!isZh ? 'Quick snippets:' : '常用示例：'}
           </span>
           {CSS_STARTERS.map(s => (
             <button
@@ -69,7 +68,7 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
               onClick={() => setDraft(cur => (cur.trim() ? `${cur.trim()}\n\n${s.code}` : s.code))}
               className="h-6 px-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] text-[11px] text-[var(--ink-secondary)] cursor-pointer transition-colors"
             >
-              + {(locale !== 'zh' && locale !== 'zh-TW') ? s.en : s.label}
+              + {!isZh ? s.en : s.label}
             </button>
           ))}
         </div>
@@ -78,9 +77,9 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
           rows={10}
           maxLength={MAX_CUSTOM_CSS_CHARS}
           spellCheck={false}
-          aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Custom resume CSS' : '自定义简历 CSS 代码'}
+          aria-label={ec.modals.customCssTitle}
           placeholder={
-            locale === 'en'
+            !isZh
               ? '/* Example: write plain selectors — automatically scoped to resume paper */\nh2 {\n  letter-spacing: 0.05em;\n  padding-bottom: 4px;\n}\nli {\n  margin-top: 3px;\n}'
               : '/* 示例：直接写简历内元素选择器，无需外层前缀 */\nh2 {\n  letter-spacing: 0.05em;\n  padding-bottom: 4px;\n}\nli {\n  margin-top: 3px;\n}'
           }
@@ -92,14 +91,14 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
         <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
           <span>
             {scopedPreview
-              ? locale === 'en'
+              ? !isZh
                 ? 'Valid scoped rules ready'
                 : '已校验安全作用域规则，可立即应用'
               : draft.trim()
-                ? locale === 'en'
+                ? !isZh
                   ? 'No valid CSS rule block detected yet (use selector { property: value; })'
                   : '暂未检测到有效规则块（请按 选择器 { 属性: 值; } 格式书写）'
-                : locale === 'en'
+                : !isZh
                   ? 'Empty (template default styling active)'
                   : '留空即使用模板默认样式'}
           </span>
@@ -118,14 +117,14 @@ export default function CustomCssModal({ open, onClose, value, onSave }: CustomC
               onSave(undefined)
             }}
           >
-            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Clear CSS' : '清空样式'}
+            {ec.modals.customCssClear}
           </Button>
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={onClose}>
-              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Cancel' : '取消'}
+              {ec.modals.cancel}
             </Button>
             <Button variant="primary" size="sm" onClick={handleApply}>
-              {(locale !== 'zh' && locale !== 'zh-TW') ? 'Apply CSS' : '应用样式'}
+              {ec.modals.customCssApply}
             </Button>
           </div>
         </div>

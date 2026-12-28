@@ -1,4 +1,5 @@
 // 单一云端 API client —— 强类型零 any、动态携带 Z Account JWT、401 自动刷新重试、RFC 9457 错误解析
+import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import type {
   AdminCommunityPayload,
   AdminEvent,
@@ -377,10 +378,10 @@ export const api = {
   },
   importMaster: (b: { name?: string; filename: string; data: string }) =>
     req<{ id: string; name: string; items: number }>('/master/import', { method: 'POST', body: JSON.stringify(b) }),
-  masterChat: (messages: ChatTurn[]) =>
+  masterChat: (messages: ChatTurn[], opts?: { locale?: string; regionCode?: string }) =>
     req<{ reply: string; items: ChatStructuredItem[] | null }>('/master/chat', {
       method: 'POST',
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ messages, ...(opts?.locale ? { locale: opts.locale } : {}), ...(opts?.regionCode ? { regionCode: opts.regionCode } : {}) }),
     }),
   items: (masterId: string) => req<MasterItem[]>(`/master/${masterId}/items`),
   createItem: (
@@ -515,6 +516,7 @@ export const api = {
       masterId?: string
       snapshot?: MasterSnapshotPayload
       locale?: 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
+      regionCode?: string
     },
     opts: {
       signal?: AbortSignal
@@ -591,8 +593,31 @@ export const api = {
       body: JSON.stringify({ masterId, jd, targetPages: targetPages ?? null }),
     }),
   aiHealth: () => req<{ ok: boolean; ai?: PublicAiInfo }>('/health'),
-  ai: (action: string, text: string, jd?: string, model?: string) =>
-    req<{
+  ai: (action: string, text: string, jd?: string, model?: string, opts?: { locale?: string; regionCode?: string }) => {
+    const rawLang = opts?.locale || (typeof document !== 'undefined' ? document.documentElement.lang : '')
+    const normLoc =
+      rawLang === 'zh-TW'
+        ? 'zh-TW'
+        : rawLang.startsWith('zh')
+          ? 'zh'
+          : rawLang.startsWith('ja')
+            ? 'ja'
+            : rawLang.startsWith('ko')
+              ? 'ko'
+              : rawLang.startsWith('de')
+                ? 'de'
+                : rawLang.startsWith('fr')
+                  ? 'fr'
+                  : rawLang.startsWith('en')
+                    ? 'en'
+                    : undefined
+    const regionCode =
+      opts?.regionCode ||
+      (normLoc
+        ? detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', normLoc, readEdgeGeoCountry())
+            .code
+        : undefined)
+    return req<{
       text: string
       model?: string
       isGuest?: boolean
@@ -600,8 +625,16 @@ export const api = {
       guestRemaining?: number
     }>('/ai', {
       method: 'POST',
-      body: JSON.stringify({ action, text, jd, ...(model ? { model } : {}) }),
-    }),
+      body: JSON.stringify({
+        action,
+        text,
+        jd,
+        ...(model ? { model } : {}),
+        ...(normLoc ? { locale: normLoc } : {}),
+        ...(regionCode ? { regionCode } : {}),
+      }),
+    })
+  },
   agentChatStream: async (
     body: {
       messages: ChatTurn[]

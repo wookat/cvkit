@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { compactDiffLines, computeSimpleLineDiff } from '../../shared/cvmdPrompt'
 import { AgentChatSchema } from '../../shared/schemas'
 import type { AgentSseEvent } from '../../shared/types'
-import { runResumeAgentStream } from './_agent'
+import { getAgentToolLabel, runResumeAgentStream } from './_agent'
+import { getMasterToolLabel } from './_masterAgent'
 import type { ApiContext, OptionalAiGuardOk } from './_ctx'
 
 function parseSseEvents(raw: string): AgentSseEvent[] {
@@ -526,5 +527,50 @@ describe('Resume Agent Engine (functions/api/_agent.ts)', () => {
     if (parsed.success) {
       expect(parsed.data.context.pageMetrics?.overflowPx).toBe(0)
     }
+  })
+
+  it('localizes Agent tool labels and streams English follow-ups with regional directive for non-CN locales', async () => {
+    expect(getAgentToolLabel('search_templates', 'en')).toContain('Searching 200')
+    expect(getAgentToolLabel('patch_resume', 'ja')).toContain('Patching')
+    expect(getAgentToolLabel('patch_resume', 'zh')).toContain('精准改写')
+    expect(getMasterToolLabel('master_generate_resume', 'en')).toContain('JD-tailored')
+    expect(getMasterToolLabel('master_generate_resume', 'zh')).toContain('定制简历')
+
+    let capturedPrompt = ''
+    const mockFetch: typeof fetch = async (_url, init) => {
+      capturedPrompt = String(init?.body ?? '')
+      return new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: 'stop', message: { content: 'Done polishing your US Letter resume.' } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )
+    }
+
+    const res = runResumeAgentStream(
+      makeFakeContext(),
+      { ok: true, isGuest: false, userId: 'u1', tier: 'pro', creditsRemaining: null },
+      {
+        messages: [{ role: 'user', content: 'Polish my experience bullets' }],
+        context: {
+          md: '# Alex Morgan\n\n## Experience\n- Built checkout flow',
+          templateId: 'fg_01_ivy_classic',
+          title: 'Alex Morgan Resume',
+          locale: 'en',
+          regionCode: 'na',
+        },
+      },
+      { fetchFn: mockFetch },
+    )
+    const events = parseSseEvents(await res.text())
+    const done = events.find(e => e.type === 'done')
+    expect(done && done.type === 'done' && done.followUps?.length).toBeGreaterThan(0)
+    if (done && done.type === 'done' && done.followUps) {
+      for (const fu of done.followUps) {
+        expect(/[\u4e00-\u9fff]/.test(fu), `English follow-up leaked Chinese: ${fu}`).toBe(false)
+      }
+    }
+    expect(capturedPrompt).toContain('US Letter')
+    expect(capturedPrompt).toContain('EEOC')
   })
 })

@@ -1,5 +1,6 @@
 // 内置实时 ATS 纯文本体检与 JD 关键词匹配雷达面板（Figma Studio UI3 扁平零阴影 · 零 AI 额度消耗）
 import { useMemo, useState } from 'react'
+import { fmtEditor, getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Badge, Button, Icon } from '../../design-system'
 import { analyzeResumeAts } from './atsAnalyzer'
@@ -33,6 +34,8 @@ export default function AtsCheckPanel({
   onAskAi?: (prompt: string) => void
 }) {
   const { locale, t } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const [localJd, setLocalJd] = useState('')
   const jdText = controlledJd !== undefined ? controlledJd : localJd
   const setJdText = (next: string) => {
@@ -110,16 +113,20 @@ export default function AtsCheckPanel({
             onClick={() => {
               const issues = report.checks
                 .filter(c => c.status !== 'pass')
-                .map(c => `${c.labelZh}（${c.detailZh}）`)
-                .join('；')
+                .map(c => (isZh ? `${c.labelZh}（${c.detailZh}）` : `${c.labelEn} (${c.detailEn})`))
+                .join(isZh ? '；' : '; ')
               onAskAi(
-                `当前 ATS 体检评分 ${report.score}/100（量化指标 ${report.metricsCount} 处）。待优化项：${
-                  issues || '进一步提升量化表达与核心成果密度'
-                }。请直接动手修改简历解决这些问题，改完后执行 ATS 复检并汇报提升幅度。`,
+                isZh
+                  ? `当前 ATS 体检评分 ${report.score}/100（量化指标 ${report.metricsCount} 处）。待优化项：${
+                      issues || '进一步提升量化表达与核心成果密度'
+                    }。请直接动手修改简历解决这些问题，改完后执行 ATS 复检并汇报提升幅度。`
+                  : `Current ATS score is ${report.score}/100 (${report.metricsCount} quantified metrics). Items to improve: ${
+                      issues || 'increase quantified impact and concise XYZ wording'
+                    }. Directly edit the resume to fix these issues, then re-run run_ats_audit and report the improvement.`,
               )
             }}
           >
-            {(locale !== 'zh' && locale !== 'zh-TW') ? 'Fix Issues with AI Agent' : '让 AI Agent 一键修复体检问题'}
+            {ec.ats.fixWithAi}
           </Button>
         )}
       </div>
@@ -228,15 +235,17 @@ export default function AtsCheckPanel({
                     className="w-full mt-1.5"
                     onClick={() =>
                       onAskAi(
-                        `对照我粘贴的目标岗位 JD，当前关键词命中率 ${report.jdMatch?.percent ?? 0}%，缺失关键词包括：${report.jdMatch?.missing
-                          .slice(0, 12)
-                          .join('、')}。请结合我的真实经历自然融入相关关键词、强化匹配表述（严禁捏造未做过的经历），改完后执行 ATS 复检汇报新命中率。`,
+                        isZh
+                          ? `对照我粘贴的目标岗位 JD，当前关键词命中率 ${report.jdMatch?.percent ?? 0}%，缺失关键词包括：${report.jdMatch?.missing
+                              .slice(0, 12)
+                              .join('、')}。请结合我的真实经历自然融入相关关键词、强化匹配表述（严禁捏造未做过的经历），改完后执行 ATS 复检汇报新命中率。`
+                          : `Against my pasted target JD, current keyword match is ${report.jdMatch?.percent ?? 0}%. Missing keywords: ${report.jdMatch?.missing
+                              .slice(0, 12)
+                              .join(', ')}. Naturally weave genuinely relevant keywords into my real experience (never fabricate facts), then run run_ats_audit and report the updated match rate.`,
                       )
                     }
                   >
-                    {locale === 'en'
-                      ? `Weave ${report.jdMatch.missing.length} Missing Keywords with AI`
-                      : `让 AI 融入缺失关键词（${report.jdMatch.missing.length} 个）`}
+                    {fmtEditor(ec.ats.weaveKeywordsBtn, { count: report.jdMatch.missing.length })}
                   </Button>
                 )}
               </div>

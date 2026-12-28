@@ -1,5 +1,6 @@
 // 大简历工作台右侧双引擎 Agent 工作坞（云端流式 Agent + 本地 Bridge Agent，支持云端 D1 实时刷新与本地/访客 localStore 同步）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import { redactHeaderForAi } from '../../../../shared/masterProfile'
 import type {
   BridgeDevice,
@@ -52,11 +53,25 @@ interface DockMessage {
   error?: string
 }
 
-const STARTER_CHIPS = [
+const STARTER_CHIPS_ZH = [
   '我刚做完一个核心项目，先用口语讲给你，帮我整理进大简历母库',
   '帮我把最核心的项目派生出「架构/高并发」与「一页精简」两个岗位分支',
   '贴一段目标岗位 JD，帮我挑合适模板一键生成一页定制简历',
   '按修改时间线总结我最近在大简历中沉淀的经历与成长',
+] as const
+
+const STARTER_CHIPS_EN = [
+  'I just finished a major project — let me describe it in plain notes and structure it into my Master CV',
+  'Branch my strongest project into a "Technical Depth" version and a "1-Page Executive" version',
+  'Paste a target job description, pick the right regional template, and tailor a 1-page resume',
+  'Summarize my recent career milestones and updates from my Master CV timeline',
+] as const
+
+const STARTER_CHIPS_JA = [
+  '直近のプロジェクトを口語メモから整理してマスター経歴に追加してほしい',
+  '主力プロジェクトを「技術深掘り版」と「1ページ要約版」の2ブランチに分岐してほしい',
+  '求人票（JD）に合わせて最適なテンプレートを選び、職務経歴書を1クリック生成してほしい',
+  '更新タイムラインから最近の経歴・実績の成長を要約してほしい',
 ] as const
 
 function storageKey(masterId: string): string {
@@ -117,6 +132,11 @@ export default function MasterAgentDock({
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
+  const regionProfile = useMemo(
+    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale, readEdgeGeoCountry()),
+    [locale],
+  )
+  const starterChips = locale === 'ja' ? STARTER_CHIPS_JA : isEn ? STARTER_CHIPS_EN : STARTER_CHIPS_ZH
   const { toast } = useFeedback()
   const { config: byokCfg, active: byokActive } = useByokConfig()
   const [byokOpen, setByokOpen] = useState(false)
@@ -253,6 +273,7 @@ export default function MasterAgentDock({
           masterId: masterId || undefined,
           ...(isLocalMaster ? { snapshot: buildSnapshot() } : {}),
           locale,
+          regionCode: regionProfile.code,
         },
         {
           signal: ac.signal,
@@ -495,7 +516,7 @@ export default function MasterAgentDock({
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-medium text-[var(--ink-muted)]">快捷指令</div>
-                  {STARTER_CHIPS.map(chip => (
+                  {starterChips.map(chip => (
                     <button
                       key={chip}
                       type="button"

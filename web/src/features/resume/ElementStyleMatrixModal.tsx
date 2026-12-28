@@ -1,5 +1,6 @@
 // 逐元素「间距、字号与字距」右侧无遮挡抽屉微调面板（边调边看左侧简历画布实时变化，四端同构同步）
 import { useEffect, useState } from 'react'
+import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Button, Drawer, Icon } from '../../design-system'
 import {
@@ -33,6 +34,7 @@ export default function ElementStyleMatrixModal({
   onChange,
 }: ElementStyleMatrixModalProps) {
   const { locale } = useI18n()
+  const ec = getEditorCopy(locale)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -107,18 +109,14 @@ export default function ElementStyleMatrixModal({
     onChange(Object.keys(nextMap).length > 0 ? nextMap : undefined)
   }
 
-  const fieldLabel = (field: ElementStyleField) => {
-    if (locale === 'en') {
-      return field === 'mt'
-        ? 'top margin'
-        : field === 'mb'
-          ? 'bottom margin'
-          : field === 'fs'
-            ? 'font size'
-            : 'letter spacing'
-    }
-    return field === 'mt' ? '上边距' : field === 'mb' ? '下边距' : field === 'fs' ? '字号' : '字间距'
-  }
+  const fieldLabel = (field: ElementStyleField) =>
+    field === 'mt'
+      ? ec.modals.marginTop
+      : field === 'mb'
+        ? ec.modals.marginBottom
+        : field === 'fs'
+          ? ec.modals.fontSize
+          : ec.modals.letterSpacing
 
   return (
     <Drawer
@@ -127,12 +125,8 @@ export default function ElementStyleMatrixModal({
       side="right"
       scrim="none"
       widthClass="w-full max-w-[560px]"
-      title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Element Spacing, Size & Tracking' : '精细调整元素间距与字距'}
-      description={
-        locale === 'en'
-          ? 'Live-edit without covering the canvas. Only elements present in this resume are shown.'
-          : '右侧无遮挡实时调节，边调边看左侧画布；自动筛选当前简历已用元素，同步导出 PDF。'
-      }
+      title={ec.modals.elementMatrixTitle}
+      description={ec.modals.elementMatrixDesc}
       footer={
         <div className="w-full flex items-center justify-between gap-2">
           <Button

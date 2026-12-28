@@ -180,10 +180,186 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
   },
 ]
 
-export function filterSlashCommands(query: string): readonly SlashCommandItem[] {
+export const SLASH_COMMANDS_EN: readonly SlashCommandItem[] = [
+  {
+    id: 'slash-ai-ask',
+    label: '✨ Ask AI Agent to write or polish here',
+    desc: 'Open the AI Agent dock to edit this section or the full resume',
+    category: 'ai',
+    keywords: ['ai', 'agent', 'copilot', 'polish', 'rewrite', 'assistant'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt: '',
+    aiAutoSend: false,
+  },
+  {
+    id: 'slash-ai-work',
+    label: '✨ AI Draft Work / Internship Entry',
+    desc: 'Generate quantified XYZ bullets in clean CVMD 1.0 format',
+    category: 'ai',
+    keywords: ['ai', 'aiwork', 'work', 'intern', 'experience', 'job'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt:
+      'Help me add a high-impact Work/Internship entry to my resume. Ask briefly for company, title, dates, and 1–2 key accomplishments, or draft a structured template based on my background.',
+    aiAutoSend: true,
+  },
+  {
+    id: 'slash-ai-project',
+    label: '✨ AI Draft Project Entry',
+    desc: 'Highlight technical challenges, stack, and measurable outcomes',
+    category: 'ai',
+    keywords: ['ai', 'aiproject', 'project', 'portfolio'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt:
+      'Help me add a standout Project section. Ask briefly for project scope, stack, and measurable impact, then insert it directly into the resume.',
+    aiAutoSend: true,
+  },
+  {
+    id: 'slash-ai-summary',
+    label: '✨ AI Write Professional Summary',
+    desc: 'Distill a crisp 2–3 line summary from your existing experience',
+    category: 'ai',
+    keywords: ['ai', 'aisummary', 'summary', 'profile', 'highlights'],
+    insertKind: 'ai',
+    markdown: '',
+    aiPrompt:
+      'Based on all experiences and skills in my resume, write a concise 2–3 line Professional Summary highlighting quantified impact and insert it near the top.',
+    aiAutoSend: true,
+  },
+  {
+    id: 'slash-3col',
+    label: '3-Column Row (Company | Role | Dates)',
+    desc: 'Insert aligned left/center/right header row',
+    category: 'layout',
+    keywords: ['3col', 'column', 'flex', 'row', 'three'],
+    insertKind: 'block',
+    markdown: '{46L 30C 24R} **Company / Organization** || Role / Title || Jun 2024 – Present',
+  },
+  {
+    id: 'slash-2col',
+    label: '2-Column Row (Title | Dates)',
+    desc: 'Insert aligned left/right header row',
+    category: 'layout',
+    keywords: ['2col', 'column', 'row', 'two'],
+    insertKind: 'block',
+    markdown: '{68L 32R} **Organization / Project** || Jan 2024 – Sep 2024',
+  },
+  {
+    id: 'slash-h2',
+    label: 'Section Heading (##)',
+    desc: 'Create a new top-level resume section',
+    category: 'section',
+    keywords: ['h2', 'heading', 'section', 'title'],
+    insertKind: 'block',
+    markdown: '## New Section',
+  },
+  {
+    id: 'slash-work',
+    label: 'Experience Section',
+    desc: 'Insert a 3-column header with quantified bullet',
+    category: 'section',
+    keywords: ['work', 'intern', 'experience', 'job'],
+    insertKind: 'block',
+    markdown:
+      '## Experience\n{46L 30C 24R} **Company Name** || Role Title || Jun 2024 – Present\n- Led core system architecture improvements, boosting throughput by **35%**',
+  },
+  {
+    id: 'slash-project',
+    label: 'Projects Section',
+    desc: 'Insert a 2-column project header and outcome bullet',
+    category: 'section',
+    keywords: ['project', 'portfolio'],
+    insertKind: 'block',
+    markdown:
+      '## Projects\n{68L 32R} **Project Name · Lead Builder** || Mar 2024 – Aug 2024\n- Designed and launched end-to-end feature serving **100K+** active users',
+  },
+  {
+    id: 'slash-edu',
+    label: 'Education Section',
+    desc: 'Insert university, degree, and graduation dates',
+    category: 'section',
+    keywords: ['education', 'school', 'university', 'degree'],
+    insertKind: 'block',
+    markdown:
+      '## Education\n{46L 30C 24R} **University Name** || B.S. in Computer Science || Sep 2021 – Jun 2025',
+  },
+  {
+    id: 'slash-skills',
+    label: 'Skills List',
+    desc: 'Insert categorized technical & domain skills',
+    category: 'section',
+    keywords: ['skills', 'tech', 'stack'],
+    insertKind: 'block',
+    markdown:
+      '## Skills\n- **Core Stack:** TypeScript, React, Node.js, PostgreSQL\n- **Engineering:** Performance Tuning, Automated Testing, CI/CD',
+  },
+  {
+    id: 'slash-table',
+    label: '3-Column Table',
+    desc: 'Insert a standard Markdown table',
+    category: 'layout',
+    keywords: ['table', 'grid'],
+    insertKind: 'block',
+    markdown: '| Category | Focus | Level |\n| :--- | :--- | :---: |\n| Core Area | Specific tools or skills | Expert |',
+  },
+  {
+    id: 'slash-divider',
+    label: 'Divider Line',
+    desc: 'Insert a clean horizontal rule',
+    category: 'layout',
+    keywords: ['divider', 'hr', 'line'],
+    insertKind: 'block',
+    markdown: '---',
+  },
+  {
+    id: 'slash-quote',
+    label: 'Highlight Callout',
+    desc: 'Insert an accented summary quote block',
+    category: 'layout',
+    keywords: ['quote', 'callout', 'highlight'],
+    insertKind: 'block',
+    markdown: '> Concise one-line value proposition or research focus.',
+  },
+  {
+    id: 'slash-icon-phone',
+    label: 'Icon · Phone (:phone:)',
+    desc: 'Insert inline vector phone icon shortcode',
+    category: 'inline',
+    keywords: ['icon', 'phone', 'tel'],
+    insertKind: 'inline',
+    markdown: ':phone: ',
+  },
+  {
+    id: 'slash-icon-email',
+    label: 'Icon · Email (:email:)',
+    desc: 'Insert inline vector email icon shortcode',
+    category: 'inline',
+    keywords: ['icon', 'email', 'mail'],
+    insertKind: 'inline',
+    markdown: ':email: ',
+  },
+  {
+    id: 'slash-icon-github',
+    label: 'Icon · GitHub (:github:)',
+    desc: 'Insert inline GitHub icon shortcode',
+    category: 'inline',
+    keywords: ['icon', 'github', 'git'],
+    insertKind: 'inline',
+    markdown: ':github: ',
+  },
+]
+
+export function getSlashCommands(locale: string): readonly SlashCommandItem[] {
+  return locale === 'zh' || locale === 'zh-TW' ? SLASH_COMMANDS : SLASH_COMMANDS_EN
+}
+
+export function filterSlashCommands(query: string, locale: string = 'zh'): readonly SlashCommandItem[] {
+  const list = getSlashCommands(locale)
   const q = query.trim().toLowerCase()
-  if (!q) return SLASH_COMMANDS
-  return SLASH_COMMANDS.filter(
+  if (!q) return list
+  return list.filter(
     item =>
       item.label.toLowerCase().includes(q) ||
       item.desc.toLowerCase().includes(q) ||

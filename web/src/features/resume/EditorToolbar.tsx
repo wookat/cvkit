@@ -1,9 +1,11 @@
 // 编辑器 44px Figma UI3 紧凑工作室顶栏：默认「填表编辑 / 画布直改」双主态 + 渐进式「专业模式 ▾」下拉 + 撤销重做 + 唯一主导出菜单
+import LanguageSwitcher from '../../components/LanguageSwitcher'
+import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { useTheme } from '../../core/theme'
 import { Button, DropdownMenu, Icon, IconButton, Popover } from '../../design-system'
-import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
+import { getInsertSnippets, type InsertSnippet } from './insertSnippets'
 import InspectorPanel from './InspectorPanel'
 import type { AvatarMeasuredBox, InlineImageRef, PageMetrics } from './PreviewPane'
 import type {
@@ -153,9 +155,10 @@ export default function EditorToolbar({
   onBack: () => void
 }) {
   const { dark, toggleDark } = useTheme()
-  const { locale, toggleLocale, t } = useI18n()
+  const { locale, t } = useI18n()
+  const ec = getEditorCopy(locale)
+  const snippets = getInsertSnippets(locale)
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
-  const paperLabel = (opts.paperSize ?? seed?.defaultPaper) === 'letter' ? 'US Letter' : 'A4'
   const mdModeActive = isProMode(editMode)
 
   return (
@@ -164,7 +167,7 @@ export default function EditorToolbar({
       <IconButton icon="arrow-left" label={t('editor.back')} size="sm" onClick={onBack} />
       <IconButton
         icon="panel-left"
-        label={libOpen ? '收起大纲与母库面板' : '展开大纲与母库面板'}
+        label={libOpen ? ec.toolbar.toggleLeftCollapse : ec.toolbar.toggleLeftExpand}
         variant={libOpen ? 'accent' : 'ghost'}
         size="sm"
         className="hidden lg:inline-flex"
@@ -184,7 +187,7 @@ export default function EditorToolbar({
       {!saveErr && rid && (
         <span
           className="hidden xl:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-medium shrink-0"
-          title="按 Ctrl/Cmd + S 立即保存"
+          title={ec.toolbar.saveShortcutTitle}
         >
           <Icon name="check" size={12} />
           {isLocalId(rid) ? t('editor.savedLocal') : t('editor.savedCloud')}
@@ -194,7 +197,7 @@ export default function EditorToolbar({
       {/* 中区（桌面）：纯白晴蓝胶囊分段模式切换「填表编辑 | 画布直改 | Markdown」 */}
       <div className="hidden lg:flex flex-1 items-center justify-center gap-2">
         <fieldset
-          aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Resume editing mode' : '简历编辑模式'}
+          aria-label={ec.toolbar.editModeAria}
           className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-default)] p-0.5 m-0"
         >
           {(
@@ -241,17 +244,17 @@ export default function EditorToolbar({
                 iconRight="chevron-down"
                 className="shrink-0 whitespace-nowrap"
                 aria-expanded={open}
-                title="一键在当前行下方插入实习/项目/教育/多栏对齐行/表格/分割线"
+                title={ec.toolbar.insertTooltip}
                 onClick={toggle}
               >
                 {t('editor.insert')}
               </Button>
             )}
-            items={INSERT_SNIPPETS.map((s, idx) => ({
+            items={snippets.map((s, idx) => ({
               id: s.id,
               label: s.label,
-              hint: s.category === 'section' ? '经历' : '排版',
-              dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
+              hint: s.category === 'section' ? ec.toolbar.snippetSection : ec.toolbar.snippetLayout,
+              dividerBefore: idx > 0 && snippets[idx - 1].category !== s.category,
               onSelect: () => onInsertSnippet(s),
             }))}
           />
@@ -262,37 +265,29 @@ export default function EditorToolbar({
           <button
             type="button"
             disabled={!canUndo}
-            title={
-              locale === 'en'
-                ? `Undo${undoLabel ? `: ${undoLabel}` : ''} (Ctrl+Z)`
-                : `撤回${undoLabel ? `：${undoLabel}` : ''}（Ctrl+Z）`
-            }
-            aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Undo (Ctrl+Z)' : '撤回（Ctrl+Z）'}
+            title={`${ec.toolbar.undo}${undoLabel ? `: ${undoLabel}` : ''} (Ctrl+Z)`}
+            aria-label={`${ec.toolbar.undo} (Ctrl+Z)`}
             onClick={onUndo}
             className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
           >
             <Icon name="undo" size={14} />
-            <span className="hidden xl:inline">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Undo' : '撤回'}</span>
+            <span className="hidden xl:inline">{ec.toolbar.undo}</span>
           </button>
           <button
             type="button"
             disabled={!canRedo}
-            title={
-              locale === 'en'
-                ? `Redo${redoLabel ? `: ${redoLabel}` : ''} (Ctrl+Y)`
-                : `回放 / 重做${redoLabel ? `：${redoLabel}` : ''}（Ctrl+Y / Ctrl+Shift+Z）`
-            }
-            aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Redo (Ctrl+Y)' : '回放（Ctrl+Y）'}
+            title={`${ec.toolbar.redo}${redoLabel ? `: ${redoLabel}` : ''} (Ctrl+Y)`}
+            aria-label={`${ec.toolbar.redo} (Ctrl+Y)`}
             onClick={onRedo}
             className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
           >
             <Icon name="redo" size={14} />
-            <span className="hidden xl:inline">{(locale !== 'zh' && locale !== 'zh-TW') ? 'Redo' : '回放'}</span>
+            <span className="hidden xl:inline">{ec.toolbar.redo}</span>
           </button>
           {rid && (
             <IconButton
               icon="history"
-              label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Version Snapshots & Playback' : '版本快照与时间轴回放'}
+              label={ec.toolbar.historyTooltip}
               size="sm"
               onClick={onOpenHistory}
             />
@@ -306,14 +301,14 @@ export default function EditorToolbar({
       <div className="flex lg:hidden items-center gap-0.5">
         <IconButton
           icon="undo"
-          label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Undo' : '撤回'}
+          label={ec.toolbar.undo}
           size="sm"
           disabled={!canUndo}
           onClick={onUndo}
         />
         <IconButton
           icon="redo"
-          label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Redo' : '回放'}
+          label={ec.toolbar.redo}
           size="sm"
           disabled={!canRedo}
           onClick={onRedo}
@@ -342,7 +337,10 @@ export default function EditorToolbar({
             <div>
               <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('editor.layoutTools')}</span>
-                <IconButton icon="x" label="关闭排版面板" size="sm" onClick={close} />
+                <div className="flex items-center gap-1">
+                  <LanguageSwitcher />
+                  <IconButton icon="x" label={ec.toolbar.closeLayoutPanel} size="sm" onClick={close} />
+                </div>
               </div>
               <div className="p-2.5 border-b border-[var(--border-default)] grid grid-cols-3 gap-1.5">
                 <Button
@@ -470,22 +468,24 @@ export default function EditorToolbar({
         </Popover>
       </div>
 
-      {/* 桌面右区（精简 9 控件）：AI Agent + 右侧工作坞开关 + ··· 更多工具菜单 + 唯一主导出按钮 */}
+      {/* 桌面右区：7 语种切换 + AI Agent + 右侧工作坞开关 + ··· 更多工具菜单 + 唯一主导出按钮 */}
+      <LanguageSwitcher className="hidden md:inline-flex" />
+
       <Button
         variant={aiOpen ? 'primary' : 'accent'}
         size="sm"
         icon="sparkles"
         aria-pressed={aiOpen}
-        title={(locale !== 'zh' && locale !== 'zh-TW') ? 'Open AI Resume Agent (Ctrl+I)' : '打开 AI 简历 Agent（快捷键 Ctrl+I）'}
+        title={ec.toolbar.aiOpenTooltip}
         className="hidden sm:inline-flex"
         onClick={onToggleAi}
       >
-        <span className="hidden lg:inline">AI Agent</span>
+        <span className="hidden lg:inline">{ec.tabs.ai}</span>
       </Button>
 
       <IconButton
         icon="panel-right"
-        label={inspectorOpen ? '收起右侧工作坞（样式 / ATS / AI）' : '展开右侧工作坞（样式 / ATS / AI）'}
+        label={inspectorOpen ? ec.toolbar.toggleRightCollapse : ec.toolbar.toggleRightExpand}
         variant={inspectorOpen ? 'accent' : 'ghost'}
         size="sm"
         className="hidden lg:inline-flex"
@@ -498,7 +498,7 @@ export default function EditorToolbar({
         trigger={({ open, toggle }) => (
           <IconButton
             icon="more-horizontal"
-            label={(locale !== 'zh' && locale !== 'zh-TW') ? 'More workspace tools' : '更多工作区工具（历史 / 观摩 / 指南 / 主题 / 同步）'}
+            label={ec.toolbar.moreToolsLabel}
             variant={open ? 'secondary' : 'ghost'}
             size="sm"
             className="hidden sm:inline-flex"
@@ -511,7 +511,7 @@ export default function EditorToolbar({
           {
             id: 'toggle-master-lib',
             label: t('editor.mode.proMaster'),
-            hint: libOpen ? ((locale !== 'zh' && locale !== 'zh-TW') ? 'Hide' : '收起') : t('editor.mode.proMasterHint'),
+            hint: libOpen ? ec.toolbar.hide : t('editor.mode.proMasterHint'),
             icon: 'layers' as const,
             onSelect: onToggleLib,
           },
@@ -520,7 +520,7 @@ export default function EditorToolbar({
                 {
                   id: 'toggle-split',
                   label: t('editor.splitPreview'),
-                  hint: splitPreview ? ((locale !== 'zh' && locale !== 'zh-TW') ? 'On' : '已开') : (locale !== 'zh' && locale !== 'zh-TW') ? 'Off' : '已关',
+                  hint: splitPreview ? ec.toolbar.on : ec.toolbar.off,
                   icon: 'columns' as const,
                   onSelect: onToggleSplitPreview,
                 },
@@ -530,7 +530,7 @@ export default function EditorToolbar({
             ? [
                 {
                   id: 'history',
-                  label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Version History' : '版本历史快照',
+                  label: ec.toolbar.versionHistory,
                   icon: 'history' as const,
                   dividerBefore: true,
                   onSelect: onOpenHistory,
@@ -541,7 +541,7 @@ export default function EditorToolbar({
             ? [
                 {
                   id: 'live-link',
-                  label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Copy Live Watch Link' : '复制 Agent 实时观摩链接',
+                  label: ec.toolbar.copyLiveLink,
                   icon: 'eye' as const,
                   onSelect: onCopyLiveLink,
                 },
@@ -561,7 +561,7 @@ export default function EditorToolbar({
               ? [
                   {
                     id: 'sync-cloud',
-                    label: syncingOne ? '正在同步云端…' : t('editor.syncToCloud'),
+                    label: syncingOne ? ec.toolbar.syncingCloud : t('editor.syncToCloud'),
                     icon: 'cloud' as const,
                     disabled: syncingOne,
                     dividerBefore: true,
@@ -573,7 +573,7 @@ export default function EditorToolbar({
             ? [
                 {
                   id: 'submit-template',
-                  label: (locale !== 'zh' && locale !== 'zh-TW') ? 'Submit Custom Template' : '投稿为官方模板',
+                  label: ec.toolbar.submitTemplate,
                   icon: 'palette' as const,
                   dividerBefore: true,
                   onSelect: onOpenSubmitTemplate,
@@ -588,15 +588,8 @@ export default function EditorToolbar({
             onSelect: toggleDark,
           },
           {
-            id: 'lang',
-            label: (locale !== 'zh' && locale !== 'zh-TW') ? '切换为中文界面' : 'Switch to English UI',
-            hint: t('nav.langBadge'),
-            icon: 'globe',
-            onSelect: toggleLocale,
-          },
-          {
             id: 'docs',
-            label: (locale !== 'zh' && locale !== 'zh-TW') ? 'CVMD & Agent Guide' : 'CVMD 语法与 Agent 指南',
+            label: ec.toolbar.docsGuide,
             icon: 'book-open',
             href: '/docs/cvmd-syntax',
             external: true,

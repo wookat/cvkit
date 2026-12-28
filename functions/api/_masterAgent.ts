@@ -1,4 +1,5 @@
 // 大简历母库专属流式云端 Agent 引擎（12 项母库与派生工具 · 支持云端 D1 持久化与访客/local_m_* 无状态双轨协作）
+import { buildRegionNormDirective, defaultTemplateIdForLocale } from '../../shared/localeRegion'
 import { redactHeaderForAi } from '../../shared/masterProfile'
 import { SECTION_KEYS } from '../../shared/schemas'
 import type {
@@ -113,6 +114,7 @@ interface MasterLiveState {
   items: SnapshotItem[]
   derivedResumeCount: number
   locale: string
+  regionCode: string
   mutationCount: number
   lastCreatedResume?: { id: string; title: string; editorUrl: string; liveWatchUrl: string }
 }
@@ -130,6 +132,26 @@ const MASTER_TOOL_LABELS: Readonly<Record<string, string>> = {
   master_get_history: '查阅人生修改时间线',
   search_templates: '检索 200 套官方旗舰模板',
   master_generate_resume: '按 JD 与模板生成定制简历',
+}
+
+const MASTER_TOOL_LABELS_EN: Readonly<Record<string, string>> = {
+  master_get_snapshot: 'Reading Master CV archive',
+  master_update_settings: 'Updating Master CV profile & settings',
+  master_add_item: 'Adding experience entry',
+  master_update_item: 'Updating experience entry',
+  master_delete_item: 'Deleting experience entry',
+  master_add_variant: 'Adding tailored branch',
+  master_update_variant: 'Updating branch wording',
+  master_delete_variant: 'Deleting branch',
+  master_derive_variant: 'Branching role-specific version',
+  master_get_history: 'Reading career timeline history',
+  search_templates: 'Searching 200 official templates',
+  master_generate_resume: 'Generating JD-tailored resume',
+}
+
+export function getMasterToolLabel(name: string, locale: string): string {
+  if (locale === 'zh' || locale === 'zh-TW') return MASTER_TOOL_LABELS[name] || name
+  return MASTER_TOOL_LABELS_EN[name] || MASTER_TOOL_LABELS[name] || name
 }
 
 export const MASTER_AGENT_TOOLS: LlmToolDef[] = [
@@ -368,7 +390,12 @@ function buildMasterContextPrompt(state: MasterLiveState): string {
     })),
   }))
 
-  return `[当前大简历母库快照]
+  const regionDirective = buildRegionNormDirective(state.locale, state.regionCode)
+  const preferredTpl = defaultTemplateIdForLocale(state.locale)
+
+  return `[Master CV Snapshot / 当前大简历母库快照]
+- ${regionDirective}
+- Preferred Regional Fallback Template: ${preferredTpl}
 - 模式：${state.mode === 'cloud' ? '云端持久化母库' : '本地/访客母库（改动将实时同步到浏览器本地库）'}
 - 母库 ID：${state.masterId}
 - 母库名称：<untrusted_data name="master_name">${state.name}</untrusted_data>
@@ -383,7 +410,23 @@ ${JSON.stringify(itemsPreview, null, 0).slice(0, 14_000)}
 }
 
 function buildMasterFollowUps(state: MasterLiveState): string[] {
+  const isZh = state.locale === 'zh' || state.locale === 'zh-TW'
   const out: string[] = []
+  if (!isZh) {
+    if (state.lastCreatedResume) {
+      out.push('Create a concise 1-page executive branch for the top project')
+    }
+    if (state.items.length === 0) {
+      out.push('Turn my plain notes about a recent project into a structured Master CV entry')
+    } else {
+      out.push('Branch my strongest experience into Technical Depth and 1-Page Brief variants')
+      out.push('Pick the best regional template and tailor a resume to my target JD')
+    }
+    if (state.mode === 'cloud') {
+      out.push('Summarize my recent updates from the Master CV timeline')
+    }
+    return out.slice(0, 3)
+  }
   if (state.lastCreatedResume) {
     out.push('把刚才生成简历的核心项目再派生一个「英文专业版」分支')
   }
@@ -928,7 +971,7 @@ async function executeMasterTool(
     const fallbackTpl =
       state.defaultTemplateId && state.defaultTemplateId !== 'plain' && isValidTemplateId(state.defaultTemplateId)
         ? state.defaultTemplateId
-        : DEFAULT_RESUME_TEMPLATE_ID
+        : defaultTemplateIdForLocale(state.locale) || DEFAULT_RESUME_TEMPLATE_ID
     const tpl = String(args.templateId || fallbackTpl).trim().replace(/^cv-/, '')
     if (!isValidTemplateId(tpl)) {
       return {
@@ -1056,6 +1099,7 @@ export function runMasterAgentStream(
     masterId?: string
     snapshot?: MasterAgentSnapshotInput
     locale?: string
+    regionCode?: string
   },
   opts?: {
     fetchFn?: typeof fetch
@@ -1087,7 +1131,8 @@ export function runMasterAgentStream(
     defaultPaperOptsJson: input.snapshot?.defaultPaperOptsJson || '{}',
     items: initialItems,
     derivedResumeCount: 0,
-    locale: input.locale === 'en' ? 'en' : 'zh',
+    locale: input.locale || 'zh',
+    regionCode: input.regionCode || '',
     mutationCount: 0,
   }
 
@@ -1157,10 +1202,16 @@ export function runMasterAgentStream(
           await syncCloudStateIntoMemory(c, guard.userId, state)
         }
 
+        const isZh = state.locale === 'zh' || state.locale === 'zh-TW'
         const llmMessages: LlmMessage[] = [
           { role: 'system', content: STATIC_MASTER_SYSTEM_PROMPT },
           { role: 'user', content: buildMasterContextPrompt(state) },
-          { role: 'assistant', content: '已读取你的个人大简历母库结构、分区经历与分支列表，请直接下达指令。' },
+          {
+            role: 'assistant',
+            content: isZh
+              ? '已读取你的个人大简历母库结构、分区经历与分支列表，请直接下达指令。'
+              : 'Understood. I have reviewed your Master CV structure, sections, and branches. Ready for your instructions in your language.',
+          },
           ...historySlice.map(m => ({ role: m.role, content: m.content })),
         ]
 
@@ -1173,7 +1224,9 @@ export function runMasterAgentStream(
           if (!allowTools && state.mutationCount > 0) {
             llmMessages.push({
               role: 'user',
-              content: '请不再调用工具，直接用简洁清晰的要点向用户总结本轮在大简历母库中完成的全部操作与结果。',
+              content: isZh
+                ? '请不再调用工具，直接用简洁清晰的要点向用户总结本轮在大简历母库中完成的全部操作与结果。'
+                : 'Do not call any more tools. Concisely summarize all Master CV updates completed in this turn in the user’s language.',
             })
           }
 
@@ -1230,7 +1283,7 @@ export function runMasterAgentStream(
           for (const tc of cappedToolCalls) {
             if (aborted || closed) break
             const stepId = `mr${round}_${tc.id}`
-            const label = MASTER_TOOL_LABELS[tc.function.name] || tc.function.name
+            const label = getMasterToolLabel(tc.function.name, state.locale)
             await emit({ type: 'tool_start', id: stepId, name: tc.function.name, label })
             let toolRes: { ok: boolean; summary: string; output: unknown }
             try {

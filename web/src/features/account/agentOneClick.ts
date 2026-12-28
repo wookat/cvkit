@@ -52,8 +52,11 @@ export async function copyTextReliable(text: string): Promise<boolean> {
   }
 }
 
-export function buildOneSentencePrompt(origin: string, token: string): string {
-  return `请阅读 ${origin}/install.md 并按步骤帮我完成 cvkit MCP（39 工具）与全套 10 份简历专家 Playbooks 的自动安装与接入，我的个人访问令牌是 ${token}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+export function buildOneSentencePrompt(origin: string, token: string, locale: string = 'zh'): string {
+  if (locale !== 'zh' && locale !== 'zh-TW') {
+    return `Please read ${origin}/install.md and set up the NoteCV MCP server (39 tools) and resume playbooks using my personal token ${token}. After setup, call template_list to verify connectivity and let me know when ready.`
+  }
+  return `请阅读 ${origin}/install.md 并按步骤帮我完成 NoteCV MCP（39 工具）与全套简历专家 Playbooks 的自动安装与接入，我的个人访问令牌是 ${token}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
 }
 
 export function buildTerminalSetupCmd(
@@ -137,7 +140,22 @@ export function downloadMcpJsonFile(
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function buildRestCurlSnippet(origin: string, token: string): string {
+export function buildRestCurlSnippet(origin: string, token: string, locale: string = 'zh'): string {
+  if (locale !== 'zh' && locale !== 'zh-TW') {
+    return `# 1. Verify token & list cloud resumes
+curl -sS "${origin}/api/resumes" \\
+  -H "Authorization: Bearer ${token}"
+
+# 2. Create a cloud resume
+curl -sS -X POST "${origin}/api/resumes" \\
+  -H "Authorization: Bearer ${token}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"templateId":"fg_01_ivy_classic","title":"Software Engineer","contentMd":"# Alex Morgan\\n\\n## Experience\\n{68L 32R} **Northstar Tech** || 2023 - Present"}'
+
+# 3. Mint a 24h Live Watch link (/live/:id?t=...)
+curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
+  -H "Authorization: Bearer ${token}"`
+  }
   return `# 1. 验证身份并拉取云端简历列表
 curl -sS "${origin}/api/resumes" \\
   -H "Authorization: Bearer ${token}"

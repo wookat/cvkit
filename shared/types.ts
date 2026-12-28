@@ -617,6 +617,7 @@ export interface AgentWorkspaceContext {
   opts?: Record<string, unknown>
   jd?: string
   locale?: 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
+  regionCode?: string
   hasPhoto?: boolean
   resumeId?: string
   masterId?: string | null

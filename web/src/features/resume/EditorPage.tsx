@@ -17,6 +17,7 @@ import LoginPromptModal from '../../components/LoginPromptModal'
 import { api, ApiError } from '../../core/api/client'
 import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { useAuth } from '../../core/auth'
+import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { lazyWithRetry } from '../../core/lazyWithRetry'
 import { dedupeResumeTitle, isLocalId, localStore } from '../../core/localStore'
@@ -2457,9 +2458,9 @@ export default function EditorPage({
                       <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)]">
                         {(
                           [
-                            ['style', (locale !== 'zh' && locale !== 'zh-TW') ? 'Style' : '样式'],
-                            ['ats', (locale !== 'zh' && locale !== 'zh-TW') ? 'ATS Check' : '投递体检'],
-                            ['ai', (locale !== 'zh' && locale !== 'zh-TW') ? 'AI Agent' : 'AI 助手'],
+                            ['style', getEditorCopy(locale).tabs.style],
+                            ['ats', getEditorCopy(locale).tabs.ats],
+                            ['ai', getEditorCopy(locale).tabs.ai],
                           ] as const
                         ).map(([tabKey, label]) => {
                           const active = rightDockTab === tabKey
@@ -2496,7 +2497,7 @@ export default function EditorPage({
                       </div>
                       <IconButton
                         icon="x"
-                        label="收起右侧工作坞"
+                        label={getEditorCopy(locale).toolbar.toggleRightCollapse}
                         size="sm"
                         onClick={() => setInspectorOpen(false)}
                       />
@@ -2515,14 +2516,16 @@ export default function EditorPage({
                         </div>
                         <div className="space-y-1">
                           <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                            AI Agent 已在宽屏浮窗中打开
+                            {locale === 'zh' || locale === 'zh-TW' ? 'AI Agent 已在宽屏浮窗中打开' : 'AI Agent is open in wide view'}
                           </div>
                           <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">
-                            适合浏览复杂表格与代码 Diff，画布仍会实时同步刷新。
+                            {locale === 'zh' || locale === 'zh-TW'
+                              ? '适合浏览复杂表格与代码 Diff，画布仍会实时同步刷新。'
+                              : 'Ideal for reviewing diffs and tables while the canvas stays live.'}
                           </p>
                         </div>
                         <Button variant="secondary" size="sm" icon="minimize" onClick={() => setAiPopout(false)}>
-                          停靠回右侧栏
+                          {getEditorCopy(locale).agent.dockBack}
                         </Button>
                       </div>
                     )}

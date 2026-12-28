@@ -14,6 +14,9 @@ export interface ResumeScenarioSpec {
   label: string
   labelEn: string
   shortHint: string
+  shortHintEn?: string
+  /** 仅面向中国大陆语境展示的场景（如考研/保研/选调生/央国企校招） */
+  cnOnly?: boolean
   paper: 'a4' | 'letter'
   pages: string
   atsBlind: boolean
@@ -29,6 +32,9 @@ export interface SpecialPersonaSpec {
   label: string
   labelEn: string
   hint: string
+  hintEn?: string
+  /** 仅面向中国大陆语境展示的修饰器（如 985/211、留学生回国、大专专升本） */
+  cnOnly?: boolean
   guidance: string
 }
 
@@ -486,27 +492,247 @@ export function getPersonaById(id: string): SpecialPersonaSpec | null {
   return SPECIAL_PERSONAS.find(p => p.id === id) ?? null
 }
 
-export function buildScenarioPromptGuidance(scenarioId?: string | null, personaIds?: readonly string[] | null): string {
+const CN_ONLY_SCENARIO_IDS = new Set([
+  'campus-mgmt-trainee',
+  'academic-kaoyan',
+  'academic-baoyan',
+  'public-civil',
+  'public-soe-bank',
+])
+
+const CN_ONLY_PERSONA_IDS = new Set(['vocational', 'elite-school', 'returnee'])
+
+const SCENARIO_HINT_EN: Readonly<Record<string, string>> = {
+  'campus-intern': '1 page · Education on top · Projects & availability',
+  'campus-grad': '1 page · Strong internship metrics & JD alignment',
+  'campus-mgmt-trainee': '1 page · Leadership, cross-team execution & awards',
+  'social-standard': '1–2 pages · Experience first, impact & quantified metrics',
+  'social-senior': '1–2 pages · Architecture trade-offs, scale & leadership',
+  'social-career-change': '1 page · Transferable achievements & target-role framing',
+  'social-executive': '2 pages · P&L ownership, org scale & business milestones',
+  'social-freelance': '1–2 pages · Client deliverables, portfolio & ROI',
+  'social-founder': '1 page · 0-to-1 traction, revenue/funding & execution',
+  'academic-kaoyan': '1 page A4 · Exam scores & research potential',
+  'academic-baoyan': '1 page A4 · Ranking/GPA, publications & competitions',
+  'academic-phd-apply': '2–3 page Academic CV · Publications, thesis & research',
+  'academic-cv': 'Full Academic CV · Grants, peer-reviewed papers & teaching',
+  'public-civil': '1 page A4 · Public sector & policy practice',
+  'public-soe-bank': '1 page A4 · Compliance, risk & certifications',
+  'public-licensed': '1–2 pages · Licenses on top · Clinical/legal/CPA metrics',
+  'public-craft': '1 page · Hands-on equipment, safety & trade certs',
+  'creative-portfolio': '1 page · Portfolio links on top · Reach & conversion metrics',
+  'global-us-uk': 'US Letter / A4 · Photo-free ATS · Google XYZ action verbs',
+  'global-eu-apac': 'A4 · Multilingual / GDPR-ready · Work authorization & impact',
+  'global-japan': 'A4 · Japanese Rirekisho / Shokumu Keirekisho format',
+  'global-overseas-study': '1–2 pages · GPA, test scores, research & internships',
+}
+
+const SCENARIO_LOCALE_LABELS: Readonly<Record<string, Partial<Record<string, string>>>> = {
+  'zh-TW': {
+    'campus-intern': '暑期 / 日常實習',
+    'campus-grad': '應屆新鮮人求職',
+    'social-standard': '轉職 / 社會招聘（1–5 年）',
+    'social-senior': '資深專家 / 架構師（5+ 年）',
+    'social-career-change': '跨領域轉職',
+    'social-executive': '管理層 / 總監 / VP',
+    'social-freelance': '自由工作者 / 獨立顧問',
+    'social-founder': '創業者 / 共同創辦人',
+    'academic-phd-apply': '博士班申請（PhD CV）',
+    'academic-cv': '學術履歷（教職 / 博後）',
+    'public-licensed': '專業證照（醫護 / 律師 / CPA / 教師）',
+    'public-craft': '技術專才 / 製造維運',
+    'creative-portfolio': '創意設計 / 作品集履歷',
+    'global-us-uk': '歐美澳外商（無照 ATS）',
+    'global-eu-apac': '港台新歐跨國企業（A4 雙語）',
+    'global-japan': '日商履歷書 / 職務經歷書',
+    'global-overseas-study': '海外研究所申請（Master）',
+  },
+  ja: {
+    'global-japan': '履歴書・職務経歴書（日本標準）',
+    'campus-intern': 'インターンシップ応募',
+    'campus-grad': '新卒採用（就活）',
+    'social-standard': '中途転職（1〜5年）',
+    'social-senior': 'シニア・テックリード（5年以上）',
+    'social-career-change': '異業種・未経験転職',
+    'social-executive': '管理職・部長・VP',
+    'social-freelance': 'フリーランス・業務委託',
+    'social-founder': '起業家・共同創業者',
+    'academic-phd-apply': '博士課程出願（Academic CV）',
+    'academic-cv': '研究者・教員向け CV',
+    'public-licensed': '専門資格職（医療・法務・会計・教育）',
+    'public-craft': '製造・技術・保守エンジニア',
+    'creative-portfolio': 'クリエイティブ・デザイン',
+    'global-us-uk': '外資系・英語圏 ATS（写真なし）',
+    'global-eu-apac': '欧州・APAC 外資系（A4 英語）',
+    'global-overseas-study': '海外大学院出願（Master）',
+  },
+  ko: {
+    'campus-intern': '인턴십 지원',
+    'campus-grad': '신입 공채 / 수시 채용',
+    'social-standard': '경력 이직 (1–5년차)',
+    'social-senior': '시니어 / 테크리드 (5년+)',
+    'social-career-change': '직무 전환 / 커리어 피벗',
+    'social-executive': '임원 / 디렉터 / VP',
+    'social-freelance': '프리랜서 / 독립 컨설턴트',
+    'social-founder': '창업가 / 공동창업자',
+    'academic-phd-apply': '박사 과정 지원 (PhD CV)',
+    'academic-cv': '연구직 / 교수 Academic CV',
+    'public-licensed': '전문자격직 (의료/법조/CPA/교원)',
+    'public-craft': '생산 / 설비 / 현장 엔지니어',
+    'creative-portfolio': '디자인 / 크리에이티브 포트폴리오',
+    'global-us-uk': '북미·영국 외국계 ATS (사진 제외)',
+    'global-eu-apac': '유럽·싱가포르 글로벌 이력서 (A4)',
+    'global-japan': '일본 취업 (이력서 / 직무경력서)',
+    'global-overseas-study': '해외 대학원 지원 (Master)',
+  },
+  de: {
+    'global-eu-apac': 'Deutschland / EU Lebenslauf (DIN A4 · DSGVO)',
+    'campus-intern': 'Praktikum / Werkstudent',
+    'campus-grad': 'Berufseinstieg / Absolvent',
+    'social-standard': 'Berufserfahren (1–5 Jahre)',
+    'social-senior': 'Senior / Lead / Architekt (5+ Jahre)',
+    'social-career-change': 'Quereinstieg / Branchenwechsel',
+    'social-executive': 'Führungskraft / Director / VP',
+    'social-freelance': 'Freelancer / Berater',
+    'social-founder': 'Gründer / Startup',
+    'academic-phd-apply': 'Promotion / PhD Bewerbung',
+    'academic-cv': 'Akademischer Lebenslauf (CV)',
+    'public-licensed': 'Reglementierte Berufe (Medizin/Jura/Steuer)',
+    'public-craft': 'Handwerk / Technik / Produktion',
+    'creative-portfolio': 'Design / Kreativ / Portfolio',
+    'global-us-uk': 'USA / UK International ATS (ohne Foto)',
+    'global-japan': 'Japan (Rirekisho / Shokumu)',
+    'global-overseas-study': 'Master-Bewerbung (International)',
+  },
+  fr: {
+    'global-eu-apac': 'CV France / Europe (A4 · RGPD)',
+    'campus-intern': 'Stage / Alternance',
+    'campus-grad': 'Jeune diplômé',
+    'social-standard': 'Confirmé (1–5 ans)',
+    'social-senior': 'Senior / Staff / Architecte (5+ ans)',
+    'social-career-change': 'Reconversion professionnelle',
+    'social-executive': 'Direction / VP / Cadre dirigeant',
+    'social-freelance': 'Freelance / Consultant',
+    'social-founder': 'Fondateur / Entrepreneur',
+    'academic-phd-apply': 'Candidature Doctorat (PhD CV)',
+    'academic-cv': 'CV Académique / Recherche',
+    'public-licensed': 'Professions réglementées (Santé/Droit/Audit)',
+    'public-craft': 'Métiers techniques / Industrie',
+    'creative-portfolio': 'Design / Créatif / Portfolio',
+    'global-us-uk': 'ATS International US / UK (sans photo)',
+    'global-japan': 'Japon (Rirekisho / Shokumu)',
+    'global-overseas-study': 'Candidature Master International',
+  },
+}
+
+const PERSONA_HINT_EN: Readonly<Record<string, string>> = {
+  vocational: 'Lead with hands-on projects, portfolio & certifications',
+  'elite-school': 'Highlight university honors, GPA & flagship projects',
+  returnee: 'Translate international impact into target market terms',
+  veteran: 'Translate military leadership, ops & crisis response to corporate terms',
+  'return-to-work': 'Frame career break cleanly with recent skill refresh & projects',
+  'senior-45plus': 'Focus on last 10–15 years of impact; omit birth year',
+  'cross-major': 'Highlight cross-disciplinary strengths & target-role projects',
+  accessibility: 'Center measurable outcomes and async/remote collaboration',
+}
+
+const GROUP_LOCALE_LABELS: Readonly<Record<string, Partial<Record<ScenarioGroupId, string>>>> = {
+  'zh-TW': { campus: '實習與新鮮人', social: '轉職與資深', academic: '升學與學術', public: '專業證照與技術', global: '創意與跨國' },
+  ja: { campus: 'インターン・新卒', social: '中途・キャリア', academic: '学術・研究', public: '専門資格・技術', global: '日本・外資・クリエイティブ' },
+  ko: { campus: '인턴 · 신입', social: '경력 · 이직', academic: '학술 · 대학원', public: '전문직 · 기술', global: '글로벌 · 디자인' },
+  de: { campus: 'Studium & Einstieg', social: 'Berufserfahren', academic: 'Forschung & Lehre', public: 'Fach- & Lehrberufe', global: 'International & Kreativ' },
+  fr: { campus: 'Stage & Diplômé', social: 'Expérimenté', academic: 'Académique & PhD', public: 'Métiers spécialisés', global: 'International & Créatif' },
+}
+
+export function getScenarioGroupLabel(g: ScenarioGroupMeta, locale: string): string {
+  if (locale === 'zh') return g.label
+  return GROUP_LOCALE_LABELS[locale]?.[g.id] ?? g.labelEn
+}
+
+export function getScenarioLabel(sc: ResumeScenarioSpec, locale: string): string {
+  if (locale === 'zh') return sc.label
+  return SCENARIO_LOCALE_LABELS[locale]?.[sc.id] ?? sc.labelEn
+}
+
+export function getScenarioHint(sc: ResumeScenarioSpec, locale: string): string {
+  if (locale === 'zh') return sc.shortHint
+  return sc.shortHintEn ?? SCENARIO_HINT_EN[sc.id] ?? sc.shortHint
+}
+
+export function getPersonaLabel(p: SpecialPersonaSpec, locale: string): string {
+  if (locale === 'zh') return p.label
+  return p.labelEn
+}
+
+export function getPersonaHint(p: SpecialPersonaSpec, locale: string): string {
+  if (locale === 'zh') return p.hint
+  return p.hintEn ?? PERSONA_HINT_EN[p.id] ?? p.hint
+}
+
+/** 按访客语言与所在区域过滤并重排场景：非中国大陆语境自动隐藏考研/保研/公务员/央国企，并将本地核心求职规范置顶 */
+export function getVisibleScenariosForLocale(locale: string, regionCode?: string | null): ResumeScenarioSpec[] {
+  if (locale === 'zh') return [...RESUME_SCENARIOS]
+  const visible = RESUME_SCENARIOS.filter(sc => !sc.cnOnly && !CN_ONLY_SCENARIO_IDS.has(sc.id))
+  const priorityIds: string[] =
+    locale === 'ja'
+      ? ['global-japan', 'social-standard', 'campus-grad', 'social-senior', 'global-us-uk']
+      : locale === 'de' || locale === 'fr'
+        ? ['global-eu-apac', 'social-standard', 'social-senior', 'campus-grad', 'global-us-uk']
+        : locale === 'zh-TW'
+          ? ['global-eu-apac', 'social-standard', 'campus-grad', 'social-senior', 'global-us-uk']
+          : locale === 'ko'
+            ? ['social-standard', 'campus-grad', 'social-senior', 'global-eu-apac', 'global-us-uk']
+            : regionCode === 'eu' || regionCode === 'hk-tw-sg'
+              ? ['global-eu-apac', 'global-us-uk', 'social-standard', 'social-senior', 'campus-grad']
+              : ['global-us-uk', 'social-standard', 'social-senior', 'campus-grad', 'campus-intern']
+
+  const rank = new Map(priorityIds.map((id, idx) => [id, idx]))
+  return [...visible].sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99))
+}
+
+/** 按访客语言过滤特殊人群修饰器：非中国大陆语境隐藏 985/211、留学生回国、大专专升本，保留全球通用修饰器 */
+export function getVisiblePersonasForLocale(locale: string): SpecialPersonaSpec[] {
+  if (locale === 'zh') return [...SPECIAL_PERSONAS]
+  return SPECIAL_PERSONAS.filter(p => !p.cnOnly && !CN_ONLY_PERSONA_IDS.has(p.id))
+}
+
+export function buildScenarioPromptGuidance(
+  scenarioId?: string | null,
+  personaIds?: readonly string[] | null,
+  locale: string = 'zh',
+): string {
   const parts: string[] = []
   const sc = getScenarioById(scenarioId)
   if (sc) {
-    parts.push(
-      `【当前锁定简历场景：${sc.label}（${sc.id}）】`,
-      `- 纸张与篇幅：${sc.paper === 'letter' ? 'US Letter' : 'A4'}｜${sc.pages}｜照片策略：${
-        sc.photoPolicy === 'none' ? '严禁放照片（建议开启 atsBlind）' : sc.photoPolicy === 'required' ? '建议配正规证件照' : '可选'
-      }`,
-      `- 推荐模块顺序：${sc.moduleOrder}`,
-      `- 核心写作规范：${sc.contentRules}`,
-      `- 避坑反废话：${sc.antiSlop}`,
-    )
+    if (locale !== 'zh') {
+      parts.push(
+        `[Selected Resume Playbook: ${getScenarioLabel(sc, locale)} (${sc.id})]`,
+        `- Paper & Length: ${sc.paper === 'letter' ? 'US Letter' : 'A4'} | ${sc.pages} | Photo: ${
+          sc.photoPolicy === 'none' ? 'STRICTLY NO PHOTO (enable atsBlind)' : sc.photoPolicy === 'required' ? 'Standard headshot' : 'Optional'
+        }`,
+        `- Recommended Order: ${sc.moduleOrder}`,
+        `- Core Rules: ${sc.contentRules}`,
+        `- Avoid: ${sc.antiSlop}`,
+      )
+    } else {
+      parts.push(
+        `【当前锁定简历场景：${sc.label}（${sc.id}）】`,
+        `- 纸张与篇幅：${sc.paper === 'letter' ? 'US Letter' : 'A4'}｜${sc.pages}｜照片策略：${
+          sc.photoPolicy === 'none' ? '严禁放照片（建议开启 atsBlind）' : sc.photoPolicy === 'required' ? '建议配正规证件照' : '可选'
+        }`,
+        `- 推荐模块顺序：${sc.moduleOrder}`,
+        `- 核心写作规范：${sc.contentRules}`,
+        `- 避坑反废话：${sc.antiSlop}`,
+      )
+    }
   }
   const activePersonas = (personaIds ?? [])
     .map(id => getPersonaById(id))
     .filter((p): p is SpecialPersonaSpec => Boolean(p))
   if (activePersonas.length > 0) {
-    parts.push('【叠加特殊人群策略】')
+    parts.push(locale !== 'zh' ? '[Special Candidate Modifiers]' : '【叠加特殊人群策略】')
     for (const p of activePersonas) {
-      parts.push(`- ${p.guidance}`)
+      parts.push(locale !== 'zh' ? `- ${p.labelEn}: ${getPersonaHint(p, locale)}` : `- ${p.guidance}`)
     }
   }
   return parts.join('\n')

@@ -23,13 +23,17 @@ import {
 import {
   buildScenarioPromptGuidance,
   getScenarioById,
-  RESUME_SCENARIOS,
+  getScenarioGroupLabel,
+  getScenarioLabel,
+  getVisibleScenariosForLocale,
   SCENARIO_GROUPS,
 } from '../../../../shared/resumeScenarios'
+import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import type { AgentReviewComment } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { api, ApiError } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Badge, Button, Combobox, Icon, IconButton, Select, Slider } from '../../design-system'
 import ColumnDistributionPopover from './ColumnDistributionPopover'
@@ -131,6 +135,24 @@ export default function StructuredFormEditor({
   const { isAuthed, refreshMe } = useAuth()
   const { toast } = useFeedback()
   const { locale, t } = useI18n()
+  const ec = getEditorCopy(locale)
+  const isZh = locale === 'zh' || locale === 'zh-TW'
+  const regionProfile = useMemo(
+    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale, readEdgeGeoCountry()),
+    [locale],
+  )
+  const regionalScenarioOptions = useMemo(() => {
+    const visible = getVisibleScenariosForLocale(locale, regionProfile.code)
+    const groupMap = new Map(SCENARIO_GROUPS.map(g => [g.id, getScenarioGroupLabel(g, locale)]))
+    return [
+      { value: '', label: isZh ? '通用专业风格' : 'General Professional' },
+      ...visible.map(sc => ({
+        value: sc.id,
+        label: getScenarioLabel(sc, locale),
+        group: groupMap.get(sc.group) ?? sc.group,
+      })),
+    ]
+  }, [locale, regionProfile.code, isZh])
 
   const [doc, setDoc] = useState<ResumeDocumentModel>(() => parseMarkdownToBlocks(md))
   const docRef = useRef(doc)
@@ -906,23 +928,23 @@ export default function StructuredFormEditor({
                   }}
                 >
                   {targetJd?.trim()
-                    ? locale === 'en'
-                      ? 'AI Tailor to JD'
-                      : 'AI 贴合 JD 润色'
-                    : t('form.aiPolish')}
+                    ? isZh
+                      ? 'AI 贴合 JD 润色'
+                      : 'AI Tailor to JD'
+                    : ec.form.aiPolish}
                 </Button>
                 {onAddReviewComment && (
                   <Button
                     variant={commentTargetKey === entryKey ? 'accent' : 'ghost'}
                     size="sm"
                     icon="comment-add"
-                    title="给 AI Agent 留下审阅批注，支持标注多处后一键批量执行"
+                    title={ec.form.reviewComment}
                     onClick={() => {
                       setCommentTargetKey(cur => (cur === entryKey ? null : entryKey))
                       setCommentDraft('')
                     }}
                   >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Comment' : '批注'}
+                    {ec.form.reviewComment}
                   </Button>
                 )}
                 {onAskAi && (
@@ -938,13 +960,15 @@ export default function StructuredFormEditor({
                         .filter(Boolean)
                         .join('\n')
                       onAskAi({
-                        prompt: `请针对「${sec.title} · ${entry.cols[0] || '当前经历'}」帮我深度优化表达并突出量化成果。`,
+                        prompt: isZh
+                          ? `请针对「${sec.title} · ${entry.cols[0] || '当前经历'}」帮我深度优化表达并突出量化成果。`
+                          : `Optimize the wording and highlight measurable outcomes for "${sec.title} · ${entry.cols[0] || 'this entry'}".`,
                         autoSend: false,
                         selection: { text: narrative, sectionTitle: sec.title },
                       })
                     }}
                   >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? 'Agent' : '交给 Agent'}
+                    {ec.form.aiAskSection}
                   </Button>
                 )}
               </div>
@@ -957,8 +981,12 @@ export default function StructuredFormEditor({
                 <input
                   type="text"
                   autoFocus
-                  aria-label="给这段经历添加审阅批注"
-                  placeholder="写下你的修改意见（如：突出高并发压测指标、压缩到 3 条），回车加入批注队列…"
+                  aria-label={ec.form.reviewComment}
+                  placeholder={
+                    isZh
+                      ? '写下你的修改意见（如：突出高并发压测指标、压缩到 3 条），回车加入批注队列…'
+                      : 'Write feedback (e.g. tighten to 3 quantified bullets) and press Enter…'
+                  }
                   value={commentDraft}
                   onChange={e => setCommentDraft(e.target.value)}
                   onKeyDown={e => {
@@ -977,9 +1005,9 @@ export default function StructuredFormEditor({
                   disabled={!commentDraft.trim()}
                   onClick={() => submitFormComment(sec.title, summaryLine)}
                 >
-                  加入队列
+                  {isZh ? '加入队列' : 'Queue'}
                 </Button>
-                <IconButton icon="x" label="取消批注" size="sm" onClick={() => setCommentTargetKey(null)} />
+                <IconButton icon="x" label={ec.modals.cancel} size="sm" onClick={() => setCommentTargetKey(null)} />
               </div>
             )}
 
@@ -989,30 +1017,21 @@ export default function StructuredFormEditor({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--ink-primary)]">
                     <Icon name="mic" size={13} className="text-[var(--accent-fg)]" />
-                    <span>口语速记 → AI 一键转专业经历</span>
+                    <span>{isZh ? '口语速记 → AI 一键转专业经历' : 'Plain Notes → AI Polished Entry'}</span>
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Combobox
-                      ariaLabel="选择生成场景风格"
+                      ariaLabel={ec.agent.playbookAria}
                       controlSize="xs"
                       wrapperClassName="w-[172px]"
-                      placeholder="搜索或选场景…"
+                      placeholder={ec.agent.playbookPlaceholder}
                       value={notesScenario}
                       onValueChange={setNotesScenario}
-                      options={[
-                        { value: '', label: '通用专业风格' },
-                        ...SCENARIO_GROUPS.flatMap(g =>
-                          RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => ({
-                            value: sc.id,
-                            label: sc.label,
-                            group: g.label,
-                          })),
-                        ),
-                      ]}
+                      options={regionalScenarioOptions}
                     />
                     <IconButton
                       icon="x"
-                      label="收起口语成稿"
+                      label={ec.modals.cancel}
                       size="sm"
                       onClick={() => {
                         setNotesOpenKey(null)
@@ -1023,15 +1042,17 @@ export default function StructuredFormEditor({
                 </div>
                 <textarea
                   rows={3}
-                  aria-label="输入口语化或简写经历草稿"
-                  placeholder="随便用大白话写下你做了什么，例如：去年暑假在字节做前端实习，重构了大表格把卡顿降下来了，还搭了自动化单测，导师评价不错…"
+                  aria-label={ec.form.aiFromNotes}
+                  placeholder={ec.form.aiNotesPlaceholder}
                   value={notesInput}
                   onChange={e => setNotesInput(e.target.value)}
                   className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
                 />
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[10.5px] text-[var(--ink-muted)]">
-                    自动提炼多栏标题 + STAR/XYZ 专业要点，缺数字处以 [约 X%] 占位，绝不编造
+                    {isZh
+                      ? '自动提炼多栏标题 + STAR/XYZ 专业要点，缺数字处以 [约 X%] 占位，绝不编造'
+                      : 'Generates structured headers & quantified XYZ bullets with [~X%] placeholders—never fabricated.'}
                   </span>
                   <Button
                     variant="primary"
@@ -1041,7 +1062,7 @@ export default function StructuredFormEditor({
                     disabled={Boolean(notesLoadingKey) || !notesInput.trim()}
                     onClick={() => void runDraftFromNotes(entryKey, sec.title)}
                   >
-                    一键生成专业版
+                    {ec.form.aiNotesGenerate}
                   </Button>
                 </div>
 
@@ -1369,53 +1390,46 @@ export default function StructuredFormEditor({
           {/* 口语速记 → AI 一键新建一段专业经历 */}
           {sec.kind === 'entries' && notesOpenKey === `new:${sec.id}` && (
             <div className="p-2.5 rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/20 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
-                  <Icon name="mic" size={13.5} className="text-[var(--accent-fg)]" />
-                  <span>口语速记 → 一键生成新一段「{sec.title}」</span>
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <Combobox
-                    ariaLabel="选择目标场景风格"
-                    controlSize="xs"
-                    wrapperClassName="w-[172px]"
-                    placeholder="搜索或选场景…"
-                    value={notesScenario}
-                    onValueChange={setNotesScenario}
-                    options={[
-                      { value: '', label: '通用专业风格' },
-                      ...SCENARIO_GROUPS.flatMap(g =>
-                        RESUME_SCENARIOS.filter(sc => sc.group === g.id).map(sc => ({
-                          value: sc.id,
-                          label: sc.label,
-                          group: g.label,
-                        })),
-                      ),
-                    ]}
-                  />
-                  <IconButton
-                    icon="x"
-                    label="收起口语生成"
-                    size="sm"
-                    onClick={() => {
-                      setNotesOpenKey(null)
-                      setNotesPreview(null)
-                    }}
-                  />
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                    <Icon name="mic" size={13.5} className="text-[var(--accent-fg)]" />
+                    <span>{isZh ? `口语速记 → 一键生成新一段「${sec.title}」` : `Notes → Draft New "${sec.title}" Entry`}</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Combobox
+                      ariaLabel={ec.agent.playbookAria}
+                      controlSize="xs"
+                      wrapperClassName="w-[172px]"
+                      placeholder={ec.agent.playbookPlaceholder}
+                      value={notesScenario}
+                      onValueChange={setNotesScenario}
+                      options={regionalScenarioOptions}
+                    />
+                    <IconButton
+                      icon="x"
+                      label={ec.modals.cancel}
+                      size="sm"
+                      onClick={() => {
+                        setNotesOpenKey(null)
+                        setNotesPreview(null)
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-              <textarea
-                rows={3}
-                aria-label="输入口语化或简写经历草稿"
-                placeholder="直接像聊天一样写简写/口语，例如：2024.06-2024.09 在腾讯做产品实习，负责短视频推荐页改版，做了 AB 实验让完播率涨了 6%，还整理了竞品报告…"
-                value={notesInput}
-                onChange={e => setNotesInput(e.target.value)}
-                className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
-              />
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[10.5px] text-[var(--ink-muted)]">
-                  自动生成多栏标题 + 专业 STAR/XYZ 要点（缺数据用 [约 X%] 占位，绝不编造）
-                </span>
+                <textarea
+                  rows={3}
+                  aria-label={ec.form.aiFromNotes}
+                  placeholder={ec.form.aiNotesPlaceholder}
+                  value={notesInput}
+                  onChange={e => setNotesInput(e.target.value)}
+                  className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none resize-y"
+                />
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[10.5px] text-[var(--ink-muted)]">
+                    {isZh
+                      ? '自动生成多栏标题 + 专业 STAR/XYZ 要点（缺数据用 [约 X%] 占位，绝不编造）'
+                      : 'Generates structured headers & XYZ bullets ([~X%] placeholders for missing metrics).'}
+                  </span>
                 <Button
                   variant="primary"
                   size="sm"
