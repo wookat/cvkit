@@ -230,6 +230,21 @@
   font-size: 13px;
 }
 
+/* 窄侧栏防日期垂直断字 + 深色侧栏行内标签可读性兜底 */
+.markdown-transform-html .head-layout .flex-layout {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.markdown-transform-html .head-layout .flex-layout .flex-layout-item:last-child {
+  word-break: keep-all;
+  white-space: nowrap;
+}
+.markdown-transform-html .head-layout code.single-code {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
 hr {
   border: none;
   margin-top: 4px;

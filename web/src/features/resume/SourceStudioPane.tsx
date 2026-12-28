@@ -6,22 +6,23 @@ import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { computeSimpleLineDiff } from '../../../../shared/cvmdPrompt'
 import type { AgentQuoteItem } from '../../../../shared/types'
+import { useI18n } from '../../core/i18n'
 import { Button, DropdownMenu, Icon } from '../../design-system'
 import { createAtelierCmExtensions } from './atelierCmTheme'
-import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
+import { getInsertSnippets, type InsertSnippet } from './insertSnippets'
 import SelectionActionBubble, { type SelectionBubbleAnchor } from './SelectionActionBubble'
 
 const QUICK_ICONS = [
-  { code: ':phone:', label: '电话 :phone:' },
-  { code: ':email:', label: '邮箱 :email:' },
-  { code: ':location:', label: '城市 :location:' },
-  { code: ':github:', label: 'GitHub :github:' },
-  { code: ':linkedin:', label: 'LinkedIn :linkedin:' },
-  { code: ':globe:', label: '个人站 :globe:' },
-  { code: ':wechat:', label: '微信 :wechat:' },
-  { code: ':school:', label: '教育 :school:' },
-  { code: ':work:', label: '工作 :work:' },
-  { code: ':trophy:', label: '奖项 :trophy:' },
+  { code: ':phone:', zh: '电话 :phone:', en: 'Phone :phone:' },
+  { code: ':email:', zh: '邮箱 :email:', en: 'Email :email:' },
+  { code: ':location:', zh: '城市 :location:', en: 'Location :location:' },
+  { code: ':github:', zh: 'GitHub :github:', en: 'GitHub :github:' },
+  { code: ':linkedin:', zh: 'LinkedIn :linkedin:', en: 'LinkedIn :linkedin:' },
+  { code: ':globe:', zh: '个人站 :globe:', en: 'Website :globe:' },
+  { code: ':wechat:', zh: '微信 :wechat:', en: 'WeChat :wechat:' },
+  { code: ':school:', zh: '教育 :school:', en: 'School :school:' },
+  { code: ':work:', zh: '工作 :work:', en: 'Work :work:' },
+  { code: ':trophy:', zh: '奖项 :trophy:', en: 'Award :trophy:' },
 ] as const
 
 interface SourceSelBubble {
@@ -55,7 +56,11 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
   { md, baselineMd, previousMd, dark, onChange, onInsertSnippet, onQuoteToAgent, onSaveToMaster, onAddReviewComment },
   ref,
 ) {
+  const { locale } = useI18n()
+  const isZh = locale === 'zh' || locale === 'zh-TW'
+  const snippets = useMemo(() => getInsertSnippets(locale), [locale])
   const innerRef = useRef<ReactCodeMirrorRef>(null)
+  const lastSelRef = useRef<{ from: number; to: number } | null>(null)
   useImperativeHandle(ref, () => ({
     get editor() {
       return innerRef.current?.editor ?? null
@@ -74,6 +79,7 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
 
   const syncSelectionBubble = (view: EditorView) => {
     const sel = view.state.selection.main
+    lastSelRef.current = { from: sel.from, to: sel.to }
     if (sel.empty || !view.hasFocus) {
       setSelBubble(null)
       return
@@ -144,11 +150,16 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
   const insertAtCursor = (snippet: string) => {
     const view = innerRef.current?.view
     if (!view) return
-    const sel = view.state.selection.main
+    const docLen = view.state.doc.length
+    const activeSel = view.state.selection.main
+    const saved = lastSelRef.current
+    const from = Math.min(docLen, Math.max(0, view.hasFocus ? activeSel.from : (saved?.from ?? activeSel.from)))
+    const to = Math.min(docLen, Math.max(from, view.hasFocus ? activeSel.to : (saved?.to ?? activeSel.to)))
     view.dispatch({
-      changes: { from: sel.from, to: sel.to, insert: snippet },
-      selection: { anchor: sel.from + snippet.length },
+      changes: { from, to, insert: snippet },
+      selection: { anchor: from + snippet.length },
     })
+    lastSelRef.current = { from: from + snippet.length, to: from + snippet.length }
     view.focus()
   }
 
@@ -175,9 +186,9 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 shrink-0"
-              title="加粗选中文字（**文字**）"
+              title={isZh ? '加粗选中文字（**文字**）' : 'Bold (**text**)'}
               onMouseDown={e => e.preventDefault()}
-              onClick={() => wrapSelection('**', '**', '重点内容')}
+              onClick={() => wrapSelection('**', '**', isZh ? '重点内容' : 'Bold text')}
             >
               <Icon name="bold" size={13} />
             </Button>
@@ -185,9 +196,9 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 shrink-0"
-              title="斜体（*文字*）"
+              title={isZh ? '斜体（*文字*）' : 'Italic (*text*)'}
               onMouseDown={e => e.preventDefault()}
-              onClick={() => wrapSelection('*', '*', '斜体内容')}
+              onClick={() => wrapSelection('*', '*', isZh ? '斜体内容' : 'Italic text')}
             >
               <Icon name="italic" size={13} />
             </Button>
@@ -195,9 +206,9 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 shrink-0"
-              title="行内技能/标签胶囊（`标签`）"
+              title={isZh ? '行内技能/标签胶囊（`标签`）' : 'Inline tag (`Tag`)'}
               onMouseDown={e => e.preventDefault()}
-              onClick={() => wrapSelection('`', '`', '技能标签')}
+              onClick={() => wrapSelection('`', '`', isZh ? '技能标签' : 'Skill')}
             >
               <Icon name="code" size={13} />
             </Button>
@@ -205,11 +216,13 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 shrink-0 text-[11px] font-semibold"
-              title="荧光高亮（==文字==）"
+              title={isZh ? '荧光高亮（==文字==）' : 'Highlight (==text==)'}
               onMouseDown={e => e.preventDefault()}
-              onClick={() => wrapSelection('==', '==', '核心成果')}
+              onClick={() => wrapSelection('==', '==', isZh ? '核心成果' : 'Key impact')}
             >
-              <span className="px-1 py-[1px] rounded-[3px] bg-[#fef08a]/85 text-[#713f12]">高亮</span>
+              <span className="px-1 py-[1px] rounded-[3px] bg-[#fef08a]/85 text-[#713f12]">
+                {isZh ? '高亮' : 'Mark'}
+              </span>
             </Button>
             <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
             <Button
@@ -217,11 +230,17 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
               size="sm"
               icon="columns"
               className="h-7 px-1.5 shrink-0 text-[11px]"
-              title="在光标处插入 CVMD 1.0 三栏对齐行"
+              title={isZh ? '在光标处插入 CVMD 1.0 三栏对齐行' : 'Insert CVMD 3-column aligned row'}
               onMouseDown={e => e.preventDefault()}
-              onClick={() => insertAtCursor('\n{46L 30C 24R} **公司 / 学校名称** || 岗位 / 专业 || 2024.06 - 至今\n')}
+              onClick={() =>
+                insertAtCursor(
+                  isZh
+                    ? '\n{46L 30C 24R} **公司 / 学校名称** || 岗位 / 专业 || 2024.06 - 至今\n'
+                    : '\n{46L 30C 24R} **Company / School** || Role / Degree || 2024 – Present\n',
+                )
+              }
             >
-              多栏
+              {isZh ? '多栏' : 'Cols'}
             </Button>
             <DropdownMenu
               align="left"
@@ -236,12 +255,12 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
                   onMouseDown={e => e.preventDefault()}
                   onClick={toggle}
                 >
-                  图标
+                  {isZh ? '图标' : 'Icons'}
                 </Button>
               )}
               items={QUICK_ICONS.map(ic => ({
                 id: ic.code,
-                label: ic.label,
+                label: isZh ? ic.zh : ic.en,
                 onSelect: () => insertAtCursor(`${ic.code} `),
               }))}
             />
@@ -260,14 +279,14 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
                     onMouseDown={e => e.preventDefault()}
                     onClick={toggle}
                   >
-                    插入模块
+                    {isZh ? '插入模块' : 'Insert'}
                   </Button>
                 )}
-                items={INSERT_SNIPPETS.map((s, idx) => ({
+                items={snippets.map((s, idx) => ({
                   id: s.id,
                   label: s.label,
-                  hint: s.category === 'section' ? '经历' : '排版',
-                  dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
+                  hint: s.category === 'section' ? (isZh ? '经历' : 'Section') : isZh ? '排版' : 'Layout',
+                  dividerBefore: idx > 0 && snippets[idx - 1].category !== s.category,
                   onSelect: () => onInsertSnippet(s),
                 }))}
               />
@@ -277,32 +296,34 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 text-[11px] shrink-0"
-              title="折叠全部章节与 ::: 区块"
+              title={isZh ? '折叠全部章节与 ::: 区块' : 'Fold all sections'}
               onClick={() => {
                 const view = innerRef.current?.view
                 if (view) foldAll(view)
               }}
             >
-              全部折叠
+              {isZh ? '全部折叠' : 'Fold'}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               className="h-7 px-1.5 text-[11px] shrink-0"
-              title="展开全部折叠内容"
+              title={isZh ? '展开全部折叠内容' : 'Unfold all sections'}
               onClick={() => {
                 const view = innerRef.current?.view
                 if (view) unfoldAll(view)
               }}
             >
-              展开
+              {isZh ? '展开' : 'Unfold'}
             </Button>
           </>
         )}
 
         {diffMode && (
           <div className="flex items-center gap-1.5 text-[11px]">
-            <span className="font-semibold text-[var(--ink-primary)]">修改前后对比：</span>
+            <span className="font-semibold text-[var(--ink-primary)]">
+              {isZh ? '修改前后对比：' : 'Diff:'}
+            </span>
             <div className="inline-flex items-center p-0.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)]">
               <button
                 type="button"
@@ -314,7 +335,7 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
                     : 'text-[var(--ink-secondary)]'
                 }`}
               >
-                对比初始打开
+                {isZh ? '对比初始打开' : 'vs Initial'}
               </button>
               {previousMd !== undefined && (
                 <button
@@ -327,7 +348,7 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
                       : 'text-[var(--ink-secondary)]'
                   }`}
                 >
-                  对比上一步改动前
+                  {isZh ? '对比上一步改动前' : 'vs Previous'}
                 </button>
               )}
             </div>
@@ -343,13 +364,13 @@ const SourceStudioPane = forwardRef<ReactCodeMirrorRef, SourceStudioPaneProps>(f
           size="sm"
           icon="git-compare"
           className="h-7 px-2 ml-auto shrink-0 text-[11px]"
-          title="切换查看修改前后红删绿增 Diff 对比"
+          title={isZh ? '切换查看修改前后红删绿增 Diff 对比' : 'Toggle line-by-line diff view'}
           onClick={() => {
             setSelBubble(null)
             setDiffMode(v => !v)
           }}
         >
-          {diffMode ? '返回编辑源码' : '对比 Diff'}
+          {diffMode ? (isZh ? '返回编辑源码' : 'Back to Code') : isZh ? '对比 Diff' : 'Diff'}
         </Button>
       </div>
 

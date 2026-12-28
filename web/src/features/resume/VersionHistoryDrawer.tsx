@@ -6,6 +6,40 @@ import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { Badge, Button, Drawer, EmptyState, Icon } from '../../design-system'
 
+function summarizeSnapshot(md: string | undefined, fallback: string | undefined, isZh: boolean): string {
+  const src = String(md || '').trim()
+  if (!src) {
+    const cleanFb = String(fallback || '')
+      .replace(/:::[^\n]*/g, ' ')
+      .replace(/\|\|\|/g, ' ')
+      .replace(/\{[^}]+\}/g, ' ')
+      .replace(/[*#`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    return cleanFb || (isZh ? '（空白快照）' : '(Empty snapshot)')
+  }
+  const lines = src.split('\n').map(l => l.trim()).filter(Boolean)
+  const h1 = lines.find(l => /^#\s+/.test(l))?.replace(/^#+\s+/, '').replace(/[*`]/g, '').trim()
+  const sections = lines
+    .filter(l => /^##\s+/.test(l))
+    .map(l =>
+      l
+        .replace(/^##\s+/, '')
+        .replace(/:[a-z0-9_]+:/gi, '')
+        .replace(/icon:\w+/gi, '')
+        .replace(/[*`]/g, '')
+        .trim(),
+    )
+    .filter(Boolean)
+    .slice(0, 4)
+  const contentLines = lines.filter(l => !/^:::/i.test(l) && l !== '|||').length
+  const parts: string[] = []
+  if (h1) parts.push(h1)
+  if (sections.length) parts.push(sections.join(' / '))
+  parts.push(isZh ? `${contentLines} 行` : `${contentLines} lines`)
+  return parts.join(' · ')
+}
+
 function computeLineDiffStats(baseMd: string, snapMd?: string): { added: number; removed: number } | null {
   if (typeof snapMd !== 'string') return null
   const curLines = new Set(baseMd.split('\n').map(l => l.trim()).filter(Boolean))
@@ -161,38 +195,39 @@ export default function VersionHistoryDrawer({
               size="sm"
               icon="skip-back"
               disabled={!canStepOlder}
-              title="撤回到更早的一个版本快照在画布上预览"
+              title={isZh ? '撤回到更早的一个版本快照在画布上预览' : 'Preview older snapshot on canvas'}
               onClick={stepOlder}
             >
-              撤回上一版
+              {isZh ? '撤回上一版' : 'Older'}
             </Button>
             <Button
               variant="secondary"
               size="sm"
               iconRight="skip-forward"
               disabled={!canStepNewer}
-              title="向前查看更新的版本直至当前编辑稿"
+              title={isZh ? '向前查看更新的版本直至当前编辑稿' : 'Preview newer snapshot'}
               onClick={stepNewer}
             >
-              回放下一版
+              {isZh ? '回放下一版' : 'Newer'}
             </Button>
             <Button
               variant={playing ? 'primary' : 'accent'}
               size="sm"
               icon={playing ? 'pause' : 'play'}
               disabled={versions.length === 0}
-              title="按时间从早到晚在画布上自动逐版回放演变过程"
+              title={isZh ? '按时间从早到晚在画布上自动逐版回放演变过程' : 'Auto-play version timeline on canvas'}
               onClick={togglePlayback}
             >
-              {playing ? '暂停回放' : '自动回放'}
+              {playing ? (isZh ? '暂停回放' : 'Pause') : isZh ? '自动回放' : 'Replay'}
             </Button>
           </div>
 
           {activeVersion && (
             <div className="pt-1.5 border-t border-[var(--border-default)] flex items-center justify-between gap-2 flex-wrap">
               <div className="text-[11px] text-[var(--accent-fg)] font-medium">
-                正在画布预览：第 {versions.length - previewIdx} / {versions.length} 版 ·{' '}
-                {new Date(activeVersion.createdAt).toLocaleTimeString()}
+                {isZh
+                  ? `正在画布预览：第 ${versions.length - previewIdx} / ${versions.length} 版 · ${new Date(activeVersion.createdAt).toLocaleTimeString()}`
+                  : `Previewing #${versions.length - previewIdx}/${versions.length} · ${new Date(activeVersion.createdAt).toLocaleTimeString()}`}
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -203,7 +238,7 @@ export default function VersionHistoryDrawer({
                     onPreviewVersion(null)
                   }}
                 >
-                  返回当前稿
+                  {isZh ? '返回当前稿' : 'Back to Current'}
                 </Button>
                 <Button
                   variant="primary"
@@ -213,7 +248,7 @@ export default function VersionHistoryDrawer({
                     onRestore(activeVersion.id)
                   }}
                 >
-                  应用此版本
+                  {isZh ? '应用此版本' : 'Restore'}
                 </Button>
               </div>
             </div>
@@ -230,11 +265,13 @@ export default function VersionHistoryDrawer({
         >
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-[var(--ink-primary)]">当前正在编辑的草稿</span>
-              {previewIdx < 0 && <Badge tone="accent">当前显示</Badge>}
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                {isZh ? '当前正在编辑的草稿' : 'Current Working Draft'}
+              </span>
+              {previewIdx < 0 && <Badge tone="accent">{isZh ? '当前显示' : 'Active'}</Badge>}
             </div>
             <p className="text-[11px] text-[var(--ink-muted)] truncate">
-              {currentMd.replace(/[#*:|`>-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 68) || '（空白草稿）'}
+              {summarizeSnapshot(currentMd, undefined, isZh)}
             </p>
           </div>
           {previewIdx >= 0 && (
@@ -246,7 +283,7 @@ export default function VersionHistoryDrawer({
                 onPreviewVersion(null)
               }}
             >
-              回到当前
+              {isZh ? '回到当前' : 'Current'}
             </Button>
           )}
         </div>
@@ -254,8 +291,12 @@ export default function VersionHistoryDrawer({
         {versions.length === 0 ? (
           <EmptyState
             icon="history"
-            title="暂无历史快照"
-            description="点击上方「立即保存快照」，或正常编辑保存 / AI 改稿后会自动留档，随时可撤回与回放。"
+            title={isZh ? '暂无历史快照' : 'No snapshots yet'}
+            description={
+              isZh
+                ? '点击上方「立即保存快照」，或正常编辑保存 / AI 改稿后会自动留档，随时可撤回与回放。'
+                : 'Click "Save Snapshot" above, or snapshots will be captured automatically when saving or applying AI edits.'
+            }
           />
         ) : (
           <div className="space-y-2">
@@ -295,7 +336,7 @@ export default function VersionHistoryDrawer({
                       )}
                     </div>
                     <p className="text-xs text-[var(--ink-muted)] line-clamp-2 leading-relaxed">
-                      {v.preview || '（空白快照）'}
+                      {summarizeSnapshot(v.contentMd, v.preview, isZh)}
                     </p>
                   </button>
                   <div className="flex flex-col gap-1 shrink-0">
@@ -307,7 +348,7 @@ export default function VersionHistoryDrawer({
                         onPreviewVersion(isSelected ? null : v)
                       }}
                     >
-                      {isSelected ? '预览中' : '预览'}
+                      {isSelected ? (isZh ? '预览中' : 'Viewing') : isZh ? '预览' : 'Preview'}
                     </Button>
                     <Button
                       variant="secondary"
@@ -317,7 +358,7 @@ export default function VersionHistoryDrawer({
                         onRestore(v.id)
                       }}
                     >
-                      恢复
+                      {isZh ? '恢复' : 'Restore'}
                     </Button>
                   </div>
                 </div>

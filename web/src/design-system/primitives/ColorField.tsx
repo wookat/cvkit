@@ -85,6 +85,7 @@ export function ColorField({
   controlSize = 'sm',
   className = '',
 }: ColorFieldProps) {
+  const isZhDoc = typeof document !== 'undefined' && /^zh/i.test(document.documentElement.lang || '')
   const isHex = HEX_RE.test(value)
   const specialHit = useMemo(() => specialOptions.find(s => s.value === value) ?? null, [specialOptions, value])
   const [hsv, setHsv] = useState(() => hexToHsv(isHex ? value : '#126CE0'))
@@ -183,7 +184,7 @@ export function ColorField({
             <div
               ref={svRef}
               role="application"
-              aria-label="饱和度与明度色盘"
+              aria-label={isZhDoc ? '饱和度与明度色盘' : 'Saturation and brightness'}
               onPointerDown={e => {
                 e.currentTarget.setPointerCapture?.(e.pointerId)
                 pickSvFromPointer(e.clientX, e.clientY)
@@ -209,7 +210,7 @@ export function ColorField({
             <div
               ref={hueRef}
               role="slider"
-              aria-label="色相"
+              aria-label={isZhDoc ? '色相' : 'Hue'}
               aria-valuemin={0}
               aria-valuemax={359}
               aria-valuenow={hsv.h}
@@ -240,7 +241,7 @@ export function ColorField({
 
             {/* 十六进制色值输入 */}
             <Input
-              aria-label="自定义十六进制色值"
+              aria-label={isZhDoc ? '自定义十六进制色值' : 'Custom hex color'}
               controlSize="sm"
               className="font-studio-mono uppercase"
               placeholder="#126CE0"

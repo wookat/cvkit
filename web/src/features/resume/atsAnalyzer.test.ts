@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeResumeAts } from './atsAnalyzer'
+import { analyzeResumeAts, extractPortalCopyBlocks } from './atsAnalyzer'
 
 describe('web/src/features/resume/atsAnalyzer', () => {
   it('extracts linear ATS plain text cleanly and scores quantified metrics, contact info, and sections', () => {
@@ -109,5 +109,35 @@ lin@example.com
     const pageCheck = report.checks.find(c => c.id === 'page-fit')
     expect(pageCheck?.status).toBe('warn')
     expect(report.score).toBeLessThan(100)
+  })
+
+  it('parses German/French/Japanese/Korean metrics, scales length ceiling for 2-page CVs, pluralizes pages, and extracts portal copy blocks', () => {
+    const deMd = `# Jonas Becker
+jonas.becker@example.de · +49 170 0000 0233 · github.com/jbecker-arch
+
+## Berufserfahrung
+- Plattform für **480 Mio.** Tagesereignisse (**99,995 %** SLA), FinOps **-240 T€** (**-29,6 %**), Latenz < **1,4 ms** bei **40.000** Verbindungen.
+- Französischer Service für **68 000** Unternehmen (**48 k€**, **4,5 M** Events, < **4 Ko**).
+- 日本語実績：月間 **80万** ユーザー、**15,000** 件処理、応答 **2.5s → 0.8s**。한국어 성과: **50만** 사용자, **1억** 건.
+
+## Studium
+- Technische Universität München (TUM) — M.Sc. Informatik`
+
+    const deReport = analyzeResumeAts(deMd, { pageCount: 2, targetPages: 2 })
+    expect(deReport.metricsCount).toBeGreaterThanOrEqual(8)
+    const pageFit = deReport.checks.find(c => c.id === 'page-fit')
+    expect(pageFit?.labelEn).toContain('2 pages')
+
+    // 2-page academic PhD CV with ~2400 Chinese chars passes length-density check
+    const phdMd = `# 陈知行\nchen@edu.cn\n\n## 学术发表\n${'研究分布式系统与多栏文档解析算法并发表顶会论文取得显著性能提升达42%以上。'.repeat(65)}\n\n## 教育背景\n- 清华大学 计算机博士`
+    const phdReport = analyzeResumeAts(phdMd, { pageCount: 2, targetPages: 2 })
+    const lenCheck = phdReport.checks.find(c => c.id === 'length-density')
+    expect(lenCheck?.status).toBe('pass')
+
+    // Portal Quick-Copy blocks
+    const blocks = extractPortalCopyBlocks(deMd)
+    expect(blocks.some(b => b.kind === 'contact' && b.text === 'jonas.becker@example.de')).toBe(true)
+    expect(blocks.some(b => b.kind === 'section' && b.label === 'Berufserfahrung')).toBe(true)
+    expect(blocks.every(b => !b.text.includes('**'))).toBe(true)
   })
 })

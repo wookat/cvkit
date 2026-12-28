@@ -177,7 +177,10 @@ export function extractTitleBadgesAndIcon(rawCol: string): {
   s = iconRes.rest
 
   const badges: string[] = []
-  s = s.replace(/`([^`]{1,28})`/g, (_, inner: string) => {
+  s = s.replace(/`([^`]{1,28})`/g, (_match, inner: string, offset: number, full: string) => {
+    const before = full.slice(0, offset)
+    const openParens = (before.match(/[(\uff08]/g)?.length ?? 0) - (before.match(/[)\uff09]/g)?.length ?? 0)
+    if (openParens > 0) return inner.trim()
     const t = inner.trim()
     if (t) badges.push(t)
     return ' '
@@ -1074,8 +1077,11 @@ function parseSidebarRowsEnvelope(
       const target = rawSections[rawSections.length - 1]
       target.rawRows.push(rowRaw)
       if (col0Text && col0Text !== '&nbsp;') {
+        const cleanCol0 = col0Text.replace(/^#+\s*/, '')
+        const hasCjk = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(cleanCol0)
+        const joinedCol1 = col1Lines.map(x => x.trim()).filter(Boolean).join(' ')
         target.contentLines.push(
-          `- **${col0Text.replace(/^#+\s*/, '')}**：${col1Lines.map(x => x.trim()).filter(Boolean).join(' ')}`,
+          hasCjk ? `- **${cleanCol0}**：${joinedCol1}` : `- **${cleanCol0}:** ${joinedCol1}`,
         )
       } else {
         target.contentLines.push(...col1Lines)
@@ -1359,7 +1365,12 @@ function serializeExperienceEntry(e: ExperienceEntry): string {
 function serializeKeyValueItem(it: KeyValueItem): string {
   const lbl = it.label.trim()
   const txt = it.text.trim()
-  if (lbl && txt) return `- **${lbl}：** ${txt}`
+  if (lbl && txt) {
+    if (/[:：]$/.test(lbl)) return `- **${lbl}** ${txt}`
+    return /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(lbl)
+      ? `- **${lbl}：** ${txt}`
+      : `- **${lbl}:** ${txt}`
+  }
   if (lbl) return `- **${lbl}**`
   return `- ${txt}`
 }
@@ -1395,7 +1406,12 @@ function serializeSectionBody(sec: ResumeSectionBlock): string {
         .map(it => {
           const lbl = cleanSpaces(stripBoldMarkers(it.label || ''))
           const txt = cleanSpaces(stripBoldMarkers(it.text || ''))
-          if (lbl && txt) return `**${lbl}**：${txt}`
+          if (lbl && txt) {
+            if (/[:：]$/.test(lbl)) return `**${lbl}** ${txt}`
+            return /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(lbl)
+              ? `**${lbl}**：${txt}`
+              : `**${lbl}:** ${txt}`
+          }
           if (lbl) return `**${lbl}**`
           return txt
         })

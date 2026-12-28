@@ -133,18 +133,56 @@ export interface InspectedElementInfo {
   ls: number
 }
 
-export const CURATED_RESUME_FONTS: ReadonlyArray<{ value: string; zh: string; en: string }> = [
-  { value: "'Noto Sans SC', sans-serif", zh: '思源黑体（现代无衬线）', en: 'Noto Sans SC (Modern Sans)' },
-  { value: "'Noto Serif SC', serif", zh: '思源宋体（人文衬线）', en: 'Noto Serif SC (Editorial Serif)' },
-  { value: "'PingFang SC', 'Noto Sans SC', sans-serif", zh: '苹方黑体（清爽商务）', en: 'PingFang SC (Clean Sans)' },
-  { value: "'Microsoft YaHei', 'Noto Sans SC', sans-serif", zh: '微软雅黑（通用办公）', en: 'Microsoft YaHei (Office)' },
-  { value: "'KaiTi', 'STKaiti', 'Noto Serif SC', serif", zh: '楷体（学术温润）', en: 'KaiTi (Classic Script)' },
-  { value: "'FangSong', 'STFangsong', 'Noto Serif SC', serif", zh: '仿宋（公文体制）', en: 'FangSong (Formal Print)' },
-  { value: "'Nunito', 'Noto Sans SC', sans-serif", zh: 'Nunito 圆体（设计轻量）', en: 'Nunito (Rounded Sans)' },
-  { value: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", zh: 'Inter（硅谷科技英文）', en: 'Inter (Tech Sans)' },
-  { value: "Arial, 'Helvetica Neue', 'Noto Sans SC', sans-serif", zh: 'Helvetica / Arial（外企通用）', en: 'Helvetica / Arial (ATS Sans)' },
-  { value: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", zh: 'Georgia / Times（金融咨询衬线）', en: 'Georgia / Times (Finance Serif)' },
+export const CURATED_RESUME_FONTS: ReadonlyArray<{
+  value: string
+  zh: string
+  en: string
+  group: 'zh' | 'ja' | 'ko' | 'latin'
+}> = [
+  { value: "'Noto Sans SC', sans-serif", zh: '思源黑体（现代无衬线）', en: 'Noto Sans SC (Chinese Sans)', group: 'zh' },
+  { value: "'Noto Serif SC', serif", zh: '思源宋体（人文衬线）', en: 'Noto Serif SC (Chinese Serif)', group: 'zh' },
+  { value: "'PingFang SC', 'Noto Sans SC', sans-serif", zh: '苹方黑体（清爽商务）', en: 'PingFang SC (Clean Sans)', group: 'zh' },
+  { value: "'Microsoft YaHei', 'Noto Sans SC', sans-serif", zh: '微软雅黑（通用办公）', en: 'Microsoft YaHei (Office)', group: 'zh' },
+  { value: "'KaiTi', 'STKaiti', 'Noto Serif SC', serif", zh: '楷体（学术温润）', en: 'KaiTi (Academic Script)', group: 'zh' },
+  { value: "'FangSong', 'STFangsong', 'Noto Serif SC', serif", zh: '仿宋（公文体制）', en: 'FangSong (Formal Print)', group: 'zh' },
+  {
+    value: "'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif",
+    zh: 'Noto Sans JP（日语ゴシック）',
+    en: 'Noto Sans JP (日本語ゴシック)',
+    group: 'ja',
+  },
+  {
+    value: "'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif",
+    zh: 'Noto Serif JP（日语明朝）',
+    en: 'Noto Serif JP (日本語明朝)',
+    group: 'ja',
+  },
+  {
+    value: "'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+    zh: 'Pretendard / Noto Sans KR（韩语黑体）',
+    en: 'Pretendard / Noto Sans KR (한국어 고딕)',
+    group: 'ko',
+  },
+  {
+    value: "'Noto Serif KR', 'Batang', serif",
+    zh: 'Noto Serif KR（韩语明朝）',
+    en: 'Noto Serif KR (한국어 명조)',
+    group: 'ko',
+  },
+  { value: "'Inter', -apple-system, 'Noto Sans SC', sans-serif", zh: 'Inter（硅谷科技英文）', en: 'Inter (Modern Tech Sans)', group: 'latin' },
+  { value: "Arial, 'Helvetica Neue', 'Noto Sans SC', sans-serif", zh: 'Helvetica / Arial（外企通用）', en: 'Helvetica / Arial (ATS Sans)', group: 'latin' },
+  { value: "Georgia, 'Times New Roman', 'Noto Serif SC', serif", zh: 'Georgia / Times（金融咨询衬线）', en: 'Georgia / Times (Finance Serif)', group: 'latin' },
+  { value: "'Nunito', 'Noto Sans SC', sans-serif", zh: 'Nunito 圆体（设计轻量）', en: 'Nunito (Rounded Sans)', group: 'latin' },
 ]
+
+export function getOrderedResumeFonts(locale: string) {
+  const preferred: 'zh' | 'ja' | 'ko' | 'latin' =
+    locale === 'ja' ? 'ja' : locale === 'ko' ? 'ko' : locale === 'zh' || locale === 'zh-TW' ? 'zh' : 'latin'
+  return [
+    ...CURATED_RESUME_FONTS.filter(f => f.group === preferred),
+    ...CURATED_RESUME_FONTS.filter(f => f.group !== preferred),
+  ]
+}
 
 export type PaperOptions = {
   zoom?: number

@@ -232,5 +232,12 @@ describe('CVMD 1.0 parser (shared/mth) & legacy migrator', () => {
 
     // Important #3: A ||| B must NOT split into ["A |", "B"]
     expect(parseSingleLineCols('A ||| B')).toBeNull()
+
+    // GFM 1-dash centered table separator (:-:) emitted by Milkdown /table must parse cleanly as separator, not literal body text
+    const milkdownTable = markdownToHTML('| Skill | Level | Years |\n| :--- | :-------- | :-: |\n| Rust | Expert | 5 |')
+    expect(milkdownTable).toContain('<table>')
+    expect(milkdownTable).toContain('text-align:center')
+    expect(milkdownTable).not.toContain(':-:')
+    expect(milkdownTable).not.toContain(':---')
   })
 })

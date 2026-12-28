@@ -9,10 +9,10 @@ import { enumerateInlineImages } from './imageMarkdown'
 import type { AvatarMeasuredBox, InlineImageRef, PageMetrics } from './PreviewPane'
 import {
   AVATAR_RADII,
-  CURATED_RESUME_FONTS,
   DEFAULT_FLOATING_AVATAR,
   DEFAULT_INLINE_IMAGE_WIDTH,
   DEFAULT_WATERMARK_OPACITY,
+  getOrderedResumeFonts,
   normalizeAvatarShape,
   normalizeAvatarUrl,
   PAPER_DIMENSIONS,
@@ -227,6 +227,25 @@ export default function InspectorPanel({
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
   const elemOverrideCount = Object.keys(opts.elementStyles ?? {}).length
   const hasCustomCss = Boolean(opts.customCss?.trim())
+  const orderedFonts = useMemo(() => getOrderedResumeFonts(locale), [locale])
+  const hasAnyStyleCustom = Boolean(
+    opts.fontSize !== undefined ||
+      opts.lineHeight !== undefined ||
+      opts.fontFamily ||
+      opts.color ||
+      opts.marginY !== undefined ||
+      opts.marginX !== undefined ||
+      opts.letterSpacing !== undefined ||
+      opts.paragraphGap !== undefined ||
+      opts.moduleGap !== undefined ||
+      opts.justify ||
+      opts.paperSize !== undefined ||
+      opts.atsBlind ||
+      opts.avatar !== undefined ||
+      elemOverrideCount > 0 ||
+      hasCustomCss ||
+      targetPages !== null,
+  )
 
   const openElementMatrix = () => {
     setInspectedElements(onInspectElements?.() ?? {})
@@ -427,7 +446,7 @@ export default function InspectorPanel({
                   onTargetPagesChange(null)
                   onAutoFitZoomChange(true)
                 }
-                if (elemOverrideCount > 0 || hasCustomCss) {
+                if (hasAnyStyleCustom) {
                   void confirm(ec.inspector.resetConfirm, {
                     title: ec.inspector.resetConfirmTitle,
                     danger: true,
@@ -537,7 +556,7 @@ export default function InspectorPanel({
           onValueChange={val => onOptsChange({ ...opts, fontFamily: val || undefined })}
           options={[
             { value: '', label: t('inspector.defaultSkin') },
-            ...CURATED_RESUME_FONTS.map(f => ({ value: f.value, label: (locale !== 'zh' && locale !== 'zh-TW') ? f.en : f.zh })),
+            ...orderedFonts.map(f => ({ value: f.value, label: isZh ? f.zh : f.en })),
           ]}
         />
 
@@ -776,7 +795,7 @@ export default function InspectorPanel({
             {avatarVisible && avatarPreviewSrc && !avatarImgBroken ? (
               <img
                 src={avatarPreviewSrc}
-                alt="当前头像"
+                alt={isZh ? '当前头像' : 'Current photo'}
                 className="w-full h-full object-cover"
                 onError={() => setAvatarImgBroken(true)}
               />
@@ -801,7 +820,15 @@ export default function InspectorPanel({
                 variant="ghost"
                 size="sm"
                 icon={hasDefaultAvatar ? 'eye-off' : 'trash'}
-                title={hasDefaultAvatar ? '隐藏简历头像' : '移除已上传头像'}
+                title={
+                  hasDefaultAvatar
+                    ? isZh
+                      ? '隐藏简历头像'
+                      : 'Hide resume photo'
+                    : isZh
+                      ? '移除已上传头像'
+                      : 'Remove uploaded photo'
+                }
                 onClick={() => {
                   if (hasDefaultAvatar) {
                     patchAvatar({ hidden: true })
@@ -1079,22 +1106,27 @@ export default function InspectorPanel({
                     >
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-white overflow-hidden shrink-0 flex items-center justify-center">
-                          <img src={item.src} alt={item.alt || '插图'} className="w-full h-full object-contain" />
+                          <img src={item.src} alt={item.alt || (isZh ? '插图' : 'Image')} className="w-full h-full object-contain" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-[11px] font-medium text-[var(--ink-primary)] truncate">
-                            {item.alt || `插图 #${item.occurrence + 1}`}
+                            {item.alt || (isZh ? `插图 #${item.occurrence + 1}` : `Image #${item.occurrence + 1}`)}
                           </div>
                           <div className="font-studio-mono text-[10px] text-[var(--ink-muted)]">
-                            {width}px · {placement === 'watermark' ? '水印' : placement === 'floating' ? '浮动' : '正文'}
+                            {width}px ·{' '}
+                            {placement === 'watermark'
+                              ? ec.inspector.layerWatermark
+                              : placement === 'floating'
+                                ? ec.inspector.layerFloating
+                                : ec.inspector.layerInline}
                           </div>
                         </div>
                         <div className="flex items-center gap-0.5 shrink-0">
                           {onReplaceInlineImage && (
                             <button
                               type="button"
-                              title="替换图片"
-                              aria-label="替换图片"
+                              title={isZh ? '替换图片' : 'Replace image'}
+                              aria-label={isZh ? '替换图片' : 'Replace image'}
                               onClick={() => {
                                 pendingReplaceTargetRef.current = {
                                   alt: item.alt,
@@ -1111,8 +1143,8 @@ export default function InspectorPanel({
                           {onRemoveInlineImage && (
                             <button
                               type="button"
-                              title="删除图片"
-                              aria-label="删除图片"
+                              title={isZh ? '删除图片' : 'Delete image'}
+                              aria-label={isZh ? '删除图片' : 'Delete image'}
                               onClick={() =>
                                 onRemoveInlineImage({
                                   alt: item.alt,
@@ -1182,7 +1214,19 @@ export default function InspectorPanel({
                                 name={al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'}
                                 size={11}
                               />
-                              <span>{al === 'left' ? '左' : al === 'center' ? '中' : '右'}</span>
+                              <span>
+                                {al === 'left'
+                                  ? isZh
+                                    ? '左'
+                                    : 'L'
+                                  : al === 'center'
+                                    ? isZh
+                                      ? '中'
+                                      : 'C'
+                                    : isZh
+                                      ? '右'
+                                      : 'R'}
+                              </span>
                             </button>
                           ))}
                         </div>
@@ -1193,7 +1237,7 @@ export default function InspectorPanel({
                               <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">X</span>
                               <input
                                 type="number"
-                                aria-label="图片横坐标 X"
+                                aria-label={isZh ? '图片横坐标 X' : 'Image X'}
                                 min={0}
                                 max={780}
                                 step={4}
@@ -1210,7 +1254,7 @@ export default function InspectorPanel({
                               <span className="font-studio-mono text-[10px] text-[var(--ink-muted)]">Y</span>
                               <input
                                 type="number"
-                                aria-label="图片纵坐标 Y"
+                                aria-label={isZh ? '图片纵坐标 Y' : 'Image Y'}
                                 min={0}
                                 max={3300}
                                 step={4}
@@ -1466,7 +1510,7 @@ export default function InspectorPanel({
                         : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
-                    {z.label}
+                    {z.value === 'auto' ? t('inspector.auto') : z.label}
                   </button>
                 )
               })}

@@ -197,9 +197,9 @@ export default function ElementStyleMatrixModal({
                       type="button"
                       aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Decrease ${elemName} ${fl}` : `减小${elemName}${fl}`}
                       onClick={() => updateField(spec.key, field, displayNum - step)}
-                      className="h-full w-5 flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer border-r border-[var(--border-default)]"
+                      className="h-full w-5 flex items-center justify-center text-[var(--ink-primary)]/80 hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer border-r border-[var(--border-default)]"
                     >
-                      <Icon name="minus" size={10} />
+                      <Icon name="minus" size={11} />
                     </button>
                     <input
                       type="text"
@@ -237,9 +237,9 @@ export default function ElementStyleMatrixModal({
                       type="button"
                       aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? `Increase ${elemName} ${fl}` : `增大${elemName}${fl}`}
                       onClick={() => updateField(spec.key, field, displayNum + step)}
-                      className="h-full w-5 flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer border-l border-[var(--border-default)]"
+                      className="h-full w-5 flex items-center justify-center text-[var(--ink-primary)]/80 hover:text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer border-l border-[var(--border-default)]"
                     >
-                      <Icon name="plus" size={10} />
+                      <Icon name="plus" size={11} />
                     </button>
                   </div>
                 )

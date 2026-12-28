@@ -192,7 +192,9 @@ describe('Design System v2 Base UI primitives', () => {
       trigger?.click()
       await Promise.resolve()
     })
-    const hexInput = document.querySelector<HTMLInputElement>('input[aria-label="自定义十六进制色值"]')
+    const hexInput = document.querySelector<HTMLInputElement>(
+      'input[aria-label="自定义十六进制色值"], input[aria-label="Custom hex color"]',
+    )
     expect(hexInput).not.toBeNull()
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set

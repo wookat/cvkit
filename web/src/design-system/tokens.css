@@ -288,13 +288,13 @@ html.cv-dark {
 }
 
 @keyframes studioSlideRight {
-  from { transform: translateX(18px); }
-  to { transform: translateX(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes studioSlideLeft {
-  from { transform: translateX(-18px); }
-  to { transform: translateX(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

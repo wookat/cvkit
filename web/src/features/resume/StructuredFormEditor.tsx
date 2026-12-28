@@ -37,6 +37,7 @@ import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
 import { Badge, Button, Combobox, Icon, IconButton, Select, Slider } from '../../design-system'
 import ColumnDistributionPopover from './ColumnDistributionPopover'
+import { formatBibtexEntryAsBullet, parseBibtexEntries } from './bibtexParse'
 import { enumerateInlineImages } from './imageMarkdown'
 import InlineRichInput from './InlineRichInput'
 import type { FocusModuleTarget, InlineImageRef } from './PreviewPane'
@@ -185,6 +186,11 @@ export default function StructuredFormEditor({
   const [commentDraft, setCommentDraft] = useState('')
   const [highlightedSecId, setHighlightedSecId] = useState<string | null>(null)
   const lastPreviewSecKeyRef = useRef<string | null>(null)
+  const colsStashRef = useRef<Record<string, string[]>>({})
+  const [bibtexTargetSecId, setBibtexTargetSecId] = useState<string | null>(null)
+  const [bibtexRaw, setBibtexRaw] = useState('')
+  const [bibtexAuthor, setBibtexAuthor] = useState('')
+  const parsedBibtex = useMemo(() => (bibtexRaw.trim() ? parseBibtexEntries(bibtexRaw) : []), [bibtexRaw])
 
   useEffect(() => {
     if (scenarioId !== undefined) setNotesScenario(scenarioId)
@@ -272,11 +278,24 @@ export default function StructuredFormEditor({
     })
   }
 
-  const moveSection = (idx: number, delta: -1 | 1) => {
-    const movedTitle = docRef.current.sections[idx]?.title
-    const movedId = docRef.current.sections[idx]?.id
+  const moveSection = (idx: number, delta: -1 | 1, inSidebar = false) => {
+    const listRef = inSidebar ? (docRef.current.header.sidebarSections ?? []) : docRef.current.sections
+    const movedTitle = listRef[idx]?.title
+    const movedId = listRef[idx]?.id
     const targetIdx = idx + delta
     commitDoc(prev => {
+      if (inSidebar) {
+        const arr = [...(prev.header.sidebarSections ?? [])]
+        const target = idx + delta
+        if (target < 0 || target >= arr.length) return prev
+        const [item] = arr.splice(idx, 1)
+        arr.splice(target, 0, item)
+        return {
+          ...prev,
+          header: { ...prev.header, dirty: true, sidebarSections: arr },
+          _structureDirty: true,
+        }
+      }
       const target = idx + delta
       if (target < 0 || target >= prev.sections.length) return prev
       const arr = [...prev.sections]
@@ -284,17 +303,140 @@ export default function StructuredFormEditor({
       arr.splice(target, 0, item)
       return { ...prev, sections: arr, _structureDirty: true }
     })
-    if (movedId && targetIdx >= 0 && targetIdx < docRef.current.sections.length) {
+    if (!inSidebar && movedId && targetIdx >= 0 && targetIdx < docRef.current.sections.length) {
       syncPreviewToSection(movedId, { moduleIdx: targetIdx, title: movedTitle, pulse: true })
     }
   }
 
-  const removeSection = (secId: string) => {
-    commitDoc(prev => ({
-      ...prev,
-      sections: prev.sections.filter(s => s.id !== secId),
-      _structureDirty: true,
-    }))
+  const removeSection = (secId: string, inSidebar = false) => {
+    commitDoc(prev => {
+      if (inSidebar) {
+        return {
+          ...prev,
+          header: {
+            ...prev.header,
+            dirty: true,
+            sidebarSections: (prev.header.sidebarSections ?? []).filter(s => s.id !== secId),
+          },
+          _structureDirty: true,
+        }
+      }
+      return {
+        ...prev,
+        sections: prev.sections.filter(s => s.id !== secId),
+        _structureDirty: true,
+      }
+    })
+  }
+
+  const transferSectionColumn = (secId: string, fromSidebar: boolean) => {
+    commitDoc(prev => {
+      const side = [...(prev.header.sidebarSections ?? [])]
+      const main = [...prev.sections]
+      if (fromSidebar) {
+        const idx = side.findIndex(s => s.id === secId)
+        if (idx < 0) return prev
+        const [moved] = side.splice(idx, 1)
+        main.push({ ...moved, dirty: true })
+      } else {
+        const idx = main.findIndex(s => s.id === secId)
+        if (idx < 0) return prev
+        const [moved] = main.splice(idx, 1)
+        // Auto-adapt 3+ col entry rows to crisp 2-col rows so dates never wrap vertically in narrow sidebars
+        const adaptedEntries =
+          moved.kind === 'entries' && moved.entries
+            ? moved.entries.map(ent => {
+                const cnt = colLayoutToCount(ent.layout)
+                if (cnt <= 2) return { ...ent, dirty: true }
+                const dateCol = [...ent.cols].reverse().find(c => c.trim()) ?? ''
+                const leftCol = [ent.cols[0], ent.cols[1]].filter(Boolean).join(' · ')
+                return {
+                  ...ent,
+                  dirty: true,
+                  layout: '2col' as HeaderColLayout,
+                  cols: [leftCol, dateCol === ent.cols[0] ? '' : dateCol],
+                  colWidths: [64, 36],
+                  colAligns: ['left' as const, 'right' as const],
+                }
+              })
+            : moved.entries
+        side.push({ ...moved, dirty: true, ...(adaptedEntries ? { entries: adaptedEntries } : {}) })
+      }
+      return {
+        ...prev,
+        header: { ...prev.header, dirty: true, sidebarSections: side },
+        sections: main,
+        _structureDirty: true,
+      }
+    })
+    toast(
+      fromSidebar
+        ? isZh
+          ? '已移至主栏'
+          : 'Moved section to main column'
+        : isZh
+          ? '已移至侧栏（已自动适配窄栏排版）'
+          : 'Moved section to sidebar',
+      'success',
+    )
+  }
+
+  const importBibtexIntoSection = (targetSecId: string, inSidebar = false) => {
+    if (!parsedBibtex.length) {
+      toast(isZh ? '未识别到有效 BibTeX 条目（需包含 @article / @inproceedings 等与 title 字段）' : 'No valid BibTeX entries detected', 'error')
+      return
+    }
+    const bullets = parsedBibtex.map(e => formatBibtexEntryAsBullet(e, bibtexAuthor.trim() || docRef.current.header.name))
+    if (targetSecId === '__new_pub__') {
+      const newSec = createSectionFromPreset('publications', undefined, locale)
+      const builtSec: ResumeSectionBlock = {
+        ...newSec,
+        kind: 'list',
+        items: bullets.map(text => ({ id: formUid('bib'), label: '', text })),
+        dirty: true,
+      }
+      commitDoc(prev => ({
+        ...prev,
+        sections: [...prev.sections, builtSec],
+        _structureDirty: true,
+      }))
+      setShowAddModule(false)
+    } else {
+      updateSection(
+        targetSecId,
+        s => {
+          if (s.kind === 'list') {
+            return {
+              ...s,
+              items: [...(s.items ?? []), ...bullets.map(text => ({ id: formUid('bib'), label: '', text }))],
+            }
+          }
+          if (s.kind === 'entries') {
+            const newEntries: ExperienceEntry[] = parsedBibtex.map((entry, idx) => ({
+              id: formUid('bibe'),
+              rawMd: '',
+              dirty: true,
+              layout: '2col',
+              cols: [entry.title, [entry.venue, entry.year].filter(Boolean).join(' · ')],
+              colWidths: [72, 28],
+              colAligns: ['left', 'right'],
+              badges: entry.venue ? [entry.venue.slice(0, 18)] : [],
+              summary: '',
+              bullets: [bullets[idx]],
+            }))
+            return { ...s, entries: [...(s.entries ?? []), ...newEntries] }
+          }
+          return { ...s, paragraphs: [...(s.paragraphs ?? []), ...bullets] }
+        },
+        inSidebar,
+      )
+    }
+    toast(
+      isZh ? `已导入 ${bullets.length} 篇学术论文` : `Imported ${bullets.length} publication(s) from BibTeX`,
+      'success',
+    )
+    setBibtexTargetSecId(null)
+    setBibtexRaw('')
   }
 
   const addSectionFromPreset = (presetId: string) => {
@@ -526,22 +668,64 @@ export default function StructuredFormEditor({
       const nextCount = colLayoutToCount(nextLayout)
       patchEntry(cur => {
         const prevCols = [...cur.cols]
+        // Merge current non-empty columns into per-entry stash so shrinking (e.g. 3列 -> 1列 -> 3列 or 4列 -> 2列) NEVER wipes data
+        const prevStash = colsStashRef.current[cur.id] ?? []
+        const mergedStashLen = Math.max(prevStash.length, prevCols.length)
+        const mergedStash = Array.from({ length: mergedStashLen }, (_, i) => {
+          const curVal = prevCols[i] ?? ''
+          return curVal.trim() ? curVal : (prevStash[i] ?? '')
+        })
+        colsStashRef.current[cur.id] = mergedStash
+
         let nextCols: string[]
-        if (nextCount === 2 && prevCols.length === 3) {
-          const left = [prevCols[0], prevCols[1]].filter(Boolean).join(' · ')
-          nextCols = [left, prevCols[2] ?? '']
+        if (nextCount === 1) {
+          nextCols = [prevCols[0] ?? mergedStash[0] ?? '']
+        } else if (nextCount === 2 && prevCols.length >= 3) {
+          // Keep col[0] (org/title) and rightmost non-empty slot (typically date); full columns remain safe in stash
+          let rightVal = prevCols[prevCols.length - 1] ?? ''
+          if (!rightVal.trim()) {
+            for (let k = prevCols.length - 1; k >= 1; k--) {
+              if ((prevCols[k] ?? '').trim()) {
+                rightVal = prevCols[k]
+                break
+              }
+            }
+          }
+          const leftVal = prevCols.length === 3 && prevCols[1]?.trim() && prevCols[0]?.trim()
+            ? `${prevCols[0]} · ${prevCols[1]}`
+            : (prevCols[0] ?? '')
+          nextCols = [leftVal, rightVal]
         } else if (nextCount === 3 && prevCols.length === 2) {
-          nextCols = [prevCols[0] ?? '', '', prevCols[1] ?? '']
-        } else if (nextCount > prevCols.length && prevCols.length >= 2) {
-          // 保留末列（通常是时间/地点），在倒数第二位插入新列
-          const insertCount = nextCount - prevCols.length
-          nextCols = [
-            ...prevCols.slice(0, prevCols.length - 1),
-            ...Array.from({ length: insertCount }, () => ''),
-            prevCols[prevCols.length - 1] ?? '',
-          ]
+          // If left was previously joined as "col0 · col1" and stash has separate slots, restore cleanly
+          const restored0 =
+            mergedStash[0] && mergedStash[1] && prevCols[0] === `${mergedStash[0]} · ${mergedStash[1]}`
+              ? mergedStash[0]
+              : (prevCols[0] ?? '')
+          const restored1 =
+            mergedStash[0] && mergedStash[1] && prevCols[0] === `${mergedStash[0]} · ${mergedStash[1]}`
+              ? mergedStash[1]
+              : (mergedStash[1] && mergedStash[1] !== prevCols[1] ? mergedStash[1] : '')
+          nextCols = [restored0, restored1, prevCols[1] || mergedStash[2] || '']
+        } else if (nextCount > prevCols.length) {
+          if (prevCols.length === 1) {
+            nextCols = Array.from({ length: nextCount }, (_, idx) =>
+              idx === 0 ? (prevCols[0] ?? mergedStash[0] ?? '') : (mergedStash[idx] ?? ''),
+            )
+          } else {
+            // Preserve rightmost date column in last slot, restoring any stashed middle columns
+            const insertCount = nextCount - prevCols.length
+            nextCols = [
+              ...prevCols.slice(0, prevCols.length - 1),
+              ...Array.from({ length: insertCount }, (_, k) => {
+                const slotIdx = prevCols.length - 1 + k
+                const candidate = mergedStash[slotIdx] ?? ''
+                return candidate === prevCols[prevCols.length - 1] ? '' : candidate
+              }),
+              prevCols[prevCols.length - 1] || mergedStash[nextCount - 1] || '',
+            ]
+          }
         } else {
-          nextCols = Array.from({ length: nextCount }, (_, idx) => prevCols[idx] ?? '')
+          nextCols = Array.from({ length: nextCount }, (_, idx) => prevCols[idx] ?? mergedStash[idx] ?? '')
         }
         return {
           ...cur,
@@ -585,7 +769,7 @@ export default function StructuredFormEditor({
             <span className="text-xs font-medium text-[var(--ink-primary)] truncate">{summaryLine}</span>
           </button>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 flex-wrap shrink-0 max-w-full">
             {/* 1~6 列动态标题行切换器（支持 + 加列至 6 列） */}
             <div className="inline-flex items-center p-0.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)]">
               {layoutChoices.map(opt => {
@@ -1225,7 +1409,7 @@ export default function StructuredFormEditor({
             />
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 flex-wrap shrink-0 max-w-full">
             {sec.kind === 'entries' && (
               <>
                 <Button
@@ -1325,35 +1509,133 @@ export default function StructuredFormEditor({
               </div>
             )}
 
-            {!inSidebar && (
-              <>
-                <IconButton
-                  icon="arrow-up"
-                  label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Move section up' : '上移模块'}
-                  size="sm"
-                  disabled={secIdx === 0}
-                  onClick={() => moveSection(secIdx, -1)}
-                />
-                <IconButton
-                  icon="arrow-down"
-                  label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Move section down' : '下移模块'}
-                  size="sm"
-                  disabled={secIdx === totalSections - 1}
-                  onClick={() => moveSection(secIdx, 1)}
-                />
-                <IconButton
-                  icon="trash"
-                  label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Delete section' : '删除模块'}
-                  size="sm"
-                  onClick={() => removeSection(sec.id)}
-                />
-              </>
+            {doc.pageEnvelope === 'split-page' && (
+              <button
+                type="button"
+                title={
+                  inSidebar
+                    ? isZh
+                      ? '将此模块移至主栏'
+                      : 'Move section to main column'
+                    : isZh
+                      ? '将此模块移至左侧栏'
+                      : 'Move section to sidebar'
+                }
+                onClick={() => transferSectionColumn(sec.id, inSidebar)}
+                className="h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+              >
+                <Icon name={inSidebar ? 'arrow-right' : 'arrow-left'} size={11} />
+                <span>{inSidebar ? (isZh ? '移至主栏' : 'Main') : isZh ? '移至侧栏' : 'Sidebar'}</span>
+              </button>
             )}
+
+            {(sec.kind === 'entries' || sec.kind === 'list') &&
+              /科研|论文|发表|著作|学术|成果|publication|research|paper|academic/i.test(sec.title) && (
+                <button
+                  type="button"
+                  title={isZh ? '粘贴 BibTeX 一键格式化导入学术论文' : 'Import publications from BibTeX'}
+                  onClick={() => {
+                    setBibtexTargetSecId(cur => (cur === sec.id ? null : sec.id))
+                    setBibtexRaw('')
+                    setBibtexAuthor(doc.header.name || '')
+                  }}
+                  className={`h-6 px-1.5 rounded-[var(--radius-sm)] border inline-flex items-center gap-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
+                    bibtexTargetSecId === sec.id
+                      ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
+                      : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
+                  }`}
+                >
+                  <Icon name="book-open" size={11} />
+                  <span>BibTeX</span>
+                </button>
+              )}
+
+            <IconButton
+              icon="arrow-up"
+              label={!isZh ? 'Move section up' : '上移模块'}
+              size="sm"
+              disabled={secIdx === 0}
+              onClick={() => moveSection(secIdx, -1, inSidebar)}
+            />
+            <IconButton
+              icon="arrow-down"
+              label={!isZh ? 'Move section down' : '下移模块'}
+              size="sm"
+              disabled={secIdx === totalSections - 1}
+              onClick={() => moveSection(secIdx, 1, inSidebar)}
+            />
+            <IconButton
+              icon="trash"
+              label={!isZh ? 'Delete section' : '删除模块'}
+              size="sm"
+              onClick={() => removeSection(sec.id, inSidebar)}
+            />
           </div>
         </div>
 
         {/* Section body by kind */}
         <div className="p-3 space-y-2.5">
+          {/* BibTeX 学术论文快捷导入卡片 */}
+          {bibtexTargetSecId === sec.id && (
+            <div className="p-2.5 rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/25 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[var(--accent-fg)] inline-flex items-center gap-1.5">
+                  <Icon name="book-open" size={12} />
+                  <span>{isZh ? 'BibTeX 学术论文一键导入' : 'Quick BibTeX Publication Importer'}</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label={isZh ? '关闭 BibTeX 导入' : 'Close BibTeX importer'}
+                  onClick={() => setBibtexTargetSecId(null)}
+                  className="h-5 w-5 rounded flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  <Icon name="x" size={12} />
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                aria-label={isZh ? '粘贴 BibTeX 内容' : 'Paste BibTeX entries'}
+                placeholder={
+                  isZh
+                    ? '@inproceedings{zhang2025layout,\n  author={Zhang, Zhiyuan and Li, Ming},\n  title={LayoutGraph: Hierarchical Document Parsing},\n  booktitle={CVPR},\n  year={2025}\n}'
+                    : '@inproceedings{smith2025,\n  author={Smith, Alex and Doe, Jane},\n  title={Fast Distributed Consensus},\n  booktitle={SOSP},\n  year={2025}\n}'
+                }
+                value={bibtexRaw}
+                onChange={e => setBibtexRaw(e.target.value)}
+                className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] font-studio-mono text-[11px] leading-relaxed text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <input
+                  type="text"
+                  aria-label={isZh ? '自动加粗作者姓名' : 'Bold author name'}
+                  placeholder={isZh ? '自动加粗本人姓名（选填）' : 'Highlight your name (optional)'}
+                  value={bibtexAuthor}
+                  onChange={e => setBibtexAuthor(e.target.value)}
+                  className="h-7 flex-1 min-w-[140px] px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon="plus"
+                  disabled={parsedBibtex.length === 0}
+                  onClick={() => importBibtexIntoSection(sec.id, inSidebar)}
+                >
+                  {isZh
+                    ? `导入 ${parsedBibtex.length} 篇论文`
+                    : `Import ${parsedBibtex.length} Entry${parsedBibtex.length === 1 ? '' : 's'}`}
+                </Button>
+              </div>
+              {parsedBibtex.length > 0 && (
+                <div className="text-[11px] text-[var(--ink-secondary)] bg-[var(--surface-card)] rounded-[var(--radius-md)] border border-[var(--border-default)] p-2 space-y-1 max-h-28 overflow-y-auto">
+                  {parsedBibtex.slice(0, 4).map((e, idx) => (
+                    <div key={`${e.key}-${idx}`} className="truncate">
+                      • {formatBibtexEntryAsBullet(e, bibtexAuthor).replace(/[*]/g, '')}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {/* 模块级 Codex 批注输入条 */}
           {commentTargetKey === `sec-comment:${sec.id}` && onAddReviewComment && (
             <div className="p-2 rounded-[var(--radius-md)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/25 flex items-center gap-1.5">
@@ -1741,7 +2023,7 @@ export default function StructuredFormEditor({
                           <div className="flex items-center gap-0.5">
                             <input
                               type="text"
-                              aria-label={`表头第 ${cIdx + 1} 列`}
+                              aria-label={isZh ? `表头第 ${cIdx + 1} 列` : `Header column ${cIdx + 1}`}
                               value={h}
                               onChange={ev =>
                                 updateSection(
@@ -1795,7 +2077,7 @@ export default function StructuredFormEditor({
                           <td key={cIdx} className="p-1 border-r border-[var(--border-default)]">
                             <input
                               type="text"
-                              aria-label={`第 ${rIdx + 1} 行第 ${cIdx + 1} 列`}
+                              aria-label={isZh ? `第 ${rIdx + 1} 行第 ${cIdx + 1} 列` : `Row ${rIdx + 1}, Column ${cIdx + 1}`}
                               value={row[cIdx] ?? ''}
                               onChange={ev =>
                                 updateSection(
@@ -2002,41 +2284,54 @@ export default function StructuredFormEditor({
         }}
       />
 
-      {/* Sticky top quick section-jump bar */}
-      <div className="shrink-0 px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        <button
-          type="button"
-          onClick={() => scrollToSection('__header__', { header: true })}
-          className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
-        >
-          {t('form.basicInfo')}
-        </button>
-        {inlineImages.length > 0 && (
+      {/* Sticky top quick section-jump bar (includes sidebar sections + pinned + Add Module outside scroll strip) */}
+      <div className="shrink-0 px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center gap-1.5">
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
-            onClick={() => scrollToSection('__images__')}
+            onClick={() => scrollToSection('__header__', { header: true })}
             className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
           >
-            {(locale !== 'zh' && locale !== 'zh-TW') ? `Images (${inlineImages.length})` : `插图 (${inlineImages.length})`}
+            {t('form.basicInfo')}
           </button>
-        )}
-        {doc.sections.map((sec, idx) => (
-          <button
-            key={sec.id}
-            type="button"
-            onClick={() => scrollToSection(sec.id, { moduleIdx: idx, title: sec.title })}
-            className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors max-w-[120px] truncate"
-          >
-            {sec.title}
-          </button>
-        ))}
+          {inlineImages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => scrollToSection('__images__')}
+              className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors"
+            >
+              {!isZh ? `Images (${inlineImages.length})` : `插图 (${inlineImages.length})`}
+            </button>
+          )}
+          {(doc.header.sidebarSections ?? []).map(sec => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => scrollToSection(sec.id)}
+              className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors max-w-[120px] truncate inline-flex items-center gap-1"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-ring)]/70 shrink-0" aria-hidden="true" />
+              <span className="truncate">{sec.title}</span>
+            </button>
+          ))}
+          {doc.sections.map((sec, idx) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => scrollToSection(sec.id, { moduleIdx: idx, title: sec.title })}
+              className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer transition-colors max-w-[120px] truncate"
+            >
+              {sec.title}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={() => {
             setShowAddModule(true)
             requestAnimationFrame(() => scrollToSection('__add_module__'))
           }}
-          className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] border border-dashed border-[var(--brand-ring)] text-[var(--accent-fg)] text-[11px] font-medium cursor-pointer hover:bg-[var(--accent-soft)] transition-colors"
+          className="shrink-0 h-6 px-2 rounded-[var(--radius-md)] border border-dashed border-[var(--brand-ring)] text-[var(--accent-fg)] text-[11px] font-medium cursor-pointer hover:bg-[var(--accent-soft)] transition-colors whitespace-nowrap"
         >
           + {t('form.addModuleShort')}
         </button>
@@ -2288,7 +2583,7 @@ export default function StructuredFormEditor({
                                     {width} × {estHeight} px
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center gap-1 flex-wrap shrink-0 max-w-full">
                                   {onReplaceInlineImage && (
                                     <Button
                                       variant="ghost"
@@ -2507,6 +2802,60 @@ export default function StructuredFormEditor({
                   </div>
                 </div>
               ))}
+
+              {/* Quick BibTeX academic publications import inside Add Module */}
+              <div className="pt-2 border-t border-[var(--border-default)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--ink-primary)] inline-flex items-center gap-1.5">
+                    <Icon name="book-open" size={12} className="text-[var(--accent-fg)]" />
+                    <span>{isZh ? '学术 BibTeX 一键建模块（科研/申博）' : 'Import Publications from BibTeX'}</span>
+                  </span>
+                  <Button
+                    variant={bibtexTargetSecId === '__new_pub__' ? 'accent' : 'secondary'}
+                    size="sm"
+                    icon="book-open"
+                    onClick={() => {
+                      setBibtexTargetSecId(cur => (cur === '__new_pub__' ? null : '__new_pub__'))
+                      setBibtexRaw('')
+                      setBibtexAuthor(doc.header.name || '')
+                    }}
+                  >
+                    {bibtexTargetSecId === '__new_pub__' ? (isZh ? '收起' : 'Hide') : 'BibTeX'}
+                  </Button>
+                </div>
+                {bibtexTargetSecId === '__new_pub__' && (
+                  <div className="p-2.5 rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/20 space-y-2">
+                    <textarea
+                      rows={4}
+                      aria-label={isZh ? '粘贴 BibTeX 创建学术论文模块' : 'Paste BibTeX to create publications section'}
+                      placeholder="@inproceedings{author2025, author={...}, title={...}, booktitle={CVPR}, year={2025}}"
+                      value={bibtexRaw}
+                      onChange={e => setBibtexRaw(e.target.value)}
+                      className="w-full p-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] font-studio-mono text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                    />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <input
+                        type="text"
+                        placeholder={isZh ? '自动加粗作者名（选填）' : 'Highlight author name (optional)'}
+                        value={bibtexAuthor}
+                        onChange={e => setBibtexAuthor(e.target.value)}
+                        className="h-7 flex-1 min-w-[140px] px-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11.5px] text-[var(--ink-primary)] outline-none focus:border-[var(--brand-ring)]"
+                      />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon="plus"
+                        disabled={parsedBibtex.length === 0}
+                        onClick={() => importBibtexIntoSection('__new_pub__', false)}
+                      >
+                        {isZh
+                          ? `生成论文模块 (${parsedBibtex.length} 篇)`
+                          : `Create Section (${parsedBibtex.length})`}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Custom section title */}
               <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-default)]">

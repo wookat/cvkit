@@ -5,6 +5,7 @@ import {
   useDeferredValue,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -51,7 +52,7 @@ import { captureCanvasBoxRegion } from './canvasRegionCapture'
 import { ColumnDistributionPanel } from './ColumnDistributionPopover'
 import { getCachedSkinBundle, loadSkinBundle } from './cssCache'
 import { canonicalImageKey, normalizeCanonicalImageSrc } from './imageMarkdown'
-import { INSERT_SNIPPETS, insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
+import { getInsertSnippets, insertSnippetIntoMd, type InsertSnippet } from './insertSnippets'
 import { serializePaperOpts } from './paperOpts'
 import SelectionActionBubble, { type SelectionBubbleAnchor } from './SelectionActionBubble'
 import {
@@ -402,8 +403,9 @@ const PreviewPane = forwardRef<
   const interactive = Boolean(onAvatarChange || onRequestReplaceAvatar || onInlineImageConfigChange)
   const canEditCanvas = Boolean(onCanvasMdChange)
   const moduleInteractive = Boolean(onSelectModule || onMoveModule || onDeleteModule)
-  // 画布直改模式关闭模块级悬浮虚线框，杜绝与行级虚线框重叠打架；填表预览模式保留模块悬停快捷条
-  const showModuleHover = moduleInteractive && !canEditCanvas
+  // 填表预览与画布直改（未激活行编辑态时）均展示轻量化模块右上角快捷条（上移/下移/AI/删除）
+  const showModuleHover = moduleInteractive
+  const localizedSnippets = useMemo(() => getInsertSnippets(locale), [locale])
   const needsSourceMap =
     canEditCanvas || highlightLines !== undefined || activeBlockLines !== undefined || moduleInteractive
 
@@ -2593,15 +2595,15 @@ const PreviewPane = forwardRef<
                     className="ml-auto inline-flex items-center gap-0.5 h-6 px-2 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                   >
                     <Icon name="check" size={11.5} />
-                    <span>完成</span>
+                    <span>{ec.modals.done}</span>
                   </button>
                 </div>
               ) : (
                 <div className="min-h-[38px] px-2.5 py-1 flex flex-wrap items-center gap-0.5">
                   <button
                     type="button"
-                    title="加粗（选中文字后点击，或 Ctrl+B）"
-                    aria-label="加粗"
+                    title={isZh ? '加粗（选中文字后点击，或 Ctrl+B）' : `${ec.canvas.bold} (Ctrl+B)`}
+                    aria-label={ec.canvas.bold}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('strong')}
                     className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
@@ -2610,8 +2612,8 @@ const PreviewPane = forwardRef<
                   </button>
                   <button
                     type="button"
-                    title="斜体（选中文字后点击，或 Ctrl+I）"
-                    aria-label="斜体"
+                    title={isZh ? '斜体（选中文字后点击，或 Ctrl+I）' : `${ec.canvas.italic} (Ctrl+I)`}
+                    aria-label={ec.canvas.italic}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('i')}
                     className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
@@ -2620,8 +2622,8 @@ const PreviewPane = forwardRef<
                   </button>
                   <button
                     type="button"
-                    title="行内代码标签（选中文字后点击）"
-                    aria-label="行内代码"
+                    title={isZh ? '行内代码标签（选中文字后点击）' : 'Inline Code Tag'}
+                    aria-label={isZh ? '行内代码' : 'Inline Code'}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('code')}
                     className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
@@ -2630,8 +2632,8 @@ const PreviewPane = forwardRef<
                   </button>
                   <button
                     type="button"
-                    title="荧光高亮（选中文字后点击）"
-                    aria-label="荧光高亮"
+                    title={isZh ? '荧光高亮（选中文字后点击）' : 'Highlight'}
+                    aria-label={isZh ? '荧光高亮' : 'Highlight'}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => applyFormatToActive('highlight')}
                     className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)] cursor-pointer"
@@ -2640,8 +2642,8 @@ const PreviewPane = forwardRef<
                   </button>
                   <button
                     type="button"
-                    title="添加超链接（选中文字后点击）"
-                    aria-label="添加超链接"
+                    title={isZh ? '添加超链接（选中文字后点击）' : 'Add Link'}
+                    aria-label={isZh ? '添加超链接' : 'Add Link'}
                     aria-expanded={linkPopoverOpen}
                     onMouseDown={e => e.preventDefault()}
                     onClick={openLinkPopover}
@@ -2661,55 +2663,75 @@ const PreviewPane = forwardRef<
                         type="button"
                         title={
                           activeTextEdit.moduleCtx
-                            ? '上移整块章节（Alt+↑）'
+                            ? isZh
+                              ? '上移整块章节（Alt+↑）'
+                              : 'Move section up (Alt+↑)'
                             : activeTextEdit.flexCtx
-                              ? '整行多栏上移（Alt+↑）'
-                              : '上移当前行（Alt+↑）'
+                              ? isZh
+                                ? '整行多栏上移（Alt+↑）'
+                                : 'Move multi-column row up (Alt+↑)'
+                              : isZh
+                                ? '上移当前行（Alt+↑）'
+                                : 'Move line up (Alt+↑)'
                         }
-                        aria-label="上移"
+                        aria-label={isZh ? '上移' : 'Move up'}
                         disabled={!activeTextEdit.canMoveUp}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => handleMoveBlockFromCanvas(-1)}
                         className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                       >
                         <Icon name="arrow-up" size={12} />
-                        <span className="hidden xl:inline">上移</span>
+                        <span className="hidden xl:inline">{isZh ? '上移' : 'Up'}</span>
                       </button>
                       <button
                         type="button"
                         title={
                           activeTextEdit.moduleCtx
-                            ? '下移整块章节（Alt+↓）'
+                            ? isZh
+                              ? '下移整块章节（Alt+↓）'
+                              : 'Move section down (Alt+↓)'
                             : activeTextEdit.flexCtx
-                              ? '整行多栏下移（Alt+↓）'
-                              : '下移当前行（Alt+↓）'
+                              ? isZh
+                                ? '整行多栏下移（Alt+↓）'
+                                : 'Move multi-column row down (Alt+↓)'
+                              : isZh
+                                ? '下移当前行（Alt+↓）'
+                                : 'Move line down (Alt+↓)'
                         }
-                        aria-label="下移"
+                        aria-label={isZh ? '下移' : 'Move down'}
                         disabled={!activeTextEdit.canMoveDown}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => handleMoveBlockFromCanvas(1)}
                         className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                       >
                         <Icon name="arrow-down" size={12} />
-                        <span className="hidden xl:inline">下移</span>
+                        <span className="hidden xl:inline">{isZh ? '下移' : 'Down'}</span>
                       </button>
 
                       <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
                       <button
                         type="button"
-                        title="在下方新增一行（Enter）"
+                        title={isZh ? '在下方新增一行（Enter）' : 'Add line below (Enter)'}
                         onMouseDown={e => e.preventDefault()}
                         onClick={handleInsertLineFromCanvas}
                         className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-fg)] cursor-pointer"
                       >
                         <Icon name="plus" size={11.5} />
-                        <span>增行</span>
+                        <span>{isZh ? '增行' : 'Line'}</span>
                       </button>
                       {!activeTextEdit.moduleCtx && (
                         <button
                           type="button"
-                          title={activeTextEdit.flexCtx ? '复制整行多栏到下方' : '复制本行到下方'}
-                          aria-label="复制当前行"
+                          title={
+                            activeTextEdit.flexCtx
+                              ? isZh
+                                ? '复制整行多栏到下方'
+                                : 'Duplicate row below'
+                              : isZh
+                                ? '复制本行到下方'
+                                : 'Duplicate line below'
+                          }
+                          aria-label={isZh ? '复制当前行' : 'Duplicate line'}
                           onMouseDown={e => e.preventDefault()}
                           onClick={handleDuplicateLineFromCanvas}
                           className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
@@ -2719,8 +2741,24 @@ const PreviewPane = forwardRef<
                       )}
                       <button
                         type="button"
-                        title={activeTextEdit.moduleCtx ? '删除整块章节（可 Ctrl+Z 撤销）' : '删除本行'}
-                        aria-label={activeTextEdit.moduleCtx ? '删除章节' : '删除本行'}
+                        title={
+                          activeTextEdit.moduleCtx
+                            ? isZh
+                              ? '删除整块章节（可 Ctrl+Z 撤销）'
+                              : 'Delete section (Ctrl+Z to undo)'
+                            : isZh
+                              ? '删除本行'
+                              : 'Delete line'
+                        }
+                        aria-label={
+                          activeTextEdit.moduleCtx
+                            ? isZh
+                              ? '删除章节'
+                              : 'Delete section'
+                            : isZh
+                              ? '删除本行'
+                              : 'Delete line'
+                        }
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => handleDeleteLineFromCanvas(true)}
                         className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
@@ -2733,7 +2771,7 @@ const PreviewPane = forwardRef<
                   <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
                   <button
                     type="button"
-                    title="在当前块下方一键插入实习/项目/多栏行/表格/分割线"
+                    title={isZh ? '在当前块下方一键插入实习/项目/多栏行/表格/分割线' : 'Insert section, multi-column row, table or divider below'}
                     aria-expanded={insertMenuOpen}
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => {
@@ -2749,7 +2787,7 @@ const PreviewPane = forwardRef<
                     }`}
                   >
                     <Icon name="plus" size={11.5} />
-                    <span>插入</span>
+                    <span>{isZh ? '插入' : 'Insert'}</span>
                     <Icon name="chevron-down" size={10.5} />
                   </button>
 
@@ -2758,7 +2796,7 @@ const PreviewPane = forwardRef<
                       <span className="h-4 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
                       <button
                         type="button"
-                        title="AI 就地润色 / 量化 / 精简 / 翻译当前行，或交给 AI Agent 细改"
+                        title={isZh ? 'AI 就地润色 / 量化 / 精简 / 翻译当前行，或交给 AI Agent 细改' : 'Polish, quantify, shorten or translate this line with AI'}
                         aria-expanded={aiBarOpen}
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => {
@@ -2777,12 +2815,12 @@ const PreviewPane = forwardRef<
                         }`}
                       >
                         <Icon name="sparkles" size={11.5} />
-                        <span>AI 改这行</span>
+                        <span>{isZh ? 'AI 改这行' : 'AI Rewrite'}</span>
                       </button>
                       {onAddReviewComment && (
                         <button
                           type="button"
-                          title="Codex 风格批注：标注当前行的修改意见，支持先标多处再让 AI Agent 一键批量执行"
+                          title={isZh ? 'Codex 风格批注：标注当前行的修改意见，支持先标多处再让 AI Agent 一键批量执行' : 'Add a review comment for AI Agent batch execution'}
                           aria-expanded={commentBarOpen}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => {
@@ -2799,7 +2837,7 @@ const PreviewPane = forwardRef<
                           }`}
                         >
                           <Icon name="comment-add" size={11.5} />
-                          <span>批注</span>
+                          <span>{ec.canvas.addComment}</span>
                           {pendingCommentCount > 0 && (
                             <span className="px-1 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-studio-mono text-[9.5px] leading-4">
                               {pendingCommentCount}
@@ -2812,7 +2850,7 @@ const PreviewPane = forwardRef<
 
                   {activeTextEdit.moduleCtx && (
                     <span className="hidden lg:inline-flex items-center px-1.5 h-5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[10.5px] text-[var(--ink-muted)] ml-1">
-                      章节：{activeTextEdit.moduleCtx.title}
+                      {isZh ? `章节：${activeTextEdit.moduleCtx.title}` : activeTextEdit.moduleCtx.title}
                     </span>
                   )}
 
@@ -2881,8 +2919,8 @@ const PreviewPane = forwardRef<
                         <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
                         <button
                           type="button"
-                          title="本列向左调换"
-                          aria-label="左移当前列"
+                          title={isZh ? '本列向左调换' : 'Swap column left'}
+                          aria-label={isZh ? '左移当前列' : 'Move column left'}
                           disabled={fc.activeColIdx === 0}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleSwapFlexCol(-1)}
@@ -2892,8 +2930,8 @@ const PreviewPane = forwardRef<
                         </button>
                         <button
                           type="button"
-                          title="本列向右调换"
-                          aria-label="右移当前列"
+                          title={isZh ? '本列向右调换' : 'Swap column right'}
+                          aria-label={isZh ? '右移当前列' : 'Move column right'}
                           disabled={fc.activeColIdx >= fc.columns.length - 1}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleSwapFlexCol(1)}
@@ -2905,7 +2943,7 @@ const PreviewPane = forwardRef<
                         <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
                         <button
                           type="button"
-                          title="自由调整各列宽度比例与逐列对齐"
+                          title={isZh ? '自由调整各列宽度比例与逐列对齐' : 'Adjust column widths & alignment'}
                           aria-expanded={colDistOpen}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => {
@@ -2921,7 +2959,7 @@ const PreviewPane = forwardRef<
                           }`}
                         >
                           <span>
-                            列宽 {formatRatioSummary(resolveColumnWidths(fc.columns.map(c => c.width), fc.columns.length))}
+                            {isZh ? '列宽' : 'Ratio'} {formatRatioSummary(resolveColumnWidths(fc.columns.map(c => c.width), fc.columns.length))}
                           </span>
                           <Icon name="chevron-down" size={10} />
                         </button>
@@ -2931,25 +2969,25 @@ const PreviewPane = forwardRef<
                     <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
                     <button
                       type="button"
-                      title="在当前列右侧插入新列（自动平衡列宽与对齐）"
+                      title={isZh ? '在当前列右侧插入新列（自动平衡列宽与对齐）' : 'Insert column to the right'}
                       onMouseDown={e => e.preventDefault()}
                       onClick={handleAddFlexCol}
                       className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     >
                       <Icon name="plus" size={11} />
-                      <span>加一列</span>
+                      <span>{isZh ? '加一列' : 'Add Col'}</span>
                     </button>
                     <button
                       type="button"
-                      title="删除当前列"
+                      title={isZh ? '删除当前列' : 'Remove column'}
                       onMouseDown={e => e.preventDefault()}
                       onClick={handleRemoveFlexCol}
                       className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                     >
-                      <span>删列</span>
+                      <span>{isZh ? '删列' : 'Del Col'}</span>
                     </button>
                     <span className="hidden lg:inline ml-auto font-studio-mono text-[10px] text-[var(--ink-muted)]">
-                      Tab 切列
+                      {isZh ? 'Tab 切列' : 'Tab: Next col'}
                     </span>
                   </div>
                 )
@@ -2962,19 +3000,19 @@ const PreviewPane = forwardRef<
                 return (
                   <div className="flex flex-wrap items-center gap-0.5 px-2.5 py-1 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11px]">
                     <span className="px-1.5 font-studio-mono text-[10.5px] text-[var(--accent-fg)] font-semibold">
-                      表 · 列 {tc.activeColIdx + 1}/{tc.colCount}
+                      {isZh ? `表 · 列 ${tc.activeColIdx + 1}/${tc.colCount}` : `Table · Col ${tc.activeColIdx + 1}/${tc.colCount}`}
                     </span>
                     {(['left', 'center', 'right'] as const).map(al => {
                       const active = curAlign === al
                       const iconName =
                         al === 'left' ? 'align-left' : al === 'center' ? 'align-center' : 'align-right'
-                      const label = al === 'left' ? '左对齐' : al === 'center' ? '居中对齐' : '右对齐'
+                      const label = al === 'left' ? ec.canvas.alignLeft : al === 'center' ? ec.canvas.alignCenter : ec.canvas.alignRight
                       return (
                         <button
                           key={al}
                           type="button"
-                          title={`整列${label}`}
-                          aria-label={`整列${label}`}
+                          title={label}
+                          aria-label={label}
                           aria-pressed={active}
                           onMouseDown={e => e.preventDefault()}
                           onClick={() => handleTableAlign(al)}
@@ -2996,7 +3034,7 @@ const PreviewPane = forwardRef<
                       className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     >
                       <Icon name="plus" size={11} />
-                      <span>加列</span>
+                      <span>{isZh ? '加列' : 'Col'}</span>
                     </button>
                     {tc.colCount > 1 && (
                       <button
@@ -3005,7 +3043,7 @@ const PreviewPane = forwardRef<
                         onClick={handleRemoveTableCol}
                         className="h-6 px-1.5 rounded-[var(--radius-sm)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                       >
-                        删列
+                        {isZh ? '删列' : 'Del Col'}
                       </button>
                     )}
                     <span className="h-3.5 w-px bg-[var(--border-default)] mx-1" aria-hidden="true" />
@@ -3016,7 +3054,7 @@ const PreviewPane = forwardRef<
                       className="inline-flex items-center gap-0.5 h-6 px-1.5 rounded-[var(--radius-sm)] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     >
                       <Icon name="plus" size={11} />
-                      <span>加行</span>
+                      <span>{isZh ? '加行' : 'Row'}</span>
                     </button>
                     {!tc.isHeader && tc.sepLine !== null && tc.endLine - tc.sepLine > 1 && (
                       <button
@@ -3025,7 +3063,7 @@ const PreviewPane = forwardRef<
                         onClick={handleRemoveTableRow}
                         className="h-6 px-1.5 rounded-[var(--radius-sm)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
                       >
-                        删行
+                        {isZh ? '删行' : 'Del Row'}
                       </button>
                     )}
                   </div>
@@ -3039,7 +3077,7 @@ const PreviewPane = forwardRef<
                   <input
                     type="url"
                     autoFocus
-                    aria-label="链接地址"
+                    aria-label={isZh ? '链接地址' : 'Link URL'}
                     placeholder="https://example.com"
                     value={linkDraft}
                     onChange={e => {
@@ -3062,11 +3100,11 @@ const PreviewPane = forwardRef<
                     onClick={commitLinkPopover}
                     className="h-6 px-2.5 rounded-[var(--radius-sm)] bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] hover:bg-[var(--action-primary-hover)] text-[11px] font-medium cursor-pointer"
                   >
-                    应用链接
+                    {isZh ? '应用链接' : 'Apply Link'}
                   </button>
                   <button
                     type="button"
-                    aria-label="取消链接"
+                    aria-label={isZh ? '取消链接' : 'Cancel link'}
                     onClick={closeLinkPopoverAndRestoreFocus}
                     className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
@@ -3093,8 +3131,12 @@ const PreviewPane = forwardRef<
                   <input
                     type="text"
                     autoFocus
-                    aria-label="给当前行添加 Agent 审阅批注"
-                    placeholder="写下批注（如：改成 STAR 量化成果、换成更专业动词），回车加入队列…"
+                    aria-label={isZh ? '给当前行添加 Agent 审阅批注' : 'Add AI review comment for this line'}
+                    placeholder={
+                      isZh
+                        ? '写下批注（如：改成 STAR 量化成果、换成更专业动词），回车加入队列…'
+                        : 'Write a review note (e.g. quantify impact, stronger action verb), press Enter…'
+                    }
                     value={commentBarDraft}
                     onChange={e => setCommentBarDraft(e.target.value)}
                     onKeyDown={e => {
@@ -3417,13 +3459,13 @@ const PreviewPane = forwardRef<
             </div>
           )}
 
-          {/* 顶置工具栏下方展开：一键插入菜单（深浅双主题适配） */}
+          {/* 顶置工具栏下方展开：一键插入菜单（深浅双主题适配 + 全语种） */}
           {insertMenuOpen && (
             <div className="absolute top-full right-3 mt-1 z-40 w-64 max-h-72 overflow-y-auto p-1 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--ink-primary)]">
               <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                在下方插入经历与章节
+                {isZh ? '在下方插入经历与章节' : 'Insert Section Below'}
               </div>
-              {INSERT_SNIPPETS.filter(s => s.category === 'section').map(s => (
+              {localizedSnippets.filter(s => s.category === 'section').map(s => (
                 <button
                   key={s.id}
                   type="button"
@@ -3437,9 +3479,9 @@ const PreviewPane = forwardRef<
               ))}
               <div className="my-1 border-t border-[var(--border-default)]" />
               <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                在下方插入多栏 / 表格 / 分割线
+                {isZh ? '在下方插入多栏 / 表格 / 分割线' : 'Insert Columns / Table / Divider'}
               </div>
-              {INSERT_SNIPPETS.filter(s => s.category === 'layout').map(s => (
+              {localizedSnippets.filter(s => s.category === 'layout').map(s => (
                 <button
                   key={s.id}
                   type="button"
@@ -3754,12 +3796,11 @@ const PreviewPane = forwardRef<
                   </div>
                 )}
 
-                {/* 模式 B「连续拼接」1:1 锐利 A4 分页底线与页码标尺 */}
-                {paperView === 'stitched' && cssReady && (
+                {/* 模式 B「连续拼接」1:1 锐利 A4 分页底线与页码标尺（仅在真实跨页时显示） */}
+                {paperView === 'stitched' && cssReady && metrics.pageCount > 1 && (
                   <div className="absolute inset-0 pointer-events-none z-10">
-                    {Array.from({ length: Math.max(metrics.pageCount - 1, targetPages ?? 0) }, (_, idx) => {
+                    {Array.from({ length: metrics.pageCount - 1 }, (_, idx) => {
                       const pageNum = idx + 1
-                      if (pageNum >= metrics.pageCount && (!targetPages || pageNum > targetPages)) return null
                       const yPx = Math.round(pageNum * pageH * effectiveZoom)
                       const isTarget = targetPages === pageNum
                       const isDanger = isTarget && overTarget
@@ -3783,7 +3824,9 @@ const PreviewPane = forwardRef<
                                 : 'bg-[var(--surface-card)] border-[var(--border-default)] text-[var(--ink-muted)]'
                             }`}
                           >
-                            第 {pageNum} 页底线（{paperDim.label === 'A4' ? '297mm' : '11in'}）· 第 {pageNum + 1} 页起
+                            {isZh
+                              ? `第 ${pageNum} 页底线（${paperDim.label === 'A4' ? '297mm' : '11in'}）· 第 ${pageNum + 1} 页起`
+                              : `Page ${pageNum} end (${paperDim.label}) · Page ${pageNum + 1}`}
                           </span>
                         </div>
                       )
@@ -3949,7 +3992,7 @@ const PreviewPane = forwardRef<
                   </div>
                 )}
 
-          {/* 填表预览模式右侧模块悬停虚线框 + 快捷「定位编辑 / 上移 / 下移 / 删除」浮条 */}
+          {/* 填表预览与画布直改通用模块悬停浮条：「定位 / 上移 / 下移 / AI 润色 / 删除」 */}
           {showModuleHover && cssReady && hoveredModule && !drag && !activeTextEdit && (() => {
             const left = Math.max(2, Math.round(hoveredModule.left * effectiveZoom) - 4)
             const top = Math.max(2, Math.round(hoveredModule.top * effectiveZoom) - 2)
@@ -3957,17 +4000,23 @@ const PreviewPane = forwardRef<
             const height = Math.max(22, Math.round(hoveredModule.height * effectiveZoom) + 4)
             return (
               <div
-                className="absolute z-15 pointer-events-none border-[1.5px] border-dashed border-[#126CE0]/70 rounded-[var(--radius-sm)]"
+                className={`absolute z-15 pointer-events-none border-[1.5px] border-dashed rounded-[var(--radius-sm)] ${
+                  canEditCanvas ? 'border-[#126CE0]/45' : 'border-[#126CE0]/70'
+                }`}
                 style={{ left, top, width, height }}
               >
                 <div
                   className="absolute top-0.5 right-0.5 flex items-center gap-0.5 px-1 h-6 rounded-[var(--radius-sm)] bg-[#126CE0] text-white text-[10.5px] font-medium pointer-events-auto whitespace-nowrap"
                   onMouseDown={e => e.stopPropagation()}
                 >
-                  {onSelectModule && (
+                  {onSelectModule ? (
                     <button
                       type="button"
-                      title={`点击定位左侧编辑区「${hoveredModule.title}」`}
+                      title={
+                        isZh
+                          ? `点击定位左侧编辑区「${hoveredModule.title}」`
+                          : `Jump to "${hoveredModule.title}"`
+                      }
                       onClick={e => {
                         e.stopPropagation()
                         onSelectModule({
@@ -3980,13 +4029,15 @@ const PreviewPane = forwardRef<
                     >
                       {hoveredModule.title}
                     </button>
+                  ) : (
+                    <span className="px-1 max-w-[120px] truncate">{hoveredModule.title}</span>
                   )}
                   {onMoveModule && (
                     <>
                       <button
                         type="button"
-                        aria-label="上移模块"
-                        title="上移模块"
+                        aria-label={isZh ? '上移模块' : 'Move section up'}
+                        title={isZh ? '上移模块' : 'Move section up'}
                         disabled={hoveredModule.idx === 0}
                         onClick={e => {
                           e.stopPropagation()
@@ -3999,8 +4050,8 @@ const PreviewPane = forwardRef<
                       </button>
                       <button
                         type="button"
-                        aria-label="下移模块"
-                        title="下移模块"
+                        aria-label={isZh ? '下移模块' : 'Move section down'}
+                        title={isZh ? '下移模块' : 'Move section down'}
                         disabled={hoveredModule.idx >= hoveredModule.total - 1}
                         onClick={e => {
                           e.stopPropagation()
@@ -4013,11 +4064,35 @@ const PreviewPane = forwardRef<
                       </button>
                     </>
                   )}
+                  {onAskAiForSelection && (
+                    <button
+                      type="button"
+                      aria-label={isZh ? 'AI 润色此模块' : 'AI polish section'}
+                      title={isZh ? '让 AI 深度润色该章节' : 'Ask AI to polish this section'}
+                      onClick={e => {
+                        e.stopPropagation()
+                        setHoveredModule(null)
+                        onAskAiForSelection(
+                          {
+                            text: hoveredModule.title,
+                            sectionTitle: hoveredModule.title,
+                            line: hoveredModule.mdLine !== null ? hoveredModule.mdLine + 1 : undefined,
+                          },
+                          isZh
+                            ? `请针对「${hoveredModule.title}」这一章节进行深度优化，增强量化成果表达与专业度。`
+                            : `Please polish and strengthen the "${hoveredModule.title}" section with concise action verbs and quantified impact.`,
+                        )
+                      }}
+                      className="h-5 w-5 rounded-[3px] flex items-center justify-center hover:bg-white/20 cursor-pointer"
+                    >
+                      <Icon name="sparkles" size={11} />
+                    </button>
+                  )}
                   {onDeleteModule && (
                     <button
                       type="button"
-                      aria-label="删除模块"
-                      title="删除模块（可 Ctrl+Z 撤销）"
+                      aria-label={isZh ? '删除模块' : 'Delete section'}
+                      title={isZh ? '删除模块（可 Ctrl+Z 撤销）' : 'Delete section (Ctrl+Z to undo)'}
                       onClick={e => {
                         e.stopPropagation()
                         setHoveredModule(null)
@@ -4073,7 +4148,11 @@ const PreviewPane = forwardRef<
                     >
                       <button
                         type="button"
-                        aria-label="简历头像（点击选中，拖拽移动，双击替换照片）"
+                        aria-label={
+                          isZh
+                            ? '简历头像（点击选中，拖拽移动，双击替换照片）'
+                            : 'Resume photo (click to select, drag to move, double-click to replace)'
+                        }
                         className={`absolute inset-0 w-full h-full bg-transparent p-0 pointer-events-auto touch-none ${
                           isDraggingThis
                             ? 'cursor-grabbing border-2 border-[#126CE0] bg-[#126CE0]/10'
@@ -4097,7 +4176,7 @@ const PreviewPane = forwardRef<
                           className={`hidden group-hover/av:flex items-center gap-1 absolute ${alignCls} -bottom-7 whitespace-nowrap px-2 py-0.5 rounded-[var(--radius-sm)] bg-[#126CE0] text-white text-[11px] font-medium pointer-events-none`}
                         >
                           <Icon name="move" size={11} />
-                          <span>拖拽移动 · 双击替换</span>
+                          <span>{isZh ? '拖拽移动 · 双击替换' : 'Drag to move · Double-click to replace'}</span>
                         </div>
                       )}
 

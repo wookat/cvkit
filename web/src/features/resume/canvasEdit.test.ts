@@ -323,5 +323,28 @@ describe('Task 1: opt-in line sourceMap & bidirectional canvas DOM <-> Markdown 
     expect(applyInlineFormatInElement(document, li, 'code')).toBe(true)
     expect(li.innerHTML).not.toContain('<strong></strong>')
     li.remove()
+
+    // Duplicating or moving a bullet inside a page-level 2-column sidebar container only affects that bullet, NEVER clones the entire resume!
+    const sidebarPageMd = [
+      '::: cols 32L 68R',
+      '::: header',
+      '# Alex Rivera',
+      '### Skills',
+      '- Go, Rust',
+      ':::',
+      '|||',
+      '## Experience',
+      '{70L 30R} **Stripe** || 2022 – Present',
+      '- Built payment pipeline handling 40k TPS',
+      '- Cut p99 latency by 52%',
+      ':::',
+    ].join('\n')
+    const dupSidebarBullet = duplicateCanvasLine(sidebarPageMd, 9)
+    expect(dupSidebarBullet.md.split('\n').length).toBe(sidebarPageMd.split('\n').length + 1)
+    expect(dupSidebarBullet.md.match(/## Experience/g)?.length).toBe(1)
+
+    const moveSidebarBullet = moveCanvasBlock(sidebarPageMd, 10, -1)
+    expect(moveSidebarBullet.md.split('\n')[9]).toBe('- Cut p99 latency by 52%')
+    expect(moveSidebarBullet.md.split('\n')[10]).toBe('- Built payment pipeline handling 40k TPS')
   })
 })

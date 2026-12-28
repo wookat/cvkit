@@ -9,7 +9,7 @@ function splitTableCells(line: string): string[] {
 }
 
 function isSeparatorCell(cell: string): boolean {
-  return /^:?-{2,}:?$/.test(cell.trim())
+  return /^:?-{1,}:?$/.test(cell.trim())
 }
 
 function parseSeparatorRow(line: string): TableAlign[] | null {

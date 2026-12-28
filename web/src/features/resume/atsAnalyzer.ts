@@ -209,9 +209,64 @@ export function extractAtsPlainText(md: string): string {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
+export interface PortalCopyBlock {
+  id: string
+  kind: 'contact' | 'section'
+  label: string
+  text: string
+}
+
+export function extractPortalCopyBlocks(md: string): PortalCopyBlock[] {
+  const plain = extractAtsPlainText(md)
+  const blocks: PortalCopyBlock[] = []
+
+  const emailMatch = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.exec(plain)
+  if (emailMatch) {
+    blocks.push({ id: 'contact-email', kind: 'contact', label: 'Email', text: emailMatch[0] })
+  }
+  const phoneMatch = /(?:\+?\d[\d\s\-()]{7,}\d)/.exec(plain)
+  if (phoneMatch) {
+    blocks.push({ id: 'contact-phone', kind: 'contact', label: 'Phone', text: phoneMatch[0].trim() })
+  }
+  const linkMatch = /(?:https?:\/\/)?(?:github\.com|linkedin\.com|scholar\.google\.com|orcid\.org)\/[^\s),|]+/i.exec(md)
+  if (linkMatch) {
+    blocks.push({ id: 'contact-link', kind: 'contact', label: 'Link', text: linkMatch[0].replace(/[)\]]+$/, '') })
+  }
+
+  // Split by ## / ### sections for 1-click portal pasting (Workday / Greenhouse / 校招网申)
+  const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
+  let curTitle = ''
+  let curLines: string[] = []
+  let secIdx = 0
+  const flush = () => {
+    if (!curTitle || !curLines.length) return
+    const cleaned = extractAtsPlainText(curLines.join('\n')).trim()
+    if (!cleaned) return
+    blocks.push({
+      id: `sec-${++secIdx}`,
+      kind: 'section',
+      label: curTitle,
+      text: cleaned,
+    })
+  }
+
+  for (const raw of lines) {
+    const m = /^##\s+(.+)$/.exec(raw.trim())
+    if (m) {
+      flush()
+      curTitle = extractAtsPlainText(m[1]).trim()
+      curLines = []
+    } else if (curTitle) {
+      curLines.push(raw)
+    }
+  }
+  flush()
+  return blocks
+}
+
 function countMetrics(text: string): number {
   const matches = text.match(
-    /(?:\d+(?:\.\d+)?%|\$[\d,.]+\s*[KMBkmb]?|¥[\d,.]+\s*[万亿]?|\b\d+(?:\.\d+)?\s*(?:x|X|k|K|M|B|TPS|QPS|ms|GB|TB)\b|\d+(?:\.\d+)?\s*(?:倍|万|亿|余|人|次))/g,
+    /(?:[+-]?\d+(?:[.,]\d+)?\s*%|[$€£¥]\s*[\d.,\s]+(?:[KMBkmb]|Mio\.?|Mrd\.?|T€|k€|万|亿|億|만|억)?|[+-]?\d+(?:[.,]\d+)?\s*(?:T€|k€|M€|Mio\.?|Mrd\.?|Ko|Mo|Go|x|X|k|K|M|B|TPS|QPS|ms|s|GB|TB|bps|pp)\b|[+-]?\d+(?:[.,]\d+)?\s*(?:倍|万|亿|億|余|人|次|명|건|만|억|件|名|社)|(?:\b\d{1,3}(?:[ ,.]\d{3})+\b(?:\s*(?:users?|clients?|reqs?|events?|orders?|downloads?|stars?|téléchargements?|entreprises?|Bestellungen|Verbindungen|用户|企业|人|次))?))/gi,
   )
   return matches ? matches.length : 0
 }
@@ -362,16 +417,24 @@ export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsR
         },
   )
 
-  // 4. Length & density check
+  // 4. Length & density check (scales cleanly for multi-page / 2-page academic CVs)
+  const effectivePages = Math.max(1, opts.targetPages ?? opts.pageCount ?? 1)
+  const maxWords = 1800 * effectivePages
   checks.push(
-    wordCount >= 100 && wordCount <= 1800
+    wordCount >= 100 && wordCount <= maxWords
       ? {
           id: 'length-density',
           status: 'pass',
           labelZh: `内容篇幅适中 (${wordCount} 词/字)`,
           labelEn: `Balanced length (${wordCount} words/chars)`,
-          detailZh: '信息密度处于最佳阅读区间。',
-          detailEn: 'Content length falls in the optimal 6-second recruiter scan zone.',
+          detailZh:
+            effectivePages > 1
+              ? `符合 ${effectivePages} 页简历/学术 CV 信息密度区间。`
+              : '信息密度处于最佳阅读区间。',
+          detailEn:
+            effectivePages > 1
+              ? `Content length fits the optimal ${effectivePages}-page resume/CV scan density.`
+              : 'Content length falls in the optimal 6-second recruiter scan zone.',
         }
       : {
           id: 'length-density',
@@ -439,11 +502,12 @@ export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsR
       detailEn: `Page ${opts.pageCount} has only a few trailing lines (+${overMm}mm). Tighten spacing or trim 1–2 bullets to fit cleanly on ${opts.pageCount! - 1} page(s).`,
     })
   } else {
+    const resolvedPages = opts.pageCount ?? 1
     checks.push({
       id: 'page-fit',
       status: 'pass',
-      labelZh: `页数控制达标 (${opts.pageCount ?? 1} 页)`,
-      labelEn: `Page fit verified (${opts.pageCount ?? 1} page)`,
+      labelZh: `页数控制达标 (${resolvedPages} 页)`,
+      labelEn: `Page fit verified (${resolvedPages} ${resolvedPages === 1 ? 'page' : 'pages'})`,
       detailZh: '无多余尾页溢出，PDF 矢量文字完整可选中。',
       detailEn: 'Clean page break with zero trailing overflow.',
     })

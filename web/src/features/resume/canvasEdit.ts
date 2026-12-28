@@ -415,6 +415,19 @@ function findUnitRangeAt(lines: string[], idx: number): { start: number; end: nu
   return { start: idx, end: idx }
 }
 
+function isRowLevelFlexContext(
+  lines: string[],
+  flexCtx: ReturnType<typeof inspectFlexContext>,
+): flexCtx is NonNullable<ReturnType<typeof inspectFlexContext>> {
+  if (!flexCtx) return false
+  if (flexCtx.kind === 'single-line') return true
+  const block = lines.slice(flexCtx.blockStartLine, flexCtx.blockEndLine + 1)
+  if (block.length > 8) return false
+  if (block.some(l => AVATAR_MD_RE.test(l))) return false
+  if (block.some(l => /^\s*(?:#{1,3}\s|:::\s*(?:header|main)\b|-\s|\d+\.\s)/i.test(l))) return false
+  return true
+}
+
 /** 上移/下移画布内文本块：支持要点（含子要点）逐条上下移、段落上下移、以及整块多栏经历行（::: start ... ::: end）整体上下移动 */
 export function moveCanvasBlock(
   md: string,
@@ -433,8 +446,9 @@ export function moveCanvasBlock(
   }
 
   const flexCtx = inspectFlexContext(md, lineIdx)
-  const curRange = flexCtx
-    ? { start: flexCtx.blockStartLine, end: flexCtx.blockEndLine }
+  const rowFlex = isRowLevelFlexContext(lines, flexCtx) ? flexCtx : null
+  const curRange = rowFlex
+    ? { start: rowFlex.blockStartLine, end: rowFlex.blockEndLine }
     : (findUnitRangeAt(lines, lineIdx) ?? { start: lineIdx, end: lineIdx })
   const offsetInUnit = lineIdx - curRange.start
 
@@ -446,7 +460,7 @@ export function moveCanvasBlock(
   if (probe < 0 || probe >= lines.length) return { md, focusLineIdx: lineIdx }
 
   // When moving up past an indented child list item, walk up to its same-level parent item
-  const curIndent = flexCtx ? null : listItemIndent(lines[curRange.start])
+  const curIndent = rowFlex ? null : listItemIndent(lines[curRange.start])
   if (delta < 0 && curIndent !== null) {
     const probeInd = listItemIndent(lines[probe])
     if (probeInd !== null && probeInd > curIndent) {
@@ -480,7 +494,7 @@ export function moveCanvasBlock(
   return { md: lines.join('\n'), focusLineIdx: nextStart + offsetInUnit }
 }
 
-/** 复制当前行或整个多栏块到紧邻下方（含头像的多栏页眉仅复制当前文字行，避免克隆重复头像） */
+/** 复制当前行或单行多栏块到紧邻下方（含头像的多栏页眉与整页双栏侧栏容器仅复制当前行/要点，避免克隆整页） */
 export function duplicateCanvasLine(
   md: string,
   lineIdx: number,
@@ -491,15 +505,12 @@ export function duplicateCanvasLine(
     return { md, focusLineIdx: lineIdx }
   }
   const flexCtx = inspectFlexContext(md, lineIdx)
-  if (flexCtx) {
+  if (isRowLevelFlexContext(lines, flexCtx)) {
     const block = lines.slice(flexCtx.blockStartLine, flexCtx.blockEndLine + 1)
-    const hasAvatarInBlock = block.some(l => AVATAR_MD_RE.test(l))
-    if (!hasAvatarInBlock) {
-      const offset = lineIdx - flexCtx.blockStartLine
-      const insertAt = flexCtx.blockEndLine + 1
-      lines.splice(insertAt, 0, ...block)
-      return { md: lines.join('\n'), focusLineIdx: insertAt + offset }
-    }
+    const offset = lineIdx - flexCtx.blockStartLine
+    const insertAt = flexCtx.blockEndLine + 1
+    lines.splice(insertAt, 0, ...block)
+    return { md: lines.join('\n'), focusLineIdx: insertAt + offset }
   }
   const unitEnd = listSubtreeEnd(lines, lineIdx)
   const slice = lines.slice(lineIdx, unitEnd + 1)

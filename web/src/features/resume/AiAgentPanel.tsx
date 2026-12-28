@@ -548,6 +548,7 @@ export interface AiAgentPanelProps {
   isPopout?: boolean
   onTogglePopout?: () => void
   onClose?: () => void
+  onRequireLogin?: (reason: string) => void
 }
 
 export default function AiAgentPanel({
@@ -588,6 +589,7 @@ export default function AiAgentPanel({
   isPopout = false,
   onTogglePopout,
   onClose,
+  onRequireLogin,
 }: AiAgentPanelProps) {
   const { isAuthed, me, login, refreshMe } = useAuth()
   const { locale } = useI18n()
@@ -756,7 +758,15 @@ export default function AiAgentPanel({
 
   const ensureRealToken = useCallback(async (): Promise<string | null> => {
     if (!isAuthed) {
-      login()
+      if (onRequireLogin) {
+        onRequireLogin(
+          locale === 'zh' || locale === 'zh-TW'
+            ? '登录后自动签发个人 MCP 接入令牌，1 键连通本地 Codex / Claude Code / Antigravity / Cursor。'
+            : 'Sign in to mint a personal MCP token and connect Codex, Claude Code, Antigravity, or Cursor.',
+        )
+      } else {
+        login()
+      }
       return null
     }
     setMintingToken(true)
@@ -771,7 +781,7 @@ export default function AiAgentPanel({
     } finally {
       setMintingToken(false)
     }
-  }, [autoToken, isAuthed, login])
+  }, [autoToken, isAuthed, locale, login, onRequireLogin])
 
   const buildOneSentenceInstallPrompt = (tok: string) => buildOneSentencePrompt(origin, tok, locale)
 
@@ -1655,7 +1665,15 @@ export default function AiAgentPanel({
                     title={lockedForGuest ? ec.loginForProModel : displayLabel}
                     onClick={() => {
                       if (lockedForGuest) {
-                        login()
+                        if (onRequireLogin) {
+                          onRequireLogin(
+                            isZhUi
+                              ? '登录后即可免费体验深度思考模型与更多云端 AI 额度。'
+                              : 'Sign in to unlock the Deep Reasoning model and extra free AI credits.',
+                          )
+                        } else {
+                          login()
+                        }
                         return
                       }
                       setSelectedModel(m.id)
@@ -1701,7 +1719,17 @@ export default function AiAgentPanel({
             ) : (
               <button
                 type="button"
-                onClick={() => login()}
+                onClick={() => {
+                  if (onRequireLogin) {
+                    onRequireLogin(
+                      isZhUi
+                        ? '登录后自动云端同步简历，并解锁更多免费云端 AI 额度。'
+                        : 'Sign in to sync your resumes to the cloud and unlock extra free AI credits.',
+                    )
+                  } else {
+                    login()
+                  }
+                }}
                 className="text-[11px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer shrink-0"
                 title={ec.guestTooltip}
               >
@@ -1946,9 +1974,19 @@ export default function AiAgentPanel({
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-fg)] animate-pulse" />
                             )}
                             <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={12} />
-                            <span>{seg.done ? '已完成思考' : '正在深度思考…'}</span>
+                            <span>
+                              {seg.done
+                                ? isZhUi
+                                  ? '已完成思考'
+                                  : 'Thought complete'
+                                : isZhUi
+                                  ? '正在深度思考…'
+                                  : 'Thinking…'}
+                            </span>
                           </span>
-                          <span className="font-studio-mono tabular-nums">{seg.text.length} 字</span>
+                          <span className="font-studio-mono tabular-nums">
+                            {isZhUi ? `${seg.text.length} 字` : `${seg.text.length} chars`}
+                          </span>
                         </button>
                         {isOpen && (
                           <div className="px-2.5 py-1.5 border-t border-[var(--border-default)] text-[11px] leading-relaxed text-[var(--ink-muted)] whitespace-pre-wrap max-h-40 overflow-auto">
@@ -2037,8 +2075,20 @@ export default function AiAgentPanel({
                     <div className="space-y-2">
                       <div>{turn.error}</div>
                       {turn.requireLogin && (
-                        <Button variant="primary" size="sm" onClick={() => login()}>
-                          登录账号领 10 次免费额度
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() =>
+                            onRequireLogin
+                              ? onRequireLogin(
+                                  isZhUi
+                                    ? '登录账号即可领取 10 次免费云端 AI 额度并同步历史简历。'
+                                    : 'Sign in to claim 10 free AI credits and sync your resumes.',
+                                )
+                              : login()
+                          }
+                        >
+                          {isZhUi ? '登录账号领 10 次免费额度' : 'Sign in for 10 Free Credits'}
                         </Button>
                       )}
                     </div>
@@ -2079,8 +2129,9 @@ export default function AiAgentPanel({
                 <Icon name={commentsOpen ? 'chevron-down' : 'chevron-right'} size={12} />
                 <Icon name="comment" size={12} />
                 <span className="truncate">
-                  待处理批注 ({pendingComments.length})
-                  {appliedCommentsCount > 0 ? ` · 已执行 ${appliedCommentsCount}` : ''}
+                  {isZhUi
+                    ? `待处理批注 (${pendingComments.length})${appliedCommentsCount > 0 ? ` · 已执行 ${appliedCommentsCount}` : ''}`
+                    : `Pending comments (${pendingComments.length})${appliedCommentsCount > 0 ? ` · ${appliedCommentsCount} done` : ''}`}
                 </span>
               </button>
               <div className="flex items-center gap-1 shrink-0">
@@ -2090,7 +2141,7 @@ export default function AiAgentPanel({
                     onClick={onClearAppliedComments}
                     className="text-[10.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer px-1"
                   >
-                    清除已执行
+                    {isZhUi ? '清除已执行' : 'Clear done'}
                   </button>
                 )}
                 {pendingComments.length > 0 && (
@@ -2102,7 +2153,7 @@ export default function AiAgentPanel({
                     className="h-6 px-2 text-[11px]"
                     onClick={() => void handleExecuteAllComments()}
                   >
-                    批量执行 ({pendingComments.length})
+                    {isZhUi ? `批量执行 (${pendingComments.length})` : `Apply All (${pendingComments.length})`}
                   </Button>
                 )}
               </div>
@@ -2130,7 +2181,7 @@ export default function AiAgentPanel({
                     {onDeleteReviewComment && (
                       <button
                         type="button"
-                        aria-label="删除批注"
+                        aria-label={isZhUi ? '删除批注' : 'Delete comment'}
                         onClick={() => onDeleteReviewComment(c.id)}
                         className="h-5 w-5 rounded flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer shrink-0"
                       >
@@ -2150,7 +2201,11 @@ export default function AiAgentPanel({
             <div className="flex items-center justify-between text-[10.5px] text-[var(--ink-muted)] px-0.5">
               <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-fg)]">
                 <Icon name="quote" size={11} />
-                <span>已引用上下文 ({quotedItems.length}) · 本轮提问将随同发给多模态 Agent</span>
+                <span>
+                  {isZhUi
+                    ? `已引用上下文 (${quotedItems.length}) · 本轮提问将随同发给多模态 Agent`
+                    : `Quoted context (${quotedItems.length}) · sent with your next prompt`}
+                </span>
               </span>
               {onClearQuotes && (
                 <button
@@ -2158,7 +2213,7 @@ export default function AiAgentPanel({
                   onClick={onClearQuotes}
                   className="hover:text-[var(--ink-primary)] cursor-pointer"
                 >
-                  清空
+                  {isZhUi ? '清空' : 'Clear'}
                 </button>
               )}
             </div>
@@ -2171,14 +2226,20 @@ export default function AiAgentPanel({
                   {q.imageDataUrl && (
                     <img
                       src={q.imageDataUrl}
-                      alt="画布框选区域预览"
+                      alt={isZhUi ? '画布框选区域预览' : 'Canvas selection preview'}
                       className="w-14 h-10 object-cover object-top rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-white shrink-0"
                     />
                   )}
                   <div className="flex-1 min-w-0 space-y-0.5">
                     <div className="flex items-center gap-1 flex-wrap text-[10px]">
                       <span className="px-1 py-[0.5px] rounded bg-[var(--surface-card)] border border-[var(--border-default)] font-medium text-[var(--accent-fg)]">
-                        {q.kind === 'region' ? '画布框选' : '文字引用'}
+                        {q.kind === 'region'
+                          ? isZhUi
+                            ? '画布框选'
+                            : 'Canvas Box'
+                          : isZhUi
+                            ? '文字引用'
+                            : 'Text Quote'}
                       </span>
                       {q.sectionTitle && (
                         <span className="font-medium text-[var(--ink-primary)] truncate max-w-[110px]">
@@ -2206,7 +2267,7 @@ export default function AiAgentPanel({
                   {onRemoveQuote && (
                     <button
                       type="button"
-                      aria-label="移除该条引用"
+                      aria-label={isZhUi ? '移除该条引用' : 'Remove quote'}
                       onClick={() => onRemoveQuote(q.id)}
                       className="h-5 w-5 rounded flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer shrink-0"
                     >
@@ -2222,7 +2283,8 @@ export default function AiAgentPanel({
         {selectionCtx && (
           <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-[var(--radius-md)] bg-[var(--accent-soft)] border border-[var(--brand-ring)]/40 text-[11px] text-[var(--accent-fg)]">
             <span className="truncate">
-              已聚焦{selectionCtx.sectionTitle ? `「${selectionCtx.sectionTitle}」` : ''}
+              {isZhUi ? '已聚焦' : 'Focused'}
+              {selectionCtx.sectionTitle ? (isZhUi ? `「${selectionCtx.sectionTitle}」` : ` "${selectionCtx.sectionTitle}"`) : ''}
               {selectionCtx.line ? ` L${selectionCtx.line}` : ''}：{selectionCtx.text.slice(0, 48)}
             </span>
             <button

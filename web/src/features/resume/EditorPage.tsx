@@ -14,6 +14,7 @@ import type {
 import { adaptMarkdownToArchetype, deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
+import ResumeThumb from '../../components/ResumeThumb'
 import { api, ApiError } from '../../core/api/client'
 import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
 import { useAuth } from '../../core/auth'
@@ -211,6 +212,8 @@ export default function EditorPage({
   const [rightDockWidth, setRightDockWidth] = useState(320)
   const [tplDrawerOpen, setTplDrawerOpen] = useState(false)
   const [tplSearch, setTplSearch] = useState('')
+  const [tplLayoutFilter, setTplLayoutFilter] = useState<'all' | 'single' | 'sidebar' | 'split' | 'table'>('all')
+  const committedTitleRef = useRef(title)
 
   const [opts, setOpts] = useState<PaperOptions>(() => ({
     zoom: 1,
@@ -1634,11 +1637,34 @@ export default function EditorPage({
       await waitFrames()
     }
     const targetH = targetPages * PAPER_DIMENSIONS[resolvePaperSize(opts, seed)].heightPx
-    let curFont = opts.fontSize ?? 14
-    let curLh = opts.lineHeight ?? 1.5
+    let curOpts: PaperOptions = { ...optsLatestRef.current }
+    let curFont = curOpts.fontSize ?? 14
+    let curLh = curOpts.lineHeight ?? 1.5
+    let curMarginY = curOpts.marginY ?? 36
+    let curModuleGap = curOpts.moduleGap ?? 14
+    let curParaGap = curOpts.paragraphGap ?? 6
     let latest = preview.current?.measure() ?? pageMetrics
 
-    for (let step = 0; step < 6; step++) {
+    const applyStep = async (patch: Partial<PaperOptions>) => {
+      curOpts = { ...curOpts, ...patch }
+      optsDirtyRef.current = true
+      optsLatestRef.current = curOpts
+      setOpts(curOpts)
+      await waitFrames()
+      await waitFrames()
+      latest = preview.current?.measure() ?? latest
+    }
+
+    // Stage 1: Preserve typography readability first by gently tightening vertical margins & section/paragraph spacing
+    if (latest && !latest.fits && curMarginY > 20) {
+      curMarginY = Math.max(20, curMarginY - 8)
+      curModuleGap = Math.max(8, curModuleGap - 4)
+      curParaGap = Math.max(3, curParaGap - 2)
+      await applyStep({ marginY: curMarginY, moduleGap: curModuleGap, paragraphGap: curParaGap })
+    }
+
+    // Stage 2: Iteratively refine fontSize, lineHeight, and remaining vertical padding up to 8 passes
+    for (let step = 0; step < 8; step++) {
       if (!latest || latest.fits) break
       const next = computeNextFitStep({
         fontSize: curFont,
@@ -1646,28 +1672,51 @@ export default function EditorPage({
         contentHeightPx: latest.contentHeightPx,
         targetHeightPx: targetH,
       })
-      curFont = next.fontSize
-      curLh = next.lineHeight
-      optsDirtyRef.current = true
-      setOpts(prev => ({ ...prev, fontSize: curFont, lineHeight: curLh }))
-      await waitFrames()
-      latest = preview.current?.measure() ?? latest
-      if (latest.fits || next.exhausted) break
+      let changed = false
+      const patch: Partial<PaperOptions> = {}
+      if (next.fontSize !== curFont || next.lineHeight !== curLh) {
+        curFont = next.fontSize
+        curLh = next.lineHeight
+        patch.fontSize = curFont
+        patch.lineHeight = curLh
+        changed = true
+      }
+      if (!changed && (curMarginY > 16 || curModuleGap > 6 || curParaGap > 2)) {
+        curMarginY = Math.max(16, curMarginY - 4)
+        curModuleGap = Math.max(6, curModuleGap - 2)
+        curParaGap = Math.max(2, curParaGap - 1)
+        patch.marginY = curMarginY
+        patch.moduleGap = curModuleGap
+        patch.paragraphGap = curParaGap
+        changed = true
+      }
+      if (!changed) break
+      await applyStep(patch)
+      if (latest?.fits) break
     }
 
-    if (latest && !latest.fits) {
+    if (latest && latest.fits) {
+      toast(
+        isZhUi
+          ? `已自动适配至 ${targetPages} 页并保存样式`
+          : `Auto-fitted to ${targetPages} ${targetPages === 1 ? 'page' : 'pages'} and saved`,
+        'success',
+      )
+    } else if (latest) {
       const top = [...(latest.sectionHeights || [])]
         .sort((a, b) => b.heightPx - a.heightPx)
         .slice(0, 3)
-        .map(s => `「${s.title}」(${s.heightPx}px)`)
-        .join('、')
+        .map(s => (isZhUi ? `「${s.title}」(${s.heightPx}px)` : `"${s.title}" (${s.heightPx}px)`))
+        .join(isZhUi ? '、' : ', ')
       setFitHint(
-        `字号/行距已调至可读下限（${curFont}px / ${curLh}），仍超出 ${latest.overflowPx}px。${
-          top ? `最占高度的小节：${top}。` : ''
-        }`,
+        isZhUi
+          ? `字号与间距已调至可读下限（${curFont}px / ${curLh}× / 边距 ${curMarginY}px），仍超出 ${latest.overflowPx}px。${
+              top ? `最占高度的小节：${top}。` : ''
+            }`
+          : `Typography & margins reached readable floor (${curFont}px / ${curLh}× / ${curMarginY}px margin), still +${latest.overflowPx}px over. ${
+              top ? `Tallest sections: ${top}.` : ''
+            }`,
       )
-    } else {
-      toast(`已自动适配至 ${targetPages} 页并保存样式`, 'success')
     }
     setFitting(false)
   }
@@ -1678,14 +1727,18 @@ export default function EditorPage({
     const top = [...(latest?.sectionHeights || [])]
       .sort((a, b) => b.heightPx - a.heightPx)
       .slice(0, 3)
-      .map(s => `「${s.title}」(${s.heightPx}px)`)
-      .join('、')
+      .map(s => (isZhUi ? `「${s.title}」(${s.heightPx}px)` : `"${s.title}" (${s.heightPx}px)`))
+      .join(isZhUi ? '、' : ', ')
     const paperLbl = PAPER_DIMENSIONS[resolvePaperSize(opts, seed)].label
     setFitHint('')
     launchAgent({
-      prompt: `请帮我把这份简历稳稳控回 ${targetPages} 页 ${paperLbl}（当前超出 ${latest?.overflowPx ?? 100}px${
-        top ? `，最占高度小节：${top}` : ''
-      }）。优先精简最占高度小节里的冗余措辞并保留全部核心量化指标，如有需要可同步微调字号、行距与页边距。`,
+      prompt: isZhUi
+        ? `请帮我把这份简历稳稳控回 ${targetPages} 页 ${paperLbl}（当前超出 ${latest?.overflowPx ?? 100}px${
+            top ? `，最占高度小节：${top}` : ''
+          }）。优先精简最占高度小节里的冗余措辞并保留全部核心量化指标，如有需要可同步微调字号、行距与页边距。`
+        : `Please condense this resume cleanly into ${targetPages} ${targetPages === 1 ? 'page' : 'pages'} (${paperLbl}, currently +${
+            latest?.overflowPx ?? 100
+          }px over${top ? `; tallest sections: ${top}` : ''}). Tighten verbose phrasing in the tallest sections while keeping all quantified metrics, and adjust spacing if needed.`,
       autoSend: true,
     })
   }
@@ -1833,14 +1886,26 @@ export default function EditorPage({
 
   const filteredTemplates = useMemo(() => {
     const kw = tplSearch.trim().toLowerCase()
-    if (!kw) return CATALOG_ENTRIES
-    return CATALOG_ENTRIES.filter(
-      ([id, t]) =>
-        t.name.toLowerCase().includes(kw) ||
+    return CATALOG_ENTRIES.filter(([id, item]) => {
+      if (tplLayoutFilter !== 'all') {
+        const arch = item.archetype || ''
+        const isSidebar = /sidebar|split-page|dark-left|tinted-left|right-rail/i.test(arch)
+        const isSplit = /banner-split|swiss-grid|authority|asymmetric|two-col/i.test(arch)
+        const isTable = /table|grid|rirekisho|matrix|jis/i.test(arch) || /rirekisho|table|jis/i.test(id)
+        if (tplLayoutFilter === 'sidebar' && !isSidebar) return false
+        if (tplLayoutFilter === 'split' && !isSplit) return false
+        if (tplLayoutFilter === 'table' && !isTable) return false
+        if (tplLayoutFilter === 'single' && (isSidebar || isSplit || isTable)) return false
+      }
+      if (!kw) return true
+      return (
+        item.name.toLowerCase().includes(kw) ||
+        (item.nameEn ?? '').toLowerCase().includes(kw) ||
         id.toLowerCase().includes(kw) ||
-        (t.tags ?? []).some(x => x.toLowerCase().includes(kw)),
-    )
-  }, [tplSearch])
+        (item.tags ?? []).some(x => x.toLowerCase().includes(kw))
+      )
+    })
+  }, [tplSearch, tplLayoutFilter])
 
   const markdownSubHeader = (
     <div className="min-h-9 py-1 px-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/75 flex items-center justify-between gap-1.5 flex-wrap shrink-0 text-[11px]">
@@ -2307,8 +2372,16 @@ export default function EditorPage({
         title={title}
         onTitleChange={setTitle}
         onTitleCommit={() => {
-          if (rid && hydratedRef.current && title.trim()) {
-            repo.updateResume(rid, { title: title.trim() }).catch(() => setSaveErr('标题保存失败'))
+          const nextTitle = title.trim()
+          if (rid && hydratedRef.current && nextTitle) {
+            if (nextTitle !== committedTitleRef.current) {
+              const prevTitle = committedTitleRef.current
+              titleLatestRef.current = prevTitle
+              pushHistoryBeforeChange(isZhUi ? '修改简历标题' : 'Rename resume', true, 'md')
+              titleLatestRef.current = nextTitle
+              committedTitleRef.current = nextTitle
+            }
+            repo.updateResume(rid, { title: nextTitle }).catch(() => setSaveErr(isZhUi ? '标题保存失败' : 'Failed to save title'))
           }
         }}
         tplName={localizedTplName}
@@ -2666,6 +2739,7 @@ export default function EditorPage({
                     })
                   }}
                   onClose={aiPopout ? () => setAiPopout(false) : undefined}
+                  onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
                 />
               </Suspense>
             </div>
@@ -2739,13 +2813,21 @@ export default function EditorPage({
                   id: 'm-md',
                   label: t('editor.mode.md'),
                   icon: 'file-text',
-                  onSelect: () => setMobilePane('md'),
+                  onSelect: () => {
+                    setShowCssPane(false)
+                    setEditMode('md')
+                    setMobilePane('md')
+                  },
                 },
                 {
                   id: 'm-source',
                   label: t('editor.mode.source'),
                   icon: 'code',
-                  onSelect: () => setMobilePane('source'),
+                  onSelect: () => {
+                    setShowCssPane(false)
+                    setEditMode('source')
+                    setMobilePane('source')
+                  },
                 },
                 {
                   id: 'm-master',
@@ -2775,33 +2857,66 @@ export default function EditorPage({
         </div>
       )}
 
-      {/* 模板切换抽屉（扁平色块舞台） */}
+      {/* 模板切换抽屉（扁平色块舞台 · 全语种 + 版式结构筛选 + 零白闪 ResumeThumb） */}
       <Drawer
         open={tplDrawerOpen}
         onClose={() => setTplDrawerOpen(false)}
-        title="更换排版皮肤"
-        description={`共 ${CATALOG_ENTRIES.length} 套中英文原创与精修皮肤，切换皮肤不会丢失当前正文`}
+        title={isZhUi ? '更换排版皮肤' : 'Switch Layout Template'}
+        description={
+          isZhUi
+            ? `共 ${CATALOG_ENTRIES.length} 套原创与精修皮肤，跨版式自动适配不丢文字`
+            : `${CATALOG_ENTRIES.length} original layouts — switch anytime without losing content`
+        }
         side="left"
         widthClass="w-full max-w-[420px]"
       >
         <div className="space-y-3">
           <Input
             type="search"
-            aria-label="搜索皮肤名称或标签"
-            placeholder="搜索岗位、风格或编号…"
+            aria-label={isZhUi ? '搜索皮肤名称或标签' : 'Search templates by role, style or ID'}
+            placeholder={isZhUi ? '搜索岗位、风格或编号…' : 'Search role, style, or template ID…'}
             value={tplSearch}
             onChange={e => setTplSearch(e.target.value)}
           />
+          <div className="flex items-center gap-1 flex-wrap">
+            {(
+              [
+                { id: 'all', label: isZhUi ? '全部版式' : 'All' },
+                { id: 'single', label: isZhUi ? '经典单栏' : 'Single-Col' },
+                { id: 'sidebar', label: isZhUi ? '双栏侧栏' : 'Sidebar' },
+                { id: 'split', label: isZhUi ? '通栏/瑞士格' : 'Split Grid' },
+                { id: 'table', label: isZhUi ? '表格/履历书' : 'Table / JIS' },
+              ] as const
+            ).map(pill => {
+              const active = tplLayoutFilter === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTplLayoutFilter(pill.id)}
+                  className={`h-6 px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-[var(--brand-ring)]/40'
+                      : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              )
+            })}
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            {filteredTemplates.map(([id, t]) => {
+            {filteredTemplates.map(([id, item]) => {
               const active = id === tplId
+              const displayName = !isZhUi && item.nameEn ? item.nameEn : item.name
               return (
                 <button
                   key={id}
                   type="button"
                   onMouseEnter={() => {
                     void loadTemplateSeed(id).catch(() => {})
-                    preloadSkinBundle(skinHref(t.slug ?? id))
+                    preloadSkinBundle(skinHref(item.slug ?? id))
                   }}
                   onClick={() => handleTemplateChange(id)}
                   className={`text-left rounded-[var(--radius-lg)] border-[1.5px] overflow-hidden cursor-pointer transition-colors ${
@@ -2811,17 +2926,10 @@ export default function EditorPage({
                   }`}
                 >
                   <div className="p-2.5 pb-1.5">
-                    <div className="aspect-[210/297] bg-white border border-[var(--border-default)] overflow-hidden">
-                      <img
-                        src={coverImgSrc(id, t.slug)}
-                        alt={t.name}
-                        loading="lazy"
-                        className="w-full h-full object-contain object-top"
-                      />
-                    </div>
+                    <ResumeThumb src={coverImgSrc(id, item.slug)} alt={displayName} />
                   </div>
                   <div className="px-2.5 py-1.5 bg-[var(--surface-card)] border-t border-[var(--border-default)]">
-                    <div className="text-xs font-medium truncate">{t.name}</div>
+                    <div className="text-xs font-medium truncate">{displayName}</div>
                   </div>
                 </button>
               )
@@ -2879,7 +2987,7 @@ export default function EditorPage({
         <Drawer
           open={aiOpen}
           onClose={() => setAiOpen(false)}
-          title="AI 简历 Agent"
+          title={isZhUi ? 'AI 简历 Agent' : 'AI Resume Agent'}
           hideHeader
           bodyClassName="p-0 overflow-hidden flex flex-col"
           side="right"
@@ -2923,6 +3031,7 @@ export default function EditorPage({
                 onConsumedLaunch={id => setAgentLaunch(cur => (cur?.id === id ? null : cur))}
                 embedded
                 onClose={() => setAiOpen(false)}
+                onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
               />
             </Suspense>
           </div>

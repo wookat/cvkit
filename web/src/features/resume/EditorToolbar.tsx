@@ -181,12 +181,12 @@ export default function EditorToolbar({
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
         onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-44 px-1.5 sm:px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
+        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-32 lg:w-32 xl:w-36 2xl:w-44 px-1.5 sm:px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
       />
 
       {!saveErr && rid && (
         <span
-          className="hidden xl:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-medium shrink-0"
+          className="hidden 2xl:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-[11px] font-medium shrink-0"
           title={ec.toolbar.saveShortcutTitle}
         >
           <Icon name="check" size={12} />
@@ -195,10 +195,10 @@ export default function EditorToolbar({
       )}
 
       {/* 中区（桌面）：纯白晴蓝胶囊分段模式切换「填表编辑 | 画布直改 | Markdown」 */}
-      <div className="hidden lg:flex flex-1 items-center justify-center gap-2">
+      <div className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-1.5">
         <fieldset
           aria-label={ec.toolbar.editModeAria}
-          className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-default)] p-0.5 m-0"
+          className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-default)] p-0.5 m-0 shrink-0"
         >
           {(
             [
@@ -220,7 +220,7 @@ export default function EditorToolbar({
                 if (opt.value === 'md' && mdModeActive) return
                 onEditModeChange(opt.value)
               }}
-              className={`inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
+              className={`inline-flex items-center justify-center gap-1.5 h-7 px-2.5 xl:px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
                 opt.active
                   ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border-[var(--border-control)]'
                   : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -261,17 +261,17 @@ export default function EditorToolbar({
         )}
 
         {/* 常驻 Word 风格「撤回 / 回放」+ 版本历史快照按钮 */}
-        <div className="flex items-center gap-0.5 pl-1.5 border-l border-[var(--border-default)]">
+        <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--border-default)] shrink-0">
           <button
             type="button"
             disabled={!canUndo}
             title={`${ec.toolbar.undo}${undoLabel ? `: ${undoLabel}` : ''} (Ctrl+Z)`}
             aria-label={`${ec.toolbar.undo} (Ctrl+Z)`}
             onClick={onUndo}
-            className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 h-7 px-1.5 2xl:px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
           >
             <Icon name="undo" size={14} />
-            <span className="hidden xl:inline">{ec.toolbar.undo}</span>
+            <span className="hidden 2xl:inline">{ec.toolbar.undo}</span>
           </button>
           <button
             type="button"
@@ -279,10 +279,10 @@ export default function EditorToolbar({
             title={`${ec.toolbar.redo}${redoLabel ? `: ${redoLabel}` : ''} (Ctrl+Y)`}
             aria-label={`${ec.toolbar.redo} (Ctrl+Y)`}
             onClick={onRedo}
-            className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 h-7 px-1.5 2xl:px-2 rounded-[var(--radius-md)] text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors whitespace-nowrap"
           >
             <Icon name="redo" size={14} />
-            <span className="hidden xl:inline">{ec.toolbar.redo}</span>
+            <span className="hidden 2xl:inline">{ec.toolbar.redo}</span>
           </button>
           {rid && (
             <IconButton
@@ -340,22 +340,11 @@ export default function EditorToolbar({
               <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">{t('editor.layoutTools')}</span>
                 <div className="flex items-center gap-1">
-                  <LanguageSwitcher />
+                  <LanguageSwitcher className="md:hidden" />
                   <IconButton icon="x" label={ec.toolbar.closeLayoutPanel} size="sm" onClick={close} />
                 </div>
               </div>
-              <div className="p-2.5 border-b border-[var(--border-default)] grid grid-cols-3 gap-1.5">
-                <Button
-                  variant={aiOpen ? 'accent' : 'secondary'}
-                  size="sm"
-                  icon="sparkles"
-                  onClick={() => {
-                    close()
-                    onToggleAi()
-                  }}
-                >
-                  AI
-                </Button>
+              <div className="p-2.5 border-b border-[var(--border-default)] grid grid-cols-2 gap-1.5">
                 {rid && (
                   <Button
                     variant="secondary"
@@ -377,7 +366,7 @@ export default function EditorToolbar({
                     variant="accent"
                     size="sm"
                     icon="user"
-                    className="col-span-3"
+                    className="col-span-2"
                     onClick={() => {
                       close()
                       onLogin()
@@ -391,7 +380,7 @@ export default function EditorToolbar({
                     size="sm"
                     icon="cloud"
                     loading={syncingOne}
-                    className="col-span-3"
+                    className="col-span-2"
                     onClick={() => {
                       close()
                       onSyncOne()
@@ -470,19 +459,20 @@ export default function EditorToolbar({
         </Popover>
       </div>
 
-      {/* 桌面右区：7 语种切换 + AI Agent + 右侧工作坞开关 + ··· 更多工具菜单 + 唯一主导出按钮 */}
-      <LanguageSwitcher className="hidden md:inline-flex" />
+      {/* 桌面右区：7 语种切换 + AI Agent（移动端也常驻 1 键触达）+ 右侧工作坞开关 + ··· 更多工具菜单 + 唯一主导出按钮 */}
+      <LanguageSwitcher className="hidden md:inline-flex shrink-0" />
 
       <Button
         variant={aiOpen ? 'primary' : 'accent'}
         size="sm"
         icon="sparkles"
         aria-pressed={aiOpen}
+        aria-label={ec.tabs.ai}
         title={ec.toolbar.aiOpenTooltip}
-        className="hidden sm:inline-flex"
+        className="inline-flex shrink-0"
         onClick={onToggleAi}
       >
-        <span className="hidden lg:inline">{ec.tabs.ai}</span>
+        <span className="hidden xl:inline">{ec.tabs.ai}</span>
       </Button>
 
       <IconButton
@@ -539,13 +529,18 @@ export default function EditorToolbar({
                 },
               ]
             : []),
-          ...(rid && !isLocalId(rid) && onCopyLiveLink
+          ...(rid && onCopyLiveLink
             ? [
                 {
                   id: 'live-link',
                   label: ec.toolbar.copyLiveLink,
+                  hint: isLocalId(rid) ? (!isAuthed ? t('nav.login') : t('editor.syncToCloud')) : undefined,
                   icon: 'eye' as const,
-                  onSelect: onCopyLiveLink,
+                  onSelect: () => {
+                    if (!isLocalId(rid)) onCopyLiveLink()
+                    else if (!isAuthed) onLogin()
+                    else onSyncOne()
+                  },
                 },
               ]
             : []),

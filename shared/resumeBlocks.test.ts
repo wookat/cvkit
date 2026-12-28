@@ -296,4 +296,28 @@ describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templa
     expect(backQiufeng).toContain('极光汇付科技')
     expect(backQiufeng).toContain('南京理工大学')
   })
+
+  it('preserves English ASCII colons on English labels and keeps parenthesized inline backticks intact', () => {
+    const enMd = [
+      '# Alex Chen',
+      '',
+      '## Projects',
+      '{72L 28R} **OpenMesh** (`Go`, `eBPF`) `CNCF` || 2024 – Present',
+      '- Zero-copy service mesh proxy.',
+      '',
+      '## Skills',
+      '- **Languages:** Go, Rust, TypeScript',
+      '- **Cloud:** AWS, Kubernetes',
+    ].join('\n')
+    const doc = parseMarkdownToBlocks(enMd)
+    const projEntry = doc.sections[0].entries![0]
+    expect(projEntry.cols[0]).toContain('OpenMesh (Go, eBPF)')
+    expect(projEntry.badges).toEqual(['CNCF'])
+
+    // Force dirty serialization on English Skills list -> must emit ASCII colon `:`, NOT full-width `：`
+    doc.sections[1].dirty = true
+    const out = serializeBlocksToMarkdown(doc)
+    expect(out).toContain('**Languages:**')
+    expect(out).not.toContain('Languages：')
+  })
 })

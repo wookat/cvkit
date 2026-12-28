@@ -1,6 +1,7 @@
 // 零语法暴露的轻量化单行富文本输入框（展示真实粗体/行内代码/链接，内置中文 IME 保护、纯文本粘贴清洗与 B 加粗按钮）
 import { useEffect, useRef, useState } from 'react'
-import { serializeEditableDomToMd } from './canvasEdit'
+import { useI18n } from '../../core/i18n'
+import { applyInlineFormatInElement, serializeEditableDomToMd } from './canvasEdit'
 
 function escapeHtmlText(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -76,10 +77,24 @@ export default function InlineRichInput({
   onBackspaceEmpty?: () => void
   className?: string
 }) {
+  const { locale } = useI18n()
+  const isZh = locale === 'zh' || locale === 'zh-TW'
   const ref = useRef<HTMLDivElement>(null)
   const composingRef = useRef(false)
   const lastEmittedRef = useRef(value)
+  const savedRangeRef = useRef<Range | null>(null)
+  const mouseDownBoldRef = useRef(false)
   const [focused, setFocused] = useState(false)
+
+  const captureSelection = () => {
+    const el = ref.current
+    if (!el || typeof window === 'undefined') return
+    const sel = window.getSelection()
+    if (!sel || sel.rangeCount === 0) return
+    const r = sel.getRangeAt(0)
+    if (!el.contains(r.commonAncestorContainer)) return
+    if (!r.collapsed) savedRangeRef.current = r.cloneRange()
+  }
 
   // Only sync DOM when value changes from outside (undo/AI/template switch)
   useEffect(() => {
@@ -108,11 +123,25 @@ export default function InlineRichInput({
     const el = ref.current
     if (!el) return
     el.focus()
-    try {
-      document.execCommand('bold')
-    } catch {
-      // ignore unsupported env
+    const sel = window.getSelection()
+    const hasActiveRange =
+      sel &&
+      sel.rangeCount > 0 &&
+      el.contains(sel.getRangeAt(0).commonAncestorContainer) &&
+      !sel.getRangeAt(0).collapsed
+    if (!hasActiveRange && savedRangeRef.current && el.contains(savedRangeRef.current.commonAncestorContainer)) {
+      sel?.removeAllRanges()
+      sel?.addRange(savedRangeRef.current.cloneRange())
     }
+    const applied = applyInlineFormatInElement(document, el, 'strong')
+    if (!applied) {
+      try {
+        document.execCommand('bold')
+      } catch {
+        // ignore unsupported env
+      }
+    }
+    captureSelection()
     emitFromDom()
   }
 
@@ -148,6 +177,9 @@ export default function InlineRichInput({
             setFocused(false)
             if (!composingRef.current) emitFromDom()
           }}
+          onMouseUp={captureSelection}
+          onKeyUp={captureSelection}
+          onSelect={captureSelection}
           onCompositionStart={() => {
             composingRef.current = true
           }}
@@ -180,6 +212,16 @@ export default function InlineRichInput({
             }
             if (e.key === 'Enter') {
               e.preventDefault()
+              // Collapse any full-text selection to end so browsers never replace selected text before onEnter
+              const sel = window.getSelection()
+              const el = ref.current
+              if (sel && el && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+                const endRange = document.createRange()
+                endRange.selectNodeContents(el)
+                endRange.collapse(false)
+                sel.removeAllRanges()
+                sel.addRange(endRange)
+              }
               emitFromDom()
               onEnter?.()
               return
@@ -194,10 +236,18 @@ export default function InlineRichInput({
       </div>
       <button
         type="button"
-        title="Bold selected text (Ctrl+B)"
-        aria-label="Bold selected text"
+        title={isZh ? '加粗选中文字 (Ctrl+B)' : 'Bold selected text (Ctrl+B)'}
+        aria-label={isZh ? '加粗选中文字' : 'Bold selected text'}
         onMouseDown={e => {
           e.preventDefault()
+          mouseDownBoldRef.current = true
+          toggleBold()
+        }}
+        onClick={() => {
+          if (mouseDownBoldRef.current) {
+            mouseDownBoldRef.current = false
+            return
+          }
           toggleBold()
         }}
         className={`mt-1 mr-1 h-5 w-5 shrink-0 rounded-[var(--radius-sm)] flex items-center justify-center text-[11px] font-bold cursor-pointer transition-colors ${

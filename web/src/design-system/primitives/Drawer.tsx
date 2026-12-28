@@ -33,6 +33,7 @@ export function Drawer({
   children,
 }: DrawerProps) {
   const isModal = scrim !== 'none'
+  const isZhDoc = typeof document !== 'undefined' && /^zh/i.test(document.documentElement.lang || '')
   return (
     <BaseDialog.Root
       open={open}
@@ -79,7 +80,7 @@ export function Drawer({
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {headerExtra}
-                  <BaseDialog.Close render={<IconButton icon="x" label="关闭抽屉" size="sm" className="rounded-full" />} />
+                  <BaseDialog.Close render={<IconButton icon="x" label={isZhDoc ? '关闭抽屉' : 'Close'} size="sm" className="rounded-full" />} />
                 </div>
               </div>
             )}
