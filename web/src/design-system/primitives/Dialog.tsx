@@ -77,7 +77,7 @@ export function Dialog({
                 <div className="flex items-center gap-1.5 shrink-0">
                   {headerExtra}
                   <BaseDialog.Close
-                    render={<IconButton icon="x" label="关闭弹窗" size="sm" className="rounded-full" />}
+                    render={<IconButton icon="x" label="Close" size="sm" className="rounded-full" />}
                   />
                 </div>
               </div>

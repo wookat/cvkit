@@ -1559,7 +1559,7 @@ export default function StructuredFormEditor({
                   <InlineRichInput
                     className="flex-1"
                     value={item.text}
-                    ariaLabel={`第 ${idx + 1} 项内容`}
+                    ariaLabel={isZh ? `第 ${idx + 1} 项内容` : `Item ${idx + 1}`}
                     placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Skill, certificate, or achievement...' : '填写技能、证书或荣誉详情…'}
                     onChange={val =>
                       updateSection(

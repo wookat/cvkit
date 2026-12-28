@@ -93,7 +93,7 @@ export const onRequestGet: PagesFunction = async context => {
   return serveSpaSeo(context, {
     canonicalPath: '/master',
     lang: 'en',
-    title: 'Master CV Archive (大简历母库) — Branch Experiences & Tailor per JD | NoteCV',
+    title: 'Master CV Archive — Branch Experiences & Tailor per JD | NoteCV',
     desc: 'Store your complete career history once in NoteCV Master CV Archive, branch per-role versions, auto-redact sensitive details, and derive ATS-safe resumes for any JD in 1 click.',
     keywords: 'Master CV archive,大简历母库,resume branching,JD resume tailoring,free resume builder,NoteCV,轻记简历',
     hreflangs: [

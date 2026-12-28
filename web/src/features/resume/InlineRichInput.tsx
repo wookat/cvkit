@@ -194,8 +194,8 @@ export default function InlineRichInput({
       </div>
       <button
         type="button"
-        title="选中文字后点击加粗（Ctrl+B）"
-        aria-label="加粗选中文字"
+        title="Bold selected text (Ctrl+B)"
+        aria-label="Bold selected text"
         onMouseDown={e => {
           e.preventDefault()
           toggleBold()

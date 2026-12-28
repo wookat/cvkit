@@ -142,7 +142,7 @@ export function Combobox({
             className="w-full h-full bg-transparent pl-2.5 pr-7 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none truncate"
           />
           <BaseCombobox.Trigger
-            aria-label="展开选项列表"
+            aria-label="Toggle options"
             className="absolute right-0 inset-y-0 px-2 flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <Icon name="chevron-down" size={controlSize === 'xs' ? 12 : 14} />

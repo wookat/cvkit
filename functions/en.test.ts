@@ -20,14 +20,24 @@ describe('functions/_i18nLanding 7-language Zero-JS rewriter (English root / + /
     expect(WEB_INDEX_HTML).toContain('Write once. Tailor to any role.')
   })
 
-  it('301 redirects legacy /en permanently to canonical English root / with an English lock hint cookie', async () => {
-    const res = await getEnRoot({
+  it('301 redirects legacy /en permanently to canonical English root / for crawlers and 302 locks ?lang=en for human browsers', async () => {
+    const botRes = await getEnRoot({
       request: new Request('https://notecv.com/en'),
     } as Parameters<PagesFunction>[0])
-    expect(res.status).toBe(301)
-    expect(res.headers.get('location')).toBe('https://notecv.com/')
-    expect(res.headers.get('set-cookie')).toContain('cvkit_lang_hint=en')
-    expect(res.headers.get('cache-control')).toContain('no-store')
+    expect(botRes.status).toBe(301)
+    expect(botRes.headers.get('location')).toBe('https://notecv.com/')
+    expect(botRes.headers.get('set-cookie')).toContain('cvkit_lang_hint=en')
+    expect(botRes.headers.get('cache-control')).toContain('no-store')
+
+    const humanRes = await getEnRoot({
+      request: new Request('https://notecv.com/en', {
+        headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' },
+      }),
+    } as Parameters<PagesFunction>[0])
+    expect(humanRes.status).toBe(302)
+    expect(humanRes.headers.get('location')).toBe('https://notecv.com/?lang=en')
+    expect(humanRes.headers.get('set-cookie')).toContain('cvkit_lang_hint=en')
+    expect(humanRes.headers.get('cache-control')).toContain('no-store')
   })
 
   it.each([

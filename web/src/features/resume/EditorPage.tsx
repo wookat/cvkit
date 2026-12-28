@@ -1890,7 +1890,7 @@ export default function EditorPage({
         <button
           type="button"
           onClick={() => setSubmitTplOpen(true)}
-          title="将当前排版、配色与自定义 CSS 投稿至官方模板广场"
+          title={isZhUi ? '将当前排版、配色与自定义 CSS 投稿至官方模板广场' : 'Submit current layout and CSS to community gallery'}
           className="inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[11px] font-medium whitespace-nowrap shrink-0 text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)] cursor-pointer transition-colors"
         >
           <Icon name="palette" size={12} />
@@ -1901,7 +1901,15 @@ export default function EditorPage({
             type="button"
             aria-pressed={splitPreview}
             onClick={() => setSplitPreview(v => !v)}
-            title={splitPreview ? '隐藏右侧实时画布，专注文档编辑' : '开启右侧实时画布分屏预览'}
+            title={
+              splitPreview
+                ? isZhUi
+                  ? '隐藏右侧实时画布，专注文档编辑'
+                  : 'Hide split preview'
+                : isZhUi
+                  ? '开启右侧实时画布分屏预览'
+                  : 'Show split preview'
+            }
             className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-[var(--radius-sm)] border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               splitPreview
                 ? 'border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)]'
@@ -2458,10 +2466,16 @@ export default function EditorPage({
                   <section
                     aria-label={
                       editMode === 'form'
-                        ? '填表编辑区'
+                        ? isZhUi
+                          ? '填表编辑区'
+                          : 'Structured form editor'
                         : editMode === 'source'
-                          ? '原始源码编辑区'
-                          : '标准 Markdown 编辑区'
+                          ? isZhUi
+                            ? '原始源码编辑区'
+                            : 'Raw Markdown source editor'
+                          : isZhUi
+                            ? '标准 Markdown 编辑区'
+                            : 'Markdown editor'
                     }
                     className="h-full bg-[var(--surface-card)] overflow-hidden"
                   >
@@ -2474,7 +2488,18 @@ export default function EditorPage({
 
             {(editMode === 'canvas' || editMode === 'form' || splitPreview) && (
               <Panel id="studio-preview" minSize={280}>
-                <section aria-label={editMode === 'form' ? '实时简历预览区' : '完整简历画布直改区'} className="h-full overflow-hidden">
+                <section
+                  aria-label={
+                    editMode === 'form'
+                      ? isZhUi
+                        ? '实时简历预览区'
+                        : 'Live resume preview'
+                      : isZhUi
+                        ? '完整简历画布直改区'
+                        : 'Interactive resume canvas'
+                  }
+                  className="h-full overflow-hidden"
+                >
                   {previewNode}
                 </section>
               </Panel>
@@ -2486,7 +2511,7 @@ export default function EditorPage({
                 <Panel id="studio-right" defaultSize={320} minSize={280} maxSize={560}>
                   <aside
                     ref={rightDockAsideRef}
-                    aria-label="右侧工作室工作坞"
+                    aria-label={isZhUi ? '右侧工作室工作坞' : 'Studio inspector panel'}
                     className="h-full flex flex-col bg-[var(--surface-card)] border-l border-[var(--border-default)] overflow-hidden"
                   >
                     {/* 统一三合一顶栏：样式 | 体检 ATS | AI Agent */}

@@ -19,21 +19,24 @@ import { CSS } from '@dnd-kit/utilities'
 import { useEffect, useState } from 'react'
 import type { ItemVariant, MasterItem, MasterSummary, SectionKey, SelectionRef, SelItem } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import { useI18n } from '../../core/i18n'
 import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
 import { Alert, Button, Icon, IconButton, Input, Select } from '../../design-system'
 import { hydrateSelections } from '../resume/editorSelection'
 import JdTailorPanel from './JdTailorPanel'
-import MasterItemCard, { SEC_LABEL, SECTIONS } from './MasterItemCard'
+import MasterItemCard, { sectionLabel, SECTIONS } from './MasterItemCard'
 
 function SortableRow({
   sel,
   variants,
+  isZh,
   onVariant,
   onRemove,
 }: {
   sel: SelItem
   variants: ItemVariant[]
+  isZh: boolean
   onVariant: (v: string) => void
   onRemove: () => void
 }) {
@@ -46,7 +49,7 @@ function SortableRow({
     >
       <button
         type="button"
-        aria-label={`拖拽调整「${sel.title}」顺序`}
+        aria-label={isZh ? `拖拽调整「${sel.title}」顺序` : `Drag to reorder ${sel.title}`}
         {...attributes}
         {...listeners}
         className="p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-grab active:cursor-grabbing shrink-0"
@@ -55,7 +58,7 @@ function SortableRow({
       </button>
       <span className="flex-1 text-xs text-[var(--ink-primary)] truncate">{sel.title}</span>
       <Select
-        ariaLabel={`选择「${sel.title}」的版本`}
+        ariaLabel={isZh ? `选择「${sel.title}」的版本` : `Choose branch for ${sel.title}`}
         controlSize="xs"
         wrapperClassName="max-w-[98px] shrink-0"
         value={sel.variantId ?? ''}
@@ -64,7 +67,7 @@ function SortableRow({
       />
       <IconButton
         icon="x"
-        label={`移出「${sel.title}」`}
+        label={isZh ? `移出「${sel.title}」` : `Remove ${sel.title}`}
         size="sm"
         className="h-6 w-6 min-h-[24px] min-w-[24px] text-[var(--ink-muted)] hover:text-[var(--status-danger-fg)]"
         onClick={onRemove}
@@ -100,6 +103,7 @@ export default function MasterLibrary({
 }) {
   const repo = useRepo()
   const { confirm, toast } = useFeedback()
+  const { locale, isZh } = useI18n()
   void onRequireLogin
 
   const [items, setItems] = useState<MasterItem[]>([])
@@ -275,7 +279,7 @@ export default function MasterLibrary({
         <div className="flex items-center gap-1.5">
           {masters.length > 0 && onSelectMaster ? (
             <Select
-              aria-label="切换复用母库"
+              aria-label={isZh ? '切换复用母库' : 'Switch Master CV'}
               controlSize="sm"
               wrapperClassName="flex-1 min-w-0"
               value={masterId}
@@ -288,16 +292,18 @@ export default function MasterLibrary({
               ))}
             </Select>
           ) : (
-            <span className="text-xs font-semibold text-[var(--accent-fg)] flex-1 truncate">大简历母库</span>
+            <span className="text-xs font-semibold text-[var(--accent-fg)] flex-1 truncate">
+              {isZh ? '大简历母库' : 'Master CV'}
+            </span>
           )}
           <Button
             variant="ghost"
             size="sm"
             icon="external-link"
-            title="打开大简历母库工作台（预览/时间线/多分支）"
+            title={isZh ? '打开大简历母库工作台（预览/时间线/多分支）' : 'Open Master CV workspace (preview, timeline, branches)'}
             onClick={() => navigate({ page: 'master', masterId })}
           >
-            工作台
+            {isZh ? '工作台' : 'Open'}
           </Button>
         </div>
         {onOpenSaveBack && (
@@ -308,7 +314,7 @@ export default function MasterLibrary({
             className="w-full"
             onClick={onOpenSaveBack}
           >
-            将当前简历经历回存母库
+            {isZh ? '将当前简历经历回存母库' : 'Save Resume Entries to Master'}
           </Button>
         )}
       </div>
@@ -322,7 +328,7 @@ export default function MasterLibrary({
           setJdOpen(v => !v)
         }}
       >
-        按 JD 一键选取 / 成稿
+        {isZh ? '按 JD 一键选取 / 成稿' : 'Tailor / Generate by JD'}
       </Button>
 
       {jdOpen && (
@@ -348,29 +354,32 @@ export default function MasterLibrary({
           tone="warning"
           action={
             <Button variant="primary" size="sm" onClick={onRecompose}>
-              重拼正文
+              {isZh ? '重拼正文' : 'Recompose'}
             </Button>
           }
         >
-          条目勾选已保存，为保护你的手工改稿暂未自动覆盖正文。
+          {isZh
+            ? '条目勾选已保存，为保护你的手工改稿暂未自动覆盖正文。'
+            : 'Selection saved. Manual edits are preserved until you recompose.'}
         </Alert>
       )}
 
       <div>
         <div className="text-[11.5px] font-semibold text-[var(--ink-secondary)] mb-1.5">
-          已选条目（拖拽排序）
+          {isZh ? '已选条目（拖拽排序）' : 'Selected Entries (drag to reorder)'}
         </div>
         <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
           <SortableContext items={sels.map(s => s.itemId)} strategy={verticalListSortingStrategy}>
             {sels.length === 0 && (
               <div className="text-xs text-[var(--ink-muted)] rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-2.5 text-center">
-                从下方勾选母库条目
+                {isZh ? '从下方勾选母库条目' : 'Check Master CV entries below'}
               </div>
             )}
             {sels.map(s => (
               <SortableRow
                 key={s.itemId}
                 sel={s}
+                isZh={isZh}
                 variants={variants[s.itemId] ?? []}
                 onVariant={v => setVariant(s.itemId, v)}
                 onRemove={() => toggle({ id: s.itemId }, false)}
@@ -385,7 +394,7 @@ export default function MasterLibrary({
         if (!list.length) return null
         return (
           <div key={sec} className="space-y-1">
-            <div className="text-[11px] font-semibold text-[var(--ink-muted)] px-1">{SEC_LABEL[sec]}</div>
+            <div className="text-[11px] font-semibold text-[var(--ink-muted)] px-1">{sectionLabel(sec, locale)}</div>
             {list.map(it => (
               <MasterItemCard
                 key={it.id}
@@ -406,24 +415,26 @@ export default function MasterLibrary({
       })}
 
       <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
-        <div className="text-[11px] font-semibold text-[var(--ink-secondary)]">快速新增条目</div>
+        <div className="text-[11px] font-semibold text-[var(--ink-secondary)]">
+          {isZh ? '快速新增条目' : 'Quick Add Entry'}
+        </div>
         <div className="space-y-1.5">
           <Select
-            aria-label="新条目类别"
+            aria-label={isZh ? '新条目类别' : 'Entry category'}
             controlSize="sm"
             value={newItem.section}
             onChange={e => setNewItem({ ...newItem, section: e.target.value as SectionKey })}
           >
             {SECTIONS.map(s2 => (
               <option key={s2} value={s2}>
-                {SEC_LABEL[s2]}
+                {sectionLabel(s2, locale)}
               </option>
             ))}
           </Select>
           <Input
-            aria-label="新条目标题"
+            aria-label={isZh ? '新条目标题' : 'Entry title'}
             controlSize="sm"
-            placeholder="输入条目标题…"
+            placeholder={isZh ? '输入条目标题…' : 'Enter entry title…'}
             value={newItem.title}
             onChange={e => setNewItem({ ...newItem, title: e.target.value })}
           />
@@ -441,17 +452,20 @@ export default function MasterLibrary({
                 section: newItem.section,
                 title: newItem.title.trim(),
               })
-              const v = await repo.createVariant(it.id, { label: '默认', contentMd: '- 核心职责与量化成果…' })
+              const v = await repo.createVariant(it.id, {
+                label: isZh ? '默认' : 'Origin',
+                contentMd: isZh ? '- 核心职责与量化成果…' : '- Key impact and quantified results…',
+              })
               setItems(prev => [...prev, it])
               setVariants(prev => ({ ...prev, [it.id]: [v] }))
               setNewItem({ ...newItem, title: '' })
-              toast('已添加母库条目', 'success')
+              toast(isZh ? '已添加母库条目' : 'Added entry to Master CV', 'success')
             } catch (e: unknown) {
-              toast(`添加失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+              toast(`${isZh ? '添加失败' : 'Failed to add'}: ${e instanceof Error ? e.message : String(e)}`, 'error')
             }
           }}
         >
-          添加到母库
+          {isZh ? '添加到母库' : 'Add to Master CV'}
         </Button>
       </div>
     </div>

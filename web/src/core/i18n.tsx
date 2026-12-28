@@ -769,10 +769,19 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         document.title = LOCALE_META_MAP[locale].siteTitle
       }
     }
-    // 真人访问根路径 `/` 自动切至母语时，无刷新同步地址栏至 /zh /ja /ko /de /fr /zh-tw
+    // 真人访问根路径 `/` 自动切至母语时，无刷新同步地址栏至 /zh /ja /ko /de /fr /zh-tw；
+    // 若通过 `/?lang=en`（如 `/en` 跳转）进入并已锁定语种，则无刷新清理 `?lang=` 参数保持地址栏干净
     try {
       if (typeof window !== 'undefined' && typeof location !== 'undefined') {
-        if (clean === '' && locale !== 'en' && !isSearchCrawlerUa(navigator.userAgent)) {
+        if (I18N_LANDING_PATHS.has(clean) && location.search) {
+          const params = new URLSearchParams(location.search)
+          if (params.has('lang')) {
+            params.delete('lang')
+            const rest = params.toString()
+            const targetPath = LOCALE_META_MAP[locale].landingPath
+            window.history.replaceState({}, '', `${targetPath}${rest ? `?${rest}` : ''}${location.hash}`)
+          }
+        } else if (clean === '' && locale !== 'en' && !isSearchCrawlerUa(navigator.userAgent)) {
           const targetPath = LOCALE_META_MAP[locale].landingPath
           window.history.replaceState({}, '', `${targetPath}${location.search}${location.hash}`)
         }

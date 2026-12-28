@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
+import { CATALOG_MAP } from './composer'
 import type { TemplateSeed } from './renderContract'
 
 export type { TemplateSeed }
@@ -6,11 +8,16 @@ export type { TemplateSeed }
 const seeds = new Map<string, Promise<TemplateSeed>>()
 
 export function loadTemplateSeed(templateId: string): Promise<TemplateSeed> {
-  const id = templateId.replace(/^cv-/, '')
+  const cleanId = templateId.replace(/^cv-/, '')
+  const id = cleanId in CATALOG_MAP ? cleanId : DEFAULT_TEMPLATE_ID
   let pending = seeds.get(id)
   if (!pending) {
     pending = fetch(`/seeds/tpl/${encodeURIComponent(id)}.json`).then(async r => {
-      if (!r.ok) throw new Error(`模板 ${id} 加载失败（${r.status}）`)
+      if (!r.ok) throw new Error(`Template ${id} failed to load (${r.status})`)
+      const ct = r.headers.get('content-type') || ''
+      if (ct && !ct.toLowerCase().includes('json')) {
+        throw new Error(`Template ${id} seed unavailable`)
+      }
       return r.json() as Promise<TemplateSeed>
     }).catch(e => { seeds.delete(id); throw e })
     seeds.set(id, pending)
