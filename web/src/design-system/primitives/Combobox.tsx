@@ -26,8 +26,8 @@ export interface ComboboxProps {
 const SIZE_CLS: Record<SelectSize, string> = {
   xs: 'h-6 text-[11px] rounded-[var(--radius-sm)]',
   sm: 'h-8 text-[12.5px] rounded-[var(--radius-md)]',
-  md: 'h-9 text-[13px] rounded-[var(--radius-md)]',
-  lg: 'h-10 text-[13.5px] rounded-[var(--radius-lg)]',
+  md: 'h-10 text-[13.5px] rounded-[var(--radius-lg)]',
+  lg: 'h-11 text-[14px] rounded-[var(--radius-lg)]',
 }
 
 export function Combobox({
@@ -93,7 +93,7 @@ export function Combobox({
   return (
     <div className={`flex flex-col gap-1 min-w-0 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[12.5px] font-medium text-[var(--ink-primary)]">
           {label}
         </label>
       )}
@@ -129,8 +129,8 @@ export function Combobox({
         }}
       >
         <div
-          className={`relative flex items-center w-full border bg-[var(--surface-subtle)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus-within:bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] ${SIZE_CLS[controlSize]} ${
-            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-default)]'
+          className={`relative flex items-center w-full border bg-[var(--surface-card)] transition-colors duration-150 hover:border-[var(--border-strong)] focus-within:bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] ${SIZE_CLS[controlSize]} ${
+            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-control)]'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
         >
           <BaseCombobox.Input

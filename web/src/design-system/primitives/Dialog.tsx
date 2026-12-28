@@ -84,7 +84,7 @@ export function Dialog({
             )}
             <div className={`flex-1 min-h-0 overflow-auto ${bodyClassName}`}>{children}</div>
             {footer && (
-              <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-default)] bg-[var(--surface-subtle)]/40 shrink-0">
+              <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-default)] bg-[var(--surface-card)] shrink-0">
                 {footer}
               </div>
             )}

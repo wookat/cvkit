@@ -1,4 +1,4 @@
-// NoteCV / 轻记简历 纯白晴蓝全白标登录、注册与找回密码页（100% 停留在自有域名 notecv.com，零第三方品牌暴露）
+// NoteCV / 轻记简历 方案 A 纯白无框极简登录、注册与找回密码页（100% 停留在自有域名 notecv.com，零外框卡片、零双层套娃 Tab）
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { brandDisplayName } from '../../../../shared/brand'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
@@ -74,7 +74,10 @@ const PROVIDER_LABELS: Readonly<Record<string, string>> = {
   discord: 'Discord',
 }
 
-async function postAuthJson(path: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+async function postAuthJson(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const res = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
@@ -144,13 +147,11 @@ export default function AuthPage({
     }
   }
 
-  // 已登录直接回到目标页面
   useEffect(() => {
     if (isAuthed) navigateBackToTarget()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthed])
 
-  // 拉取同域 BFF 白标配置（自动感知后台开启的密码/验证码/社交登录与人机验证）
   useEffect(() => {
     let alive = true
     fetch('/api/auth/config', { credentials: 'same-origin' })
@@ -169,7 +170,6 @@ export default function AuthPage({
     }
   }, [])
 
-  // 验证码倒计时
   useEffect(() => {
     if (cooldown <= 0) return
     const id = window.setInterval(() => {
@@ -178,7 +178,6 @@ export default function AuthPage({
     return () => window.clearInterval(id)
   }, [cooldown])
 
-  // 若 Z Account 后台开启了 Turnstile，按需自动挂载小组件
   const siteKey = config.security?.turnstileConfigured ? config.security.turnstileSiteKey || '' : ''
   useEffect(() => {
     if (!siteKey || !turnstileRef.current) return
@@ -443,27 +442,46 @@ export default function AuthPage({
     }
   }
 
-  const switchMainTab = (next: 'login' | 'register') => {
-    setErr('')
-    setInfo('')
-    setOtp('')
-    setMode(next)
-  }
+  const pageTitle =
+    mode === 'login'
+      ? signInMethod === 'otp'
+        ? copy.otpSignInTitle
+        : copy.signInTitle
+      : mode === 'register'
+        ? copy.registerTitle
+        : mode === 'verify'
+          ? copy.verifyTitle
+          : copy.resetTitle
+
+  const pageSub =
+    mode === 'login'
+      ? signInMethod === 'otp'
+        ? copy.otpSignInSub
+        : copy.signInSub
+      : mode === 'register'
+        ? copy.registerSub
+        : mode === 'verify'
+          ? `${copy.verifySub} ${email}`
+          : copy.resetSub
+
+  const hasAlternativeActions =
+    (mode === 'login' && ((allowPassword && allowOtp) || socialProviders.length > 0)) ||
+    (mode === 'register' && socialProviders.length > 0)
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 极简 60px 纯白顶栏 */}
-      <header className="h-[60px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1320px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* 全站统一 64px 纯白顶栏 */}
+      <header className="h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <a
             href={homePath}
             onClick={e => {
               e.preventDefault()
               navigate({ page: 'landing' })
             }}
-            className="inline-flex items-center gap-2 font-bold text-[16px] text-[var(--ink-primary)]"
+            className="inline-flex items-center gap-2.5 font-semibold text-[16.5px] text-[var(--ink-primary)]"
           >
-            <BrandMark size={22} />
+            <BrandMark size={24} />
             <span>{brandLabel}</span>
           </a>
 
@@ -473,336 +491,315 @@ export default function AuthPage({
               icon={dark ? 'sun' : 'moon'}
               label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
               size="sm"
-              className="rounded-full"
               onClick={toggleDark}
             />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="rounded-full"
-              onClick={() => navigate({ page: 'templates' })}
-            >
+            <Button variant="ghost" size="sm" onClick={() => navigate({ page: 'landing' })}>
               {copy.backHome}
             </Button>
           </div>
         </div>
       </header>
 
-      {/* 居中纯净登录卡片 */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-14 bg-[var(--surface-sky)]/45">
-        <div className="w-full max-w-[432px] space-y-5">
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-6 sm:p-8 space-y-6">
-            {/* 品牌抬头 */}
-            <div className="space-y-1.5 text-center">
-              <div className="inline-flex items-center justify-center w-11 h-11 rounded-[var(--radius-lg)] bg-[var(--surface-sky)] border border-[var(--border-default)] mb-1">
-                <BrandMark size={26} />
-              </div>
-              <h1 className="text-[22px] font-bold text-[var(--ink-primary)] leading-tight">
-                {mode === 'login'
-                  ? copy.signInTitle
-                  : mode === 'register'
-                    ? copy.registerTitle
-                    : mode === 'verify'
-                      ? copy.verifyTitle
-                      : copy.resetTitle}
-              </h1>
-              <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">
-                {mode === 'login'
-                  ? copy.signInSub
-                  : mode === 'register'
-                    ? copy.registerSub
-                    : mode === 'verify'
-                      ? `${copy.verifySub} ${email}`
-                      : copy.resetSub}
-              </p>
+      {/* 方案 A · 100% 纯白无框极简居中表单（零外框、零灰蓝底色、零双层套娃 Tab） */}
+      <main className="flex-1 flex items-center justify-center px-5 py-12 sm:py-16 bg-[var(--surface-card)]">
+        <div className="w-full max-w-[376px]">
+          {/* 纯净品牌主标与单行副标题 */}
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center mb-4">
+              <BrandMark size={36} />
             </div>
+            <h1 className="text-[26px] font-semibold text-[var(--ink-primary)] leading-tight">
+              {pageTitle}
+            </h1>
+            <p className="text-[14px] text-[var(--ink-muted)] mt-2 leading-relaxed">
+              {pageSub}
+            </p>
+          </div>
 
-            {/* 登录 / 注册主切换 */}
-            {(mode === 'login' || mode === 'register') && (
-              <div className="grid grid-cols-2 p-1 rounded-[var(--radius-lg)] bg-[var(--surface-subtle)] border border-[var(--border-default)]">
-                <button
-                  type="button"
-                  aria-pressed={mode === 'login'}
-                  onClick={() => switchMainTab('login')}
-                  className={`h-8 rounded-[var(--radius-md)] text-[13px] font-semibold cursor-pointer transition-colors ${
-                    mode === 'login'
-                      ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {copy.tabSignIn}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mode === 'register'}
-                  onClick={() => switchMainTab('register')}
-                  className={`h-8 rounded-[var(--radius-md)] text-[13px] font-semibold cursor-pointer transition-colors ${
-                    mode === 'register'
-                      ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border border-[var(--border-default)]'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {copy.tabRegister}
-                </button>
+          {err && (
+            <div className="mb-4">
+              <Alert tone="danger">{err}</Alert>
+            </div>
+          )}
+          {info && (
+            <div className="mb-4">
+              <Alert tone="success">{info}</Alert>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {mode === 'register' && (
+              <div className="space-y-1.5">
+                <label htmlFor="auth-name" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                  {copy.nameLabel}
+                </label>
+                <Input
+                  id="auth-name"
+                  controlSize="lg"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder={copy.namePlaceholder}
+                />
               </div>
             )}
 
-            {/* 社交 OAuth 按钮（Z Account 后台开启 Google / GitHub / Apple / Discord 后自动出现） */}
-            {(mode === 'login' || mode === 'register') && socialProviders.length > 0 && (
-              <div className="space-y-4">
-                <div className={`grid gap-2.5 ${socialProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                  {socialProviders.map(provider => (
-                    <a
-                      key={provider}
-                      href={`/api/auth/oauth/${encodeURIComponent(provider)}?returnTo=${encodeURIComponent(returnTo)}`}
-                      className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[13px] font-semibold text-[var(--ink-primary)] transition-colors"
-                    >
-                      <SocialIcon provider={provider} />
-                      <span>{PROVIDER_LABELS[provider] || provider}</span>
-                    </a>
-                  ))}
-                </div>
-                <div className="relative flex items-center justify-center">
-                  <div className="w-full border-t border-[var(--border-default)]" />
-                  <span className="px-3 text-[11.5px] text-[var(--ink-muted)] bg-[var(--surface-card)] shrink-0">
-                    {copy.orContinueWith}
-                  </span>
-                  <div className="w-full border-t border-[var(--border-default)]" />
-                </div>
+            {mode !== 'verify' && (
+              <div className="space-y-1.5">
+                <label htmlFor="auth-email" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                  {copy.emailLabel}
+                </label>
+                <Input
+                  id="auth-email"
+                  controlSize="lg"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder={copy.emailPlaceholder}
+                />
               </div>
             )}
 
-            {err && <Alert tone="danger">{err}</Alert>}
-            {info && <Alert tone="success">{info}</Alert>}
-
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {/* 登录方式子切换：密码 vs 邮箱验证码 */}
-              {mode === 'login' && allowPassword && allowOtp && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={signInMethod === 'password'}
-                    onClick={() => {
-                      setSignInMethod('password')
-                      setErr('')
-                    }}
-                    className={`h-7 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
-                      signInMethod === 'password'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                        : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]'
-                    }`}
-                  >
-                    {copy.methodPassword}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={signInMethod === 'otp'}
-                    onClick={() => {
-                      setSignInMethod('otp')
-                      setErr('')
-                    }}
-                    className={`h-7 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
-                      signInMethod === 'otp'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                        : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]'
-                    }`}
-                  >
-                    {copy.methodOtp}
-                  </button>
-                </div>
-              )}
-
-              {/* 注册昵称 */}
-              {mode === 'register' && (
-                <div className="space-y-1.5">
-                  <label htmlFor="auth-name" className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
-                    {copy.nameLabel}
+            {((mode === 'login' && signInMethod === 'password') || mode === 'register') && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="auth-password" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                    {copy.passwordLabel}
                   </label>
-                  <Input
-                    id="auth-name"
-                    type="text"
-                    autoComplete="name"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    placeholder={copy.namePlaceholder}
-                  />
-                </div>
-              )}
-
-              {/* 邮箱（验证步不可修改，可点更换邮箱返回） */}
-              {mode !== 'verify' && (
-                <div className="space-y-1.5">
-                  <label htmlFor="auth-email" className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
-                    {copy.emailLabel}
-                  </label>
-                  <Input
-                    id="auth-email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    placeholder={copy.emailPlaceholder}
-                  />
-                </div>
-              )}
-
-              {/* 密码输入（密码登录 或 注册） */}
-              {((mode === 'login' && signInMethod === 'password') || mode === 'register') && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="auth-password" className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
-                      {copy.passwordLabel}
-                    </label>
-                    {mode === 'login' && allowOtp && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMode('reset')
-                          setErr('')
-                          setInfo('')
-                          setOtp('')
-                        }}
-                        className="text-[12px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
-                      >
-                        {copy.forgotPassword}
-                      </button>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <Input
-                      id="auth-password"
-                      type={showPwd ? 'text' : 'password'}
-                      autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                      required
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      placeholder={mode === 'register' ? copy.newPasswordPlaceholder : copy.passwordPlaceholder}
-                      className="pr-10"
-                    />
+                  {mode === 'login' && allowOtp && (
                     <button
                       type="button"
-                      aria-label={showPwd ? 'Hide password' : 'Show password'}
-                      onClick={() => setShowPwd(v => !v)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-                    >
-                      <Icon name={showPwd ? 'eye-off' : 'eye'} size={15} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* 验证码输入（验证码登录 / 注册核验 / 找回密码） */}
-              {((mode === 'login' && signInMethod === 'otp') || mode === 'verify' || mode === 'reset') && (
-                <div className="space-y-1.5">
-                  <label htmlFor="auth-otp" className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
-                    {copy.otpLabel}
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="auth-otp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={8}
-                      value={otp}
-                      onChange={e => setOtp(e.target.value.replace(/\s+/g, ''))}
-                      placeholder={copy.otpPlaceholder}
-                      className="font-studio-mono tracking-widest"
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="md"
-                      className="shrink-0"
-                      disabled={sendingOtp || cooldown > 0}
                       onClick={() => {
-                        if (mode === 'verify') void handleResendRegister()
-                        else void handleSendOtp(mode === 'reset' ? 'reset_password' : 'login')
+                        setMode('reset')
+                        setErr('')
+                        setInfo('')
+                        setOtp('')
                       }}
+                      className="text-[13px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
                     >
-                      {sendingOtp
-                        ? copy.sending
-                        : cooldown > 0
-                          ? copy.resendCode.replace('{sec}', String(cooldown))
-                          : copy.sendCode}
-                    </Button>
-                  </div>
-                  {mode === 'login' && signInMethod === 'otp' && (
-                    <p className="text-[11.5px] text-[var(--ink-muted)]">{copy.otpAutoCreateHint}</p>
+                      {copy.forgotPassword}
+                    </button>
                   )}
                 </div>
-              )}
-
-              {/* 重置密码的新密码输入框 */}
-              {mode === 'reset' && (
-                <div className="space-y-1.5">
-                  <label htmlFor="auth-new-pwd" className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
-                    {copy.newPasswordLabel}
-                  </label>
+                <div className="relative">
                   <Input
-                    id="auth-new-pwd"
+                    id="auth-password"
+                    controlSize="lg"
                     type={showPwd ? 'text' : 'password'}
-                    autoComplete="new-password"
+                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                     required
-                    value={newPassword}
-                    onChange={e => setNewPassword(e.target.value)}
-                    placeholder={copy.newPasswordPlaceholder}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder={mode === 'register' ? copy.newPasswordPlaceholder : copy.passwordPlaceholder}
+                    className="pr-10"
                   />
-                </div>
-              )}
-
-              {/* Turnstile 容器（仅在 Z Account 后台配置了人机验证时渲染） */}
-              {siteKey && mode !== 'verify' && <div ref={turnstileRef} className="pt-1" />}
-
-              <Button type="submit" variant="primary" size="lg" loading={busy} className="w-full">
-                {busy
-                  ? copy.submitting
-                  : mode === 'login'
-                    ? copy.submitSignIn
-                    : mode === 'register'
-                      ? copy.submitRegister
-                      : mode === 'verify'
-                        ? copy.submitVerify
-                        : copy.submitReset}
-              </Button>
-
-              {(mode === 'verify' || mode === 'reset') && (
-                <div className="text-center">
                   <button
                     type="button"
+                    aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPwd(v => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                  >
+                    <Icon name={showPwd ? 'eye-off' : 'eye'} size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {((mode === 'login' && signInMethod === 'otp') || mode === 'verify' || mode === 'reset') && (
+              <div className="space-y-1.5">
+                <label htmlFor="auth-otp" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                  {copy.otpLabel}
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <Input
+                    id="auth-otp"
+                    controlSize="lg"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={8}
+                    value={otp}
+                    onChange={e => setOtp(e.target.value.replace(/\s+/g, ''))}
+                    placeholder={copy.otpPlaceholder}
+                    className="font-studio-mono tracking-[0.18em] text-[15px]"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    className="shrink-0 px-4 text-[13px]"
+                    disabled={sendingOtp || cooldown > 0}
                     onClick={() => {
-                      setMode(mode === 'verify' ? 'register' : 'login')
+                      if (mode === 'verify') void handleResendRegister()
+                      else void handleSendOtp(mode === 'reset' ? 'reset_password' : 'login')
+                    }}
+                  >
+                    {sendingOtp
+                      ? copy.sending
+                      : cooldown > 0
+                        ? copy.resendCode.replace('{sec}', String(cooldown))
+                        : copy.sendCode}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {mode === 'reset' && (
+              <div className="space-y-1.5">
+                <label htmlFor="auth-new-pwd" className="block text-[13px] font-medium text-[var(--ink-primary)]">
+                  {copy.newPasswordLabel}
+                </label>
+                <Input
+                  id="auth-new-pwd"
+                  controlSize="lg"
+                  type={showPwd ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                  placeholder={copy.newPasswordPlaceholder}
+                />
+              </div>
+            )}
+
+            {siteKey && mode !== 'verify' && <div ref={turnstileRef} className="pt-1" />}
+
+            <Button type="submit" variant="primary" size="lg" loading={busy} className="w-full mt-1">
+              {busy
+                ? copy.submitting
+                : mode === 'login'
+                  ? copy.submitSignIn
+                  : mode === 'register'
+                    ? copy.submitRegister
+                    : mode === 'verify'
+                      ? copy.submitVerify
+                      : copy.submitReset}
+            </Button>
+          </form>
+
+          {/* 极简替代登录方式（验证码切换 + 后台开启的 OAuth 社交按钮） */}
+          {hasAlternativeActions && (
+            <>
+              <div className="relative flex items-center justify-center my-5">
+                <div className="w-full border-t border-[var(--border-default)]" />
+                <span className="px-3.5 text-[12.5px] text-[var(--ink-muted)] bg-[var(--surface-card)] shrink-0">
+                  {copy.orDivider}
+                </span>
+                <div className="w-full border-t border-[var(--border-default)]" />
+              </div>
+
+              <div className="space-y-2.5">
+                {mode === 'login' && allowPassword && allowOtp && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    icon={signInMethod === 'password' ? 'mail' : 'lock'}
+                    className="w-full text-[13.5px]"
+                    onClick={() => {
+                      setSignInMethod(m => (m === 'password' ? 'otp' : 'password'))
                       setErr('')
                       setInfo('')
                     }}
-                    className="text-[12.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
-                    ← {mode === 'verify' ? copy.changeEmail : copy.backToSignIn}
-                  </button>
-                </div>
-              )}
-            </form>
-          </div>
+                    {signInMethod === 'password' ? copy.switchToOtp : copy.switchToPassword}
+                  </Button>
+                )}
 
-          {/* 底部免登录退出通道 + 合规条款 */}
-          <div className="text-center space-y-2.5 text-[12px] text-[var(--ink-muted)]">
+                {socialProviders.length > 0 && (
+                  <div className={`grid gap-2.5 ${socialProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {socialProviders.map(provider => (
+                      <a
+                        key={provider}
+                        href={`/api/auth/oauth/${encodeURIComponent(provider)}?returnTo=${encodeURIComponent(returnTo)}`}
+                        className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-full border border-[var(--border-control)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors"
+                      >
+                        <SocialIcon provider={provider} />
+                        <span>{PROVIDER_LABELS[provider] || provider}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* 底部轻量切换、免登录通道与条款 */}
+          <div className="mt-7 text-center space-y-3 text-[13.5px] text-[var(--ink-secondary)]">
+            {mode === 'login' ? (
+              <div>
+                <span>{copy.noAccountPrompt} </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register')
+                    setErr('')
+                    setInfo('')
+                    setOtp('')
+                  }}
+                  className="font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
+                >
+                  {copy.createAccountLink}
+                </button>
+              </div>
+            ) : mode === 'register' ? (
+              <div>
+                <span>{copy.hasAccountPrompt} </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login')
+                    setErr('')
+                    setInfo('')
+                    setOtp('')
+                  }}
+                  className="font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
+                >
+                  {copy.signInLink}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(mode === 'verify' ? 'register' : 'login')
+                    setErr('')
+                    setInfo('')
+                  }}
+                  className="font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
+                >
+                  ← {mode === 'verify' ? copy.changeEmail : copy.backToSignIn}
+                </button>
+              </div>
+            )}
+
             <div>
               <button
                 type="button"
                 onClick={navigateBackToTarget}
-                className="font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
                 {copy.continueGuest} →
               </button>
             </div>
-            <p>
+
+            <p className="text-[12px] text-[var(--ink-muted)] pt-1">
               {copy.legalPrefix}{' '}
-              <a href={isZh ? '/terms' : '/en/terms'} className="underline hover:text-[var(--ink-primary)]">
+              <a
+                href={isZh ? '/terms' : '/en/terms'}
+                className="underline underline-offset-2 hover:text-[var(--ink-primary)]"
+              >
                 {copy.terms}
               </a>{' '}
               {copy.and}{' '}
-              <a href={isZh ? '/privacy' : '/en/privacy'} className="underline hover:text-[var(--ink-primary)]">
+              <a
+                href={isZh ? '/privacy' : '/en/privacy'}
+                className="underline underline-offset-2 hover:text-[var(--ink-primary)]"
+              >
                 {copy.privacy}
               </a>
             </p>

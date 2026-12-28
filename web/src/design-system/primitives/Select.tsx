@@ -47,9 +47,9 @@ export interface SelectProps {
 
 const SIZE_CLS: Record<SelectSize, string> = {
   xs: 'h-6 px-2 text-[11px] rounded-[var(--radius-sm)]',
-  sm: 'h-8 px-2.5 text-[12.5px] rounded-[var(--radius-md)]',
-  md: 'h-9 px-3 text-[13px] rounded-[var(--radius-md)]',
-  lg: 'h-10 px-3.5 text-[13.5px] rounded-[var(--radius-lg)]',
+  sm: 'h-8 px-3 text-[12.5px] rounded-[var(--radius-md)]',
+  md: 'h-10 px-3.5 text-[13.5px] rounded-[var(--radius-lg)]',
+  lg: 'h-11 px-4 text-[14px] rounded-[var(--radius-lg)]',
 }
 
 function encodeVal(v: string): string {
@@ -152,7 +152,7 @@ export function Select({
   return (
     <div className={`flex flex-col gap-1 min-w-0 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[12.5px] font-medium text-[var(--ink-primary)]">
           {label}
         </label>
       )}
@@ -171,8 +171,8 @@ export function Select({
           aria-label={!label ? resolvedAriaLabel : undefined}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={descId}
-          className={`w-full inline-flex items-center justify-between gap-1.5 border bg-[var(--surface-subtle)] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] data-[popup-open]:bg-[var(--surface-card)] data-[popup-open]:border-[var(--brand-ring)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${SIZE_CLS[controlSize]} ${
-            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-default)]'
+          className={`w-full inline-flex items-center justify-between gap-1.5 border bg-[var(--surface-card)] text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] data-[popup-open]:bg-[var(--surface-card)] data-[popup-open]:border-[var(--brand-ring)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${SIZE_CLS[controlSize]} ${
+            error ? 'border-[var(--status-danger-fg)]' : 'border-[var(--border-control)]'
           } ${className}`}
         >
           <span

@@ -1,4 +1,4 @@
-// 表单输入原语：Figma UI3 填充色块控件（浅灰填底 + 清晰 --border-control 边界 + 浅/深双色电光蓝精准聚焦边 + SearchInput）
+// 表单输入原语：NoteCV v4 纯白晴蓝细边输入控件（纯白底 #FFFFFF + 细晴灰边 + 晴蓝精准聚焦边 + SearchInput）
 import {
   useId,
   type InputHTMLAttributes,
@@ -15,13 +15,13 @@ interface FieldChromeProps {
 }
 
 const CONTROL_BASE =
-  'w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] px-3 transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
+  'w-full rounded-[var(--radius-lg)] border bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] px-3.5 transition-colors duration-150 hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] disabled:opacity-50 disabled:cursor-not-allowed'
 
 const CONTROL_SIZE_CLS: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
   xs: 'h-6 py-0 px-2 text-[11px] rounded-[var(--radius-sm)]',
-  sm: 'h-8 py-0 text-[12.5px]',
-  md: 'h-9 py-1.5 text-[13px]',
-  lg: 'h-10 py-2 text-[13.5px]',
+  sm: 'h-8 py-0 px-3 text-[12.5px] rounded-[var(--radius-md)]',
+  md: 'h-10 py-1.5 text-[13.5px]',
+  lg: 'h-11 py-2 text-[14px]',
 }
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement>, FieldChromeProps {}
@@ -42,7 +42,7 @@ export function Input({
   return (
     <div className={`flex flex-col gap-1 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[12.5px] font-medium text-[var(--ink-primary)]">
           {label}
         </label>
       )}
@@ -83,7 +83,7 @@ export function Textarea({
   return (
     <div className={`flex flex-col gap-1 ${wrapperClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="text-[11px] font-medium text-[var(--ink-secondary)]">
+        <label htmlFor={fieldId} className="text-[12.5px] font-medium text-[var(--ink-primary)]">
           {label}
         </label>
       )}
@@ -134,7 +134,7 @@ export function SearchInput({
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className={`w-full pl-9 pr-8 rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] ${sizeCls}`}
+        className={`w-full pl-9 pr-8 rounded-full border border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 hover:border-[var(--border-strong)] focus:outline-none focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] ${sizeCls}`}
       />
       {value && (
         <button

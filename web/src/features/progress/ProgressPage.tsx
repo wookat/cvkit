@@ -156,7 +156,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   const [view, setView] = useState<'table' | 'cards'>('table')
   const [stageFilter, setStageFilter] = useState<string>('全部')
   const [q, setQ] = useState('')
-  const [showAddForm, setShowAddForm] = useState(true)
+  const [showAddForm, setShowAddForm] = useState(false)
   const [f, setF] = useState({
     name: '',
     post: '',
@@ -579,25 +579,25 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
         }
       />
 
-      {/* 3-KPI 晴空纯扁平漏斗汇总条（纯白+晴雾+柔绿，零阴影） */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="px-4 sm:px-5 py-3.5 rounded-[var(--radius-xl)] bg-[var(--surface-subtle)] border border-[var(--border-default)] flex items-center justify-between gap-2">
-          <span className="text-[12.5px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
+      {/* 3-KPI 纯白细边汇总条（简洁克制，零色块堆砌） */}
+      <div className="grid grid-cols-3 gap-3.5">
+        <div className="px-5 py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-between gap-2">
+          <span className="text-[13px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
             {isEn ? 'Total' : isAcademic ? '总申请' : '总投递'}
           </span>
-          <span className="font-studio-mono text-[20px] font-semibold text-[var(--ink-primary)]">{list.length}</span>
+          <span className="font-studio-mono text-[22px] font-semibold text-[var(--ink-primary)]">{list.length}</span>
         </div>
-        <div className="px-4 sm:px-5 py-3.5 rounded-[var(--radius-xl)] bg-[var(--surface-sky)] border border-[var(--accent-border)]/70 flex items-center justify-between gap-2">
-          <span className="text-[12.5px] font-medium text-[var(--accent-fg)] whitespace-nowrap">
+        <div className="px-5 py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-between gap-2">
+          <span className="text-[13px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
             {isEn ? 'Interviewing' : '面试推进中'}
           </span>
-          <span className="font-studio-mono text-[20px] font-semibold text-[var(--accent-fg)]">{interviewingCount}</span>
+          <span className="font-studio-mono text-[22px] font-semibold text-[var(--accent-fg)]">{interviewingCount}</span>
         </div>
-        <div className="px-4 sm:px-5 py-3.5 rounded-[var(--radius-xl)] bg-[var(--status-success-bg)]/70 border border-[var(--status-success-border)]/80 flex items-center justify-between gap-2">
-          <span className="text-[12.5px] font-medium text-[var(--status-success-fg)] whitespace-nowrap">
+        <div className="px-5 py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-between gap-2">
+          <span className="text-[13px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
             {isAcademic ? 'Offer / Ad.' : '已拿 Offer'}
           </span>
-          <span className="font-studio-mono text-[20px] font-semibold text-[var(--status-success-fg)]">{offerCount}</span>
+          <span className="font-studio-mono text-[22px] font-semibold text-[var(--status-success-fg)]">{offerCount}</span>
         </div>
       </div>
 

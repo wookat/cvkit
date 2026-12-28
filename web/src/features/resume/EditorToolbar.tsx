@@ -159,7 +159,7 @@ export default function EditorToolbar({
   const mdModeActive = isProMode(editMode)
 
   return (
-    <header className="h-[52px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-3 sm:px-4 flex items-center gap-2">
+    <header className="h-[56px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 sm:px-5 flex items-center gap-2">
       {/* 左区：返回 + 左侧栏切换 + 填充态行内标题 + 保存态 */}
       <IconButton icon="arrow-left" label={t('editor.back')} size="sm" onClick={onBack} />
       <IconButton
@@ -191,11 +191,11 @@ export default function EditorToolbar({
         </span>
       )}
 
-      {/* 中区（桌面）：统一三段式编辑模式「填表编辑 | 画布直改 | Markdown」（Markdown 内原地切换预览与源码） */}
-      <div className="hidden lg:flex flex-1 items-center justify-center gap-1.5">
+      {/* 中区（桌面）：纯白晴蓝胶囊分段模式切换「填表编辑 | 画布直改 | Markdown」 */}
+      <div className="hidden lg:flex flex-1 items-center justify-center gap-2">
         <fieldset
           aria-label={(locale !== 'zh' && locale !== 'zh-TW') ? 'Resume editing mode' : '简历编辑模式'}
-          className="inline-flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] p-0.5 border-0 m-0"
+          className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-default)] p-0.5 m-0"
         >
           {(
             [
@@ -217,13 +217,13 @@ export default function EditorToolbar({
                 if (opt.value === 'md' && mdModeActive) return
                 onEditModeChange(opt.value)
               }}
-              className={`inline-flex items-center justify-center gap-1.5 h-6 px-2.5 rounded-[var(--radius-sm)] text-[12px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
+              className={`inline-flex items-center justify-center gap-1.5 h-7 px-3 rounded-full text-[12.5px] font-medium cursor-pointer transition-colors whitespace-nowrap border ${
                 opt.active
-                  ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] border-[var(--border-default)]'
+                  ? 'bg-[var(--surface-card)] text-[var(--accent-fg)] border-[var(--border-control)]'
                   : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              <Icon name={opt.icon} size={14} />
+              <Icon name={opt.icon} size={13.5} />
               <span>{opt.label}</span>
             </button>
           ))}

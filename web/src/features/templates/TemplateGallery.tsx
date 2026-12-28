@@ -9,7 +9,7 @@ import ResumeThumb from '../../components/ResumeThumb'
 import { api } from '../../core/api/client'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
-import { Badge, Button, Dialog, EmptyState, FilterBar, Icon, SearchInput, Skeleton, Tabs } from '../../design-system'
+import { Badge, Button, Dialog, EmptyState, Icon, Popover, SearchInput, Select, Skeleton, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
 import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
@@ -363,40 +363,33 @@ export default function TemplateGallery({
     [isZh],
   )
 
+  const granularFilterCount =
+    (filter.scenarioGroup ? 1 : 0) +
+    (filter.industry ? 1 : 0) +
+    (filter.style ? 1 : 0) +
+    (filter.withPhoto ? 1 : 0) +
+    (filter.multiPage ? 1 : 0) +
+    (filter.letterOnly ? 1 : 0) +
+    (filter.lang && filter.lang !== defaultLang ? 1 : 0)
+
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
-      {/* 标题、顶层频道切换（官方旗舰 200 / 社区原创 / 我的收藏）与搜索 */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 pb-5 border-b border-[var(--border-default)]">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 space-y-6">
+      {/* 极简呼吸感页头：标题与副标题在左，导入 + 搜索胶囊在右 */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-normal text-[var(--ink-primary)]">
+            <h1 className="text-[24px] font-semibold tracking-normal text-[var(--ink-primary)]">
               {tr('tpl.title')}
             </h1>
             <Badge tone="accent" size="md" className="font-studio-mono">
-              {tab === 'community'
-                ? `${shownCommunity.length} / ${communityTpls.length}`
-                : `${shown.length}`}
+              {tab === 'community' ? `${shownCommunity.length} / ${communityTpls.length}` : `${shown.length}`}
             </Badge>
           </div>
-          <p className="text-[13px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
+          <p className="text-[13.5px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          {onOpenResume && <QuickImportButton variant="secondary" size="sm" onImported={onOpenResume} />}
-          <Tabs
-            ariaLabel="模板频道"
-            value={tab}
-            onChange={v => {
-              setActiveScenario('')
-              setTab(v)
-            }}
-            options={[
-              { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
-              { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
-              { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
-            ]}
-          />
-
+        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+          {onOpenResume && <QuickImportButton variant="secondary" size="md" onImported={onOpenResume} />}
           <SearchInput
             value={q}
             onChange={val => {
@@ -405,22 +398,42 @@ export default function TemplateGallery({
             }}
             ariaLabel="搜索模板名称、行业、风格或语种"
             placeholder={tr('tpl.searchPlaceholder')}
-            className="w-full sm:w-60 min-w-[180px]"
+            className="w-full sm:w-64 min-w-[200px]"
           />
-
-          {hasFilter && (
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              {tr('tpl.clearFilter')}
-            </Button>
-          )}
         </div>
       </div>
 
-      {/* 快捷场景预设 + 四态排序栏 + 正交四轴零重叠筛选器 */}
-      <div className="space-y-2 pb-1">
-        {tab !== 'community' && (
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]/70">
-            <FilterBar label={!isZh ? 'Quick Pick' : '适合我的'} className="min-w-0 flex-1">
+      {/* 单行清爽场景筛选 + 频道切换 + 右侧「排序 + 更多筛选」弹出层（彻底告别 4 行压屏筛选条） */}
+      <div className="space-y-3 pb-4 border-b border-[var(--border-default)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {tab === 'community' ? (
+            <Tabs
+              ariaLabel="模板频道"
+              value={tab}
+              onChange={v => {
+                setActiveScenario('')
+                setTab(v)
+              }}
+              options={[
+                { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
+                { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
+                { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
+              ]}
+            />
+          ) : (
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+              <button
+                type="button"
+                aria-pressed={!activeScenario && !hasFilter}
+                onClick={resetFilters}
+                className={`h-8 px-3.5 rounded-full text-[13.5px] cursor-pointer transition-colors whitespace-nowrap ${
+                  !activeScenario && !hasFilter
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {tr('tpl.all')}
+              </button>
               {visiblePresets.map(preset => {
                 const selected = activeScenario === preset.id
                 return (
@@ -429,205 +442,206 @@ export default function TemplateGallery({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => applyScenario(preset)}
-                    className={`shrink-0 text-[12.5px] font-medium px-3 h-8 rounded-full border cursor-pointer transition-colors ${
+                    className={`h-8 px-3.5 rounded-full text-[13.5px] cursor-pointer transition-colors whitespace-nowrap ${
                       selected
-                        ? 'border-transparent bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                        : 'border-transparent bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {!isZh ? preset.labelEn : preset.labelZh}
                   </button>
                 )
               })}
-              {defaultLang !== 'en' && defaultLang !== 'zh' && (
-                <button
-                  type="button"
-                  aria-pressed={filter.lang === 'en'}
-                  onClick={() => {
-                    setActiveScenario('')
-                    setFilter(prev => ({ ...prev, lang: prev.lang === 'en' ? defaultLang : 'en' }))
-                  }}
-                  className={`shrink-0 text-[12.5px] font-medium px-3 h-8 rounded-full border cursor-pointer transition-colors ${
-                    filter.lang === 'en'
-                      ? 'border-transparent bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                      : 'border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  English
-                </button>
-              )}
-            </FilterBar>
+            </div>
+          )}
 
-            {/* 四态排序（默认推荐 / 猜你喜欢 / 使用最多 / 最热门） */}
-            <fieldset className="flex items-center gap-1 flex-wrap shrink-0 border-0 p-0 m-0" aria-label={tr('tpl.sortLabel')}>
-              <span className="text-[11px] font-medium text-[var(--ink-muted)] mr-1">{tr('tpl.sortLabel')}</span>
-              {SORT_OPTIONS.map(opt => {
-                const active = sortMode === opt.value
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSortMode(opt.value)}
-                    className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                        : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
-                    }`}
+          {/* 右侧：频道切换 / 排序下拉 / 更多精细筛选 Popover */}
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {tab !== 'community' && (
+              <Tabs
+                size="sm"
+                ariaLabel="模板频道"
+                value={tab}
+                onChange={v => {
+                  setActiveScenario('')
+                  setTab(v)
+                }}
+                options={[
+                  { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
+                  { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
+                  { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
+                ]}
+              />
+            )}
+
+            {tab !== 'community' && (
+              <Select
+                ariaLabel={tr('tpl.sortLabel')}
+                controlSize="sm"
+                wrapperClassName="w-[126px]"
+                className="rounded-full"
+                value={sortMode}
+                onValueChange={v => setSortMode(v as TemplateSortMode)}
+                options={SORT_OPTIONS.map(opt => ({ value: opt.value, label: tr(opt.labelKey) }))}
+              />
+            )}
+
+            {tab !== 'community' && (
+              <Popover
+                align="right"
+                panelClassName="w-[min(560px,92vw)] p-5 space-y-4"
+                trigger={({ open, toggle }) => (
+                  <Button
+                    variant={open || granularFilterCount > 0 ? 'accent' : 'secondary'}
+                    size="sm"
+                    icon="sliders"
+                    aria-expanded={open}
+                    onClick={toggle}
                   >
-                    {tr(opt.labelKey)}
-                  </button>
-                )
-              })}
-            </fieldset>
+                    <span>{!isZh ? 'More filters' : '更多筛选'}</span>
+                    {granularFilterCount > 0 && (
+                      <span className="font-studio-mono text-[11px] px-1.5 py-0.2 rounded-full bg-[var(--action-primary-bg)] text-white">
+                        {granularFilterCount}
+                      </span>
+                    )}
+                  </Button>
+                )}
+              >
+                {close => (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)]">
+                      <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                        {!isZh ? 'Refine templates' : '精细筛选模板'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {hasFilter && (
+                          <Button variant="ghost" size="xs" onClick={resetFilters}>
+                            {tr('tpl.clearFilter')}
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="xs" icon="x" onClick={close} aria-label="关闭筛选" />
+                      </div>
+                    </div>
+
+                    {/* 场景 */}
+                    <div className="space-y-1.5">
+                      <div className="text-[12px] font-medium text-[var(--ink-muted)]">{tr('tpl.axisScenario')}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {visibleScenarioAxes.map(opt => {
+                          const selected = filter.scenarioGroup === opt.id
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveScenario('')
+                                setFilter(prev => ({ ...prev, scenarioGroup: selected ? undefined : opt.id }))
+                              }}
+                              className={`h-7 px-3 rounded-full text-[12px] cursor-pointer transition-colors ${
+                                selected
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)]'
+                              }`}
+                            >
+                              {!isZh ? opt.labelEn : opt.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 行业 */}
+                    <div className="space-y-1.5">
+                      <div className="text-[12px] font-medium text-[var(--ink-muted)]">{tr('tpl.axisIndustry')}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {INDUSTRY_AXES.map(opt => {
+                          const selected = filter.industry === opt.id
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveScenario('')
+                                setFilter(prev => ({ ...prev, industry: selected ? undefined : opt.id }))
+                              }}
+                              className={`h-7 px-3 rounded-full text-[12px] cursor-pointer transition-colors ${
+                                selected
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)]'
+                              }`}
+                            >
+                              {!isZh ? opt.labelEn : opt.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 风格与版式属性 */}
+                    <div className="space-y-1.5">
+                      <div className="text-[12px] font-medium text-[var(--ink-muted)]">{tr('tpl.axisStyle')}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {STYLE_AXES.map(opt => {
+                          const selected = filter.style === opt.id
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveScenario('')
+                                setFilter(prev => ({ ...prev, style: selected ? undefined : opt.id }))
+                              }}
+                              className={`h-7 px-3 rounded-full text-[12px] cursor-pointer transition-colors ${
+                                selected
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)]'
+                              }`}
+                            >
+                              {!isZh ? opt.labelEn : opt.label}
+                            </button>
+                          )
+                        })}
+                        {(
+                          [
+                            ['withPhoto', 'tpl.togglePhoto'],
+                            ['multiPage', 'tpl.toggleMultiPage'],
+                            ['letterOnly', 'tpl.toggleLetter'],
+                          ] as const
+                        ).map(([key, labelKey]) => {
+                          const active = Boolean(filter[key])
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setActiveScenario('')
+                                setFilter(prev => ({ ...prev, [key]: !prev[key] }))
+                              }}
+                              className={`h-7 px-3 rounded-full text-[12px] cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)]'
+                              }`}
+                            >
+                              {tr(labelKey)}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Popover>
+            )}
+
+            {hasFilter && (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                {tr('tpl.clearFilter')}
+              </Button>
+            )}
           </div>
-        )}
-
-        {tab !== 'community' && (
-          <>
-            {/* 轴 1：求职场景 */}
-            <FilterBar label={tr('tpl.axisScenario')}>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveScenario('')
-                  setFilter(prev => ({ ...prev, scenarioGroup: undefined }))
-                }}
-                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                  !filter.scenarioGroup
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {tr('tpl.all')}
-              </button>
-              {visibleScenarioAxes.map(opt => {
-                const selected = filter.scenarioGroup === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveScenario('')
-                      setFilter(prev => ({ ...prev, scenarioGroup: selected ? undefined : opt.id }))
-                    }}
-                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                      selected
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.label}
-                  </button>
-                )
-              })}
-            </FilterBar>
-
-            {/* 轴 3：纯行业方向（7 大类，与场景零重叠） */}
-            <FilterBar label={tr('tpl.axisIndustry')}>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveScenario('')
-                  setFilter(prev => ({ ...prev, industry: undefined }))
-                }}
-                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                  !filter.industry
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {tr('tpl.all')}
-              </button>
-              {INDUSTRY_AXES.map(opt => {
-                const selected = filter.industry === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveScenario('')
-                      setFilter(prev => ({ ...prev, industry: selected ? undefined : opt.id }))
-                    }}
-                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                      selected
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.label}
-                  </button>
-                )
-              })}
-            </FilterBar>
-
-            {/* 轴 4：纯视觉风格（7 大类）+ 版式属性切换（带证件照 / 多页 / US Letter） */}
-            <FilterBar label={tr('tpl.axisStyle')}>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveScenario('')
-                  setFilter(prev => ({ ...prev, style: undefined }))
-                }}
-                className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                  !filter.style
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {tr('tpl.all')}
-              </button>
-              {STYLE_AXES.map(opt => {
-                const selected = filter.style === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveScenario('')
-                      setFilter(prev => ({ ...prev, style: selected ? undefined : opt.id }))
-                    }}
-                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full cursor-pointer transition-colors ${
-                      selected
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
-                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {(locale !== 'zh' && locale !== 'zh-TW') ? opt.labelEn : opt.label}
-                  </button>
-                )
-              })}
-              <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
-              {(
-                [
-                  ['withPhoto', 'tpl.togglePhoto'],
-                  ['multiPage', 'tpl.toggleMultiPage'],
-                  ['letterOnly', 'tpl.toggleLetter'],
-                ] as const
-              ).map(([key, labelKey]) => {
-                const active = Boolean(filter[key])
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setActiveScenario('')
-                      setFilter(prev => ({ ...prev, [key]: !prev[key] }))
-                    }}
-                    className={`shrink-0 text-[12px] font-medium px-3 h-7 rounded-full border cursor-pointer transition-colors ${
-                      active
-                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                        : 'border-[var(--border-default)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {tr(labelKey)}
-                  </button>
-                )
-              })}
-            </FilterBar>
-          </>
-        )}
+        </div>
       </div>
 
       {/* 4 列柔和色块舞台（社区原创 / 官方旗舰 / 我的收藏 · 零投影 · 100% 真实 WebP 封面） */}

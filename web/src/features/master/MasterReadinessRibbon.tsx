@@ -37,7 +37,7 @@ export default function MasterReadinessRibbon({
   return (
     <section
       aria-label={isEn ? 'Master CV readiness overview' : '大简历母库状态概览'}
-      className="relative overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface-sky)] border border-[var(--accent-border)]/70 px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3.5"
+      className="relative overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
     >
       {/* 极轻纯扁平装饰弧线（无阴影、无渐变发光） */}
       <svg

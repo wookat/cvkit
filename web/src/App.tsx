@@ -345,133 +345,137 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 60px 纯白极简顶栏（零投影、1px 极细柔蓝底线、圆润清爽导航与用户胶囊） */}
-      <header className="sticky top-0 z-[var(--z-header)] h-[60px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1360px] mx-auto h-full px-4 sm:px-6 flex items-center gap-3">
-          <button
-            type="button"
-            title={t('nav.homeTitle')}
-            onClick={() => navigate({ page: 'landing' })}
-            className="inline-flex items-center gap-2 font-semibold text-[15px] tracking-normal text-[var(--ink-primary)] mr-1 sm:mr-3 cursor-pointer shrink-0"
-          >
-            <BrandMark size={20} />
-            <span>{brandDisplayName(locale)}</span>
-          </button>
+      {/* 全站统一 64px 纯白顶栏（零投影、2px 晴蓝细线选中态、去图标堆砌、与首页和登录页同源） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6 h-full min-w-0">
+            <button
+              type="button"
+              title={t('nav.homeTitle')}
+              onClick={() => navigate({ page: 'landing' })}
+              className="inline-flex items-center gap-2.5 font-semibold text-[16.5px] tracking-normal text-[var(--ink-primary)] cursor-pointer shrink-0"
+            >
+              <BrandMark size={24} />
+              <span>{brandDisplayName(locale)}</span>
+            </button>
 
-          <span className="lg:hidden text-xs font-medium text-[var(--ink-secondary)] truncate">
-            {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : brandDisplayName(locale)}
-          </span>
+            <span className="lg:hidden text-[13px] font-medium text-[var(--ink-secondary)] truncate">
+              {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : brandDisplayName(locale)}
+            </span>
 
-          <nav aria-label="主导航" className="hidden lg:flex items-center gap-1.5">
-            {CORE_TABS.map(tab => {
-              const active = route.page === tab.key
-              return (
+            <nav aria-label="主导航" className="hidden lg:flex items-center gap-1 h-full">
+              {CORE_TABS.map(tab => {
+                const active = route.page === tab.key
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => navigate({ page: tab.key })}
+                    className={`relative h-full px-3.5 inline-flex items-center text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                      active
+                        ? 'text-[var(--action-primary-bg)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <span>{t(tab.labelKey)}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-[-1px] left-3.5 right-3.5 h-[2px] rounded-full bg-[var(--action-primary-bg)]"
+                      />
+                    )}
+                  </button>
+                )
+              })}
+
+              <DropdownMenu
+                align="left"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-haspopup="menu"
+                    onClick={toggle}
+                    className={`relative h-full px-3.5 inline-flex items-center gap-1 text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                      route.page === 'community' || route.page === 'docs'
+                        ? 'text-[var(--action-primary-bg)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    <span>{t('nav.discover')}</span>
+                    <Icon name="chevron-down" size={13} />
+                    {(route.page === 'community' || route.page === 'docs') && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-[-1px] left-3.5 right-3.5 h-[2px] rounded-full bg-[var(--action-primary-bg)]"
+                      />
+                    )}
+                  </button>
+                )}
+                items={[
+                  {
+                    id: 'community',
+                    label: t('nav.community'),
+                    icon: 'book-open',
+                    onSelect: () => navigate({ page: 'community' }),
+                  },
+                  {
+                    id: 'docs',
+                    label: t('nav.docs'),
+                    icon: 'file-text',
+                    onSelect: () => navigate({ page: 'docs' }),
+                  },
+                  {
+                    id: 'gallery',
+                    label: t('nav.gallery'),
+                    icon: 'external-link',
+                    href: '/gallery',
+                    external: true,
+                    dividerBefore: true,
+                  },
+                ]}
+              />
+
+              {me?.canReadAdmin && (
                 <button
-                  key={tab.key}
                   type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => navigate({ page: tab.key })}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                  aria-current={route.page === 'admin' ? 'page' : undefined}
+                  onClick={() => navigate({ page: 'admin' })}
+                  className={`relative h-full px-3.5 inline-flex items-center text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                    route.page === 'admin'
+                      ? 'text-[var(--action-primary-bg)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <Icon name={tab.icon} size={14} />
-                  <span>{t(tab.labelKey)}</span>
-                </button>
-              )
-            })}
-
-            <DropdownMenu
-              align="left"
-              trigger={({ open, toggle }) => (
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-haspopup="menu"
-                  onClick={toggle}
-                  className={`inline-flex items-center gap-1 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                    route.page === 'community'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
-                  }`}
-                >
-                  <span>{t('nav.discover')}</span>
-                  <Icon name="chevron-down" size={13} />
+                  <span>{t('nav.admin')}</span>
+                  {route.page === 'admin' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-[-1px] left-3.5 right-3.5 h-[2px] rounded-full bg-[var(--action-primary-bg)]"
+                    />
+                  )}
                 </button>
               )}
-              items={[
-                {
-                  id: 'community',
-                  label: t('nav.community'),
-                  icon: 'book-open',
-                  onSelect: () => navigate({ page: 'community' }),
-                },
-                {
-                  id: 'gallery',
-                  label: t('nav.gallery'),
-                  icon: 'external-link',
-                  href: '/gallery',
-                  external: true,
-                },
-              ]}
-            />
+            </nav>
+          </div>
 
-            <button
-              type="button"
-              aria-current={route.page === 'docs' ? 'page' : undefined}
-              onClick={() => navigate({ page: 'docs' })}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                route.page === 'docs'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
-              }`}
-            >
-              <Icon name="book-open" size={14} />
-              <span>{t('nav.docs')}</span>
-            </button>
-
-            {me?.canReadAdmin && (
-              <button
-                type="button"
-                aria-current={route.page === 'admin' ? 'page' : undefined}
-                onClick={() => navigate({ page: 'admin' })}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                  route.page === 'admin'
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-semibold'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
-                }`}
-              >
-                <Icon name="shield" size={14} />
-                <span>{t('nav.admin')}</span>
-              </button>
-            )}
-          </nav>
-
-          <div className="flex-1" />
-
-          {/* 右侧清爽操作区：圆润搜索胶囊 + 继续编辑 + 中/EN 切换 + 深浅切换 + 柔和用户胶囊 */}
+          {/* 右侧克制操作区：快捷命令图标 + 继续编辑 + 语言 + 深浅 + 柔和用户胶囊/登录 */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <IconButton
+              icon="search"
+              label={`${t('nav.searchPlaceholder')} (⌘K)`}
+              size="sm"
+              className="hidden md:inline-flex"
               onClick={() => setCmdOpen(true)}
-              aria-label="打开全局命令面板"
-              className="hidden md:inline-flex items-center gap-2.5 h-8 px-3.5 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-[12.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
-            >
-              <Icon name="search" size={13.5} />
-              <span>{t('nav.searchPlaceholder')}</span>
-              <kbd className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-muted)]">
-                ⌘K
-              </kbd>
-            </button>
+            />
 
             {lastEditor && (
               <Button
                 variant="accent"
                 size="sm"
                 icon="edit"
-                className="hidden sm:inline-flex rounded-full"
+                className="hidden sm:inline-flex"
                 onClick={() =>
                   navigate({
                     page: 'editor',
@@ -490,7 +494,6 @@ export default function App() {
               icon={dark ? 'sun' : 'moon'}
               label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
               size="sm"
-              className="rounded-full"
               onClick={toggleDark}
             />
 
@@ -504,15 +507,14 @@ export default function App() {
                     aria-haspopup="menu"
                     aria-label="账号菜单"
                     onClick={toggle}
-                    className="inline-flex items-center gap-2 h-8 pl-1 pr-2.5 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-[var(--surface-card)] hover:bg-[var(--surface-sky)] border border-[var(--border-default)] hover:border-[var(--accent-border)] cursor-pointer transition-colors"
                   >
-                    <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[11.5px] font-semibold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[12px] font-semibold flex items-center justify-center">
                       {userInitial}
                     </span>
-                    <span className="hidden sm:inline text-[12.5px] font-medium text-[var(--ink-primary)] max-w-[110px] truncate">
+                    <span className="hidden sm:inline text-[13px] font-medium text-[var(--ink-primary)] max-w-[110px] truncate">
                       {me.name || me.email}
                     </span>
-                    <Badge tone={me.tier === 'free' ? 'neutral' : 'accent'}>{me.tier.toUpperCase()}</Badge>
                   </button>
                 )}
                 items={[
@@ -550,16 +552,11 @@ export default function App() {
               />
             ) : (
               <div className="flex items-center gap-1.5">
-                <IconButton
-                  icon="user"
-                  label={t('nav.account')}
-                  size="sm"
-                  className="rounded-full"
-                  onClick={() => navigate({ page: 'account' })}
-                />
-                <Button variant="primary" size="sm" className="rounded-full" onClick={() => login()}>
-                  <span className="hidden sm:inline">{t('nav.loginLocal')}</span>
-                  <span className="sm:hidden">{t('nav.login')}</span>
+                <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => navigate({ page: 'account' })}>
+                  {t('nav.account')}
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => login()}>
+                  {t('nav.login')}
                 </Button>
               </div>
             )}
@@ -569,7 +566,7 @@ export default function App() {
 
       {/* 状态与同步横幅 */}
       {(hasLocalToSync || syncMsg || err) && (
-        <div className="max-w-[1360px] w-full mx-auto px-3.5 sm:px-5 pt-3 space-y-2">
+        <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-3 space-y-2">
           {hasLocalToSync && localSum && (
             <Alert
               tone="info"

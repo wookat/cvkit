@@ -339,36 +339,36 @@ export default function Landing({
         </div>
       )}
 
-      {/* 60px 纯白克制顶栏 */}
-      <header className="sticky top-0 z-[var(--z-header)] h-[60px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1320px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-6">
+      {/* 全站统一 64px 纯白顶栏（首页不误高亮子页面） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-6 h-full">
             <a
               href={homePath}
-              className="flex items-center gap-2 font-bold text-[16px] tracking-normal text-[var(--ink-primary)] shrink-0"
+              className="flex items-center gap-2.5 font-semibold text-[16.5px] tracking-normal text-[var(--ink-primary)] shrink-0"
             >
-              <BrandMark size={22} />
+              <BrandMark size={24} />
               <span>{brandLabel}</span>
             </a>
-            <nav aria-label={t('nav.templates')} className="hidden md:flex items-center gap-1 text-[13px] font-medium">
+            <nav aria-label={t('nav.templates')} className="hidden md:flex items-center gap-1 h-full text-[14px] font-medium">
               <button
                 type="button"
                 onClick={onEnter}
-                className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                className="h-full px-3.5 inline-flex items-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
                 {t('nav.templates')}
               </button>
               <button
                 type="button"
                 onClick={goMaster}
-                className="h-8 px-3.5 rounded-full text-[var(--accent-fg)] bg-[var(--accent-soft)]/70 hover:bg-[var(--accent-soft)] cursor-pointer transition-colors font-semibold"
+                className="h-full px-3.5 inline-flex items-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
                 {t('nav.master')}
               </button>
               <button
                 type="button"
                 onClick={onGoResumes}
-                className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                className="h-full px-3.5 inline-flex items-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
                 {t('nav.resumes')}
               </button>
@@ -376,7 +376,7 @@ export default function Landing({
                 <button
                   type="button"
                   onClick={onGoCommunity}
-                  className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                  className="h-full px-3.5 inline-flex items-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                 >
                   {t('nav.communityShort')}
                 </button>
@@ -385,7 +385,7 @@ export default function Landing({
                 <button
                   type="button"
                   onClick={onGoDocs}
-                  className="h-8 px-3.5 rounded-full text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                  className="h-full px-3.5 inline-flex items-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                 >
                   {t('nav.docsShort')}
                 </button>
@@ -399,29 +399,28 @@ export default function Landing({
               icon={dark ? 'sun' : 'moon'}
               label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
               size="sm"
-              className="rounded-full"
               onClick={toggleDark}
             />
             {isAuthed ? (
               <button
                 type="button"
                 onClick={onGoAccount}
-                className="hidden sm:inline-flex items-center gap-2 h-8 pl-1.5 pr-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[12.5px] font-medium text-[var(--ink-primary)] cursor-pointer transition-colors"
+                className="hidden sm:inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:bg-[var(--surface-sky)] text-[13px] font-medium text-[var(--ink-primary)] cursor-pointer transition-colors"
               >
-                <span className="w-5 h-5 rounded-full bg-[var(--action-primary-bg)] text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[11.5px] font-semibold flex items-center justify-center shrink-0">
                   {(userName || 'U').slice(0, 1).toUpperCase()}
                 </span>
                 <span className="max-w-[96px] truncate">{userName || t('landing.nav.account')}</span>
               </button>
             ) : (
-              <Button variant="ghost" size="sm" className="hidden sm:inline-flex rounded-full" onClick={onLogin}>
+              <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onLogin}>
                 {t('nav.login')}
               </Button>
             )}
             <Button
               variant="primary"
               size="sm"
-              className="rounded-full px-4"
+              className="px-4"
               onClick={() => {
                 trackFunnelEvent('landing_cta', locale)
                 onEnter()
@@ -433,91 +432,79 @@ export default function Landing({
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* 1. 宽屏 12 栏非对称 Split Hero：左 5 栏真实求职价值 + CTA + 指标 + 信任清单，右 7 栏首屏完整实时交互工作台 */}
-        <section className="max-w-[1320px] mx-auto px-4 sm:px-6 pt-6 pb-8 lg:pt-8 lg:pb-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 xl:gap-10 items-center">
+      <main className="flex-1 bg-[var(--surface-card)]">
+        {/* 1. 纯白 12 栏 Split Hero：左 5 栏精简 4 拍（不换行、不截断），右 7 栏无边框 #EFF4FA 实时工作台纸垫 */}
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-12 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
             {/* 左 5 栏 */}
             <div className="lg:col-span-5 space-y-5 text-left">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] text-[12px] font-semibold">
-                <Icon name="sparkles" size={13} />
-                <span>{copy.heroBadge}</span>
-              </div>
-
               <h1
-                className={`text-[34px] sm:text-[42px] xl:text-[48px] font-bold leading-[1.15] text-[var(--ink-primary)] ${
-                  isZh ? 'tracking-normal' : 'tracking-[-0.03em]'
+                className={`text-[34px] sm:text-[42px] xl:text-[46px] font-bold leading-[1.16] text-[var(--ink-primary)] ${
+                  isZh ? 'tracking-normal' : 'tracking-[-0.025em]'
                 }`}
               >
                 {copy.heroTitleLine1}
                 <br />
-                <span className="text-[var(--accent-fg)]">{copy.heroTitleAccent}</span>
+                <span className="text-[var(--action-primary-bg)]">{copy.heroTitleAccent}</span>
               </h1>
 
-              <p className="text-[15px] sm:text-[15.5px] text-[var(--ink-secondary)] leading-[1.7] max-w-[500px]">
+              <p className="text-[15px] sm:text-[15.5px] text-[var(--ink-secondary)] leading-[1.72] max-w-[450px]">
                 {copy.heroSub}
               </p>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  iconRight="arrow-right"
-                  className="px-6"
-                  onClick={() => {
-                    trackFunnelEvent('landing_cta', locale)
-                    onEnter()
-                  }}
-                >
-                  {t('landing.hero.ctaStart')}
-                </Button>
-                <Button
-                  variant="accent"
-                  size="lg"
-                  icon="layers"
-                  className="px-5"
-                  onClick={() => {
-                    trackFunnelEvent('master_open', locale)
-                    goMaster()
-                  }}
-                >
-                  {t('nav.master')}
-                </Button>
-                {onOpenResume && (
-                  <QuickImportButton
+              {/* 永不孤零零换行的双主按钮行 + 轻量化旧稿导入入口 */}
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="primary"
                     size="lg"
-                    variant="secondary"
-                    onImported={onOpenResume}
-                  />
+                    iconRight="arrow-right"
+                    onClick={() => {
+                      trackFunnelEvent('landing_cta', locale)
+                      onEnter()
+                    }}
+                  >
+                    {t('landing.hero.ctaStart')}
+                  </Button>
+                  <Button
+                    variant="accent"
+                    size="lg"
+                    icon="layers"
+                    onClick={() => {
+                      trackFunnelEvent('master_open', locale)
+                      goMaster()
+                    }}
+                  >
+                    {t('nav.master')}
+                  </Button>
+                </div>
+
+                {onOpenResume && (
+                  <div>
+                    <QuickImportButton
+                      size="sm"
+                      variant="ghost"
+                      className="px-0 text-[var(--ink-secondary)] hover:text-[var(--accent-fg)] hover:bg-transparent"
+                      onImported={onOpenResume}
+                    />
+                  </div>
                 )}
               </div>
 
-              {/* 满宽 3 项核心价值指标 */}
-              <div className="grid grid-cols-3 divide-x divide-[var(--border-default)] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)]/70 py-3">
-                {copy.heroStats.map(stat => (
-                  <div key={stat.value} className="px-3 sm:px-4 text-center">
-                    <div className="text-[15px] sm:text-[16px] font-bold text-[var(--ink-primary)]">{stat.value}</div>
-                    <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 truncate">{stat.label}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* 4 项用户关切直击清单 */}
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-2 pt-0.5 text-[12.5px] text-[var(--ink-secondary)]">
-                {copy.heroHighlights.map(item => (
-                  <li key={item} className="flex items-center gap-2 min-w-0">
-                    <span className="w-4 h-4 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
-                      <Icon name="check" size={10} />
-                    </span>
-                    <span className="truncate">{item}</span>
+              {/* 单行克制信任短句（去掉盒装统计块与多余截断） */}
+              <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-5 border-t border-[var(--border-default)] text-[12.5px] text-[var(--ink-muted)]">
+                {copy.heroHighlights.slice(0, 3).map(item => (
+                  <li key={item} className="inline-flex items-center gap-1.5">
+                    <Icon name="check" size={13} className="text-[var(--action-primary-bg)] shrink-0" />
+                    <span>{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* 右 7 栏：首屏完整呈现、人人秒懂的实时交互简历工作台 */}
+            {/* 右 7 栏：无边框柔和 #EFF4FA 纸垫承载实时交互母库 + A4 成稿 */}
             <div className="lg:col-span-7">
-              <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] canvas-stage p-3.5 sm:p-4 space-y-3">
+              <div className="rounded-[var(--radius-xl)] bg-[var(--surface-canvas)] p-4 sm:p-5 space-y-3.5">
                 {/* 顶栏：模式切换 + 主题色盘 + 岗位匹配徽章 */}
                 <div className="flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-[var(--border-default)]/75">
                   <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--surface-card)] border border-[var(--border-default)]">
@@ -897,12 +884,12 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 2. 纯净本土化互动模板画廊（每个地区仅展示本语种高质量精选模板） */}
-        <section id="templates-showcase" className="border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45 py-10 sm:py-14">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-6">
+        {/* 2. 纯白画布互动模板画廊（去蓝底条纹，直接用柔和无框纸垫托起高清模板） */}
+        <section id="templates-showcase" className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-14 sm:py-16">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-6">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
-                <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)] leading-tight">
+                <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)] leading-tight">
                   {copy.galleryHeading}
                 </h2>
                 <p className="text-[14px] text-[var(--ink-secondary)] mt-1.5">{copy.gallerySub}</p>
@@ -921,10 +908,10 @@ export default function Landing({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setGalleryCat(cat.key)}
-                    className={`h-9 px-4 rounded-full text-[13px] font-medium cursor-pointer transition-colors ${
+                    className={`h-8 px-4 rounded-full text-[13.5px] cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] font-semibold'
-                        : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--ink-primary)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {cat.label}
@@ -933,7 +920,7 @@ export default function Landing({
               })}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
               {galleryIds.map((id, idx) => {
                 const meta = CATALOG_MAP[id]
                 if (!meta) return null
@@ -946,26 +933,25 @@ export default function Landing({
                       trackFunnelEvent('template_pick', locale)
                       onPickTemplate(id)
                     }}
-                    className="group text-left rounded-[var(--radius-xl)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-card)] overflow-hidden transition-colors cursor-pointer flex flex-col"
+                    className="group text-left cursor-pointer flex flex-col"
                   >
                     <div
-                      className="p-3.5 sm:p-4 aspect-[210/278] overflow-hidden flex items-start justify-center relative"
+                      className="rounded-[var(--radius-xl)] p-4 aspect-[210/278] overflow-hidden flex items-start justify-center relative"
                       style={{ background: STAGE_VARS[idx % STAGE_VARS.length] }}
                     >
-                      <div className="w-full h-full border border-[var(--border-default)] bg-white overflow-hidden">
+                      <div className="w-full h-full border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-white overflow-hidden">
                         <ResumeThumb src={coverImgSrc(id, meta.slug)} alt={displayName} />
                       </div>
-                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-[var(--action-primary-bg)] text-white text-[12px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                      <span className="absolute bottom-3.5 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-[var(--action-primary-bg)] text-white text-[12.5px] font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
                         {t('tpl.useThis')} →
                       </span>
                     </div>
-                    <div className="px-3.5 py-3 flex items-center justify-between gap-2">
-                      <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                    <div className="pt-3 px-1 flex items-center justify-between gap-2">
+                      <div className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
                         {displayName}
                       </div>
-                      <span className="flex items-center gap-1 text-[10.5px] font-studio-mono shrink-0">
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">PDF</span>
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">DOCX</span>
+                      <span className="flex items-center gap-1 text-[11px] font-studio-mono text-[var(--ink-muted)] shrink-0">
+                        PDF · DOCX
                       </span>
                     </div>
                   </button>
@@ -975,10 +961,10 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 3. 产品实景展台 #1（左图右文）：大简历母库 — 1 份母库一键派生不同岗位版本 */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-7 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-5 sm:p-7 space-y-4">
+        {/* 3. 产品实景展台 #1（纯白底面 + 无框 #EFF4FA 纸垫） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 rounded-[var(--radius-xl)] bg-[var(--surface-canvas)] p-5 sm:p-6 space-y-4">
               <div className="rounded-[var(--radius-xl)] border border-[var(--brand-ring)] bg-[var(--surface-card)] p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-[var(--radius-lg)] bg-[var(--action-primary-bg)] text-white flex items-center justify-center shrink-0">
@@ -1070,12 +1056,12 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 4. 产品实景展台 #2（左文右图）：大白话变亮眼成果 + 岗位关键词匹配雷达 */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* 4. 产品实景展台 #2（纯白底面 + 无框柔和纸垫） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-5 space-y-5 order-2 lg:order-1">
               <Badge tone="accent" size="md">{copy.showcase2.eyebrow}</Badge>
-              <h2 className="text-[24px] sm:text-[30px] font-bold leading-[1.22] text-[var(--ink-primary)]">
+              <h2 className="text-[24px] sm:text-[28px] font-semibold leading-[1.24] text-[var(--ink-primary)]">
                 {copy.showcase2.title}
               </h2>
               <p className="text-[14.5px] leading-[1.7] text-[var(--ink-secondary)]">
@@ -1103,7 +1089,7 @@ export default function Landing({
               </div>
             </div>
 
-            <div className="lg:col-span-7 order-1 lg:order-2 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-5 sm:p-7 space-y-4">
+            <div className="lg:col-span-7 order-1 lg:order-2 rounded-[var(--radius-xl)] bg-[var(--surface-canvas)] p-5 sm:p-6 space-y-3.5">
               <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/65 p-4 space-y-1.5">
                 <div className="text-[11px] font-semibold text-[var(--ink-muted)]">{copy.showcase2.beforeLabel}</div>
                 <p className="text-[13px] text-[var(--ink-secondary)] line-through decoration-[var(--border-strong)]">
@@ -1149,10 +1135,10 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 5. 产品实景展台 #3（左图右文）：旧稿一键导入 + 智能一页对齐 + 真正免费导出 */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-7 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-5 sm:p-6 space-y-4">
+        {/* 5. 产品实景展台 #3（纯白底面 + 无框柔和纸垫） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 rounded-[var(--radius-xl)] bg-[var(--surface-canvas)] p-5 sm:p-6 space-y-3.5">
               {/* 1) 旧简历自动导入卡 */}
               <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1271,11 +1257,11 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 6. 三步清晰流程 */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/45">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-9">
+        {/* 6. 三步清晰流程（纯白底面） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-9">
             <div className="text-center max-w-[600px] mx-auto">
-              <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)]">
+              <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)]">
                 {copy.stepsHeading}
               </h2>
               <p className="text-[14px] text-[var(--ink-secondary)] mt-2">{copy.stepsSub}</p>
@@ -1287,7 +1273,7 @@ export default function Landing({
                   key={step.num}
                   className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-6 space-y-3"
                 >
-                  <span className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] font-studio-mono text-[13px] font-bold">
+                  <span className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] font-studio-mono text-[13px] font-semibold">
                     {step.num}
                   </span>
                   <h3 className="text-[16px] font-semibold text-[var(--ink-primary)]">{step.title}</h3>
@@ -1298,11 +1284,11 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 7. 8 大本土求职场景直达网格（面向大众求职者，无极客协议横幅干扰） */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-7">
+        {/* 7. 8 大本土求职场景直达网格（纯白底面） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-7">
             <div className="text-center max-w-[620px] mx-auto">
-              <h2 className="text-[24px] sm:text-[30px] font-bold text-[var(--ink-primary)]">
+              <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)]">
                 {copy.scenariosHeading}
               </h2>
               <p className="text-[14px] text-[var(--ink-secondary)] mt-2">{copy.scenariosSub}</p>
@@ -1321,7 +1307,7 @@ export default function Landing({
                   }}
                   className="group text-left rounded-[var(--radius-xl)] border border-[var(--border-default)] hover:border-[var(--brand-ring)] bg-[var(--surface-card)] p-5 transition-colors cursor-pointer space-y-2"
                 >
-                  <div className="w-9 h-9 rounded-[var(--radius-lg)] bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center">
                     <Icon name={SCENARIO_ICONS[sc.id] ?? 'file-text'} size={17} />
                   </div>
                   <div className="text-[14.5px] font-semibold text-[var(--ink-primary)] flex items-center justify-between gap-2 pt-1">
@@ -1339,11 +1325,11 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 8. 折叠式常见问题 */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-sky)]/35">
+        {/* 8. 折叠式常见问题（纯白底面） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
           <div className="max-w-[920px] mx-auto px-4 sm:px-6 space-y-7">
             <div className="text-center">
-              <h2 className="text-[24px] sm:text-[28px] font-bold text-[var(--ink-primary)]">
+              <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)]">
                 {copy.faqHeading}
               </h2>
               <p className="text-[13.5px] text-[var(--ink-secondary)] mt-1.5">{copy.faqSub}</p>
@@ -1360,11 +1346,11 @@ export default function Landing({
           </div>
         </section>
 
-        {/* 9. 收口行动区 */}
-        <section className="py-12 sm:py-16 border-t border-[var(--border-default)]">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-            <div className="rounded-[var(--radius-xl)] border border-[var(--brand-ring)]/40 bg-[var(--surface-sky)] px-6 py-12 sm:px-12 text-center space-y-5">
-              <h2 className="text-[24px] sm:text-[32px] font-bold text-[var(--ink-primary)]">
+        {/* 9. 收口行动区（纯白底面内的一块无框柔和晴蓝收口带） */}
+        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+            <div className="rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-6 py-12 sm:px-12 text-center space-y-5">
+              <h2 className="text-[24px] sm:text-[30px] font-semibold text-[var(--ink-primary)]">
                 {copy.ctaTitle}
               </h2>
               <p className="text-[14.5px] text-[var(--ink-secondary)] max-w-[520px] mx-auto">
@@ -1403,7 +1389,7 @@ export default function Landing({
 
       {/* 结构化 4 栏页脚（极客 MCP 接入与多语种入口均安静收于页脚） */}
       <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-10 px-4 sm:px-6 text-[12.5px] text-[var(--ink-muted)]">
-        <div className="max-w-[1320px] mx-auto space-y-8">
+        <div className="max-w-[1280px] mx-auto space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             <div className="space-y-2.5">
               <a href={homePath} className="inline-flex items-center gap-2 font-bold text-[15px] text-[var(--ink-primary)]">

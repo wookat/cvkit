@@ -366,18 +366,17 @@ export default function ResumeList({
         }
       />
 
-      {/* 醒目的「大简历母库 · 个人大简历」晴空纯扁平枢纽横幅卡片 */}
+      {/* 轻盈无框「大简历母库」关联引导条 */}
       <section
         aria-label={isEn ? 'Master CV Library hub' : '大简历母库入口'}
-        className="rounded-[var(--radius-xl)] border border-[var(--accent-border)]/70 bg-[var(--surface-sky)] px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
+        className="rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
       >
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)] text-[11px] font-semibold">
-              <Icon name="layers" size={12} />
-              <span>{isEn ? 'Master CV Library' : '大简历母库'}</span>
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="text-[14.5px] font-semibold text-[var(--ink-primary)] truncate">
+              {activeMaster?.name || (isEn ? 'My Master CV' : '我的大简历母库')}
             </span>
-            {masters.length > 1 && onSelectMaster ? (
+            {masters.length > 1 && onSelectMaster && (
               <Select
                 ariaLabel={isEn ? 'Switch active master CV' : '切换当前大简历母库'}
                 controlSize="sm"
@@ -386,62 +385,28 @@ export default function ResumeList({
                 onValueChange={onSelectMaster}
                 options={masters.map(m => ({ value: m.id, label: m.name }))}
               />
-            ) : (
-              <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
-                {activeMaster?.name || (isEn ? 'My Master CV' : '我的大简历')}
-              </span>
             )}
-            <Badge tone="neutral" className="font-studio-mono">
-              {isEn ? `${activeMaster?.itemCount ?? 0} items` : `${activeMaster?.itemCount ?? 0} 条经历`}
-            </Badge>
-            <Badge tone="neutral" className="font-studio-mono">
-              {isEn ? `${activeMaster?.variantCount ?? 0} branches` : `${activeMaster?.variantCount ?? 0} 个分支`}
-            </Badge>
-            <Badge tone="accent" className="font-studio-mono">
+            <span className="text-[12.5px] font-studio-mono text-[var(--ink-secondary)]">
               {isEn
-                ? `${activeMaster?.derivedResumeCount ?? derivedCount} derived`
-                : `派生 ${activeMaster?.derivedResumeCount ?? derivedCount} 份简历`}
-            </Badge>
-            <Badge tone="neutral">
-              {isEn ? 'Default layout: ' : '默认版式：'}
-              {!activeMaster?.defaultTemplateId || activeMaster.defaultTemplateId === 'plain'
-                ? isEn
-                  ? 'Clean Document'
-                  : '极简纯文档'
-                : (templateMeta(activeMaster.defaultTemplateId)?.name ?? activeMaster.defaultTemplateId)}
-            </Badge>
+                ? `${activeMaster?.itemCount ?? 0} entries · ${activeMaster?.variantCount ?? 0} branches · ${activeMaster?.derivedResumeCount ?? derivedCount} derived`
+                : `${activeMaster?.itemCount ?? 0} 条经历 · ${activeMaster?.variantCount ?? 0} 个分支 · 已派生 ${activeMaster?.derivedResumeCount ?? derivedCount} 份`}
+            </span>
           </div>
-          <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed">
+          <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
             {isEn
-              ? 'Keep all your education, work, research, and project branches in one master CV. Preview or export anytime, track timeline history, or tailor a targeted resume from any JD.'
-              : '一处沉淀全部学习、工作、科研与项目经历及多岗位表达分支；随时预览下载完整大简历、回看修改时间线，或结合目标 JD + 模板一键派生定制简历。'}
+              ? 'Keep your full career timeline in one Master CV and tailor a clean 1-page resume for any job.'
+              : '一处沉淀全部经历与多岗位分支，按目标 JD 随时派生定制简历。'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
             icon="layers"
             onClick={() => navigate({ page: 'master', masterId: activeMaster?.id })}
           >
             {isEn ? 'Open Master CV' : '打开大简历母库'}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="eye"
-            onClick={() => navigate({ page: 'master', masterTab: 'preview', masterId: activeMaster?.id })}
-          >
-            {isEn ? 'Preview & Export' : '预览与下载'}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="sparkles"
-            onClick={() => navigate({ page: 'master', openCapture: true, masterId: activeMaster?.id })}
-          >
-            {isEn ? 'Quick Capture' : '口语记一笔'}
           </Button>
           <Button
             variant="accent"

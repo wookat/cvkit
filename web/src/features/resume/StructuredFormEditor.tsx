@@ -543,10 +543,10 @@ export default function StructuredFormEditor({
     return (
       <div
         key={entry.id}
-        className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/45 overflow-hidden"
+        className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden"
       >
         {/* Sub-card header */}
-        <div className="px-2.5 py-2 bg-[var(--surface-subtle)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 flex-wrap">
+        <div className="px-3 py-2 bg-[var(--surface-card)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setCollapsedEntries(prev => ({ ...prev, [entry.id]: !prev[entry.id] }))}
@@ -699,7 +699,7 @@ export default function StructuredFormEditor({
                         return { ...cur, cols: nextCols }
                       })
                     }}
-                    className={`w-full h-8 min-w-0 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none transition-colors ${
+                    className={`w-full h-8 min-w-0 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--border-strong)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none transition-colors ${
                       colIdx === 0 ? 'font-semibold' : ''
                     } ${alignCls}`}
                   />
@@ -2035,7 +2035,7 @@ export default function StructuredFormEditor({
           data-form-sec="__header__"
           className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden scroll-mt-14"
         >
-          <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2">
+          <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setCollapsedHeader(v => !v)}
@@ -2071,7 +2071,7 @@ export default function StructuredFormEditor({
                     value={doc.header.name}
                     placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Your Name' : '请输入姓名'}
                     onChange={ev => updateHeader({ name: ev.target.value })}
-                    className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs font-semibold text-[var(--ink-primary)] outline-none"
+                    className="w-full h-9 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--border-strong)] focus:border-[var(--brand-ring)] text-[13px] font-semibold text-[var(--ink-primary)] outline-none transition-colors"
                   />
                 </div>
                 <div className="sm:col-span-7 space-y-1">
@@ -2084,7 +2084,7 @@ export default function StructuredFormEditor({
                     value={doc.header.headline}
                     placeholder={(locale !== 'zh' && locale !== 'zh-TW') ? 'Target Role / Headline (optional)' : '求职意向 / 一句话头衔（选填）'}
                     onChange={ev => updateHeader({ headline: ev.target.value })}
-                    className="w-full h-8 px-2.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/40 focus:bg-[var(--surface-card)] focus:border-[var(--brand-ring)] text-xs text-[var(--ink-primary)] outline-none"
+                    className="w-full h-9 px-3 rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-card)] hover:border-[var(--border-strong)] focus:border-[var(--brand-ring)] text-[13px] text-[var(--ink-primary)] outline-none transition-colors"
                   />
                 </div>
               </div>
@@ -2175,7 +2175,7 @@ export default function StructuredFormEditor({
             data-form-sec="__images__"
             className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden scroll-mt-14"
           >
-            <div className="px-3 py-2 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setCollapsedImages(v => !v)}

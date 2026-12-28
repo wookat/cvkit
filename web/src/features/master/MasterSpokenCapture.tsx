@@ -208,7 +208,7 @@ export default function MasterSpokenCapture({
   const expandedBox = focused || notes.trim().length > 0
 
   return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)] focus-within:bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] p-3 sm:px-4 sm:py-3 space-y-2.5 transition-colors">
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border-control)] bg-[var(--surface-card)] focus-within:border-[var(--brand-ring)] p-3 sm:px-4 sm:py-3 space-y-2.5 transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-start gap-2.5">
         <div className="flex items-start gap-2.5 flex-1 min-w-0">
           <span className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 mt-0.5">

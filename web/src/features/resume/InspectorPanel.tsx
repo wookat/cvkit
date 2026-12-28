@@ -212,6 +212,10 @@ export default function InspectorPanel({
   const avatarVisible = hasAnyAvatar && !avatarHidden
   const avatarPreviewSrc =
     photo || (hasDefaultAvatar ? normalizeAvatarUrl(seed?.avatar?.url) || '/images/avatar-placeholder.svg' : '')
+  const [avatarImgBroken, setAvatarImgBroken] = useState(false)
+  useEffect(() => {
+    setAvatarImgBroken(false)
+  }, [avatarPreviewSrc])
   const curShape: AvatarShape =
     opts.avatar?.shape ??
     avatarBox?.shape ??
@@ -749,8 +753,13 @@ export default function InspectorPanel({
             className="w-10 h-10 shrink-0 border border-[var(--border-default)] bg-[var(--surface-subtle)] flex items-center justify-center overflow-hidden"
             style={{ borderRadius: avatarVisible ? AVATAR_RADII[curShape] : '6px' }}
           >
-            {avatarVisible && avatarPreviewSrc ? (
-              <img src={avatarPreviewSrc} alt="当前头像" className="w-full h-full object-cover" />
+            {avatarVisible && avatarPreviewSrc && !avatarImgBroken ? (
+              <img
+                src={avatarPreviewSrc}
+                alt="当前头像"
+                className="w-full h-full object-cover"
+                onError={() => setAvatarImgBroken(true)}
+              />
             ) : (
               <Icon name="user" size={16} className="text-[var(--ink-muted)]" />
             )}

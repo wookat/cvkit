@@ -6,9 +6,9 @@ import { Icon, type IconName } from './Icon'
 export type ContainerTier = 'reading' | 'workspace' | 'gallery' | 'studio'
 
 const TIER_CLS: Record<ContainerTier, string> = {
-  reading: 'max-w-[800px] mx-auto px-4 sm:px-6 py-6 space-y-6',
-  workspace: 'max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-6',
-  gallery: 'max-w-[1360px] mx-auto px-4 sm:px-6 py-5 space-y-5',
+  reading: 'max-w-[820px] mx-auto px-4 sm:px-6 py-7 space-y-6',
+  workspace: 'max-w-[1200px] mx-auto px-4 sm:px-6 py-7 space-y-6',
+  gallery: 'max-w-[1280px] mx-auto px-4 sm:px-6 py-7 space-y-6',
   studio: 'w-full h-screen overflow-hidden flex flex-col',
 }
 
@@ -37,12 +37,12 @@ export function PageHeader({ title, subtitle, badge, actions, className = '' }: 
     >
       <div className="min-w-0 space-y-1">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-[21px] sm:text-[23px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
+          <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
             {title}
           </h1>
           {badge}
         </div>
-        {subtitle && <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
+        {subtitle && <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
       </div>
       {actions && (
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0 max-w-full sm:shrink-0">

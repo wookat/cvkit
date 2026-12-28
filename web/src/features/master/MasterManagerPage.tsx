@@ -876,7 +876,7 @@ export default function MasterManagerPage({
   )
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 space-y-5">
       <input
         ref={fileRef}
         type="file"
@@ -912,12 +912,6 @@ export default function MasterManagerPage({
                   </option>
                 ))}
               </Select>
-            )}
-
-            {isSplitActive && (
-              <Badge tone="accent" className="hidden xl:inline-flex">
-                {isEn ? 'Live A4 Sync' : '右侧 A4 实时联动'}
-              </Badge>
             )}
 
             <DropdownMenu
@@ -1015,7 +1009,7 @@ export default function MasterManagerPage({
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           {viewTab === 'blocks' && (
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               icon="columns"
               className="hidden xl:inline-flex"
@@ -1027,13 +1021,13 @@ export default function MasterManagerPage({
                 })
               }}
             >
-              {splitPreview ? (isEn ? 'Single Column' : '切换单栏') : isEn ? 'Split Preview' : '开启双栏联动'}
+              {splitPreview ? (isEn ? 'Single Column' : '切换单栏') : isEn ? 'Split Preview' : '纸墨双栏'}
             </Button>
           )}
 
           <Button
             variant={agentDockOpen ? 'primary' : 'accent'}
-            size="md"
+            size="sm"
             icon="sparkles"
             onClick={() => {
               setAgentDockOpen(v => {
@@ -1044,16 +1038,6 @@ export default function MasterManagerPage({
             }}
           >
             {isEn ? 'AI Assistant' : 'AI 助手'}
-          </Button>
-
-          <Button
-            variant="primary"
-            size="md"
-            icon="wand"
-            disabled={!items.length}
-            onClick={() => setJdDrawerOpen(true)}
-          >
-            {isEn ? 'Tailor by JD' : '按 JD 派生简历'}
           </Button>
         </div>
       </div>

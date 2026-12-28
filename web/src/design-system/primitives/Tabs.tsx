@@ -1,4 +1,4 @@
-// Tabs 原语：基于 @base-ui/react/tabs 无头底座（Figma UI3 填充轨道分段 / 下划线切换 + 原生方向键焦点同步）
+// Tabs 原语：基于 @base-ui/react/tabs 无头底座（NoteCV v4 胶囊分段 / 晴蓝细线下划线切换 + 原生方向键焦点同步）
 import { Tabs as BaseTabs } from '@base-ui/react/tabs'
 import { Icon, type IconName } from './Icon'
 
@@ -62,7 +62,7 @@ export function Tabs<T extends string>({
     )
   }
 
-  const pad = size === 'sm' ? 'h-6 px-2 text-[12px]' : 'h-7 px-2.5 text-[12px]'
+  const pad = size === 'sm' ? 'h-7 px-3 text-[12px]' : 'h-8 px-3.5 text-[12.5px]'
   return (
     <BaseTabs.Root
       value={value}
@@ -72,7 +72,7 @@ export function Tabs<T extends string>({
       <BaseTabs.List
         aria-label={ariaLabel}
         activateOnFocus
-        className={`inline-flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] p-0.5 ${
+        className={`inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-default)] p-0.5 ${
           fullWidth ? 'w-full' : ''
         }`}
       >
@@ -80,7 +80,7 @@ export function Tabs<T extends string>({
           <BaseTabs.Tab
             key={opt.value}
             value={opt.value}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] font-medium cursor-pointer transition-colors whitespace-nowrap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:bg-[var(--surface-card)] data-[active]:text-[var(--ink-primary)] data-[active]:border data-[active]:border-[var(--border-default)] border border-transparent ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-full font-medium cursor-pointer transition-colors whitespace-nowrap text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[active]:bg-[var(--surface-card)] data-[active]:text-[var(--accent-fg)] data-[active]:border data-[active]:border-[var(--border-control)] border border-transparent ${
               fullWidth ? 'flex-1' : ''
             } ${pad}`}
           >

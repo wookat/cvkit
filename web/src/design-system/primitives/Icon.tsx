@@ -49,6 +49,7 @@ import {
   ListOrdered,
   Lock,
   LogOut,
+  Mail,
   Maximize2,
   Menu,
   MessageSquare,
@@ -185,6 +186,7 @@ export type IconName =
   | 'box-select'
   | 'git-compare'
   | 'palette'
+  | 'mail'
 
 const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   sun: Sun,
@@ -277,6 +279,7 @@ const ICON_MAP: Record<Exclude<IconName, 'heart-filled'>, LucideIcon> = {
   'box-select': Scan,
   'git-compare': GitCompareArrows,
   palette: Palette,
+  mail: Mail,
 }
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

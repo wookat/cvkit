@@ -21,7 +21,7 @@ const PAD_CLS: Record<'none' | 'sm' | 'md' | 'lg', string> = {
 const VARIANT_CLS: Record<CardVariant, string> = {
   default: 'bg-[var(--surface-card)] border border-[var(--border-default)]',
   tonal: 'bg-[var(--surface-subtle)] border border-transparent',
-  sky: 'bg-[var(--surface-sky)] border border-[var(--accent-border)]/60',
+  sky: 'bg-[var(--surface-sky)] border border-transparent',
   accent: 'bg-[var(--accent-soft)]/60 border border-[var(--accent-border)]',
   component: 'bg-[var(--comp-soft)]/60 border border-[var(--comp-border)]',
   danger: 'bg-[var(--status-danger-bg)]/60 border border-[var(--status-danger-border)]',
@@ -39,7 +39,7 @@ export function Card({
   const resolvedVariant: CardVariant = variant ?? (tonal ? 'tonal' : 'default')
   return (
     <div
-      className={`${VARIANT_CLS[resolvedVariant]} rounded-[var(--radius-lg)] ${
+      className={`${VARIANT_CLS[resolvedVariant]} rounded-[var(--radius-xl)] ${
         interactive ? 'cursor-pointer transition-colors duration-100 hover:border-[var(--brand-ring)]' : ''
       } ${PAD_CLS[padding]} ${className}`}
       {...rest}
