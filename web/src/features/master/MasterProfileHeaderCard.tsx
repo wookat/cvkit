@@ -17,6 +17,62 @@ import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Badge, Button, Icon, Input, Tabs, Textarea } from '../../design-system'
 import { uploadImageFile } from '../resume/useResumeExport'
 
+const REGION_PLACEHOLDERS: Readonly<
+  Record<
+    string,
+    { phone: string; city: string; langAuth: string; degree: string; exp: string; cert: string }
+  >
+> = {
+  cn: {
+    phone: '如 138-0000-0000',
+    city: '如 上海 / 北京 / 深圳',
+    langAuth: 'CET-6 / IELTS 7.5',
+    degree: '如 硕士研究生 / 博士在读',
+    exp: '如 2026 届应届 / 5 年工作经验',
+    cert: 'CPA / 中级工程师 / PMP',
+  },
+  'zh-tw': {
+    phone: '0912-345-678',
+    city: '台北市 / 新竹市 / 香港',
+    langAuth: 'TOEIC 900 / IELTS 7.5',
+    degree: '碩士 / 學士 / 博士',
+    exp: '應屆畢業 / 5 年經驗',
+    cert: 'AWS / PMP / CPA',
+  },
+  jp: {
+    phone: '090-1234-5678',
+    city: '東京都渋谷区',
+    langAuth: 'TOEIC 880 / JLPT N1',
+    degree: '修士 / 学士 / 博士',
+    exp: '実務経験 5 年',
+    cert: '応用情報技術者 / AWS',
+  },
+  kr: {
+    phone: '010-1234-5678',
+    city: '서울특별시 강남구',
+    langAuth: 'TOEIC 920 / OPIc IH',
+    degree: '석사 / 학사 / 박사',
+    exp: '경력 5년',
+    cert: '정보처리기사 / AWS',
+  },
+  eu: {
+    phone: '+49 170 1234567',
+    city: 'Berlin / Paris / Zurich',
+    langAuth: 'EU Work Permit / C1 English',
+    degree: 'M.Sc. / B.Sc. / Ph.D.',
+    exp: '5+ years',
+    cert: 'AWS / PMP / CFA',
+  },
+  intl: {
+    phone: '+1 (555) 000-0000',
+    city: 'San Francisco, CA / London',
+    langAuth: 'US Citizen / Authorized to work',
+    degree: 'M.S. / B.S. / Ph.D.',
+    exp: '5+ years',
+    cert: 'CPA / AWS / PMP',
+  },
+}
+
 const GENDER_PRESETS = ['男', '女'] as const
 
 export default function MasterProfileHeaderCard({
@@ -37,6 +93,7 @@ export default function MasterProfileHeaderCard({
   const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
   const pf = wc.profile
   const regionNorm = getProfileNormForLocale(locale)
+  const regionPh = REGION_PLACEHOLDERS[regionNorm] ?? REGION_PLACEHOLDERS.intl
   const isMainlandCn = regionNorm === 'cn'
   const isPhotoFreeDefault = regionNorm === 'intl'
   const avatarInputRef = useRef<HTMLInputElement>(null)
@@ -421,7 +478,7 @@ export default function MasterProfileHeaderCard({
                       <Input
                         controlSize="sm"
                         label={pf.highestDegree}
-                        placeholder={isMainlandCn ? '如 硕士研究生 / 博士在读' : 'M.S. / B.S. / Ph.D.'}
+                        placeholder={regionPh.degree}
                         value={profile.highestDegree}
                         onChange={e => patchProfile(prev => ({ ...prev, highestDegree: e.target.value }))}
                       />
@@ -462,14 +519,14 @@ export default function MasterProfileHeaderCard({
                     <Input
                       controlSize="sm"
                       label={pf.experienceYears}
-                      placeholder={isMainlandCn ? '如 2026 届应届 / 5 年工作经验' : '5+ years'}
+                      placeholder={regionPh.exp}
                       value={profile.experienceYears}
                       onChange={e => patchProfile(prev => ({ ...prev, experienceYears: e.target.value }))}
                     />
                     <Input
                       controlSize="sm"
                       label={pf.titleCert}
-                      placeholder="CPA / AWS / PMP"
+                      placeholder={regionPh.cert}
                       wrapperClassName="sm:col-span-2"
                       value={profile.professionalTitle}
                       onChange={e => patchProfile(prev => ({ ...prev, professionalTitle: e.target.value }))}
@@ -521,7 +578,7 @@ export default function MasterProfileHeaderCard({
                     controlSize="sm"
                     label={pf.phone}
                     hint={phoneWarn}
-                    placeholder={isMainlandCn ? '如 138-0000-0000' : '+1 (555) 000-0000'}
+                    placeholder={regionPh.phone}
                     value={profile.phone}
                     onChange={e => patchProfile(prev => ({ ...prev, phone: e.target.value }))}
                   />
@@ -536,14 +593,14 @@ export default function MasterProfileHeaderCard({
                   <Input
                     controlSize="sm"
                     label={pf.city}
-                    placeholder={isMainlandCn ? '如 上海 / 北京 / 深圳' : 'San Francisco, CA'}
+                    placeholder={regionPh.city}
                     value={profile.city}
                     onChange={e => patchProfile(prev => ({ ...prev, city: e.target.value }))}
                   />
                   <Input
                     controlSize="sm"
                     label={pf.languages}
-                    placeholder={isMainlandCn ? 'OPT / H-1B / 蓝卡' : 'US Citizen / EU Blue Card'}
+                    placeholder={regionPh.langAuth}
                     value={profile.visaStatus}
                     onChange={e => patchProfile(prev => ({ ...prev, visaStatus: e.target.value }))}
                   />

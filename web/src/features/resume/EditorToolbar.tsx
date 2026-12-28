@@ -172,13 +172,13 @@ export default function EditorToolbar({
       />
 
       <input
-        aria-label="简历标题"
+        aria-label={t('editor.titlePlaceholder')}
         placeholder={t('editor.titlePlaceholder')}
         value={title}
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
         onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-44 px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
+        className="h-7 min-w-[72px] flex-1 sm:flex-none sm:w-36 md:w-44 px-1.5 sm:px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
       />
 
       {!saveErr && rid && (
@@ -300,7 +300,7 @@ export default function EditorToolbar({
         </div>
       </div>
 
-      <div className="flex-1 lg:hidden" />
+      <div className="hidden sm:block flex-1 lg:hidden" />
 
       {/* 移动端快捷撤回 / 回放 */}
       <div className="flex lg:hidden items-center gap-0.5">

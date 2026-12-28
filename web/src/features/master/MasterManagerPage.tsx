@@ -48,6 +48,15 @@ import MasterReadinessRibbon from './MasterReadinessRibbon'
 import MasterSpokenCapture from './MasterSpokenCapture'
 import MasterTimelinePane from './MasterTimelinePane'
 
+const DEFAULT_MASTER_NAMES = new Set([
+  '我的大简历',
+  '我的大简历 (本地)',
+  '我的大简历母库',
+  '我的简历母库',
+  '默认母库',
+  'My Master CV',
+])
+
 const DERIVE_PRESETS = [
   '应届校招版',
   '体制/国企通用版',
@@ -893,7 +902,7 @@ export default function MasterManagerPage({
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-[20px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
-              {currentMaster?.name || mc.defaultName}
+              {currentMaster?.name && !DEFAULT_MASTER_NAMES.has(currentMaster.name) ? currentMaster.name : mc.defaultName}
             </h1>
 
             {masters.length > 1 && (

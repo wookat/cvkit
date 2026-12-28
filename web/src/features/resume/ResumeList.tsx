@@ -31,6 +31,15 @@ import {
 import { coverImgSrc, templateMeta } from './composer'
 import { filterResumesByOrigin, resolveMasterLabel, type ResumeOriginFilter } from './resumeLineage'
 
+const DEFAULT_MASTER_NAMES = new Set([
+  '我的大简历',
+  '我的大简历 (本地)',
+  '我的大简历母库',
+  '我的简历母库',
+  '默认母库',
+  'My Master CV',
+])
+
 async function copyTextSafe(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
@@ -380,7 +389,9 @@ export default function ResumeList({
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="text-[14.5px] font-semibold text-[var(--ink-primary)] truncate">
-              {activeMaster?.name || wc.master.defaultName}
+              {activeMaster?.name && !DEFAULT_MASTER_NAMES.has(activeMaster.name)
+                ? activeMaster.name
+                : wc.master.defaultName}
             </span>
             {masters.length > 1 && onSelectMaster && (
               <Select
