@@ -3,7 +3,6 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { htmlToAgentMarkdown, prefersMarkdown } from './_markdown'
 import { isPrivateNoIndexPath, onRequest as middlewareOnRequest } from './_middleware'
-import { onRequestGet as getCommunity } from './community/index'
 import { onRequestGet as getCommunitySub } from './community/[[path]]'
 import { onRequestGet as getDeGuide } from './de/lebenslauf-vorlagen'
 import { onRequestGet as getDocsIndex } from './docs/index'
@@ -101,7 +100,8 @@ describe('P0 Edge HTML Snapshots for Interactive SPA Routes', () => {
   })
 
   it('injects live posts on /community and canonicalizes /community/guides/:slug to /jianli/:slug', async () => {
-    const res = await getCommunity({
+    const res = await getCommunitySub({
+      params: { path: [] },
       request: new Request(`${ORIGIN}/community`),
       env: { ASSETS: mockAssets(), DB: mockDb([{ _id: 'post_1', title: '后端校招简历复盘', category: '简历诊断', author: 'Lin', created_at: 1700000000000 }]) },
     } as any)
