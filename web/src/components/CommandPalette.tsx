@@ -1,29 +1,26 @@
-// 全局 ⌘K 命令面板：cmdk + Base UI Dialog，支持秒跳页面、检索个人简历与全部 200 套官方旗舰模板、切换浅/深画布（中英双语）
+// 全局 ⌘K 命令面板：cmdk + Base UI Dialog，支持秒跳页面、检索个人简历与全部官方模板、切换浅/深画布（7 语种完整支持）
 import { Command } from 'cmdk'
 import { useEffect, useMemo, useState } from 'react'
 import type { ResumeSummary } from '../../../shared/types'
-import { useI18n } from '../core/i18n'
+import { useI18n, type I18nKey } from '../core/i18n'
 import type { PageKey } from '../core/router'
+import { WORKSPACE_COPY } from '../core/workspaceCopy'
 import { Dialog, Icon } from '../design-system'
 import { SORTED_CATALOG_ENTRIES, templateMeta } from '../features/resume/composer'
 
-const TOTAL_TEMPLATES = SORTED_CATALOG_ENTRIES.length
-
 const NAV_COMMANDS: ReadonlyArray<{
   page: PageKey
-  labelZh: string
-  labelEn: string
-  hintZh: string
-  hintEn: string
+  labelKey: I18nKey
+  keywords: string
   icon: 'layout-grid' | 'file-text' | 'layers' | 'briefcase' | 'book-open' | 'user'
 }> = [
-  { page: 'templates', labelZh: '模板中心', labelEn: 'Templates', hintZh: `浏览 ${TOTAL_TEMPLATES} 套官方旗舰模板`, hintEn: `Browse ${TOTAL_TEMPLATES} flagship templates`, icon: 'layout-grid' },
-  { page: 'resumes', labelZh: '我的简历', labelEn: 'My Resumes', hintZh: '草稿列表与云端同步', hintEn: 'Drafts & cloud sync', icon: 'file-text' },
-  { page: 'progress', labelZh: '投递记录', labelEn: 'Applications', hintZh: '求职与申博投递进度追踪', hintEn: 'Job & PhD application tracker', icon: 'briefcase' },
-  { page: 'master', labelZh: '大简历母库', labelEn: 'Master CV Library', hintZh: '个人大简历管理与按 JD 派生', hintEn: 'Master resume & JD tailoring', icon: 'layers' },
-  { page: 'docs', labelZh: '使用指南与语法手册', labelEn: 'Docs & Guides', hintZh: '排版语法 / 插图水印 / Agent 接入', hintEn: 'Syntax, media & MCP Agent setup', icon: 'book-open' },
-  { page: 'community', labelZh: '社区与面经', labelEn: 'Community', hintZh: '面经与求职交流', hintEn: 'Interview notes & discussion', icon: 'book-open' },
-  { page: 'account', labelZh: '账号与设置', labelEn: 'Account & Settings', hintZh: '会员权益 / AI 接入 / 备份', hintEn: 'Plan, MCP / BYOK & backup', icon: 'user' },
+  { page: 'templates', labelKey: 'nav.templates', keywords: '模板中心 templates gallery 範本 テンプレート 템플릿 Vorlagen Modèles', icon: 'layout-grid' },
+  { page: 'resumes', labelKey: 'nav.resumes', keywords: '我的简历 resumes drafts 履歷 履歴書 이력서 Lebensläufe CV', icon: 'file-text' },
+  { page: 'progress', labelKey: 'nav.progress', keywords: '投递进度 投递记录 applications job tracker phd 進度 応募 지원 Bewerbungen', icon: 'briefcase' },
+  { page: 'master', labelKey: 'nav.master', keywords: '大简历母库 master cv archive 大履歷 マスター経歴庫 마스터 경력함 Master-CV', icon: 'layers' },
+  { page: 'docs', labelKey: 'nav.docs', keywords: '使用指南 docs guides syntax mcp ガイド 가이드 Anleitung Guide', icon: 'book-open' },
+  { page: 'community', labelKey: 'nav.community', keywords: '社区 面经 community playbooks 社群 コミュニティ 커뮤니티', icon: 'book-open' },
+  { page: 'account', labelKey: 'nav.account', keywords: '账号 设置 会员 account settings plans byok アカウント 계정 Konto Compte', icon: 'user' },
 ]
 
 export interface CommandPaletteProps {
@@ -49,7 +46,8 @@ export default function CommandPalette({
   onStartWithAi,
   onToggleDark,
 }: CommandPaletteProps) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
+  const cp = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).commandPalette
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const templates = useMemo(() => SORTED_CATALOG_ENTRIES, [])
   const [resumes, setResumes] = useState<ResumeSummary[]>([])
@@ -73,17 +71,13 @@ export default function CommandPalette({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={isEn ? 'Command Palette' : '全局命令面板'} hideHeader size="md" bodyClassName="p-0">
-      <Command label={isEn ? 'Command Palette' : '全局命令面板'} className="flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
+    <Dialog open={open} onClose={onClose} title={cp.title} hideHeader size="md" bodyClassName="p-0">
+      <Command label={cp.title} className="flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
         <div className="flex items-center gap-2.5 px-4 h-12 border-b border-[var(--border-default)]">
           <Icon name="search" size={15} className="text-[var(--ink-muted)]" />
           <Command.Input
             autoFocus
-            placeholder={
-              isEn
-                ? `Search pages, your resumes, or ${TOTAL_TEMPLATES} templates…`
-                : `搜索页面、我的简历或 ${TOTAL_TEMPLATES} 套官方模板…`
-            }
+            placeholder={cp.placeholder}
             className="flex-1 bg-transparent text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
           />
           <kbd className="font-studio-mono text-[10.5px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]">
@@ -92,13 +86,11 @@ export default function CommandPalette({
         </div>
 
         <Command.List className="max-h-[380px] overflow-y-auto p-2 space-y-2">
-          <Command.Empty className="py-10 text-center text-xs text-[var(--ink-muted)]">
-            {isEn ? 'No matching commands, resumes, or templates' : '未找到匹配的命令、个人简历或模板'}
-          </Command.Empty>
+          <Command.Empty className="py-10 text-center text-xs text-[var(--ink-muted)]">{cp.empty}</Command.Empty>
 
           {resumes.length > 0 && onOpenResume && (
             <Command.Group
-              heading={isEn ? 'My Resumes' : '我的简历（直达编辑）'}
+              heading={cp.groupResumes}
               className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
             >
               {resumes.map(r => {
@@ -122,25 +114,24 @@ export default function CommandPalette({
           )}
 
           <Command.Group
-            heading={isEn ? 'Navigation' : '工作区导航'}
+            heading={cp.groupNav}
             className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
           >
             {NAV_COMMANDS.map(item => (
               <Command.Item
                 key={item.page}
-                value={`${item.labelZh} ${item.labelEn} ${item.hintZh} ${item.hintEn}`}
+                value={`${t(item.labelKey)} ${item.page} ${item.keywords}`}
                 onSelect={() => run(() => onNavigate(item.page))}
                 className="flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-md)] text-[12.5px] cursor-pointer text-[var(--ink-primary)] data-[selected=true]:bg-[var(--accent-soft)] data-[selected=true]:text-[var(--accent-fg)]"
               >
                 <Icon name={item.icon} size={14} />
-                <span className="font-medium">{isEn ? item.labelEn : item.labelZh}</span>
-                <span className="ml-auto text-[11px] text-[var(--ink-muted)]">{isEn ? item.hintEn : item.hintZh}</span>
+                <span className="font-medium">{t(item.labelKey)}</span>
               </Command.Item>
             ))}
           </Command.Group>
 
           <Command.Group
-            heading={isEn ? 'Quick Actions' : '快速操作'}
+            heading={cp.groupActions}
             className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
           >
             {onStartWithAi && (
@@ -150,19 +141,17 @@ export default function CommandPalette({
                 className="flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-md)] text-[12.5px] cursor-pointer text-[var(--ink-primary)] data-[selected=true]:bg-[var(--accent-soft)] data-[selected=true]:text-[var(--accent-fg)]"
               >
                 <Icon name="sparkles" size={14} className="text-[var(--accent-fg)]" />
-                <span className="font-medium">{isEn ? 'AI Resume Assistant · Chat & Tailor' : 'AI 简历助手 · 对话做简历 / 实时改稿'}</span>
-                <span className="ml-auto font-studio-mono text-[11px] text-[var(--ink-muted)]">{isEn ? 'No login' : '免登录可用'}</span>
+                <span className="font-medium">{cp.aiAssistant}</span>
+                <span className="ml-auto font-studio-mono text-[11px] text-[var(--ink-muted)]">{cp.noLogin}</span>
               </Command.Item>
             )}
             <Command.Item
-              value={`切换外观主题 ${dark ? '浅色画布 Light' : '深色画布 Dark'}`}
+              value={`theme 切换外观主题 ${dark ? 'Light 浅色' : 'Dark 深色'}`}
               onSelect={() => run(onToggleDark)}
               className="flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-md)] text-[12.5px] cursor-pointer text-[var(--ink-primary)] data-[selected=true]:bg-[var(--accent-soft)] data-[selected=true]:text-[var(--accent-fg)]"
             >
               <Icon name={dark ? 'sun' : 'moon'} size={14} />
-              <span className="font-medium">
-                {isEn ? (dark ? 'Switch to Light Theme' : 'Switch to Dark Theme') : dark ? '切换至浅色画布' : '切换至深色画布'}
-              </span>
+              <span className="font-medium">{dark ? cp.switchLight : cp.switchDark}</span>
               <span className="ml-auto font-studio-mono text-[11px] text-[var(--ink-muted)]">
                 {dark ? 'Light' : 'Dark'}
               </span>
@@ -170,7 +159,7 @@ export default function CommandPalette({
           </Command.Group>
 
           <Command.Group
-            heading={isEn ? 'Templates (Quick Start)' : '模板快启（直接进入工作台）'}
+            heading={cp.groupTemplates}
             className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--ink-muted)]"
           >
             {templates.map(([id, entry]) => (

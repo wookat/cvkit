@@ -19,6 +19,7 @@ import { isLocalId, localStore } from '../../core/localStore'
 import { navigate, type MasterViewTab } from '../../core/router'
 import { useMasterImport } from '../../core/useMasterImport'
 import { useRepo } from '../../core/useRepo'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import {
   Badge,
   Button,
@@ -39,7 +40,7 @@ import {
 import { templateMeta } from '../resume/composer'
 import JdTailorPanel from './JdTailorPanel'
 import MasterAgentDock from './MasterAgentDock'
-import MasterItemCard, { SEC_DOT_COLOR, SEC_LABEL, SECTIONS, VariantInlineEditor } from './MasterItemCard'
+import MasterItemCard, { SEC_DOT_COLOR, SEC_LABEL, sectionLabel, SECTIONS, VariantInlineEditor } from './MasterItemCard'
 import MasterPreviewPane from './MasterPreviewPane'
 import MasterProfileHeaderCard from './MasterProfileHeaderCard'
 import { computeMasterReadiness } from './masterReadiness'
@@ -84,6 +85,8 @@ export default function MasterManagerPage({
 }) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const mc = wc.master
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
@@ -760,7 +763,7 @@ export default function MasterManagerPage({
                 : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            <span>全部</span>
+            <span>{wc.common.all}</span>
             <span className="font-studio-mono text-[11px] opacity-80">{countsBySec.all || 0}</span>
           </button>
           {SECTIONS.map(s => {
@@ -784,7 +787,7 @@ export default function MasterManagerPage({
                   className="w-1.5 h-1.5 rounded-full shrink-0"
                   style={{ backgroundColor: SEC_DOT_COLOR[s] ?? '#64748B' }}
                 />
-                <span>{SEC_LABEL[s]}</span>
+                <span>{sectionLabel(s, locale)}</span>
                 {cnt > 0 && <span className="font-studio-mono text-[11px] opacity-80">{cnt}</span>}
               </button>
             )
@@ -811,12 +814,8 @@ export default function MasterManagerPage({
       ) : !filtered.length ? (
         <EmptyState
           icon="layers"
-          title={items.length ? '没有匹配的经历条目' : '当前大简历母库还是空的'}
-          description={
-            items.length
-              ? '试试切换分区筛选或清空搜索关键词。'
-              : '在上方随口说一段经历让 AI 自动拆解入库，也可以手动录入或一键导入已有 PDF / Word 简历。'
-          }
+          title={items.length ? wc.progress.noMatchTitle : mc.emptyTitle}
+          description={items.length ? wc.progress.noMatchDesc : mc.emptyDesc}
           action={
             items.length ? (
               <Button
@@ -827,15 +826,15 @@ export default function MasterManagerPage({
                   setQ('')
                 }}
               >
-                清空筛选
+                {wc.progress.showAll}
               </Button>
             ) : (
               <div className="flex items-center gap-2.5 flex-wrap justify-center">
                 <Button variant="primary" size="sm" icon="plus" onClick={() => setManualAddOpen(true)}>
-                  手动添加第一段经历
+                  {mc.addFirstExp}
                 </Button>
                 <Button variant="accent" size="sm" icon="upload" onClick={() => fileRef.current?.click()}>
-                  导入旧简历建库
+                  {mc.importToBuild}
                 </Button>
               </div>
             )
@@ -876,7 +875,7 @@ export default function MasterManagerPage({
   )
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 space-y-5">
+    <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
       <input
         ref={fileRef}
         type="file"
@@ -889,17 +888,17 @@ export default function MasterManagerPage({
         }}
       />
 
-      {/* 顶部清爽页头（方案 C 明朗轻盈 + Stitch 方案二 简洁双操作） */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      {/* 顶部清爽页头（方案 C 明朗轻盈 + 7 语种自适应） */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3.5 sm:gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
-              {currentMaster?.name || (isEn ? 'My Master CV' : '我的大简历')}
+            <h1 className="text-[20px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
+              {currentMaster?.name || mc.defaultName}
             </h1>
 
             {masters.length > 1 && (
               <Select
-                aria-label={isEn ? 'Switch master CV library' : '切换当前大简历母库'}
+                aria-label={mc.manage}
                 controlSize="sm"
                 wrapperClassName="min-w-[140px] max-w-[200px]"
                 value={effectiveMasterId}
@@ -908,7 +907,7 @@ export default function MasterManagerPage({
                 {masters.map(m => (
                   <option key={m.id} value={m.id}>
                     {m.name}
-                    {m.storage === 'local' && isAuthed ? (isEn ? ' (Local)' : ' (本地)') : ''}
+                    {m.storage === 'local' && isAuthed ? ` (${wc.common.local})` : ''}
                   </option>
                 ))}
               </Select>
@@ -921,12 +920,12 @@ export default function MasterManagerPage({
                   variant="ghost"
                   size="sm"
                   icon="more-horizontal"
-                  aria-label={isEn ? 'Manage master library' : '母库管理菜单'}
+                  aria-label={mc.manage}
                   aria-expanded={open}
                   aria-haspopup="menu"
                   onClick={toggle}
                 >
-                  {isEn ? 'Manage' : '管理母库'}
+                  {mc.manage}
                 </Button>
               )}
               items={[
@@ -1001,9 +1000,7 @@ export default function MasterManagerPage({
               ]}
             />
           </div>
-          <p className="text-[13px] text-[var(--ink-secondary)]">
-            {isEn ? 'Keep experiences in one place. Derive for any role.' : '经历记在一处，按岗位一键派生。'}
-          </p>
+          <p className="text-[13px] text-[var(--ink-secondary)]">{mc.subtitle}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -1021,7 +1018,7 @@ export default function MasterManagerPage({
                 })
               }}
             >
-              {splitPreview ? (isEn ? 'Single Column' : '切换单栏') : isEn ? 'Split Preview' : '纸墨双栏'}
+              {splitPreview ? mc.singleCol : mc.splitView}
             </Button>
           )}
 
@@ -1037,28 +1034,30 @@ export default function MasterManagerPage({
               })
             }}
           >
-            {isEn ? 'AI Assistant' : 'AI 助手'}
+            {mc.aiAssistant}
           </Button>
         </div>
       </div>
 
-      {/* 极简下划线子导航：分块与分支 / 个人名片头 / 完整预览 / 修改时间线 */}
-      <Tabs
-        variant="underline"
-        ariaLabel={isEn ? 'Master workspace view' : '大简历工作台视图'}
-        value={viewTab}
-        onChange={next => setViewTab(next)}
-        options={[
-          { value: 'blocks', label: isEn ? 'Experiences & Branches' : '分块与分支', badge: items.length },
-          {
-            value: 'profile',
-            label: isEn ? 'Profile Header' : '个人名片头',
-            badge: readiness.hasProfileHeader ? '✓' : isEn ? 'Todo' : '待填',
-          },
-          { value: 'preview', label: isEn ? 'Full A4 Preview' : '大简历预览' },
-          { value: 'history', label: isEn ? 'Timeline' : '修改时间线' },
-        ]}
-      />
+      {/* 极简下划线子导航（移动端可顺滑横滚，零溢出） */}
+      <div className="max-w-full overflow-x-auto no-scrollbar">
+        <Tabs
+          variant="underline"
+          ariaLabel={mc.defaultName}
+          value={viewTab}
+          onChange={next => setViewTab(next)}
+          options={[
+            { value: 'blocks', label: mc.tabBlocks, badge: items.length },
+            {
+              value: 'profile',
+              label: mc.tabProfile,
+              badge: readiness.hasProfileHeader ? '✓' : '•',
+            },
+            { value: 'preview', label: mc.tabPreview },
+            { value: 'history', label: mc.tabTimeline },
+          ]}
+        />
+      </div>
 
       {/* 方案 C 明朗轻盈就绪度概览带（仅在分块主视图展示） */}
       {viewTab === 'blocks' && (

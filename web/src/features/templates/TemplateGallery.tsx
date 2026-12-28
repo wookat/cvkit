@@ -9,6 +9,7 @@ import ResumeThumb from '../../components/ResumeThumb'
 import { api } from '../../core/api/client'
 import { useI18n, type I18nKey } from '../../core/i18n'
 import { useRepo } from '../../core/useRepo'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Badge, Button, Dialog, EmptyState, Icon, Popover, SearchInput, Select, Skeleton, Tabs } from '../../design-system'
 import { CATALOG_MAP, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, type CatalogEntry } from '../resume/composer'
 import { getCachedSkinBundle, loadSkinBundle, preloadBaseCss, preloadSkinBundle } from '../resume/cssCache'
@@ -110,6 +111,8 @@ export default function TemplateGallery({
   const repo = useRepo()
   const { toast } = useFeedback()
   const { locale, isZh, t: tr } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const isMainlandZh = locale === 'zh'
 
   const regionProfile = useMemo(
     () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale),
@@ -355,12 +358,12 @@ export default function TemplateGallery({
     [defaultLang],
   )
   const visiblePresets = useMemo(
-    () => (isZh ? SCENARIO_PRESETS.filter(p => p.id !== 'global-ja' && p.id !== 'global-ko') : GLOBAL_QUICK_PRESETS),
-    [isZh],
+    () => (isMainlandZh ? SCENARIO_PRESETS.filter(p => p.id !== 'global-ja' && p.id !== 'global-ko') : GLOBAL_QUICK_PRESETS),
+    [isMainlandZh],
   )
   const visibleScenarioAxes = useMemo(
-    () => (isZh ? SCENARIO_AXES : SCENARIO_AXES.filter(a => a.id !== 'public-sector' && a.id !== 'grad-school' && a.id !== 'campus-intern' && a.id !== 'social')),
-    [isZh],
+    () => (isMainlandZh ? SCENARIO_AXES : SCENARIO_AXES.filter(a => a.id !== 'public-sector' && a.id !== 'grad-school' && a.id !== 'campus-intern' && a.id !== 'social')),
+    [isMainlandZh],
   )
 
   const granularFilterCount =
@@ -373,22 +376,22 @@ export default function TemplateGallery({
     (filter.lang && filter.lang !== defaultLang ? 1 : 0)
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-7 space-y-6">
+    <div className="max-w-[1360px] 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5 sm:space-y-6">
       {/* 极简呼吸感页头：标题与副标题在左，导入 + 搜索胶囊在右 */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 sm:gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-[24px] font-semibold tracking-normal text-[var(--ink-primary)]">
+            <h1 className="text-[20px] sm:text-[24px] font-semibold tracking-normal text-[var(--ink-primary)]">
               {tr('tpl.title')}
             </h1>
             <Badge tone="accent" size="md" className="font-studio-mono">
               {tab === 'community' ? `${shownCommunity.length} / ${communityTpls.length}` : `${shown.length}`}
             </Badge>
           </div>
-          <p className="text-[13.5px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
+          <p className="text-[13px] sm:text-[13.5px] text-[var(--ink-secondary)]">{tr('tpl.subtitle')}</p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap w-full md:w-auto">
           {onOpenResume && <QuickImportButton variant="secondary" size="md" onImported={onOpenResume} />}
           <SearchInput
             value={q}
@@ -396,71 +399,20 @@ export default function TemplateGallery({
               setActiveScenario('')
               setQ(val)
             }}
-            ariaLabel="搜索模板名称、行业、风格或语种"
+            ariaLabel={tr('tpl.searchPlaceholder')}
             placeholder={tr('tpl.searchPlaceholder')}
-            className="w-full sm:w-64 min-w-[200px]"
+            className="flex-1 sm:flex-none sm:w-64 min-w-[180px]"
           />
         </div>
       </div>
 
-      {/* 单行清爽场景筛选 + 频道切换 + 右侧「排序 + 更多筛选」弹出层（彻底告别 4 行压屏筛选条） */}
+      {/* 单行清爽场景筛选 + 频道切换 + 右侧「排序 + 更多筛选」弹出层（390px 零横向溢出） */}
       <div className="space-y-3 pb-4 border-b border-[var(--border-default)]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           {tab === 'community' ? (
-            <Tabs
-              ariaLabel="模板频道"
-              value={tab}
-              onChange={v => {
-                setActiveScenario('')
-                setTab(v)
-              }}
-              options={[
-                { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
-                { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
-                { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
-              ]}
-            />
-          ) : (
-            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-              <button
-                type="button"
-                aria-pressed={!activeScenario && !hasFilter}
-                onClick={resetFilters}
-                className={`h-8 px-3.5 rounded-full text-[13.5px] cursor-pointer transition-colors whitespace-nowrap ${
-                  !activeScenario && !hasFilter
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
-                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {tr('tpl.all')}
-              </button>
-              {visiblePresets.map(preset => {
-                const selected = activeScenario === preset.id
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => applyScenario(preset)}
-                    className={`h-8 px-3.5 rounded-full text-[13.5px] cursor-pointer transition-colors whitespace-nowrap ${
-                      selected
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
-                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {!isZh ? preset.labelEn : preset.labelZh}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {/* 右侧：频道切换 / 排序下拉 / 更多精细筛选 Popover */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            {tab !== 'community' && (
+            <div className="max-w-full overflow-x-auto no-scrollbar">
               <Tabs
-                size="sm"
-                ariaLabel="模板频道"
+                ariaLabel={tr('tpl.title')}
                 value={tab}
                 onChange={v => {
                   setActiveScenario('')
@@ -472,56 +424,115 @@ export default function TemplateGallery({
                   { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
                 ]}
               />
-            )}
-
-            {tab !== 'community' && (
-              <Select
-                ariaLabel={tr('tpl.sortLabel')}
-                controlSize="sm"
-                wrapperClassName="w-[156px]"
-                className="rounded-full"
-                value={sortMode}
-                onValueChange={v => setSortMode(v as TemplateSortMode)}
-                options={SORT_OPTIONS.map(opt => ({ value: opt.value, label: tr(opt.labelKey) }))}
-              />
-            )}
-
-            {tab !== 'community' && (
-              <Popover
-                align="right"
-                panelClassName="w-[min(560px,92vw)] p-5 space-y-4"
-                trigger={({ open, toggle }) => (
-                  <Button
-                    variant={open || granularFilterCount > 0 ? 'accent' : 'secondary'}
-                    size="sm"
-                    icon="sliders"
-                    aria-expanded={open}
-                    onClick={toggle}
-                  >
-                    <span>{!isZh ? 'More filters' : '更多筛选'}</span>
-                    {granularFilterCount > 0 && (
-                      <span className="font-studio-mono text-[11px] px-1.5 py-0.2 rounded-full bg-[var(--action-primary-bg)] text-white">
-                        {granularFilterCount}
-                      </span>
-                    )}
-                  </Button>
-                )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap min-w-0 w-full xl:w-auto pb-1 md:pb-0 -mx-1 px-1">
+              <button
+                type="button"
+                aria-pressed={!activeScenario && !hasFilter}
+                onClick={resetFilters}
+                className={`h-8 px-3.5 rounded-full text-[13px] sm:text-[13.5px] cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  !activeScenario && !hasFilter
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                    : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
+                }`}
               >
-                {close => (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)]">
-                      <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                        {!isZh ? 'Refine templates' : '精细筛选模板'}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {hasFilter && (
-                          <Button variant="ghost" size="xs" onClick={resetFilters}>
-                            {tr('tpl.clearFilter')}
-                          </Button>
-                        )}
-                        <Button variant="ghost" size="xs" icon="x" onClick={close} aria-label="关闭筛选" />
+                {tr('tpl.all')}
+              </button>
+              {visiblePresets.map(preset => {
+                const selected = activeScenario === preset.id
+                const presetLabel = isMainlandZh
+                  ? preset.labelZh
+                  : wc.templates.presets[preset.id as keyof typeof wc.templates.presets] ?? preset.labelEn
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => applyScenario(preset)}
+                    className={`h-8 px-3.5 rounded-full text-[13px] sm:text-[13.5px] cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                      selected
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                        : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {presetLabel}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* 右侧：频道切换 / 排序下拉 / 更多精细筛选 Popover（移动端折行自适应，零溢出） */}
+          <div className="flex items-center gap-2 flex-wrap w-full xl:w-auto justify-between sm:justify-end min-w-0">
+            {tab !== 'community' && (
+              <div className="max-w-full overflow-x-auto no-scrollbar">
+                <Tabs
+                  size="sm"
+                  ariaLabel={tr('tpl.title')}
+                  value={tab}
+                  onChange={v => {
+                    setActiveScenario('')
+                    setTab(v)
+                  }}
+                  options={[
+                    { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
+                    { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
+                    { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
+                  ]}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              {tab !== 'community' && (
+                <Select
+                  ariaLabel={tr('tpl.sortLabel')}
+                  controlSize="sm"
+                  wrapperClassName="w-[144px] sm:w-[156px]"
+                  className="rounded-full"
+                  value={sortMode}
+                  onValueChange={v => setSortMode(v as TemplateSortMode)}
+                  options={SORT_OPTIONS.map(opt => ({ value: opt.value, label: tr(opt.labelKey) }))}
+                />
+              )}
+
+              {tab !== 'community' && (
+                <Popover
+                  align="right"
+                  panelClassName="w-[min(560px,92vw)] p-4 sm:p-5 space-y-4"
+                  trigger={({ open, toggle }) => (
+                    <Button
+                      variant={open || granularFilterCount > 0 ? 'accent' : 'secondary'}
+                      size="sm"
+                      icon="sliders"
+                      aria-expanded={open}
+                      onClick={toggle}
+                    >
+                      <span>{wc.common.moreFilters}</span>
+                      {granularFilterCount > 0 && (
+                        <span className="font-studio-mono text-[11px] px-1.5 py-0.2 rounded-full bg-[var(--action-primary-bg)] text-white">
+                          {granularFilterCount}
+                        </span>
+                      )}
+                    </Button>
+                  )}
+                >
+                  {close => (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)]">
+                        <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                          {wc.common.refineTemplates}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {hasFilter && (
+                            <Button variant="ghost" size="xs" onClick={resetFilters}>
+                              {tr('tpl.clearFilter')}
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="xs" icon="x" onClick={close} aria-label={wc.common.close} />
+                        </div>
                       </div>
-                    </div>
 
                     {/* 场景 */}
                     <div className="space-y-1.5">
@@ -640,36 +651,33 @@ export default function TemplateGallery({
                 {tr('tpl.clearFilter')}
               </Button>
             )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 4 列柔和色块舞台（社区原创 / 官方旗舰 / 我的收藏 · 零投影 · 100% 真实 WebP 封面） */}
+      {/* 自适应 1→2→3→4→5 列柔和色块舞台（社区原创 / 官方旗舰 / 我的收藏 · 零投影 · 100% 真实 WebP 封面） */}
       {tab === 'community' ? (
         !shownCommunity.length ? (
           <EmptyState
             icon="palette"
-            title={communityTpls.length ? '没有匹配的社区原创模板' : '还没有已上架的社区原创模板'}
-            description={
-              communityTpls.length
-                ? '试试清空搜索词或切换语言筛选。'
-                : '在编辑器中写好你的自定义 CSS 皮肤与脱敏示例简历，点击「Markdown → 投稿模板」（或顶栏 ··· → 投稿为官方模板），审核通过后将在这里署名展示！'
-            }
+            title={communityTpls.length ? tr('tpl.emptyTitle') : wc.templates.noCommunity}
+            description={tr('tpl.emptyDesc', { total: ALL_ENTRIES.length })}
             action={
               <Button variant="primary" size="sm" onClick={() => pickOfficial(DEFAULT_TEMPLATE_ID)}>
-                去编辑器设计并投稿我的模板
+                {tr('tpl.emptyAction')}
               </Button>
             }
           />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-3.5 sm:gap-x-5 lg:gap-x-6 gap-y-5 sm:gap-y-7">
             {shownCommunity.map((item, idx) => {
               const baseMeta = CATALOG_MAP[item.baseTemplateId] ?? CATALOG_MAP[DEFAULT_TEMPLATE_ID]
               const baseId = CATALOG_MAP[item.baseTemplateId] ? item.baseTemplateId : DEFAULT_TEMPLATE_ID
               return (
                 <div key={item.id} className="group">
                   <div
-                    className="relative rounded-[var(--radius-xl)] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
+                    className="relative rounded-[var(--radius-xl)] p-2.5 sm:p-4 pb-2 sm:pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors"
                     style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
                   >
                     <button
@@ -736,10 +744,10 @@ export default function TemplateGallery({
       ) : !shown.length ? (
         <EmptyState
           icon="search"
-          title={tab === 'favorites' && !favs.length ? '还没有收藏任何模板' : tr('tpl.emptyTitle')}
+          title={tab === 'favorites' && !favs.length ? wc.templates.noFavorites : tr('tpl.emptyTitle')}
           description={
             tab === 'favorites' && !favs.length
-              ? '浏览 200 套官方旗舰模板，点卡片右上角爱心即可收藏常用皮肤。'
+              ? wc.templates.noFavoritesDesc
               : tr('tpl.emptyDesc', { total: ALL_ENTRIES.length })
           }
           action={
@@ -756,7 +764,7 @@ export default function TemplateGallery({
           }
         />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-3.5 sm:gap-x-5 lg:gap-x-6 gap-y-5 sm:gap-y-7">
           {shown.map(([id, t], idx) => {
             const isFav = favSet.has(id)
             const tags = cleanCardTags(t.tags ?? [], 2)
@@ -764,12 +772,12 @@ export default function TemplateGallery({
             return (
               <div key={id} className="group">
                 <div
-                  className="relative rounded-[var(--radius-xl)] p-4 pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors cursor-pointer"
+                  className="relative rounded-[var(--radius-xl)] p-2.5 sm:p-4 pb-2 sm:pb-3 border-[1.5px] border-transparent group-hover:border-[var(--brand-ring)] transition-colors cursor-pointer"
                   style={{ backgroundColor: STAGE_VARS[idx % STAGE_VARS.length] }}
                 >
                   <button
                     type="button"
-                    aria-label={`预览模板 ${t.name}`}
+                    aria-label={`Preview ${t.name}`}
                     onClick={() => void openPreview(id)}
                     onMouseEnter={() => warmTemplate(id, t.slug)}
                     onFocus={() => warmTemplate(id, t.slug)}
@@ -779,8 +787,8 @@ export default function TemplateGallery({
                   </button>
 
                   {(t.pages ?? 1) >= 2 && (
-                    <span className="absolute top-2.5 left-2.5 pointer-events-none px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-default)] font-studio-mono text-[10.5px] font-semibold text-[var(--ink-primary)]">
-                      {t.pages ?? 1} {(locale !== 'zh' && locale !== 'zh-TW') ? 'Pages' : '页'}
+                    <span className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 pointer-events-none px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-card)]/95 border border-[var(--border-default)] font-studio-mono text-[10.5px] font-semibold text-[var(--ink-primary)]">
+                      {t.pages ?? 1} {wc.common.pagesUnit}
                     </span>
                   )}
 
@@ -819,8 +827,8 @@ export default function TemplateGallery({
                           : (tags[0] || '通用版式')}
                       </span>
                       {st && st.uses > 0 && (
-                        <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
-                          {st.uses} {(locale !== 'zh' && locale !== 'zh-TW') ? (st.uses === 1 ? 'use' : 'uses') : '用'}
+                        <span className="hidden sm:inline font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+                          {st.uses} {wc.common.usesUnit}
                         </span>
                       )}
                     </div>

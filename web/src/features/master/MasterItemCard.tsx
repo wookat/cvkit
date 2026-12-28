@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import type { ItemVariant, MasterItem, SectionKey, VariantKind } from '../../../../shared/types'
 import { stripMarkdownForPreview } from '../../components/RichMarkdown'
 import { api } from '../../core/api/client'
+import { useI18n, type Locale } from '../../core/i18n'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Badge, Button, Checkbox, Icon, IconButton, Input, Select, Textarea } from '../../design-system'
 
 export const SECTIONS: ReadonlyArray<SectionKey> = [
@@ -27,6 +29,11 @@ export const SEC_LABEL: Readonly<Record<string, string>> = {
   skill: '专业技能',
   selfeval: '个人总结',
   other: '其他经历',
+}
+
+export function sectionLabel(section: string, locale: Locale): string {
+  const map = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).master.sections as Record<string, string>
+  return map[section] ?? SEC_LABEL[section] ?? section
 }
 
 export const SEC_DOT_COLOR: Readonly<Record<string, string>> = {
@@ -243,6 +250,8 @@ export default function MasterItemCard({
   onSaveVariant: (v: ItemVariant, label: string, contentMd: string, kind?: VariantKind) => Promise<void>
   onDeleteVariant: (variantId: string) => Promise<void>
 }) {
+  const { locale } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
   const [expanded, setExpanded] = useState(false)
   const [editTitle, setEditTitle] = useState(item.title)
   const [editSec, setEditSec] = useState<SectionKey>((item.section as SectionKey) || 'other')
@@ -276,7 +285,7 @@ export default function MasterItemCard({
                 className="w-1.5 h-1.5 rounded-full shrink-0"
                 style={{ backgroundColor: dotHex }}
               />
-              <span>{SEC_LABEL[item.section] || item.section}</span>
+              <span>{sectionLabel(item.section, locale)}</span>
             </span>
             {item.period && (
               <>
@@ -284,18 +293,18 @@ export default function MasterItemCard({
                 <span className="font-studio-mono text-[11.5px] text-[var(--ink-muted)]">{item.period}</span>
               </>
             )}
-            {item.unified && <Badge tone="success">通用必带</Badge>}
+            {item.unified && <Badge tone="success">{locale === 'zh' || locale === 'zh-TW' ? '通用必带' : 'Core'}</Badge>}
             {active && splitLinked && (
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-fg)]">
                 <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--action-primary-bg)]" />
-                <span>右侧定位中</span>
+                <span>{locale === 'zh' || locale === 'zh-TW' ? '右侧定位中' : 'Synced'}</span>
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
             <Button variant="secondary" size="xs" icon="edit" onClick={onOpenDrawer}>
-              编辑
+              {wc.common.edit}
             </Button>
           </div>
         </div>

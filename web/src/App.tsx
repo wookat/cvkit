@@ -345,21 +345,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-card)] text-[var(--ink-primary)]">
-      {/* 全站统一 64px 纯白顶栏（零投影、2px 晴蓝细线选中态、去图标堆砌、与首页和登录页同源） */}
-      <header className="sticky top-0 z-[var(--z-header)] h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 h-full min-w-0">
+      {/* 全站统一 64px 纯白顶栏（零投影、2px 晴蓝细线选中态、自适应手机/平板/桌面/超宽屏） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[56px] sm:h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1360px] 2xl:max-w-[1520px] mx-auto h-full px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-4 lg:gap-6 h-full min-w-0">
             <button
               type="button"
               title={t('nav.homeTitle')}
               onClick={() => navigate({ page: 'landing' })}
-              className="inline-flex items-center gap-2.5 font-semibold text-[16.5px] tracking-normal text-[var(--ink-primary)] cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 sm:gap-2.5 font-semibold text-[15.5px] sm:text-[16.5px] tracking-normal text-[var(--ink-primary)] cursor-pointer shrink-0"
             >
-              <BrandMark size={24} />
+              <BrandMark size={22} />
               <span>{brandDisplayName(locale)}</span>
             </button>
 
-            <span className="lg:hidden text-[13px] font-medium text-[var(--ink-secondary)] truncate">
+            <span className="hidden sm:inline lg:hidden text-[13px] font-medium text-[var(--ink-secondary)] truncate">
               {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : brandDisplayName(locale)}
             </span>
 
@@ -461,7 +461,7 @@ export default function App() {
           </div>
 
           {/* 右侧克制操作区：快捷命令图标 + 继续编辑 + 语言 + 深浅 + 柔和用户胶囊/登录 */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <IconButton
               icon="search"
               label={`${t('nav.searchPlaceholder')} (⌘K)`}
@@ -566,7 +566,7 @@ export default function App() {
 
       {/* 状态与同步横幅 */}
       {(hasLocalToSync || syncMsg || err) && (
-        <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-3 space-y-2">
+        <div className="max-w-[1320px] 2xl:max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 space-y-2">
           {hasLocalToSync && localSum && (
             <Alert
               tone="info"
@@ -595,7 +595,7 @@ export default function App() {
               }
             >
               {t('nav.localDraftDetected')}
-              {locale === 'en'
+              {locale !== 'zh' && locale !== 'zh-TW'
                 ? [
                     localSum.resumes ? `${localSum.resumes} resume(s)` : '',
                     localSum.items ? `${localSum.items} master item(s)` : '',

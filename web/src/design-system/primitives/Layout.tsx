@@ -6,9 +6,9 @@ import { Icon, type IconName } from './Icon'
 export type ContainerTier = 'reading' | 'workspace' | 'gallery' | 'studio'
 
 const TIER_CLS: Record<ContainerTier, string> = {
-  reading: 'max-w-[820px] mx-auto px-4 sm:px-6 py-7 space-y-6',
-  workspace: 'max-w-[1200px] mx-auto px-4 sm:px-6 py-7 space-y-6',
-  gallery: 'max-w-[1280px] mx-auto px-4 sm:px-6 py-7 space-y-6',
+  reading: 'max-w-[860px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5 sm:space-y-6',
+  workspace: 'max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5 sm:space-y-6',
+  gallery: 'max-w-[1360px] 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5 sm:space-y-6',
   studio: 'w-full h-screen overflow-hidden flex flex-col',
 }
 
@@ -33,16 +33,16 @@ export interface PageHeaderProps {
 export function PageHeader({ title, subtitle, badge, actions, className = '' }: PageHeaderProps) {
   return (
     <div
-      className={`flex items-end justify-between gap-4 flex-wrap pb-5 border-b border-[var(--border-default)] ${className}`}
+      className={`flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-[var(--border-default)] ${className}`}
     >
       <div className="min-w-0 space-y-1">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+          <h1 className="text-[20px] sm:text-[24px] font-semibold tracking-normal leading-snug text-[var(--ink-primary)]">
             {title}
           </h1>
           {badge}
         </div>
-        {subtitle && <p className="text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
+        {subtitle && <p className="text-[13px] sm:text-[13.5px] text-[var(--ink-secondary)] leading-relaxed">{subtitle}</p>}
       </div>
       {actions && (
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0 max-w-full sm:shrink-0">

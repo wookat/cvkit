@@ -1,10 +1,11 @@
-// 方案 C 明朗轻盈「大简历状态概览带」：纯扁平晴空淡蓝底 + 极简进度圆环 + 一键直达名片头/JD派生/旧简历导入
+// 方案 C 明朗轻盈「大简历状态概览带」：纯扁平晴空淡蓝底 + 极简进度圆环 + 7 语种本地化
+import { useI18n } from '../../core/i18n'
+import { fmtCount, WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Button, Icon } from '../../design-system'
 import type { MasterReadinessSummary } from './masterReadiness'
 
 export default function MasterReadinessRibbon({
   readiness,
-  isEn = false,
   onOpenProfile,
   onOpenJd,
   onImportResume,
@@ -17,27 +18,24 @@ export default function MasterReadinessRibbon({
   onImportResume: () => void
   onGoResumes: () => void
 }) {
+  const { locale } = useI18n()
+  const mc = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).master
+
   const radius = 19
   const circumference = 2 * Math.PI * radius
   const dashOffset = circumference * (1 - readiness.score / 100)
 
   const headline =
     readiness.level === 'empty'
-      ? isEn
-        ? 'Start building your master career archive'
-        : '开始沉淀你的个人大简历，一次录入终身复用'
+      ? mc.readinessEmpty
       : readiness.level === 'ready'
-        ? isEn
-          ? 'Your master CV is ready for role-tailored derivation'
-          : '母库状态良好，已做好按岗位一键派生准备'
-        : isEn
-          ? 'Keep adding profile details or experiences to reach full readiness'
-          : '补充个人名片头或更多经历分支，让每次投递更从容'
+        ? mc.readinessReady
+        : mc.readinessGrowing
 
   return (
     <section
-      aria-label={isEn ? 'Master CV readiness overview' : '大简历母库状态概览'}
-      className="relative overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      aria-label={mc.defaultName}
+      className="relative overflow-hidden rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4"
     >
       {/* 极轻纯扁平装饰弧线（无阴影、无渐变发光） */}
       <svg
@@ -50,7 +48,7 @@ export default function MasterReadinessRibbon({
         <circle cx="200" cy="110" r="64" stroke="currentColor" strokeWidth="1.5" />
       </svg>
 
-      <div className="relative flex items-center gap-3.5 min-w-0">
+      <div className="relative flex items-center gap-3 sm:gap-3.5 min-w-0">
         {/* 44px 纯扁平环形就绪度 */}
         <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
           <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" className="-rotate-90">
@@ -81,7 +79,7 @@ export default function MasterReadinessRibbon({
         </div>
 
         <div className="min-w-0 space-y-1">
-          <div className="text-[13.5px] font-semibold text-[var(--ink-primary)] leading-snug">{headline}</div>
+          <div className="text-[13px] sm:text-[13.5px] font-semibold text-[var(--ink-primary)] leading-snug">{headline}</div>
           <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[12px] text-[var(--ink-secondary)]">
             <button
               type="button"
@@ -94,22 +92,12 @@ export default function MasterReadinessRibbon({
                 className={readiness.hasProfileHeader ? 'text-[var(--status-success-fg)]' : 'text-[var(--accent-fg)]'}
               />
               <span className={readiness.hasProfileHeader ? 'text-[var(--status-success-fg)]' : 'text-[var(--accent-fg)]'}>
-                {readiness.hasProfileHeader
-                  ? isEn
-                    ? 'Profile Ready'
-                    : '个人名片头已完善'
-                  : isEn
-                    ? 'Add Profile Header'
-                    : '补充个人名片头'}
+                {readiness.hasProfileHeader ? mc.profileReady : mc.profileTodo}
               </span>
             </button>
 
-            <span className="font-studio-mono">
-              {isEn ? `${readiness.itemCount} experiences` : `核心经历 ${readiness.itemCount} 段`}
-            </span>
-            <span className="font-studio-mono">
-              {isEn ? `${readiness.branchCount} branches` : `表达分支 ${readiness.branchCount} 个`}
-            </span>
+            <span className="font-studio-mono">{fmtCount(mc.experiencesCount, { n: readiness.itemCount })}</span>
+            <span className="font-studio-mono">{fmtCount(mc.branchesCount, { n: readiness.branchCount })}</span>
 
             {readiness.derivedCount > 0 && (
               <button
@@ -117,7 +105,7 @@ export default function MasterReadinessRibbon({
                 onClick={onGoResumes}
                 className="font-studio-mono text-[var(--accent-fg)] hover:underline cursor-pointer"
               >
-                {isEn ? `${readiness.derivedCount} derived resumes` : `已派生 ${readiness.derivedCount} 份简历`}
+                {fmtCount(mc.derivedCount, { n: readiness.derivedCount })}
               </button>
             )}
           </div>
@@ -126,12 +114,12 @@ export default function MasterReadinessRibbon({
 
       <div className="relative flex items-center gap-2 shrink-0 flex-wrap">
         {readiness.itemCount === 0 ? (
-          <Button variant="primary" size="sm" icon="upload" onClick={onImportResume}>
-            {isEn ? 'Import Existing Resume' : '导入旧简历快速建库'}
+          <Button variant="primary" size="sm" icon="upload" className="w-full sm:w-auto" onClick={onImportResume}>
+            {mc.importResumeBtn}
           </Button>
         ) : (
-          <Button variant="primary" size="sm" icon="wand" onClick={onOpenJd}>
-            {isEn ? 'Tailor Resume by JD' : '按 JD 一键匹配派生'}
+          <Button variant="primary" size="sm" icon="wand" className="w-full sm:w-auto" onClick={onOpenJd}>
+            {mc.tailorJdBtn}
           </Button>
         )}
       </div>

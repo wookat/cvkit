@@ -5,6 +5,7 @@ import { api } from '../core/api/client'
 import { useI18n } from '../core/i18n'
 import { dedupeResumeTitle, localStore } from '../core/localStore'
 import { useRepo } from '../core/useRepo'
+import { WORKSPACE_COPY } from '../core/workspaceCopy'
 import { Alert, Button, Dialog, Icon, Tabs, Textarea } from '../design-system'
 import { createDraftWithQuotaFallback } from '../features/resume/editorSelection'
 import { useFeedback } from './Feedback'
@@ -39,6 +40,8 @@ export default function QuickImportButton({
   const repo = useRepo()
   const { toast } = useFeedback()
   const { locale, t } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const qi = wc.quickImport
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'file' | 'paste'>('file')
@@ -195,12 +198,8 @@ export default function QuickImportButton({
             setImportErr('')
           }
         }}
-        title={isEn ? 'Import Existing Resume' : '导入已有简历'}
-        description={
-          isEn
-            ? 'Import PDF, Word (.docx), Markdown, or plain text — automatically structured so you can switch across 200 templates immediately.'
-            : '支持导入 PDF / Word (.docx) / Markdown / 纯文本，自动识别章节与联系方式，一键套用 200 套官方模板。'
-        }
+        title={qi.title}
+        description={qi.desc}
         size="md"
       >
         <div className="space-y-4">
@@ -211,10 +210,10 @@ export default function QuickImportButton({
               setTab(next)
               setImportErr('')
             }}
-            ariaLabel={isEn ? 'Import method' : '导入方式'}
+            ariaLabel={qi.title}
             options={[
-              { value: 'file', label: isEn ? 'Upload / Drop File' : '拖拽 / 选择文件', icon: 'upload' },
-              { value: 'paste', label: isEn ? 'Paste Text' : '直接粘贴文本', icon: 'file-text' },
+              { value: 'file', label: qi.tabFile, icon: 'upload' },
+              { value: 'paste', label: qi.tabPaste, icon: 'file-text' },
             ]}
           />
 
@@ -231,7 +230,7 @@ export default function QuickImportButton({
                       setImportErr('')
                     }}
                   >
-                    {isEn ? 'Switch to Paste Text' : '切换到粘贴文本'}
+                    {qi.tabPaste}
                   </Button>
                 ) : undefined
               }
@@ -253,7 +252,7 @@ export default function QuickImportButton({
                 const f = e.dataTransfer.files?.[0]
                 if (f) void handleFile(f)
               }}
-              className={`rounded-[var(--radius-lg)] border border-dashed p-8 text-center space-y-3 transition-colors ${
+              className={`rounded-[var(--radius-lg)] border border-dashed p-6 sm:p-8 text-center space-y-3 transition-colors ${
                 dragActive
                   ? 'border-[var(--brand-ring)] bg-[var(--accent-soft)]/50'
                   : 'border-[var(--border-strong)] bg-[var(--surface-subtle)]/60'
@@ -263,35 +262,25 @@ export default function QuickImportButton({
                 <Icon name="upload" size={20} />
               </div>
               <div className="space-y-1">
-                <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                  {isEn ? 'Drop your resume file here or click to choose' : '把旧简历文件拖到这里，或点击选择'}
-                </div>
-                <p className="text-[12px] text-[var(--ink-secondary)]">
-                  {isEn
-                    ? 'Supports .pdf / .docx / .md / .txt (up to 6MB). Legacy .doc files can be saved as .docx in Word/WPS.'
-                    : '支持 PDF / Word (.docx) / .md / .txt（最大 6MB）；旧版 .doc 请先用 Word/WPS 另存为 .docx，或直接粘贴文本。'}
-                </p>
+                <div className="text-[13px] font-semibold text-[var(--ink-primary)]">{qi.dropTitle}</div>
+                <p className="text-[12px] text-[var(--ink-secondary)]">{qi.dropSub}</p>
               </div>
               <Button variant="primary" size="md" loading={busy} onClick={() => inputRef.current?.click()}>
-                {busy ? t('import.parsing') : isEn ? 'Choose Resume File' : '选择简历文件'}
+                {busy ? t('import.parsing') : qi.pickFile}
               </Button>
             </div>
           ) : (
             <div className="space-y-3">
               <Textarea
-                aria-label={isEn ? 'Paste resume plain text' : '粘贴旧简历纯文本'}
+                aria-label={qi.tabPaste}
                 rows={8}
-                placeholder={
-                  isEn
-                    ? 'Copy and paste your existing resume from Word, Google Docs, LinkedIn, or Notion — sections and contact details will be structured automatically…'
-                    : '从 Word、WPS、Boss 直聘、飞书文档或拉勾全选复制粘贴到这里，系统将自动识别联系方式、教育、经历与技能…'
-                }
+                placeholder={qi.pastePlaceholder}
                 value={pasteText}
                 onChange={e => setPasteText(e.target.value)}
               />
               <div className="flex items-center justify-end gap-2">
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
-                  {isEn ? 'Cancel' : '取消'}
+                  {wc.common.cancel}
                 </Button>
                 <Button
                   variant="primary"
@@ -301,7 +290,7 @@ export default function QuickImportButton({
                   disabled={!pasteText.trim()}
                   onClick={() => void handlePasteSubmit()}
                 >
-                  {isEn ? 'Parse & Create Draft' : '智能解析并建稿'}
+                  {qi.pasteSubmit}
                 </Button>
               </div>
             </div>

@@ -489,7 +489,8 @@ function buildRootSnapshot(spec: LandingLocaleSpec): string {
 
         <section style="padding:20px 0;border-top:1px solid #E2EAF4">
           <h2 style="font-size:20px;margin:0 0 12px">${spec.compareHeading}</h2>
-          <table style="width:100%;border-collapse:collapse;font-size:14px">
+          <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <table style="width:100%;min-width:540px;border-collapse:collapse;font-size:14px">
             <thead>
               <tr style="background:#F4F8FF;text-align:left">
                 ${spec.compareCols.map(c => `<th style="padding:10px;border:1px solid #E2EAF4">${c}</th>`).join('')}
@@ -504,6 +505,7 @@ function buildRootSnapshot(spec: LandingLocaleSpec): string {
                 .join('\n              ')}
             </tbody>
           </table>
+          </div>
         </section>
 
         <section style="padding:20px 0;border-top:1px solid #E2EAF4">

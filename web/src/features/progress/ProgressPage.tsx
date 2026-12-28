@@ -1,5 +1,6 @@
 // 投递进度看板：3-KPI 扁平汇总条 + 8 阶段漏斗筛选 + 可折叠录入表单 + 带公司色标的高密度扁平表格
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { formatRegionalDate } from '../../../../shared/localeRegion'
 import type { ProgressEvent, ProgressRecord, ProgressStage, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
@@ -7,6 +8,7 @@ import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { navigate } from '../../core/router'
 import { useRepo } from '../../core/useRepo'
+import { fmtCount, WORKSPACE_COPY } from '../../core/workspaceCopy'
 import {
   Badge,
   Button,
@@ -128,6 +130,8 @@ function safeHref(raw?: string): string | null {
 export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeId: string) => void }) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const pc = wc.progress
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
@@ -147,7 +151,16 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       // ignore storage errors
     }
   }
-  const stText = useCallback((stage: string) => stageLabel(stage, track, isEn), [track, isEn])
+  const stText = useCallback(
+    (stage: string) => {
+      const idx = STAGES.indexOf(stage as ProgressStage)
+      if (idx >= 0) {
+        return track === 'academic' ? pc.stagesAcademic[idx] : pc.stagesJob[idx]
+      }
+      return stageLabel(stage, track, isEn)
+    },
+    [track, pc, isEn],
+  )
   const isAcademic = track === 'academic'
 
   const [list, setList] = useState<ProgressRecord[]>([])
@@ -337,7 +350,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 {[p.post, p.workLocation, p.channel].filter(Boolean).join(' · ') || '—'}
               </div>
               <div className="font-studio-mono text-[11px] text-[var(--ink-muted)] mt-0.5">
-                {new Date(p.updatedAt || Date.now()).toLocaleDateString()}
+                {formatRegionalDate(p.updatedAt || Date.now(), locale)}
               </div>
             </div>
           </div>
@@ -521,21 +534,21 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title={isEn ? (isAcademic ? 'Academic / PhD Applications' : 'Application Tracker') : isAcademic ? '海外 · 申博学术追踪' : '投递进度追踪'}
+        title={isAcademic ? pc.titleAcademic : pc.titleJob}
         badge={
           <div className="flex items-center gap-1.5 flex-wrap">
             <Badge tone="neutral" size="md" className="font-studio-mono">
-              {isEn ? `${list.length} records` : `${list.length} 条`}
+              {fmtCount(pc.recordsCount, { n: list.length })}
             </Badge>
-            {!isAuthed && <Badge tone="accent">{isEn ? 'Local Mode' : '本地模式'}</Badge>}
+            {!isAuthed && <Badge tone="accent">{pc.localMode}</Badge>}
             <Tabs
               size="sm"
-              ariaLabel={isEn ? 'Tracking mode' : '投递场景切换'}
+              ariaLabel={pc.titleJob}
               value={track}
               onChange={handleTrackChange}
               options={[
-                { value: 'job', label: isEn ? 'Job Search' : '求职投递' },
-                { value: 'academic', label: isEn ? 'Global / PhD' : '海外·申博学术' },
+                { value: 'job', label: pc.trackJob },
+                { value: 'academic', label: pc.trackAcademic },
               ]}
             />
           </div>
@@ -545,26 +558,18 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
             <SearchInput
               value={q}
               onChange={setQ}
-              ariaLabel={isEn ? 'Search applications' : '搜索投递记录'}
-              placeholder={
-                isEn
-                  ? isAcademic
-                    ? 'Search university / lab / program…'
-                    : 'Search company / role / city…'
-                  : isAcademic
-                    ? '搜索院校 / 课题组 / 国家…'
-                    : '搜索公司 / 岗位 / 地点…'
-              }
+              ariaLabel={isAcademic ? pc.searchAcademic : pc.searchJob}
+              placeholder={isAcademic ? pc.searchAcademic : pc.searchJob}
               className="w-full sm:w-56"
             />
             <Tabs
               size="sm"
-              ariaLabel={isEn ? 'View mode' : '视图切换'}
+              ariaLabel={pc.viewTable}
               value={view}
               onChange={setView}
               options={[
-                { value: 'table', label: isEn ? 'Table' : '表格', icon: 'table' },
-                { value: 'cards', label: isEn ? 'Cards' : '卡片', icon: 'layout-grid' },
+                { value: 'table', label: pc.viewTable, icon: 'table' },
+                { value: 'cards', label: pc.viewCards, icon: 'layout-grid' },
               ]}
             />
             <Button
@@ -573,31 +578,31 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               icon={showAddForm ? 'chevron-up' : 'plus'}
               onClick={() => setShowAddForm(v => !v)}
             >
-              {showAddForm ? (isEn ? 'Hide Form' : '收起录入') : isEn ? 'Add Application' : '记录投递'}
+              {showAddForm ? pc.hideForm : pc.addApp}
             </Button>
           </>
         }
       />
 
-      {/* 3-KPI 纯白细边汇总条（简洁克制，零色块堆砌） */}
-      <div className="grid grid-cols-3 gap-3.5">
-        <div className="px-5 py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
-            {isEn ? 'Total' : isAcademic ? '总申请' : '总投递'}
+      {/* 3-KPI 纯白细边汇总条（移动端竖排清爽不拥挤，桌面端单行对齐） */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2 min-w-0">
+          <span className="text-[12px] sm:text-[13px] font-medium text-[var(--ink-secondary)] leading-tight truncate max-w-full">
+            {isAcademic ? pc.kpiTotalAcademic : pc.kpiTotalJob}
           </span>
-          <span className="font-studio-mono text-[22px] font-semibold text-[var(--ink-primary)]">{list.length}</span>
+          <span className="font-studio-mono text-[20px] sm:text-[22px] font-semibold text-[var(--ink-primary)]">{list.length}</span>
         </div>
-        <div className="px-5 py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
-            {isEn ? 'Interviewing' : '面试推进中'}
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2 min-w-0">
+          <span className="text-[12px] sm:text-[13px] font-medium text-[var(--ink-secondary)] leading-tight truncate max-w-full">
+            {pc.kpiInterviewing}
           </span>
-          <span className="font-studio-mono text-[22px] font-semibold text-[var(--accent-fg)]">{interviewingCount}</span>
+          <span className="font-studio-mono text-[20px] sm:text-[22px] font-semibold text-[var(--accent-fg)]">{interviewingCount}</span>
         </div>
-        <div className="px-5 py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-[var(--ink-secondary)] whitespace-nowrap">
-            {isAcademic ? 'Offer / Ad.' : '已拿 Offer'}
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 rounded-[var(--radius-xl)] bg-[var(--surface-card)] border border-[var(--border-default)] flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2 min-w-0">
+          <span className="text-[12px] sm:text-[13px] font-medium text-[var(--ink-secondary)] leading-tight truncate max-w-full">
+            {pc.kpiOffer}
           </span>
-          <span className="font-studio-mono text-[22px] font-semibold text-[var(--status-success-fg)]">{offerCount}</span>
+          <span className="font-studio-mono text-[20px] sm:text-[22px] font-semibold text-[var(--status-success-fg)]">{offerCount}</span>
         </div>
       </div>
 
@@ -612,7 +617,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
           }`}
         >
-          {isEn ? `All (${counts['全部'] || 0})` : `全部 (${counts['全部'] || 0})`}
+          {wc.common.all} ({counts['全部'] || 0})
         </button>
         {STAGES.map(st => {
           const n = counts[st] || 0
@@ -638,17 +643,11 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       {showAddForm && (
         <Card padding="md" className="space-y-3">
           <div className="text-xs font-semibold text-[var(--ink-primary)]">
-            {isEn
-              ? isAcademic
-                ? 'Record New Program / Lab Application'
-                : 'Record New Application'
-              : isAcademic
-                ? '记录新的申博 / 学术申请'
-                : '记录新的投递'}
+            {isAcademic ? pc.formTitleAcademic : pc.formTitleJob}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
             <Input
-              label={isEn ? (isAcademic ? 'University / Lab *' : 'Company *') : isAcademic ? '目标院校 / 课题组 *' : '公司名称 *'}
+              label={isAcademic ? pc.university : pc.company}
               placeholder={
                 isEn
                   ? isAcademic
@@ -662,7 +661,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               onChange={e => setF({ ...f, name: e.target.value })}
             />
             <Input
-              label={isEn ? (isAcademic ? 'Program / Advisor' : 'Role') : isAcademic ? '申请项目 / 导师方向' : '投递岗位'}
+              label={isAcademic ? pc.program : pc.role}
               placeholder={
                 isEn
                   ? isAcademic
@@ -676,7 +675,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               onChange={e => setF({ ...f, post: e.target.value })}
             />
             <Select
-              label={isEn ? 'Current Stage' : '当前阶段'}
+              label={pc.stage}
               value={f.status}
               onChange={e => setF({ ...f, status: e.target.value as ProgressStage })}
             >
@@ -687,7 +686,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               ))}
             </Select>
             <Input
-              label={isEn ? (isAcademic ? 'Country / City' : 'Location') : isAcademic ? '国家 / 城市' : '工作城市'}
+              label={pc.location}
               placeholder={
                 isEn
                   ? isAcademic
@@ -701,7 +700,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               onChange={e => setF({ ...f, workLocation: e.target.value })}
             />
             <Input
-              label={isEn ? (isAcademic ? 'Portal / Channel' : 'Channel') : isAcademic ? '申请通道' : '投递渠道'}
+              label={pc.channel}
               placeholder={
                 isEn
                   ? isAcademic
@@ -715,41 +714,33 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
               onChange={e => setF({ ...f, channel: e.target.value })}
             />
             <Select
-              label={isEn ? 'Linked Resume' : '绑定简历'}
+              label={pc.linkedResume}
               value={f.resumeId}
               onChange={e => setF({ ...f, resumeId: e.target.value })}
             >
-              <option value="">{isEn ? 'None' : '暂不绑定'}</option>
+              <option value="">{pc.none}</option>
               {resumes.map((r, idx) => (
                 <option key={r.id} value={r.id}>
-                  {`${r.title || r.templateId} · ${new Date(r.updatedAt || Date.now()).toLocaleDateString()} #${idx + 1}`}
+                  {`${r.title || r.templateId} · ${formatRegionalDate(r.updatedAt || Date.now(), locale)} #${idx + 1}`}
                 </option>
               ))}
             </Select>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
             <Input
-              label={isEn ? (isAcademic ? 'Program / Portal URL (optional)' : 'Job JD URL (optional)') : isAcademic ? '网申 / 课题组链接（可选）' : '岗位 JD 链接（可选）'}
+              label={pc.urlOptional}
               placeholder="https://…"
               value={f.link}
               onChange={e => setF({ ...f, link: e.target.value })}
             />
             <Input
-              label={isEn ? 'Notes (optional)' : '备注（可选）'}
-              placeholder={
-                isEn
-                  ? isAcademic
-                    ? 'Deadline / GRE & TOEFL / Advisor reply'
-                    : 'Interviewer notes / salary range / follow-up'
-                  : isAcademic
-                    ? '截止日期 / 推荐信状态 / 导师回复要点'
-                    : '面试官风格 / 薪资区间 / 跟进提醒'
-              }
+              label={pc.notesOptional}
+              placeholder=""
               value={f.mark}
               onChange={e => setF({ ...f, mark: e.target.value })}
             />
             <Button variant="primary" size="md" icon="plus" onClick={() => void handleAdd()}>
-              {isEn ? 'Add Record' : '添加投递'}
+              {pc.addSubmit}
             </Button>
           </div>
         </Card>
@@ -764,24 +755,8 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
       ) : !filtered.length ? (
         <EmptyState
           icon="briefcase"
-          title={
-            list.length
-              ? isEn
-                ? 'No matching records'
-                : '当前筛选下暂无记录'
-              : isEn
-                ? 'No applications tracked yet'
-                : '还没有投递记录'
-          }
-          description={
-            list.length
-              ? isEn
-                ? 'Try switching to "All" stages or clearing your search query.'
-                : '试试切换到「全部」阶段或清空搜索关键词。'
-              : isEn
-                ? 'Record your first application to track 8 interview stages and full status history.'
-                : '录入第一条投递后，系统会自动追踪 8 个面试阶段与历史时间线。'
-          }
+          title={list.length ? pc.noMatchTitle : pc.emptyTitle}
+          description={list.length ? pc.noMatchDesc : pc.emptyDesc}
           action={
             list.length ? (
               <Button
@@ -792,11 +767,11 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                   setQ('')
                 }}
               >
-                {isEn ? 'Show All' : '查看全部记录'}
+                {pc.showAll}
               </Button>
             ) : !showAddForm ? (
               <Button variant="primary" size="sm" icon="plus" onClick={() => setShowAddForm(true)}>
-                {isEn ? 'Add First Application' : '记录第一条投递'}
+                {pc.emptyAction}
               </Button>
             ) : undefined
           }
@@ -920,7 +895,7 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                             )}
                           </td>
                           <td className="py-3 px-3 align-top font-studio-mono text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
-                            {new Date(p.updatedAt || Date.now()).toLocaleDateString()}
+                            {formatRegionalDate(p.updatedAt || Date.now(), locale)}
                           </td>
                           <td className="py-3 px-4 align-top">
                             <div className="flex items-center justify-end gap-1">

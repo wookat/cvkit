@@ -7,6 +7,7 @@ import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { isLocalId, localStore } from '../../core/localStore'
 import { navigate } from '../../core/router'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Alert, Badge, Button, Icon, Input, Select, Switch, Textarea } from '../../design-system'
 import { SEC_LABEL, SECTIONS } from './MasterItemCard'
 
@@ -43,6 +44,7 @@ export default function MasterSpokenCapture({
 }) {
   const { isAuthed, login } = useAuth()
   const { locale } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -217,14 +219,10 @@ export default function MasterSpokenCapture({
           <div className="flex-1 min-w-0">
             <textarea
               ref={inputRef}
-              aria-label={isEn ? 'Capture rough experience notes' : '口语补充经历'}
+              aria-label={wc.master.capturePlaceholder}
               rows={expandedBox ? 3 : 2}
               maxLength={8000}
-              placeholder={
-                isEn
-                  ? 'Describe a project or internship casually (voice input supported) — AI structures it into STAR bullets…'
-                  : '随口说一段刚做完的项目或实习（支持系统语音输入），AI 自动整理成专业 STAR 分支…'
-              }
+              placeholder={wc.master.capturePlaceholder}
               value={notes}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
@@ -256,7 +254,7 @@ export default function MasterSpokenCapture({
 
         <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
           <Button variant="ghost" size="sm" icon="plus" onClick={onOpenManualAdd}>
-            {isEn ? 'Manual' : '手动添加'}
+            {wc.master.manualAdd}
           </Button>
           <Button
             variant="accent"
@@ -266,7 +264,7 @@ export default function MasterSpokenCapture({
             disabled={notes.trim().length < 4}
             onClick={() => void handleAnalyze()}
           >
-            {isEn ? 'AI Structure' : 'AI 整理入库'}
+            {wc.master.aiStructure}
           </Button>
         </div>
       </div>

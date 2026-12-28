@@ -3,12 +3,15 @@ import type { TemplateLang } from './templateCatalogMeta'
 
 export type RegionCode = 'cn' | 'hk-tw-sg' | 'na' | 'uk-au' | 'eu' | 'jp' | 'kr'
 export type PhotoNorm = 'standard' | 'optional' | 'avoid'
+export type ProfileRegionNorm = 'cn' | 'zh-tw' | 'intl' | 'eu' | 'jp' | 'kr'
 
 export interface RegionProfile {
   code: RegionCode
   preferredTemplateLang: TemplateLang
   defaultPaper: 'a4' | 'letter'
   photoNorm: PhotoNorm
+  profileNorm: ProfileRegionNorm
+  dateLocale: string
   badgeZh: string
   badgeEn: string
   tipZh: string
@@ -23,6 +26,8 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'zh',
     defaultPaper: 'a4',
     photoNorm: 'standard',
+    profileNorm: 'cn',
+    dateLocale: 'zh-CN',
     badgeZh: 'A4 · 中文优先',
     badgeEn: 'A4 · Chinese Priority',
     tipZh: '已按中文求职版式优先展示。',
@@ -35,7 +40,9 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'zh',
     defaultPaper: 'a4',
     photoNorm: 'optional',
-    badgeZh: 'A4 · 双语适配',
+    profileNorm: 'zh-tw',
+    dateLocale: 'zh-TW',
+    badgeZh: 'A4 · 繁體與雙語',
     badgeEn: 'A4 · Bilingual Ready',
     tipZh: '已優先展示繁體與雙語版型。',
     tipEn: 'Bilingual A4 layouts prioritized.',
@@ -47,11 +54,13 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'en',
     defaultPaper: 'letter',
     photoNorm: 'avoid',
+    profileNorm: 'intl',
+    dateLocale: 'en-US',
     badgeZh: 'US Letter · 无照 ATS',
     badgeEn: 'US Letter · Photo-Free ATS',
     tipZh: '已优先展示北美无照片 ATS 版式。',
     tipEn: 'US Letter photo-free ATS layouts prioritized.',
-    complianceNoteZh: '200 套干净版式，免费导出 PDF 与 Word。',
+    complianceNoteZh: '干净专业版式，免费导出 PDF 与 Word。',
     complianceNoteEn: 'Write once. Tailor to any role.',
   },
   'uk-au': {
@@ -59,11 +68,13 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'en',
     defaultPaper: 'a4',
     photoNorm: 'avoid',
+    profileNorm: 'intl',
+    dateLocale: 'en-GB',
     badgeZh: 'A4 · 无照 ATS',
     badgeEn: 'A4 · Photo-Free ATS',
     tipZh: '已优先展示英澳 A4 无照片版式。',
     tipEn: 'A4 photo-free ATS layouts prioritized.',
-    complianceNoteZh: '200 套干净版式，免费导出 PDF 与 Word。',
+    complianceNoteZh: '干净专业版式，免费导出 PDF 与 Word。',
     complianceNoteEn: 'Write once. Tailor to any role.',
   },
   eu: {
@@ -71,11 +82,13 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'de',
     defaultPaper: 'a4',
     photoNorm: 'optional',
+    profileNorm: 'eu',
+    dateLocale: 'de-DE',
     badgeZh: 'A4 · 欧洲版式',
     badgeEn: 'A4 · European Standard',
     tipZh: '已优先展示欧洲 A4 版式。',
     tipEn: 'European A4 layouts prioritized.',
-    complianceNoteZh: '200 套干净版式，免费导出 PDF 与 Word。',
+    complianceNoteZh: '干净专业版式，免费导出 PDF 与 Word。',
     complianceNoteEn: 'Write once. Tailor to any role.',
   },
   jp: {
@@ -83,6 +96,8 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'ja',
     defaultPaper: 'a4',
     photoNorm: 'standard',
+    profileNorm: 'jp',
+    dateLocale: 'ja-JP',
     badgeZh: 'A4 · 日本語優先',
     badgeEn: 'A4 · Japanese Priority',
     tipZh: '已优先展示日语简历版式。',
@@ -95,6 +110,8 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     preferredTemplateLang: 'ko',
     defaultPaper: 'a4',
     photoNorm: 'optional',
+    profileNorm: 'kr',
+    dateLocale: 'ko-KR',
     badgeZh: 'A4 · 한국어 우선',
     badgeEn: 'A4 · Korean Priority',
     tipZh: '已优先展示韩语版式。',
@@ -112,17 +129,17 @@ export function detectRegionProfile(
 
   if (activeUiLocale === 'ja') return REGION_PROFILES.jp
   if (activeUiLocale === 'ko') return REGION_PROFILES.kr
-  if (activeUiLocale === 'de') return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de' }
-  if (activeUiLocale === 'fr') return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr' }
+  if (activeUiLocale === 'de') return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-DE' }
+  if (activeUiLocale === 'fr') return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-FR' }
   if (activeUiLocale === 'zh-TW') return REGION_PROFILES['hk-tw-sg']
 
   if (activeUiLocale === 'en') {
-    if (raw.startsWith('de')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de' }
-    if (raw.startsWith('fr')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr' }
+    if (raw.startsWith('de')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-DE' }
+    if (raw.startsWith('fr')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-FR' }
     if (raw.startsWith('ja')) return REGION_PROFILES.jp
     if (raw.startsWith('ko')) return REGION_PROFILES.kr
     if (raw === 'en-gb' || raw === 'en-au' || raw === 'en-nz' || raw === 'en-ie') return REGION_PROFILES['uk-au']
-    if (raw === 'en-sg' || raw === 'en-hk') return { ...REGION_PROFILES['hk-tw-sg'], preferredTemplateLang: 'en' }
+    if (raw === 'en-sg' || raw === 'en-hk') return { ...REGION_PROFILES['hk-tw-sg'], preferredTemplateLang: 'en', dateLocale: 'en-SG' }
     return REGION_PROFILES.na
   }
 
@@ -131,4 +148,35 @@ export function detectRegionProfile(
     return REGION_PROFILES['hk-tw-sg']
   }
   return REGION_PROFILES.cn
+}
+
+const LOCALE_DATE_TAG: Readonly<Record<string, string>> = {
+  en: 'en-US',
+  zh: 'zh-CN',
+  'zh-TW': 'zh-TW',
+  ja: 'ja-JP',
+  ko: 'ko-KR',
+  de: 'de-DE',
+  fr: 'fr-FR',
+}
+
+export function getProfileNormForLocale(locale: string): ProfileRegionNorm {
+  if (locale === 'zh') return 'cn'
+  if (locale === 'zh-TW') return 'zh-tw'
+  if (locale === 'ja') return 'jp'
+  if (locale === 'ko') return 'kr'
+  if (locale === 'de' || locale === 'fr') return 'eu'
+  return 'intl'
+}
+
+export function formatRegionalDate(value: string | number | Date | null | undefined, locale: string): string {
+  if (!value) return '—'
+  const d = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  const tag = LOCALE_DATE_TAG[locale] ?? 'en-US'
+  try {
+    return new Intl.DateTimeFormat(tag, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+  } catch {
+    return d.toISOString().slice(0, 10)
+  }
 }

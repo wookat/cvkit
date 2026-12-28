@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { I18N_DICT, SUPPORTED_LOCALES, detectInitialLocale, translate, type I18nKey } from './i18n'
+import { fmtCount, WORKSPACE_COPY } from './workspaceCopy'
+
+function collectLeafPaths(obj: unknown, prefix = ''): Array<[string, string]> {
+  if (typeof obj === 'string') return [[prefix, obj]]
+  if (Array.isArray(obj)) {
+    return obj.flatMap((v, idx) => collectLeafPaths(v, `${prefix}[${idx}]`))
+  }
+  if (obj && typeof obj === 'object') {
+    return Object.keys(obj)
+      .sort()
+      .flatMap(k => collectLeafPaths((obj as Record<string, unknown>)[k], prefix ? `${prefix}.${k}` : k))
+  }
+  return []
+}
 
 describe('web/src/core/i18n (7 languages, English-first global root)', () => {
   it('maintains 100% key parity across all 7 languages with English first', () => {
@@ -9,13 +23,37 @@ describe('web/src/core/i18n (7 languages, English-first global root)', () => {
     expect(SUPPORTED_LOCALES[0].landingPath).toBe('/')
     expect(SUPPORTED_LOCALES[1].landingPath).toBe('/zh')
 
+    const bannedMultiLangHype = ['6 語種', '6言語', '6개 언어', '6 Sprachen', '6 langues', '6 languages']
     for (const meta of SUPPORTED_LOCALES) {
       const dict = I18N_DICT[meta.code]
       expect(Object.keys(dict).sort(), `key parity for ${meta.code}`).toEqual(zhKeys)
       for (const k of zhKeys as I18nKey[]) {
         expect(dict[k].trim().length, `empty key ${meta.code}.${k}`).toBeGreaterThan(0)
+        for (const hype of bannedMultiLangHype) {
+          expect(dict[k], `${meta.code}.${k} should not advertise "${hype}"`).not.toContain(hype)
+        }
       }
     }
+  })
+
+  it('maintains 100% deep key parity in WORKSPACE_COPY across all 7 locales', () => {
+    const enEntries = collectLeafPaths(WORKSPACE_COPY.en)
+    const enKeys = enEntries.map(([k]) => k)
+    expect(enKeys.length).toBeGreaterThanOrEqual(120)
+
+    for (const meta of SUPPORTED_LOCALES) {
+      const copy = WORKSPACE_COPY[meta.code]
+      const entries = collectLeafPaths(copy)
+      expect(entries.map(([k]) => k), `workspaceCopy key parity for ${meta.code}`).toEqual(enKeys)
+      expect(copy.progress.stagesJob).toHaveLength(8)
+      expect(copy.progress.stagesAcademic).toHaveLength(8)
+      for (const [path, val] of entries) {
+        expect(val.trim().length, `empty workspaceCopy ${meta.code}.${path}`).toBeGreaterThan(0)
+      }
+    }
+
+    expect(fmtCount(WORKSPACE_COPY.ja.resumes.filterAll, { n: 5 })).toContain('5')
+    expect(fmtCount(WORKSPACE_COPY.de.master.experiencesCount, { n: 3 })).toContain('3')
   })
 
   it('interpolates variables and resolves English root /, explicit paths, query, storage, and browser language', () => {

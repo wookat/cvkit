@@ -4,6 +4,7 @@ import { EXPERIENCE_GUIDES } from '../../../../shared/experienceGuides'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { navigate, type CommunityTab } from '../../core/router'
+import { fmtCount, WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Badge, Button, PageHeader, PageShell, Tabs } from '../../design-system'
 import CommunityPostsView from './CommunityPostsView'
 import CommunityShowcaseView from './CommunityShowcaseView'
@@ -19,6 +20,7 @@ export interface CommunityPageProps {
 export default function CommunityPage({ initialTab = 'guides', initialId, onRequireLogin }: CommunityPageProps) {
   const { isAuthed } = useAuth()
   const { locale } = useI18n()
+  const cc = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).community
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
 
   const [tab, setTab] = useState<CommunityTab>(initialTab)
@@ -64,41 +66,37 @@ export default function CommunityPage({ initialTab = 'guides', initialId, onRequ
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title={isEn ? 'Resume Community & Experience Hub' : '社区与简历经验宝典'}
-        subtitle={
-          isEn
-            ? '6 tracks × 13 interactive playbooks, resume critiques, interview debriefs linked to Master Library, and public showcase.'
-            : '6 大赛道 × 13 篇可交互简历经验宝典、挂简历求诊互评、面经反哺母库与公开作品广场。'
-        }
+        title={cc.title}
+        subtitle={cc.subtitle}
         badge={
-          <Badge tone="accent">
-            {isEn ? `${EXPERIENCE_GUIDES.length} Playbooks` : `${EXPERIENCE_GUIDES.length} 篇原生宝典`}
-          </Badge>
+          <Badge tone="accent">{fmtCount(cc.playbooksBadge, { n: EXPERIENCE_GUIDES.length })}</Badge>
         }
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="accent" size="sm" icon="plus" onClick={openMjComposer}>
-              {isEn ? 'Share Interview' : '投递面经'}
+              {cc.shareInterview}
             </Button>
             <Button variant="primary" size="sm" icon="edit" onClick={openPostComposer}>
-              {isEn ? 'New Post' : '发帖求诊'}
+              {cc.newPost}
             </Button>
           </div>
         }
       />
 
-      <Tabs<CommunityTab>
-        variant="underline"
-        ariaLabel={isEn ? 'Community channels' : '社区频道'}
-        value={tab}
-        onChange={switchTab}
-        options={[
-          { value: 'guides', label: isEn ? 'Experience Guides' : '简历经验', icon: 'playbook' },
-          { value: 'posts', label: isEn ? 'Community Posts' : '实战广场', icon: 'comment' },
-          { value: 'mianjing', label: isEn ? 'Interview Notes' : '面经反哺', icon: 'table' },
-          { value: 'showcase', label: isEn ? 'Showcase' : '作品广场', icon: 'layout-grid' },
-        ]}
-      />
+      <div className="max-w-full overflow-x-auto no-scrollbar">
+        <Tabs<CommunityTab>
+          variant="underline"
+          ariaLabel={cc.title}
+          value={tab}
+          onChange={switchTab}
+          options={[
+            { value: 'guides', label: cc.tabGuides, icon: 'playbook' },
+            { value: 'posts', label: cc.tabPosts, icon: 'comment' },
+            { value: 'mianjing', label: cc.tabMianjing, icon: 'table' },
+            { value: 'showcase', label: cc.tabShowcase, icon: 'layout-grid' },
+          ]}
+        />
+      </div>
 
       {tab === 'guides' && (
         <ExperienceGuidesView

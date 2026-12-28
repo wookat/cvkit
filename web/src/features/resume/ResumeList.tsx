@@ -1,5 +1,6 @@
 // 我的简历：Figma File Browser 风格（扁平列表/柔和色块缩略双视图 + 实时搜索 + 行内快捷操作 + 批量管理）
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { formatRegionalDate } from '../../../../shared/localeRegion'
 import type { MasterSummary, ProgressRecord, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
@@ -10,6 +11,7 @@ import { isLocalId } from '../../core/localStore'
 import { navigate } from '../../core/router'
 import { syncSingleResumeToCloud } from '../../core/sync'
 import { useRepo } from '../../core/useRepo'
+import { fmtCount, WORKSPACE_COPY } from '../../core/workspaceCopy'
 import {
   Alert,
   Badge,
@@ -57,6 +59,8 @@ export default function ResumeList({
   const repo = useRepo()
   const { toast, confirm, prompt } = useFeedback()
   const { t, locale } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const rc = wc.resumes
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
 
   const [list, setList] = useState<ResumeSummary[]>([])
@@ -275,19 +279,19 @@ export default function ResumeList({
   }
 
   const buildMenuItems = (r: ResumeSummary, shared: boolean) => [
-    { id: 'rename', label: isEn ? 'Rename' : '重命名', icon: 'edit' as const, onSelect: () => void rename(r) },
-    { id: 'copy', label: isEn ? 'Duplicate' : '复制副本', icon: 'copy' as const, onSelect: () => void copy(r) },
+    { id: 'rename', label: rc.rename, icon: 'edit' as const, onSelect: () => void rename(r) },
+    { id: 'copy', label: rc.duplicate, icon: 'copy' as const, onSelect: () => void copy(r) },
     ...(shared
       ? [
           {
             id: 'copy-link',
-            label: isEn ? 'Copy public link' : '复制公开链接',
+            label: rc.copyLink,
             icon: 'link' as const,
             onSelect: () => void copyShareLink(r),
           },
           {
             id: 'unshare',
-            label: isEn ? 'Disable sharing' : '关闭公开分享',
+            label: rc.unshare,
             icon: 'share' as const,
             onSelect: () => void setShareState(r, false),
           },
@@ -295,14 +299,14 @@ export default function ResumeList({
       : [
           {
             id: 'share',
-            label: isEn ? 'Enable public sharing' : '开启公开分享',
+            label: rc.share,
             icon: 'share' as const,
             onSelect: () => void setShareState(r, true),
           },
         ]),
     {
       id: 'delete',
-      label: isEn ? 'Delete resume' : '删除简历',
+      label: rc.deleteResume,
       icon: 'trash' as const,
       danger: true,
       dividerBefore: true,
@@ -334,21 +338,23 @@ export default function ResumeList({
               className="w-full sm:w-56"
             />
 
-            <Tabs
-              size="sm"
-              ariaLabel={isEn ? 'Filter by resume origin' : '简历来源筛选'}
-              value={originFilter}
-              onChange={setOriginFilter}
-              options={[
-                { value: 'all', label: isEn ? `All (${list.length})` : `全部 (${list.length})` },
-                { value: 'derived', label: isEn ? `From Master (${derivedCount})` : `母库派生 (${derivedCount})` },
-                { value: 'standalone', label: isEn ? `Standalone (${standaloneCount})` : `独立简历 (${standaloneCount})` },
-              ]}
-            />
+            <div className="max-w-full overflow-x-auto no-scrollbar">
+              <Tabs
+                size="sm"
+                ariaLabel={t('resumes.title')}
+                value={originFilter}
+                onChange={setOriginFilter}
+                options={[
+                  { value: 'all', label: fmtCount(rc.filterAll, { n: list.length }) },
+                  { value: 'derived', label: fmtCount(rc.filterDerived, { n: derivedCount }) },
+                  { value: 'standalone', label: fmtCount(rc.filterStandalone, { n: standaloneCount }) },
+                ]}
+              />
+            </div>
 
             <Tabs
               size="sm"
-              ariaLabel="简历列表视图"
+              ariaLabel={t('resumes.viewList')}
               value={viewMode}
               onChange={setViewMode}
               options={[
@@ -368,17 +374,17 @@ export default function ResumeList({
 
       {/* 轻盈无框「大简历母库」关联引导条 */}
       <section
-        aria-label={isEn ? 'Master CV Library hub' : '大简历母库入口'}
-        className="rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        aria-label={wc.master.defaultName}
+        className="rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4"
       >
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="text-[14.5px] font-semibold text-[var(--ink-primary)] truncate">
-              {activeMaster?.name || (isEn ? 'My Master CV' : '我的大简历母库')}
+              {activeMaster?.name || wc.master.defaultName}
             </span>
             {masters.length > 1 && onSelectMaster && (
               <Select
-                ariaLabel={isEn ? 'Switch active master CV' : '切换当前大简历母库'}
+                ariaLabel={wc.master.manage}
                 controlSize="sm"
                 wrapperClassName="min-w-[140px] max-w-[200px]"
                 value={activeMaster?.id ?? ''}
@@ -387,16 +393,14 @@ export default function ResumeList({
               />
             )}
             <span className="text-[12.5px] font-studio-mono text-[var(--ink-secondary)]">
-              {isEn
-                ? `${activeMaster?.itemCount ?? 0} entries · ${activeMaster?.variantCount ?? 0} branches · ${activeMaster?.derivedResumeCount ?? derivedCount} derived`
-                : `${activeMaster?.itemCount ?? 0} 条经历 · ${activeMaster?.variantCount ?? 0} 个分支 · 已派生 ${activeMaster?.derivedResumeCount ?? derivedCount} 份`}
+              {fmtCount(rc.masterStats, {
+                items: activeMaster?.itemCount ?? 0,
+                branches: activeMaster?.variantCount ?? 0,
+                derived: activeMaster?.derivedResumeCount ?? derivedCount,
+              })}
             </span>
           </div>
-          <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-            {isEn
-              ? 'Keep your full career timeline in one Master CV and tailor a clean 1-page resume for any job.'
-              : '一处沉淀全部经历与多岗位分支，按目标 JD 随时派生定制简历。'}
-          </p>
+          <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">{rc.masterHubDesc}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -406,7 +410,7 @@ export default function ResumeList({
             icon="layers"
             onClick={() => navigate({ page: 'master', masterId: activeMaster?.id })}
           >
-            {isEn ? 'Open Master CV' : '打开大简历母库'}
+            {rc.openMaster}
           </Button>
           <Button
             variant="accent"
@@ -414,7 +418,7 @@ export default function ResumeList({
             icon="wand"
             onClick={() => navigate({ page: 'master', openJd: true, masterId: activeMaster?.id })}
           >
-            {isEn ? 'Tailor by JD' : '按 JD 派生简历'}
+            {rc.tailorByJd}
           </Button>
         </div>
       </section>
@@ -616,7 +620,7 @@ export default function ResumeList({
 
                 <div className="sm:col-span-2 flex items-center justify-end gap-1.5 pl-7 sm:pl-0">
                   <span className="font-studio-mono text-[11px] text-[var(--ink-muted)] mr-1 hidden xl:inline">
-                    {new Date(r.updatedAt || 0).toLocaleDateString()}
+                    {formatRegionalDate(r.updatedAt, locale)}
                   </span>
                   <Button variant="secondary" size="sm" onClick={() => onEdit(r.id)}>
                     {t('resumes.edit')}
@@ -652,8 +656,8 @@ export default function ResumeList({
           })}
         </div>
       ) : (
-        /* Figma File Browser 扁平柔和色块缩略图视图（零阴影） */
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
+        /* 自适应 1→2→3→4→5 列缩略图视图（零阴影） */
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-3.5 sm:gap-x-5 lg:gap-x-6 gap-y-5 sm:gap-y-7">
           {filtered.map(r => {
             const local = isLocalId(r.id) || r.storage === 'local'
             const shared = Boolean(r.shared) && !local
@@ -693,7 +697,7 @@ export default function ResumeList({
                       {sourceMasterName && <Badge tone="component">{isEn ? `Master·${sourceMasterName}` : `母库·${sourceMasterName}`}</Badge>}
                       {r.targetPages && <Badge tone="accent">{r.targetPages}P</Badge>}
                       <span className="text-[11px] text-[var(--ink-muted)] truncate">
-                        {new Date(r.updatedAt || 0).toLocaleDateString()}
+                        {formatRegionalDate(r.updatedAt, locale)}
                       </span>
                     </div>
                   </div>

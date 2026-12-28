@@ -339,9 +339,9 @@ export default function Landing({
         </div>
       )}
 
-      {/* 全站统一 64px 纯白顶栏（首页不误高亮子页面） */}
-      <header className="sticky top-0 z-[var(--z-header)] h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
-        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* 全站统一 64px 纯白顶栏（首页不误高亮子页面，自适应 375px–1920px+） */}
+      <header className="sticky top-0 z-[var(--z-header)] h-[56px] sm:h-[64px] border-b border-[var(--border-default)] bg-[var(--surface-card)]">
+        <div className="max-w-[1360px] 2xl:max-w-[1520px] mx-auto h-full px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-6 h-full">
             <a
               href={homePath}
@@ -433,13 +433,13 @@ export default function Landing({
       </header>
 
       <main className="flex-1 bg-[var(--surface-card)]">
-        {/* 1. 纯白 12 栏 Split Hero：左 5 栏精简 4 拍（不换行、不截断），右 7 栏无边框 #EFF4FA 实时工作台纸垫 */}
-        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-12 lg:pb-16">
+        {/* 1. 纯白 12 栏 Split Hero：左 5 栏精简 4 拍，右 7 栏无边框 #EFF4FA 实时工作台纸垫 */}
+        <section className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-10 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
             {/* 左 5 栏 */}
-            <div className="lg:col-span-5 space-y-5 text-left">
+            <div className="lg:col-span-5 space-y-4 sm:space-y-5 text-left">
               <h1
-                className={`text-[34px] sm:text-[42px] xl:text-[46px] font-bold leading-[1.16] text-[var(--ink-primary)] ${
+                className={`text-[30px] sm:text-[42px] xl:text-[46px] font-bold leading-[1.16] text-[var(--ink-primary)] ${
                   isZh ? 'tracking-normal' : 'tracking-[-0.025em]'
                 }`}
               >
@@ -885,21 +885,21 @@ export default function Landing({
         </section>
 
         {/* 2. 纯白画布互动模板画廊（去蓝底条纹，直接用柔和无框纸垫托起高清模板） */}
-        <section id="templates-showcase" className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-14 sm:py-16">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-6">
+        <section id="templates-showcase" className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-12 sm:py-16">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
-                <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)] leading-tight">
+                <h2 className="text-[22px] sm:text-[28px] font-semibold text-[var(--ink-primary)] leading-tight">
                   {copy.galleryHeading}
                 </h2>
-                <p className="text-[14px] text-[var(--ink-secondary)] mt-1.5">{copy.gallerySub}</p>
+                <p className="text-[13.5px] sm:text-[14px] text-[var(--ink-secondary)] mt-1.5">{copy.gallerySub}</p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={onEnter} className="self-start md:self-auto">
                 {copy.ctaPrimary}
               </Button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap pb-1 sm:pb-0 -mx-1 px-1">
               {copy.galleryCats.map(cat => {
                 const active = galleryCat === cat.key
                 return (
@@ -908,7 +908,7 @@ export default function Landing({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setGalleryCat(cat.key)}
-                    className={`h-8 px-4 rounded-full text-[13.5px] cursor-pointer transition-colors ${
+                    className={`h-8 px-3.5 sm:px-4 rounded-full text-[13px] sm:text-[13.5px] cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                       active
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
                         : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-sky)] hover:text-[var(--ink-primary)]'
@@ -920,7 +920,7 @@ export default function Landing({
               })}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
               {galleryIds.map((id, idx) => {
                 const meta = CATALOG_MAP[id]
                 if (!meta) return null
@@ -936,7 +936,7 @@ export default function Landing({
                     className="group text-left cursor-pointer flex flex-col"
                   >
                     <div
-                      className="rounded-[var(--radius-xl)] p-4 aspect-[210/278] overflow-hidden flex items-start justify-center relative"
+                      className="rounded-[var(--radius-xl)] p-2.5 sm:p-4 aspect-[210/278] overflow-hidden flex items-start justify-center relative"
                       style={{ background: STAGE_VARS[idx % STAGE_VARS.length] }}
                     >
                       <div className="w-full h-full border border-[var(--border-default)] rounded-[var(--radius-sm)] bg-white overflow-hidden">
@@ -962,8 +962,8 @@ export default function Landing({
         </section>
 
         {/* 3. 产品实景展台 #1（纯白底面 + 无框 #EFF4FA 纸垫） */}
-        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-7 rounded-[var(--radius-xl)] bg-[var(--surface-canvas)] p-5 sm:p-6 space-y-4">
               <div className="rounded-[var(--radius-xl)] border border-[var(--brand-ring)] bg-[var(--surface-card)] p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1057,8 +1057,8 @@ export default function Landing({
         </section>
 
         {/* 4. 产品实景展台 #2（纯白底面 + 无框柔和纸垫） */}
-        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-5 space-y-5 order-2 lg:order-1">
               <Badge tone="accent" size="md">{copy.showcase2.eyebrow}</Badge>
               <h2 className="text-[24px] sm:text-[28px] font-semibold leading-[1.24] text-[var(--ink-primary)]">
@@ -1136,8 +1136,8 @@ export default function Landing({
         </section>
 
         {/* 5. 产品实景展台 #3（纯白底面 + 无框柔和纸垫） */}
-        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-7 rounded-[var(--radius-xl)] bg-[var(--surface-canvas)] p-5 sm:p-6 space-y-3.5">
               {/* 1) 旧简历自动导入卡 */}
               <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3 flex items-center justify-between gap-3">
@@ -1258,8 +1258,8 @@ export default function Landing({
         </section>
 
         {/* 6. 三步清晰流程（纯白底面） */}
-        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-9">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-9">
             <div className="text-center max-w-[600px] mx-auto">
               <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)]">
                 {copy.stepsHeading}
@@ -1285,8 +1285,8 @@ export default function Landing({
         </section>
 
         {/* 7. 8 大本土求职场景直达网格（纯白底面） */}
-        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-7">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-7">
             <div className="text-center max-w-[620px] mx-auto">
               <h2 className="text-[24px] sm:text-[28px] font-semibold text-[var(--ink-primary)]">
                 {copy.scenariosHeading}
@@ -1347,8 +1347,8 @@ export default function Landing({
         </section>
 
         {/* 9. 收口行动区（纯白底面内的一块无框柔和晴蓝收口带） */}
-        <section className="py-14 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <section className="py-12 sm:py-16 border-t border-[var(--border-default)] bg-[var(--surface-card)]">
+          <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-[var(--radius-xl)] bg-[var(--surface-sky)] px-6 py-12 sm:px-12 text-center space-y-5">
               <h2 className="text-[24px] sm:text-[30px] font-semibold text-[var(--ink-primary)]">
                 {copy.ctaTitle}
@@ -1388,8 +1388,8 @@ export default function Landing({
       </main>
 
       {/* 结构化 4 栏页脚（极客 MCP 接入与多语种入口均安静收于页脚） */}
-      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-10 px-4 sm:px-6 text-[12.5px] text-[var(--ink-muted)]">
-        <div className="max-w-[1280px] mx-auto space-y-8">
+      <footer className="border-t border-[var(--border-default)] bg-[var(--surface-card)] py-10 px-4 sm:px-6 lg:px-8 text-[12.5px] text-[var(--ink-muted)]">
+        <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             <div className="space-y-2.5">
               <a href={homePath} className="inline-flex items-center gap-2 font-bold text-[15px] text-[var(--ink-primary)]">

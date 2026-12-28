@@ -159,7 +159,7 @@ export default function EditorToolbar({
   const mdModeActive = isProMode(editMode)
 
   return (
-    <header className="h-[56px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 sm:px-5 flex items-center gap-2">
+    <header className="h-[52px] sm:h-[56px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 sm:px-5 flex items-center gap-1.5 sm:gap-2">
       {/* 左区：返回 + 左侧栏切换 + 填充态行内标题 + 保存态 */}
       <IconButton icon="arrow-left" label={t('editor.back')} size="sm" onClick={onBack} />
       <IconButton
@@ -366,11 +366,11 @@ export default function EditorToolbar({
                       onOpenHistory()
                     }}
                   >
-                    历史
+                    {t('editor.history')}
                   </Button>
                 )}
                 <Button variant="secondary" size="sm" icon={dark ? 'sun' : 'moon'} onClick={toggleDark}>
-                  {dark ? '浅色' : '深色'}
+                  {dark ? t('nav.themeToLight') : t('nav.themeToDark')}
                 </Button>
                 {!isAuthed ? (
                   <Button
@@ -383,7 +383,7 @@ export default function EditorToolbar({
                       onLogin()
                     }}
                   >
-                    登录同步云端与多端漫游
+                    {t('editor.loginSync')}
                   </Button>
                 ) : rid && isLocalId(rid) ? (
                   <Button
@@ -397,7 +397,7 @@ export default function EditorToolbar({
                       onSyncOne()
                     }}
                   >
-                    将此草稿同步上云
+                    {t('editor.syncToCloud')}
                   </Button>
                 ) : null}
               </div>

@@ -1,5 +1,6 @@
 // 账号与会员中心：清晰 4 栏目分页导航（账号概览 | 会员与测试礼包 | AI Agent 一键接入 | 密钥与数据）+ 公测免费领 Pro/Max 会员 + 云端无限存储
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { formatRegionalDate } from '../../../../shared/localeRegion'
 import type { BridgeDevice, McpTokenMeta } from '../../../../shared/types'
 import ByokSettingsCard from '../../components/ByokSettingsCard'
 import { useFeedback } from '../../components/Feedback'
@@ -7,6 +8,7 @@ import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { localStore } from '../../core/localStore'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Alert, Badge, Button, Card, Dialog, Icon, Input, PageHeader, PageShell, Tabs } from '../../design-system'
 import AgentIntegrationHub from './AgentIntegrationHub'
 import { copyTextReliable, setCachedSessionToken } from './agentOneClick'
@@ -110,7 +112,8 @@ function parseTabFromHash(): AccountTab {
 
 export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () => void }) {
   const { isAuthed, me, login, logout, refreshMe, redeemCode } = useAuth()
-  const { isZh } = useI18n()
+  const { locale, isZh } = useI18n()
+  const ac = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).account
   const isEn = !isZh
   const { toast, confirm } = useFeedback()
   const tierLabel = (tier: string) =>
@@ -268,12 +271,8 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
   return (
     <PageShell tier="workspace" className="space-y-5">
       <PageHeader
-        title={isEn ? 'Account & Plans' : '账号与会员'}
-        subtitle={
-          isEn
-            ? 'Cloud sync, free beta perks, and local AI setup.'
-            : '云端同步、免费公测权益与本地 AI 接入。'
-        }
+        title={ac.title}
+        subtitle={ac.subtitle}
         actions={
           isAuthed && me ? (
             <>
@@ -288,7 +287,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                   setPwdOpen(true)
                 }}
               >
-                {isEn ? 'Change Password' : '修改密码'}
+                {ac.changePassword}
               </Button>
               <Button
                 variant="ghost"
@@ -297,32 +296,33 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                 onClick={() => logout()}
               >
-                {isEn ? 'Sign Out' : '退出登录'}
+                {ac.signOut}
               </Button>
             </>
           ) : (
             <Button variant="primary" size="sm" iconRight="arrow-right" onClick={() => login()}>
-              {isEn ? 'Sign In' : '登录账号'}
+              {ac.signIn}
             </Button>
           )
         }
       />
 
-      {/* 清晰 4 栏目下划线导航条 */}
+      {/* 清晰 4 栏目下划线导航条（移动端可顺滑横滚，零溢出） */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <Tabs
-          variant="underline"
-          ariaLabel={isEn ? 'Account sections' : '账号与会员栏目切换'}
-          value={tab}
-          onChange={switchTab}
-          className="flex-1 min-w-0"
-          options={[
-            { value: 'overview', label: isEn ? 'Overview' : '账号概览', icon: 'user' },
-            { value: 'membership', label: isEn ? 'Plans & Beta Gift' : '会员与测试礼包', icon: 'sparkles' },
-            { value: 'agent', label: isEn ? 'AI Agent Setup' : 'AI Agent 一键接入', icon: 'wand' },
-            { value: 'security', label: isEn ? 'Keys & Data' : '密钥与数据', icon: 'key' },
-          ]}
-        />
+        <div className="max-w-full overflow-x-auto no-scrollbar flex-1 min-w-0">
+          <Tabs
+            variant="underline"
+            ariaLabel={ac.title}
+            value={tab}
+            onChange={switchTab}
+            options={[
+              { value: 'overview', label: ac.tabOverview, icon: 'user' },
+              { value: 'membership', label: ac.tabMembership, icon: 'sparkles' },
+              { value: 'agent', label: ac.tabAgent, icon: 'wand' },
+              { value: 'security', label: ac.tabSecurity, icon: 'key' },
+            ]}
+          />
+        </div>
         {isAuthed && me && (
           <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
             <Badge tone={me.tier === 'max' ? 'accent' : me.isPro ? 'success' : 'neutral'}>
@@ -345,19 +345,13 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
             <Card variant="sky" padding="lg" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
-                    {isEn ? 'Sign in to NoteCV' : '登录轻记简历'}
-                  </h2>
-                  <Badge tone="accent">{isEn ? 'Free Beta' : '免费公测'}</Badge>
+                  <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">{ac.signInCardTitle}</h2>
+                  <Badge tone="accent">{ac.betaBadge}</Badge>
                 </div>
-                <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-xl">
-                  {isEn
-                    ? 'Sync resumes across devices and unlock complimentary beta perks.'
-                    : '登录后自动云同步，免费领取公测 Pro / Max 权益。'}
-                </p>
+                <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed max-w-xl">{ac.signInCardSub}</p>
               </div>
-              <Button variant="primary" size="md" iconRight="arrow-right" className="shrink-0" onClick={() => login()}>
-                {isEn ? 'Sign In' : '立即登录'}
+              <Button variant="primary" size="md" iconRight="arrow-right" className="shrink-0 w-full sm:w-auto" onClick={() => login()}>
+                {ac.signInNow}
               </Button>
             </Card>
           ) : (
@@ -369,12 +363,12 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                 <div className="min-w-0">
                   <div className="font-semibold text-[14.5px] flex items-center gap-2 flex-wrap">
                     <span>{me.name || me.email}</span>
-                    <Badge tone={me.isPro ? 'success' : 'neutral'}>{TIER_LABEL[me.tier] || me.tier}</Badge>
-                    {me.entitlementSource === 'beta_gift' && <Badge tone="accent">测试期免费赠送</Badge>}
-                    {me.isLifetime && <Badge tone="warning">终身有效</Badge>}
+                    <Badge tone={me.isPro ? 'success' : 'neutral'}>{tierLabel(me.tier)}</Badge>
+                    {me.entitlementSource === 'beta_gift' && <Badge tone="accent">{ac.betaBadge}</Badge>}
+                    {me.isLifetime && <Badge tone="warning">{isEn ? 'Lifetime' : '终身有效'}</Badge>}
                     {!me.isLifetime && me.expiresAt && (
                       <span className="text-xs text-[var(--ink-muted)]">
-                        有效期至 {new Date(me.expiresAt).toLocaleDateString()}
+                        {formatRegionalDate(me.expiresAt, locale)}
                       </span>
                     )}
                   </div>
@@ -462,19 +456,17 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
           )}
 
           {/* 快捷直达入口卡片 */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <Card padding="md" className="flex flex-col justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
                   <Icon name="sparkles" size={14} className="text-[var(--accent-fg)]" />
-                  <span>测试期会员礼包</span>
+                  <span>{ac.betaGiftTitle}</span>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  公测不限云端存储，一键免费领取 Pro / Max 会员解锁无限 AI 与全无水印导出。
-                </p>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ac.betaGiftDesc}</p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('membership')}>
-                前往领取 / 查看权益
+                {ac.betaGiftAction}
               </Button>
             </Card>
 
@@ -482,14 +474,12 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
                   <Icon name="wand" size={14} className="text-[var(--accent-fg)]" />
-                  <span>AI Agent 一键接入</span>
+                  <span>{ac.agentTitle}</span>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  Cursor / VS Code 一键唤起，Antigravity / Codex / Claude Code / Windsurf 一句话自动接入 39 工具。
-                </p>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ac.agentDesc}</p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('agent')}>
-                立即一键接入
+                {ac.agentAction}
               </Button>
             </Card>
 
@@ -497,14 +487,12 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
                   <Icon name="key" size={14} className="text-[var(--accent-fg)]" />
-                  <span>密钥与数据管理</span>
+                  <span>{ac.keysTitle}</span>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  查看与吊销个人 <code className="font-studio-mono px-1 py-0.5 rounded bg-[var(--surface-subtle)]">cvk_*</code> 密钥，管理云端同步状态与可选本地 JSON 备份。
-                </p>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{ac.keysDesc}</p>
               </div>
               <Button variant="secondary" size="sm" iconRight="arrow-right" onClick={() => switchTab('security')}>
-                管理密钥与数据
+                {ac.keysAction}
               </Button>
             </Card>
           </div>

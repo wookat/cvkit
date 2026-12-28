@@ -12,6 +12,7 @@ import { useFeedback } from '../../components/Feedback'
 import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Badge, Button, Icon, Input, Select } from '../../design-system'
 import { QuickAgentConnectBar } from '../account/AgentIntegrationHub'
 import { getCachedSessionToken } from '../account/agentOneClick'
@@ -262,7 +263,8 @@ export default function DocsPage({
 }) {
   const { toast } = useFeedback()
   const { isAuthed, login } = useAuth()
-  const { isZh } = useI18n()
+  const { locale, isZh } = useI18n()
+  const dc = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).docs
   const isEn = !isZh
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
   const chapters = useMemo(() => getDocsChapters(origin), [origin])
@@ -309,20 +311,20 @@ export default function DocsPage({
   }
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
+    <div className="max-w-[1320px] 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
       {/* 移动端紧凑章节切换条 */}
       <div className="lg:hidden mb-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
             <Icon name="book-open" size={14} className="text-[var(--accent-fg)]" />
-            <span>{isEn ? 'NoteCV Documentation' : '轻记简历使用指南'}</span>
+            <span>{dc.title}</span>
           </div>
           <Badge tone="neutral">
             {active.order} / {chapters.length}
           </Badge>
         </div>
         <Select
-          ariaLabel="选择文档章节"
+          ariaLabel={dc.title}
           controlSize="md"
           value={active.slug}
           onValueChange={val => onSelectSlug(val as DocSlug)}
@@ -330,24 +332,24 @@ export default function DocsPage({
         />
       </div>
 
-      <div className="flex items-start gap-7">
+      <div className="flex items-start gap-7 lg:gap-9">
         {/* 左侧固定章节导航栏（桌面端） */}
         <aside
-          aria-label="文档目录"
-          className="hidden lg:flex flex-col w-[248px] shrink-0 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto space-y-4 pr-1"
+          aria-label={dc.title}
+          className="hidden lg:flex flex-col w-[248px] shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto space-y-4 pr-1"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
                 <Icon name="book-open" size={14} className="text-[var(--accent-fg)]" />
-                <span>{isEn ? 'Documentation' : '使用指南'}</span>
+                <span>{dc.title}</span>
               </div>
               <Badge tone="accent">CVMD 1.0</Badge>
             </div>
             <Input
               type="search"
-              aria-label={isEn ? 'Search docs' : '搜索文档章节'}
-              placeholder={isEn ? 'Search syntax, MCP, layout…' : '搜索语法、水印、MCP…'}
+              aria-label={dc.searchPlaceholder}
+              placeholder={dc.searchPlaceholder}
               value={query}
               onChange={e => setQuery(e.target.value)}
             />
@@ -396,22 +398,20 @@ export default function DocsPage({
 
           {/* 底部快速直达操作卡 */}
           <div className="p-3.5 rounded-[var(--radius-xl)] border border-[var(--accent-border)]/70 bg-[var(--surface-sky)] space-y-2.5">
-            <div className="text-[12px] font-semibold text-[var(--ink-primary)]">
-              {isEn ? 'Try It Live' : '边看边动手'}
-            </div>
+            <div className="text-[12px] font-semibold text-[var(--ink-primary)]">{dc.title}</div>
             <div className="flex flex-col gap-1.5">
               <Button variant="primary" size="sm" icon="layout-grid" className="w-full" onClick={onGoTemplates}>
-                {isEn ? 'Browse 200 Templates' : '挑选 200 套旗舰模板'}
+                {dc.pickTemplate}
               </Button>
               <Button variant="accent" size="sm" icon="key" className="w-full" onClick={onGoAgentHub}>
-                {isEn ? 'Generate Agent Key' : '签发 Agent 密钥'}
+                {dc.connectAgent}
               </Button>
             </div>
           </div>
         </aside>
 
         {/* 右侧文档主内容区 */}
-        <article className="flex-1 min-w-0 max-w-[800px] space-y-6">
+        <article className="flex-1 min-w-0 max-w-[860px] space-y-6">
           {/* 章节头部 */}
           <header className="pb-5 border-b border-[var(--border-default)] space-y-2.5">
             <div className="flex items-center gap-2 flex-wrap text-xs">
