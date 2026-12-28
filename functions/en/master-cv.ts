@@ -83,7 +83,7 @@ export const onRequestGet: PagesFunction = async context => {
     title: 'Master CV Archive — Tailor Any Resume to a JD in 1 Click | NoteCV',
     desc: 'Store your complete career history once in NoteCV Master CV Archive, branch experiences per role, auto-redact private fields, and derive ATS-clean resumes in 1 click.',
     crumbs: [
-      { name: 'NoteCV', url: '/en' },
+      { name: 'NoteCV', url: '/' },
       { name: 'Master CV Archive', url: '/en/master-cv' },
     ],
     faqs: FAQS,

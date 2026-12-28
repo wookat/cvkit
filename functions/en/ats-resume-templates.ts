@@ -83,7 +83,7 @@ export const onRequestGet: PagesFunction = async context => {
     title: 'Free ATS-Friendly Resume Templates (US Letter & A4) | NoteCV',
     desc: 'Download free ATS-clean resume templates in US Letter and A4. No login, zero $29/mo subscription trap, built-in JD ATS check, selectable PDF and editable Word export.',
     crumbs: [
-      { name: 'NoteCV', url: '/en' },
+      { name: 'NoteCV', url: '/' },
       { name: 'ATS Resume Templates', url: '/en/ats-resume-templates' },
     ],
     faqs: FAQS,

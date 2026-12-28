@@ -1,3 +1,3 @@
-import { serveLocalizedLanding } from './_i18nLanding'
+import { serveLocalizedLanding } from '../_i18nLanding'
 
 export const onRequestGet: PagesFunction = context => serveLocalizedLanding(context, 'ja')

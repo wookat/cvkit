@@ -135,7 +135,7 @@ export function enFaqHtml(faqs: ReadonlyArray<EnFaq>, heading = 'Frequently Aske
     .join('')}</section>`
 }
 
-export type EnNavActive = 'home' | 'ats' | 'master' | 'zety' | 'resume-io'
+export type EnNavActive = 'home' | 'ats' | 'master' | 'zety' | 'resume-io' | 'canva' | 'flowcv'
 
 function enHeaderHtml(active: EnNavActive): string {
   const items: Array<{ key: EnNavActive; href: string; label: string }> = [
@@ -143,6 +143,8 @@ function enHeaderHtml(active: EnNavActive): string {
     { key: 'master', href: '/en/master-cv', label: 'Master CV' },
     { key: 'zety', href: '/en/alternatives/zety', label: 'vs Zety' },
     { key: 'resume-io', href: '/en/alternatives/resume-io', label: 'vs Resume.io' },
+    { key: 'canva', href: '/en/alternatives/canva', label: 'vs Canva' },
+    { key: 'flowcv', href: '/en/alternatives/flowcv', label: 'vs FlowCV' },
   ]
   return `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="/">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.name)}</span></a><nav class="cv-nav" aria-label="Main Navigation">${items
     .map(i => `<a href="${i.href}"${active === i.key ? ' class="on" aria-current="page"' : ''}>${esc(i.label)}</a>`)
@@ -152,9 +154,9 @@ function enHeaderHtml(active: EnNavActive): string {
 function enFooterHtml(origin: string): string {
   return `<footer class="foot"><div class="wrap"><div class="cols">
     <div><h3>Workspace</h3><a href="/">NoteCV Home</a><a href="/templates">Templates</a><a href="/master">Master CV Archive</a><a href="/resumes">My Resumes</a><a href="/progress">Application Tracker</a></div>
-    <div><h3>English Guides</h3><a href="/en/ats-resume-templates">Free ATS Resume Templates</a><a href="/en/master-cv">Master CV &amp; Role Branching</a><a href="/en/alternatives/zety">Free Zety Alternative</a><a href="/en/alternatives/resume-io">Free Resume.io Alternative</a></div>
-    <div><h3>Resources</h3><a href="/docs">User Guide</a><a href="/docs/mcp-setup">Developer MCP Setup</a><a href="/llms.txt">llms.txt</a><a href="/gallery">Public Gallery</a></div>
-    <div><h3>Legal &amp; Languages</h3><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Service</a><a href="/zh">简体中文</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
+    <div><h3>English Guides</h3><a href="/en/ats-resume-templates">Free ATS Resume Templates</a><a href="/en/master-cv">Master CV &amp; Role Branching</a><a href="/en/alternatives/zety">Free Zety Alternative</a><a href="/en/alternatives/resume-io">Free Resume.io Alternative</a><a href="/en/alternatives/canva">ATS-Safe Canva Alternative</a><a href="/en/alternatives/flowcv">Free FlowCV Alternative</a></div>
+    <div><h3>Global Guides</h3><a href="/ja/rirekisho">日本語 履歴書・職務経歴書</a><a href="/ko/resume-templates">한국어 이력서 템플릿</a><a href="/de/lebenslauf-vorlagen">Deutsch Lebenslauf (A4)</a><a href="/fr/modele-cv-gratuit">Français Modèle CV Gratuit</a><a href="/jianli">中文职业简历指南</a></div>
+    <div><h3>Resources &amp; Legal</h3><a href="/docs">User Guide</a><a href="/docs/mcp-setup">Developer MCP Setup</a><a href="/llms.txt">llms.txt</a><a href="/en/privacy">Privacy Policy</a><a href="/en/terms">Terms of Service</a></div>
   </div><p class="copy">© ${new Date().getFullYear()} ${esc(BRAND.name)} · ${esc(brandHostOf(origin))}</p></div></footer>`
 }
 

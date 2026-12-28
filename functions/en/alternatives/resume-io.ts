@@ -74,11 +74,11 @@ export const onRequestGet: PagesFunction = async context => {
     title: 'Free Resume.io Alternative — No Sign-Up, Free PDF & .docx | NoteCV',
     desc: 'Compare NoteCV vs Resume.io: enjoy calm minimalist design, 200 ATS templates (US Letter & A4), Master CV branching, and truly free PDF & Word export without sign-up.',
     crumbs: [
-      { name: 'NoteCV', url: '/en' },
+      { name: 'NoteCV', url: '/' },
       { name: 'Free Resume.io Alternative', url: '/en/alternatives/resume-io' },
     ],
     faqs: FAQS,
     body,
-    zhAlternatePath: '/',
+    zhAlternatePath: '/zh',
   })
 }

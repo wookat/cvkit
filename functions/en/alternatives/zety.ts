@@ -75,11 +75,11 @@ export const onRequestGet: PagesFunction = async context => {
     title: 'Free Zety Alternative — No $29/mo Trap, Free PDF & Word | NoteCV',
     desc: 'Looking for a truly free Zety alternative without a $29/mo renewal trap? Build ATS-clean resumes on NoteCV with no login, Master CV branching, and free PDF & Word export.',
     crumbs: [
-      { name: 'NoteCV', url: '/en' },
+      { name: 'NoteCV', url: '/' },
       { name: 'Free Zety Alternative', url: '/en/alternatives/zety' },
     ],
     faqs: FAQS,
     body,
-    zhAlternatePath: '/',
+    zhAlternatePath: '/zh',
   })
 }

@@ -460,6 +460,17 @@ function buildRootSnapshot(spec: LandingLocaleSpec): string {
     .map(([href, label]) => `<a href="${href}" style="color:#126CE0">${label}</a>`)
     .join(' · ')
 
+  const guideByLang: Partial<Record<LocalizedLandingLang, [string, string]>> = {
+    en: ['/en/ats-resume-templates', 'ATS Templates'],
+    zh: ['/jianli', '职业简历'],
+    'zh-TW': ['/jianli', '職業履歷'],
+    ja: ['/ja/rirekisho', '履歴書・職務経歴書'],
+    ko: ['/ko/resume-templates', '이력서 가이드'],
+    de: ['/de/lebenslauf-vorlagen', 'Lebenslauf A4'],
+    fr: ['/fr/modele-cv-gratuit', 'Modèles CV A4'],
+  }
+  const extraGuide = guideByLang[spec.lang]
+
   return `
       <main style="max-width:960px;margin:0 auto;padding:40px 20px;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Noto Sans SC','Noto Sans JP','Noto Sans KR',sans-serif;color:#141B29;line-height:1.7">
         <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid #E2EAF4">
@@ -467,6 +478,7 @@ function buildRootSnapshot(spec: LandingLocaleSpec): string {
           <nav aria-label="Main Navigation" style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
             <a href="/templates" style="color:#126CE0">${spec.ctaTemplates}</a>
             <a href="/master" style="color:#126CE0">${spec.ctaMaster}</a>
+            ${extraGuide ? `<a href="${extraGuide[0]}" style="color:#126CE0">${extraGuide[1]}</a>` : ''}
             <a href="/docs" style="color:#126CE0">Guide</a>
           </nav>
         </header>
