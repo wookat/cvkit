@@ -21,9 +21,9 @@ const publicDir = resolve(process.cwd(), 'public')
 const readSeed = (id: string): TemplateSeed =>
   JSON.parse(readFileSync(resolve(publicDir, `seeds/tpl/${id}.json`), 'utf8'))
 
-describe('all 240 flagship templates use the cvkit rendering contract', () => {
-  it('keeps the full 240-template unified flagship catalog', () => {
-    expect(Object.keys(catalog)).toHaveLength(240)
+describe('all 265 flagship templates use the cvkit rendering contract', () => {
+  it('keeps the full 265-template unified flagship catalog', () => {
+    expect(Object.keys(catalog)).toHaveLength(265)
     for (const id of [
       'fg_25_cn_campus_pro',
       'fg_26_cn_tech_senior',

@@ -1,0 +1,29 @@
+{
+  "name": "韩国建筑外框瑞士分栏架构师简历",
+  "nameEn": "KR Architectural Frame Senior SWE",
+  "slug": "cv-fg_265_ko_authority_framed_swe",
+  "archetype": "authority-framed",
+  "tier": "flagship",
+  "lang": "ko",
+  "region": "kr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Noto Sans KR",
+  "lineHeight": 22,
+  "tags": [
+    "프레임 레이아웃",
+    "스위스 그리드",
+    "백엔드",
+    "순수 한국어"
+  ],
+  "description": "페이지 외곽 1.5px 프레임과 좌측 섹션 레이블 축으로 완성한 모던 미니멀 한국어 시니어 개발자 이력서.",
+  "content": "::: header\n::: cols 18L 82L\n![avatar](/images/avatars/tech-m.webp)\n|||\n# 배준호\n**시니어 백엔드 아키텍트 · 분산 시스템·고트래픽 플랫폼**\n:location: 경기 성남시 판교 · :phone: 010-0000-0265 · :email: junho.bae@example.kr\n:github: [github.com/jhbae-sys](https://github.com/jhbae-sys) · :linkedin: [in/junho-bae-arch](https://linkedin.com/in/junho-bae-arch)\n:::\n:::\n::: main\n::: cols\n## 핵심 요약\n|||\n대규모 핀테크·모빌리티 환경에서 8년간 고가용성 백엔드와 실시간 이벤트 파이프라인을 설계해 온 시니어 아키텍트입니다. `Go`, `Kotlin`, `Kafka`, `Kubernetes` 기반으로 무중단 마이그레이션, 지연 시간 최적화, 클라우드 비용 거버넌스를 주도해 왔습니다.\n:::\n::: cols\n## 경력 사항\n|||\n{72L 28R} **(주)핀코어 테크놀로지** · 시니어 백엔드 아키텍트 || 2022.03 – 현재\n- **실시간 원장·송금 코어 엔진 재설계:** 모놀리식 구조를 `Go`·`gRPC`·`Kafka` 기반 이벤트 소싱으로 전환해 초당 **18,000 TPS** 처리와 p99 지연 **145ms → 34ms(-77%)** 달성.\n- **멀티 리전 액티브-액티브 DR 구축:** `Kubernetes`와 `Aurora Global DB` 페일오버 자동화로 장애 복구 시간(RTO)을 **25분 → 45초**로 단축(연간 가용성 **99.995%**).\n- **클라우드 FinOps 및 아키텍처 리뷰 주도:** ARM Graviton 전환 및 스토리지 티어링으로 연간 인프라 비용 **2.6억 원(-31%)** 절감, 14인 백엔드 팀 RFC 리뷰 총괄.\n\n{72L 28R} **(주)모비플로우** · 백엔드 테크 리드 || 2019.06 – 2022.02\n- **실시간 위치 수집·배차 매칭 파이프라인:** `Kotlin`·`Redis Cluster`·`Kafka Streams`로 분당 **420만 건** GPS 이벤트를 안정 수집하고 배차 매칭 속도 **2.4배** 향상.\n- **무중단 DB 샤딩 및 쿼리 튜닝:** 주문 테이블 월별 파티셔닝과 읽기 전용 레플리카 분리로 피크 타임 DB CPU 점유율을 **91% → 44%**로 안정화.\n- **CI/CD 및 관측성 표준화:** `OpenTelemetry`·`Prometheus` 기반 분산 추적 도입으로 평균 장애 원인 파악 시간(MTTD) **68% 단축**.\n\n{72L 28R} **(주)클라우드브릿지** · 백엔드 소프트웨어 엔지니어 || 2017.07 – 2019.05\n- **B2B 정산·빌링 API 서버 개발:** `Java`·`Spring Boot`·`PostgreSQL` 기반 일괄 정산 배치 엔진을 설계해 정산 소요 시간 **4시간 → 22분** 단축 및 오차율 **0.00%** 유지.\n:::\n::: cols\n## 주요 프로젝트\n|||\n{72L 28R} **오픈소스 Go 분산 레이트 리미터 (go-ratemesh)** || GitHub 680+ Stars\n- `Redis Lua` 스크립트와 로컬 토큰 버킷 하이브리드 알고리즘으로 초당 10만 요청 환경에서 네트워크 RTT 부하를 **62%** 절감.\n:::\n::: cols\n## 기술 스택\n|||\n- **언어 및 프레임워크:** `Go` `Kotlin` `Java` `Spring Boot` `gRPC` `GraphQL`\n- **데이터 및 메시징:** `PostgreSQL` `MySQL` `Redis` `Kafka` `ClickHouse`\n- **클라우드 및 운영:** `AWS` `Kubernetes` `Terraform` `Docker` `OpenTelemetry` `Prometheus`\n:::\n::: cols\n## 학력 및 자격\n|||\n{72L 28R} **성균관대학교** · 컴퓨터공학과 학사 (학점 3.91 / 4.5) || 2013.03 – 2017.02\n- **자격 및 어학:** AWS Certified Solutions Architect – Professional (2023) · CKA (2022) · TOEIC 890\n:::\n:::\n"
+}

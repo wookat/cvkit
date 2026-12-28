@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { STYLE_AXIS_IDS, type StyleAxisId } from '../shared/templateCatalogMeta'
 import { ARCHETYPE_IDS, ARCHETYPE_STYLE_MAP, renderSkinCss } from './skin-engine.mjs'
 
-describe('34-archetype declarative flagship skin engine', () => {
-  it('defines 34 unique archetypes covering all 7 community visual styles with >= 3 archetypes each', () => {
-    expect(ARCHETYPE_IDS).toHaveLength(34)
-    expect(new Set(ARCHETYPE_IDS).size).toBe(34)
+describe('42-archetype declarative flagship skin engine', () => {
+  it('defines 42 unique archetypes covering all 7 community visual styles with >= 3 archetypes each', () => {
+    expect(ARCHETYPE_IDS).toHaveLength(42)
+    expect(new Set(ARCHETYPE_IDS).size).toBe(42)
     const counts = new Map<StyleAxisId, number>()
     for (const id of ARCHETYPE_IDS) {
       const style = ARCHETYPE_STYLE_MAP[id] as StyleAxisId
@@ -39,7 +39,7 @@ describe('34-archetype declarative flagship skin engine', () => {
       expect(css, `${archetype} prevents orphan headings`).toContain('break-after: avoid')
       outputs.add(css.replace(/\/\*[\s\S]*?\*\//g, '').trim())
     }
-    expect(outputs.size).toBe(34)
+    expect(outputs.size).toBe(42)
   })
 
   it('adapts density tokens and multi-language font stacks cleanly (ja / ko / de / fr / en)', () => {

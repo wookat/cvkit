@@ -1,0 +1,29 @@
+{
+  "name": "左日期栏灰带英文技术负责人",
+  "nameEn": "EN Left-Date Shaded Band Eng Lead",
+  "slug": "cv-fg_256_en_date_left_flow",
+  "archetype": "date-left-flow",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#334155",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Left-Date Column",
+    "Shaded Headers",
+    "US Letter",
+    "ATS-Clean"
+  ],
+  "description": "Clean 20/80 left-date timeline layout with soft mist top banner, centered shaded section bars and underline skill tags.",
+  "content": "::: header\n# Rohan Kulkarni\n**Engineering Manager · Developer Platform & Observability**\n:location: Boston, MA · :phone: (617) 555-0256 · :email: rohan.kulkarni@example.com\n:github: [github.com/rkulkarni-eng](https://github.com/rkulkarni-eng) · :linkedin: [linkedin.com/in/rohankulkarni-em](https://linkedin.com/in/rohankulkarni-em)\n:::\n\n## Summary\nEngineering manager and former staff platform architect with 10+ years building Kubernetes developer platforms, CI/CD pipelines, and OpenTelemetry stacks for 260+ product engineers.\n\n## Experience\n{76L 24L} **Beacon Observability, Boston** · Engineering Manager, Platform || Mar 2022 – Present\n- Lead 18 engineers across 3 squads owning developer portal, CI/CD, and multi-tenant clusters (**260 devs**).\n- Cut PR-to-prod lead time from **4.2 hrs to 26 min** via ephemeral previews and `Bazel` remote caching.\n- Standardized `OpenTelemetry` across 95 services, cutting Sev-2 MTTD **57%** at **94%** team retention.\n\n{76L 24L} **Charles River Systems, Cambridge** · Staff Platform Engineer || Jul 2019 – Feb 2022\n- Architected multi-cluster `Kubernetes` and `Terraform` federation across AWS regions (**99.99%** uptime).\n- Built Karpenter rightsizing and spot-fallback orchestration, cutting annual compute spend **$1.65M (-31%)**.\n\n{76L 24L} **Granite Security Labs, Boston** · Senior Infrastructure Engineer || Aug 2016 – Jun 2019\n- Built zero-trust service mesh (`Envoy`, `Vault`, mTLS) securing **400+ workloads** for SOC 2 Type II audits.\n- Automated immutable AMIs and `Prometheus` SLO burn-rate alerts, cutting rollbacks **64%** and noise **52%**.\n\n## Education\n{76L 24L} **Northeastern University** · M.S. Computer Science (Distributed Systems) || 2014 – 2016\n{76L 24L} **Purdue University** · B.S. Computer Engineering, Dean's List || 2010 – 2014\n\n## Core Skills & Proficiency\n- **Cloud & DevEx:** `Kubernetes` `Terraform` `AWS` `Envoy` `Vault` `Bazel` — Cloud Arch · ●●●●● · CI/CD · ●●●●●\n- **Code & Ops:** `Go` `Python` `OpenTelemetry` `Prometheus` `Kafka` — Observability · ●●●●● · Mgmt · ●●●●○\n- **Credentials:** CKA Certified · English (Native) · ●●●●● · Hindi (Fluent) · ●●●●○\n"
+}

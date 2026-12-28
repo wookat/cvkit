@@ -1,0 +1,160 @@
+/* cvkit Flagship Skin: fg_241_cn_qiufeng_dark_swe · Archetype: qiufeng-banner-split · ATS 100% · A4 & US Letter */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 36px 44px;
+  color: #18181B;
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  font-size: 13.3px;
+  line-height: 1.5;
+}
+.markdown-transform-html h1,
+.markdown-transform-html h2,
+.markdown-transform-html h3 {
+  font-family: 'Noto Sans SC', 'Inter', sans-serif;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .flex-layout {
+  padding-top: 4px;
+  align-items: baseline;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
+  margin: 0 0 0 auto;
+}
+.markdown-transform-html h3 {
+  font-size: 13.7px;
+  font-weight: 700;
+  color: #18181B;
+  margin-top: 7px;
+  margin-bottom: 2px;
+}
+.markdown-transform-html ul,
+.markdown-transform-html ol {
+  padding-left: 17px;
+  margin-top: 3px;
+}
+.markdown-transform-html li {
+  margin-top: 3.5px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.markdown-transform-html p {
+  margin-top: 2px;
+}
+.markdown-transform-html .head-layout p {
+  color: #52525B;
+  font-size: 12.3px;
+}
+.markdown-transform-html img[data-cv-avatar="1"],
+.markdown-transform-html img[alt*="个人头像"] {
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 22%, #e4e4e7);
+}
+.markdown-transform-html a {
+  color: var(--markdown-primary-bg-color, #18181B);
+  text-decoration: none;
+}
+.markdown-transform-html code.single-code {
+  color: var(--markdown-primary-bg-color, #18181B);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 8%, transparent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12.1px;
+}
+.markdown-transform-html strong {
+  color: #18181B;
+  font-weight: 700;
+}
+.markdown-transform-html {
+  padding: 28px 34px;
+  color: #2d3136;
+}
+.markdown-transform-html .head-layout {
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 88%, #0f172a);
+  color: #ffffff;
+  margin: -28px -34px 20px -34px;
+  padding: 24px 34px 20px;
+}
+.markdown-transform-html .head-layout h1 {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout p {
+  color: rgba(241, 245, 249, 0.88);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.markdown-transform-html .head-layout strong {
+  color: #ffffff;
+}
+.markdown-transform-html .head-layout a {
+  color: #bfdbfe;
+}
+.markdown-transform-html .head-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout img[alt*="个人头像"],
+.markdown-transform-html .head-layout img[alt*="avatar"] {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.36);
+}
+.markdown-transform-html .main-layout {
+  display: grid;
+  grid-template-columns: 1.62fr 1fr;
+  grid-template-rows: auto auto auto auto 1fr;
+  column-gap: 32px;
+  row-gap: 14px;
+  align-items: start;
+  background: linear-gradient(
+    to right,
+    #ffffff 0,
+    #ffffff calc(61.8% - 1px),
+    #e5e7eb calc(61.8% - 1px),
+    #e5e7eb 61.8%,
+    #ffffff 61.8%,
+    #ffffff 100%
+  );
+}
+.markdown-transform-html .main-layout > .resume-module:nth-child(1) {
+  grid-column: 1;
+  grid-row: 1 / span 5;
+}
+.markdown-transform-html .main-layout > .resume-module:nth-child(n+2) {
+  grid-column: 2;
+}
+.markdown-transform-html h2 {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--markdown-primary-bg-color, #18181B);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 32%, #e2e8f0);
+  padding-bottom: 4px;
+  margin-top: 0;
+  margin-bottom: 7px;
+}
+.markdown-transform-html code.single-code {
+  background: transparent;
+  color: #18181B;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 48%, #cbd5e1);
+  border-radius: 0;
+  padding: 0 2px 1px;
+  margin-right: 4px;
+  font-weight: 500;
+}
+.markdown-transform-html .main-layout > .resume-module:nth-child(n+2) p,
+.markdown-transform-html .main-layout > .resume-module:nth-child(n+2) li {
+  font-size: 12.5px;
+  line-height: 1.5;
+}

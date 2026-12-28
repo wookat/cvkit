@@ -11,9 +11,9 @@ import {
 import { ARCHETYPE_IDS, ARCHETYPE_STYLE_MAP } from './skin-engine.mjs'
 import { TEMPLATE_MANIFEST } from './template-manifest.mjs'
 
-describe('240-template Flagship Master Manifest invariants', () => {
-  it('contains exactly 240 unique fg_* templates with unique personas and valid avatars', () => {
-    expect(TEMPLATE_MANIFEST).toHaveLength(240)
+describe('265-template Flagship Master Manifest invariants', () => {
+  it('contains exactly 265 unique fg_* templates with unique personas and valid avatars', () => {
+    expect(TEMPLATE_MANIFEST).toHaveLength(265)
     const ids = new Set<string>()
     const personas = new Set<string>()
 

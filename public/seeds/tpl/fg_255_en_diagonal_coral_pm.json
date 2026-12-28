@@ -1,0 +1,29 @@
+{
+  "name": "斜切几何角标英文产品经理（欧洲）",
+  "nameEn": "EN Diagonal Wedge Product Manager",
+  "slug": "cv-fg_255_en_diagonal_coral_pm",
+  "archetype": "diagonal-accent-eu",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Diagonal Wedge",
+    "Circular Photo",
+    "EU A4",
+    "Product Lead"
+  ],
+  "description": "Modern European layout with a sharp diagonal navy corner wedge framing a white-ringed circular portrait and soft slate rail.",
+  "content": "::: cols\n::: header\n![avatar](/images/avatars/eu-m.webp)\n# Julian Richter\n**Senior Product Manager · B2B Mobility & SaaS**\n:location: Munich, Germany\n:phone: +49 89 5550 255\n:email: julian.richter@example.de\n:linkedin: [linkedin.com/in/julianrichter-pm](https://linkedin.com/in/julianrichter-pm)\n:globe: [julianrichter.eu](https://julianrichter.eu)\n\n### Skills\n- B2B Strategy · ●●●●●\n- Product Discovery · ●●●●●\n- Pricing & GTM · ●●●●○\n- SQL & Mixpanel · ●●●●○\n- API Ecosystems · ●●●●○\n- EU Compliance · ●●●●○\n\n### Languages\n- German (Native) · ●●●●●\n- English (C2) · ●●●●●\n- French (B2) · ●●●○○\n\n### Certifications\n- Scrum.org PSPO II (2023)\n- Reforge Strategy (2022)\n- AWS Cloud Practitioner (2021)\n- EU Citizen · Munich Based\n:::\n|||\n## Profile\nSenior B2B SaaS product manager with 8+ years building enterprise fleet electrification, workflow automation, and developer API platforms across DACH and Western Europe. Turns complex regulatory and operational constraints into intuitive, high-retention software products.\n\n## Experience\n{72L 28R} **VoltGrid Mobility, Munich** · Senior Product Manager || Jan 2022 – Present\n- Own commercial EV depot charging and energy-load orchestration platform serving **420+ European logistics fleets** (**€19M** ARR).\n- Launched smart tariff scheduling and OCPP 2.0.1 telemetry APIs, cutting fleet electricity spend **21%** and lifting enterprise win rate **+17 pp**.\n- Expanded multi-market rollouts across Germany, France, and the Netherlands, growing net revenue retention from **109% to 124%**.\n- Led 2 cross-functional squads (16 engineers, 2 designers) while instituting continuous discovery interviews with 60+ fleet managers.\n\n{72L 28R} **Rheinwerk Cloud, Zurich** · Growth Product Manager || Mar 2019 – Dec 2021\n- Directed self-serve workspace onboarding, enterprise SSO, and seat-expansion workflows for a **€28M ARR** B2B collaboration platform.\n- Built interactive template galleries and guided team invites, lifting 14-day workspace activation from **38% to 59%**.\n- Shipped granular EU data-residency controls and ISO 27001 audit exports, unlocking **€4.6M** in regulated banking and pharma pipeline.\n- Partnered with RevOps to launch usage-based seat tiers, boosting expansion MRR **+29%** across mid-market European accounts.\n\n{72L 28R} **Isar Digital Ventures, Munich** · Associate PM || Sep 2016 – Feb 2019\n- Partnered with founders to ship v1–v3 mobile field-service dispatch apps across 35 regional utility contractors (**14,000+ technicians**).\n- Ran structured pricing sensitivity studies and cohort churn diagnostics, improving 90-day SME retention from **71% to 84%**.\n- Coordinated quarterly release notes, customer training webinars, and support triage loops reducing ticket volume **33%**.\n\n## Education\n{78L 22R} **TU Munich (TUM)** · M.Sc. Management & Technology || 2014 – 2016\n- Grade 1.3 (With Distinction); focus on Computer Science & Innovation Strategy.\n\n{78L 22R} **University of Mannheim** · B.Sc. Business Informatics || 2011 – 2014\n- Exchange semester at Copenhagen Business School; Dean's Academic Merit List.\n:::\n"
+}

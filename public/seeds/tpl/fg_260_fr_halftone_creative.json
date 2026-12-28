@@ -1,0 +1,29 @@
+{
+  "name": "法国半页暖沙色块创意市场 CV",
+  "nameEn": "FR Half-Tone Warm Sand Marketing CV",
+  "slug": "cv-fg_260_fr_halftone_creative",
+  "archetype": "halftone-sand-split",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "editorial",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#7C2D12",
+  "font": "Noto Serif SC",
+  "lineHeight": 22,
+  "tags": [
+    "CV Bicolore",
+    "Sable & Blanc",
+    "Marketing",
+    "纯法语"
+  ],
+  "description": "CV français bicolore au haut de page sable chaleureux mettant en valeur profil, compétences clés et parcours chiffré.",
+  "content": "::: header\n::: cols 18L 82L\n![avatar](/images/avatars/eu-f.webp)\n|||\n# Chloé Vasseur\n**Responsable Marketing Digital & Contenu de Marque**\n:location: Lyon & Paris, France · :phone: +33 6 00 00 02 60 · :email: chloe.vasseur@example.fr\n:linkedin: [linkedin.com/in/chloe-vasseur-mkt](https://linkedin.com/in/chloe-vasseur-mkt) · :globe: [chloevasseur.fr](https://chloevasseur.fr)\n:::\n:::\n::: main\n## Accroche\nResponsable marketing avec sept ans d'expérience dans les marques lifestyle et e-commerce D2C. J'allie direction éditoriale exigeante, acquisition rentable et fidélisation CRM pour accélérer la croissance.\n\n## Expertises\n::: cols 50L 50L\n- **Marque :** Positionnement, lancements, récit éditorial\n- **Acquisition :** `Meta Ads` `Google Ads` Influence, SEO\n- **CRM :** `Klaviyo` `HubSpot` Rétention & cycle de vie\n|||\n- **Direction créative :** Campagnes photo, `Figma`, social media\n- **Data & ROI :** `GA4` `Looker Studio` LTV/CAC, tests A/B\n- **Pilotage :** Équipe créative (4 pers.), agences & **620 k€/an**\n:::\n\n## Expériences Professionnelles\n{68L 32R} **Maison Terracotta, Lyon** · Responsable Marketing & Contenu || Mai 2022 – Présent\n- **Piloté** la refonte de marque et les campagnes saisonnières D2C, portant le CA en ligne de **3,4 M€ à 6,1 M€ (+79 %)**.\n- **Structuré** un réseau de 85 créateurs affinitaires et un studio interne, réduisant le coût d'acquisition client de **-26 %**.\n- **Refondu** les parcours CRM sur `Klaviyo`, haussant la part des ventes clients récurrents de **24 % à 39 %**.\n\n{68L 32R} **Atelier Solène Hospitality, Paris** · Chef de Projet Marketing Digital || Sept. 2019 – Avr. 2022\n- **Orchestré** le lancement digital de 4 hôtels-boutiques (France & Portugal), générant **42 %** de réservations directes dès l'ouverture.\n- **Animé** un écosystème éditorial (newsletter 110 k abonnés, productions photo/vidéo, budget **310 k€**) ayant doublé le trafic organique qualifié.\n\n{68L 32R} **Agence Rivage, Lyon** · Chargée de Communication & Social Media || Sept. 2017 – Août 2019\n- **Accompagné** 9 marques alimentaires et cosmétiques bio en stratégie éditoriale, campagnes payantes et reporting `GA4`.\n- **Déployé** des activations de lancement en points de vente et réseaux sociaux ayant accru l'engagement moyen de **+54 %**.\n\n## Formation & Langues\n{74L 26R} **emlyon business school** · Programme Grande École, Marketing Digital || 2014 – 2017\n- Échange à l'Université Bocconi (Milan) · Mémoire sur les marques D2C durables en Europe.\n\n{74L 26R} **Langues & Certifications** · Niveaux CECRL || 2023 – 2025\n- **Langues :** Français (Maternel) · Anglais (C1 · IELTS 7.5) · Italien (B2) — **Certif. :** `GA4` `Klaviyo` `HubSpot`\n:::\n"
+}

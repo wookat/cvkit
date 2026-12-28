@@ -1,0 +1,29 @@
+{
+  "name": "德国左日期栏现代灰带 Lebenslauf",
+  "nameEn": "DE Left-Date Modern Lebenslauf",
+  "slug": "cv-fg_259_de_date_left_modern",
+  "archetype": "date-left-flow",
+  "tier": "flagship",
+  "lang": "de",
+  "region": "de",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Linke Datumsspalte",
+    "DIN A4",
+    "Lebenslauf",
+    "纯德语"
+  ],
+  "description": "Klarer deutscher Lebenslauf mit klassischer 20/80-Datumsspalte links, hellgrauen Balkenüberschriften und Orts-/Datumszeile.",
+  "content": "::: header\n::: cols 18L 82L\n![avatar](/images/avatars/eu-f.webp)\n|||\n# Clara Vogel\n**Senior Data & Business Intelligence Analystin (M.Sc.)**\n:location: Berlin, Deutschland · :phone: +49 151 0000 0259 · :email: clara.vogel@example.de\n:linkedin: [linkedin.com/in/clara-vogel-analytics](https://linkedin.com/in/clara-vogel-analytics) · :github: [github.com/cvogel-data](https://github.com/cvogel-data)\n:::\n:::\n\n## Kurzprofil\nData- und BI-Spezialistin mit sieben Jahren Erfahrung in E-Commerce, Abo-Modellen und Produktsteuerung. Verbindet `SQL`, `dbt` und `Python` mit präzisen Entscheidungsvorlagen für Geschäftsführung und Produkt.\n\n## Berufserfahrung\n{76L 24L} **SpreeKorb Commerce GmbH, Berlin** · Senior Data & BI Analystin || 04/2022 – heute\n- **Kennzahlenschicht** in `dbt` & `Snowflake` für 14 Teams etabliert; Berichts-Laufzeiten um **64 %** reduziert.\n- **Kohorten- & LTV-Modell** (`Python`, `Looker`) entwickelt; Bestandskunden-Bindung um **+8,5 %** erhöht.\n- **45+ A/B-Tests** im Checkout gesteuert; inkrementeller Jahresumsatz von **+1,9 Mio. €**.\n\n{76L 24L} **NordLicht Mobility SE, Hamburg** · Business Intelligence Analystin || 09/2019 – 03/2022\n- **Flotten-Dashboards** in `Power BI` für 12 Städte automatisiert (**18 Std./Woche** eingespart).\n- **Nachfrage-Forecasting** (`SQL`, `scikit-learn`) und DSGVO-Tracking umgesetzt; Leerfahrten um **14,2 %** gesenkt.\n\n{76L 24L} **HanseQuant Beratung GmbH, Hamburg** · Junior Data Analystin || 10/2017 – 08/2019\n- **Preis- & Sortimentsanalysen** für Handel und Logistik mit `SQL`, `R` und `Tableau` erstellt.\n- **Sechs KPI-Workshops** zur Einführung selbstbedienbarer Berichte für Vertrieb und Einkauf geleitet.\n\n## Studium\n{76L 24L} **Humboldt-Universität zu Berlin** · M.Sc. Statistik & Data Science (1,4) || 10/2015 – 09/2017\n- Schwerpunkt Ökonometrie & Maschinelles Lernen · Masterarbeit zu kausaler Wirkungsmessung im E-Commerce.\n\n{76L 24L} **Universität Hamburg** · B.Sc. Volkswirtschaftslehre (1,6) || 10/2012 – 09/2015\n- Quantitative Wirtschaftsforschung · Auslandssemester an der Universität Kopenhagen.\n\n## Kenntnisse & Sprachen\n- **Daten & BI:** `SQL` `Python` `dbt` `Snowflake` `Looker` `Power BI` `Airflow` `Git`\n- **Methodik:** Kohorten- & LTV-Modellierung · A/B-Teststatistik · DSGVO-Tracking · Forecasting\n- **Sprachen:** Deutsch (Muttersprache ●●●●●) · Englisch (C1 ●●●●○) · Spanisch (B1 ●●●○○)\n\nBerlin, Dezember 2026\n"
+}

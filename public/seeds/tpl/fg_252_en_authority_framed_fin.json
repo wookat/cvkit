@@ -1,0 +1,29 @@
+{
+  "name": "建筑细框线英文金融总监（伦敦）",
+  "nameEn": "EN Framed Architectural Finance Dir",
+  "slug": "cv-fg_252_en_authority_framed_fin",
+  "archetype": "authority-framed",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "executive",
+  "industry": "finance-biz",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Framed Page",
+    "Swiss Grid",
+    "London Finance",
+    "A4 Minimal"
+  ],
+  "description": "Crisp 1.5px architectural outer page frame paired with bold uppercase masthead and disciplined Swiss marginalia.",
+  "content": "::: header\n# Edward Sterling\n**Finance Director · Corporate M&A, Treasury & Capital Markets (ICAEW ACA)**\n:location: London, UK · :phone: +44 20 7946 0252 · :email: edward.sterling@example.co.uk · :linkedin: [linkedin.com/in/edwardsterling-fd](https://linkedin.com/in/edwardsterling-fd)\n:::\n::: main\n::: cols\n## Profile\n|||\nICAEW Chartered Accountant and Finance Director with 12+ years steering capital structure, debt refinancing, and pan-European M&A across £250M–£900M FTSE 250 and sponsor-backed infrastructure groups.\n:::\n::: cols\n## Experience\n|||\n{72L 28R} **Aldgate Infrastructure, London** · Finance Director || 2021 – Present\n- Lead 28-person finance, treasury, and tax group overseeing **£640M** revenue across UK, Benelux, and Nordic subsidiaries.\n- Refinanced **£320M** syndicated RCF and green bond facilities, cutting debt cost **65 bps** (**£2.1M/yr** interest savings).\n- Integrated three bolt-on acquisitions (**£145M** EV), realizing **£9.4M** in synergies while cutting close from **11 to 5 days** via `SAP S/4HANA`.\n\n{72L 28R} **Bishopsgate Capital, London** · Group Controller || 2017 – 2021\n- Directed statutory **IFRS** reporting, Big Four audit liaison, and debt covenants across 14 European entities (**£410M** turnover).\n- Instituted EUR/GBP/SEK hedging policy, cutting annual FX earnings volatility from **±£4.8M** down to **±£0.9M**.\n- Built vendor data books supporting a **£510M** secondary buyout realized at **12.4x EBITDA**.\n\n{72L 28R} **Kensington Advisory LLP, London** · Sr. Manager, FDD || 2013 – 2017\n- Executed 24 buy- and sell-side financial diligence mandates (**£40M–£450M** EV) for PE funds and FTSE corporates.\n- Negotiated normalized working-capital pegs and QoE bridges recovering **£18M+** in purchase-price protection.\n:::\n::: cols\n## Key Deals\n|||\n{78L 22R} **Aldgate Green Bond** — £180M Senior Notes, 2.4x oversubscribed || 2024\n{78L 22R} **Nordic Grid Bolt-On** — £82M EV; Day-1 treasury & tax close || 2023\n{78L 22R} **Bishopsgate Exit** — £510M Sponsor Buyout; zero audit disputes || 2020\n:::\n::: cols\n## Education\n|||\n{80L 20R} **ICAEW** — Chartered Accountant (ACA), First-Time Passes || 2016\n{80L 20R} **London School of Economics** — M.Sc. Accounting & Finance || 2012 – 2013\n{80L 20R} **University of Warwick** — B.Sc. Economics, First Class Honours || 2009 – 2012\n:::\n::: cols\n## Competencies\n|||\n- **Finance & M&A:** `IFRS 16` `Debt Capital` `FP&A` `Working Capital` `Treasury & FX`\n- **Systems & Controls:** `SAP S/4HANA` `Anaplan` `Power BI` `Carve-Outs` `UK SOX`\n:::\n:::\n"
+}

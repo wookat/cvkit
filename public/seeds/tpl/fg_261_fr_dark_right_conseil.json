@@ -1,0 +1,29 @@
+{
+  "name": "法国深海蓝右侧栏战略咨询 CV",
+  "nameEn": "FR Deep Navy Right Rail Consulting CV",
+  "slug": "cv-fg_261_fr_dark_right_conseil",
+  "archetype": "dark-right-elegant",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "finance-biz",
+  "style": "executive",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Colonne Droite",
+    "Conseil",
+    "CECRL",
+    "纯法语"
+  ],
+  "description": "CV français élégant à colonne latérale bleu nuit à droite avec photo circulaire, niveaux CECRL et expériences à gauche.",
+  "content": "::: cols\n::: header\n![avatar](/images/avatars/eu-m.webp)\n# Hugo Deschamps\n**Consultant Senior Stratégie & Transformation**\n:location: Paris 8e, France\n:phone: +33 6 00 00 02 61\n:email: hugo.deschamps@example.fr\n:linkedin: [in/hugo-deschamps-strat](https://linkedin.com/in/hugo-deschamps-strat)\n\n### Compétences\n- **Stratégie & PMO :** ●●●●●\n- **Modélisation Excel :** ●●●●●\n- **Due Diligence :** ●●●●●\n- **Power BI / SQL :** ●●●●○\n- **Python / Tableau :** ●●●●○\n\n### Langues\n- **Français (C2) :** ●●●●●\n- **Anglais (C2) :** ●●●●●\n- **Allemand (B2) :** ●●●●○\n\n### Formation\n- **ESSEC Business School** — Programme Grande École, MSc Management (2017 – 2020)\n- **Université Paris-Dauphine** — Licence Économie Appliquée, Mention Bien (2014 – 2017)\n- **CFA Level II** — Candidat validé (2023)\n:::\n|||\n## Profil\nConsultant senior diplômé de l'ESSEC avec six ans d'expérience auprès de directions générales et fonds européens (énergie, mobilité, industrie). Spécialisé en plans de croissance, due diligence commerciale et transformations opérationnelles mesurables.\n\n## Expériences Professionnelles\n{66L 34R} **Valmont Strategy** · Senior Consultant || Janv. 2023 – Présent\n- **Dirigé** 7 missions de croissance et due diligence commerciale pour fonds mid-cap (opérations de **150 M€ à 800 M€**).\n- **Redéfini** la tarification B2B d'un leader européen d'équipements thermiques, générant **+24 M€** d'EBITDA annualisé en 14 mois.\n- **Encadré** des équipes de 3 à 4 consultants : structuration d'hypothèses, modèles financiers et restitutions aux comités exécutifs.\n\n{66L 34R} **Kestrel Advisory** · Consultant Stratégie || Sept. 2020 – Déc. 2022\n- **Conçu** la feuille de route bas-carbone d'un groupe matériaux sur 9 pays (**-38 %** d'émissions Scope 1 & 2 à 2030).\n- **Piloté** le PMO post-acquisition entre deux opérateurs logistiques, sécurisant **19 M€** de synergies achats et réseau.\n- **Automatisé** des modèles de marché et marges sous `SQL`, `Python` et `Power BI`, réduisant de **45 %** les cycles d'analyse.\n\n{66L 34R} **Ardian Infrastructure** · Analyste Stage || Janv. 2020 – Juin 2020\n- **Modélisé** trois dossiers d'acquisition dans les énergies renouvelables et réseaux de chaleur (DCF, LBO, sensibilités).\n- **Préparé** les mémorandums d'investissement, benchmarks sectoriels et analyses concurrentielles pour le comité européen.\n- **Participé** aux sessions de Q&A financières et techniques avec les équipes de management et conseils juridiques.\n\n## Missions Clés\n{68L 32R} **Plan Stratégique 2028 · Opérateur Ferroviaire** || 5 mois · 4 pays\n- Diagnostic complet des corridors rentables et plan de capacité améliorant la marge opérationnelle de **+3,4 pts**.\n- Alignement des directions commerciales et exploitation autour d'un tableau de bord hebdomadaire de remplissage.\n\n{68L 32R} **Due Diligence · Plateforme SaaS Industrie 4.0** || 6 semaines · PE\n- Enquête auprès de 60 directeurs d'usine en France et Allemagne validant une croissance annuelle soutenable de **+22 %**.\n- Modélisation des cohortes de rétention nette (**118 % NRR**) et revue du plan d'expansion commerciale DACH.\n:::\n"
+}

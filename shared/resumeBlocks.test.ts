@@ -18,10 +18,10 @@ const readSeedMd = (id: string): string => {
   return String(raw.content || '')
 }
 
-describe('shared/resumeBlocks bidirectional lossless engine (240 flagship templates)', () => {
-  it('round-trips ALL 240 template seeds byte-identically when untouched and produces ZERO raw fallback sections', () => {
+describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templates)', () => {
+  it('round-trips ALL 265 template seeds byte-identically when untouched and produces ZERO raw fallback sections', () => {
     const ids = Object.keys(catalog)
-    expect(ids).toHaveLength(240)
+    expect(ids).toHaveLength(265)
 
     for (const id of ids) {
       const md = readSeedMd(id)
@@ -156,7 +156,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (240 flagship templa
     expect(outTbl).toContain('测试修改 ｜ 值')
   })
 
-  it('dirty-serializes ALL 240 seeds cleanly with ZERO **** double-bold and ZERO syntax leaks', () => {
+  it('dirty-serializes ALL 265 seeds cleanly with ZERO **** double-bold and ZERO syntax leaks', () => {
     const ids = Object.keys(catalog)
     for (const id of ids) {
       const md = readSeedMd(id)

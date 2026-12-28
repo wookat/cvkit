@@ -1,0 +1,29 @@
+{
+  "name": "黑框铭牌暖米左栏英文运营专家",
+  "nameEn": "EN Boxed Nameplate Cream-Rail Ops",
+  "slug": "cv-fg_253_en_industrial_nameplate",
+  "archetype": "industrial-nameplate",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "general-ops",
+  "style": "structured",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Nameplate Box",
+    "Cream Sidebar",
+    "Dot Meters",
+    "US Letter"
+  ],
+  "description": "Centered thick-bordered nameplate above a warm cream left info & 5-dot skills rail paired with clean white experience.",
+  "content": "::: header\n# Bethany Dawson\n**Director of Commercial Operations**\n:location: Denver, CO · :phone: (303) 555-0253\n:email: bethany.dawson@example.com · :linkedin: [linkedin.com/in/bdawson-ops](https://linkedin.com/in/bdawson-ops)\n:::\n::: main\n## Work Experience\n{68L 32R} **Summit Fleet Logistics** · Director, Commercial Ops || Feb 2022 – Present\n- Oversee multi-region fulfillment, fleet dispatch, and vendor SLAs across **11 distribution hubs** and 180 full-time associates (**$42M** OpEx).\n- Redesigned carrier lane bidding and cross-dock batching, lowering cost-per-shipment **16.4%** (**$6.8M** annualized freight savings).\n- Raised on-time-in-full (OTIF) delivery reliability from **91.2% to 98.4%** while absorbing **+28%** peak-season order volume.\n- Rolled out standardized safety and dock-turnaround scorecards, cutting OSHA recordable incidents **44%** in 18 months.\n\n{70L 30R} **Canyon Ridge Supply** · Sr. Operations Manager || May 2019 – Jan 2022\n- Managed inventory planning, warehouse throughput, and ERP operations for **26,000 industrial SKUs** serving 3,400 commercial contractors.\n- Led zero-disruption `NetSuite` WMS migration across 4 Mountain West sites, lifting pick accuracy to **99.7%** and inventory turns **+1.9x**.\n- Rebuilt shift labor scheduling with hourly demand curves, trimming overtime expense **$1.9M/yr** while improving associate retention **+15 pp**.\n- Renegotiated packaging and MRO vendor agreements across 22 suppliers, unlocking **$840K** in annual consumable savings.\n\n{68L 32R} **Redwood Distribution** · Operations & Planning Lead || Jul 2016 – Apr 2019\n- Consolidated 42 regional freight carriers down to 14 core partners under volume-indexed rebates, saving **$2.7M** in Year-1 linehaul spend.\n- Built weekly S&OP capacity dashboards (`SQL`, `Tableau`) aligning procurement and sales forecasts, reducing backorder days **31%**.\n- Authored 35 lean standard work playbooks and trained 18 shift supervisors in Kaizen root-cause reviews.\n\n{68L 32R} **Pinnacle Freight Systems** · Business Ops Analyst || Jun 2014 – Jun 2016\n- Analyzed dock dwell-time telemetry across 6 Midwest terminals, recommending gate appointment windows that cut wait times **27%**.\n- Automated weekly margin-per-lane variance reporting in `SQL` and `Excel`, reclaiming **14 analyst hours/week**.\n\n## Profile\nHands-on operations director with 10+ years optimizing regional fulfillment networks, carrier procurement, and multi-site ERP rollouts. Known for turning noisy warehouse telemetry into repeatable cost savings and 98%+ SLA reliability.\n\n## Skills\n- S&OP Planning · ●●●●●\n- Freight Sourcing · ●●●●●\n- Lean Six Sigma · ●●●●●\n- Multi-Site Ops · ●●●●●\n- NetSuite & SAP · ●●●●○\n- SQL & Tableau · ●●●●○\n- CapEx Modeling · ●●●●○\n\n## Education & Languages\n- **Univ. of Colorado Boulder** — B.S. Supply Chain & Ops, Honors (2014)\n- **ASQ Certified** — Six Sigma Black Belt (2020)\n- **APICS CSCP** — Supply Chain Pro (2018)\n- **OSHA 30-Hour** — General Industry Safety\n- English (Native) · ●●●●●\n- Spanish (Working) · ●●●●○\n:::\n"
+}

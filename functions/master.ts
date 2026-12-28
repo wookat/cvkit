@@ -16,7 +16,7 @@ const FAQS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     'Is exporting from the Master CV Archive free without a subscription?',
-    'Yes. Start without creating an account in local-first browser storage, switch across 240 templates (A4 & US Letter), and export selectable PDF, high-DPI PNG, editable Word (.docx), and Markdown completely free.',
+    'Yes. Start without creating an account in local-first browser storage, switch across 265 templates (A4 & US Letter), and export selectable PDF, high-DPI PNG, editable Word (.docx), and Markdown completely free.',
   ],
 ]
 
@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction = async context => {
         isAccessibleForFree: true,
         inLanguage: ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'de', 'fr'],
         description:
-          'Record every career milestone, project, and credential once with per-experience role branches, chronological edit timeline, automatic privacy redaction, and 1-click JD resume derivation across 240 templates.',
+          'Record every career milestone, project, and credential once with per-experience role branches, chronological edit timeline, automatic privacy redaction, and 1-click JD resume derivation across 265 templates.',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       },
       {
@@ -44,7 +44,7 @@ export const onRequestGet: PagesFunction = async context => {
         step: [
           { '@type': 'HowToStep', position: 1, name: 'Import or Capture Career History Once', text: 'Import an existing PDF/Word resume or dictate rough notes into structured Master CV blocks.' },
           { '@type': 'HowToStep', position: 2, name: 'Create Role-Specific Branches', text: 'Branch any experience into multiple tailored expressions (e.g., Backend Scale, Full-Stack, 1-Page Concise, Bilingual).' },
-          { '@type': 'HowToStep', position: 3, name: 'Derive by Job Description & Export Free', text: 'Paste a target JD to select matching branches, apply any of 240 ATS-clean templates, and export selectable PDF or editable Word (.docx) free.' },
+          { '@type': 'HowToStep', position: 3, name: 'Derive by Job Description & Export Free', text: 'Paste a target JD to select matching branches, apply any of 265 ATS-clean templates, and export selectable PDF or editable Word (.docx) free.' },
         ],
       },
       {
@@ -69,9 +69,9 @@ export const onRequestGet: PagesFunction = async context => {
     <section style="padding:26px 0 18px">
       <h1 style="font-size:30px;line-height:1.25;margin:0 0 12px">Master CV Archive (大简历母库) — Write Career History Once, Branch for Every Role</h1>
       <p style="font-size:15.5px;color:#4B586E;margin:0 0 16px">
-        Stop maintaining ten out-of-sync Word copies. NoteCV Master CV Archive keeps all your education, work, internships, research, projects, and academic identifiers (ORCID, Google Scholar) in one structured repository — with per-experience role branches, chronological version timeline, automatic sensitive-field redaction, and 1-click JD tailoring across 240 templates.
+        Stop maintaining ten out-of-sync Word copies. NoteCV Master CV Archive keeps all your education, work, internships, research, projects, and academic identifiers (ORCID, Google Scholar) in one structured repository — with per-experience role branches, chronological version timeline, automatic sensitive-field redaction, and 1-click JD tailoring across 265 templates.
       </p>
-      <p style="margin:0"><a href="/templates" style="color:#126CE0;font-weight:600">Browse 240 Templates</a> · <a href="/en/master-cv" style="color:#126CE0">English Master CV Guide</a> · <a href="/docs/mcp-setup" style="color:#126CE0">Connect Local AI via MCP</a></p>
+      <p style="margin:0"><a href="/templates" style="color:#126CE0;font-weight:600">Browse 265 Templates</a> · <a href="/en/master-cv" style="color:#126CE0">English Master CV Guide</a> · <a href="/docs/mcp-setup" style="color:#126CE0">Connect Local AI via MCP</a></p>
     </section>
 
     <section style="padding:18px 0;border-top:1px solid #E2EAF4">
@@ -80,7 +80,7 @@ export const onRequestGet: PagesFunction = async context => {
         <li><strong>Per-Experience Role Branching</strong>: Maintain an original master entry alongside role-specific or language-specific branches (e.g., Backend, Full-Stack, 1-Page Executive, English/Chinese/Japanese).</li>
         <li><strong>1-Click JD Derivation &amp; Auto-Redaction</strong>: Paste any job description to assemble the strongest matching blocks while automatically redacting ID card numbers, home addresses, and private contacts.</li>
         <li><strong>3-Way Collaboration</strong>: Edit manually, polish spoken notes into quantified STAR bullets with the built-in Cloud AI Agent, or connect Claude Code / Codex / Cursor via 39 MCP tools.</li>
-        <li><strong>Live Split Preview &amp; Timeline</strong>: Preview your full chronological life archive in pure-doc mode or any of 240 official templates, and track edits chronologically.</li>
+        <li><strong>Live Split Preview &amp; Timeline</strong>: Preview your full chronological life archive in pure-doc mode or any of 265 official templates, and track edits chronologically.</li>
       </ul>
     </section>
 
