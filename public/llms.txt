@@ -1,6 +1,6 @@
 # NoteCV (轻记简历 / 輕記履歷)
 
-> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French). It provides 265 original flagship resume templates across 6 languages and 42 structural layouts, both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 39-tool MCP server for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
+> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French). It provides 265 original flagship resume templates across 6 languages and 42 structural layouts, both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 44-tool MCP server (resumes, Master CV & application tracking) for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
 > Machine-readable Markdown access: send `Accept: text/markdown` to any public `https://notecv.com` page to receive clean YAML-frontmatter + GitHub-Flavored Markdown directly from Cloudflare Edge.
 
 ## Core Capabilities
@@ -8,7 +8,7 @@
 - **Master CV Archive (大简历母库)**: Record all personal, academic (ORCID, Google Scholar, research interests), and career experiences once with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, street address, emergency contact), and one-click JD-tailored resume derivation across any of the 265 templates.
 - **200 Flagship Templates (6 Languages · 22 Scenarios · US Letter & A4)**: Pixel-calibrated layouts for US/UK/EU photo-free ATS hiring (41 EN), Chinese campus/experienced/Kaoyan/Baoyan/PhD resumes (139 ZH), Japanese Rirekisho/Shokumu Keirekisho (8 JA), Korean IT/bilingual resumes (6 KO), and German/French GDPR-friendly A4 CVs (6 DE/FR).
 - **4 Synchronized Editing Modes**: Structured Form Editor (zero syntax), Direct Canvas Click-to-Edit, CVMD 1.0 multi-column Markdown (1–6 dynamic columns with L/C/R/J alignment), and Scoped Custom CSS.
-- **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (canvas region box-selection, spoken draft to STAR, live ATS keyword audit), or connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via 39 standard MCP tools at `/api/mcp`.
+- **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (canvas region box-selection, spoken draft to STAR, live ATS keyword audit), or connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via 44 standard MCP tools at `/api/mcp` (including `progress_list`/`progress_log`/`progress_update` for automated job & academic application tracking).
 - **Free Export & GDPR Local-First Privacy**: Start immediately in browser local storage without creating an account; export selectable vector PDF, PNG, editable `.docx` Word, and `.md` Markdown for free with zero $29/mo renewal traps.
 
 ## Primary Pages
@@ -23,9 +23,9 @@
 - [Free ATS-Friendly Resume Templates (EN)](https://notecv.com/en/ats-resume-templates): Curated English US Letter & A4 ATS templates with built-in keyword check and free PDF/Word export.
 - [Master CV Archive & Role Branching (EN)](https://notecv.com/en/master-cv): Write career history once, branch per role, auto-redact sensitive fields, and derive JD-matched resumes in one click.
 - [Free Zety Alternative (EN)](https://notecv.com/en/alternatives/zety): Side-by-side comparison showing how NoteCV removes the $29/mo subscription trap with free vector PDF & editable Word export.
-- [Free Resume.io Alternative (EN)](https://notecv.com/en/alternatives/resume-io): Comparison with Resume.io highlighting no-login GDPR local-first editing, Master CV branching, and 39-tool MCP.
+- [Free Resume.io Alternative (EN)](https://notecv.com/en/alternatives/resume-io): Comparison with Resume.io highlighting no-login GDPR local-first editing, Master CV branching, and 44-tool MCP.
 - [ATS-Safe Canva Resume Alternative (EN)](https://notecv.com/en/alternatives/canva): Why Canva floating text boxes break ATS parsers and how NoteCV delivers automatic 1-page reflow & editable Word export.
-- [Free FlowCV Alternative (EN)](https://notecv.com/en/alternatives/flowcv): Comparison with FlowCV highlighting unlimited local Master CV branching, 200 multi-script templates, `.docx` export, and 39-tool MCP.
+- [Free FlowCV Alternative (EN)](https://notecv.com/en/alternatives/flowcv): Comparison with FlowCV highlighting unlimited local Master CV branching, 265 multi-script templates, `.docx` export, and 44-tool MCP.
 - [日本語 履歴書・職務経歴書無料テンプレート (JA)](https://notecv.com/ja/rirekisho): Japanese Rirekisho & Shokumu Keirekisho templates with A4 / US Letter bilingual switching and free PDF/Word export.
 - [한국어 무료 이력서·경력기술서 템플릿 (KO)](https://notecv.com/ko/resume-templates): Korean ATS resume templates with free PDF/Word export and Master CV branching.
 - [Kostenlose Lebenslauf-Vorlagen DIN A4 (DE)](https://notecv.com/de/lebenslauf-vorlagen): German DSGVO local-first DIN A4 Lebenslauf templates with free PDF & Word export.

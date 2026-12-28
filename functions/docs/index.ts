@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction = async context => {
       {
         '@type': 'CollectionPage',
         name: 'NoteCV / 轻记简历官方使用指南与 CVMD 1.0 手册',
-        description: '涵盖快速上手、4 种编辑模式、CVMD 1.0 多栏语法、头像插图与水印排版、本地 AI Agent MCP 39 工具接入与实操控稿全流程。',
+        description: '涵盖快速上手、4 种编辑模式、CVMD 1.0 多栏语法、头像插图与水印排版、本地 AI Agent MCP 44 工具接入与投递追踪全流程。',
         url: `${origin}/docs`,
         inLanguage: ['zh-CN', 'en'],
       },
@@ -52,7 +52,7 @@ export const onRequestGet: PagesFunction = async context => {
     <section style="padding:26px 0 14px">
       <h1 style="font-size:28px;line-height:1.28;margin:0 0 10px">轻记简历 · NoteCV 官方使用指南与开发文档</h1>
       <p style="font-size:15px;color:#4B586E;margin:0 0 12px">
-        完整覆盖免登录上手、填表 / 画布直改 / Markdown 四模式切换、CVMD 1.0 多栏排版语法、图片与水印排版，以及 Claude Code / Codex / Antigravity / Cursor 39 工具 MCP 一键接入指南。
+        完整覆盖免登录上手、填表 / 画布直改 / Markdown 四模式切换、CVMD 1.0 多栏排版语法、图片与水印排版，以及 Claude Code / Codex / Antigravity / Cursor 44 工具 MCP 一键接入与投递追踪指南。
       </p>
     </section>
     ${chaptersHtml}
@@ -66,7 +66,7 @@ export const onRequestGet: PagesFunction = async context => {
     htmlLang: 'zh-CN',
     ogLocale: 'zh_CN',
     title: '使用指南与 CVMD 1.0 语法 / MCP 接入文档 | 轻记简历 · NoteCV',
-    desc: '轻记简历（NoteCV）官方 6 章完整手册：快速上手、CVMD 1.0 多栏语法、头像插图与水印控页、39 工具 MCP 接入 Claude Code / Codex / Cursor。',
+    desc: '轻记简历（NoteCV）官方 6 章完整手册：快速上手、CVMD 1.0 多栏语法、头像插图与水印控页、44 工具 MCP 接入 Claude Code / Codex / Cursor 与投递追踪。',
     keywords: 'NoteCV文档,轻记简历教程,CVMD 1.0语法,简历MCP接入,Claude Code简历,Cursor简历',
     jsonLd,
     snapshotHtml,

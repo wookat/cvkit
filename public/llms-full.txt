@@ -26,7 +26,7 @@ Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a
 4. **3-Way AI & Agent Collaboration**:
    - Use manually with zero AI dependency.
    - Use the built-in multimodal Cloud AI Agent (spoken-note structuring into STAR bullets, canvas region box-selection, JD tailoring, and live ATS keyword audit).
-   - Connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via **39 standard MCP tools** at `https://notecv.com/api/mcp` with a personal `cvk_*` token and Live Watch (`/live/:id`).
+   - Connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via **44 standard MCP tools** at `https://notecv.com/api/mcp` with a personal `cvk_*` token, Live Watch (`/live/:id`), and automated Application Tracking (`progress_list`, `progress_get`, `progress_log`, `progress_update`, `progress_delete`).
 
 ---
 
@@ -39,7 +39,7 @@ Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a
 | Master CV & role branching | Native Master CV Archive + per-experience branches + 1-click JD derive | Flat duplicated resumes | Manual design copies | Single free slot; no per-experience branch | 10 out-of-sync `.docx` copies |
 | Editable Word (`.docx`) | Native editable `.docx` + PDF + PNG + MD | Paid plan only | Breaks visual layout on Word export | PDF primary | Native `.docx`, fragile spacing |
 | Global languages & paper | 200 templates · 6 languages · 1-click US Letter & A4 | US/EN-centric | Manual resize | Limited CJK/regional presets | Manual reformatting |
-| AI & Local MCP | Multimodal Cloud AI + BYOK + 39-Tool MCP (`/api/mcp`) | Basic text tips | Generic Magic Write | Basic text helper | Generic plugins unaware of 1-page fit |
+| AI & Local MCP | Multimodal Cloud AI + BYOK + 44-Tool MCP (`/api/mcp`) | Basic text tips | Generic Magic Write | Basic text helper | Generic plugins unaware of 1-page fit |
 
 ---
 
@@ -66,7 +66,7 @@ Yes. Exported PDF and `.docx` files preserve clean, selectable text layers in st
 NoteCV is local-first: you can draft and export in your browser without mandatory cloud upload. Sensitive personal fields stored in your Master CV Archive (ID numbers, full street addresses, emergency contacts) are automatically redacted when deriving application resumes or invoking AI rewriting.
 
 ### How can developers or AI agents edit NoteCV resumes via MCP?
-Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://notecv.com/api/mcp` (39 standard tools) using the one-line setup guide at `https://notecv.com/docs/mcp-setup` and `https://notecv.com/install.md`.
+Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://notecv.com/api/mcp` (44 standard tools covering resumes, Master CV Archive, and job/academic application tracking) using the one-line setup guide at `https://notecv.com/docs/mcp-setup` and `https://notecv.com/install.md`.
 
 ---
 

@@ -85,7 +85,7 @@ export function QuickAgentConnectBar({
               ? '1-Click Agent Setup (auto-mints real key · zero manual config)'
               : '一键零门槛接入（自动签发真实密钥 · 免手工改配置）'}
           </span>
-          <Badge tone="accent">{isEn ? '39 MCP Tools' : '39 MCP 工具'}</Badge>
+          <Badge tone="accent">{isEn ? '44 MCP Tools' : '44 MCP 工具'}</Badge>
           {token && (
             <Badge tone="success">
               {isEn ? `Key Ready ${token.slice(0, 8)}…` : `密钥已就绪 ${token.slice(0, 8)}…`}
@@ -267,7 +267,7 @@ export default function AgentIntegrationHub({
       code: buildMcpJson(origin, tokenDisplay, 'serverUrl'),
     },
     codex: {
-      hint: '~/.codex/config.toml（重启 Codex 即可自动加载全部 39 个简历与大简历母库工具）',
+      hint: '~/.codex/config.toml（重启 Codex 即可自动加载全部 44 个简历、大简历母库与投递追踪工具）',
       code: buildCodexTomlBlock(origin, tokenDisplay),
     },
     claude: {
@@ -295,7 +295,7 @@ export default function AgentIntegrationHub({
               <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
                 最简单 · 一句话全自动接入（免开终端、免改配置）
               </h2>
-              <Badge tone="accent">39 工具 + 10 份专家手册</Badge>
+              <Badge tone="accent">44 工具 + 10 份专家手册</Badge>
               {sessionToken && <Badge tone="success">密钥已自动就绪</Badge>}
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
@@ -464,7 +464,7 @@ export default function AgentIntegrationHub({
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">Claude Code</span>
                 <Badge tone="neutral">1 行命令</Badge>
               </div>
-              <p className="text-[11px] text-[var(--ink-muted)]">原生远程 HTTP MCP，终端执行 1 行即刻发现 39 工具。</p>
+              <p className="text-[11px] text-[var(--ink-muted)]">原生远程 HTTP MCP，终端执行 1 行即刻发现 44 工具。</p>
             </div>
             <Button
               variant="secondary"

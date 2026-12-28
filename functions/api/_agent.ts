@@ -56,6 +56,12 @@ import {
   listMastersWithStats,
   upsertMasterItem,
 } from './_masterService'
+import {
+  listProgress,
+  logOrUpsertProgress,
+  ProgressServiceError,
+  updateProgressRecord,
+} from './_progressService'
 
 import {
   TEMPLATE_LANG_CODES,
@@ -111,7 +117,9 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   manage_versions: '管理版本快照',
   manage_share: '管理公开分享链接',
   career_assistant: '生成求职信/面试预测框架',
-  log_job_progress: '记录投递进度看板',
+  list_job_progress: '查阅投递记录与漏斗统计',
+  log_job_progress: '记录/推进投递进度看板',
+  update_job_progress: '更新投递阶段与备注',
   get_master_library: '读取大简历母库',
   save_to_master: '保存经历至大简历母库',
   master_list: '列出全部大简历母库',
@@ -136,7 +144,9 @@ const TOOL_LABELS_EN: Readonly<Record<string, string>> = {
   manage_versions: 'Managing version snapshots',
   manage_share: 'Updating public share link',
   career_assistant: 'Drafting cover letter / interview prep',
-  log_job_progress: 'Logging application tracker',
+  list_job_progress: 'Reading application tracker',
+  log_job_progress: 'Logging / advancing application',
+  update_job_progress: 'Updating application stage',
   get_master_library: 'Reading Master CV archive',
   save_to_master: 'Saving entry to Master CV',
   master_list: 'Listing Master CV archives',
@@ -470,19 +480,55 @@ export const AGENT_TOOLS: LlmToolDef[] = [
   {
     type: 'function',
     function: {
+      name: 'list_job_progress',
+      description: '查阅用户的「投递记录」看板（支持按公司/岗位关键词与阶段筛选），并返回漏斗统计（已投递/面试中/Offer）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: '按公司/院校、岗位或备注搜索' },
+          status: { type: 'string', description: '可选阶段筛选（支持中英文阶段名）' },
+          limit: { type: 'number', description: '返回条数上限（默认 30）' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'log_job_progress',
-      description: '在用户的「投递进度看板」中新增一条投递记录或更新阶段，并自动绑定当前云端简历。',
+      description: '在用户的「投递记录」中新增一条投递，或自动匹配同公司+同岗位推进阶段与追加备注，并自动关联当前云端简历。',
       parameters: {
         type: 'object',
         required: ['company', 'post'],
         properties: {
-          company: { type: 'string', description: '公司名称' },
-          post: { type: 'string', description: '投递岗位名称' },
+          company: { type: 'string', description: '公司或院校名称' },
+          post: { type: 'string', description: '投递岗位或申请项目名称' },
           stage: { type: 'string', enum: [...PROGRESS_STAGES], description: '默认 已投递' },
           workLocation: { type: 'string' },
           channel: { type: 'string' },
           link: { type: 'string' },
           mark: { type: 'string' },
+          upsertByCompanyRole: { type: 'boolean', description: '默认 true：同公司+同岗位自动更新推进不重复建行' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_job_progress',
+      description: '按 progressId 更新已有投递记录的阶段、渠道、链接或备注（阶段变化自动写入时间线）。',
+      parameters: {
+        type: 'object',
+        required: ['progressId'],
+        properties: {
+          progressId: { type: 'string', description: '由 list_job_progress 或 log_job_progress 返回的记录 ID' },
+          status: { type: 'string', description: '新阶段（如 笔试/一面/二面/Offer/流程终止 或英文别名）' },
+          workLocation: { type: 'string' },
+          channel: { type: 'string' },
+          link: { type: 'string' },
+          mark: { type: 'string' },
+          appendMark: { type: 'boolean', description: 'true 时追加至原备注后' },
         },
       },
     },
@@ -1435,6 +1481,26 @@ async function executeAgentTool(
     }
   }
 
+  if (name === 'list_job_progress') {
+    if (guard.isGuest) {
+      return {
+        ok: false,
+        summary: '查看云端投递记录需先登录',
+        output: { error: '访客态无法读取云端投递看板，请提示用户登录或在「投递记录」页查看本地记录。' },
+      }
+    }
+    const res = await listProgress(c.env.DB, guard.userId, {
+      query: typeof args.query === 'string' ? args.query : undefined,
+      status: typeof args.status === 'string' ? args.status : undefined,
+      limit: clampNum(args.limit, 1, 100) ?? 30,
+    })
+    return {
+      ok: true,
+      summary: `已查询 ${res.items.length} 条投递记录（共 ${res.summary.total} 条，面试中 ${res.summary.interviewing}，Offer ${res.summary.offer}）`,
+      output: { count: res.items.length, summary: res.summary, items: res.items },
+    }
+  }
+
   if (name === 'log_job_progress') {
     if (guard.isGuest) {
       return {
@@ -1448,38 +1514,78 @@ async function executeAgentTool(
     if (!company || !post) {
       return { ok: false, summary: '缺少公司或岗位名称', output: { error: 'company 和 post 不能为空' } }
     }
-    const stage = PROGRESS_STAGES.includes(args.stage as (typeof PROGRESS_STAGES)[number])
-      ? String(args.stage)
-      : '已投递'
-    const rawLink = String(args.link || '').trim().slice(0, 400)
-    const safeLink = /^https?:\/\//i.test(rawLink) ? rawLink : ''
-    const ts = now()
-    const id = uid()
     const db = getDb(c.env.DB)
     const verifiedResumeId =
       state.resumeId && (await ownResumeBy(db, guard.userId, state.resumeId)) ? state.resumeId : null
-    await execBatch(c.env.DB, [
-      c.env.DB.prepare(
-        'INSERT INTO job_progress(id, user_id, name, post, work_location, channel, link, mark, status, resume_id, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
-      ).bind(
-        id,
-        guard.userId,
-        company,
+    try {
+      const res = await logOrUpsertProgress(c.env.DB, guard.userId, {
+        name: company,
         post,
-        String(args.workLocation || '').trim().slice(0, 80),
-        String(args.channel || '').trim().slice(0, 80),
-        safeLink,
-        String(args.mark || '').trim().slice(0, 500),
-        stage,
-        verifiedResumeId,
-        ts,
-        ts,
-      ),
-      c.env.DB.prepare('INSERT INTO job_progress_events(progress_id, status, time) VALUES(?,?,?)').bind(id, stage, ts),
-    ])
-    state.mutationCount += 1
-    const summary = `已记入投递看板：${company} · ${post}（${stage}）`
-    return { ok: true, summary, output: { ok: true, progressId: id, company, post, stage, resumeId: verifiedResumeId } }
+        status: typeof args.stage === 'string' ? args.stage : '已投递',
+        workLocation: typeof args.workLocation === 'string' ? args.workLocation : '',
+        channel: typeof args.channel === 'string' ? args.channel : '',
+        link: typeof args.link === 'string' ? args.link : '',
+        mark: typeof args.mark === 'string' ? args.mark : '',
+        appendMark: true,
+        resumeId: verifiedResumeId,
+        upsertByCompanyRole: args.upsertByCompanyRole !== false,
+      })
+      state.mutationCount += 1
+      const verb = res.action === 'updated' ? '已更新投递进度' : '已记入投递看板'
+      const summary = `${verb}：${res.record.name} · ${res.record.post}（${res.record.status}）`
+      return {
+        ok: true,
+        summary,
+        output: {
+          ok: true,
+          action: res.action,
+          progressId: res.record.id,
+          company: res.record.name,
+          post: res.record.post,
+          stage: res.record.status,
+          resumeId: res.record.resumeId,
+        },
+      }
+    } catch (err) {
+      const msg = err instanceof ProgressServiceError ? err.message : String(err)
+      return { ok: false, summary: '记录投递失败', output: { error: msg } }
+    }
+  }
+
+  if (name === 'update_job_progress') {
+    if (guard.isGuest) {
+      return {
+        ok: false,
+        summary: '更新云端投递记录需先登录',
+        output: { error: '访客态无法更新云端投递看板，请提示用户登录。' },
+      }
+    }
+    const progressId = String(args.progressId || '').trim()
+    if (!progressId) {
+      return { ok: false, summary: '缺少 progressId', output: { error: '请提供有效的 progressId' } }
+    }
+    try {
+      const updated = await updateProgressRecord(c.env.DB, guard.userId, progressId, {
+        status: typeof args.status === 'string' ? args.status : undefined,
+        workLocation: typeof args.workLocation === 'string' ? args.workLocation : undefined,
+        channel: typeof args.channel === 'string' ? args.channel : undefined,
+        link: typeof args.link === 'string' ? args.link : undefined,
+        mark: typeof args.mark === 'string' ? args.mark : undefined,
+        appendMark: Boolean(args.appendMark),
+      })
+      if (!updated) {
+        return { ok: false, summary: '未找到投递记录', output: { error: '投递记录不存在或无权限' } }
+      }
+      state.mutationCount += 1
+      return {
+        ok: true,
+        summary: `已更新「${updated.record.name} · ${updated.record.post}」为 ${updated.record.status}`,
+        output: { ok: true, statusChanged: updated.statusChanged, record: updated.record },
+      }
+    } catch (err) {
+      const msg = err instanceof ProgressServiceError ? err.message : String(err)
+      return { ok: false, summary: '更新投递失败', output: { error: msg } }
+    }
   }
 
   if (name === 'master_list') {

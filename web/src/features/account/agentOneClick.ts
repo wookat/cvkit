@@ -54,9 +54,9 @@ export async function copyTextReliable(text: string): Promise<boolean> {
 
 export function buildOneSentencePrompt(origin: string, token: string, locale: string = 'zh'): string {
   if (locale !== 'zh' && locale !== 'zh-TW') {
-    return `Please read ${origin}/install.md and set up the NoteCV MCP server (39 tools) and resume playbooks using my personal token ${token}. After setup, call template_list to verify connectivity and let me know when ready.`
+    return `Please read ${origin}/install.md and set up the NoteCV MCP server (44 tools, including resume editing, Master CV, and application tracking) and resume playbooks using my personal token ${token}. After setup, call template_list to verify connectivity and let me know when ready.`
   }
-  return `请阅读 ${origin}/install.md 并按步骤帮我完成 NoteCV MCP（39 工具）与全套简历专家 Playbooks 的自动安装与接入，我的个人访问令牌是 ${token}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+  return `请阅读 ${origin}/install.md 并按步骤帮我完成 NoteCV MCP（44 工具，含简历精修、大简历母库与投递记录追踪）与全套简历专家 Playbooks 的自动安装与接入，我的个人访问令牌是 ${token}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
 }
 
 export function buildTerminalSetupCmd(
@@ -154,7 +154,13 @@ curl -sS -X POST "${origin}/api/resumes" \\
 
 # 3. Mint a 24h Live Watch link (/live/:id?t=...)
 curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
-  -H "Authorization: Bearer ${token}"`
+  -H "Authorization: Bearer ${token}"
+
+# 4. Log & track a job application
+curl -sS -X POST "${origin}/api/progress" \\
+  -H "Authorization: Bearer ${token}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"Stripe","post":"Senior SWE","status":"已投递","channel":"Referral","workLocation":"Remote"}'`
   }
   return `# 1. 验证身份并拉取云端简历列表
 curl -sS "${origin}/api/resumes" \\
@@ -168,5 +174,11 @@ curl -sS -X POST "${origin}/api/resumes" \\
 
 # 3. 签发 24 小时实时观摩导演台链接（/live/:id?t=...）
 curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
-  -H "Authorization: Bearer ${token}"`
+  -H "Authorization: Bearer ${token}"
+
+# 4. 记录一条投递进度（可自动关联云端简历）
+curl -sS -X POST "${origin}/api/progress" \\
+  -H "Authorization: Bearer ${token}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"字节跳动","post":"后端开发工程师","status":"已投递","channel":"官网","workLocation":"上海"}'`
 }

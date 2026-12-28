@@ -12,7 +12,7 @@ const FAQS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     'Can I use the Master CV Archive manually, with Cloud AI, and with local AI agents (MCP)?',
-    'Yes. You can edit blocks and branches manually in the browser, use the built-in multimodal Cloud AI Agent to turn spoken notes into STAR bullets or match a JD, or connect Claude Code, Codex, Antigravity, and Cursor via 39 standard MCP tools at /api/mcp.',
+    'Yes. You can edit blocks and branches manually in the browser, use the built-in multimodal Cloud AI Agent to turn spoken notes into STAR bullets or match a JD, or connect Claude Code, Codex, Antigravity, and Cursor via 44 standard MCP tools at /api/mcp.',
   ],
   [
     'Is exporting from the Master CV Archive free without a subscription?',
@@ -79,7 +79,7 @@ export const onRequestGet: PagesFunction = async context => {
       <ul>
         <li><strong>Per-Experience Role Branching</strong>: Maintain an original master entry alongside role-specific or language-specific branches (e.g., Backend, Full-Stack, 1-Page Executive, English/Chinese/Japanese).</li>
         <li><strong>1-Click JD Derivation &amp; Auto-Redaction</strong>: Paste any job description to assemble the strongest matching blocks while automatically redacting ID card numbers, home addresses, and private contacts.</li>
-        <li><strong>3-Way Collaboration</strong>: Edit manually, polish spoken notes into quantified STAR bullets with the built-in Cloud AI Agent, or connect Claude Code / Codex / Cursor via 39 MCP tools.</li>
+        <li><strong>3-Way Collaboration</strong>: Edit manually, polish spoken notes into quantified STAR bullets with the built-in Cloud AI Agent, or connect Claude Code / Codex / Cursor via 44 MCP tools.</li>
         <li><strong>Live Split Preview &amp; Timeline</strong>: Preview your full chronological life archive in pure-doc mode or any of 265 official templates, and track edits chronologically.</li>
       </ul>
     </section>

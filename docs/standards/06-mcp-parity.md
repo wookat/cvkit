@@ -12,5 +12,6 @@
 | 排版与媒体继承 | Web 保存 `paper_opts` + `photo` 到 `resume_extra` | `resume_style_set` / `resume_avatar_set` / `resume_inspect` / `resume_export` 统一清洗并继承 |
 | 结构化布局编辑 | 画布复用的 `insertSnippets.ts` / `canvasLayoutEdit.ts` / `imageMarkdown.ts` | `snippet_list` / `resume_insert_block` / `resume_layout_edit` / `resume_image_insert` 直接复用同一模块 |
 | 版本快照与实时观摩 | `PATCH /resumes/:id` 自动存 30 版快照 + 写 `resume_activity` + `POST /resumes/:id/live-token` | 全部正文/排版/样式/头像修改自动存快照、写活动流并返回稳定 24h `liveWatchUrl` 与 `editorUrl` |
+| 投递记录追踪 | `GET/POST/PATCH/DELETE /api/progress*` + `GET /api/progress/:id/events`（复用 `_progressService.ts`） | `progress_list` / `progress_get` / `progress_log`（支持同公司+岗位智能去重推进）/ `progress_update` / `progress_delete` |
 | 失败语义 | RFC 9457 `application/problem+json` | 工具失败统一返回 `{ isError: true, content: [{ type: 'text', text: JSON.stringify({ code, detail }) }] }` |
 | 跨租户隔离 | 非本人资源返回 `404 not_found`；`/api/live/:id` 严格校验 `watchToken` 绑定 `resumeId` 或本人身份 | 非本人 `masterId`/`resumeId`/`itemId` 显式返回 `isError: true` + `not_found` |

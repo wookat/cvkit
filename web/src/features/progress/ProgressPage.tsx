@@ -1,5 +1,6 @@
 // 投递进度看板：3-KPI 扁平汇总条 + 8 阶段漏斗筛选 + 可折叠录入表单 + 带公司色标的高密度扁平表格
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { resolveBrandOrigin } from '../../../../shared/brand'
 import { formatRegionalDate } from '../../../../shared/localeRegion'
 import type { ProgressEvent, ProgressRecord, ProgressStage, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
@@ -28,6 +29,8 @@ import {
   Textarea,
   type BadgeTone,
 } from '../../design-system'
+import { QuickAgentConnectBar } from '../account/AgentIntegrationHub'
+import { copyTextReliable } from '../account/agentOneClick'
 
 type ProgressTrack = 'job' | 'academic'
 
@@ -128,7 +131,7 @@ function safeHref(raw?: string): string | null {
 }
 
 export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeId: string) => void }) {
-  const { isAuthed } = useAuth()
+  const { isAuthed, login } = useAuth()
   const { locale } = useI18n()
   const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
   const pc = wc.progress
@@ -170,6 +173,9 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   const [stageFilter, setStageFilter] = useState<string>('全部')
   const [q, setQ] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
+  const [showAgentConnect, setShowAgentConnect] = useState(false)
+  const [copiedPromptIdx, setCopiedPromptIdx] = useState<number | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
   const [f, setF] = useState({
     name: '',
     post: '',
@@ -199,6 +205,68 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
     load()
     repo.resumes().then(setResumes).catch(() => {})
   }, [load, repo])
+
+  // 外部 MCP Agent 写入投递记录后，用户切回浏览器标签页自动静默刷新看板
+  useEffect(() => {
+    if (!isAuthed || typeof window === 'undefined') return
+    const onFocus = () => load()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [isAuthed, load])
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true)
+    try {
+      const next = await repo.progressList()
+      setList(next)
+      toast(isEn ? 'Application board synced' : '已同步最新投递记录', 'success')
+    } catch {
+      // ignore
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
+  const agentTrackingPrompts = useMemo(
+    () =>
+      isEn
+        ? [
+            {
+              title: 'Log a fresh application',
+              prompt:
+                'Call NoteCV MCP `progress_log` to record my new application (company, role, location, channel, JD URL) and link it to the tailored resume I just exported.',
+            },
+            {
+              title: 'Sync interview / OA / Offer emails',
+              prompt:
+                'Review my latest recruiting emails or interview invites and call NoteCV MCP `progress_log` / `progress_update` to advance each company stage (OA, Round 1, Offer, Closed) and append key dates to notes.',
+            },
+            {
+              title: 'Weekly funnel & follow-up digest',
+              prompt:
+                'Call NoteCV MCP `progress_list` to summarize my application funnel conversion, flag applications idle for 7+ days, and draft concise follow-up notes.',
+            },
+          ]
+        : [
+            {
+              title: '投递后自动记账',
+              prompt:
+                '帮我调用 NoteCV MCP 的 `progress_log`，把我刚投递的公司、岗位、城市、渠道与 JD 链接记入「投递记录」，并自动关联刚才导出的那份云端简历。',
+            },
+            {
+              title: '同步笔试 / 面试 / Offer 通知',
+              prompt:
+                '读取我最近的招聘邮件或聊天通知，调用 NoteCV MCP 的 `progress_log` / `progress_update` 自动推进对应公司的阶段（笔试/一面/二面/Offer/流程终止），并把时间与要点追加进备注。',
+            },
+            {
+              title: '汇总漏斗与待跟进提醒',
+              prompt:
+                '调用 NoteCV MCP 的 `progress_list` 汇总我当前投递漏斗数据，列出超过 7 天未更新的岗位，并帮我起草简短礼貌的进度跟进话术。',
+            },
+          ],
+    [isEn],
+  )
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { 全部: list.length }
@@ -572,6 +640,21 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
                 { value: 'cards', label: pc.viewCards, icon: 'layout-grid' },
               ]}
             />
+            <IconButton
+              icon="refresh"
+              label={isEn ? 'Refresh applications' : '刷新最新投递记录'}
+              size="md"
+              disabled={refreshing}
+              onClick={() => void handleManualRefresh()}
+            />
+            <Button
+              variant={showAgentConnect ? 'accent' : 'secondary'}
+              size="md"
+              icon="sparkles"
+              onClick={() => setShowAgentConnect(v => !v)}
+            >
+              {isEn ? 'Agent / MCP' : 'Agent 自动记投递'}
+            </Button>
             <Button
               variant={showAddForm ? 'secondary' : 'primary'}
               size="md"
@@ -583,6 +666,90 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
           </>
         }
       />
+
+      {/* 外部 Agent / MCP 投递记录追踪接入面板 */}
+      {showAgentConnect && (
+        <Card padding="lg" className="space-y-4 border-[var(--brand-ring)]/40">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Icon name="sparkles" size={16} className="text-[var(--accent-fg)]" />
+                <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                  {isEn
+                    ? 'Connect External AI Agents for Auto Application Tracking (MCP + REST)'
+                    : '接入外部 AI Agent 自动追踪投递记录（MCP 连接器 + Open REST）'}
+                </h2>
+                <Badge tone="accent">{isEn ? '5 Tracking Tools' : '5 个投递追踪工具'}</Badge>
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-3xl">
+                {isEn
+                  ? 'Let Claude Code, Codex, Antigravity, Cursor, or your own automation agent log every application, link the exact tailored resume, advance interview stages automatically without duplicates, and query your pipeline.'
+                  : '接入 NoteCV MCP 连接器后，你的外部 Agent（Claude Code / Codex / Antigravity / Cursor / 邮件与网申机器人）可在帮你投递或读取面试通知后自动记账、同岗位去重推进阶段，并精准关联所投简历。'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button variant="ghost" size="sm" icon="external-link" onClick={() => navigate({ page: 'account' })}>
+                {isEn ? 'Manage Keys' : '密钥管理'}
+              </Button>
+              <IconButton
+                icon="x"
+                label={isEn ? 'Close panel' : '收起面板'}
+                size="sm"
+                onClick={() => setShowAgentConnect(false)}
+              />
+            </div>
+          </div>
+
+          <QuickAgentConnectBar isAuthed={isAuthed} onLogin={() => login()} compact />
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
+            {agentTrackingPrompts.map((item, idx) => (
+              <div
+                key={item.title}
+                className="p-3 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/50 flex flex-col justify-between gap-2"
+              >
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-[var(--ink-primary)]">{item.title}</div>
+                  <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{item.prompt}</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={copiedPromptIdx === idx ? 'check' : 'copy'}
+                  className="self-start"
+                  onClick={async () => {
+                    const ok = await copyTextReliable(item.prompt)
+                    if (ok) {
+                      setCopiedPromptIdx(idx)
+                      toast(isEn ? 'Prompt copied — paste into your Agent' : '指令已复制，直接发给你的 Agent 即可', 'success')
+                      setTimeout(() => setCopiedPromptIdx(cur => (cur === idx ? null : cur)), 2000)
+                    }
+                  }}
+                >
+                  {copiedPromptIdx === idx ? (isEn ? 'Copied' : '已复制') : isEn ? 'Copy Prompt' : '复制指令'}
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[var(--border-default)] text-[11px] text-[var(--ink-muted)]">
+            <div className="flex items-center gap-1.5 flex-wrap font-studio-mono">
+              <span className="font-sans font-medium text-[var(--ink-secondary)]">MCP:</span>
+              {['progress_list', 'progress_get', 'progress_log', 'progress_update', 'progress_delete'].map(tool => (
+                <code
+                  key={tool}
+                  className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
+                >
+                  {tool}
+                </code>
+              ))}
+            </div>
+            <span className="font-studio-mono">
+              REST: GET/POST/PATCH {origin}/api/progress
+            </span>
+          </div>
+        </Card>
+      )}
 
       {/* 3-KPI 纯白细边汇总条（移动端竖排清爽不拥挤，桌面端单行对齐） */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">

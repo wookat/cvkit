@@ -38,6 +38,8 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
     resume_version: [],
     resume_activity: [],
     resume_live_guidance: [],
+    job_progress: [],
+    job_progress_events: [],
     ops_events: [],
   }
 
@@ -196,20 +198,56 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
             rows: hit,
           }
         }
+        if (/FROM job_progress_events/i.test(norm)) {
+          const hit = tables.job_progress_events
+            .filter(e => e.progress_id === args[0])
+            .sort((a, b) => Number(b.time) - Number(a.time))
+          return { cols: ['id', 'status', 'time'], rows: hit }
+        }
+        if (/FROM job_progress/i.test(norm)) {
+          let hit = [...tables.job_progress]
+          if (/WHERE id\s*=\s*\? AND user_id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
+          } else if (/WHERE user_id\s*=\s*\?/i.test(norm)) {
+            hit = hit.filter(r => r.user_id === args[0])
+          }
+          hit.sort((a, b) => Number(b.updated_at) - Number(a.updated_at))
+          return {
+            cols: ['id', 'name', 'post', 'workLocation', 'status', 'channel', 'link', 'mark', 'resumeId', 'updatedAt'],
+            rows: hit.map(r => ({
+              id: r.id,
+              name: r.name,
+              post: r.post,
+              workLocation: r.work_location,
+              status: r.status,
+              channel: r.channel,
+              link: r.link,
+              mark: r.mark,
+              resumeId: r.resume_id,
+              updatedAt: r.updated_at,
+            })),
+          }
+        }
         if (/FROM (?:"resume"|resume)(?:\s|$)/i.test(norm)) {
           let hit = tables.resume
           if (/where.*user_id\s*=\s*\?.*and.*master_id\s*=\s*\?.*and.*origin_kind\s*=\s*'master_derived'/i.test(norm)) {
             hit = hit.filter(r => r.user_id === args[0] && r.master_id === args[1] && r.origin_kind === 'master_derived')
           } else if (/where.*user_id\s*=\s*\?.*and.*origin_kind\s*=\s*'master_derived'/i.test(norm)) {
             hit = hit.filter(r => r.user_id === args[0] && r.origin_kind === 'master_derived')
-          } else if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm)) {
+          } else if (/where.*"id"\s*=\s*\?.*and.*"user_id"\s*=\s*\?/i.test(norm) || /where id\s*=\s*\? and user_id\s*=\s*\?/i.test(norm)) {
             hit = hit.filter(r => r.id === args[0] && r.user_id === args[1])
           } else if (/WHERE id = \?/i.test(norm)) {
             hit = hit.filter(r => r.id === args[0])
-          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm)) {
+          } else if (/where.*"user_id"\s*=\s*\?/i.test(norm) || /where user_id\s*=\s*\?/i.test(norm)) {
             hit = hit.filter(r => r.user_id === args[0])
           }
-          if (/^select "id" from/i.test(norm)) return { cols: ['id'], rows: hit }
+          if (/^select "?id"? from/i.test(norm)) return { cols: ['id'], rows: hit }
+          if (/template_id AS templateId/i.test(norm)) {
+            return {
+              cols: ['id', 'title', 'templateId'],
+              rows: hit.map(r => ({ id: r.id, title: r.title, templateId: r.template_id })),
+            }
+          }
           return {
             cols: ['id', 'user_id', 'master_id', 'origin_kind', 'template_id', 'title', 'target_jd', 'content_md', 'target_pages', 'created_at', 'updated_at'],
             rows: hit.map(r => ({ origin_kind: 'standalone', ...r })),
@@ -399,6 +437,38 @@ function makeRichEnv(pub: JsonWebKey, tier: 'free' | 'pro' | 'max' = 'pro') {
             cols.forEach((c, idx) => { obj[c] = args[idx] })
             tables.master_activity.push(obj)
             return { meta: { changes: 1, last_row_id: obj.id } }
+          }
+          if (/^INSERT INTO job_progress_events/i.test(norm)) {
+            const [progress_id, status, time] = args
+            const id = actSeq++
+            tables.job_progress_events.push({ id, progress_id, status, time })
+            return { meta: { changes: 1, last_row_id: id } }
+          }
+          if (/^DELETE FROM job_progress_events/i.test(norm)) {
+            const before = tables.job_progress_events.length
+            tables.job_progress_events = tables.job_progress_events.filter(e => e.progress_id !== args[0])
+            return { meta: { changes: before - tables.job_progress_events.length } }
+          }
+          if (/^INSERT INTO job_progress\s*\(/i.test(norm)) {
+            const [id, user_id, name, post, work_location, status, channel, link, mark, resume_id, created_at, updated_at] = args
+            tables.job_progress.push({ id, user_id, name, post, work_location, status, channel, link, mark, resume_id, created_at, updated_at })
+            return { meta: { changes: 1 } }
+          }
+          if (/^UPDATE job_progress SET/i.test(norm)) {
+            const setPart = norm.match(/^UPDATE job_progress SET (.+?) WHERE/i)?.[1] ?? ''
+            const setCols = setPart.split(',').map(s => s.split('=')[0].trim())
+            const pid = args[setCols.length]
+            const uidVal = args[setCols.length + 1]
+            const row = tables.job_progress.find(r => r.id === pid && r.user_id === uidVal)
+            if (row) {
+              setCols.forEach((col, idx) => { row[col] = args[idx] })
+            }
+            return { meta: { changes: row ? 1 : 0 } }
+          }
+          if (/^DELETE FROM job_progress/i.test(norm)) {
+            const before = tables.job_progress.length
+            tables.job_progress = tables.job_progress.filter(r => !(r.id === args[0] && r.user_id === args[1]))
+            return { meta: { changes: before - tables.job_progress.length } }
           }
           if (/^INSERT INTO (?:"resume_selection"|resume_selection)/i.test(norm)) {
             const colsMatch = norm.match(/\(([^)]+)\)\s*values/i)
@@ -1060,13 +1130,79 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     const delItem = await callToolAs(jwtA, 'item_delete', { itemId })
     expect(delItem.isError).toBe(false)
 
-    // 9. Dual SKILL.md byte-for-byte identity & 39-tool documentation
+    // 9. Application Tracker MCP tools (progress_list/get/log/update/delete) + smart upsert + cross-tenant isolation
+    const logged = await callToolAs(jwtA, 'progress_log', {
+      company: 'Stripe',
+      post: 'Staff Backend Engineer',
+      status: 'Applied',
+      workLocation: 'Remote',
+      channel: 'Referral',
+      link: 'https://stripe.com/jobs/listing/staff-backend',
+      mark: 'Submitted tailored v2 resume',
+      resumeId: selected.data.resumeId,
+    })
+    expect(logged.isError).toBe(false)
+    expect(logged.data.action).toBe('created')
+    expect(logged.data.record.status).toBe('已投递')
+    const progressId = logged.data.progressId as string
+
+    // Smart upsert on same company + role advances stage & appends notes without creating a duplicate row
+    const advanced = await callToolAs(jwtA, 'progress_log', {
+      name: 'stripe',
+      post: 'Staff Backend Engineer',
+      status: 'Round 1',
+      mark: 'Tech screen scheduled Friday 10:00',
+    })
+    expect(advanced.isError).toBe(false)
+    expect(advanced.data.action).toBe('updated')
+    expect(advanced.data.progressId).toBe(progressId)
+    expect(advanced.data.record.status).toBe('一面')
+    expect(advanced.data.record.mark).toContain('Submitted tailored v2 resume')
+    expect(advanced.data.record.mark).toContain('Tech screen scheduled Friday 10:00')
+
+    // progress_update appends note & transitions stage -> records timeline event
+    const patchedProg = await callToolAs(jwtA, 'progress_update', {
+      progressId,
+      status: 'Offer',
+      mark: 'TC approved',
+      appendMark: true,
+    })
+    expect(patchedProg.isError).toBe(false)
+    expect(patchedProg.data.statusChanged).toBe(true)
+    expect(patchedProg.data.record.status).toBe('Offer')
+
+    // progress_get returns full timeline (已投递 -> 一面 -> Offer) + linked resumeTitle
+    const progDetail = await callToolAs(jwtA, 'progress_get', { progressId })
+    expect(progDetail.isError).toBe(false)
+    expect(progDetail.data.events.length).toBe(3)
+    expect(progDetail.data.record.resumeTitle).toBe('后端架构师')
+
+    // progress_list returns funnel summary & filters cleanly
+    const progList = await callToolAs(jwtA, 'progress_list', { query: 'Stripe', status: 'Offer' })
+    expect(progList.isError).toBe(false)
+    expect(progList.data.count).toBe(1)
+    expect(progList.data.summary.offer).toBe(1)
+
+    // Cross-tenant isolation on progress tools: user B cannot view, update, or delete user A's record
+    expect((await callToolAs(jwtB, 'progress_get', { progressId })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'progress_update', { progressId, status: '流程终止' })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'progress_delete', { progressId })).isError).toBe(true)
+    expect((await callToolAs(jwtB, 'progress_log', { company: 'Hack', post: 'Role', resumeId: selected.data.resumeId })).isError).toBe(true)
+
+    const delProg = await callToolAs(jwtA, 'progress_delete', { progressId })
+    expect(delProg.isError).toBe(false)
+
+    // 10. Dual SKILL.md byte-for-byte identity & 44-tool documentation
     const skillLocal = readFileSync(resolve(process.cwd(), '.agents/skills/cvkit/SKILL.md'), 'utf8')
     const skillPublic = readFileSync(resolve(process.cwd(), 'public/skills/cvkit/SKILL.md'), 'utf8')
     expect(skillLocal).toBe(skillPublic)
-    expect(skillLocal).toContain('39')
+    expect(skillLocal).toContain('44')
     expect(skillLocal).toContain('master_create')
     expect(skillLocal).toContain('master_preview')
     expect(skillLocal).toContain('master_history')
+    expect(skillLocal).toContain('progress_list')
+    expect(skillLocal).toContain('progress_log')
+    expect(skillLocal).toContain('progress_update')
+    expect(skillLocal).toContain('progress_delete')
   })
 })

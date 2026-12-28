@@ -57,7 +57,7 @@ const TIERS_ZH = [
     items: [
       '云端简历与大简历母库全不限量，多岗海投无上限',
       '多模态 AI 深度精修、视觉自检与批量 JD 定制全部无限次',
-      '全部导出无水印 + 39 工具 MCP / 本机 Bridge / 交互指导完整闭环',
+      '全部导出无水印 + 44 工具 MCP / 投递追踪 / 本机 Bridge / 交互指导完整闭环',
       '支持跨设备云端同步与官方兑换码秒级激活',
     ],
   },
@@ -96,7 +96,7 @@ const TIERS_EN = [
     items: [
       'Unlimited cloud resumes & Master CV archives for multi-role applications',
       'Unlimited multimodal AI deep polish, visual inspect & batch JD derive',
-      'All watermark-free exports + 39-tool MCP / Local Bridge / canvas guidance',
+      'All watermark-free exports + 44-tool MCP / Application Tracking / Local Bridge / canvas guidance',
       'Cross-device cloud sync and instant code redemption',
     ],
   },
@@ -546,7 +546,7 @@ export default function AccountPage({ onLocalChanged }: { onLocalChanged?: () =>
                   <Badge tone="success">测试期免费开放</Badge>
                 </div>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-2xl">
-                  所有登录用户的简历都会直接实时同步至云端且不限制数量；点击下方按钮即可免费激活测试期 Pro 或 Max 会员，零门槛体验无限多模态 AI 精修、全格式无水印云端导出与 39 工具 MCP 实时导演台。
+                  所有登录用户的简历都会直接实时同步至云端且不限制数量；点击下方按钮即可免费激活测试期 Pro 或 Max 会员，零门槛体验无限多模态 AI 精修、全格式无水印云端导出与 44 工具 MCP 实时导演台。
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">

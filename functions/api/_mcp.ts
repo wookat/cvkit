@@ -1,4 +1,4 @@
-// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（39 工具 + 大简历母库全套管理 + ATS 体检 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
+// MCP v3 endpoint：/api/mcp —— AI Agent 原生操作 cvkit 的全能力入口（44 工具 + 大简历母库全套管理 + 投递记录追踪 + ATS 体检 + 实时观摩流 + 版本快照 + R2 图床 + 水印控图 + 零 any）
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { and, asc, eq, inArray } from 'drizzle-orm'
@@ -54,6 +54,14 @@ import {
   updateMasterVariant,
   upsertMasterItem,
 } from './_masterService'
+import {
+  deleteProgressRecord,
+  getProgressDetail,
+  listProgress,
+  logOrUpsertProgress,
+  ProgressServiceError,
+  updateProgressRecord,
+} from './_progressService'
 import { problem } from './_errors'
 import { measureResume, renderResume, type RenderOutput } from './_export'
 import {
@@ -143,6 +151,7 @@ export default function mcpRoute() {
 
     const mapMasterErr = (err: unknown) => {
       if (err instanceof MasterServiceError) return toolErr(err.code, err.message)
+      if (err instanceof ProgressServiceError) return toolErr(err.code, err.message)
       return toolErr('internal_error', err instanceof Error ? err.message : String(err))
     }
 
@@ -152,10 +161,10 @@ export default function mcpRoute() {
     }
 
     const server = new McpServer(
-      { name: 'cvkit', version: '3.2.0' },
+      { name: 'cvkit', version: '3.3.0' },
       {
         instructions:
-          'cvkit MCP v3.2 (39 tools): 200 pure-language official flagship templates (fg_*), CVMD 1.0 Markdown, full Master Resume Workbench (12 tools), visual inspect PNG, ATS audit, live watch & guidance.',
+          'cvkit MCP v3.3 (44 tools): 265 pure-language official flagship templates (fg_*), CVMD 1.0 Markdown, full Master Resume Workbench (12 tools), Job/Academic Application Tracker (5 progress_* tools), visual inspect PNG, ATS audit, live watch & guidance.',
       },
     )
 
@@ -1984,6 +1993,166 @@ export default function mcpRoute() {
         })
         if (!updated) return toolErr('not_found', '未找到对应的指导意见')
         return jsonText({ ok: true, guidance: updated })
+      },
+    )
+
+    // =========================================================================
+    // 7. 投递记录与求职/申博进度追踪（5 工具）
+    // =========================================================================
+    server.tool(
+      'progress_list',
+      '查询用户的全部「投递记录」与漏斗汇总统计（支持按公司/岗位/备注关键词、阶段、关联简历过滤），用于外部 Agent 追踪投递进度与待跟进清单。',
+      {
+        query: z.string().max(120).optional().describe('关键词搜索（公司/院校、岗位/项目、城市、渠道或备注）'),
+        status: z
+          .string()
+          .max(40)
+          .optional()
+          .describe('按阶段过滤（支持中文 已投递/筛选中/笔试/一面/二面/三面/Offer/流程终止，或英文 Applied/Screening/OA/Round 1/Offer/Closed）'),
+        resumeId: z.string().max(128).optional().describe('仅列出绑定到指定云端简历的投递记录'),
+        limit: z.number().int().min(1).max(200).optional().default(50),
+      },
+      async ({ query, status, resumeId, limit }) => {
+        const res = await listProgress(c.env.DB, userId, { query, status, resumeId, limit })
+        return jsonText({
+          count: res.items.length,
+          summary: res.summary,
+          boardUrl: `${origin}/progress`,
+          items: res.items.map(it => ({
+            ...it,
+            ...(it.resumeId ? { editorUrl: `${origin}/editor?r=${encodeURIComponent(it.resumeId)}` } : {}),
+          })),
+        })
+      },
+    )
+
+    server.tool(
+      'progress_get',
+      '查看单条投递记录详情、完整阶段变更时间线（events）与所绑定的云端简历链接。',
+      {
+        progressId: z.string().min(1).describe('投递记录 ID（由 progress_list 或 progress_log 返回）'),
+      },
+      async ({ progressId }) => {
+        const detail = await getProgressDetail(c.env.DB, userId, progressId)
+        if (!detail) return toolErr('not_found', '投递记录不存在')
+        return jsonText({
+          record: detail.record,
+          events: detail.events,
+          boardUrl: `${origin}/progress`,
+          ...(detail.record.resumeId
+            ? { editorUrl: `${origin}/editor?r=${encodeURIComponent(detail.record.resumeId)}` }
+            : {}),
+        })
+      },
+    )
+
+    server.tool(
+      'progress_log',
+      '记录一条新的求职/升学投递，或自动匹配同公司+同岗位推进阶段（默认 upsertByCompanyRole=true，防止外部 Agent 同步招聘邮件/网申回执时产生重复行）。',
+      {
+        name: z.string().trim().max(120).optional().describe('公司名称或院校/课题组名称（与 company 二选一）'),
+        company: z.string().trim().max(120).optional().describe('公司/院校名称别名（等价于 name）'),
+        post: z.string().trim().max(120).optional().default('').describe('投递岗位或申请项目名称'),
+        status: z
+          .string()
+          .max(40)
+          .optional()
+          .default('已投递')
+          .describe('当前阶段：已投递/筛选中/笔试/一面/二面/三面/Offer/流程终止（同时兼容英文 Applied/Screening/OA/Round 1/Round 2/Final/Offer/Rejected）'),
+        workLocation: z.string().trim().max(80).optional().default('').describe('工作城市或院校地点（如 上海 / Remote / Zurich）'),
+        channel: z.string().trim().max(80).optional().default('').describe('投递渠道（如 官网 / 内推 / Boss / LinkedIn / 套磁邮件 / 自动网申 Agent）'),
+        link: z.string().trim().max(500).optional().default('').describe('岗位 JD 或网申系统 URL（仅支持 http/https）'),
+        mark: z.string().trim().max(1_000).optional().default('').describe('面试备注、内推人、笔试时间、薪资或邮件摘要'),
+        appendMark: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe('当命中已有记录并更新时，是否将新备注追加到原备注后（默认 true，保留历史笔记）'),
+        resumeId: z.string().max(128).nullable().optional().describe('可选：关联本次投递所使用的云端简历 ID'),
+        upsertByCompanyRole: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe('是否按「同公司+同岗位」自动合并推进已有记录（默认 true；传 false 强制新建一条）'),
+      },
+      async args => {
+        try {
+          const companyName = (args.name || args.company || '').trim()
+          const res = await logOrUpsertProgress(c.env.DB, userId, {
+            name: companyName,
+            post: args.post,
+            status: args.status,
+            workLocation: args.workLocation,
+            channel: args.channel,
+            link: args.link,
+            mark: args.mark,
+            appendMark: args.appendMark,
+            resumeId: args.resumeId,
+            upsertByCompanyRole: args.upsertByCompanyRole,
+          })
+          return jsonText({
+            ok: true,
+            action: res.action,
+            statusChanged: res.statusChanged,
+            progressId: res.record.id,
+            record: res.record,
+            boardUrl: `${origin}/progress`,
+          })
+        } catch (err) {
+          return mapMasterErr(err)
+        }
+      },
+    )
+
+    server.tool(
+      'progress_update',
+      '更新指定投递记录的阶段、城市、渠道、链接、备注或关联简历；若阶段发生变化将自动写入状态变更时间线。',
+      {
+        progressId: z.string().min(1).describe('投递记录 ID'),
+        name: z.string().trim().max(120).optional().describe('公司/院校名称'),
+        post: z.string().trim().max(120).optional().describe('岗位/项目名称'),
+        status: z
+          .string()
+          .max(40)
+          .optional()
+          .describe('新阶段（支持中英文别名，变化时自动记录时间线）'),
+        workLocation: z.string().trim().max(80).optional(),
+        channel: z.string().trim().max(80).optional(),
+        link: z.string().trim().max(500).optional(),
+        mark: z.string().trim().max(1_000).optional().describe('备注内容'),
+        appendMark: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('为 true 时将 mark 追加至原有备注末尾，为 false 时整体替换'),
+        resumeId: z.string().max(128).nullable().optional().describe('关联简历 ID（传 null 或空字符串解除绑定）'),
+      },
+      async ({ progressId, ...patch }) => {
+        try {
+          const updated = await updateProgressRecord(c.env.DB, userId, progressId, patch)
+          if (!updated) return toolErr('not_found', '投递记录不存在')
+          return jsonText({
+            ok: true,
+            statusChanged: updated.statusChanged,
+            record: updated.record,
+            boardUrl: `${origin}/progress`,
+          })
+        } catch (err) {
+          return mapMasterErr(err)
+        }
+      },
+    )
+
+    server.tool(
+      'progress_delete',
+      '删除指定 ID 的投递记录及其状态变更时间线（严格校验本人权限）。',
+      {
+        progressId: z.string().min(1).describe('要删除的投递记录 ID'),
+      },
+      async ({ progressId }) => {
+        const ok = await deleteProgressRecord(c.env.DB, userId, progressId)
+        if (!ok) return toolErr('not_found', '投递记录不存在')
+        return jsonText({ ok: true, deletedId: progressId })
       },
     )
 

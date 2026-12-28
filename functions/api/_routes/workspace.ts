@@ -12,11 +12,19 @@ import {
   ProgressPatchSchema,
   ReportCreateSchema,
 } from '../../../shared/schemas'
-import type { CommunityPostType, ProgressEvent, ProgressRecord } from '../../../shared/types'
+import type { CommunityPostType } from '../../../shared/types'
 import { canWriteAdmin } from '../../_auth'
 import { TPL_SET } from '../../_catalog'
-import { execBatch, forbidden, notFound, now, rateLimit, rl429, safeWaitUntil, uid, type ApiEnv } from '../_ctx'
+import { forbidden, notFound, now, rateLimit, rl429, safeWaitUntil, uid, type ApiEnv } from '../_ctx'
 import { problem } from '../_errors'
+import {
+  deleteProgressRecord,
+  listProgress,
+  listProgressEvents,
+  logOrUpsertProgress,
+  ProgressServiceError,
+  updateProgressRecord,
+} from '../_progressService'
 import { recordOfficialTemplateFavorite } from '../_templateStats'
 
 const POST_TYPE_CATEGORY: Record<CommunityPostType, string> = {
@@ -94,90 +102,62 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
   })
 
   app.get('/progress', async c => {
-    const r = await c.env.DB.prepare(
-      `SELECT id, name, post, work_location AS workLocation, status, channel, link, mark, resume_id AS resumeId, updated_at AS updatedAt
-       FROM job_progress WHERE user_id=? ORDER BY updated_at DESC`,
-    )
-      .bind(c.get('userId'))
-      .all<ProgressRecord>()
-    return c.json(r.results ?? [])
+    const query = c.req.query('q') || c.req.query('query') || undefined
+    const status = c.req.query('status') || undefined
+    const resumeId = c.req.query('resumeId') || undefined
+    const withSummary = c.req.query('withSummary') === '1'
+    const res = await listProgress(c.env.DB, c.get('userId'), { query, status, resumeId })
+    return c.json(withSummary ? res : res.items)
   })
 
   app.get('/progress/:id/events', async c => {
     const pid = c.req.param('id')
-    const owner = await c.env.DB.prepare('SELECT id FROM job_progress WHERE id=? AND user_id=?')
-      .bind(pid, c.get('userId'))
-      .first<{ id: string }>()
-    if (!owner) return notFound(c, '投递记录不存在')
-    const r = await c.env.DB.prepare(
-      'SELECT id, status, time FROM job_progress_events WHERE progress_id=? ORDER BY time DESC LIMIT 50',
-    )
-      .bind(pid)
-      .all<ProgressEvent>()
-    return c.json(r.results ?? [])
+    const evs = await listProgressEvents(c.env.DB, c.get('userId'), pid)
+    if (!evs) return notFound(c, '投递记录不存在')
+    return c.json(evs)
   })
 
   app.post('/progress', async c => {
     const b = ProgressCreateSchema.parse(await c.req.json())
-    const id = uid()
-    const ts = now()
-    await execBatch(c.env.DB, [
-      c.env.DB.prepare(
-        'INSERT INTO job_progress (id, user_id, name, post, work_location, status, channel, link, mark, resume_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-      ).bind(id, c.get('userId'), b.name, b.post, b.workLocation, b.status, b.channel, b.link, b.mark, b.resumeId || null, ts, ts),
-      c.env.DB.prepare('INSERT INTO job_progress_events (progress_id, status, time) VALUES (?,?,?)').bind(id, b.status, ts),
-    ])
-    return c.json({ id }, 201)
+    try {
+      const res = await logOrUpsertProgress(c.env.DB, c.get('userId'), {
+        name: b.name,
+        post: b.post,
+        workLocation: b.workLocation,
+        status: b.status,
+        channel: b.channel,
+        link: b.link,
+        mark: b.mark,
+        resumeId: b.resumeId || null,
+        upsertByCompanyRole: false,
+      })
+      return c.json({ id: res.record.id, record: res.record }, 201)
+    } catch (err) {
+      if (err instanceof ProgressServiceError) {
+        return problem(c, err.status, err.code, err.message)
+      }
+      throw err
+    }
   })
 
   app.patch('/progress/:id', async c => {
     const b = ProgressPatchSchema.parse(await c.req.json())
     const pid = c.req.param('id')
-    const cur = await c.env.DB.prepare('SELECT status FROM job_progress WHERE id=? AND user_id=?')
-      .bind(pid, c.get('userId'))
-      .first<{ status: string }>()
-    if (!cur) return notFound(c, '投递记录不存在')
-
-    const mapping: Array<[keyof typeof b, string]> = [
-      ['name', 'name'],
-      ['post', 'post'],
-      ['workLocation', 'work_location'],
-      ['status', 'status'],
-      ['channel', 'channel'],
-      ['link', 'link'],
-      ['mark', 'mark'],
-      ['resumeId', 'resume_id'],
-    ]
-    const fields: string[] = []
-    const vals: Array<string | number | null> = []
-    for (const [k, col] of mapping) {
-      const val = b[k]
-      if (val !== undefined) {
-        fields.push(`${col}=?`)
-        vals.push(val === '' && k === 'resumeId' ? null : (val as string | null))
+    try {
+      const updated = await updateProgressRecord(c.env.DB, c.get('userId'), pid, b)
+      if (!updated) return notFound(c, '投递记录不存在')
+      return c.json({ ok: true, record: updated.record })
+    } catch (err) {
+      if (err instanceof ProgressServiceError) {
+        return problem(c, err.status, err.code, err.message)
       }
+      throw err
     }
-    const ts = now()
-    fields.push('updated_at=?')
-    vals.push(ts, pid, c.get('userId'))
-
-    const stmts: D1PreparedStatement[] = [
-      c.env.DB.prepare(`UPDATE job_progress SET ${fields.join(',')} WHERE id=? AND user_id=?`).bind(...vals),
-    ]
-    if (b.status && b.status !== cur.status) {
-      stmts.push(
-        c.env.DB.prepare('INSERT INTO job_progress_events (progress_id, status, time) VALUES (?,?,?)').bind(pid, b.status, ts),
-      )
-    }
-    await execBatch(c.env.DB, stmts)
-    return c.json({ ok: true })
   })
 
   app.delete('/progress/:id', async c => {
-    const res = await c.env.DB.prepare('DELETE FROM job_progress WHERE id=? AND user_id=?')
-      .bind(c.req.param('id'), c.get('userId'))
-      .run()
-    if ((res.meta?.changes ?? 0) === 0) return notFound(c, '投递记录不存在')
+    const ok = await deleteProgressRecord(c.env.DB, c.get('userId'), c.req.param('id'))
+    if (!ok) return notFound(c, '投递记录不存在')
     return c.json({ ok: true })
   })
 

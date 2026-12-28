@@ -392,7 +392,7 @@ code {
       title: '一句话零成本接入 MCP、全场景 Skill 与 Open API',
       shortTitle: 'MCP 与 Skill 接入',
       summary:
-        '零学习成本：把一句话指令发给 Codex / Claude Code / Antigravity / Cursor / Windsurf，自动安装 10 份全场景简历专家 Playbook（22 场景 × 8 人群 × 16 行业）并完成 39 个 MCP 工具接入与连通性校验。',
+        '零学习成本：把一句话指令发给 Codex / Claude Code / Antigravity / Cursor / Windsurf，自动安装 10 份全场景简历专家 Playbook（22 场景 × 8 人群 × 16 行业）并完成 44 个 MCP 工具接入（含简历、大简历母库与投递记录追踪）与连通性校验。',
       readTime: '约 4 分钟',
       sections: [
         {
@@ -522,7 +522,7 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
         },
         {
           id: 'mcp-tools-reference',
-          heading: '3. 全部 39 个 MCP 工具完整速查',
+          heading: '3. 全部 44 个 MCP 工具完整速查',
           table: {
             headers: ['工具分类', '工具名称', '核心能力说明'],
             rows: [
@@ -533,13 +533,14 @@ curl -sS -X POST "${origin}/api/resumes/<RESUME_ID>/live-token" \\
               ['样式、CSS、头像与水印（4）', '`resume_style_set`、`resume_avatar_set`、`resume_image_insert`、`resume_image_style`', '调配色/字号/行距/页边距/元素矩阵/`customCss`/纸张/ATS；头像 R2 转存与边框阴影；正文插图与自由浮动/底层水印控制'],
               ['实时导演台与交互指导（3）', '`resume_live_status`、`resume_guidance_list`、`resume_guidance_resolve`', '向 `/live/:id` 广播实时「正在执行」进度条、拉取用户在画布框选的局部截图/行号/样式意见，并在改完后一键标记解决'],
               ['体检、分享、回滚与交付（6）', '`resume_ats_audit`、`resume_share_set`、`resume_versions`、`resume_restore_version`、`resume_inspect`、`resume_export`', '真实 ATS 评分与 JD 缺词检测、开关公开页 `/r/:id`、30 版历史快照秒级回滚、无水印高清 PNG 视觉自查（含 `pageCount`/`overflowPx`/`fits`）、导出 PDF / PNG / 绝对链接 MD'],
+              ['投递记录追踪（5）', '`progress_list`、`progress_get`、`progress_log`、`progress_update`、`progress_delete`', '外部 Agent 边投递/读招聘邮件边自动记账：查询投递漏斗统计、读取状态变更时间线、同公司+岗位自动去重推进阶段、追加面试备注与关联所投简历'],
             ],
           },
           callouts: [
             {
               tone: 'info',
               title: '老客户端升级刷新提醒',
-              body: `若你此前接入过旧版 MCP，请在客户端执行「刷新/重载 MCP 服务器工具列表」或重启会话，即可发现全部 39 个工具与 ${TOTAL_TEMPLATES} 套官方旗舰模板（v3.2.0）。`,
+              body: `若你此前接入过旧版 MCP，请在客户端执行「刷新/重载 MCP 服务器工具列表」或重启会话，即可发现全部 44 个工具与 ${TOTAL_TEMPLATES} 套官方旗舰模板（v3.3.0）。`,
             },
           ],
         },

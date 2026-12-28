@@ -15,7 +15,7 @@ const FAQS: ReadonlyArray<EnFaq> = [
   },
   {
     q: 'Can I update my Master CV using voice notes or local AI coding agents like Claude Code and Cursor?',
-    a: 'Yes. Dictate rough notes via your OS voice input and let the built-in AI organize them into structured STAR bullets, or connect Claude Code, Codex, Antigravity, or Cursor to NoteCV via our 39-tool MCP server (/api/mcp).',
+    a: 'Yes. Dictate rough notes via your OS voice input and let the built-in AI organize them into structured STAR bullets, or connect Claude Code, Codex, Antigravity, or Cursor to NoteCV via our 44-tool MCP server (/api/mcp).',
   },
   {
     q: 'Does NoteCV Master CV Archive work without signing up?',
@@ -34,7 +34,7 @@ export const onRequestGet: PagesFunction = async context => {
   </div>
   <h1>Master CV Archive — Maintain Career History Once, Tailor to Any JD in 1 Click</h1>
   <p class="lead">
-    Stop maintaining 12 messy copies of <code>Resume_Final_v7_Backend.docx</code>. NoteCV Master CV Archive is a structured career repository where you record all education, work, projects, publications, and academic profiles (ORCID, Google Scholar) once — branch role-specific expressions per experience, and derive ATS-ready resumes for every job posting across 200 templates manually, with our Cloud AI Agent, or via 39 MCP tools.
+    Stop maintaining 12 messy copies of <code>Resume_Final_v7_Backend.docx</code>. NoteCV Master CV Archive is a structured career repository where you record all education, work, projects, publications, and academic profiles (ORCID, Google Scholar) once — branch role-specific expressions per experience, and derive ATS-ready resumes for every job posting across 265 templates manually, with our Cloud AI Agent, or via 44 MCP tools.
   </p>
   <div class="cta-bar">
     <a class="btn" href="/master">Open Master CV Archive Free</a>
@@ -60,7 +60,7 @@ export const onRequestGet: PagesFunction = async context => {
         <tr><td><strong>Single Source of Truth</strong></td><td class="win">All experiences, metrics, and timeline history in one archive</td><td>10+ diverging files; easy to lose old achievements</td><td>Flat copies with no shared parent-branch lineage</td></tr>
         <tr><td><strong>Per-Experience Role Branches</strong></td><td class="win">Native branch pills per block + live split-pane preview</td><td>Manual copy-paste and broken margins</td><td>Must clone entire resume to tweak one job's angle</td></tr>
         <tr><td><strong>Sensitive Data Protection</strong></td><td class="win">Auto-redacts ID number, street address &amp; private attachments on derive</td><td>Manual review every time</td><td>Everything stored flat in one form</td></tr>
-        <tr><td><strong>3 Collaboration Modes</strong></td><td class="win">Manual UI + Built-in Cloud AI Agent + 39-Tool Local MCP</td><td>Manual typing only</td><td>Basic prompt box, no local agent protocol</td></tr>
+        <tr><td><strong>3 Collaboration Modes</strong></td><td class="win">Manual UI + Built-in Cloud AI Agent + 44-Tool Local MCP</td><td>Manual typing only</td><td>Basic prompt box, no local agent protocol</td></tr>
         <tr><td><strong>Pricing &amp; Lock-In</strong></td><td class="win">Free PDF, .docx &amp; Markdown export; zero $29/mo trap</td><td>Free but slow to format</td><td>Often paywalled behind $24–$30 recurring plans</td></tr>
       </tbody>
     </table>

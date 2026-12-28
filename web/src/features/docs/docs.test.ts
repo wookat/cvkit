@@ -34,7 +34,11 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(mcpSerialized).toContain('resume_guidance_resolve')
     expect(mcpSerialized).toContain('master_create')
     expect(mcpSerialized).toContain('master_history')
-    expect(mcpSerialized).toContain('39')
+    expect(mcpSerialized).toContain('progress_list')
+    expect(mcpSerialized).toContain('progress_log')
+    expect(mcpSerialized).toContain('progress_update')
+    expect(mcpSerialized).toContain('progress_delete')
+    expect(mcpSerialized).toContain('44')
     expect(mcpSerialized).not.toContain('32 个')
 
     const ctrlCh = getDocChapter('agent-control', 'https://example.cvkit.test')
@@ -69,7 +73,7 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(buildRouteUrl({ page: 'docs', docSlug: 'mcp-setup' })).toBe('/docs/mcp-setup')
   })
 
-  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 39 tools + 265 flagship templates', () => {
+  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 44 tools + 265 flagship templates', () => {
     const root = process.cwd()
     const agentSkill = readFileSync(resolve(root, '.agents/skills/cvkit/SKILL.md'), 'utf8')
     const publicSkill = readFileSync(resolve(root, 'public/skills/cvkit/SKILL.md'), 'utf8')
@@ -84,10 +88,14 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
 
     expect(agentSkill).toContain('265')
     expect(agentSkill).not.toContain('160')
-    expect(agentSkill).toContain('39')
+    expect(agentSkill).toContain('44')
     expect(agentSkill).toContain('master_create')
     expect(agentSkill).toContain('master_preview')
     expect(agentSkill).toContain('master_history')
+    expect(agentSkill).toContain('progress_list')
+    expect(agentSkill).toContain('progress_log')
+    expect(agentSkill).toContain('progress_update')
+    expect(agentSkill).toContain('progress_delete')
     expect(agentSkill).toContain('resume_image_style')
     expect(agentSkill).toContain('resume_ats_audit')
     expect(agentSkill).toContain('resume_live_status')
