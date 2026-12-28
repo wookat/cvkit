@@ -134,7 +134,7 @@ export function page(o: { origin: string; path: string; title: string; desc: str
 <title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="article"><meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(ogImg)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(o.desc)}"><meta name="twitter:image" content="${esc(ogImg)}">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"><link rel="manifest" href="/manifest.webmanifest">
 ${o.extraHead || ''}<style>${CSS}</style>${o.ld.map(ldScript).join('')}</head><body>
 ${ssrHeaderHtml('jianli')}
 <main class="wrap">${crumbsHtml(o.crumbs)}${o.body}</main>${footer(o.origin)}</body></html>`

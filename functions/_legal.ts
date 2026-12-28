@@ -348,8 +348,8 @@ export function renderLegalPage(origin: string, kind: LegalKind, lang: LegalLang
 <meta name="twitter:title" content="${esc(content.title)}">
 <meta name="twitter:description" content="${esc(content.desc)}">
 <meta name="twitter:image" content="${esc(ogImg)}">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <style>${LEGAL_CSS}</style>
 ${ldScript(ld)}
 </head><body>

@@ -74,8 +74,8 @@ export const onRequestGet: PagesFunction = async (context) => {
 <meta property="og:image" content="${esc(ogImg)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${esc(ogImg)}">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="/common.css">
 <link rel="stylesheet" href="${esc(skin)}">
 ${FONT_STYLESHEETS.map(href => `<link rel="stylesheet" href="${esc(href)}">`).join('\n')}

@@ -46,7 +46,7 @@ export const onRequestGet: PagesFunction = async context => {
 <meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(canonical)}"><meta property="og:title" content="简历广场 | ${esc(BRAND.nameZh)}——用户真实简历案例库"><meta property="og:description" content="浏览真实公开简历排版案例，支持一键套用同款官方旗舰模板免费制作。"><meta property="og:image" content="${esc(ogImg)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(ogImg)}">
 <link rel="canonical" href="${esc(canonical)}">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"><link rel="manifest" href="/manifest.webmanifest">
 ${galleryLd.map(ldScript).join('')}
 <style>*{box-sizing:border-box}body{margin:0;background:${DESIGN_TOKENS.colors.surfaceCard};color:${DESIGN_TOKENS.colors.inkPrimary};font-family:${DESIGN_TOKENS.fonts.sans}}
 ${SSR_NAV_CSS}
