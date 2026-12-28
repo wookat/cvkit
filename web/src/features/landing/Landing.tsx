@@ -2,11 +2,13 @@
 // 视觉原则：纯白底面 + 晴空蓝 + 零投影；聚焦真实求职痛点（免费导出 · 大简历母库 · 旧稿导入与一页排版）
 import { useState } from 'react'
 import { brandDisplayName, brandHostOf } from '../../../../shared/brand'
+import { localeFromGeoCountry, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
 import QuickImportButton from '../../components/QuickImportButton'
 import ResumeThumb from '../../components/ResumeThumb'
 import { trackFunnelEvent } from '../../core/analytics'
 import {
+  LOCALE_MANUAL_KEY,
   LOCALE_META_MAP,
   normalizeLocale,
   SUPPORTED_LOCALES,
@@ -271,7 +273,7 @@ export default function Landing({
   const brandLabel = brandDisplayName(locale)
   const homePath = LOCALE_META_MAP[locale].landingPath
 
-  // 当访客浏览器语言为非英语且正访问英文根站 `/` 时，提供极克制的一键母语切换提示条
+  // 若访客直接打开显式 `/en` 链接且未手动锁定英文，给出克制的一键母语切换提示条
   const [bannerDismissed, setBannerDismissed] = useState<boolean>(() => {
     try {
       return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(SWITCH_BANNER_DISMISS_KEY) === '1'
@@ -279,11 +281,20 @@ export default function Landing({
       return false
     }
   })
-  const detectedBrowserLocale =
-    typeof navigator !== 'undefined' ? normalizeLocale(navigator.language) : null
+  const manualLocaleLocked = (() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(LOCALE_MANUAL_KEY) === '1'
+    } catch {
+      return false
+    }
+  })()
+  const navLocale = typeof navigator !== 'undefined' ? normalizeLocale(navigator.language) : null
+  const geoLocale = localeFromGeoCountry(readEdgeGeoCountry())
+  const preferredNonEnLocale: Locale | null =
+    navLocale && navLocale !== 'en' ? navLocale : geoLocale && geoLocale !== 'en' ? geoLocale : null
   const suggestedLocale: Locale | null =
-    !bannerDismissed && locale === 'en' && detectedBrowserLocale && detectedBrowserLocale !== 'en'
-      ? detectedBrowserLocale
+    !bannerDismissed && !manualLocaleLocked && locale === 'en' && preferredNonEnLocale
+      ? preferredNonEnLocale
       : null
   const suggestedCopy = suggestedLocale ? LANDING_COPY[suggestedLocale] : null
 
@@ -1455,6 +1466,10 @@ export default function Landing({
                 <a
                   key={item.code}
                   href={item.landingPath}
+                  onClick={e => {
+                    e.preventDefault()
+                    setLocale(item.code)
+                  }}
                   className={
                     item.code === locale
                       ? 'text-[var(--ink-primary)] font-medium'

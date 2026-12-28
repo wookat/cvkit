@@ -22,6 +22,7 @@ export type AuthPageMode = 'login' | 'register' | 'reset'
 
 export interface AppRoute {
   page: PageKey
+  landingPath?: string
   templateId: string
   communityTemplateId?: string
   resumeId?: string
@@ -191,8 +192,12 @@ export function parseRoute(pathname: string, search: string): AppRoute {
   }
 }
 
+const VALID_LANDING_PATHS = new Set(['/', '/zh', '/zh-tw', '/ja', '/ko', '/de', '/fr', '/en'])
+
 export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): string {
-  if (route.page === 'landing') return '/'
+  if (route.page === 'landing') {
+    return route.landingPath && VALID_LANDING_PATHS.has(route.landingPath) ? route.landingPath : '/'
+  }
   if (route.page === 'login') {
     const qs = new URLSearchParams()
     if (route.authMode && route.authMode !== 'login') qs.set('mode', route.authMode)

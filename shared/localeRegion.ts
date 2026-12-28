@@ -121,11 +121,44 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
   },
 }
 
+const COUNTRY_TO_UI_LOCALE: Readonly<Record<string, 'zh' | 'zh-TW' | 'ja' | 'ko' | 'de' | 'fr'>> = {
+  CN: 'zh',
+  TW: 'zh-TW',
+  HK: 'zh-TW',
+  MO: 'zh-TW',
+  JP: 'ja',
+  KR: 'ko',
+  DE: 'de',
+  AT: 'de',
+  LI: 'de',
+  FR: 'fr',
+  MC: 'fr',
+}
+
+export function localeFromGeoCountry(cfCountry: string | null | undefined): 'en' | 'zh' | 'zh-TW' | 'ja' | 'ko' | 'de' | 'fr' | null {
+  const code = (cfCountry || '').trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') return null
+  return COUNTRY_TO_UI_LOCALE[code] ?? 'en'
+}
+
+export function readEdgeGeoCountry(): string {
+  try {
+    if (typeof document === 'undefined') return ''
+    const el = document.querySelector('meta[name="cvkit-country"]')
+    const val = (el?.getAttribute('content') || '').trim().toUpperCase()
+    return /^[A-Z]{2}$/.test(val) && val !== 'XX' && val !== 'T1' ? val : ''
+  } catch {
+    return ''
+  }
+}
+
 export function detectRegionProfile(
   browserLang: string | null | undefined,
   activeUiLocale: string,
+  cfCountry?: string | null,
 ): RegionProfile {
   const raw = (browserLang || '').trim().toLowerCase()
+  const cc = (cfCountry || '').trim().toUpperCase()
 
   if (activeUiLocale === 'ja') return REGION_PROFILES.jp
   if (activeUiLocale === 'ko') return REGION_PROFILES.kr
@@ -134,6 +167,19 @@ export function detectRegionProfile(
   if (activeUiLocale === 'zh-TW') return REGION_PROFILES['hk-tw-sg']
 
   if (activeUiLocale === 'en') {
+    if (cc === 'GB' || cc === 'AU' || cc === 'NZ' || cc === 'IE') return REGION_PROFILES['uk-au']
+    if (cc === 'US' || cc === 'CA') return REGION_PROFILES.na
+    if (cc === 'FR' || cc === 'MC') return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-FR' }
+    if (cc === 'DE' || cc === 'AT' || cc === 'CH' || cc === 'LI' || cc === 'NL' || cc === 'BE' || cc === 'SE' || cc === 'NO' || cc === 'DK' || cc === 'ES' || cc === 'IT') {
+      return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-DE' }
+    }
+    if (cc === 'SG' || cc === 'HK' || cc === 'TW' || cc === 'MO') {
+      return { ...REGION_PROFILES['hk-tw-sg'], preferredTemplateLang: 'en', dateLocale: 'en-SG' }
+    }
+    if (cc === 'JP') return REGION_PROFILES.jp
+    if (cc === 'KR') return REGION_PROFILES.kr
+    if (cc === 'CN') return { ...REGION_PROFILES.cn, preferredTemplateLang: 'en' }
+
     if (raw.startsWith('de')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-DE' }
     if (raw.startsWith('fr')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-FR' }
     if (raw.startsWith('ja')) return REGION_PROFILES.jp
@@ -144,6 +190,9 @@ export function detectRegionProfile(
   }
 
   // activeUiLocale === 'zh'
+  if (cc === 'TW' || cc === 'HK' || cc === 'MO' || cc === 'SG') {
+    return REGION_PROFILES['hk-tw-sg']
+  }
   if (raw === 'zh-tw' || raw === 'zh-hk' || raw === 'zh-mo' || raw === 'zh-sg' || raw.includes('hant')) {
     return REGION_PROFILES['hk-tw-sg']
   }

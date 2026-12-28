@@ -1,6 +1,7 @@
 // 全站 7 语种国际化引擎（简体中文 / 繁體中文 / English / 日本語 / 한국어 / Deutsch / Français）
 // 零外部依赖 · 100% 键完备性校验 · localStorage 持久化 · 自动同步 <html lang>
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { localeFromGeoCountry, readEdgeGeoCountry } from '../../../shared/localeRegion'
 import { EXTRA_LOCALE_DICTS } from './i18nLocales'
 
 export type Locale = 'zh' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
@@ -11,16 +12,17 @@ export interface LocaleMeta {
   shortLabel: string
   htmlLang: string
   landingPath: string
+  siteTitle: string
 }
 
 export const SUPPORTED_LOCALES: ReadonlyArray<LocaleMeta> = [
-  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', htmlLang: 'en', landingPath: '/' },
-  { code: 'zh', nativeLabel: '简体中文', shortLabel: '简中', htmlLang: 'zh-CN', landingPath: '/zh' },
-  { code: 'zh-TW', nativeLabel: '繁體中文', shortLabel: '繁中', htmlLang: 'zh-TW', landingPath: '/zh-tw' },
-  { code: 'ja', nativeLabel: '日本語', shortLabel: '日本語', htmlLang: 'ja', landingPath: '/ja' },
-  { code: 'ko', nativeLabel: '한국어', shortLabel: '한국어', htmlLang: 'ko', landingPath: '/ko' },
-  { code: 'de', nativeLabel: 'Deutsch', shortLabel: 'DE', htmlLang: 'de', landingPath: '/de' },
-  { code: 'fr', nativeLabel: 'Français', shortLabel: 'FR', htmlLang: 'fr', landingPath: '/fr' },
+  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', htmlLang: 'en', landingPath: '/', siteTitle: 'NoteCV — Free Online Resume Builder & Master CV' },
+  { code: 'zh', nativeLabel: '简体中文', shortLabel: '简中', htmlLang: 'zh-CN', landingPath: '/zh', siteTitle: '轻记简历 NoteCV — 免费在线简历制作与大简历母库' },
+  { code: 'zh-TW', nativeLabel: '繁體中文', shortLabel: '繁中', htmlLang: 'zh-TW', landingPath: '/zh-tw', siteTitle: '輕記履歷 NoteCV — 免費線上履歷製作與大履歷母庫' },
+  { code: 'ja', nativeLabel: '日本語', shortLabel: '日本語', htmlLang: 'ja', landingPath: '/ja', siteTitle: 'NoteCV — 無料オンライン履歴書・職務経歴書作成 & マスター経歴' },
+  { code: 'ko', nativeLabel: '한국어', shortLabel: '한국어', htmlLang: 'ko', landingPath: '/ko', siteTitle: 'NoteCV — 무료 온라인 이력서 제작 & 마스터 경력 관리' },
+  { code: 'de', nativeLabel: 'Deutsch', shortLabel: 'DE', htmlLang: 'de', landingPath: '/de', siteTitle: 'NoteCV — Kostenloser Lebenslauf-Editor & Master-CV' },
+  { code: 'fr', nativeLabel: 'Français', shortLabel: 'FR', htmlLang: 'fr', landingPath: '/fr', siteTitle: 'NoteCV — Créateur de CV gratuit & Master CV' },
 ]
 
 export const LOCALE_META_MAP: Readonly<Record<Locale, LocaleMeta>> = Object.fromEntries(
@@ -28,6 +30,13 @@ export const LOCALE_META_MAP: Readonly<Record<Locale, LocaleMeta>> = Object.from
 ) as Record<Locale, LocaleMeta>
 
 export const LOCALE_STORAGE_KEY = 'cvkit:locale'
+export const LOCALE_MANUAL_KEY = 'cvkit:locale_manual'
+
+const CRAWLER_UA_RE = /googlebot|bingbot|baiduspider|bytespider|sogou|yisouspider|360spider|yandex|duckduckbot|applebot|gptbot|oai-searchbot|chatgpt-user|perplexitybot|claudebot|claude-searchbot|anthropic-ai|facebookexternalhit|twitterbot|linkedinbot|slackbot/i
+
+export function isSearchCrawlerUa(ua?: string | null): boolean {
+  return Boolean(ua && CRAWLER_UA_RE.test(ua))
+}
 
 export function isZhLocale(locale: Locale): boolean {
   return locale === 'zh' || locale === 'zh-TW'
@@ -580,11 +589,26 @@ const PATH_LOCALE_MAP: Readonly<Record<string, Locale>> = {
   '/fr': 'fr',
 }
 
+function detectBrowserLocale(browserLang: string | null | undefined, browserLangs?: readonly string[]): Locale | null {
+  const candidates = browserLangs?.length ? [...browserLangs, ...(browserLang ? [browserLang] : [])] : browserLang ? [browserLang] : []
+  let firstSupported: Locale | null = null
+  for (const tag of candidates) {
+    const loc = normalizeLocale(tag)
+    if (!loc) continue
+    if (!firstSupported) firstSupported = loc
+    // 首选列表里若带明确非英语母语，直接采用
+    if (loc !== 'en') return loc
+  }
+  return firstSupported
+}
+
 export function detectInitialLocale(
   stored: string | null | undefined,
   browserLang: string | null | undefined,
   pathname?: string,
   search?: string,
+  cfCountry?: string | null,
+  opts?: { isBot?: boolean; browserLangs?: readonly string[] },
 ): Locale {
   const rawPath = (pathname || '').trim()
   const cleanPath = rawPath.replace(/\/+$/, '').toLowerCase()
@@ -595,12 +619,20 @@ export function detectInitialLocale(
     const qLang = normalizeLocale(new URLSearchParams(search).get('lang'))
     if (qLang) return qLang
   }
-  // Global English-first canonical root `/`: opening notecv.com/ always displays English immediately
-  if (rawPath === '/') return 'en'
+  // 搜索引擎与 AI 爬虫访问规范英文根路径 `/` 时始终保持纯英文，避免干扰 Googlebot/GEO 收录
+  if (opts?.isBot && rawPath === '/') return 'en'
+
+  // 用户此前手动切换并保存过的语种优先（即使访问 / 也不再强行跳走）
   const storedLoc = normalizeLocale(stored)
   if (storedLoc) return storedLoc
-  const browserLoc = normalizeLocale(browserLang)
+
+  // 自动识别访客语言 + Cloudflare 边缘地区（浏览器非英语母语优先；浏览器为英文/未知时结合所在国家地区自动切换）
+  const browserLoc = detectBrowserLocale(browserLang, opts?.browserLangs)
+  const geoLoc = localeFromGeoCountry(cfCountry)
+  if (browserLoc && browserLoc !== 'en') return browserLoc
+  if (geoLoc && geoLoc !== 'en') return geoLoc
   if (browserLoc) return browserLoc
+  if (geoLoc) return geoLoc
   return 'en'
 }
 
@@ -628,9 +660,15 @@ const I18nContext = createContext<I18nContextValue>({
   t: (key, vars) => translate('en', key, vars),
 })
 
-function readStoredLocale(): string | null {
+function readStoredManualLocale(): string | null {
   try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(LOCALE_STORAGE_KEY) : null
+    if (typeof localStorage === 'undefined') return null
+    // 仅当用户曾手动选择过语言（或旧版明确存过非默认语种）才视为显式偏好，避免此前 `/` 自动写入的 'en' 锁死自动切换
+    const val = localStorage.getItem(LOCALE_STORAGE_KEY)
+    const manual = localStorage.getItem(LOCALE_MANUAL_KEY)
+    if (manual === '1') return val
+    if (val && val !== 'en') return val
+    return null
   } catch {
     return null
   }
@@ -639,26 +677,50 @@ function readStoredLocale(): string | null {
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() =>
     detectInitialLocale(
-      readStoredLocale(),
+      readStoredManualLocale(),
       typeof navigator !== 'undefined' ? navigator.language : '',
       typeof location !== 'undefined' ? location.pathname : '',
       typeof location !== 'undefined' ? location.search : '',
+      readEdgeGeoCountry(),
+      {
+        isBot: typeof navigator !== 'undefined' && isSearchCrawlerUa(navigator.userAgent),
+        browserLangs: typeof navigator !== 'undefined' && Array.isArray(navigator.languages) ? navigator.languages : undefined,
+      },
     ),
   )
 
   useEffect(() => {
+    const clean =
+      typeof location !== 'undefined' ? location.pathname.replace(/\/+$/, '').toLowerCase() : ''
     if (typeof document !== 'undefined') {
       document.documentElement.lang = LOCALE_META_MAP[locale].htmlLang
+      if (I18N_LANDING_PATHS.has(clean)) {
+        document.title = LOCALE_META_MAP[locale].siteTitle
+      }
     }
+    // 真人访问根路径 `/` 自动切至母语时，无刷新同步地址栏至 /zh /ja /ko /de /fr /zh-tw
     try {
-      localStorage.setItem(LOCALE_STORAGE_KEY, locale)
+      if (typeof window !== 'undefined' && typeof location !== 'undefined') {
+        if (clean === '' && locale !== 'en' && !isSearchCrawlerUa(navigator.userAgent)) {
+          const targetPath = LOCALE_META_MAP[locale].landingPath
+          window.history.replaceState({}, '', `${targetPath}${location.search}${location.hash}`)
+        }
+      }
     } catch {
-      // ignore storage quota errors
+      // ignore history errors
     }
   }, [locale])
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next)
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(LOCALE_STORAGE_KEY, next)
+        localStorage.setItem(LOCALE_MANUAL_KEY, '1')
+      }
+    } catch {
+      // ignore storage quota errors
+    }
     try {
       if (typeof window !== 'undefined' && typeof location !== 'undefined') {
         const clean = location.pathname.replace(/\/+$/, '').toLowerCase()

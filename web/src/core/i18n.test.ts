@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { I18N_DICT, SUPPORTED_LOCALES, detectInitialLocale, translate, type I18nKey } from './i18n'
+import {
+  I18N_DICT,
+  SUPPORTED_LOCALES,
+  detectInitialLocale,
+  isSearchCrawlerUa,
+  translate,
+  type I18nKey,
+} from './i18n'
 import { fmtCount, WORKSPACE_COPY } from './workspaceCopy'
 
 function collectLeafPaths(obj: unknown, prefix = ''): Array<[string, string]> {
@@ -64,9 +71,31 @@ describe('web/src/core/i18n (7 languages, English-first global root)', () => {
     expect(translate('ko', 'landing.hero.h1')).toContain('경력은 한 번만')
     expect(translate('zh-TW', 'landing.hero.h1')).toContain('經歷記一次')
 
-    // Explicit root `/` always displays English first (global default)
-    expect(detectInitialLocale('zh', 'zh-CN', '/')).toBe('en')
-    expect(detectInitialLocale(null, 'ja-JP', '/')).toBe('en')
+    // Human visitors on `/` auto-switch by browser language or Cloudflare Edge country
+    expect(detectInitialLocale(null, 'zh-CN', '/')).toBe('zh')
+    expect(detectInitialLocale(null, 'ja-JP', '/')).toBe('ja')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'CN')).toBe('zh')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'TW')).toBe('zh-TW')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'JP')).toBe('ja')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'KR')).toBe('ko')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'DE')).toBe('de')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'FR')).toBe('fr')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'US')).toBe('en')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'GB')).toBe('en')
+    // Non-English browser language stays accurate even behind an overseas VPN IP
+    expect(detectInitialLocale(null, 'zh-CN', '/', '', 'US')).toBe('zh')
+    expect(detectInitialLocale(null, 'en-US', '/', '', 'US', { browserLangs: ['en-US', 'zh-CN'] })).toBe('zh')
+
+    // Stored manual preference (e.g. user clicked EN) is respected on `/` without forcing redirect back
+    expect(detectInitialLocale('en', 'zh-CN', '/', '', 'CN')).toBe('en')
+    expect(detectInitialLocale('zh', 'en-US', '/', '', 'US')).toBe('zh')
+
+    // Search & AI crawlers on canonical `/` always receive English to protect SEO/GEO indexing
+    expect(detectInitialLocale(null, 'zh-CN', '/', '', 'CN', { isBot: true })).toBe('en')
+    expect(detectInitialLocale(null, 'ja-JP', '/', '', 'JP', { isBot: true })).toBe('en')
+    expect(isSearchCrawlerUa('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')).toBe(true)
+    expect(isSearchCrawlerUa('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.0)')).toBe(true)
+    expect(isSearchCrawlerUa('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0')).toBe(false)
 
     // Explicit locale paths take highest priority
     expect(detectInitialLocale('en', 'en-US', '/zh')).toBe('zh')

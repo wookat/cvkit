@@ -6,7 +6,7 @@ import { useFeedback } from './components/Feedback'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import LoginPromptModal from './components/LoginPromptModal'
 import { useAuth } from './core/auth'
-import { useI18n, type I18nKey } from './core/i18n'
+import { LOCALE_META_MAP, useI18n, type I18nKey } from './core/i18n'
 import { lazyWithRetry } from './core/lazyWithRetry'
 import { localStore } from './core/localStore'
 import { navigate, useAppRoute, type PageKey } from './core/router'
@@ -352,7 +352,7 @@ export default function App() {
             <button
               type="button"
               title={t('nav.homeTitle')}
-              onClick={() => navigate({ page: 'landing' })}
+              onClick={() => navigate({ page: 'landing', landingPath: LOCALE_META_MAP[locale].landingPath })}
               className="inline-flex items-center gap-2 sm:gap-2.5 font-semibold text-[15.5px] sm:text-[16.5px] tracking-normal text-[var(--ink-primary)] cursor-pointer shrink-0"
             >
               <BrandMark size={22} />

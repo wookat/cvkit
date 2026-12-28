@@ -1,6 +1,6 @@
 // 旗舰模板社区：官方旗舰 (200) · 社区原创 · 我的收藏 | 四态排序（默认推荐/猜你喜欢/使用最多/最热门）| 正交四轴筛选（6 纯语种 × 8 场景 × 7 行业 × 7 风格）
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { detectRegionProfile } from '../../../../shared/localeRegion'
+import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import { DEFAULT_TEMPLATE_ID, type TemplateLang } from '../../../../shared/templateCatalogMeta'
 import type { CommunityTemplateItem, TemplateStatEntry } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
@@ -115,7 +115,7 @@ export default function TemplateGallery({
   const isMainlandZh = locale === 'zh'
 
   const regionProfile = useMemo(
-    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale),
+    () => detectRegionProfile(typeof navigator !== 'undefined' ? navigator.language : '', locale, readEdgeGeoCountry()),
     [locale],
   )
   const defaultLang: TemplateLang =

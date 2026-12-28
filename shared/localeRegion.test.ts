@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { detectRegionProfile, formatRegionalDate, getProfileNormForLocale } from './localeRegion'
+import {
+  detectRegionProfile,
+  formatRegionalDate,
+  getProfileNormForLocale,
+  localeFromGeoCountry,
+} from './localeRegion'
 
 describe('shared/localeRegion', () => {
   it('selects US Letter + photo-free ATS guidance for North American English visitors', () => {
@@ -57,5 +62,30 @@ describe('shared/localeRegion', () => {
     expect(formatRegionalDate(sample, 'zh')).toContain('2026')
     expect(formatRegionalDate(null, 'en')).toBe('—')
     expect(formatRegionalDate('not-a-date', 'en')).toBe('—')
+  })
+
+  it('maps Cloudflare edge country codes to UI locales and regional paper profiles accurately', () => {
+    expect(localeFromGeoCountry('CN')).toBe('zh')
+    expect(localeFromGeoCountry('TW')).toBe('zh-TW')
+    expect(localeFromGeoCountry('HK')).toBe('zh-TW')
+    expect(localeFromGeoCountry('JP')).toBe('ja')
+    expect(localeFromGeoCountry('KR')).toBe('ko')
+    expect(localeFromGeoCountry('DE')).toBe('de')
+    expect(localeFromGeoCountry('AT')).toBe('de')
+    expect(localeFromGeoCountry('FR')).toBe('fr')
+    expect(localeFromGeoCountry('US')).toBe('en')
+    expect(localeFromGeoCountry('GB')).toBe('en')
+    expect(localeFromGeoCountry('XX')).toBeNull()
+    expect(localeFromGeoCountry('T1')).toBeNull()
+    expect(localeFromGeoCountry('')).toBeNull()
+
+    // Edge country refines paper size & regional defaults even with generic en-US browser
+    expect(detectRegionProfile('en-US', 'en', 'GB').code).toBe('uk-au')
+    expect(detectRegionProfile('en-US', 'en', 'GB').defaultPaper).toBe('a4')
+    expect(detectRegionProfile('en-GB', 'en', 'US').code).toBe('na')
+    expect(detectRegionProfile('en-GB', 'en', 'US').defaultPaper).toBe('letter')
+    expect(detectRegionProfile('en-US', 'en', 'DE').code).toBe('eu')
+    expect(detectRegionProfile('en-US', 'en', 'SG').code).toBe('hk-tw-sg')
+    expect(detectRegionProfile('zh-CN', 'zh', 'HK').code).toBe('hk-tw-sg')
   })
 })

@@ -61,6 +61,26 @@ function appendVary(headers: Headers, token: string): void {
   }
 }
 
+const SPA_GEO_PATHS = new Set(['/', '/zh', '/zh-tw', '/ja', '/ko', '/de', '/fr', '/templates', '/master', '/docs', '/community'])
+
+export function shouldInjectGeoMeta(pathname: string): boolean {
+  const clean = pathname.toLowerCase().replace(/\/+$/, '') || '/'
+  if (SPA_GEO_PATHS.has(clean)) return true
+  return clean.startsWith('/docs/') || clean.startsWith('/community/') || isPrivateNoIndexPath(clean)
+}
+
+export function readRequestCountry(request: Request): string {
+  const hdr = (request.headers.get('cf-ipcountry') || '').trim().toUpperCase()
+  const cfProp = ((request as Request & { cf?: { country?: unknown } }).cf?.country ?? '')
+  const cc = hdr || (typeof cfProp === 'string' ? cfProp.trim().toUpperCase() : '')
+  return /^[A-Z]{2}$/.test(cc) && cc !== 'XX' && cc !== 'T1' ? cc : ''
+}
+
+export function injectGeoCountryMeta(html: string, cc: string): string {
+  if (!cc || html.includes('name="cvkit-country"')) return html
+  return html.replace(/<head\b[^>]*>/i, m => `${m}\n    <meta name="cvkit-country" content="${cc}" />`)
+}
+
 export const onRequest: PagesFunction = async context => {
   const redirect = buildLegacyRedirectResponse(context.request)
   if (redirect) return redirect
@@ -74,15 +94,26 @@ export const onRequest: PagesFunction = async context => {
     return res
   }
 
-  // 私有工作台页面强制 noindex
+  const ct = res.headers.get('content-type') || ''
+  const isHtml = ct.toLowerCase().includes('text/html') && res.status < 300
+  const cfCountry = isHtml && shouldInjectGeoMeta(pathname) ? readRequestCountry(context.request) : ''
+
+  // 私有工作台页面强制 noindex（同时透传区域 meta 供自动语言/纸张识别）
   if (isPrivateNoIndexPath(pathname)) {
+    if (isHtml && cfCountry) {
+      const body = injectGeoCountryMeta(await res.text(), cfCountry)
+      const headers = new Headers(res.headers)
+      headers.set('x-robots-tag', 'noindex, nofollow')
+      headers.set('cache-control', 'private, no-cache, must-revalidate')
+      headers.delete('content-length')
+      return new Response(body, { status: res.status, headers })
+    }
     const out = new Response(res.body, res)
     out.headers.set('x-robots-tag', 'noindex, nofollow')
     return out
   }
 
-  const ct = res.headers.get('content-type') || ''
-  if (!ct.toLowerCase().includes('text/html') || res.status >= 300) {
+  if (!isHtml) {
     return res
   }
 
@@ -101,7 +132,19 @@ export const onRequest: PagesFunction = async context => {
     return new Response(markdown, { status: res.status, headers })
   }
 
-  // 普通浏览器与 HTML 爬虫：补齐 Vary: Accept 与 llms.txt 发现头
+  // 普通浏览器与 HTML 爬虫：补齐 Vary: Accept、llms.txt 发现头；对动态 SPA 壳透传 Cloudflare 边缘国家码供自动切换语种与地区
+  if (cfCountry) {
+    const body = injectGeoCountryMeta(await res.text(), cfCountry)
+    const headers = new Headers(res.headers)
+    appendVary(headers, 'Accept')
+    if (!headers.has('link')) {
+      headers.set('link', `<${url.origin}/llms.txt>; rel="describedby"; type="text/plain"`)
+    }
+    headers.set('cache-control', 'private, no-cache, must-revalidate')
+    headers.delete('content-length')
+    return new Response(body, { status: res.status, headers })
+  }
+
   const out = new Response(res.body, res)
   appendVary(out.headers, 'Accept')
   if (!out.headers.has('link')) {
