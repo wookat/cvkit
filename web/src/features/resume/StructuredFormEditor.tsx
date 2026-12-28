@@ -1277,7 +1277,7 @@ export default function StructuredFormEditor({
               return (
                 <button
                   type="button"
-                  title="给该模块留审阅批注，交给 AI Agent 批量处理"
+                  title={ec.form.reviewComment}
                   onClick={() => {
                     setCommentTargetKey(cur => (cur === secCommentKey ? null : secCommentKey))
                     setCommentDraft('')
@@ -2200,7 +2200,7 @@ export default function StructuredFormEditor({
                   size={14}
                   className="text-[var(--ink-muted)]"
                 />
-                <span>{(locale !== 'zh' && locale !== 'zh-TW') ? 'Inline Images & Watermarks' : '正文插图与水印'}</span>
+                <span>{ec.form.inlineImagesTitle}</span>
                 {inlineImages.length > 0 && (
                   <Badge tone="neutral">{inlineImages.length}</Badge>
                 )}
@@ -2212,7 +2212,7 @@ export default function StructuredFormEditor({
                   icon="image"
                   onClick={() => inlineImgInputRef.current?.click()}
                 >
-                  {(locale !== 'zh' && locale !== 'zh-TW') ? 'Insert Image' : '插入图片'}
+                  {ec.form.insertImage}
                 </Button>
               )}
             </div>
@@ -2221,11 +2221,7 @@ export default function StructuredFormEditor({
               <div className="p-3 space-y-2.5">
                 {inlineImages.length === 0 ? (
                   <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-muted)]">
-                    <span>
-                      {locale === 'en'
-                        ? 'Add project screenshots, university badges, or low-opacity background watermarks.'
-                        : '支持插入作品截图、校徽或透明底水印，并在此直接调节实际像素宽高、对齐与层级。'}
-                    </span>
+                    <span>{ec.form.inlineImagesHint}</span>
                   </div>
                 ) : (
                   <div className="space-y-2.5">

@@ -1642,12 +1642,17 @@ export default function AiAgentPanel({
               {models.map(m => {
                 const lockedForGuest = !isAuthed && m.id !== defaultModelId
                 const active = activeModel === m.id
+                const displayLabel = isZhUi
+                  ? m.label
+                  : m.id === 'deepseek-flash'
+                    ? 'DeepSeek Fast'
+                    : m.label.replace(/极速版/g, 'Fast').replace(/思考版/g, 'Reasoner')
                 return (
                   <button
                     key={m.id}
                     type="button"
                     aria-pressed={active}
-                    title={lockedForGuest ? ec.loginForProModel : m.label}
+                    title={lockedForGuest ? ec.loginForProModel : displayLabel}
                     onClick={() => {
                       if (lockedForGuest) {
                         login()
@@ -1664,7 +1669,7 @@ export default function AiAgentPanel({
                     }`}
                   >
                     {lockedForGuest && <Icon name="lock" size={12} />}
-                    <span>{m.label}</span>
+                    <span>{displayLabel}</span>
                   </button>
                 )
               })}

@@ -3656,7 +3656,7 @@ const PreviewPane = forwardRef<
                     <div
                       role="status"
                       aria-busy="true"
-                      aria-label="正在加载模板样式"
+                      aria-label={isZh ? '正在加载模板样式' : 'Loading template styles'}
                       className="absolute inset-0 bg-white p-10 space-y-6 pointer-events-none"
                     >
                       <div className="flex items-center justify-between gap-6 pb-5 border-b border-zinc-100">
@@ -3705,7 +3705,11 @@ const PreviewPane = forwardRef<
                                 : 'bg-[var(--surface-subtle)]/90 text-[var(--ink-muted)]'
                             }`}
                           >
-                            第 {pIdx + 1} / {metrics.pageCount} 页 · {paperDim.label}
+                            {isZh
+                              ? `第 ${pIdx + 1} / ${metrics.pageCount} 页 · ${paperDim.label}`
+                              : locale === 'ja'
+                                ? `${pIdx + 1} / ${metrics.pageCount} ページ · ${paperDim.label}`
+                                : `Page ${pIdx + 1} / ${metrics.pageCount} · ${paperDim.label}`}
                           </span>
                         </div>
                       )
@@ -3722,7 +3726,11 @@ const PreviewPane = forwardRef<
                           style={{ top: gapTopPx, height: gapHPx }}
                         >
                           <span className="px-2 py-0.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] font-studio-mono text-[9.5px] text-[var(--ink-muted)] leading-none">
-                            第 {gIdx + 1} 页结束 · 第 {gIdx + 2} 页
+                            {isZh
+                              ? `第 ${gIdx + 1} 页结束 · 第 ${gIdx + 2} 页`
+                              : locale === 'ja'
+                                ? `${gIdx + 1} ページ終 · ${gIdx + 2} ページ`
+                                : `End of Page ${gIdx + 1} · Page ${gIdx + 2}`}
                           </span>
                         </div>
                       )
@@ -4511,14 +4519,14 @@ const PreviewPane = forwardRef<
       {onUserZoomChange && (
         <div
           role="toolbar"
-          aria-label="画布实时缩放控制"
+          aria-label={isZh ? '画布实时缩放控制' : 'Canvas zoom controls'}
           className="absolute bottom-3 right-3 z-30 flex items-center gap-0.5 p-1 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--ink-primary)]"
           onPointerDown={e => e.stopPropagation()}
         >
           <button
             type="button"
-            aria-label="缩小画布"
-            title="缩小画布（Ctrl + 滚轮 / Ctrl + -）"
+            aria-label={ec.canvas.zoomOut}
+            title={`${ec.canvas.zoomOut} (Ctrl + -)`}
             disabled={effectiveZoom <= MIN_CANVAS_ZOOM}
             onClick={() => stepZoom(-0.1)}
             className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-40 cursor-pointer"
@@ -4527,7 +4535,7 @@ const PreviewPane = forwardRef<
           </button>
           <button
             type="button"
-            title="点击恢复自适应缩放（Ctrl + 0）"
+            title={`${ec.canvas.zoomAuto} (Ctrl + 0)`}
             onClick={() => onUserZoomChange('auto')}
             className="h-6 min-w-[48px] px-1.5 rounded-[var(--radius-sm)] font-studio-mono text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
           >
@@ -4535,8 +4543,8 @@ const PreviewPane = forwardRef<
           </button>
           <button
             type="button"
-            aria-label="放大画布"
-            title="放大画布（Ctrl + 滚轮 / Ctrl + +）"
+            aria-label={ec.canvas.zoomIn}
+            title={`${ec.canvas.zoomIn} (Ctrl + +)`}
             disabled={effectiveZoom >= MAX_CANVAS_ZOOM}
             onClick={() => stepZoom(0.1)}
             className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] disabled:opacity-40 cursor-pointer"
@@ -4551,7 +4559,7 @@ const PreviewPane = forwardRef<
                 onClick={() => onUserZoomChange('auto')}
                 className="h-6 px-2 rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-soft)] cursor-pointer"
               >
-                适应
+                {ec.canvas.zoomAuto}
               </button>
             </>
           )}

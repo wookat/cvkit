@@ -147,7 +147,9 @@ export default function EditorPage({
   const tplIdLatestRef = useRef(tplId)
   tplIdLatestRef.current = tplId
   const meta = templateMeta(tplId)
-  const [title, setTitle] = useState(() => meta?.name ?? initTpl ?? '我的简历')
+  const isZhUi = locale === 'zh' || locale === 'zh-TW'
+  const localizedTplName = isZhUi ? meta?.name ?? tplId : meta?.nameEn || meta?.name || tplId
+  const [title, setTitle] = useState(() => localizedTplName || initTpl || getEditorCopy(locale).toolbar.defaultTitle)
   const titleLatestRef = useRef(title)
   titleLatestRef.current = title
   const [activeMasterId, setActiveMasterId] = useState(initMasterId)
@@ -628,7 +630,7 @@ export default function EditorPage({
     } else if (!createdRef.current) {
       createdRef.current = true
       let cancelled = false
-      const defaultBaseTitle = meta?.name ?? tplId
+      const defaultBaseTitle = localizedTplName
       if (!communityTemplateId) setTitle(defaultBaseTitle)
       repo
         .resumes()
@@ -854,7 +856,7 @@ export default function EditorPage({
       clearTimeout(saveTimer.current)
       clearTimeout(optsTimer.current)
       try {
-        await repo.updateResume(rid, { contentMd: md, title: title.trim() || meta?.name || tplId })
+        await repo.updateResume(rid, { contentMd: md, title: title.trim() || localizedTplName })
         if (optsDirtyRef.current) {
           extrasRef.current.paper_opts = serializePaperOpts(opts)
           await repo.saveExtras(rid, extrasRef.current)
@@ -867,7 +869,7 @@ export default function EditorPage({
         setSaveErr(e instanceof Error ? e.message : '保存失败')
       }
     },
-    [rid, repo, md, title, meta?.name, tplId, opts, toast],
+    [rid, repo, md, title, localizedTplName, opts, toast],
   )
 
   // 云端简历实时监听 Agent / 远程变更（2s 可见性感知轮询，无本地脏数据时自动热同步并蓝光脉冲提示）
@@ -2137,7 +2139,7 @@ export default function EditorPage({
           autoFit={autoFitZoom}
           photo={photo}
           targetPages={targetPages}
-          templateName={title.trim() || meta?.name || tplId}
+          templateName={title.trim() || localizedTplName}
           highlightLines={liveHighlightLines}
           highlightKey={liveHighlightKey}
           onMetrics={setPageMetrics}
@@ -2188,7 +2190,7 @@ export default function EditorPage({
 
   const inspectorNode = (
     <InspectorPanel
-      tplName={meta?.name ?? tplId}
+      tplName={localizedTplName}
       onOpenTemplateDrawer={() => setTplDrawerOpen(true)}
       opts={opts}
       onOptsChange={handleOptsChange}
@@ -2267,7 +2269,7 @@ export default function EditorPage({
             repo.updateResume(rid, { title: title.trim() }).catch(() => setSaveErr('标题保存失败'))
           }
         }}
-        tplName={meta?.name ?? tplId}
+        tplName={localizedTplName}
         onOpenTemplateDrawer={() => setTplDrawerOpen(true)}
         libOpen={libOpen}
         onToggleLib={() => setLibOpen(v => !v)}
@@ -2567,7 +2569,7 @@ export default function EditorPage({
                   masterId={activeMasterId || null}
                   md={md}
                   templateId={tplId}
-                  templateName={meta?.name ?? tplId}
+                  templateName={localizedTplName}
                   title={title}
                   targetPages={targetPages}
                   opts={opts}
@@ -2835,7 +2837,7 @@ export default function EditorPage({
                 masterId={activeMasterId || null}
                 md={md}
                 templateId={tplId}
-                templateName={meta?.name ?? tplId}
+                templateName={localizedTplName}
                 title={title}
                 targetPages={targetPages}
                 opts={opts}
@@ -2872,7 +2874,7 @@ export default function EditorPage({
         open={submitTplOpen}
         onClose={() => setSubmitTplOpen(false)}
         baseTemplateId={tplId}
-        defaultName={title.trim() || meta?.name || tplId}
+        defaultName={title.trim() || localizedTplName}
         md={md}
         opts={opts}
         primaryColor={colorInputVal}

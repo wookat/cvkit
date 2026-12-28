@@ -499,7 +499,7 @@ export default function InspectorPanel({
             <div className="flex items-center h-7 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] px-1 justify-between">
               <button
                 type="button"
-                aria-label="减小字号"
+                aria-label={`${ec.inspector.fontSize} -`}
                 onClick={() => stepFont(-0.5)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
@@ -508,7 +508,7 @@ export default function InspectorPanel({
               <span className="font-studio-mono text-[11.5px] font-medium">{curFontSize}px</span>
               <button
                 type="button"
-                aria-label="增大字号"
+                aria-label={`${ec.inspector.fontSize} +`}
                 onClick={() => stepFont(0.5)}
                 className="h-6 w-6 rounded-[var(--radius-sm)] flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
