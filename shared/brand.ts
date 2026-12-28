@@ -9,16 +9,22 @@ export const BRAND = {
   primaryHex: '#126CE0',
   primaryHoverHex: '#0D5CC4',
   accentSoftHex: '#EAF4FF',
-  accentFoldHex: '#93C5FD',
+  accentFoldHex: '#64A9FA',
   inkHex: '#141B29',
   ogImagePath: '/og-cover.png',
   ogImageEnPath: '/og-cover-en.png',
-  taglineZh: '经历记一次，简历随手出 · 200 套干净版式 · PDF 与 Word 免费导出',
-  taglineEn: 'Write once. Tailor to any role. · 200 clean templates · Free PDF & Word export',
+  taglineZh: '经历记一次，简历随手出 · 免费导出 PDF 与可编辑 Word',
+  taglineEn: 'Write once. Tailor to any role. · Free PDF & Editable Word Export',
 } as const
 
-// 统一主标 — 晴空蓝折角简历卡 + 模块化标（viewBox="0 0 24 24"，浅/深双主题零割裂，16px Favicon 极清晰）
-export const BRAND_MARK_SVG_INNER = `<rect width="24" height="24" rx="6" fill="${BRAND.primaryHex}"/><path d="M5.5 6C5.5 4.9 6.4 4 7.5 4H13.8L18.5 8.7V18C18.5 19.1 17.6 20 16.5 20H7.5C6.4 20 5.5 19.1 5.5 18V6Z" fill="#FFFFFF"/><path d="M13.8 4V7.2C13.8 8.03 14.47 8.7 15.3 8.7H18.5L13.8 4Z" fill="${BRAND.accentFoldHex}"/><rect x="7.8" y="9.5" width="5.2" height="1.9" rx="0.95" fill="${BRAND.primaryHex}"/><rect x="7.8" y="13" width="3.5" height="1.8" rx="0.9" fill="${BRAND.primaryHex}" fill-opacity="0.82"/><rect x="12.3" y="13" width="3.9" height="1.8" rx="0.9" fill="${BRAND.primaryHex}" fill-opacity="0.82"/><rect x="7.8" y="16.4" width="8.4" height="1.8" rx="0.9" fill="${BRAND.primaryHex}" fill-opacity="0.45"/>`
+// 统一主标 — 轻展双页书（Open Master Folio · viewBox="0 0 24 24"，无外框纯扁平，浅/深双主题通透清晰）
+export const BRAND_MARK_LEFT_PATH =
+  'M2.25 6.6C2.25 4.88 4.11 3.8 5.61 4.65L10.39 7.38C11.61 8.08 12.38 9.38 12.38 10.79V17.96C12.38 19.01 13.23 19.82 14.19 19.65L12.34 20.72C12.04 20.89 11.66 20.89 11.36 20.72L3.9 16.44C2.88 15.86 2.25 14.77 2.25 13.59V6.6Z'
+
+export const BRAND_MARK_RIGHT_PATH =
+  'M13.84 9.23C13.84 8.51 14.22 7.86 14.84 7.51L18.39 5.48C19.89 4.62 21.75 5.7 21.75 7.43V13.59C21.75 14.77 21.12 15.86 20.1 16.44L16.76 18.35C15.26 19.22 13.84 18.13 13.84 16.39V9.23Z'
+
+export const BRAND_MARK_SVG_INNER = `<path d="${BRAND_MARK_LEFT_PATH}" fill="${BRAND.primaryHex}"/><path d="${BRAND_MARK_RIGHT_PATH}" fill="${BRAND.accentFoldHex}"/>`
 
 // 保持向后兼容导出名
 export const CONCEPT_A_SVG_INNER = BRAND_MARK_SVG_INNER

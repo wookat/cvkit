@@ -1,7 +1,7 @@
 {
-  "name": "轻记简历 · NoteCV",
+  "name": "NoteCV — Free Resume Builder & Master CV",
   "short_name": "NoteCV",
-  "description": "免登录在线简历制作与大简历母库工作台：200 套 6 语种官方旗舰模板、多岗位分支与按 JD 派生、AI Agent 与 39 工具 MCP，免费导出高清 PDF 与可编辑 Word。",
+  "description": "Write once and tailor your resume to any role in seconds. Free ATS-safe PDF and editable Word (.docx) export with no download paywall.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

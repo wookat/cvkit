@@ -1,7 +1,7 @@
 // Figma Studio UI3 专用高频控件原语：Switch / Slider（Base UI）/ SwatchPicker / BrandMark
 import { Slider as BaseSlider } from '@base-ui/react/slider'
 import { Switch as BaseSwitch } from '@base-ui/react/switch'
-import { BRAND } from '../../../../shared/brand'
+import { BRAND, BRAND_MARK_LEFT_PATH, BRAND_MARK_RIGHT_PATH } from '../../../../shared/brand'
 
 export interface SwitchProps {
   checked: boolean
@@ -156,16 +156,8 @@ export function BrandMark({ size = 20, className = '' }: { size?: number; classN
       aria-hidden="true"
       className={`shrink-0 block ${className}`}
     >
-      <rect width="24" height="24" rx="6" fill={BRAND.primaryHex} />
-      <path
-        d="M5.5 6C5.5 4.9 6.4 4 7.5 4H13.8L18.5 8.7V18C18.5 19.1 17.6 20 16.5 20H7.5C6.4 20 5.5 19.1 5.5 18V6Z"
-        fill="#FFFFFF"
-      />
-      <path d="M13.8 4V7.2C13.8 8.03 14.47 8.7 15.3 8.7H18.5L13.8 4Z" fill={BRAND.accentFoldHex} />
-      <rect x="7.8" y="9.5" width="5.2" height="1.9" rx="0.95" fill={BRAND.primaryHex} />
-      <rect x="7.8" y="13" width="3.5" height="1.8" rx="0.9" fill={BRAND.primaryHex} fillOpacity="0.82" />
-      <rect x="12.3" y="13" width="3.9" height="1.8" rx="0.9" fill={BRAND.primaryHex} fillOpacity="0.82" />
-      <rect x="7.8" y="16.4" width="8.4" height="1.8" rx="0.9" fill={BRAND.primaryHex} fillOpacity="0.45" />
+      <path d={BRAND_MARK_LEFT_PATH} fill={BRAND.primaryHex} />
+      <path d={BRAND_MARK_RIGHT_PATH} fill={BRAND.accentFoldHex} />
     </svg>
   )
 }
