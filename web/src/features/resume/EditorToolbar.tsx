@@ -162,7 +162,7 @@ export default function EditorToolbar({
   const mdModeActive = isProMode(editMode)
 
   return (
-    <header className="h-[52px] sm:h-[56px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 sm:px-5 flex items-center gap-1.5 sm:gap-2">
+    <header className="h-[52px] sm:h-[56px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2 sm:px-5 flex items-center gap-1 sm:gap-2 overflow-hidden">
       {/* 左区：返回 + 左侧栏切换 + 填充态行内标题 + 保存态 */}
       <IconButton icon="arrow-left" label={t('editor.back')} size="sm" onClick={onBack} />
       <IconButton
@@ -181,7 +181,7 @@ export default function EditorToolbar({
         onChange={e => onTitleChange(e.target.value)}
         onBlur={onTitleCommit}
         onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-        className="h-7 min-w-[72px] flex-1 sm:flex-none sm:w-36 md:w-44 px-1.5 sm:px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
+        className="h-7 min-w-0 flex-1 sm:flex-none sm:w-36 md:w-44 px-1.5 sm:px-2 rounded-[var(--radius-md)] border border-transparent hover:bg-[var(--surface-subtle)] focus:border-[var(--brand-ring)] focus:bg-[var(--surface-card)] bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] truncate transition-colors"
       />
 
       {!saveErr && rid && (
@@ -297,8 +297,8 @@ export default function EditorToolbar({
 
       <div className="hidden sm:block flex-1 lg:hidden" />
 
-      {/* 移动端快捷撤回 / 回放 */}
-      <div className="flex lg:hidden items-center gap-0.5">
+      {/* 移动端快捷撤回 / 回放（<640px 仅保留撤回，避免挤压主导出按钮） */}
+      <div className="flex lg:hidden items-center gap-0.5 shrink-0">
         <IconButton
           icon="undo"
           label={ec.toolbar.undo}
@@ -310,13 +310,14 @@ export default function EditorToolbar({
           icon="redo"
           label={ec.toolbar.redo}
           size="sm"
+          className="hidden sm:inline-flex"
           disabled={!canRedo}
           onClick={onRedo}
         />
       </div>
 
       {/* 移动端与平板（<1024px）：排版设置 Popover（复用 InspectorPanel） */}
-      <div className="lg:hidden">
+      <div className="lg:hidden shrink-0">
         <Popover
           align="right"
           mobileSheet
@@ -326,10 +327,11 @@ export default function EditorToolbar({
               variant={needsFit ? 'accent' : open ? 'secondary' : 'ghost'}
               size="sm"
               icon="sliders"
+              aria-label={t('editor.layout')}
               aria-expanded={open}
               onClick={toggle}
             >
-              <span>{t('editor.layout')}</span>
+              <span className="hidden sm:inline">{t('editor.layout')}</span>
             </Button>
           )}
         >
@@ -607,12 +609,14 @@ export default function EditorToolbar({
             size="sm"
             icon="download"
             iconRight="chevron-down"
+            className="shrink-0 whitespace-nowrap"
             loading={Boolean(exporting)}
             aria-expanded={open}
             aria-haspopup="menu"
             onClick={toggle}
           >
-            {exporting ? t('editor.rendering') : t('editor.exportPdf')}
+            <span className="sm:hidden">{exporting ? '…' : 'PDF'}</span>
+            <span className="hidden sm:inline">{exporting ? t('editor.rendering') : t('editor.exportPdf')}</span>
           </Button>
         )}
         items={[

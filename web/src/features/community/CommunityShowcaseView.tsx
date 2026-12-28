@@ -30,8 +30,8 @@ export default function CommunityShowcaseView() {
           title={isEn ? 'Public Resume Gallery' : '用户公开简历案例'}
           description={
             isEn
-              ? 'Real resumes shared publicly by cvkit users. Inspect full typography or clone the exact template skin.'
-              : '由 cvkit 用户主动开启公开分享的真实简历案例，点开可查看完整渲染效果并一键套用同款皮肤。'
+              ? 'Real resumes shared publicly by NoteCV users. Inspect full typography or clone the exact template skin.'
+              : '由轻记简历用户主动开启公开分享的真实简历案例，点开可查看完整渲染效果并一键套用同款皮肤。'
           }
           badge={resumes ? resumes.length : undefined}
           actions={
@@ -121,13 +121,13 @@ export default function CommunityShowcaseView() {
           title={isEn ? 'Community Creator Skins' : '社区原创模板皮肤'}
           description={
             isEn
-              ? 'Custom CSS skins designed and published by the cvkit community — open directly in the editor.'
+              ? 'Custom CSS skins designed and published by the NoteCV community — open directly in the editor.'
               : '创作者基于官方基底定制 CSS 投稿并审核上架的原创皮肤，点选直接进入编辑器编辑。'
           }
           badge={skins ? skins.length : undefined}
           actions={
             <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'templates' })}>
-              {isEn ? 'Browse All 200 Official Templates' : '前往模板中心投稿或浏览'}
+              {isEn ? `Browse All ${Object.keys(CATALOG_MAP).length} Official Templates` : '前往模板中心投稿或浏览'}
             </Button>
           }
         />
@@ -176,7 +176,7 @@ export default function CommunityShowcaseView() {
                       {skin.name}
                     </div>
                     <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--ink-muted)]">
-                      <span className="truncate">{skin.authorName || 'cvkit 创作者'}</span>
+                      <span className="truncate">{skin.authorName || (isEn ? 'NoteCV Creator' : '轻记简历创作者')}</span>
                       <span className="font-studio-mono shrink-0">{skin.usesCount} 次</span>
                     </div>
                   </div>

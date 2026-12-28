@@ -6,32 +6,38 @@ import { navigate } from '../../core/router'
 import { Badge, Button, EmptyState, Skeleton, Tabs } from '../../design-system'
 
 const ACTOR_META: Readonly<
-  Record<MasterActivityActor, { label: string; tone: 'neutral' | 'accent' | 'component'; icon: 'user' | 'sparkles' | 'wand' }>
+  Record<
+    MasterActivityActor,
+    { labelZh: string; labelEn: string; tone: 'neutral' | 'accent' | 'component'; icon: 'user' | 'sparkles' | 'wand' }
+  >
 > = {
-  user: { label: '手动编辑', tone: 'neutral', icon: 'user' },
-  web_agent: { label: '网页 Agent', tone: 'accent', icon: 'sparkles' },
-  mcp_agent: { label: '本地 Agent', tone: 'component', icon: 'wand' },
+  user: { labelZh: '手动编辑', labelEn: 'Manual', tone: 'neutral', icon: 'user' },
+  web_agent: { labelZh: '网页 Agent', labelEn: 'Web Agent', tone: 'accent', icon: 'sparkles' },
+  mcp_agent: { labelZh: '本地 Agent', labelEn: 'Local Agent', tone: 'component', icon: 'wand' },
 }
 
-const ACTION_LABEL: Readonly<Record<string, string>> = {
-  create_master: '新建母库',
-  clone_master: '复制整库',
-  update_settings: '修改设置',
-  add_item: '新增经历',
-  update_item: '更新经历',
-  delete_item: '删除经历',
-  add_variant: '新增分支',
-  update_variant: '修改表述',
-  delete_variant: '删除分支',
-  derive_variant: 'AI 派生分支',
-  notes_ingest: '口语 AI 入库',
-  import_file: '文件导入',
-  generate_resume: '派生岗位简历',
-  save_from_resume: '成品回存母库',
+const ACTION_LABEL: Readonly<Record<string, { zh: string; en: string }>> = {
+  create_master: { zh: '新建母库', en: 'Created Library' },
+  clone_master: { zh: '复制整库', en: 'Cloned Library' },
+  update_settings: { zh: '修改设置', en: 'Updated Settings' },
+  add_item: { zh: '新增经历', en: 'Added Entry' },
+  update_item: { zh: '更新经历', en: 'Updated Entry' },
+  delete_item: { zh: '删除经历', en: 'Deleted Entry' },
+  add_variant: { zh: '新增分支', en: 'Added Branch' },
+  update_variant: { zh: '修改表述', en: 'Edited Branch' },
+  delete_variant: { zh: '删除分支', en: 'Deleted Branch' },
+  derive_variant: { zh: 'AI 派生分支', en: 'AI Derived Branch' },
+  notes_ingest: { zh: '口语 AI 入库', en: 'AI Note Capture' },
+  import_file: { zh: '文件导入', en: 'Imported File' },
+  generate_resume: { zh: '派生岗位简历', en: 'Derived Resume' },
+  save_from_resume: { zh: '成品回存母库', en: 'Saved Back to Master' },
 }
 
-function monthKey(ts: number): string {
+function monthKey(ts: number, isEn: boolean): string {
   const d = new Date(ts || Date.now())
+  if (isEn) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  }
   return `${d.getFullYear()} 年 ${String(d.getMonth() + 1).padStart(2, '0')} 月`
 }
 
@@ -68,13 +74,13 @@ export default function MasterTimelinePane({
   const grouped = useMemo(() => {
     const map = new Map<string, MasterActivityItem[]>()
     for (const a of activities) {
-      const k = monthKey(a.createdAt)
+      const k = monthKey(a.createdAt, isEn)
       const list = map.get(k) ?? []
       list.push(a)
       map.set(k, list)
     }
     return [...map.entries()]
-  }, [activities])
+  }, [activities, isEn])
 
   return (
     <div className="space-y-4">
@@ -131,13 +137,16 @@ export default function MasterTimelinePane({
             <div key={month} className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-[var(--ink-primary)]">{month}</span>
-                <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">{rows.length} 条记录</span>
+                <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
+                  {isEn ? `${rows.length} entries` : `${rows.length} 条记录`}
+                </span>
                 <span className="flex-1 h-px bg-[var(--border-default)]" />
               </div>
 
               <div className="relative pl-5 space-y-2 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-px before:bg-[var(--border-default)]">
                 {rows.map(act => {
                   const meta = ACTOR_META[act.actor] ?? ACTOR_META.user
+                  const actionMeta = ACTION_LABEL[act.action]
                   const hasDetail = Boolean(act.detail && Object.keys(act.detail).length > 0)
                   const isOpen = expandedId === act.id
                   const beforeTxt = typeof act.detail?.before === 'string' ? act.detail.before : ''
@@ -154,8 +163,8 @@ export default function MasterTimelinePane({
                       />
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
-                          <Badge tone="neutral">{ACTION_LABEL[act.action] || act.action}</Badge>
+                          <Badge tone={meta.tone}>{isEn ? meta.labelEn : meta.labelZh}</Badge>
+                          <Badge tone="neutral">{actionMeta ? (isEn ? actionMeta.en : actionMeta.zh) : act.action}</Badge>
                           <span className="text-[12.5px] font-medium text-[var(--ink-primary)] truncate">
                             {act.summary}
                           </span>
@@ -170,7 +179,7 @@ export default function MasterTimelinePane({
                               size="sm"
                               onClick={() => onJumpItem(act.targetItemId!)}
                             >
-                              查看经历
+                              {isEn ? 'View entry' : '查看经历'}
                             </Button>
                           )}
                           {act.targetResumeId && (
@@ -179,7 +188,7 @@ export default function MasterTimelinePane({
                               size="sm"
                               onClick={() => navigate({ page: 'editor', resumeId: act.targetResumeId! })}
                             >
-                              打开简历
+                              {isEn ? 'Open resume' : '打开简历'}
                             </Button>
                           )}
                           {hasDetail && (
@@ -189,7 +198,7 @@ export default function MasterTimelinePane({
                               icon={isOpen ? 'chevron-up' : 'chevron-down'}
                               onClick={() => setExpandedId(cur => (cur === act.id ? null : act.id))}
                             >
-                              详情
+                              {isEn ? 'Details' : '详情'}
                             </Button>
                           )}
                         </div>
@@ -199,18 +208,20 @@ export default function MasterTimelinePane({
                         <div className="pt-2 mt-1 border-t border-[var(--border-default)] space-y-1.5 text-[11.5px]">
                           {jdTxt && (
                             <div className="rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] p-2 text-[var(--ink-secondary)]">
-                              <span className="font-semibold text-[var(--ink-primary)]">目标 JD 摘要：</span>
+                              <span className="font-semibold text-[var(--ink-primary)]">
+                                {isEn ? 'Target JD: ' : '目标 JD 摘要：'}
+                              </span>
                               {jdTxt}
                             </div>
                           )}
                           {beforeTxt && (
                             <div className="rounded-[var(--radius-sm)] bg-[var(--status-danger-bg)]/60 p-2 font-studio-mono whitespace-pre-wrap text-[var(--status-danger-fg)]">
-                              - 改前：{beforeTxt}
+                              {isEn ? `- Before: ${beforeTxt}` : `- 改前：${beforeTxt}`}
                             </div>
                           )}
                           {afterTxt && (
                             <div className="rounded-[var(--radius-sm)] bg-[var(--status-success-bg)]/60 p-2 font-studio-mono whitespace-pre-wrap text-[var(--status-success-fg)]">
-                              + 改后：{afterTxt}
+                              {isEn ? `+ After: ${afterTxt}` : `+ 改后：${afterTxt}`}
                             </div>
                           )}
                           {!beforeTxt && !afterTxt && !jdTxt && (

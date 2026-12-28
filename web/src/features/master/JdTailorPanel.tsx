@@ -5,10 +5,11 @@ import type { ItemVariant, MasterItem, MasterSnapshotPayload, MasterSummary, Sel
 import RichMarkdown from '../../components/RichMarkdown'
 import { api, ApiError, type JdBatchItemResult } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
+import { useI18n } from '../../core/i18n'
 import { isLocalId, localStore } from '../../core/localStore'
 import { navigate } from '../../core/router'
 import { Alert, Badge, Button, Switch, Tabs, Textarea } from '../../design-system'
-import { templateMeta } from '../resume/composer'
+import { SORTED_CATALOG_ENTRIES, templateMeta } from '../resume/composer'
 import TemplatePickerDialog from './TemplatePickerDialog'
 
 function formatAiErr(e: unknown, prefix: string): { msg: string; code: string } {
@@ -35,6 +36,7 @@ export default function JdTailorPanel({
   variants,
   templateId: propTemplateId,
   allowTemplatePick = false,
+  showClose = true,
   targetPages,
   onApplySelections,
   onFetchVariants,
@@ -47,6 +49,7 @@ export default function JdTailorPanel({
   variants: Record<string, ItemVariant[]>
   templateId?: string
   allowTemplatePick?: boolean
+  showClose?: boolean
   targetPages?: number | null
   onApplySelections?: (next: SelItem[]) => void
   onFetchVariants: (itemId: string) => Promise<ItemVariant[]>
@@ -54,13 +57,16 @@ export default function JdTailorPanel({
   onClose: () => void
 }) {
   const { isAuthed, login } = useAuth()
+  const { isZh } = useI18n()
   const gapRef = useRef<HTMLDivElement>(null)
   const initialTpl =
     propTemplateId && propTemplateId !== 'plain'
       ? propTemplateId
       : master?.defaultTemplateId && master.defaultTemplateId !== 'plain'
         ? master.defaultTemplateId
-        : 'fg_26_cn_tech_senior'
+        : isZh
+          ? 'fg_26_cn_tech_senior'
+          : 'fg_01_ivy_classic'
 
   const [pickedTemplateId, setPickedTemplateId] = useState(initialTpl)
   const [tplPickerOpen, setTplPickerOpen] = useState(false)
@@ -81,7 +87,9 @@ export default function JdTailorPanel({
   const isLocalMaster = !isAuthed || !masterId || isLocalId(masterId)
   const unifiedCount = items.filter(it => it.unified).length
   const effectiveTplId = allowTemplatePick ? pickedTemplateId : (propTemplateId || pickedTemplateId)
-  const effectiveTplName = templateMeta(effectiveTplId)?.name ?? effectiveTplId
+  const tplObj = templateMeta(effectiveTplId)
+  const effectiveTplName = !isZh && tplObj?.nameEn ? tplObj.nameEn : tplObj?.name ?? effectiveTplId
+  const totalTemplates = SORTED_CATALOG_ENTRIES.length
 
   const buildSnapshot = (includeHeader: boolean): MasterSnapshotPayload => ({
     name: master?.name || '我的大简历',
@@ -204,30 +212,38 @@ export default function JdTailorPanel({
   return (
     <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-sky)] p-3.5 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <Tabs
-          size="sm"
-          ariaLabel="JD 定制模式"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'single', label: '单 JD 派生' },
-            ...(!isLocalMaster ? [{ value: 'batch' as const, label: '批量海投' }] : []),
-          ]}
-        />
+        {!isLocalMaster ? (
+          <Tabs
+            size="sm"
+            ariaLabel={isZh ? 'JD 定制模式' : 'JD tailoring mode'}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'single', label: isZh ? '单 JD 派生' : 'Single JD' },
+              { value: 'batch', label: isZh ? '批量海投' : 'Batch JDs' },
+            ]}
+          />
+        ) : (
+          <span className="text-[12px] font-semibold text-[var(--ink-primary)]">
+            {isZh ? '单 JD 派生' : 'Tailor to Job Description'}
+          </span>
+        )}
         <div className="flex items-center gap-1.5">
-          {targetPages && <Badge tone="accent">目标 {targetPages} 页</Badge>}
-          {isLocalMaster && <Badge tone="neutral">本地直出</Badge>}
+          {targetPages && <Badge tone="accent">{isZh ? `目标 ${targetPages} 页` : `Target ${targetPages}P`}</Badge>}
+          {isLocalMaster && <Badge tone="neutral">{isZh ? '本地直出' : 'Local Mode'}</Badge>}
         </div>
       </div>
 
       {allowTemplatePick && (
         <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] px-2.5 py-2">
           <div className="min-w-0">
-            <div className="text-[11px] text-[var(--ink-muted)]">目标简历模板（200 套官方旗舰任选）</div>
+            <div className="text-[11px] text-[var(--ink-muted)]">
+              {isZh ? `目标简历模板（${totalTemplates} 套官方旗舰任选）` : `Target Template (${totalTemplates} official layouts)`}
+            </div>
             <div className="text-[12.5px] font-semibold text-[var(--ink-primary)] truncate">{effectiveTplName}</div>
           </div>
           <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
-            更换模板
+            {isZh ? '更换模板' : 'Change Template'}
           </Button>
         </div>
       )}
@@ -236,14 +252,26 @@ export default function JdTailorPanel({
         <Switch
           checked={includeUnified}
           onCheckedChange={setIncludeUnified}
-          label={`优先带入已标记「通用必带」的 ${unifiedCount} 条基础经历`}
+          label={
+            isZh
+              ? `优先带入已标记「通用必带」的 ${unifiedCount} 条基础经历`
+              : `Prioritize ${unifiedCount} core experience(s)`
+          }
         />
       )}
 
       <Textarea
-        aria-label="目标岗位 JD"
+        aria-label={isZh ? '目标岗位 JD' : 'Target Job Description'}
         className="h-28 text-xs"
-        placeholder={mode === 'batch' ? '每段 JD 之间用单独一行 --- 分隔（最多 5 个）' : '粘贴目标岗位 JD（职位描述、任职要求与加分项）…'}
+        placeholder={
+          mode === 'batch'
+            ? isZh
+              ? '每段 JD 之间用单独一行 --- 分隔（最多 5 个）'
+              : 'Separate up to 5 JDs with a line containing ---'
+            : isZh
+              ? '粘贴目标岗位 JD（职位描述、任职要求与加分项）…'
+              : 'Paste the target job description (responsibilities, requirements, preferred skills)…'
+        }
         value={jd}
         onChange={e => setJd(e.target.value)}
       />
@@ -257,7 +285,7 @@ export default function JdTailorPanel({
             disabled={jdBusy || !jd.trim()}
             onClick={() => void applyJd()}
           >
-            AI 推荐替换
+            {isZh ? 'AI 推荐替换' : 'AI Recommend'}
           </Button>
         )}
         {effectiveTplId && mode === 'single' && (
@@ -269,7 +297,7 @@ export default function JdTailorPanel({
             disabled={jdBusy || !jd.trim()}
             onClick={() => void handleSingleGenerate()}
           >
-            一键派生简历
+            {isZh ? '一键派生简历' : 'Generate Tailored Resume'}
           </Button>
         )}
         {effectiveTplId && mode === 'batch' && !isLocalMaster && (
@@ -292,7 +320,7 @@ export default function JdTailorPanel({
                 setBatchOut((await api.jdBatch(masterId, effectiveTplId, jds, targetPages)).results)
                 onGenerated?.()
               } catch (e: unknown) {
-                const info = formatAiErr(e, '批量失败')
+                const info = formatAiErr(e, isZh ? '批量失败' : 'Batch failed')
                 setJdMsg(info.msg)
                 setJdErrCode(info.code)
               } finally {
@@ -300,7 +328,7 @@ export default function JdTailorPanel({
               }
             }}
           >
-            批量生成
+            {isZh ? '批量生成' : 'Batch Generate'}
           </Button>
         )}
         <Button
@@ -323,7 +351,7 @@ export default function JdTailorPanel({
               setGap(res.report || '')
               requestAnimationFrame(() => gapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
             } catch (e: unknown) {
-              const info = formatAiErr(e, '分析失败')
+              const info = formatAiErr(e, isZh ? '分析失败' : 'Analysis failed')
               setJdMsg(info.msg)
               setJdErrCode(info.code)
             } finally {
@@ -331,18 +359,20 @@ export default function JdTailorPanel({
             }
           }}
         >
-          {busyAction === 'gap' ? '分析中…' : '差距分析'}
+          {busyAction === 'gap' ? (isZh ? '分析中…' : 'Analyzing…') : isZh ? '差距分析' : 'Gap Analysis'}
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setGap('')
-            onClose()
-          }}
-        >
-          收起
-        </Button>
+        {showClose && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setGap('')
+              onClose()
+            }}
+          >
+            {isZh ? '收起' : 'Hide'}
+          </Button>
+        )}
       </div>
 
       {jdMsg && (
@@ -407,8 +437,12 @@ export default function JdTailorPanel({
           onClose={() => setTplPickerOpen(false)}
           selectedTemplateId={pickedTemplateId}
           includePlain={false}
-          title="选择派生简历的目标模板"
-          description="从 200 套官方旗舰简历皮肤中任选一套，AI 会自动把母库经历与该模板版式结合成稿。"
+          title={isZh ? '选择派生简历的目标模板' : 'Choose Target Resume Template'}
+          description={
+            isZh
+              ? `从 ${totalTemplates} 套官方旗舰简历皮肤中任选一套，AI 会自动把母库经历与该模板版式结合成稿。`
+              : `Pick from ${totalTemplates} official flagship layouts; AI adapts your Master CV directly into that template structure.`
+          }
           onSelect={setPickedTemplateId}
         />
       )}

@@ -80,7 +80,7 @@ export default function App() {
   const repo = useRepo()
   const { toast, confirm } = useFeedback()
   const { dark, toggleDark } = useTheme()
-  const { locale, t } = useI18n()
+  const { locale, isZh, t } = useI18n()
 
   const route = useAppRoute()
   const hasDrafts = localStore.hasSyncableData()
@@ -363,7 +363,7 @@ export default function App() {
               {PAGE_TITLE_KEY[route.page] ? t(PAGE_TITLE_KEY[route.page]!) : brandDisplayName(locale)}
             </span>
 
-            <nav aria-label="主导航" className="hidden lg:flex items-center gap-1 h-full">
+            <nav aria-label={isZh ? '主导航' : 'Primary navigation'} className="hidden lg:flex items-center gap-1 h-full">
               {CORE_TABS.map(tab => {
                 const active = route.page === tab.key
                 return (
@@ -505,7 +505,7 @@ export default function App() {
                     type="button"
                     aria-expanded={open}
                     aria-haspopup="menu"
-                    aria-label="账号菜单"
+                    aria-label={isZh ? '账号菜单' : 'Account menu'}
                     onClick={toggle}
                     className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-[var(--surface-card)] hover:bg-[var(--surface-sky)] border border-[var(--border-default)] hover:border-[var(--accent-border)] cursor-pointer transition-colors"
                   >
@@ -621,7 +621,7 @@ export default function App() {
           {syncMsg && (
             <Alert
               tone="success"
-              action={<IconButton icon="x" label="关闭提示" size="sm" onClick={() => setSyncMsg('')} />}
+              action={<IconButton icon="x" label={isZh ? '关闭提示' : 'Dismiss'} size="sm" onClick={() => setSyncMsg('')} />}
             >
               {syncMsg}
             </Alert>
@@ -629,7 +629,7 @@ export default function App() {
           {err && (
             <Alert
               tone="danger"
-              action={<IconButton icon="x" label="关闭错误" size="sm" onClick={() => setErr('')} />}
+              action={<IconButton icon="x" label={isZh ? '关闭错误' : 'Dismiss error'} size="sm" onClick={() => setErr('')} />}
             >
               {err}
             </Alert>
@@ -638,7 +638,7 @@ export default function App() {
       )}
 
       {/* 主内容区 */}
-      <main aria-label="主要内容" className="flex-1 pb-20 lg:pb-8">
+      <main aria-label={isZh ? '主要内容' : 'Main content'} className="flex-1 pb-20 lg:pb-8">
         <ErrorBoundary>
           <Suspense fallback={PAGE_FALLBACK}>
             {route.page === 'templates' ? (
@@ -717,7 +717,7 @@ export default function App() {
         <div className="lg:hidden fixed inset-0 z-[var(--z-modal)]">
           <button
             type="button"
-            aria-label="关闭更多工具菜单"
+            aria-label={isZh ? '关闭更多工具菜单' : 'Close menu'}
             onClick={() => setMobileMoreOpen(false)}
             className="absolute inset-0 bg-black/35 cursor-pointer"
           />
@@ -793,7 +793,7 @@ export default function App() {
 
       {/* 移动端/平板（<1024px）扁平 56px 底部 5-Tab 导航（模板 / 简历 / 母库 / 投递 / 更多） */}
       <nav
-        aria-label="移动端主导航"
+        aria-label={isZh ? '移动端主导航' : 'Mobile navigation'}
         className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-header)] border-t border-[var(--border-default)] bg-[var(--surface-card)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 h-14">

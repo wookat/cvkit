@@ -1,11 +1,28 @@
-// 200 套官方旗舰简历模板可视化选择弹窗（支持搜索、语种/场景快捷筛选、全部展开与母库专属「极简无模板纯文档」选项）
-import { useMemo, useState } from 'react'
+// 官方旗舰简历模板可视化选择弹窗（支持搜索、版式结构筛选、语种/场景快捷筛选、全部展开与母库专属「极简无模板纯文档」选项）
+import { useEffect, useMemo, useState } from 'react'
 import ResumeThumb from '../../components/ResumeThumb'
 import { useI18n } from '../../core/i18n'
+import { WORKSPACE_COPY } from '../../core/workspaceCopy'
 import { Badge, Button, Dialog, Icon, SearchInput } from '../../design-system'
 import { coverImgSrc, SORTED_CATALOG_ENTRIES } from '../resume/composer'
+import { getLayoutFamily, LAYOUT_FAMILY_IDS, type LayoutFamilyId } from '../templates/taxonomy'
 
-const QUICK_TAGS = ['全部', '校招', '社招', '科研', '英文', '日本語', '한국어', '极简'] as const
+type QuickTagId = 'all' | 'campus' | 'social' | 'academic' | 'en' | 'ja' | 'ko' | 'minimal'
+
+const QUICK_TAGS: ReadonlyArray<{ id: QuickTagId; zh: string; en: string }> = [
+  { id: 'all', zh: '全部', en: 'All' },
+  { id: 'campus', zh: '校招', en: 'Campus' },
+  { id: 'social', zh: '社招', en: 'Experienced' },
+  { id: 'academic', zh: '科研', en: 'Academic' },
+  { id: 'en', zh: '英文', en: 'English' },
+  { id: 'ja', zh: '日本語', en: '日本語' },
+  { id: 'ko', zh: '한국어', en: '한국어' },
+  { id: 'minimal', zh: '极简', en: 'Minimal' },
+]
+
+function stripLangPrefix(name: string): string {
+  return name.replace(/^(?:EN|JP|JA|KR|KO|DE|FR|CN|DACH)\s+/i, '').trim()
+}
 
 export default function TemplatePickerDialog({
   open,
@@ -24,22 +41,35 @@ export default function TemplatePickerDialog({
   description?: string
   onSelect: (templateId: string) => void
 }) {
-  const { locale } = useI18n()
-  const isEn = locale !== 'zh' && locale !== 'zh-TW'
+  const { locale, isZh } = useI18n()
+  const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
+  const isEn = !isZh
   const [q, setQ] = useState('')
-  const [tag, setTag] = useState<string>('全部')
+  const [tag, setTag] = useState<QuickTagId>('all')
+  const [layoutFilter, setLayoutFilter] = useState<LayoutFamilyId | 'all'>('all')
   const [showAll, setShowAll] = useState(false)
+
+  // Reset transient search/filters cleanly every time the picker opens
+  useEffect(() => {
+    if (open) {
+      setQ('')
+      setTag('all')
+      setLayoutFilter('all')
+      setShowAll(false)
+    }
+  }, [open])
 
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase()
     return SORTED_CATALOG_ENTRIES.filter(([id, meta]) => {
-      if (tag === '英文' && meta.lang !== 'en') return false
-      if (tag === '日本語' && meta.lang !== 'ja') return false
-      if (tag === '한국어' && meta.lang !== 'ko') return false
-      if (tag === '校招' && meta.scenarioGroup !== 'campus-intern') return false
-      if (tag === '社招' && meta.scenarioGroup !== 'social') return false
-      if (tag === '科研' && meta.scenarioGroup !== 'grad-school' && meta.scenarioGroup !== 'phd-academic') return false
-      if (tag === '极简' && meta.style !== 'minimal') return false
+      if (tag === 'en' && meta.lang !== 'en') return false
+      if (tag === 'ja' && meta.lang !== 'ja') return false
+      if (tag === 'ko' && meta.lang !== 'ko') return false
+      if (tag === 'campus' && meta.scenarioGroup !== 'campus-intern') return false
+      if (tag === 'social' && meta.scenarioGroup !== 'social') return false
+      if (tag === 'academic' && meta.scenarioGroup !== 'grad-school' && meta.scenarioGroup !== 'phd-academic') return false
+      if (tag === 'minimal' && meta.style !== 'minimal') return false
+      if (layoutFilter !== 'all' && getLayoutFamily(meta.archetype) !== layoutFilter) return false
       if (!kw) return true
       return (
         id.toLowerCase().includes(kw) ||
@@ -48,7 +78,7 @@ export default function TemplatePickerDialog({
         (meta.tags ?? []).some(t => t.toLowerCase().includes(kw))
       )
     })
-  }, [q, tag])
+  }, [q, tag, layoutFilter])
 
   const visibleEntries = showAll ? filtered : filtered.slice(0, 64)
 
@@ -66,7 +96,7 @@ export default function TemplatePickerDialog({
       size="xl"
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
-          {isEn ? 'Close' : '关闭'}
+          {wc.common.close}
         </Button>
       }
     >
@@ -85,20 +115,20 @@ export default function TemplatePickerDialog({
           <div className="flex items-center gap-1.5 flex-wrap">
             {QUICK_TAGS.map(t => (
               <button
-                key={t}
+                key={t.id}
                 type="button"
-                aria-pressed={tag === t}
+                aria-pressed={tag === t.id}
                 onClick={() => {
-                  setTag(t)
+                  setTag(t.id)
                   setShowAll(false)
                 }}
                 className={`h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
-                  tag === t
+                  tag === t.id
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                     : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                {t}
+                {isEn ? t.en : t.zh}
               </button>
             ))}
             <span className="text-[11px] font-studio-mono text-[var(--ink-muted)] ml-1">
@@ -107,8 +137,46 @@ export default function TemplatePickerDialog({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[58vh] overflow-y-auto pr-1">
-          {includePlain && (!q.trim() || '极简纯文档无模板plain'.includes(q.trim().toLowerCase())) && (
+        {/* 版式结构快捷筛选（双栏侧边栏 / 通栏卡片 / 瑞士左栏 / 时间轴 / 日韩表格 / 单栏） */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[11px] font-medium text-[var(--ink-muted)] mr-0.5">{wc.templates.layoutAxis}:</span>
+          <button
+            type="button"
+            aria-pressed={layoutFilter === 'all'}
+            onClick={() => {
+              setLayoutFilter('all')
+              setShowAll(false)
+            }}
+            className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium cursor-pointer transition-colors ${
+              layoutFilter === 'all'
+                ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {wc.common.all}
+          </button>
+          {LAYOUT_FAMILY_IDS.map(lid => (
+            <button
+              key={lid}
+              type="button"
+              aria-pressed={layoutFilter === lid}
+              onClick={() => {
+                setLayoutFilter(prev => (prev === lid ? 'all' : lid))
+                setShowAll(false)
+              }}
+              className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium cursor-pointer transition-colors ${
+                layoutFilter === lid
+                  ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-fg)]'
+                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              {wc.templates.layouts[lid]}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[54vh] overflow-y-auto pr-1">
+          {includePlain && layoutFilter === 'all' && (!q.trim() || '极简纯文档无模板plain'.includes(q.trim().toLowerCase())) && (
             <button
               type="button"
               onClick={() => {
@@ -149,7 +217,8 @@ export default function TemplatePickerDialog({
 
           {visibleEntries.map(([id, meta]) => {
             const active = selectedTemplateId === id
-            const displayName = isEn && meta.nameEn ? meta.nameEn : meta.name
+            const displayName = isEn && meta.nameEn ? stripLangPrefix(meta.nameEn) : meta.name
+            const layoutLabel = wc.templates.layouts[getLayoutFamily(meta.archetype)]
             return (
               <button
                 key={id}
@@ -174,11 +243,15 @@ export default function TemplatePickerDialog({
                 <div className="flex items-center gap-1 flex-wrap px-0.5">
                   {meta.lang !== 'zh' && <Badge tone="accent">{meta.lang.toUpperCase()}</Badge>}
                   {(meta.pages ?? 1) >= 2 && <Badge tone="neutral">{meta.pages}P</Badge>}
-                  {(meta.tags ?? []).slice(0, 1).map(t => (
-                    <Badge key={t} tone="neutral">
-                      {t}
-                    </Badge>
-                  ))}
+                  {isEn ? (
+                    <Badge tone="neutral">{layoutLabel}</Badge>
+                  ) : (
+                    (meta.tags ?? []).slice(0, 1).map(t => (
+                      <Badge key={t} tone="neutral">
+                        {t}
+                      </Badge>
+                    ))
+                  )}
                 </div>
               </button>
             )

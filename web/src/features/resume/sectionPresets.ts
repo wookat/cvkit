@@ -166,20 +166,21 @@ export function getFieldPlaceholders(
   locale: string = 'zh',
 ): { c0: string; c1: string; c2: string; c3: string } {
   const t = sectionTitle.toLowerCase()
-  if (locale === 'en') {
-    if (/edu|school|academic/.test(t)) {
-      return { c0: 'University / Institution', c1: 'Degree & Major', c2: '2021.09 – 2025.06', c3: 'GPA / Location' }
+  const isNonZh = locale !== 'zh' && locale !== 'zh-TW'
+  if (isNonZh) {
+    if (/edu|school|academic|学歴|학력|ausbildung|formation/.test(t)) {
+      return { c0: 'University / Institution', c1: 'Degree & Major', c2: 'Sep 2021 – Jun 2025', c3: 'GPA / Location' }
     }
-    if (/research|lab/.test(t)) {
-      return { c0: 'Research Topic / Lab', c1: 'Role (e.g. Research Assistant)', c2: '2024.01 – Present', c3: 'Advisor' }
+    if (/research|lab|研究|forschung|recherche/.test(t)) {
+      return { c0: 'Research Topic / Lab', c1: 'Role (e.g. Research Assistant)', c2: 'Jan 2024 – Present', c3: 'Advisor' }
     }
-    if (/pub|paper|patent/.test(t)) {
+    if (/pub|paper|patent|論文|논문|publikation/.test(t)) {
       return { c0: 'Paper Title / Patent Name', c1: 'Journal / Conference / No.', c2: '2025', c3: 'Author Role' }
     }
-    if (/project|portfolio|case/.test(t)) {
-      return { c0: 'Project / Case Name', c1: 'Role / Stack', c2: '2024.06 – 2024.12', c3: 'Scale / Link' }
+    if (/project|portfolio|case|プロジェクト|프로젝트|projekt|projet/.test(t)) {
+      return { c0: 'Project / Case Name', c1: 'Role / Stack', c2: 'Jun 2024 – Dec 2024', c3: 'Scale / Link' }
     }
-    return { c0: 'Company / Organization', c1: 'Job Title / Role', c2: '2023.07 – Present', c3: 'City / Dept' }
+    return { c0: 'Company / Organization', c1: 'Job Title / Role', c2: 'Jul 2023 – Present', c3: 'City / Dept' }
   }
 
   if (/教育|学历|院校|毕业/.test(t)) {
@@ -218,12 +219,12 @@ export function createEntryForSection(
   const isProj = /项目|工程|作品|案例|project|portfolio/.test(t)
 
   const defaultCols =
-    locale === 'en'
+    locale !== 'zh' && locale !== 'zh-TW'
       ? isEdu
-        ? ['University Name', 'B.S. in Major', '2021.09 – 2025.06']
+        ? ['University Name', 'B.S. in Major', 'Sep 2021 – Jun 2025']
         : isProj
-          ? ['Project Name · Role', '2024.06 – 2024.12']
-          : ['Company / Organization', 'Role / Title', '2024.01 – Present']
+          ? ['Project Name · Role', 'Jun 2024 – Dec 2024']
+          : ['Company / Organization', 'Role / Title', 'Jan 2024 – Present']
       : isEdu
         ? ['院校名称', '专业名称 · 本科', '2021.09 – 2025.06']
         : isResearch
@@ -325,7 +326,7 @@ export function createSectionFromPreset(
     title,
     kind: 'text',
     paragraphs: [
-      locale === 'en'
+      locale !== 'zh' && locale !== 'zh-TW'
         ? 'Results-driven professional with strong domain expertise and cross-functional collaboration skills.'
         : '用 2–3 句话概括你的专业背景、核心优势与目标岗位契合点。',
     ],

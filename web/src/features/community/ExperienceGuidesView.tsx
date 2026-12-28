@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/experienceGuides'
 import type { GuideEngagement } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import ResumeThumb from '../../components/ResumeThumb'
 import { api } from '../../core/api/client'
 import { useI18n } from '../../core/i18n'
 import { navigate } from '../../core/router'
@@ -283,11 +284,11 @@ function ExperienceGuideDetail({
               >
                 <div className="relative">
                   <MediaFrame ratio="a4" interactive stage={STAGE_POOL[idx % STAGE_POOL.length]}>
-                    <img
+                    <ResumeThumb
                       src={coverImgSrc(tplId, entry?.slug)}
                       alt={entry?.name || tplId}
-                      loading="lazy"
-                      className="w-full h-full object-contain object-top"
+                      eager={idx < 3}
+                      className="border-0"
                     />
                   </MediaFrame>
                   {idx === 0 && (
@@ -455,7 +456,7 @@ export default function ExperienceGuidesView({
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map(guide => {
+          {filtered.map((guide, idx) => {
             const leadTpl = guide.templates[0]
             const entry = CATALOG_MAP[leadTpl]
             return (
@@ -468,14 +469,12 @@ export default function ExperienceGuidesView({
               >
                 <div className="flex items-start gap-3">
                   <div className="w-[72px] shrink-0">
-                    <MediaFrame ratio="a4" stage="none" className="bg-[var(--paper-bg)]">
-                      <img
-                        src={coverImgSrc(leadTpl, entry?.slug)}
-                        alt={guide.name}
-                        loading="lazy"
-                        className="w-full h-full object-contain object-top"
-                      />
-                    </MediaFrame>
+                    <ResumeThumb
+                      src={coverImgSrc(leadTpl, entry?.slug)}
+                      alt={isEn ? guide.nameEn : guide.name}
+                      eager={idx < 6}
+                      className="rounded-[var(--radius-md)]"
+                    />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center gap-1.5 flex-wrap">

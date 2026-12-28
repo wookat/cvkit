@@ -89,13 +89,15 @@ export default function MasterProfileHeaderCard({
   defaultOpen?: boolean
 }) {
   const { toast } = useFeedback()
-  const { locale } = useI18n()
+  const { locale, isZh } = useI18n()
   const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
   const pf = wc.profile
   const regionNorm = getProfileNormForLocale(locale)
   const regionPh = REGION_PLACEHOLDERS[regionNorm] ?? REGION_PLACEHOLDERS.intl
   const isMainlandCn = regionNorm === 'cn'
   const isPhotoFreeDefault = regionNorm === 'intl'
+  const visaLabel = isZh ? '工作许可 / 签证状态' : 'Work Authorization / Visa'
+  const visaPlaceholder = isMainlandCn ? '如 中国公民 / 港澳通行 / 可办工签' : regionPh.langAuth
   const avatarInputRef = useRef<HTMLInputElement>(null)
   const extraImgInputRef = useRef<HTMLInputElement>(null)
 
@@ -128,16 +130,22 @@ export default function MasterProfileHeaderCard({
 
   const emailWarn =
     profile.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())
-      ? '邮箱格式看起来不太完整，请核对'
+      ? isZh
+        ? '邮箱格式看起来不太完整，请核对'
+        : 'Email format looks incomplete'
       : undefined
   const phoneWarn =
     profile.phone.trim() && profile.phone.replace(/\D/g, '').length < 7
-      ? '号码位数偏短，请核对'
+      ? isZh
+        ? '号码位数偏短，请核对'
+        : 'Phone number looks too short'
       : undefined
   const idCardWarn =
     profile.idCard.trim() &&
     !/^(?:\d{17}[\dXx]|\d{6,14}\*{2,8}[\dXx]{2,4})$/.test(profile.idCard.replace(/\s+/g, ''))
-      ? '建议使用 18 位标准身份证号或中间打星号脱敏格式（如 320102199604****1234）'
+      ? isZh
+        ? '建议使用 18 位标准身份证号或中间打星号脱敏格式（如 320102199604****1234）'
+        : 'Use standard ID format or masked digits'
       : undefined
 
   const summaryText = useMemo(() => summarizeMasterProfile(headerMd), [headerMd])
@@ -599,8 +607,8 @@ export default function MasterProfileHeaderCard({
                   />
                   <Input
                     controlSize="sm"
-                    label={pf.languages}
-                    placeholder={regionPh.langAuth}
+                    label={visaLabel}
+                    placeholder={visaPlaceholder}
                     value={profile.visaStatus}
                     onChange={e => patchProfile(prev => ({ ...prev, visaStatus: e.target.value }))}
                   />
@@ -678,7 +686,7 @@ export default function MasterProfileHeaderCard({
                   <Input
                     controlSize="sm"
                     label={pf.advisorLab}
-                    placeholder=""
+                    placeholder={isMainlandCn ? '如 浙江大学 CAD&CG 国家重点实验室 · 张教授' : 'e.g. CSAIL / Prof. Jane Doe'}
                     value={profile.labAffiliation}
                     onChange={e => patchProfile(prev => ({ ...prev, labAffiliation: e.target.value }))}
                   />
@@ -755,7 +763,7 @@ export default function MasterProfileHeaderCard({
               <div className="pt-5 border-t border-[var(--border-default)] space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                    更多自定义字段
+                    {isZh ? '更多自定义字段' : 'Custom Fields'}
                   </span>
                   <Button
                     variant="accent"
@@ -768,14 +776,22 @@ export default function MasterProfileHeaderCard({
                       }))
                     }
                   >
-                    添加自定义行
+                    {isZh ? '添加自定义行' : 'Add Custom Field'}
                   </Button>
                 </div>
 
                 {/* 快捷一键添常用字段 */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] text-[var(--ink-muted)]">快捷添加：</span>
-                  {CUSTOM_FIELD_PRESETS.map(preset => {
+                  <span className="text-[11px] text-[var(--ink-muted)]">{isZh ? '快捷添加：' : 'Quick add:'}</span>
+                  {(isZh
+                    ? CUSTOM_FIELD_PRESETS
+                    : ([
+                        { label: 'Availability', placeholder: 'e.g. Immediate / 2 weeks notice' },
+                        { label: 'Security Clearance', placeholder: 'e.g. Public Trust / None' },
+                        { label: 'Pronouns', placeholder: 'e.g. they/them' },
+                        { label: 'Relocation', placeholder: 'e.g. Open to relocation / Remote' },
+                      ] as const)
+                  ).map(preset => {
                     const exists = profile.customFields.some(f => f.label === preset.label)
                     return (
                       <button
@@ -808,8 +824,8 @@ export default function MasterProfileHeaderCard({
                         <div key={idx} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2 items-center">
                           <Input
                             controlSize="sm"
-                            aria-label={`自定义字段名称 ${idx + 1}`}
-                            placeholder="字段名，如 到岗时间"
+                            aria-label={isZh ? `自定义字段名称 ${idx + 1}` : `Custom field name ${idx + 1}`}
+                            placeholder={isZh ? '字段名，如 到岗时间' : 'Field name, e.g. Availability'}
                             value={field.label}
                             onChange={e =>
                               patchProfile(prev => ({
@@ -820,8 +836,8 @@ export default function MasterProfileHeaderCard({
                           />
                           <Input
                             controlSize="sm"
-                            aria-label={`自定义字段内容 ${idx + 1}`}
-                            placeholder={presetHint || '填写对应内容'}
+                            aria-label={isZh ? `自定义字段内容 ${idx + 1}` : `Custom field value ${idx + 1}`}
+                            placeholder={presetHint || (isZh ? '填写对应内容' : 'Enter value')}
                             value={field.value}
                             onChange={e =>
                               patchProfile(prev => ({
@@ -834,7 +850,7 @@ export default function MasterProfileHeaderCard({
                             variant="ghost"
                             size="sm"
                             icon="trash"
-                            aria-label="删除该字段"
+                            aria-label={wc.common.delete}
                             onClick={() =>
                               patchProfile(prev => ({
                                 ...prev,
@@ -854,10 +870,14 @@ export default function MasterProfileHeaderCard({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
                     <div className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                      个人图片与附件（证书 / 奖状 / 校徽 / 二维码 / 作品图）
+                      {isZh
+                        ? '个人图片与附件（证书 / 奖状 / 校徽 / 二维码 / 作品图）'
+                        : 'Additional Images & Attachments (Certificates / Badges / QR / Portfolio)'}
                     </div>
                     <p className="text-[11.5px] text-[var(--ink-muted)] mt-0.5">
-                      在大简历预览中自动按规范缩略图排版展示，不会撑爆页面（派生投递简历默认不带入附件图）；请勿上传身份证原件照片。
+                      {isZh
+                        ? '在大简历预览中自动按规范缩略图排版展示，不会撑爆页面（派生投递简历默认不带入附件图）；请勿上传身份证原件照片。'
+                        : 'Displayed neatly as thumbnails in Full Preview and excluded by default from tailored job resumes. Do not upload government ID photos.'}
                     </p>
                   </div>
                   <Button
@@ -867,7 +887,7 @@ export default function MasterProfileHeaderCard({
                     loading={uploadingExtra}
                     onClick={() => extraImgInputRef.current?.click()}
                   >
-                    上传图片
+                    {isZh ? '上传图片' : 'Upload Images'}
                   </Button>
                 </div>
 
@@ -879,13 +899,13 @@ export default function MasterProfileHeaderCard({
                         className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-subtle)]/45 p-3 space-y-2.5"
                       >
                         <div className="h-32 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)] overflow-hidden flex items-center justify-center p-2">
-                          <img src={img.url} alt={img.caption || '个人图片'} className="max-h-full max-w-full object-contain" />
+                          <img src={img.url} alt={img.caption || (isZh ? '个人图片' : 'Attachment')} className="max-h-full max-w-full object-contain" />
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Input
                             controlSize="sm"
-                            aria-label={`图片说明 ${idx + 1}`}
-                            placeholder="图片标题/说明"
+                            aria-label={isZh ? `图片说明 ${idx + 1}` : `Image caption ${idx + 1}`}
+                            placeholder={isZh ? '图片标题/说明' : 'Caption'}
                             value={img.caption}
                             onChange={e =>
                               patchProfile(prev => ({
@@ -900,7 +920,7 @@ export default function MasterProfileHeaderCard({
                             variant="ghost"
                             size="sm"
                             icon="trash"
-                            aria-label="删除图片"
+                            aria-label={wc.common.delete}
                             onClick={() =>
                               patchProfile(prev => ({
                                 ...prev,
@@ -914,9 +934,13 @@ export default function MasterProfileHeaderCard({
                   </div>
                 ) : (
                   <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-default)] bg-[var(--surface-sky)]/50 px-4 py-4 text-[12px] text-[var(--ink-muted)] flex items-center justify-between gap-2">
-                    <span>暂未添加其他图片，可随时上传荣誉证书、校徽、作品截图或微信二维码。</span>
+                    <span>
+                      {isZh
+                        ? '暂未添加其他图片，可随时上传荣誉证书、校徽、作品截图或微信二维码。'
+                        : 'No extra images yet. Upload certificates, school crests, portfolio shots, or QR codes anytime.'}
+                    </span>
                     <Button variant="accent" size="sm" icon="plus" onClick={() => extraImgInputRef.current?.click()}>
-                      选择图片
+                      {isZh ? '选择图片' : 'Add Images'}
                     </Button>
                   </div>
                 )}
@@ -924,18 +948,33 @@ export default function MasterProfileHeaderCard({
             </div>
           ) : (
             <Textarea
-              label="个人档案名片 Markdown（CVMD 1.0 源码，支持 :phone: / :email: / :wechat: / :home: / ![个人头像](/i/...)）"
+              label={
+                isZh
+                  ? '个人档案名片 Markdown（CVMD 1.0 源码，支持 :phone: / :email: / :wechat: / :home: / ![个人头像](/i/...)）'
+                  : 'Personal Archive Markdown (CVMD 1.0 source supporting :phone: / :email: / :github: / ![Avatar](/i/...))'
+              }
               className="h-48 font-studio-mono text-xs"
-              placeholder={serializeMasterProfileToHeaderMd({
-                ...emptyMasterProfile(),
-                name: '陈知行',
-                gender: '男',
-                politicalStatus: '中共党员',
-                phone: '138-0000-0000',
-                email: 'name@example.com',
-                qq: '88261024',
-                address: '上海市浦东新区…',
-              })}
+              placeholder={serializeMasterProfileToHeaderMd(
+                isZh
+                  ? {
+                      ...emptyMasterProfile(),
+                      name: '陈知行',
+                      gender: '男',
+                      politicalStatus: '中共党员',
+                      phone: '138-0000-0000',
+                      email: 'name@example.com',
+                      qq: '88261024',
+                      address: '上海市浦东新区…',
+                    }
+                  : {
+                      ...emptyMasterProfile(),
+                      name: 'Alex Morgan',
+                      phone: '+1 (555) 000-0000',
+                      email: 'alex@example.com',
+                      city: 'San Francisco, CA',
+                      github: 'github.com/alexmorgan',
+                    },
+              )}
               value={rawMd}
               onChange={e => {
                 setRawMd(e.target.value)

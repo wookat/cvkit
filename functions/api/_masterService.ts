@@ -1,7 +1,9 @@
 // 大简历母库统一领域服务层（REST API / 网页云端 Agent / MCP v3 100% 共享，自动写 master_activity 时间线）
 import { and, asc, eq } from 'drizzle-orm'
+import catalogJson from '../../web/src/features/templates/catalog.json'
 import { composeMasterResumeMd, composeResumeMd, pickNeutralPaperOpts } from '../../shared/compose'
 import { stripSensitiveHeaderForResume } from '../../shared/masterProfile'
+import { adaptMarkdownToArchetype } from '../../shared/resumeBlocks'
 import { SECTION_KEYS } from '../../shared/schemas'
 import type {
   ItemVariant,
@@ -1122,7 +1124,7 @@ export async function synthesizeJdGapFromPool(
     section: it.section,
     title: it.title,
     period: it.period || '',
-    previews: it.variants.map(v => `[${v.label}] ${v.contentMd.slice(0, 140)}`),
+    previews: it.variants.map(v => `[${v.label}] ${v.contentMd.slice(0, 1200)}`),
   }))
   const prompt = `你是求职顾问。对照候选人「大简历素材库」和目标「岗位 JD」，输出差距分析报告，markdown 格式：
 ## 匹配现状
@@ -1131,8 +1133,8 @@ export async function synthesizeJdGapFromPool(
 - JD 要求但素材库没有的（每条注明：缺口 + 建议补法）
 ## 改写建议
 - 现有素材如何向该 JD 靠拢表达（最多3条）
-大简历素材库：${JSON.stringify(pool).slice(0, 10000) || '（空）'}
-岗位 JD：${params.jd.slice(0, 2000)}`
+大简历素材库：${JSON.stringify(pool).slice(0, 22000) || '（空）'}
+岗位 JD：${params.jd.slice(0, 3000)}`
 
   const llm = await callLlm(env, {
     messages: [{ role: 'user', content: prompt }],
@@ -1183,7 +1185,7 @@ export async function synthesizeJdTailoredResumeFromPool(
       ok: false,
       status: 400,
       code: 'validation_error',
-      error: `生成投递简历需选择 200 套官方旗舰模板之一（不可使用 "${params.templateId}"）`,
+      error: `生成投递简历需选择 265 套官方旗舰模板之一（不可使用 "${params.templateId}"）`,
     }
   }
   if (!params.items.length) {
@@ -1271,7 +1273,9 @@ JD：${params.jd.slice(0, 2000)}
       ord: i,
     }
   })
-  const contentMd = composeResumeMd({ title: resumeTitle, headLine, items: composeItems })
+  const rawContentMd = composeResumeMd({ title: resumeTitle, headLine, items: composeItems })
+  const tplCatalog = catalogJson as Readonly<Record<string, { archetype?: string }>>
+  const contentMd = adaptMarkdownToArchetype(rawContentMd, tplCatalog[normTpl]?.archetype)
   const neutralPaperOpts = pickNeutralPaperOpts(parsePaperOptsJson(params.defaultPaperOptsJson) as Record<string, unknown>)
 
   return {
@@ -1317,7 +1321,7 @@ export async function generateResumeFromCloudMaster(
       ok: false,
       status: 400,
       code: 'validation_error',
-      error: `生成投递简历需选择 200 套官方旗舰模板之一（不可使用 "${params.templateId}"）`,
+      error: `生成投递简历需选择 265 套官方旗舰模板之一（不可使用 "${params.templateId}"）`,
     }
   }
   if (params.checkQuota !== false) {

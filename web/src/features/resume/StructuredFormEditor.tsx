@@ -739,7 +739,7 @@ export default function StructuredFormEditor({
                   <span>{b}</span>
                   <button
                     type="button"
-                    aria-label={`移除标签 ${b}`}
+                    aria-label={isZh ? `移除标签 ${b}` : `Remove badge ${b}`}
                     onClick={() =>
                       patchEntry(cur => ({
                         ...cur,
@@ -815,9 +815,9 @@ export default function StructuredFormEditor({
                   <InlineRichInput
                     className="flex-1"
                     value={bullet}
-                    ariaLabel={`第 ${bIdx + 1} 条要点`}
+                    ariaLabel={isZh ? `第 ${bIdx + 1} 条要点` : `Bullet ${bIdx + 1}`}
                     placeholder={
-                      locale === 'en'
+                      !isZh
                         ? 'Action + measurable impact (press Enter to add next bullet)'
                         : '填写具体职责与量化成果（按回车新增下一条，选中点 B 加粗）'
                     }
@@ -2481,10 +2481,10 @@ export default function StructuredFormEditor({
                 <div key={group} className="space-y-1.5">
                   <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                     {group === 'experience'
-                      ? locale === 'en'
+                      ? !isZh
                         ? 'Multi-Entry Experience'
                         : '多段经历模块（支持自由增删多段 & 1/2/3 列排版）'
-                      : locale === 'en'
+                      : !isZh
                         ? 'Skills, Certs & Supplemental'
                         : '技能 / 证书 / 补充模块'}
                   </div>

@@ -1,12 +1,13 @@
-// 完整大简历实时预览与下载窗格：极简纯文档 / 200 套官方旗舰皮肤试看与设为默认 + 点击左侧分块实时定位高亮 + 附件图片尺寸保护 + PDF/PNG/MD 下载
+// 完整大简历实时预览与下载窗格：极简纯文档 / 全部官方旗舰皮肤试看与设为默认 + 自动跨版式结构适配 + 移动端双行无重叠工具栏
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { composeMasterResumeWithLineMap } from '../../../../shared/compose'
+import { adaptMarkdownToArchetype } from '../../../../shared/resumeBlocks'
 import type { ItemVariant, MasterItem, MasterSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { Badge, Button, DropdownMenu, Icon, Popover, Slider, Switch, Tabs } from '../../design-system'
-import { skinHref, templateMeta } from '../resume/composer'
+import { CATALOG_MAP, skinHref, templateMeta } from '../resume/composer'
 import { parseStoredPaperOpts, serializePaperOpts } from '../resume/paperOpts'
 import PreviewPane, { type PreviewHandle } from '../resume/PreviewPane'
 import type { PaperOptions, TemplateSeed } from '../resume/renderContract'
@@ -112,17 +113,28 @@ export default function MasterPreviewPane({
     [master?.name, master?.headerMd, items, variants, branchMode, selectedVariantByItem],
   )
 
-  // 计算左侧选中分块在右侧纸面上的精确 0-based 行号集合（用于持续淡蓝定位框 + 平滑滚动 + 瞬时脉冲）
+  const tplMetaObj = previewTpl === 'plain' ? null : templateMeta(previewTpl)
+  const totalOfficialSkins = Object.keys(CATALOG_MAP).length
+  const adaptedMasterMd = useMemo(
+    () => (previewTpl === 'plain' ? masterMd : adaptMarkdownToArchetype(masterMd, tplMetaObj?.archetype)),
+    [masterMd, previewTpl, tplMetaObj?.archetype],
+  )
+
+  // 计算左侧选中分块在右侧纸面上的精确 0-based 行号集合（兼容跨版式重排后的动态定位）
   const activeBlockLines = useMemo(() => {
     if (!activeItemId) return []
-    const range = itemLineRanges[activeItemId]
-    if (!range) return []
-    const lines: number[] = []
-    for (let ln = range.startLine; ln <= range.endLine; ln++) {
-      lines.push(ln)
+    if (adaptedMasterMd === masterMd) {
+      const range = itemLineRanges[activeItemId]
+      if (!range) return []
+      const lines: number[] = []
+      for (let ln = range.startLine; ln <= range.endLine; ln++) lines.push(ln)
+      return lines
     }
-    return lines
-  }, [activeItemId, itemLineRanges])
+    const needle = (activeItemTitle || items.find(it => it.id === activeItemId)?.title || '').trim()
+    if (!needle) return []
+    const idx = adaptedMasterMd.split('\n').findIndex(l => l.includes(needle))
+    return idx >= 0 ? [idx] : []
+  }, [activeItemId, activeItemTitle, adaptedMasterMd, items, itemLineRanges, masterMd])
 
   const effectiveHighlightKey = scrollTriggerSeq + manualLocateSeq
 
@@ -131,13 +143,14 @@ export default function MasterPreviewPane({
     return { ...opts, customCss: mergedCss }
   }, [opts])
 
-  const tplMetaObj = previewTpl === 'plain' ? null : templateMeta(previewTpl)
   const tplLabel =
     previewTpl === 'plain'
       ? isEn
         ? 'Clean Document'
         : '极简纯文档'
-      : (tplMetaObj?.name ?? previewTpl)
+      : isEn
+        ? (tplMetaObj?.nameEn?.replace(/^(?:EN|JP|KR|DE|FR|CN|DACH)\s+/i, '') ?? tplMetaObj?.name ?? previewTpl)
+        : (tplMetaObj?.name ?? previewTpl)
   const isDirtyDefault = previewTpl !== savedDefaultTpl
   const seed: TemplateSeed = useMemo(() => {
     if (previewTpl === 'plain') return PLAIN_SEED
@@ -155,8 +168,8 @@ export default function MasterPreviewPane({
     tplId: previewTpl,
     meta: tplMetaObj,
     seed,
-    title: master?.name || '我的大简历',
-    md: masterMd,
+    title: master?.name || (isEn ? 'My Master CV' : '我的大简历'),
+    md: adaptedMasterMd,
     opts: effectiveOpts,
     photo: '',
     targetPages: null,
@@ -205,9 +218,9 @@ export default function MasterPreviewPane({
 
   return (
     <div className="flex flex-col h-full min-h-[560px] rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] overflow-hidden">
-      {/* 实时大简历预览顶栏（左右紧凑分组，零截断零孤立图标） */}
-      <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
+      {/* 实时大简历预览顶栏（响应式折行，移动端双行清爽绝不重叠） */}
+      <div className="px-3.5 py-2.5 border-b border-[var(--border-default)] bg-[var(--surface-card)] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <Button variant="secondary" size="sm" icon="layout-grid" onClick={() => setTplPickerOpen(true)}>
             <span className={compact ? 'max-w-[116px] truncate' : 'max-w-[150px] truncate'}>{tplLabel}</span>
           </Button>
@@ -293,7 +306,7 @@ export default function MasterPreviewPane({
           </Popover>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0 max-w-full">
           <Tabs
             size="sm"
             ariaLabel={isEn ? 'Master CV branch display mode' : '大简历分支展示模式'}
@@ -392,7 +405,7 @@ export default function MasterPreviewPane({
         ) : (
           <PreviewPane
             ref={previewRef}
-            md={masterMd}
+            md={adaptedMasterMd}
             skinCss={skinUrl}
             seed={seed}
             opts={effectiveOpts}
@@ -410,8 +423,12 @@ export default function MasterPreviewPane({
         onClose={() => setTplPickerOpen(false)}
         selectedTemplateId={previewTpl}
         includePlain
-        title="切换大简历预览 / 默认版式"
-        description="默认采用极简无模板纯文档，你也可以随时试看 200 套官方旗舰皮肤并设为当前母库默认模板。"
+        title={isEn ? 'Switch Master CV Preview / Default Layout' : '切换大简历预览 / 默认版式'}
+        description={
+          isEn
+            ? `Defaults to a clean single-column document, or preview any of ${totalOfficialSkins} official multi-layout skins.`
+            : `默认采用极简无模板纯文档，也可随时试看全部 ${totalOfficialSkins} 套官方旗舰皮肤（自动适配侧边栏与分栏）并设为默认版式。`
+        }
         onSelect={setPreviewTpl}
       />
     </div>

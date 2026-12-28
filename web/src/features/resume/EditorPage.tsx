@@ -11,7 +11,7 @@ import type {
   ResumeVersion,
   SectionKey,
 } from '../../../../shared/types'
-import { deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
+import { adaptMarkdownToArchetype, deleteSectionInMarkdown, moveSectionInMarkdown } from '../../../../shared/resumeBlocks'
 import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import { api, ApiError } from '../../core/api/client'
@@ -573,7 +573,7 @@ export default function EditorPage({
             targetId = cloudResumeId
             onResumeIdChange?.(cloudResumeId)
             toast(
-              locale === 'en'
+              !isZhUi
                 ? 'Automatically synced this resume to your cloud library'
                 : '已自动将该简历同步至云端存储',
               'success',
@@ -693,7 +693,7 @@ export default function EditorPage({
           }
           if (fellBackToLocal) {
             toast(
-              locale === 'en'
+              !isZhUi
                 ? 'Network unavailable — opened temporarily as a local draft and will auto-sync to cloud when back online.'
                 : '云端连接波动，已暂存为本地草稿，恢复连接后将自动同步至云端',
               'info',
@@ -1330,7 +1330,7 @@ export default function EditorPage({
       handleCanvasMdChange(nextMd, true)
       setFormExternalRev(v => v + 1)
       toast(
-        locale === 'en'
+        !isZhUi
           ? `Deleted "${secTitle}" (press Ctrl+Z to undo)`
           : `已删除模块「${secTitle}」，可按 Ctrl+Z 撤销`,
         'info',
@@ -1564,40 +1564,62 @@ export default function EditorPage({
   const handleTemplateChange = useCallback(
     (nextTpl: string) => {
       if (hydratedRef.current && nextTpl !== tplIdLatestRef.current) {
-        pushHistoryBeforeChange('更换模板皮肤', true, 'opts')
+        pushHistoryBeforeChange(!isZhUi ? 'Switch template' : '更换模板皮肤', true, 'md')
       }
-      preloadSkinBundle(skinHref(templateMeta(nextTpl)?.slug ?? nextTpl))
+      const nextMeta = templateMeta(nextTpl)
+      preloadSkinBundle(skinHref(nextMeta?.slug ?? nextTpl))
       tplIdLatestRef.current = nextTpl
       setTplId(nextTpl)
       setTplDrawerOpen(false)
-      // 切换皮肤时重置旧模板坐标偏移，保留用户头像形状、边框与阴影质感（基于 optsLatestRef 杜绝陈旧闭包覆盖）
+
+      // 跨版式无损自动适配文档包络（单栏 ↔ 侧边栏 ↔ 瑞士左栏格 ↔ 通栏分栏），杜绝深色侧栏叠字与白底白字
+      const curMd = mdLatestRef.current
+      const adaptedMd = adaptMarkdownToArchetype(curMd, nextMeta?.archetype)
+      const mdChanged = adaptedMd !== curMd
+      if (mdChanged) {
+        dirtyRef.current = true
+        manualEditRef.current = true
+        mdLatestRef.current = adaptedMd
+        setMd(adaptedMd)
+        setFormExternalRev(v => v + 1)
+      }
+
+      // 切换皮肤时重置旧模板坐标偏移与旧模板自定义主题色（避免旧色污染新皮肤原生配色），保留用户头像质感
       const curOpts = optsLatestRef.current
-      if (curOpts.avatar) {
+      let nextOpts: PaperOptions | null = null
+      if (curOpts.avatar || curOpts.color) {
         const preserved: AvatarConfig = {}
-        if (curOpts.avatar.hidden) preserved.hidden = curOpts.avatar.hidden
-        if (curOpts.avatar.shape) preserved.shape = curOpts.avatar.shape
-        if (curOpts.avatar.borderWidth !== undefined) preserved.borderWidth = curOpts.avatar.borderWidth
-        if (curOpts.avatar.borderColor) preserved.borderColor = curOpts.avatar.borderColor
-        if (curOpts.avatar.shadow) preserved.shadow = curOpts.avatar.shadow
-        const nextOpts: PaperOptions = {
+        if (curOpts.avatar?.hidden) preserved.hidden = curOpts.avatar.hidden
+        if (curOpts.avatar?.shape) preserved.shape = curOpts.avatar.shape
+        if (curOpts.avatar?.borderWidth !== undefined) preserved.borderWidth = curOpts.avatar.borderWidth
+        if (curOpts.avatar?.borderColor) preserved.borderColor = curOpts.avatar.borderColor
+        if (curOpts.avatar?.shadow) preserved.shadow = curOpts.avatar.shadow
+        nextOpts = {
           ...curOpts,
+          color: undefined,
           avatar: Object.keys(preserved).length > 0 ? preserved : undefined,
         }
         optsDirtyRef.current = true
         optsLatestRef.current = nextOpts
         setOpts(nextOpts)
       }
+      const displayName = !isZhUi
+        ? (nextMeta?.nameEn?.replace(/^(?:EN|JP|KR|DE|FR|CN|DACH)\s+/i, '') ?? nextMeta?.name ?? nextTpl)
+        : (nextMeta?.name ?? nextTpl)
       if (rid) {
         repo
-          .updateResume(rid, { templateId: nextTpl })
+          .updateResume(rid, {
+            templateId: nextTpl,
+            ...(mdChanged ? { contentMd: adaptedMd } : {}),
+          })
           .then(() => {
             setSaveErr('')
-            toast(`已切换至「${templateMeta(nextTpl)?.name ?? nextTpl}」`, 'success')
+            toast(!isZhUi ? `Switched to "${displayName}"` : `已切换至「${displayName}」`, 'success')
           })
-          .catch(() => setSaveErr('换肤保存失败'))
+          .catch(() => setSaveErr(!isZhUi ? 'Failed to save template switch' : '换肤保存失败'))
       }
     },
-    [pushHistoryBeforeChange, repo, rid, toast],
+    [isZhUi, pushHistoryBeforeChange, repo, rid, toast],
   )
 
   const handleAutoFit = async () => {
@@ -2047,15 +2069,25 @@ export default function EditorPage({
     />
   )
 
+  const editorCopy = getEditorCopy(locale)
+
   const outlineNode = (
     <div className="p-2.5 space-y-1">
       <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-muted)] flex items-center justify-between">
-        <span>实时文档结构</span>
+        <span>{isZhUi ? '实时文档结构' : editorCopy.tabs.outline}</span>
         <span className="font-studio-mono">{outlineNodes.length}</span>
       </div>
       {!outlineNodes.length ? (
         <div className="px-2 py-6 text-center text-xs text-[var(--ink-muted)]">
-          使用 <code>#</code> / <code>##</code> 标题后，结构大纲会实时显示在这里。
+          {isZhUi ? (
+            <>
+              使用 <code>#</code> / <code>##</code> 标题后，结构大纲会实时显示在这里。
+            </>
+          ) : (
+            <>
+              Add <code>#</code> / <code>##</code> headings to populate the document outline.
+            </>
+          )}
         </div>
       ) : (
         outlineNodes.map(node => (
@@ -2096,12 +2128,12 @@ export default function EditorPage({
         <Tabs
           size="sm"
           fullWidth
-          ariaLabel="左侧工作台面板"
+          ariaLabel={isZhUi ? '左侧工作台面板' : 'Left workspace panel'}
           value={leftTab}
           onChange={setLeftTab}
           options={[
-            { value: 'outline', label: '大纲图层' },
-            { value: 'master', label: '母库组件' },
+            { value: 'outline', label: isZhUi ? '大纲图层' : editorCopy.tabs.outline },
+            { value: 'master', label: isZhUi ? '母库组件' : editorCopy.tabs.master },
           ]}
         />
       </div>
@@ -2122,10 +2154,12 @@ export default function EditorPage({
       {histPreviewVer && (
         <div className="px-3 py-1.5 border-b border-[var(--brand-ring)]/50 bg-[var(--accent-soft)] text-[var(--accent-fg)] text-xs flex items-center justify-between gap-2 shrink-0">
           <span className="truncate font-medium">
-            正在画布回放历史快照（{new Date(histPreviewVer.createdAt).toLocaleString()}）· 仅预览未覆盖当前稿
+            {isZhUi
+              ? `正在画布回放历史快照（${new Date(histPreviewVer.createdAt).toLocaleString()}）· 仅预览未覆盖当前稿`
+              : `Previewing snapshot (${new Date(histPreviewVer.createdAt).toLocaleString()}) · Read-only`}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setHistPreviewVer(null)}>
-            退出回放
+            {isZhUi ? '退出回放' : 'Exit preview'}
           </Button>
         </div>
       )}

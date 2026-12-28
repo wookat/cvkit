@@ -756,7 +756,7 @@ const DE: Record<I18nKey, string> = {
   'nav.community': 'Community',
   'nav.communityShort': 'Community',
   'nav.docs': 'Anleitung',
-  'nav.docsShort': 'Guide',
+  'nav.docsShort': 'Ratgeber',
   'nav.gallery': 'Galerie',
   'nav.admin': 'Admin',
   'nav.adminFull': 'Admin-Konsole',

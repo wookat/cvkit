@@ -1,11 +1,11 @@
 # NoteCV (轻记简历 / 輕記履歷)
 
-> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French). It provides 200 original flagship resume templates across 6 languages, both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 39-tool MCP server for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
+> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French). It provides 265 original flagship resume templates across 6 languages and 42 structural layouts, both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 39-tool MCP server for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
 > Machine-readable Markdown access: send `Accept: text/markdown` to any public `https://notecv.com` page to receive clean YAML-frontmatter + GitHub-Flavored Markdown directly from Cloudflare Edge.
 
 ## Core Capabilities
 
-- **Master CV Archive (大简历母库)**: Record all personal, academic (ORCID, Google Scholar, research interests), and career experiences once with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, street address, emergency contact), and one-click JD-tailored resume derivation across any of the 200 templates.
+- **Master CV Archive (大简历母库)**: Record all personal, academic (ORCID, Google Scholar, research interests), and career experiences once with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, street address, emergency contact), and one-click JD-tailored resume derivation across any of the 265 templates.
 - **200 Flagship Templates (6 Languages · 22 Scenarios · US Letter & A4)**: Pixel-calibrated layouts for US/UK/EU photo-free ATS hiring (41 EN), Chinese campus/experienced/Kaoyan/Baoyan/PhD resumes (139 ZH), Japanese Rirekisho/Shokumu Keirekisho (8 JA), Korean IT/bilingual resumes (6 KO), and German/French GDPR-friendly A4 CVs (6 DE/FR).
 - **4 Synchronized Editing Modes**: Structured Form Editor (zero syntax), Direct Canvas Click-to-Edit, CVMD 1.0 multi-column Markdown (1–6 dynamic columns with L/C/R/J alignment), and Scoped Custom CSS.
 - **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (canvas region box-selection, spoken draft to STAR, live ATS keyword audit), or connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via 39 standard MCP tools at `/api/mcp`.
@@ -31,7 +31,7 @@
 - [Kostenlose Lebenslauf-Vorlagen DIN A4 (DE)](https://notecv.com/de/lebenslauf-vorlagen): German DSGVO local-first DIN A4 Lebenslauf templates with free PDF & Word export.
 - [Modèles de CV Gratuits ATS A4 (FR)](https://notecv.com/fr/modele-cv-gratuit): French RGPD local-first A4 CV templates with free PDF & Word export.
 - [Master CV Archive (大简历母库)](https://notecv.com/master): Manage full personal/academic profile, experience blocks, role branches, timeline, and JD derivation.
-- [200 Flagship Templates Gallery](https://notecv.com/templates): Region-adaptive gallery of 200 official templates across 6 languages (individual multi-locale template detail pages at `/t/:id`).
+- [265 Flagship Templates Gallery](https://notecv.com/templates): Region-adaptive gallery of 265 official templates across 6 languages and 42 structural layouts (individual multi-locale template detail pages at `/t/:id`).
 - [Role Resume Guides & Samples (职业简历导航)](https://notecv.com/jianli): 13 Chinese occupation hubs with resume templates, writing guides (`/zenmexie`), and full annotated samples (`/fanwen`).
 - [Public Resume Gallery (简历广场)](https://notecv.com/gallery): Real publicly shared resumes rendered with authentic template skins.
 - [Job Seekers Community (实战社区)](https://notecv.com/community): Resume critique posts, rewrite case studies, and interview debriefs (面经).
@@ -43,4 +43,4 @@
 ## Extended Machine-Readable Knowledge Pack
 
 - [Full Knowledge Pack (/llms-full.txt)](https://notecv.com/llms-full.txt): Complete factual specs, regional fit matrix, competitor comparison table, and Awareness/Comparison/Decision Q&As in a single Markdown document.
-- [XML Sitemap (/sitemap.xml)](https://notecv.com/sitemap.xml): Full index with `hreflang` alternates across localized landings, high-intent guides, 200 templates, docs, gallery, and community posts.
+- [XML Sitemap (/sitemap.xml)](https://notecv.com/sitemap.xml): Full index with `hreflang` alternates across localized landings, high-intent guides, 265 templates, docs, gallery, and community posts.

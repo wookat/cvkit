@@ -1499,3 +1499,227 @@ export function deleteSectionInMarkdown(md: string, secIdx: number): string {
   const sections = doc.sections.filter((_, i) => i !== secIdx)
   return serializeBlocksToMarkdown({ ...doc, sections, _structureDirty: true })
 }
+
+export const ARCHETYPE_ENVELOPE_MAP: Readonly<Record<string, PageEnvelope>> = {
+  'sidebar-dark-left': 'split-page',
+  'sidebar-tint-left': 'split-page',
+  'sidebar-right-rail': 'split-page',
+  'editorial-magazine': 'split-page',
+  'fr-cv-moderne': 'split-page',
+  'dark-right-elegant': 'split-page',
+  'diagonal-accent-eu': 'split-page',
+  'swiss-marginalia': 'sidebar-rows',
+  'de-lebenslauf-grid': 'sidebar-rows',
+  'authority-framed': 'sidebar-rows',
+  'banner-split-body': 'main-wrap',
+  'cn-bento-card': 'main-wrap',
+  'qiufeng-banner-split': 'main-wrap',
+  'halftone-sand-split': 'main-wrap',
+  'industrial-nameplate': 'main-wrap',
+}
+
+export function getTargetEnvelopeForArchetype(archetype?: string | null): PageEnvelope {
+  if (!archetype) return 'standard'
+  return ARCHETYPE_ENVELOPE_MAP[archetype] ?? 'standard'
+}
+
+const SIDEBAR_SECTION_TITLE_RE =
+  /技能|技术|工具|教育|学历|语言|外语|认证|证书|荣誉|奖项|开源|专利|兴趣|优势|能力|信息|资质|skill|stack|tool|tech|educat|language|certif|award|honor|interest|competenc|achieve|profile|summary|免許|資格|語学|学歴|スキル|技術|자격|어학|학력|역량|스택|kenntnis|sprache|studium|ausbildung|zertifik|compétence|langue|formation|certif|outil|intérêt|atout|savoir|distinction/i
+
+const PRIMARY_EXPERIENCE_TITLE_RE =
+  /工作|经历|履历|实习|项目|科研|执业|任职|experience|employment|career|work|project|research|職務|職歴|경력|프로젝트|berufserfahrung|praxis|expérience|mission/i
+
+const SUMMARY_LEAD_TITLE_RE =
+  /简介|概览|导语|总结|自评|优势|summary|profile|about|lead|objective|要約|自己pr|소개|프로필|kurzprofil|profil|accroche/i
+
+function cloneSectionClean(sec: ResumeSectionBlock): ResumeSectionBlock {
+  return {
+    ...sec,
+    dirty: true,
+    entries: sec.entries?.map(e => ({ ...e, dirty: true })),
+    items: sec.items?.map(i => ({ ...i })),
+    paragraphs: sec.paragraphs ? [...sec.paragraphs] : undefined,
+    table: sec.table ? { headers: [...sec.table.headers], rows: sec.table.rows.map(r => [...r]) } : undefined,
+    preservedImages: sec.preservedImages ? [...sec.preservedImages] : undefined,
+  }
+}
+
+function estimateSectionWeight(sec: ResumeSectionBlock): number {
+  if (sec.kind === 'entries') {
+    return (sec.entries ?? []).reduce((sum, e) => sum + 40 + e.summary.length + e.bullets.join('').length, 0)
+  }
+  if (sec.kind === 'list') {
+    return (sec.items ?? []).reduce((sum, it) => sum + it.label.length + it.text.length + 12, 0)
+  }
+  if (sec.kind === 'text') {
+    return (sec.paragraphs ?? []).join('').length
+  }
+  if (sec.kind === 'table' && sec.table) {
+    return sec.table.rows.length * 45
+  }
+  return (sec.rawMd || '').length
+}
+
+/**
+ * 跨版式无损包络转换器（standard ↔ split-page ↔ sidebar-rows ↔ main-wrap）
+ * 用于编辑器「更换模板」、大简历「皮肤预览」及「按 JD 派生简历」，保证任意 265 套皮肤间切换零叠字、零白底白字、零内容丢失。
+ */
+export function adaptMarkdownToArchetype(md: string, targetArchetype?: string | null): string {
+  const source = String(md || '')
+  if (!source.trim() || !targetArchetype) return source
+
+  const targetEnvelope = getTargetEnvelopeForArchetype(targetArchetype)
+  const doc = parseMarkdownToBlocks(source)
+  const existingSidebar = doc.header.sidebarSections ?? []
+
+  if (doc.sections.length === 0 && existingSidebar.length === 0) return source
+
+  // Already in the exact target envelope (check special main-wrap ordering only when switching between incompatible main-wrap families)
+  if (doc.pageEnvelope === targetEnvelope) {
+    if (targetEnvelope !== 'main-wrap') return source
+    if (targetArchetype === 'qiufeng-banner-split' || targetArchetype === 'industrial-nameplate') {
+      const first = doc.sections[0]
+      if (first && PRIMARY_EXPERIENCE_TITLE_RE.test(first.title)) return source
+      const expIdx = doc.sections.findIndex(s => PRIMARY_EXPERIENCE_TITLE_RE.test(s.title))
+      if (expIdx > 0) {
+        const reordered = [...doc.sections]
+        const [exp] = reordered.splice(expIdx, 1)
+        reordered.unshift(exp)
+        return serializeBlocksToMarkdown({ ...doc, sections: reordered, _structureDirty: true })
+      }
+    }
+    return source
+  }
+
+  // Merge sidebar sections back into a single unified section list before re-wrapping
+  const allSections: ResumeSectionBlock[] = [
+    ...doc.sections.map(cloneSectionClean),
+    ...existingSidebar.map(cloneSectionClean),
+  ]
+
+  const nextHeader: HeaderBlock = {
+    ...doc.header,
+    dirty: true,
+    hasHeadWrapper: true,
+    sidebarSections: undefined,
+    structuralMeta: doc.header.structuralMeta ? { ...doc.header.structuralMeta } : undefined,
+  }
+
+  if (targetEnvelope === 'split-page') {
+    // Stack avatar above name inside narrow 202px sidebar instead of horizontal 82L/18R squeeze
+    if (nextHeader.structuralMeta?.avatarMd) {
+      delete nextHeader.structuralMeta.outerColArgs
+      nextHeader.structuralMeta.avatarSide = 'left'
+    }
+
+    const sideSecs: ResumeSectionBlock[] = []
+    const mainSecs: ResumeSectionBlock[] = []
+    for (const sec of allSections) {
+      const isPrimary = PRIMARY_EXPERIENCE_TITLE_RE.test(sec.title)
+      const isSummary = SUMMARY_LEAD_TITLE_RE.test(sec.title)
+      if (!isPrimary && !isSummary && SIDEBAR_SECTION_TITLE_RE.test(sec.title) && sideSecs.length < 4) {
+        if (sec.kind === 'list') sec.listLayout = 'list'
+        sideSecs.push(sec)
+      } else {
+        mainSecs.push(sec)
+      }
+    }
+    // Guarantee at least 1 main section and (when >=3 sections) at least 1 sidebar section
+    if (mainSecs.length === 0 && sideSecs.length > 0) {
+      mainSecs.push(sideSecs.shift()!)
+    }
+    if (sideSecs.length === 0 && mainSecs.length >= 3) {
+      const shortestIdx = mainSecs
+        .map((s, idx) => ({ idx, w: estimateSectionWeight(s), primary: PRIMARY_EXPERIENCE_TITLE_RE.test(s.title) }))
+        .filter(x => !x.primary)
+        .sort((a, b) => a.w - b.w)[0]?.idx
+      if (shortestIdx !== undefined) {
+        const [picked] = mainSecs.splice(shortestIdx, 1)
+        if (picked.kind === 'list') picked.listLayout = 'list'
+        sideSecs.push(picked)
+      }
+    }
+
+    nextHeader.sidebarSections = sideSecs.length ? sideSecs : undefined
+    return serializeBlocksToMarkdown({
+      ...doc,
+      pageEnvelope: 'split-page',
+      header: nextHeader,
+      sections: mainSecs,
+      _structureDirty: true,
+    })
+  }
+
+  // Moving OUT of split-page -> restore horizontal 82L/18R avatar header so photo sits cleanly on the right
+  if (doc.pageEnvelope === 'split-page' && nextHeader.structuralMeta?.avatarMd && !nextHeader.structuralMeta.outerColArgs) {
+    nextHeader.structuralMeta.outerColArgs = ['82L 18R']
+    nextHeader.structuralMeta.avatarSide = 'right'
+  }
+
+  if (targetEnvelope === 'sidebar-rows') {
+    for (const sec of allSections) {
+      if (sec.kind === 'list' && sec.listLayout === '2col-grid') {
+        sec.listLayout = 'list'
+      }
+    }
+    return serializeBlocksToMarkdown({
+      ...doc,
+      pageEnvelope: 'sidebar-rows',
+      header: nextHeader,
+      sections: allSections,
+      _structureDirty: true,
+    })
+  }
+
+  if (targetEnvelope === 'main-wrap') {
+    let ordered = [...allSections]
+    if (targetArchetype === 'qiufeng-banner-split' || targetArchetype === 'industrial-nameplate') {
+      // Module 1 spans the wide main column; compact modules stack in the narrow column
+      const expIdx = ordered.findIndex(s => PRIMARY_EXPERIENCE_TITLE_RE.test(s.title))
+      if (expIdx > 0) {
+        const [exp] = ordered.splice(expIdx, 1)
+        ordered = [exp, ...ordered]
+      }
+      // Keep narrow-rail sections single-column list so they never squeeze inside 38% rail
+      for (let i = 1; i < ordered.length; i++) {
+        if (ordered[i].kind === 'list') ordered[i].listLayout = 'list'
+      }
+    } else if (targetArchetype === 'banner-split-body') {
+      // Module 1 = full-width summary (if present), Module 2 = wide left experience, Modules 3+ = right rail
+      const sumIdx = ordered.findIndex(s => SUMMARY_LEAD_TITLE_RE.test(s.title))
+      if (sumIdx > 0) {
+        const [sum] = ordered.splice(sumIdx, 1)
+        ordered = [sum, ...ordered]
+      }
+      const expStart = sumIdx >= 0 ? 1 : 0
+      const expRel = ordered.slice(expStart).findIndex(s => PRIMARY_EXPERIENCE_TITLE_RE.test(s.title))
+      if (expRel > 0) {
+        const [exp] = ordered.splice(expStart + expRel, 1)
+        ordered.splice(expStart, 0, exp)
+      }
+    } else if (targetArchetype === 'halftone-sand-split') {
+      // Module 1 = lead summary (if present), Module 2 = core skills (if present)
+      const sumIdx = ordered.findIndex(s => SUMMARY_LEAD_TITLE_RE.test(s.title))
+      if (sumIdx > 0) {
+        const [sum] = ordered.splice(sumIdx, 1)
+        ordered = [sum, ...ordered]
+      }
+    }
+    return serializeBlocksToMarkdown({
+      ...doc,
+      pageEnvelope: 'main-wrap',
+      header: nextHeader,
+      sections: ordered,
+      _structureDirty: true,
+    })
+  }
+
+  // targetEnvelope === 'standard'
+  return serializeBlocksToMarkdown({
+    ...doc,
+    pageEnvelope: 'standard',
+    header: nextHeader,
+    sections: allSections,
+    _structureDirty: true,
+  })
+}

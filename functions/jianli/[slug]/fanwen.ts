@@ -47,5 +47,5 @@ ${faqHtml(o.exampleFaqs, '关于这份范文')}
   const desc = `${ex.title}：完整的${o.name}简历示例稿（教育/经历/项目/技能全模块），按「${tplName(ex.tpl)}」模板真实渲染，可免登录一键套用编辑并导出 PDF / PNG / Markdown。`
   const ld = [articleLd(origin, { url: path, headline: ex.title, desc, updated: o.updated, image: `${origin}/api/thumb/${ex.tpl}` }), breadcrumbLd(origin, crumbs), faqLd(o.exampleFaqs)]
   const extraHead = `<link rel="stylesheet" href="/common.css"><link rel="stylesheet" href="/fonts/resume-fonts.css"><link rel="stylesheet" href="/css/style_${esc(ex.tpl)}.css">`
-  return page({ origin, path, crumbs, body, ld, extraHead, ogImage: `${origin}/api/thumb/${ex.tpl}`, title: `${ex.title}（可直接套用）| cvkit`, desc })
+  return page({ origin, path, crumbs, body, ld, extraHead, ogImage: `${origin}/api/thumb/${ex.tpl}`, title: `${ex.title}（可直接套用）| 轻记简历 · NoteCV`, desc })
 }

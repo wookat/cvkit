@@ -247,7 +247,7 @@ export function PostComposerDialog({
             value={form.templateId}
             onValueChange={v => setForm(f => ({ ...f, templateId: v }))}
             options={templateOptions}
-            placeholder={isEn ? 'Search 200 templates…' : '搜索 200 套官方旗舰模板…'}
+            placeholder={isEn ? `Search ${Object.keys(CATALOG_MAP).length} templates…` : `搜索 ${Object.keys(CATALOG_MAP).length} 套官方旗舰模板…`}
           />
         </div>
 
@@ -415,7 +415,7 @@ export default function CommunityPostsView({
             {detail.title}
           </h2>
           <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)] flex-wrap">
-            <Avatar name={detail.author || 'cvkit'} size="xs" />
+            <Avatar name={detail.author || 'NoteCV'} size="xs" />
             <span className="font-medium text-[var(--ink-secondary)]">{detail.author}</span>
             <span>·</span>
             <span className="font-studio-mono">{formatShortDate(detail.createdAt)}</span>

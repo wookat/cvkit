@@ -150,7 +150,7 @@ export function ReportContentDialog({
       title={isEn ? 'Report Content' : '举报不良内容'}
       description={
         isEn
-          ? 'Reports go directly to cvkit moderators. Legitimate GitHub, portfolio, and arXiv links are allowed.'
+          ? 'Reports go directly to NoteCV moderators. Legitimate GitHub, portfolio, and arXiv links are allowed.'
           : '举报将提交至管理员社区治理队列。正常 GitHub / 作品集 / 论文链接属于允许内容。'
       }
       size="sm"
@@ -318,7 +318,7 @@ export function EngagementPanel({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[12px]">
-                      <span className="font-semibold text-[var(--ink-primary)]">{item.authorName || 'cvkit 用户'}</span>
+                      <span className="font-semibold text-[var(--ink-primary)]">{item.authorName || (isEn ? 'NoteCV User' : '轻记简历用户')}</span>
                       <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
                         {formatShortDate(item.createdAt)}
                       </span>

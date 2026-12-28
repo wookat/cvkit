@@ -377,7 +377,7 @@ describe('Figma Studio UI3 design system tokens & primitives', () => {
     expect(checked).toBe(true)
     expect(host.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
 
-    const darkSwatch = host.querySelector<HTMLButtonElement>('button[aria-label="选择主题色 纯墨黑"]')
+    const darkSwatch = host.querySelector<HTMLButtonElement>('button[aria-label="纯墨黑"]')
     expect(darkSwatch).not.toBeNull()
     act(() => {
       darkSwatch!.click()

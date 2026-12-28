@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import catalog from '../web/src/features/templates/catalog.json'
 import { markdownToHTML } from './mth'
 import {
+  adaptMarkdownToArchetype,
   extractTitleBadgesAndIcon,
   formatTitleCol,
   parseMarkdownToBlocks,
@@ -252,5 +253,47 @@ describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templa
     expect(out).toContain('![架构图](/i/001122334455.webp)')
     expect(out).toContain('![证书徽章](/i/ffeeddccbbaa.png)')
     expect(out).toContain('![成绩单附图](/i/1234567890ab.jpg)')
+  })
+
+  it('losslessly adapts any resume across all 4 layout envelopes (main-wrap -> split-page -> sidebar-rows -> standard -> main-wrap)', () => {
+    const startMd = readSeedMd('fg_241_cn_qiufeng_dark_swe')
+
+    // 1. main-wrap (qiufeng) -> split-page (sidebar-dark-left)
+    const asSidebar = adaptMarkdownToArchetype(startMd, 'sidebar-dark-left')
+    const docSide = parseMarkdownToBlocks(asSidebar)
+    expect(docSide.pageEnvelope).toBe('split-page')
+    expect(docSide.header.sidebarSections?.length ?? 0).toBeGreaterThanOrEqual(2)
+    expect(docSide.sections.length).toBeGreaterThanOrEqual(1)
+    expect(docSide.sections.every(s => s.kind !== 'raw')).toBe(true)
+    expect(docSide.header.structuralMeta?.outerColArgs).toBeUndefined()
+    expect(asSidebar).toContain('极光汇付科技')
+    expect(asSidebar).toContain('南京理工大学')
+    expect(asSidebar).not.toContain('****')
+
+    // 2. split-page -> sidebar-rows (authority-framed)
+    const asRows = adaptMarkdownToArchetype(asSidebar, 'authority-framed')
+    const docRows = parseMarkdownToBlocks(asRows)
+    expect(docRows.pageEnvelope).toBe('sidebar-rows')
+    expect(docRows.header.sidebarSections).toBeUndefined()
+    expect(docRows.sections.length).toBeGreaterThanOrEqual(4)
+    expect(docRows.sections.every(s => s.kind !== 'raw')).toBe(true)
+    expect(asRows).toContain('极光汇付科技')
+    expect(asRows).toContain('南京理工大学')
+
+    // 3. sidebar-rows -> standard (date-left-flow)
+    const asStd = adaptMarkdownToArchetype(asRows, 'date-left-flow')
+    const docStd = parseMarkdownToBlocks(asStd)
+    expect(docStd.pageEnvelope).toBe('standard')
+    expect(docStd.sections.length).toBeGreaterThanOrEqual(4)
+    expect(docStd.sections.every(s => s.kind !== 'raw')).toBe(true)
+    expect(asStd).toContain('极光汇付科技')
+
+    // 4. standard -> main-wrap (qiufeng-banner-split): experience sits in Module 1
+    const backQiufeng = adaptMarkdownToArchetype(asStd, 'qiufeng-banner-split')
+    const docQ = parseMarkdownToBlocks(backQiufeng)
+    expect(docQ.pageEnvelope).toBe('main-wrap')
+    expect(docQ.sections[0].title).toMatch(/工作|经历/)
+    expect(backQiufeng).toContain('极光汇付科技')
+    expect(backQiufeng).toContain('南京理工大学')
   })
 })

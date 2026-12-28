@@ -95,7 +95,7 @@ function clampNum(v: unknown, min: number, max: number): number | undefined {
 }
 
 const TOOL_LABELS: Readonly<Record<string, string>> = {
-  search_templates: '检索 200 套旗舰模板库',
+  search_templates: '检索 265 套旗舰模板库',
   switch_template: '切换简历皮肤',
   patch_resume: '精准改写简历内容',
   rewrite_resume: '重构整份简历（CVMD 1.0）',
@@ -154,7 +154,7 @@ export const AGENT_TOOLS: LlmToolDef[] = [
     type: 'function',
     function: {
       name: 'search_templates',
-      description: '从 cvkit 内置 200 套 100% 旗舰原创简历模板中按关键词/语言/标签检索最适合的模板。',
+      description: '从 轻记简历/NoteCV 内置 265 套 100% 旗舰原创简历模板中按关键词/语言/标签检索最适合的模板。',
       parameters: {
         type: 'object',
         properties: {

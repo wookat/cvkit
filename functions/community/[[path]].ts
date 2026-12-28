@@ -70,7 +70,7 @@ async function serveCommunityIndex(
     <section style="padding:26px 0 14px">
       <h1 style="font-size:28px;line-height:1.28;margin:0 0 10px">轻记简历 · NoteCV 求职实战社区与简历经验库</h1>
       <p style="font-size:15px;color:#4B586E;margin:0">
-        真实求职者的简历诊断、改稿前后对比、行业写作攻略与面经复盘。配合 200 套免费模板与大简历母库，一键复用高质量表达结构。
+        真实求职者的简历诊断、改稿前后对比、行业写作攻略与面经复盘。配合 265 套免费模板与大简历母库，一键复用高质量表达结构。
       </p>
     </section>
     <section style="padding:18px 0;border-top:1px solid #E2EAF4">

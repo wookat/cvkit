@@ -27,6 +27,7 @@ import type { Node as PMNode } from '@milkdown/kit/prose/model'
 import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view'
 import '@milkdown/kit/prose/view/style/prosemirror.css'
+import { getEditorCopy } from '../../core/editorCopy'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { AgentSelectionContext } from '../../../../shared/types'
 import {
@@ -70,7 +71,7 @@ import {
 import { ColumnDistributionPanel } from './ColumnDistributionPopover'
 import { sanitizePastedPlainText } from './InlineRichInput'
 import { canonicalImageKey, isAvatarImageRef, normalizeCanonicalImageSrc } from './imageMarkdown'
-import { INSERT_SNIPPETS, type InsertSnippet } from './insertSnippets'
+import { getInsertSnippets, type InsertSnippet } from './insertSnippets'
 import type { InlineImageRef } from './PreviewPane'
 import SelectionActionBubble from './SelectionActionBubble'
 import {
@@ -1185,7 +1186,8 @@ const ContentEditor = forwardRef<
   },
   ref,
 ) {
-  const { locale } = useI18n()
+  const { locale, isZh } = useI18n()
+  const ec = getEditorCopy(locale)
   const host = useRef<HTMLDivElement>(null)
   const imgInputRef = useRef<HTMLInputElement>(null)
   const imgReplaceInputRef = useRef<HTMLInputElement>(null)
@@ -1593,7 +1595,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 font-semibold shrink-0"
-          title="一级标题"
+          title={isZh ? '一级标题' : 'Heading 1'}
           onMouseDown={e => e.preventDefault()}
           onClick={() => runCmd(wrapInHeadingCommand.key, 1)}
         >
@@ -1603,7 +1605,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 font-semibold shrink-0"
-          title="章节标题"
+          title={isZh ? '章节标题' : 'Heading 2'}
           onMouseDown={e => e.preventDefault()}
           onClick={() => runCmd(wrapInHeadingCommand.key, 2)}
         >
@@ -1613,7 +1615,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 font-semibold shrink-0"
-          title="小节标题"
+          title={isZh ? '小节标题' : 'Heading 3'}
           onMouseDown={e => e.preventDefault()}
           onClick={() => runCmd(wrapInHeadingCommand.key, 3)}
         >
@@ -1624,7 +1626,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="加粗选中文字（正文与多栏单元格均支持，Ctrl+B）"
+          title={isZh ? '加粗选中文字（正文与多栏单元格均支持，Ctrl+B）' : `${ec.canvas.bold} (Ctrl+B)`}
           onMouseDown={e => e.preventDefault()}
           onClick={() => applySmartInlineFormat('strong')}
         >
@@ -1634,7 +1636,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="斜体（Ctrl+I）"
+          title={`${ec.canvas.italic} (Ctrl+I)`}
           onMouseDown={e => e.preventDefault()}
           onClick={() => applySmartInlineFormat('i')}
         >
@@ -1644,7 +1646,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="行内标签胶囊（如 985 / React，Ctrl+E）"
+          title={isZh ? '行内标签胶囊（如 985 / React，Ctrl+E）' : `${ec.canvas.inlineCode} (Ctrl+E)`}
           onMouseDown={e => e.preventDefault()}
           onClick={() => applySmartInlineFormat('code')}
         >
@@ -1654,18 +1656,18 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0 text-[11px] font-semibold"
-          title="荧光高亮（==选中文字==）"
+          title={`${ec.canvas.highlight} (==text==)`}
           onMouseDown={e => e.preventDefault()}
           onClick={() => applySmartInlineFormat('highlight')}
         >
-          <span className="px-1 py-[1px] rounded-[3px] bg-[#fef08a]/85 text-[#713f12]">高亮</span>
+          <span className="px-1 py-[1px] rounded-[3px] bg-[#fef08a]/85 text-[#713f12]">{ec.canvas.highlight}</span>
         </Button>
         <span className="h-4 w-px bg-[var(--border-default)] mx-1 shrink-0" aria-hidden="true" />
         <Button
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="无序列表"
+          title={isZh ? '无序列表' : 'Bullet list'}
           onClick={() => runCmd(wrapInBulletListCommand.key)}
         >
           <Icon name="list" size={13.5} />
@@ -1674,7 +1676,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="有序列表"
+          title={isZh ? '有序列表' : 'Numbered list'}
           onClick={() => runCmd(wrapInOrderedListCommand.key)}
         >
           <Icon name="list-ordered" size={13.5} />
@@ -1683,7 +1685,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="引用块"
+          title={isZh ? '引用块' : 'Blockquote'}
           onClick={() => runCmd(wrapInBlockquoteCommand.key)}
         >
           <Icon name="quote" size={13} />
@@ -1692,7 +1694,7 @@ const ContentEditor = forwardRef<
           variant="ghost"
           size="sm"
           className="h-7 px-1.5 shrink-0"
-          title="分割线"
+          title={isZh ? '分割线' : 'Divider'}
           onClick={() => runCmd(insertHrCommand.key)}
         >
           <Icon name="minus" size={13} />
@@ -1702,7 +1704,7 @@ const ContentEditor = forwardRef<
             variant="ghost"
             size="sm"
             className="h-7 px-1.5 shrink-0"
-            title="插入图片"
+            title={ec.form.insertImage}
             onClick={() => imgInputRef.current?.click()}
           >
             <Icon name="image" size={13.5} />
@@ -1724,14 +1726,14 @@ const ContentEditor = forwardRef<
                   aria-expanded={open}
                   onClick={toggle}
                 >
-                  插入模块
+                  {ec.canvas.addModule}
                 </Button>
               )}
-              items={INSERT_SNIPPETS.map((s, idx) => ({
+              items={getInsertSnippets(locale).map((s, idx, arr) => ({
                 id: s.id,
                 label: s.label,
-                hint: s.category === 'section' ? '经历' : '排版',
-                dividerBefore: idx > 0 && INSERT_SNIPPETS[idx - 1].category !== s.category,
+                hint: s.category === 'section' ? ec.toolbar.snippetSection : ec.toolbar.snippetLayout,
+                dividerBefore: idx > 0 && arr[idx - 1].category !== s.category,
                 onSelect: () => onInsertSnippet(s),
               }))}
             />
@@ -1745,7 +1747,7 @@ const ContentEditor = forwardRef<
               size="sm"
               icon="sparkles"
               className="h-7 px-2 shrink-0"
-              title="选中文字后点击即可定向让 AI 改写，或直接唤起 AI Agent"
+              title={isZh ? '选中文字后点击即可定向让 AI 改写，或直接唤起 AI Agent' : ec.canvas.askAiSelection}
               onClick={() => {
                 const view = pmViewRef.current
                 let selectedText = ''
@@ -1756,18 +1758,30 @@ const ContentEditor = forwardRef<
                     .slice(0, 1500)
                 }
                 onTriggerAi({
-                  prompt: selectedText ? '请帮我润色并量化这段选中的简历内容，使其更有说服力。' : '',
+                  prompt: selectedText
+                    ? isZh
+                      ? '请帮我润色并量化这段选中的简历内容，使其更有说服力。'
+                      : 'Please polish and quantify this selected resume text to make it stronger and more impact-driven.'
+                    : '',
                   autoSend: false,
                   selection: selectedText ? { text: selectedText } : null,
                 })
               }}
             >
-              AI 改写
+              {ec.form.aiPolish}
             </Button>
           </>
         )}
         <span className="ml-auto pl-2 text-[11px] text-[var(--ink-muted)] truncate hidden 2xl:inline">
-          输入 <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/ai</code> 唤起 Agent · <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/</code> 插模块
+          {isZh ? (
+            <>
+              输入 <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/ai</code> 唤起 Agent · <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/</code> 插模块
+            </>
+          ) : (
+            <>
+              Type <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/ai</code> for Agent · <code className="px-1 py-0.5 rounded bg-[var(--surface-hover)] font-mono">/</code> to insert
+            </>
+          )}
         </span>
       </div>
 

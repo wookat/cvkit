@@ -164,7 +164,7 @@ export default function mcpRoute() {
     // =========================================================================
     server.tool(
       'template_list',
-      '检索 cvkit 全部 200 套 100% 旗舰原创简历模板（覆盖 22 类场景 × 22 种皮肤家族 × 6 纯语种 zh/en/ja/ko/de/fr）',
+      '检索 cvkit 全部 265 套 100% 旗舰原创简历模板（覆盖 22 类场景 × 22 种皮肤家族 × 6 纯语种 zh/en/ja/ko/de/fr）',
       {
         query: z.string().optional().describe('关键词搜索（如 前端 / 机械 / 考研复试 / 法务 / 英文 / 日语 / 韩语 / 极简 / 校招）'),
         lang: z.enum(TEMPLATE_LANG_CODES).optional().describe('纯主体语种精确过滤（zh / en / ja / ko / de / fr）'),
@@ -286,7 +286,7 @@ export default function mcpRoute() {
 
     server.tool(
       'master_update_settings',
-      '更新大简历母库名称、默认预览/继承模板（plain 或 200 套官方旗舰模板之一）、顶部个人名片 headerMd 或默认版面参数',
+      '更新大简历母库名称、默认预览/继承模板（plain 或 265 套官方旗舰模板之一）、顶部个人名片 headerMd 或默认版面参数',
       {
         masterId: z.string(),
         name: z.string().trim().min(1).max(80).optional(),

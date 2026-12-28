@@ -41,7 +41,7 @@ ${SSR_NAV_CSS}
 function legalHeader(lang: LegalLang, kind: LegalKind): string {
   const isEn = lang === 'en'
   const brandName = isEn ? BRAND.name : BRAND.nameZh
-  const homeHref = isEn ? '/en' : '/'
+  const homeHref = isEn ? '/' : '/zh'
   const altHref = isEn ? `/${kind}` : `/en/${kind}`
   const altLabel = isEn ? '中文版' : 'English'
   const links = isEn

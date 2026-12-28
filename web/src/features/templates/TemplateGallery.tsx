@@ -17,6 +17,7 @@ import { loadTemplateSeed, type TemplateSeed } from '../resume/useTemplateSeed'
 import { buildAffinityProfile, recordTemplateSignal } from './affinity'
 import {
   cleanCardTags,
+  getLayoutFamily,
   INDUSTRY_AXES,
   LAYOUT_FAMILY_IDS,
   matchCatalogEntry,
@@ -30,6 +31,32 @@ import {
   type TemplateFilterState,
   type TemplateSortMode,
 } from './taxonomy'
+
+function stripInternalLangPrefix(name: string): string {
+  return name.replace(/^(?:EN|JP|JA|KR|KO|DE|FR|CN|DACH)\s+/i, '').trim()
+}
+
+function getLocalizedTplTitle(meta: CatalogEntry, isZh: boolean): string {
+  if (!isZh && meta.nameEn) return stripInternalLangPrefix(meta.nameEn)
+  return meta.name
+}
+
+function getLocalizedTplTags(
+  meta: CatalogEntry,
+  isZh: boolean,
+  layoutLabels: Readonly<Record<LayoutFamilyId, string>>,
+  max = 3,
+): string[] {
+  if (isZh) return cleanCardTags(meta.tags ?? [], max)
+  const out: string[] = []
+  const layoutLbl = layoutLabels[getLayoutFamily(meta.archetype)]
+  if (layoutLbl) out.push(layoutLbl)
+  const indLbl = INDUSTRY_EN_MAP[meta.industry ?? '']
+  if (indLbl && !out.includes(indLbl)) out.push(indLbl)
+  const styleLbl = STYLE_EN_MAP[meta.style ?? '']
+  if (styleLbl && !out.includes(styleLbl)) out.push(styleLbl)
+  return out.slice(0, max)
+}
 
 const PreviewPane = lazy(() => import('../resume/PreviewPane'))
 
@@ -505,7 +532,8 @@ export default function TemplateGallery({
               {tab !== 'community' && (
                 <Popover
                   align="right"
-                  panelClassName="w-[min(560px,92vw)] p-4 sm:p-5 space-y-4"
+                  mobileSheet
+                  panelClassName="w-[min(560px,92vw)] max-h-[min(74vh,560px)] overflow-y-auto p-4 sm:p-5 space-y-4"
                   trigger={({ open, toggle }) => (
                     <Button
                       variant={open || granularFilterCount > 0 ? 'accent' : 'secondary'}
@@ -800,6 +828,7 @@ export default function TemplateGallery({
           {shown.map(([id, t], idx) => {
             const isFav = favSet.has(id)
             const tags = cleanCardTags(t.tags ?? [], 2)
+            const displayName = getLocalizedTplTitle(t, isZh)
             const st = stats[id]
             return (
               <div key={id} className="group">
@@ -809,13 +838,13 @@ export default function TemplateGallery({
                 >
                   <button
                     type="button"
-                    aria-label={`Preview ${t.name}`}
+                    aria-label={isZh ? `预览 ${displayName}` : `Preview ${displayName}`}
                     onClick={() => void openPreview(id)}
                     onMouseEnter={() => warmTemplate(id, t.slug)}
                     onFocus={() => warmTemplate(id, t.slug)}
                     className="w-full block text-left cursor-pointer"
                   >
-                    <ResumeThumb src={coverImgSrc(id, t.slug)} alt={t.name} eager={idx < 8} />
+                    <ResumeThumb src={coverImgSrc(id, t.slug)} alt={displayName} eager={idx < 8} />
                   </button>
 
                   {(t.pages ?? 1) >= 2 && (
@@ -826,7 +855,13 @@ export default function TemplateGallery({
 
                   <button
                     type="button"
-                    aria-label={isFav ? `取消收藏 ${t.name}` : `收藏模板 ${t.name}`}
+                    aria-label={
+                      isZh
+                        ? isFav
+                          ? `取消收藏 ${displayName}`
+                          : `收藏模板 ${displayName}`
+                        : `${isFav ? tr('tpl.favorited') : tr('tpl.favorite')} ${displayName}`
+                    }
                     aria-pressed={isFav}
                     onClick={e => {
                       e.stopPropagation()
@@ -844,7 +879,7 @@ export default function TemplateGallery({
 
                 <div className="mt-2.5 space-y-1.5">
                   <div className="font-semibold text-[13px] leading-snug text-[var(--ink-primary)] line-clamp-2 sm:truncate">
-                    {!isZh && t.nameEn ? t.nameEn : t.name}
+                    {displayName}
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -855,7 +890,7 @@ export default function TemplateGallery({
                       )}
                       <span className="text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
                         {!isZh
-                          ? (INDUSTRY_EN_MAP[t.industry ?? ''] || STYLE_EN_MAP[t.style ?? ''] || 'ATS Clean')
+                          ? (wc.templates.layouts[getLayoutFamily(t.archetype)] || INDUSTRY_EN_MAP[t.industry ?? ''] || STYLE_EN_MAP[t.style ?? ''] || 'ATS Clean')
                           : (tags[0] || '通用版式')}
                       </span>
                       {st && st.uses > 0 && (
@@ -885,14 +920,14 @@ export default function TemplateGallery({
       <Dialog
         open={dialogOpen}
         onClose={closePreview}
-        title={pvMeta ? (locale === 'en' && pvMeta.nameEn ? pvMeta.nameEn : pvMeta.name) : activeId ?? '模板预览'}
+        title={pvMeta ? getLocalizedTplTitle(pvMeta, isZh) : activeId ?? tr('tpl.title')}
         description={
           pvMeta
             ? [
                 LANG_LABEL_MAP[pvMeta.lang],
-                `${pvMeta.pages ?? 1}${(locale !== 'zh' && locale !== 'zh-TW') ? 'P' : ' 页'}`,
+                `${pvMeta.pages ?? 1}${!isZh ? 'P' : ' 页'}`,
                 pvMeta.defaultPaper === 'letter' ? 'US Letter' : 'A4',
-                ...cleanCardTags(pvMeta.tags ?? [], 3),
+                ...getLocalizedTplTags(pvMeta, isZh, wc.templates.layouts, 3),
               ].join(' · ')
             : undefined
         }
@@ -928,7 +963,7 @@ export default function TemplateGallery({
         {dialogOpen && (
           <>
             <aside
-              aria-label="当前筛选模板列表"
+              aria-label={isZh ? '当前筛选模板列表' : tr('tpl.title')}
               className="hidden md:flex flex-col w-52 shrink-0 border-r border-[var(--border-default)] bg-[var(--surface-card)]"
             >
               <div className="px-3 py-2 border-b border-[var(--border-default)] text-[11px] font-medium text-[var(--ink-muted)] flex items-center justify-between">
@@ -938,6 +973,7 @@ export default function TemplateGallery({
               <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
                 {shown.map(([id, t]) => {
                   const active = id === activeId
+                  const itemTags = getLocalizedTplTags(t, isZh, wc.templates.layouts, 2)
                   return (
                     <button
                       key={id}
@@ -951,13 +987,13 @@ export default function TemplateGallery({
                           : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                       }`}
                     >
-                      <div className="truncate">{locale === 'en' && t.nameEn ? t.nameEn : t.name}</div>
+                      <div className="truncate">{getLocalizedTplTitle(t, isZh)}</div>
                       <div
                         className={`text-[11px] truncate mt-0.5 ${
                           active ? 'text-[var(--accent-fg)]/80' : 'text-[var(--ink-muted)]'
                         }`}
                       >
-                        {cleanCardTags(t.tags ?? [], 2).join(' · ') || id}
+                        {itemTags.join(' · ') || id}
                       </div>
                     </button>
                   )

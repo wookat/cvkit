@@ -1897,7 +1897,7 @@ const ARCHETYPE_LAYERS = {
 .markdown-transform-html .head-layout p {
   color: ${muted};
 }
-.markdown-transform-html .main-layout > .resume-module:nth-child(1) h2 {
+.markdown-transform-html .main-layout > .resume-module:nth-child(1):not(:has(.flex-layout, ul, ol, table)) > h2 {
   display: none;
 }
 .markdown-transform-html .main-layout > .resume-module:nth-child(1) p {

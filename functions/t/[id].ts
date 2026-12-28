@@ -92,7 +92,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     faqs: (n, p) => [
       [`Is the ${n} template really free to download as PDF and Word?`, `Yes. You can customize ${n} immediately without signing up and download selectable vector PDF, PNG, editable Word (.docx), and Markdown completely free.`],
       [`Will ${n} pass Greenhouse, Lever, and Workday ATS parsers?`, `Yes. NoteCV exports clean selectable text in strict linear reading order on ${p} (switchable between US Letter and A4 in one click) alongside a live JD keyword matcher.`],
-      ['Can I reuse my experience across multiple templates without retyping?', 'Yes. Save your career history once in NoteCV Master CV Archive (/master) and switch across all 200 templates or branch per role in one click.'],
+      ['Can I reuse my experience across multiple templates without retyping?', 'Yes. Save your career history once in NoteCV Master CV Archive (/master) and switch across all 265 templates or branch per role in one click.'],
     ],
     navMaster: 'Master CV',
     navDocs: 'Guide',
@@ -105,7 +105,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/zh',
     homeLabel: '首页',
     templatesLabel: '模板中心',
-    backLabel: '← 返回 200 套旗舰模板中心',
+    backLabel: '← 返回 265 套旗舰模板中心',
     guideHref: '/jianli',
     guideLabel: '职业简历指南',
     ctaUse: '免费使用此模板 →',

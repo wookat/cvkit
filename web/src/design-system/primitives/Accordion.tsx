@@ -33,9 +33,9 @@ export function Accordion({
       {items.map(item => (
         <BaseAccordion.Item key={item.id} value={item.id}>
           <BaseAccordion.Header className="m-0">
-            <BaseAccordion.Trigger className="group flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left text-[13.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer">
+            <BaseAccordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left text-[13.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer">
               <span className="flex items-center gap-2 min-w-0">
-                <span className="truncate">{item.title}</span>
+                <span className="leading-snug">{item.title}</span>
                 {item.badge !== undefined && <Badge tone="neutral">{item.badge}</Badge>}
               </span>
               <Icon

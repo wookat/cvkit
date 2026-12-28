@@ -215,7 +215,7 @@ export const EXPERIENCE_GUIDES: ReadonlyArray<ExperienceGuide> = [
     ],
     exampleFaqs: [
       { q: '这份前端范文可以直接套用吗？', a: '可以，点「用此模板编辑」即可载入完整结构，将指标与项目替换为你的真实经历即可。' },
-      { q: '可以一键切换其他极客或大厂皮肤吗？', a: '可以，编辑器右侧支持在 200 套官方旗舰皮肤间无损实时切换。' },
+      { q: '可以一键切换其他极客或大厂皮肤吗？', a: '可以，编辑器右侧支持在 265 套官方旗舰皮肤间无损实时切换。' },
     ],
     related: ['java-houduan', 'ai-agent', 'xiaozhao-shixi'],
     updated: '2026-12-26',

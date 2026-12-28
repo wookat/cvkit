@@ -576,7 +576,7 @@ export default function ResumeList({
             const local = isLocalId(r.id) || r.storage === 'local'
             const shared = Boolean(r.shared) && !local
             const tpl = templateMeta(r.templateId)
-            const tplDisplay = tpl?.name ?? `模板 ${r.templateId}`
+            const tplDisplay = (!isEn ? tpl?.name : tpl?.nameEn || tpl?.name) ?? (isEn ? r.templateId : `模板 ${r.templateId}`)
             const boundJobs = progressCountByResume.get(r.id) ?? 0
             const sourceMasterName = resolveMasterLabel(r, masters)
             return (
@@ -673,7 +673,7 @@ export default function ResumeList({
             const local = isLocalId(r.id) || r.storage === 'local'
             const shared = Boolean(r.shared) && !local
             const tpl = templateMeta(r.templateId)
-            const tplDisplay = tpl?.name ?? `模板 ${r.templateId}`
+            const tplDisplay = (!isEn ? tpl?.name : tpl?.nameEn || tpl?.name) ?? (isEn ? r.templateId : `模板 ${r.templateId}`)
             const sourceMasterName = resolveMasterLabel(r, masters)
             return (
               <div key={r.id} className="group">
@@ -681,7 +681,7 @@ export default function ResumeList({
                   <MediaFrame ratio="a4" stage="neutral" interactive>
                     <button
                       type="button"
-                      aria-label={`继续编辑 ${r.title || tplDisplay}`}
+                      aria-label={isEn ? `Continue editing ${r.title || tplDisplay}` : `继续编辑 ${r.title || tplDisplay}`}
                       onClick={() => onEdit(r.id)}
                       className="w-full h-full block cursor-pointer"
                     >
@@ -690,7 +690,7 @@ export default function ResumeList({
                   </MediaFrame>
                   <div className="absolute top-2.5 right-2.5 h-6 w-6 rounded-[var(--radius-md)] bg-[var(--surface-card)] border border-[var(--border-default)] flex items-center justify-center">
                     <Checkbox
-                      ariaLabel={`选择简历 ${r.title || tplDisplay}`}
+                      ariaLabel={isEn ? `Select ${r.title || tplDisplay}` : `选择简历 ${r.title || tplDisplay}`}
                       checked={sel.has(r.id)}
                       onCheckedChange={() => tog(r.id)}
                     />
@@ -698,18 +698,22 @@ export default function ResumeList({
                 </div>
 
                 <div className="mt-2.5 flex items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
                       {r.title || tplDisplay}
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {local && <Badge tone="neutral">{t('resumes.statusLocal')}</Badge>}
                       {shared && <Badge tone="success">{t('resumes.statusShared')}</Badge>}
-                      {sourceMasterName && <Badge tone="component">{isEn ? `Master·${sourceMasterName}` : `母库·${sourceMasterName}`}</Badge>}
+                      {sourceMasterName && (
+                        <Badge tone="component" className="max-w-[130px] truncate">
+                          {isEn ? `Master·${sourceMasterName}` : `母库·${sourceMasterName}`}
+                        </Badge>
+                      )}
                       {r.targetPages && <Badge tone="accent">{r.targetPages}P</Badge>}
-                      <span className="text-[11px] text-[var(--ink-muted)] truncate">
-                        {formatRegionalDate(r.updatedAt, locale)}
-                      </span>
+                    </div>
+                    <div className="text-[11px] font-studio-mono text-[var(--ink-muted)] whitespace-nowrap">
+                      {formatRegionalDate(r.updatedAt, locale)}
                     </div>
                   </div>
                   <DropdownMenu

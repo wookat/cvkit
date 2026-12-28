@@ -3,6 +3,7 @@ import {
   I18N_DICT,
   SUPPORTED_LOCALES,
   detectInitialLocale,
+  detectPathPrefixLocale,
   isSearchCrawlerUa,
   translate,
   type I18nKey,
@@ -120,5 +121,13 @@ describe('web/src/core/i18n (7 languages, English-first global root)', () => {
     expect(detectInitialLocale(null, 'en-US')).toBe('en')
     expect(detectInitialLocale(null, 'zh-Hans-CN')).toBe('zh')
     expect(detectInitialLocale(null, '')).toBe('en')
+
+    // Explicit path prefix extraction for tab session persistence
+    expect(detectPathPrefixLocale('/zh')).toBe('zh')
+    expect(detectPathPrefixLocale('/ja/')).toBe('ja')
+    expect(detectPathPrefixLocale('/fr')).toBe('fr')
+    expect(detectPathPrefixLocale('/en')).toBe('en')
+    expect(detectPathPrefixLocale('/resumes')).toBeNull()
+    expect(detectPathPrefixLocale('/')).toBeNull()
   })
 })

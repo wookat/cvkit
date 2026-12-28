@@ -418,6 +418,8 @@ const PreviewPane = forwardRef<
   const persistedOptsKey = serializePaperOpts(opts)
   const [err, setErr] = useState('')
   const [cssReady, setCssReady] = useState(() => Boolean(getCachedSkinBundle(skinCss)))
+  const cssReadyRef = useRef(cssReady)
+  cssReadyRef.current = cssReady
   const [imageBoxes, setImageBoxes] = useState<CanvasImageBox[]>([])
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [drag, setDrag] = useState<ActiveDrag | null>(null)
@@ -958,6 +960,7 @@ const PreviewPane = forwardRef<
   }, [clearPagedBreaks, collectAtomicFlowBlocks, measureFlowMaxBottom])
 
   const measureAndEmit = useCallback(() => {
+    if (!cssReadyRef.current) return
     const m = compute()
     setMetrics(m)
     onMetricsRef.current?.(m)
@@ -1610,13 +1613,16 @@ const PreviewPane = forwardRef<
 
     if (cached) {
       bundleStyle.textContent = cached
+      cssReadyRef.current = true
       setCssReady(true)
     } else {
+      cssReadyRef.current = false
       setCssReady(false)
       void loadSkinBundle(skinCss)
         .then(css => {
           if (cancelled) return
           bundleStyle.textContent = css
+          cssReadyRef.current = true
           setCssReady(true)
           requestAnimationFrame(measureAndEmit)
         })
@@ -1627,6 +1633,7 @@ const PreviewPane = forwardRef<
           const onOneDone = () => {
             remaining -= 1
             if (remaining <= 0 && !cancelled) {
+              cssReadyRef.current = true
               setCssReady(true)
               requestAnimationFrame(measureAndEmit)
             }
@@ -2496,7 +2503,7 @@ const PreviewPane = forwardRef<
         <div
           ref={toolbarRef}
           role="toolbar"
-          aria-label="画布文字与排版工具栏"
+          aria-label={isZh ? '画布文字与排版工具栏' : 'Canvas text and layout toolbar'}
           className="relative z-30 shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--ink-primary)]"
           onPointerDown={e => {
             e.stopPropagation()
@@ -2508,8 +2515,17 @@ const PreviewPane = forwardRef<
               <div className="flex items-center gap-1.5 text-[var(--ink-secondary)] min-w-0">
                 <Icon name="edit" size={12.5} className="text-[var(--accent-fg)] shrink-0" />
                 <span className="truncate">
-                  点击画布任意文字直接修改 · <span className="font-studio-mono">Alt+↑/↓</span> 移动行 ·{' '}
-                  <span className="font-studio-mono">Tab</span> 切多栏
+                  {isZh ? (
+                    <>
+                      点击画布任意文字直接修改 · <span className="font-studio-mono">Alt+↑/↓</span> 移动行 ·{' '}
+                      <span className="font-studio-mono">Tab</span> 切多栏
+                    </>
+                  ) : (
+                    <>
+                      Click any text on paper to edit · <span className="font-studio-mono">Alt+↑/↓</span> move line ·{' '}
+                      <span className="font-studio-mono">Tab</span> switch columns
+                    </>
+                  )}
                 </span>
               </div>
               <button
@@ -2528,7 +2544,7 @@ const PreviewPane = forwardRef<
                 }`}
               >
                 <Icon name="plus" size={11.5} />
-                <span>插入块</span>
+                <span>{ec.canvas.addModule}</span>
                 <Icon name="chevron-down" size={10.5} />
               </button>
             </div>
@@ -2537,7 +2553,7 @@ const PreviewPane = forwardRef<
               {/* 主工具行：格式 / 上下移动 / 增行 / 复制 / 删行 / 一键插入 / 完成 */}
               {activeTextEdit.isHr ? (
                 <div className="min-h-[38px] px-2.5 py-1 flex flex-wrap items-center gap-1 text-[11px]">
-                  <span className="px-1.5 text-[var(--ink-secondary)] font-medium">主题分割线</span>
+                  <span className="px-1.5 text-[var(--ink-secondary)] font-medium">{isZh ? '主题分割线' : 'Section divider'}</span>
                   <span className="h-4 w-px bg-[var(--border-default)] mx-0.5" aria-hidden="true" />
                   <button
                     type="button"
@@ -3546,7 +3562,7 @@ const PreviewPane = forwardRef<
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                   {onQuoteToAgent && (
                     <button
                       type="button"

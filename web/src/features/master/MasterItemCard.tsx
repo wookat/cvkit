@@ -80,6 +80,7 @@ export function VariantInlineEditor({
   tall?: boolean
   spacious?: boolean
 }) {
+  const { isZh } = useI18n()
   const [label, setLabel] = useState(variant.label)
   const [kind, setKind] = useState<VariantKind>(variant.kind === 'origin' ? 'origin' : 'branch')
   const [contentMd, setContentMd] = useState(variant.contentMd)
@@ -141,7 +142,7 @@ export function VariantInlineEditor({
       <div className="flex items-center gap-2 flex-wrap">
         <button
           type="button"
-          title="切换为原始母本或岗位派生分支"
+          title={isZh ? '切换为原始母本或岗位派生分支' : 'Toggle between Origin and Role Branch'}
           onClick={() => setKind(cur => (cur === 'origin' ? 'branch' : 'origin'))}
           className={`h-8 px-2.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors shrink-0 ${
             kind === 'origin'
@@ -149,11 +150,11 @@ export function VariantInlineEditor({
               : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
           }`}
         >
-          {kind === 'origin' ? '原始母本' : '岗位分支'}
+          {kind === 'origin' ? (isZh ? '原始母本' : 'Origin') : isZh ? '岗位分支' : 'Branch'}
         </button>
         <Input
           controlSize="sm"
-          aria-label="版本名称"
+          aria-label={isZh ? '版本名称' : 'Branch name'}
           wrapperClassName="flex-1 min-w-[140px]"
           value={label}
           onChange={e => setLabel(e.target.value)}
@@ -166,7 +167,7 @@ export function VariantInlineEditor({
           disabled={!contentMd.trim()}
           onClick={() => void handleAiPolish()}
         >
-          AI 润色
+          {isZh ? 'AI 润色' : 'AI Polish'}
         </Button>
         {prevBeforePolish !== null && (
           <Button
@@ -177,7 +178,7 @@ export function VariantInlineEditor({
               setPrevBeforePolish(null)
             }}
           >
-            撤销润色
+            {isZh ? '撤销润色' : 'Undo'}
           </Button>
         )}
         <Button
@@ -187,12 +188,12 @@ export function VariantInlineEditor({
           loading={saving}
           onClick={() => void handleSave()}
         >
-          {saved ? '已保存' : isDirty ? '保存改动' : '保存'}
+          {saved ? (isZh ? '已保存' : 'Saved') : isDirty ? (isZh ? '保存改动' : 'Save changes') : isZh ? '保存' : 'Save'}
         </Button>
         {canDelete && (
           <IconButton
             icon="trash"
-            label={`删除版本 ${variant.label}`}
+            label={isZh ? `删除版本 ${variant.label}` : `Delete branch ${variant.label}`}
             variant="ghost"
             size="sm"
             className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
@@ -202,7 +203,7 @@ export function VariantInlineEditor({
       </div>
       {polishErr && <div className="text-[11.5px] text-[var(--status-danger-fg)]">{polishErr}</div>}
       <Textarea
-        aria-label="版本 Markdown 正文"
+        aria-label={isZh ? '版本 Markdown 正文' : 'Branch Markdown content'}
         className={`font-studio-mono text-[12.5px] leading-relaxed ${
           spacious ? 'h-56' : tall ? 'h-32' : 'h-20'
         }`}
@@ -250,7 +251,7 @@ export default function MasterItemCard({
   onSaveVariant: (v: ItemVariant, label: string, contentMd: string, kind?: VariantKind) => Promise<void>
   onDeleteVariant: (variantId: string) => Promise<void>
 }) {
-  const { locale } = useI18n()
+  const { locale, isZh } = useI18n()
   const wc = WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en
   const [expanded, setExpanded] = useState(false)
   const [editTitle, setEditTitle] = useState(item.title)
@@ -335,7 +336,7 @@ export default function MasterItemCard({
           onClick={e => e.stopPropagation()}
         >
           <span className="text-[11px] text-[var(--ink-muted)] mr-0.5 shrink-0">
-            分支（{variants.length}）
+            {isZh ? `分支（${variants.length}）` : `Branches (${variants.length})`}
           </span>
           {variants.slice(0, 6).map(v => {
             const isSelected = activeVar?.id === v.id
@@ -354,7 +355,7 @@ export default function MasterItemCard({
                     : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)] hover:text-[var(--accent-fg)]'
                 }`}
               >
-                {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
+                {v.kind === 'origin' ? `${isZh ? '母本' : 'Origin'} · ${v.label}` : v.label}
               </button>
             )
           })}
@@ -374,7 +375,7 @@ export default function MasterItemCard({
               className="h-7 px-2.5 rounded-full border border-dashed border-[var(--border-floating)] text-[11.5px] font-medium text-[var(--accent-fg)] hover:border-[var(--brand-ring)] hover:bg-[var(--accent-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Icon name="sparkles" size={11.5} />
-              <span>派生分支</span>
+              <span>{isZh ? '派生分支' : 'Derive Branch'}</span>
             </button>
           )}
         </div>
@@ -404,7 +405,9 @@ export default function MasterItemCard({
             label={
               <span className="inline-flex items-center gap-1.5 min-w-0">
                 <span className="text-xs text-[var(--ink-primary)] truncate">{item.title}</span>
-                <span className="text-[11px] text-[var(--ink-muted)] shrink-0">({variants.length}版)</span>
+                <span className="text-[11px] text-[var(--ink-muted)] shrink-0">
+                  {isZh ? `(${variants.length}版)` : `(${variants.length})`}
+                </span>
               </span>
             }
           />

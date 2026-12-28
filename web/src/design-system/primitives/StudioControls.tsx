@@ -128,7 +128,7 @@ export function SwatchPicker({ value, options, onChange, columns, className = ''
           <button
             key={opt.hex}
             type="button"
-            aria-label={`选择主题色 ${opt.label}`}
+            aria-label={opt.label}
             aria-pressed={active}
             title={opt.label}
             onClick={() => onChange(opt.hex)}

@@ -31,6 +31,8 @@ export const LOCALE_META_MAP: Readonly<Record<Locale, LocaleMeta>> = Object.from
 
 export const LOCALE_STORAGE_KEY = 'cvkit:locale'
 export const LOCALE_MANUAL_KEY = 'cvkit:locale_manual'
+export const LOCALE_SESSION_KEY = 'cvkit:locale_session'
+export const LANG_HINT_COOKIE = 'cvkit_lang_hint'
 
 const CRAWLER_UA_RE = /googlebot|bingbot|baiduspider|bytespider|sogou|yisouspider|360spider|yandex|duckduckbot|applebot|gptbot|oai-searchbot|chatgpt-user|perplexitybot|claudebot|claude-searchbot|anthropic-ai|facebookexternalhit|twitterbot|linkedinbot|slackbot/i
 
@@ -660,8 +662,37 @@ const I18nContext = createContext<I18nContextValue>({
   t: (key, vars) => translate('en', key, vars),
 })
 
-function readStoredManualLocale(): string | null {
+export function detectPathPrefixLocale(pathname?: string): Locale | null {
+  const cleanPath = (pathname || '').trim().replace(/\/+$/, '').toLowerCase()
+  for (const [prefix, loc] of Object.entries(PATH_LOCALE_MAP)) {
+    if (cleanPath === prefix || cleanPath.startsWith(`${prefix}/`)) return loc
+  }
+  return null
+}
+
+function consumeLangHintCookie(): Locale | null {
   try {
+    if (typeof document === 'undefined' || !document.cookie) return null
+    const m = document.cookie.match(/(?:^|;\s*)cvkit_lang_hint=([^;]+)/)
+    if (!m) return null
+    const loc = normalizeLocale(decodeURIComponent(m[1]))
+    document.cookie = `${LANG_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
+    return loc
+  } catch {
+    return null
+  }
+}
+
+function readStoredManualLocale(pathname?: string): string | null {
+  try {
+    const clean = (pathname || '').trim().replace(/\/+$/, '').toLowerCase()
+    const isRootLanding = clean === '' || clean === '/'
+    // On app routes (e.g. /templates, /resumes, /master), honor active tab session locale first
+    // so visiting /zh or /ja and navigating to /resumes never silently drops the chosen locale.
+    if (!isRootLanding && typeof sessionStorage !== 'undefined') {
+      const sess = normalizeLocale(sessionStorage.getItem(LOCALE_SESSION_KEY))
+      if (sess) return sess
+    }
     if (typeof localStorage === 'undefined') return null
     // 仅当用户曾手动选择过语言（或旧版明确存过非默认语种）才视为显式偏好，避免此前 `/` 自动写入的 'en' 锁死自动切换
     const val = localStorage.getItem(LOCALE_STORAGE_KEY)
@@ -675,19 +706,59 @@ function readStoredManualLocale(): string | null {
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() =>
-    detectInitialLocale(
-      readStoredManualLocale(),
+  const [locale, setLocaleState] = useState<Locale>(() => {
+    const pathname = typeof location !== 'undefined' ? location.pathname : ''
+    const search = typeof location !== 'undefined' ? location.search : ''
+    const pathLoc = detectPathPrefixLocale(pathname)
+    const queryLoc = search ? normalizeLocale(new URLSearchParams(search).get('lang')) : null
+    const hintLoc = consumeLangHintCookie()
+
+    // Explicit `/en` 301 redirect hint cookie locks English so visitors are not bounced back to `/zh`.
+    if (!pathLoc && !queryLoc && hintLoc) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LOCALE_STORAGE_KEY, hintLoc)
+          localStorage.setItem(LOCALE_MANUAL_KEY, '1')
+        }
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(LOCALE_SESSION_KEY, hintLoc)
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return hintLoc
+    }
+
+    const resolved = detectInitialLocale(
+      readStoredManualLocale(pathname),
       typeof navigator !== 'undefined' ? navigator.language : '',
-      typeof location !== 'undefined' ? location.pathname : '',
-      typeof location !== 'undefined' ? location.search : '',
+      pathname,
+      search,
       readEdgeGeoCountry(),
       {
         isBot: typeof navigator !== 'undefined' && isSearchCrawlerUa(navigator.userAgent),
         browserLangs: typeof navigator !== 'undefined' && Array.isArray(navigator.languages) ? navigator.languages : undefined,
       },
-    ),
-  )
+    )
+
+    // Persist explicit locale landing visits (/zh, /ja, /de, /fr, ?lang=...) into tab sessionStorage
+    // so subsequent navigation to /templates, /resumes, /master stays in that language.
+    if (pathLoc || queryLoc) {
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(LOCALE_SESSION_KEY, resolved)
+        }
+        if ((pathLoc === 'en' || queryLoc === 'en') && typeof localStorage !== 'undefined') {
+          localStorage.setItem(LOCALE_STORAGE_KEY, 'en')
+          localStorage.setItem(LOCALE_MANUAL_KEY, '1')
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    return resolved
+  })
 
   useEffect(() => {
     const clean =
@@ -717,6 +788,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(LOCALE_STORAGE_KEY, next)
         localStorage.setItem(LOCALE_MANUAL_KEY, '1')
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(LOCALE_SESSION_KEY, next)
       }
     } catch {
       // ignore storage quota errors

@@ -37,7 +37,7 @@ import {
   Tabs,
   Textarea,
 } from '../../design-system'
-import { templateMeta } from '../resume/composer'
+import { SORTED_CATALOG_ENTRIES, templateMeta } from '../resume/composer'
 import JdTailorPanel from './JdTailorPanel'
 import MasterAgentDock from './MasterAgentDock'
 import MasterItemCard, { SEC_DOT_COLOR, SEC_LABEL, sectionLabel, SECTIONS, VariantInlineEditor } from './MasterItemCard'
@@ -56,6 +56,15 @@ const DEFAULT_MASTER_NAMES = new Set([
   '默认母库',
   'My Master CV',
 ])
+
+const DERIVE_PRESETS_EN = [
+  '1-Page Concise',
+  'Backend & Scale',
+  'Frontend & UX',
+  'AI / ML Research',
+  'Product & Growth',
+  'Executive Impact',
+] as const
 
 const DERIVE_PRESETS = [
   '应届校招版',
@@ -702,8 +711,8 @@ export default function MasterManagerPage({
     const activeV =
       (selId ? list.find(v => v.id === selId) : undefined) ?? list.find(v => v.kind === 'origin') ?? list[0]
     if (!activeV) return undefined
-    return activeV.kind === 'origin' ? `母本 · ${activeV.label}` : activeV.label
-  }, [resolvedActiveItem, variants, selectedVariantByItem])
+    return activeV.kind === 'origin' ? `${isEn ? 'Origin' : '母本'} · ${activeV.label}` : activeV.label
+  }, [resolvedActiveItem, variants, selectedVariantByItem, isEn])
 
   const triggerLocateItem = (itemId: string) => {
     setActiveItemId(itemId)
@@ -731,30 +740,36 @@ export default function MasterManagerPage({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-primary)]">
               <Icon name="file-text" size={13.5} className="text-[var(--accent-fg)]" />
-              <span>已由此大简历派生的岗位简历（{derivedResumes.length}）</span>
+              <span>
+                {isEn
+                  ? `Tailored Resumes Derived from This Master CV (${derivedResumes.length})`
+                  : `已由此大简历派生的岗位简历（${derivedResumes.length}）`}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => navigate({ page: 'resumes' })}
               className="text-[11.5px] font-medium text-[var(--accent-fg)] hover:underline cursor-pointer"
             >
-              在「我的简历」查看全部 →
+              {isEn ? 'View all in My Resumes →' : '在「我的简历」查看全部 →'}
             </button>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
-            {derivedResumes.slice(0, 6).map(r => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => navigate({ page: 'editor', resumeId: r.id })}
-                className="h-7 px-2.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] inline-flex items-center gap-1.5 text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
-              >
-                <span className="truncate max-w-[150px] font-medium">{r.title || '定制简历'}</span>
-                <span className="text-[10.5px] text-[var(--ink-muted)]">
-                  {templateMeta(r.templateId)?.name ?? r.templateId}
-                </span>
-              </button>
-            ))}
+            {derivedResumes.slice(0, 6).map(r => {
+              const tpl = templateMeta(r.templateId)
+              const tplLbl = isEn && tpl?.nameEn ? tpl.nameEn : tpl?.name ?? r.templateId
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => navigate({ page: 'editor', resumeId: r.id })}
+                  className="h-7 px-2.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] inline-flex items-center gap-1.5 text-[12px] text-[var(--ink-primary)] cursor-pointer transition-colors"
+                >
+                  <span className="truncate max-w-[150px] font-medium">{r.title || (isEn ? 'Tailored Resume' : '定制简历')}</span>
+                  <span className="text-[10.5px] text-[var(--ink-muted)] truncate max-w-[120px]">{tplLbl}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -807,8 +822,8 @@ export default function MasterManagerPage({
           value={q}
           onChange={setQ}
           controlSize="sm"
-          ariaLabel="搜索母库条目"
-          placeholder="搜索标题 / 时间 / 分支…"
+          ariaLabel={isEn ? 'Search Master CV entries' : '搜索母库条目'}
+          placeholder={isEn ? 'Search titles, dates, branches…' : '搜索标题 / 时间 / 分支…'}
           className="sm:w-52 shrink-0"
         />
       </div>
@@ -1183,42 +1198,46 @@ export default function MasterManagerPage({
               disabled={!effectiveMasterId || !newTitle.trim()}
               onClick={() => void handleAddItem()}
             >
-              添加到母库
+              {isEn ? 'Add to Master CV' : '添加到母库'}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2.5">
-            <Select label="所属分区" value={newSec} onChange={e => setNewSec(e.target.value as SectionKey)}>
+            <Select label={isEn ? 'Section' : '所属分区'} value={newSec} onChange={e => setNewSec(e.target.value as SectionKey)}>
               {SECTIONS.map(s => (
                 <option key={s} value={s}>
-                  {SEC_LABEL[s]}
+                  {sectionLabel(s, locale)}
                 </option>
               ))}
             </Select>
             <Input
-              label="条目标题"
-              placeholder="如：字节跳动 · 高级前端工程师 / 多模态论文研究"
+              label={isEn ? 'Entry Title' : '条目标题'}
+              placeholder={isEn ? 'e.g. Stripe · Senior Frontend Engineer' : '如：字节跳动 · 高级前端工程师 / 多模态论文研究'}
               value={newTitle}
               onChange={e => setNewTitle(e.target.value)}
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
             <Input
-              label="起止时间（可选）"
-              placeholder="如：2023.07 - 至今"
+              label={isEn ? 'Date Range (Optional)' : '起止时间（可选）'}
+              placeholder={isEn ? 'e.g. Jul 2023 – Present' : '如：2023.07 - 至今'}
               value={newPeriod}
               onChange={e => setNewPeriod(e.target.value)}
             />
             <div className="pt-4">
-              <Switch checked={newUnified} onCheckedChange={setNewUnified} label="标记为「通用必带」（如教育/技能）" />
+              <Switch
+                checked={newUnified}
+                onCheckedChange={setNewUnified}
+                label={isEn ? 'Mark as Core (auto-included when tailoring)' : '标记为「通用必带」（如教育/技能）'}
+              />
             </div>
           </div>
           <Textarea
-            label="原始母本内容（Markdown / 详述均可）"
+            label={isEn ? 'Origin Details (Markdown or free-form notes)' : '原始母本内容（Markdown / 详述均可）'}
             className="h-32 font-studio-mono text-xs"
-            placeholder="- 核心职责、方法与真实量化成果…"
+            placeholder={isEn ? '- Key responsibilities, approach, and measurable impact…' : '- 核心职责、方法与真实量化成果…'}
             value={newMd}
             onChange={e => setNewMd(e.target.value)}
           />
@@ -1230,8 +1249,12 @@ export default function MasterManagerPage({
         open={Boolean(editingItem)}
         onClose={() => setEditingId(null)}
         size="lg"
-        title={editingItem?.title || '编辑条目与分支'}
-        description="编辑基础信息，点击下方标签在原始母本与各岗位分支之间快速切换编辑，或用 AI 一键派生新表达分支。"
+        title={editingItem?.title || (isEn ? 'Edit Entry & Branches' : '编辑条目与分支')}
+        description={
+          isEn
+            ? 'Edit entry details, switch between origin and role branches below, or derive a tailored branch with AI.'
+            : '编辑基础信息，点击下方标签在原始母本与各岗位分支之间快速切换编辑，或用 AI 一键派生新表达分支。'
+        }
         footer={
           editingItem ? (
             <>
@@ -1242,10 +1265,10 @@ export default function MasterManagerPage({
                 className="mr-auto text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                 onClick={() => void handleDeleteItem(editingItem)}
               >
-                删除条目
+                {isEn ? 'Delete entry' : '删除条目'}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setEditingId(null)}>
-                关闭
+                {wc.common.close}
               </Button>
               <Button
                 variant="primary"
@@ -1268,7 +1291,7 @@ export default function MasterManagerPage({
                   setEditingId(null)
                 }}
               >
-                保存基础信息并关闭
+                {isEn ? 'Save & Close' : '保存基础信息并关闭'}
               </Button>
             </>
           ) : null
@@ -1289,26 +1312,26 @@ export default function MasterManagerPage({
                   <div className="grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)_170px] gap-2.5">
                     <Select
                       controlSize="sm"
-                      label="所属分区"
+                      label={isEn ? 'Section' : '所属分区'}
                       value={editSec}
                       onChange={e => setEditSec(e.target.value as SectionKey)}
                     >
                       {SECTIONS.map(s => (
                         <option key={s} value={s}>
-                          {SEC_LABEL[s]}
+                          {sectionLabel(s, locale)}
                         </option>
                       ))}
                     </Select>
                     <Input
                       controlSize="sm"
-                      label="条目标题"
+                      label={isEn ? 'Entry Title' : '条目标题'}
                       value={editTitle}
                       onChange={e => setEditTitle(e.target.value)}
                     />
                     <Input
                       controlSize="sm"
-                      label="起止时间"
-                      placeholder="如：2023.07 - 至今"
+                      label={isEn ? 'Date Range' : '起止时间'}
+                      placeholder={isEn ? 'e.g. Jul 2023 – Present' : '如：2023.07 - 至今'}
                       value={editPeriod}
                       onChange={e => setEditPeriod(e.target.value)}
                     />
@@ -1317,7 +1340,11 @@ export default function MasterManagerPage({
                     <Switch
                       checked={editUnified}
                       onCheckedChange={setEditUnified}
-                      label="标记为「通用必带」（按 JD 派生简历时优先保留，适合教育 / 技能等）"
+                      label={
+                        isEn
+                          ? 'Mark as Core (prioritized during JD tailoring, great for Education / Skills)'
+                          : '标记为「通用必带」（按 JD 派生简历时优先保留，适合教育 / 技能等）'
+                      }
                     />
                   </div>
                 </div>
@@ -1343,7 +1370,7 @@ export default function MasterManagerPage({
                               : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
                           }`}
                         >
-                          {v.kind === 'origin' ? `母本 · ${v.label}` : v.label}
+                          {v.kind === 'origin' ? `${isEn ? 'Origin' : '母本'} · ${v.label}` : v.label}
                         </button>
                       )
                     })}
@@ -1358,7 +1385,7 @@ export default function MasterManagerPage({
                       }`}
                     >
                       <Icon name="sparkles" size={12.5} />
-                      <span>AI 一键派生</span>
+                      <span>{isEn ? 'AI Derive' : 'AI 一键派生'}</span>
                     </button>
                     <button
                       type="button"
@@ -1371,7 +1398,7 @@ export default function MasterManagerPage({
                       }`}
                     >
                       <Icon name="plus" size={12.5} />
-                      <span>手动新增分支</span>
+                      <span>{isEn ? 'New Branch' : '手动新增分支'}</span>
                     </button>
                   </div>
 
@@ -1382,15 +1409,19 @@ export default function MasterManagerPage({
                         <div className="flex items-center gap-1.5">
                           <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
                           <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                            基于原始母本，AI 一键派生岗位专业表达分支
+                            {isEn
+                              ? 'Derive a role-tailored branch from Origin with AI'
+                              : '基于原始母本，AI 一键派生岗位专业表达分支'}
                           </h3>
                         </div>
                         <p className="text-[12px] text-[var(--ink-secondary)]">
-                          点击下方预设或输入目标岗位，AI 会保留真实事实并自动改写为贴合该岗位的专业表达，新增为独立分支。
+                          {isEn
+                            ? 'Pick a preset or enter a target role. AI preserves every factual detail while tailoring emphasis as a separate branch.'
+                            : '点击下方预设或输入目标岗位，AI 会保留真实事实并自动改写为贴合该岗位的专业表达，新增为独立分支。'}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {DERIVE_PRESETS.map(p => (
+                        {(isEn ? DERIVE_PRESETS_EN : DERIVE_PRESETS).map(p => (
                           <button
                             key={p}
                             type="button"
@@ -1405,9 +1436,13 @@ export default function MasterManagerPage({
                       <div className="flex items-center gap-2">
                         <Input
                           controlSize="sm"
-                          aria-label="自定义派生目标岗位"
+                          aria-label={isEn ? 'Custom target role' : '自定义派生目标岗位'}
                           wrapperClassName="flex-1"
-                          placeholder="或输入目标岗位 / 侧重（如：金融风控后端 / 申博套磁突出研究深度）"
+                          placeholder={
+                            isEn
+                              ? 'Or enter target role / focus (e.g. Staff Backend / Applied Scientist)'
+                              : '或输入目标岗位 / 侧重（如：金融风控后端 / 申博套磁突出研究深度）'
+                          }
                           value={deriveRole}
                           onChange={e => setDeriveRole(e.target.value)}
                         />
@@ -1419,13 +1454,17 @@ export default function MasterManagerPage({
                           disabled={!deriveRole.trim()}
                           onClick={() => void handleAiDeriveVariant()}
                         >
-                          生成新分支
+                          {isEn ? 'Generate Branch' : '生成新分支'}
                         </Button>
                       </div>
                       <Input
                         controlSize="sm"
-                        aria-label="额外风格或重点要求（可选）"
-                        placeholder="可选风格补充：如「控制在 3 条要点」「突出团队协作与降本增效」「英文专业表达」"
+                        aria-label={isEn ? 'Optional style hint' : '额外风格或重点要求（可选）'}
+                        placeholder={
+                          isEn
+                            ? 'Optional style hint: e.g. keep to 3 bullets, emphasize system scale'
+                            : '可选风格补充：如「控制在 3 条要点」「突出团队协作与降本增效」「英文专业表达」'
+                        }
                         value={deriveHint}
                         onChange={e => setDeriveHint(e.target.value)}
                       />
@@ -1434,15 +1473,15 @@ export default function MasterManagerPage({
                     <div className="rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--surface-card)] p-4 space-y-3">
                       <Input
                         controlSize="sm"
-                        label="新分支名称"
-                        placeholder="如：前端大厂版 / 后端高并发版 / 一页精简版"
+                        label={isEn ? 'Branch Name' : '新分支名称'}
+                        placeholder={isEn ? 'e.g. Frontend Focus / 1-Page Concise' : '如：前端大厂版 / 后端高并发版 / 一页精简版'}
                         value={newVarLabel}
                         onChange={e => setNewVarLabel(e.target.value)}
                       />
                       <Textarea
-                        label="Markdown 正文"
+                        label={isEn ? 'Markdown Content' : 'Markdown 正文'}
                         className="h-52 font-studio-mono text-[12.5px] leading-relaxed"
-                        placeholder="- 用 STAR 法则突出面向该岗位的核心成果…"
+                        placeholder={isEn ? '- Quantified impact tailored for this role…' : '- 用 STAR 法则突出面向该岗位的核心成果…'}
                         value={newVarMd}
                         onChange={e => setNewVarMd(e.target.value)}
                       />
@@ -1469,7 +1508,7 @@ export default function MasterManagerPage({
                             }
                           }}
                         >
-                          保存为新分支
+                          {isEn ? 'Save Branch' : '保存为新分支'}
                         </Button>
                       </div>
                     </div>
@@ -1493,17 +1532,23 @@ export default function MasterManagerPage({
           })()}
       </Dialog>
 
-      {/* 按 JD + 自选 200 套官方旗舰模板派生简历居中弹窗（替代窄侧边栏） */}
+      {/* 按 JD + 自选官方旗舰模板派生简历居中弹窗（替代窄侧边栏） */}
       <Dialog
         open={jdDrawerOpen}
         onClose={() => setJdDrawerOpen(false)}
         size="lg"
-        title="按目标岗位 JD 派生专属简历"
-        description="基于当前大简历全部经历与多分支，任选 200 套官方旗舰皮肤一键生成贴合 JD 的岗位简历。"
+        title={isEn ? 'Tailor Resume by Job Description' : '按目标岗位 JD 派生专属简历'}
+        description={
+          isEn
+            ? `Combine your Master CV experiences and branches with any of ${SORTED_CATALOG_ENTRIES.length} flagship templates to generate a tailored resume.`
+            : `基于当前大简历全部经历与多分支，任选 ${SORTED_CATALOG_ENTRIES.length} 套官方旗舰皮肤一键生成贴合 JD 的岗位简历。`
+        }
       >
         <div className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">目标成稿页数</span>
+            <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">
+              {isEn ? 'Target Page Count' : '目标成稿页数'}
+            </span>
             <div className="flex items-center gap-1.5">
               {([null, 1, 2] as const).map(n => (
                 <button
@@ -1517,7 +1562,7 @@ export default function MasterManagerPage({
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                   }`}
                 >
-                  {n === null ? '自适应' : `${n} 页`}
+                  {n === null ? (isEn ? 'Auto' : '自适应') : isEn ? `${n}P` : `${n} 页`}
                 </button>
               ))}
             </div>
@@ -1528,6 +1573,7 @@ export default function MasterManagerPage({
             items={items}
             variants={variants}
             allowTemplatePick
+            showClose={false}
             targetPages={jdTargetPages}
             onFetchVariants={async itemId => variants[itemId] ?? []}
             onGenerated={() => {

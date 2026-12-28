@@ -423,7 +423,7 @@ export default function DocsPage({
             <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-normal text-[var(--ink-primary)] leading-snug">
               {active.title}
             </h1>
-            <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{active.summary}</p>
+            <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{renderInlineCode(active.summary)}</p>
 
             {/* 本页小节快跳锚点 */}
             <div className="pt-1 flex flex-wrap gap-1.5">

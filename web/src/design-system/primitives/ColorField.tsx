@@ -81,7 +81,7 @@ export function ColorField({
   swatches = [],
   specialOptions = [],
   label,
-  ariaLabel = '选择颜色',
+  ariaLabel = 'Color',
   controlSize = 'sm',
   className = '',
 }: ColorFieldProps) {
@@ -128,7 +128,7 @@ export function ColorField({
   }
 
   const swatchColor = isHex ? value : specialHit?.previewColor || 'var(--action-primary-bg)'
-  const displayLabel = specialHit ? specialHit.label : isHex ? value.toUpperCase() : value || '未设置'
+  const displayLabel = specialHit ? specialHit.label : isHex ? value.toUpperCase() : value || 'Auto'
 
   return (
     <div className={`flex flex-col gap-1 ${className}`}>

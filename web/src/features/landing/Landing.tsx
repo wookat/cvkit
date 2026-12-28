@@ -17,7 +17,7 @@ import {
 } from '../../core/i18n'
 import { navigate } from '../../core/router'
 import { useTheme } from '../../core/theme'
-import { Accordion, Badge, BrandMark, Button, Icon, IconButton, SwatchPicker, Switch, type IconName } from '../../design-system'
+import { Accordion, Badge, BrandMark, Button, DropdownMenu, Icon, IconButton, SwatchPicker, Switch, type IconName } from '../../design-system'
 import { CATALOG_MAP, coverImgSrc } from '../resume/composer'
 import { LANDING_COPY, type GalleryCatKey, type HeroDemoBranch } from './landingCopy'
 
@@ -412,6 +412,33 @@ export default function Landing({
               size="sm"
               onClick={toggleDark}
             />
+            <div className="md:hidden">
+              <DropdownMenu
+                align="right"
+                widthClass="min-w-[184px]"
+                trigger={({ open, toggle }) => (
+                  <IconButton
+                    icon="menu"
+                    label={t('nav.templates')}
+                    variant={open ? 'secondary' : 'ghost'}
+                    size="sm"
+                    aria-expanded={open}
+                    aria-haspopup="menu"
+                    onClick={toggle}
+                  />
+                )}
+                items={[
+                  { id: 'tpls', label: t('nav.templates'), icon: 'layout-grid', onSelect: onEnter },
+                  { id: 'master', label: t('nav.master'), icon: 'layers', onSelect: goMaster },
+                  { id: 'resumes', label: t('nav.resumes'), icon: 'file-text', onSelect: onGoResumes },
+                  ...(onGoCommunity ? [{ id: 'comm', label: t('nav.communityShort'), icon: 'palette' as const, onSelect: onGoCommunity }] : []),
+                  ...(onGoDocs ? [{ id: 'docs', label: t('nav.docsShort'), icon: 'book-open' as const, onSelect: onGoDocs }] : []),
+                  isAuthed
+                    ? { id: 'account', label: userName || t('landing.nav.account'), icon: 'user', dividerBefore: true, onSelect: onGoAccount }
+                    : { id: 'login', label: t('nav.login'), icon: 'user', dividerBefore: true, onSelect: onLogin },
+                ]}
+              />
+            </div>
             {isAuthed ? (
               <button
                 type="button"
@@ -935,7 +962,9 @@ export default function Landing({
               {galleryIds.map((id, idx) => {
                 const meta = CATALOG_MAP[id]
                 if (!meta) return null
-                const displayName = !isZh && meta.nameEn ? meta.nameEn : meta.name
+                const displayName = !isZh && meta.nameEn
+                  ? meta.nameEn.replace(/^(?:EN|JP|KR|DE|FR|CN|DACH)\s+/i, '')
+                  : meta.name
                 return (
                   <button
                     key={id}
@@ -957,11 +986,11 @@ export default function Landing({
                         {t('tpl.useThis')} →
                       </span>
                     </div>
-                    <div className="pt-3 px-1 flex items-center justify-between gap-2">
-                      <div className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                    <div className="pt-2.5 sm:pt-3 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
+                      <div className="text-[13px] sm:text-[14px] font-semibold text-[var(--ink-primary)] truncate">
                         {displayName}
                       </div>
-                      <span className="flex items-center gap-1 text-[11px] font-studio-mono text-[var(--ink-muted)] shrink-0">
+                      <span className="flex items-center gap-1 text-[10.5px] sm:text-[11px] font-studio-mono text-[var(--ink-muted)] shrink-0">
                         PDF · DOCX
                       </span>
                     </div>

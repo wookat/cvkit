@@ -20,12 +20,14 @@ describe('functions/_i18nLanding 7-language Zero-JS rewriter (English root / + /
     expect(WEB_INDEX_HTML).toContain('Write once. Tailor to any role.')
   })
 
-  it('301 redirects legacy /en permanently to canonical English root /', async () => {
+  it('301 redirects legacy /en permanently to canonical English root / with an English lock hint cookie', async () => {
     const res = await getEnRoot({
       request: new Request('https://notecv.com/en'),
     } as Parameters<PagesFunction>[0])
     expect(res.status).toBe(301)
     expect(res.headers.get('location')).toBe('https://notecv.com/')
+    expect(res.headers.get('set-cookie')).toContain('cvkit_lang_hint=en')
+    expect(res.headers.get('cache-control')).toContain('no-store')
   })
 
   it.each([
