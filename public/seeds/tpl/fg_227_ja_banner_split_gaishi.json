@@ -1,0 +1,29 @@
+{
+  "name": "日本外资系通栏分栏技术经理",
+  "nameEn": "JP Gaishi Banner Split Eng Manager",
+  "slug": "cv-fg_227_ja_banner_split_gaishi",
+  "archetype": "banner-split-body",
+  "tier": "flagship",
+  "lang": "ja",
+  "region": "jp",
+  "scenarioId": "global-japan",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "executive",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Noto Sans JP",
+  "lineHeight": 21,
+  "tags": [
+    "外資系日本",
+    "通栏分栏",
+    "EM / テック",
+    "純日本語"
+  ],
+  "description": "外資系IT・日系グローバル企業向けのモダンなトップバナー＋2カラム構成。英語力と組織マネジメント実績を1枚で訴求。",
+  "content": "::: header\n::: cols 82L 18R\n# 藤本 誠一\n**エンジニアリングマネージャー（EM）** ｜ グローバル開発組織統括・クラウド分散プラットフォーム\n:location: 東京都港区 · :phone: 090-0000-0227 · :email: seiichi.fujimoto@example.jp\n:linkedin: [linkedin.com/in/seiichi-fujimoto](https://linkedin.com/in/seiichi-fujimoto) · :github: [github.com/sfujimoto-eng](https://github.com/sfujimoto-eng)\n|||\n![avatar](/images/avatars/executive-m.webp)\n:::\n:::\n::: main\n## 職務要約\n外資系SaaSおよび決済プラットフォーム企業にて11年以上のソフトウェア開発・組織マネジメント経験を有するエンジニアリングマネージャーです。日本・米国・シンガポールにまたがる多国籍エンジニア28名（4スクワッド）を統括し、DORA指標の可視化とクラウドFinOps施策により、リリース頻度 **3.4倍**・年間インフラ費 **1.1億円削減**・エンゲージメントスコア **88%** を達成してまいりました。\n\n## 職務経歴\n{66L 34R} **クラウドネクスサス・ジャパン株式会社** · Engineering Manager || 2022年7月 – 現在\n- **多国籍開発組織（28名・4チーム）統括：** 東京拠点の開発ハブ立ち上げを主導し、18ヶ月でシニアエンジニア16名を採用・定着（年間離職率 **3.5%**）。日米欧のPM・セキュリティ部門と英語で四半期ロードマップを策定。\n- **日本市場向けエンタープライズ基盤展開：** 金融・製造業向け監査ログおよびデータレジデンシー要件を6ヶ月で実装完了し、国内大企業22社の新規導入（年間ARR **+14.5億円**）を実現。\n- **開発生産性・FinOps・SRE改革：** DORA指標と自動カナリアリリースを導入し、変更障害率 **11.2% → 2.4%**、MTTR **68分 → 14分** へ改善。EKSスポット活用でAWS費を年 **1.1億円（-31%）** 削減。\n\n{66L 34R} **グローバルペイテック株式会社** · Staff Engineer / Tech Lead || 2019年4月 – 2022年6月\n- **クロスボーダー決済API刷新：** 10名チームの技術リードとしてGo・gRPCマイクロサービスへ段階移行。秒間 **12,000リクエスト** 下でもp99応答 **110ms以内**・稼働率 **99.99%** を維持。\n- **多通貨精算自動化パイプライン構築：** Kafkaイベント駆動基盤と自動突合ジョブを設計し、経理チームの精算工数を **月140時間削減**、アジア6市場展開リードタイムを半減。\n- **エンジニア育成と技術標準化：** RFC設計レビュー制度とシニア昇格ガイドラインを策定し、配下エンジニア3名をテックリードへ育成。\n\n{66L 34R} **株式会社アークデータシステムズ** · Senior Software Engineer || 2015年4月 – 2019年3月\n- **分散データ分析基盤の開発：** Java・TypeScript・AWSで顧客行動基盤を設計し、パーティション最適化によりバッチ処理を **4.5時間 → 38分（-86%）** へ高速化。\n- **CI/CD自動化と品質強化：** 自動E2Eテスト基盤を構築し、大型アップデート時の本番不具合を前年比 **72%削減**。\n\n## 技術・マネジメント領域\n- **組織マネジメント:** 採用戦略、1on1・評価制度運用、OKR策定、日米シンガポール越境チーム運営、予算・ベンダー管理\n- **アーキテクチャ:** 分散システム、マイクロサービス、イベント駆動設計、Zero Trust、FinOps最適化\n- **主要技術スタック:** `Go`, `Java`, `TypeScript`, `AWS`, `Kubernetes`, `Terraform`, `Kafka`, `PostgreSQL`, `Datadog`\n- **開発プロセス:** Agile / Scrum、DORA指標改善、SRE / SLO設計、インシデントマネジメント\n\n## 学歴\n- **大阪大学大学院** 情報科学研究科 博士前期課程 修了（2013年4月 – 2015年3月）\n- **大阪大学** 基礎工学部 情報科学科 卒業（2009年4月 – 2013年3月）\n\n## 語学・資格\n- **英語:** ビジネス上級（TOEIC L&R **960点**・米国本社エグゼクティブ報告および英語採用面接を日常実施）\n- **資格:** AWS Certified Solutions Architect – Professional / PMP（Project Management Professional）\n- **外部発信:** Engineering Manager Meetup Tokyo 2025 登壇（越境開発組織のスケーリング事例）\n:::\n"
+}

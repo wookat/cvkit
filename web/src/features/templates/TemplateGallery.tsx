@@ -1,4 +1,4 @@
-// 旗舰模板社区：官方旗舰 (200) · 社区原创 · 我的收藏 | 四态排序（默认推荐/猜你喜欢/使用最多/最热门）| 正交四轴筛选（6 纯语种 × 8 场景 × 7 行业 × 7 风格）
+// 旗舰模板社区：官方旗舰 (240) · 社区原创 · 我的收藏 | 四态排序（默认推荐/猜你喜欢/使用最多/最热门）| 正交五维筛选（6 纯语种 × 6 版式结构 × 8 场景 × 7 行业 × 7 风格）
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
 import { DEFAULT_TEMPLATE_ID, type TemplateLang } from '../../../../shared/templateCatalogMeta'
@@ -18,12 +18,14 @@ import { buildAffinityProfile, recordTemplateSignal } from './affinity'
 import {
   cleanCardTags,
   INDUSTRY_AXES,
+  LAYOUT_FAMILY_IDS,
   matchCatalogEntry,
   SCENARIO_AXES,
   SCENARIO_PRESETS,
   sortTemplates,
   STYLE_AXES,
   TEMPLATE_LANGUAGES,
+  type LayoutFamilyId,
   type ScenarioPreset,
   type TemplateFilterState,
   type TemplateSortMode,
@@ -46,6 +48,7 @@ const STYLE_EN_MAP: Readonly<Record<string, string>> = Object.fromEntries(
 )
 
 const GLOBAL_QUICK_PRESETS: ReadonlyArray<ScenarioPreset> = [
+  { id: 'sidebar', labelZh: '双栏侧边栏', labelEn: 'Sidebar & Split', filter: { layout: 'sidebar' } },
   { id: 'tech', labelZh: '技术研发', labelEn: 'Tech & Eng', filter: { industry: 'tech-ai' } },
   { id: 'finance', labelZh: '金融与咨询', labelEn: 'Finance & Consulting', filter: { industry: 'finance-biz' } },
   { id: 'product', labelZh: '产品与数据', labelEn: 'Product & Data', filter: { industry: 'product-data' } },
@@ -217,6 +220,7 @@ export default function TemplateGallery({
       filter.scenarioGroup ||
       filter.industry ||
       filter.style ||
+      filter.layout ||
       filter.withPhoto ||
       filter.multiPage ||
       filter.letterOnly ||
@@ -367,6 +371,7 @@ export default function TemplateGallery({
   )
 
   const granularFilterCount =
+    (filter.layout ? 1 : 0) +
     (filter.scenarioGroup ? 1 : 0) +
     (filter.industry ? 1 : 0) +
     (filter.style ? 1 : 0) +
@@ -533,6 +538,33 @@ export default function TemplateGallery({
                           <Button variant="ghost" size="xs" icon="x" onClick={close} aria-label={wc.common.close} />
                         </div>
                       </div>
+
+                    {/* 版式结构（双栏侧边栏 / 通栏卡片 / 瑞士德式左栏 / 时间轴 / 日韩表格 / 单栏） */}
+                    <div className="space-y-1.5">
+                      <div className="text-[12px] font-medium text-[var(--ink-muted)]">{wc.templates.layoutAxis}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {LAYOUT_FAMILY_IDS.map((layoutId: LayoutFamilyId) => {
+                          const selected = filter.layout === layoutId
+                          return (
+                            <button
+                              key={layoutId}
+                              type="button"
+                              onClick={() => {
+                                setActiveScenario('')
+                                setFilter(prev => ({ ...prev, layout: selected ? undefined : layoutId }))
+                              }}
+                              className={`h-7 px-3 rounded-full text-[12px] cursor-pointer transition-colors ${
+                                selected
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)]'
+                              }`}
+                            >
+                              {wc.templates.layouts[layoutId]}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
 
                     {/* 场景 */}
                     <div className="space-y-1.5">

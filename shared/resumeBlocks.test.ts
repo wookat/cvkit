@@ -18,10 +18,10 @@ const readSeedMd = (id: string): string => {
   return String(raw.content || '')
 }
 
-describe('shared/resumeBlocks bidirectional lossless engine (200 flagship templates)', () => {
-  it('round-trips ALL 200 template seeds byte-identically when untouched and produces ZERO raw fallback sections', () => {
+describe('shared/resumeBlocks bidirectional lossless engine (240 flagship templates)', () => {
+  it('round-trips ALL 240 template seeds byte-identically when untouched and produces ZERO raw fallback sections', () => {
     const ids = Object.keys(catalog)
-    expect(ids).toHaveLength(200)
+    expect(ids).toHaveLength(240)
 
     for (const id of ids) {
       const md = readSeedMd(id)
@@ -41,7 +41,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (200 flagship templa
       expect(doc.sections.length, `no sections parsed on ${id}`).toBeGreaterThanOrEqual(1)
     }
 
-    // Spot-check all 6 pure languages (zh, en, ja, ko, de, fr) & table/photo structures
+    // Spot-check all 6 pure languages (zh, en, ja, ko, de, fr) & diverse envelopes (split-page, sidebar-rows, main-wrap, standard)
     for (const id of [
       'fg_26_cn_tech_senior',
       'fg_01_ivy_classic',
@@ -49,6 +49,13 @@ describe('shared/resumeBlocks bidirectional lossless engine (200 flagship templa
       'fg_189_ko_backend_swe',
       'fg_195_de_automotive_eng',
       'fg_198_fr_luxury_brand',
+      'fg_201_cn_sidebar_dark_tech',
+      'fg_207_cn_banner_split_exec',
+      'fg_218_en_swiss_marginalia_uk',
+      'fg_223_ja_rirekisho_jis_grad',
+      'fg_229_ko_profile_table_swe',
+      'fg_233_de_lebenslauf_it',
+      'fg_237_fr_cv_moderne_tech',
     ]) {
       const d = parseMarkdownToBlocks(readSeedMd(id))
       expect(d.header.name.trim().length, `missing name on ${id}`).toBeGreaterThan(1)
@@ -149,7 +156,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (200 flagship templa
     expect(outTbl).toContain('测试修改 ｜ 值')
   })
 
-  it('dirty-serializes ALL 200 seeds cleanly with ZERO **** double-bold and ZERO syntax leaks', () => {
+  it('dirty-serializes ALL 240 seeds cleanly with ZERO **** double-bold and ZERO syntax leaks', () => {
     const ids = Object.keys(catalog)
     for (const id of ids) {
       const md = readSeedMd(id)

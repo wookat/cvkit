@@ -1,0 +1,29 @@
+{
+  "name": "模块卡片英文初创全栈产品研发",
+  "nameEn": "EN Bento Card Startup Engineer",
+  "slug": "cv-fg_221_en_bento_startup",
+  "archetype": "cn-bento-card",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#2563EB",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "Bento Cards",
+    "Startup SWE",
+    "US Letter",
+    "Modern Grid"
+  ],
+  "description": "Clean modular card resume with subtle bordered panels and side-by-side bottom bento cards for fast-moving startup roles.",
+  "content": "::: header\n# Jordan Patel\n**Founding Product Engineer · AI Workflows & Real-Time Web**\n:location: San Francisco, CA · :phone: (415) 555-0221 · :email: jordan.patel@example.com · :github: [github.com/jpatel-builds](https://github.com/jpatel-builds) · :globe: [jordanpatel.dev](https://jordanpatel.dev)\n:::\n::: main\n## Summary\nFounding full-stack engineer shipping 0→1 AI developer tools and multiplayer SaaS in `TypeScript`, `React`, and `Go`.\n\n## Experience\n{72L 28R} **Looma AI (Series A, 18 Eng)** · Founding Product Engineer || Feb 2023 – Present\n- Built the collaborative prompt canvas and eval workbench (`React`, `CRDTs`, `Workers`) from zero to **24K weekly devs** and **$4.8M ARR**.\n- Engineered streaming multi-model inference with semantic caching (`Redis`, `pgvector`), cutting latency **3.4s → 890ms** and LLM spend **41%**.\n- Shipped team workspaces, `Stripe` metered billing, and SOC 2 trails, lifting conversion **2.8% → 7.4%** while hiring 5 engineers.\n\n{72L 28R} **Canopy Workflow (Acquired)** · Senior Full-Stack Engineer || Jun 2021 – Jan 2023\n- Scaled the visual workflow builder (`Next.js`, `Node.js`, `Postgres`) from **80K to 4.2M daily runs** at **99.97%** success and **-84%** frame drops.\n- Launched instant sandbox templates lifting Day-7 activation **+26%** and cutting setup to **2.5 min**.\n\n{72L 28R} **Stride Developer Tools** · Software Engineer || Jul 2019 – May 2021\n- Shipped PR previews and live logs (`TypeScript`, `Go`) for **6,500 teams**, cutting tickets **39%** and schema bugs **62%**.\n\n## Selected Launches\n{72L 28R} **StateMesh** — Local-First React Sync Engine (`TypeScript`) || 1.3k GitHub Stars\n- Optimistic IndexedDB sync with sub-20ms WebSocket delta broadcast.\n{72L 28R} **EvalBench** — LLM Prompt Regression CLI (`TypeScript`, `SQLite`) || 680 GitHub Stars\n- Deterministic rubric diffs (latency, cost, accuracy) in GitHub Actions PRs.\n\n## Technical Stack\n- **Frontend:** `TypeScript` `React` `Next.js` `Tailwind` `WebSockets`\n- **Backend:** `Node.js` `Go` `Python` `PostgreSQL` `Redis` `tRPC`\n- **Cloud & AI:** `Cloudflare Workers` `AWS` `Stripe` `pgvector` `Evals`\n\n## Education & Community\n- **Georgia Tech** — B.S. Computer Science (2019), GPA 3.84\n- **Advisory:** Technical Mentor to 3 YC W24 / S24 Seed Teams\n- **Award:** 1st Place, SF AI Systems Buildathon (2024)\n- **Writing:** *Local-First Web Notes* blog (18k readers)\n:::\n"
+}

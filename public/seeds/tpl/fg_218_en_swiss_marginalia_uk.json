@@ -1,0 +1,29 @@
+{
+  "name": "瑞士左栏格英文伦敦架构与设计",
+  "nameEn": "EN Swiss Marginalia Grid (UK/EU)",
+  "slug": "cv-fg_218_en_swiss_marginalia_uk",
+  "archetype": "swiss-marginalia",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Swiss Grid",
+    "Marginalia",
+    "UK/EU A4",
+    "Minimalist"
+  ],
+  "description": "Authentic Swiss International Style two-column marginalia layout with uppercase left section labels and razor-sharp alignment.",
+  "content": "::: header\n# Arthur Pendelton\n**Associate Principal Architect · Civic Timber & Adaptive Reuse (ARB / RIBA)**\n:location: London, UK · :phone: +44 20 7946 0218 · :email: arthur@pendeltonstudio.uk · :globe: [pendeltonstudio.uk](https://pendeltonstudio.uk) · :linkedin: [linkedin.com/in/apendelton](https://linkedin.com/in/apendelton)\n:::\n::: main\n::: cols\n## Profile\n|||\nARB-registered British architect with 10 years delivering mass-timber cultural venues, low-carbon civic masterplans, and heritage adaptive reuse across the UK and Northern Europe across RIBA Stages 1–6.\n:::\n::: cols\n## Experience\n|||\n{70L 30R} **Thames & Ward Architects, London** · Associate Principal || 2021 – Present\n- Lead a 16-architect studio delivering £140M+ in civic commissions across London, Bristol, and Copenhagen, winning **4 of 6** invited competitions.\n- Directed RIBA Stages 2–5 on a 12,400 m² CLT civic library, cutting upfront carbon to **412 kgCO₂e/m² (-39% vs. RIBA 2030)** while finishing **£1.4M under budget**.\n- Standardized parametric `Revit` / `Grasshopper` facade clash checks across 5 consultants, cutting contractor RFIs by **46%**.\n\n{70L 30R} **Hawthorne Spatial Studio, London** · Senior Architect || 2018 – 2021\n- Led adaptive reuse of a Grade II Victorian warehouse into 8,800 m² zero-fossil workspace achieving **BREEAM Outstanding** and **NABERS 5.5★** ratings.\n- Secured unanimous planning consent with Islington Council and Historic England **11 weeks ahead** of schedule while mentoring 5 Part II assistants.\n\n{70L 30R} **Birkbeck & Co. Urbanism, Manchester** · Designer || 2015 – 2018\n- Delivered Stage 3 packages and daylight models for a 420-home riverside precinct (+34% public green space) and wayfinding standards across 3 Northern rail hubs.\n:::\n::: cols\n## Selected Works\n|||\n{70L 30R} **Southwark Timber Pavilion** — Cultural Venue, £38M || 2024\n- Winner, **RIBA London Award 2024**; 2,800 m² demountable glulam auditorium.\n{70L 30R} **Clerkenwell Exchange** — Heritage Reuse, £54M || 2021\n- Shortlisted, **AJ Retrofit Award**; retained **89%** of primary Victorian masonry.\n{70L 30R} **Bristol Harbourside Library** — Civic Masterplan, £48M || In Delivery\n- Net-zero operational public archive pairing passive stack ventilation with rainwater attenuation.\n:::\n::: cols\n## Education\n|||\n{70L 30R} **Architectural Association (AA)** — Diploma & ARB Part III || 2013 – 2015\n- Honors Pass; Venice Architecture Biennale thesis exhibitor.\n{70L 30R} **University of Cambridge** — B.A. Architecture, First Class || 2010 – 2013\n- Leslie Martin Structural Prize; St John's College Scholar.\n:::\n::: cols\n## Capabilities\n|||\n- **BIM & Design:** `Revit`, `Rhino 3D`, `Grasshopper`, `AutoCAD`, `Enscape`, `One Click LCA`\n- **Accreditation:** ARB / RIBA Chartered Architect · Certified Passivhaus Designer · Visiting Critic, UCL Bartlett\n:::\n:::\n"
+}

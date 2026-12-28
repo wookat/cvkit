@@ -24,6 +24,7 @@ export interface WorkspaceCopy {
   }
   templates: {
     presets: {
+      sidebar: string
       tech: string
       finance: string
       product: string
@@ -31,6 +32,15 @@ export interface WorkspaceCopy {
       phd: string
       exec: string
       multipage: string
+    }
+    layoutAxis: string
+    layouts: {
+      sidebar: string
+      'banner-bento': string
+      'swiss-grid': string
+      timeline: string
+      'regional-native': string
+      'classic-single': string
     }
     noCommunity: string
     noFavorites: string
@@ -283,6 +293,7 @@ const EN: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: 'Sidebar & Split',
       tech: 'Tech & Eng',
       finance: 'Finance & Consulting',
       product: 'Product & Data',
@@ -290,6 +301,15 @@ const EN: WorkspaceCopy = {
       phd: 'PhD & Academic',
       exec: 'Executive',
       multipage: '2–3 Pages',
+    },
+    layoutAxis: 'Layout Structure',
+    layouts: {
+      sidebar: 'Two-Column Sidebar',
+      'banner-bento': 'Banner & Bento Grid',
+      'swiss-grid': 'Swiss / DIN Left-Rail',
+      timeline: 'Timeline Spine',
+      'regional-native': 'JP / KR Structured Form',
+      'classic-single': 'Classic Single-Column',
     },
     noCommunity: 'No community templates yet',
     noFavorites: 'No saved templates yet',
@@ -542,6 +562,7 @@ const ZH: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: '双栏侧边栏',
       tech: '技术研发',
       finance: '金融与咨询',
       product: '产品与数据',
@@ -549,6 +570,15 @@ const ZH: WorkspaceCopy = {
       phd: '申博与学术',
       exec: '高管与管理',
       multipage: '2–3 页深度履历',
+    },
+    layoutAxis: '版式结构',
+    layouts: {
+      sidebar: '双栏侧边栏',
+      'banner-bento': '通栏分栏 / 卡片网格',
+      'swiss-grid': '瑞士 / 德式左栏格',
+      timeline: '纵贯时间轴',
+      'regional-native': '日韩原生表格式',
+      'classic-single': '经典单栏 ATS',
     },
     noCommunity: '还没有已上架的社区原创模板',
     noFavorites: '还没有收藏任何模板',
@@ -798,6 +828,7 @@ const ZH_TW: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: '雙欄側邊欄',
       tech: '技術研發',
       finance: '金融與顧問',
       product: '產品與數據',
@@ -805,6 +836,15 @@ const ZH_TW: WorkspaceCopy = {
       phd: '碩博與學術',
       exec: '高階管理',
       multipage: '2–3 頁深度履歷',
+    },
+    layoutAxis: '版式結構',
+    layouts: {
+      sidebar: '雙欄側邊欄',
+      'banner-bento': '通欄分欄 / 卡片網格',
+      'swiss-grid': '瑞士 / 德式左欄格',
+      timeline: '縱貫時間軸',
+      'regional-native': '日韓原生表格式',
+      'classic-single': '經典單欄 ATS',
     },
     noCommunity: '尚無已上架的社群原創範本',
     noFavorites: '尚未收藏任何範本',
@@ -1038,6 +1078,7 @@ const JA: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: '2カラム・サイドバー',
       tech: 'IT・エンジニア',
       finance: '金融・コンサル',
       product: '企画・データ',
@@ -1045,6 +1086,15 @@ const JA: WorkspaceCopy = {
       phd: '研究・アカデミック',
       exec: 'マネジメント',
       multipage: '2〜3ページ',
+    },
+    layoutAxis: 'レイアウト構造',
+    layouts: {
+      sidebar: '2カラム・サイドバー',
+      'banner-bento': 'バナー＋2カラム / カード',
+      'swiss-grid': 'スイス・DIN 左見出し',
+      timeline: 'タイムライン形式',
+      'regional-native': 'JIS 履歴書・職務経歴書',
+      'classic-single': '定番1カラム ATS',
     },
     noCommunity: 'コミュニティテンプレートはまだありません',
     noFavorites: 'お気に入りのテンプレートはまだありません',
@@ -1286,6 +1336,7 @@ const KO: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: '2단 사이드바',
       tech: '개발 · 엔지니어링',
       finance: '금융 · 컨설팅',
       product: '기획 · 데이터',
@@ -1293,6 +1344,15 @@ const KO: WorkspaceCopy = {
       phd: '석박사 · 학술',
       exec: '리더십 · 임원',
       multipage: '2~3페이지',
+    },
+    layoutAxis: '레이아웃 구조',
+    layouts: {
+      sidebar: '2단 사이드바',
+      'banner-bento': '배너 분할 / 벤토 카드',
+      'swiss-grid': '스위스·DIN 좌측 레이블',
+      timeline: '타임라인형',
+      'regional-native': '한국·일본 표 형식',
+      'classic-single': '클래식 1단 ATS',
     },
     noCommunity: '등록된 커뮤니티 템플릿이 아직 없습니다',
     noFavorites: '저장한 템플릿이 아직 없습니다',
@@ -1532,6 +1592,7 @@ const DE: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: 'Seitenleiste',
       tech: 'Tech & IT',
       finance: 'Finanzen & Beratung',
       product: 'Produkt & Daten',
@@ -1539,6 +1600,15 @@ const DE: WorkspaceCopy = {
       phd: 'Forschung & Lehre',
       exec: 'Führungskräfte',
       multipage: '2–3 Seiten',
+    },
+    layoutAxis: 'Layout-Struktur',
+    layouts: {
+      sidebar: 'Zweispaltige Seitenleiste',
+      'banner-bento': 'Banner-Split & Bento-Karten',
+      'swiss-grid': 'DIN / Schweizer Raster',
+      timeline: 'Zeitleiste',
+      'regional-native': 'JP / KR Tabellenform',
+      'classic-single': 'Klassisch einspaltig',
     },
     noCommunity: 'Noch keine Community-Vorlagen',
     noFavorites: 'Noch keine gespeicherten Vorlagen',
@@ -1777,6 +1847,7 @@ const FR: WorkspaceCopy = {
   },
   templates: {
     presets: {
+      sidebar: 'Colonne latérale',
       tech: 'Tech & Ingénierie',
       finance: 'Finance & Conseil',
       product: 'Produit & Data',
@@ -1784,6 +1855,15 @@ const FR: WorkspaceCopy = {
       phd: 'Recherche & Doctorat',
       exec: 'Direction',
       multipage: '2–3 pages',
+    },
+    layoutAxis: 'Structure de mise en page',
+    layouts: {
+      sidebar: 'Colonne latérale (2 col.)',
+      'banner-bento': 'Bannière + Grille Bento',
+      'swiss-grid': 'Grille Suisse / DIN',
+      timeline: 'Chronologie visuelle',
+      'regional-native': 'Formats JP / KR',
+      'classic-single': 'Classique 1 colonne ATS',
     },
     noCommunity: 'Aucun modèle communautaire pour le moment',
     noFavorites: 'Aucun modèle favori pour le moment',

@@ -577,7 +577,7 @@ export async function withChromeCdp(fn) {
 
 async function loadMthBundle() {
   mkdirSync(resolve(ROOT, '.cache'), { recursive: true })
-  const bundlePath = resolve(ROOT, '.cache/mth-bundle.mjs')
+  const bundlePath = resolve(ROOT, `.cache/mth-bundle-${process.pid}.mjs`)
   const esbuildBin = resolve(ROOT, 'node_modules/.bin/esbuild' + (process.platform === 'win32' ? '.cmd' : ''))
   if (process.platform === 'win32') {
     execFileSync(
@@ -592,7 +592,9 @@ async function loadMthBundle() {
       { cwd: ROOT, stdio: 'pipe' },
     )
   }
-  return import(`${pathToFileURL(bundlePath).href}?v=${Date.now()}`)
+  const mod = await import(`${pathToFileURL(bundlePath).href}?v=${Date.now()}`)
+  try { rmSync(bundlePath, { force: true }) } catch {}
+  return mod
 }
 
 function buildTemplateDocumentHtml(spec, seedMd, createResumePaper) {

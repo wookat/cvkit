@@ -1,0 +1,29 @@
+{
+  "name": "右栏双拼英文数据科学专家",
+  "nameEn": "EN Right Rail Data Science Lead",
+  "slug": "cv-fg_215_en_sidebar_right_data",
+  "archetype": "sidebar-right-rail",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "structured",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "Right Sidebar",
+    "Data Science",
+    "US Letter",
+    "Photo-Free"
+  ],
+  "description": "Two-column right-rail US Letter resume putting experimentation & ML impact on the prime left and stack/education on the right.",
+  "content": "::: cols\n::: header\n# Trevor Nguyen\n**Lead Data Scientist**\n:location: Austin, TX\n:phone: (512) 555-0215\n:email: trevor.nguyen@example.com\n:github: [github.com/tnguyen-ds](https://github.com/tnguyen-ds)\n:linkedin: [linkedin.com/in/trevornguyen-ds](https://linkedin.com/in/trevornguyen-ds)\n\n### Technical Stack\n- **Languages:** `Python` `SQL` `R` `Scala`\n- **ML & Causal:** `PyTorch` `LightGBM` `XGBoost` `DoWhy` `Stan`\n- **Data Infra:** `Spark` `Snowflake` `dbt` `Airflow` `Kafka`\n- **MLOps:** `MLflow` `FastAPI` `Feast` `Ray` `AWS`\n\n### Education\n- **UT Austin** — M.S. Statistics & Data Science (2016–2018)\n- **UC San Diego** — B.S. Applied Math, Cum Laude (2012–2016)\n\n### Publications & Talks\n- *Bayesian Geo-Lift Under Sparse Markets*, KDD Applied (2023)\n- PyData Austin — Variance Reduction with CUPED (2024)\n- Data Council — Graph Features in Real-Time Fraud (2023)\n\n### Domain Strengths\n- Real-time fraud & credit risk scoring\n- Causal inference & geo-experimentation\n- Neural ranking & demand forecasting\n:::\n|||\n## Summary\nLead data scientist with 7+ years turning causal inference, gradient-boosted risk models, and neural ranking systems into measurable P&L lift across fintech and retail. Mentors 6 scientists and partners with platform engineering to own models from offline research through low-latency `AWS` serving.\n\n## Experience\n{68L 32R} **Cinder Financial** · Lead Data Scientist, Risk || Feb 2022 – Present\n- Architected a real-time fraud ensemble (`LightGBM`, graph features, `Feast`) scoring **14M daily events** under **28ms p99**, cutting chargebacks **$9.4M/yr (-37%)** at flat false-positive rates.\n- Built a survival-analysis underwriting model for thin-file SMBs, lifting approvals **+11.5%** at constant 90-day delinquency (**$64M** incremental originations).\n- Standardized CUPED variance reduction and sequential testing (`Python`, `Snowflake`, `dbt`), shrinking A/B test runtime **42%** for 30+ analysts.\n- Delivered SHAP explainability and drift alerts (`MLflow`), passing OCC model-risk audits with zero high-severity findings.\n\n{68L 32R} **Harborline Retail** · Senior Data Scientist || Aug 2019 – Jan 2022\n- Deployed a two-tower neural retrieval pipeline (`PyTorch`, `Spark`, `Faiss`) for 4.2M shoppers, lifting add-to-cart rate **+16.8%** and annual gross margin **$11.2M**.\n- Built hierarchical Bayesian demand forecasting across 48K SKUs and 9 depots, cutting stockout days **24%** and saving **$3.8M** in holding costs.\n- Ran synthetic-control geo-tests across 65 DMAs, reallocating **$7.5M** in ad spend for **+22%** blended ROAS lift.\n\n{68L 32R} **SignalGrid Media** · Data Scientist, Attribution || Jul 2018 – Jul 2019\n- Built multi-touch Markov attribution pipelines in `PySpark` processing **1.8B weekly ad impressions**, lifting quarterly media-mix forecast accuracy from **81% to 93%**.\n- Designed cohort LTV dashboards (`SQL`, `Looker`) guiding lifecycle retention campaigns that cut 60-day subscriber churn by **4.1 percentage points**.\n- Automated daily anomaly detection on ad-auction bidding logs (`Python`, `Airflow`), recovering **$1.4M** in misattributed partner spend.\n\n## Selected ML Systems\n{76L 24R} **CausalLift** — Geo-Holdout Incrementality (`Python`) || Internal OSS\n- Automated market matching, power simulation, and Bayesian structural time-series evaluation adopted by 4 growth squads across **90+ annual campaigns**.\n\n{72L 28R} **FraudGraph** — Streaming Entity Resolution (`Kafka`, `Ray`) || Production\n- Computes 2-hop device, BIN, and address velocity embeddings in **12ms**, catching coordinated synthetic-identity rings **4.6x earlier** than rule-based triggers.\n:::\n"
+}

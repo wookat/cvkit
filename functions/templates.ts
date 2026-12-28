@@ -1,4 +1,4 @@
-// /templates 边缘同源 HTML 注入：保留 SPA 交互画廊，同时向搜索引擎与 AI 爬虫直出 200 套多语种模板目录 + CollectionPage/ItemList Schema
+// /templates 边缘同源 HTML 注入：保留 SPA 交互画廊，同时向搜索引擎与 AI 爬虫直出 240 套多语种多版式模板目录 + CollectionPage/ItemList Schema
 import catalog from '../web/src/features/templates/catalog.json'
 import { coverHref } from '../shared/compose'
 import { esc } from './_seo/render'
@@ -68,9 +68,9 @@ export const onRequestGet: PagesFunction = async context => {
       {
         '@type': 'CollectionPage',
         '@id': `${origin}/templates#page`,
-        name: '200 Free ATS Resume Templates (6 Languages · US Letter & A4) | NoteCV',
+        name: '240 Free ATS Resume Templates (6 Languages · US Letter & A4) | NoteCV',
         description:
-          'Browse 200 original ATS-safe resume templates across English, Chinese, Japanese, Korean, German, and French. Edit without sign-up and export selectable PDF & editable Word (.docx) free.',
+          'Browse 240 original ATS-safe resume templates across English, Chinese, Japanese, Korean, German, and French — including sidebars, banner-split grids, Swiss grids, timelines, JIS Rirekisho, and DIN Lebenslauf. Edit without sign-up and export selectable PDF & editable Word (.docx) free.',
         url: `${origin}/templates`,
         inLanguage: ['en', 'zh-CN', 'ja', 'ko', 'de', 'fr'],
       },
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction = async context => {
 
   const snapshotHtml = spaSnapshotShell(`
     <section style="padding:26px 0 16px">
-      <h1 style="font-size:30px;line-height:1.25;margin:0 0 12px">200 Free ATS-Friendly Resume Templates (6 Languages · US Letter &amp; A4)</h1>
+      <h1 style="font-size:30px;line-height:1.25;margin:0 0 12px">240 Free ATS-Friendly Resume Templates (6 Languages · US Letter &amp; A4)</h1>
       <p style="font-size:15.5px;color:#4B586E;margin:0 0 14px">
         NoteCV provides ${entries.length} pixel-calibrated, ATS-clean resume templates across English, Chinese, Japanese, Korean, German, and French — supporting instant US Letter &amp; A4 switching, Master CV Archive branching, and free selectable PDF, PNG, editable Word (.docx), and Markdown export with zero login paywalls.
       </p>
@@ -110,8 +110,8 @@ export const onRequestGet: PagesFunction = async context => {
   return serveSpaSeo(context, {
     canonicalPath: '/templates',
     lang: 'en',
-    title: '200 Free ATS Resume Templates (6 Languages · PDF & Word) | NoteCV',
-    desc: 'Explore 200 original ATS-clean resume templates in English, Chinese, Japanese, Korean, German, and French. No sign-up, US Letter & A4, free PDF and editable Word (.docx) export.',
+    title: '240 Free ATS Resume Templates (6 Languages · PDF & Word) | NoteCV',
+    desc: 'Explore 240 original ATS-clean resume templates in English, Chinese, Japanese, Korean, German, and French — sidebars, Swiss grids, timelines, JIS Rirekisho, DIN Lebenslauf & more. Free PDF and editable Word (.docx) export.',
     keywords: 'resume templates,free ATS resume templates,CV templates,US Letter resume,A4 CV,NoteCV,轻记简历,免费简历模板',
     jsonLd,
     snapshotHtml,

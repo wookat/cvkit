@@ -1,0 +1,29 @@
+{
+  "name": "韩企表格式左照全栈开发简历",
+  "nameEn": "KR Structured Table Full-Stack SWE",
+  "slug": "cv-fg_229_ko_profile_table_swe",
+  "archetype": "kr-profile-table",
+  "tier": "flagship",
+  "lang": "ko",
+  "region": "kr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "executive",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Noto Sans KR",
+  "lineHeight": 21,
+  "tags": [
+    "韩企表格",
+    "左照版式",
+    "풀스택",
+    "순수 한국어"
+  ],
+  "description": "한국 대기업·IT 기업에 익숙한 좌측 증명사진＋핵심 역량 요약 테이블 구조의 한국어 개발자 이력서.",
+  "content": "::: header\n::: cols 20L 80L\n![avatar](/images/avatars/tech-m.webp)\n|||\n# 강현우\n**시니어 풀스택 개발자 · 커머스·핀테크 플랫폼 아키텍처 (경력 6년)**\n:location: 서울 서초구 · :phone: 010-0000-0229 · :email: hyunwoo.kang@example.kr\n:github: [github.com/hwkang-dev](https://github.com/hwkang-dev) · :globe: [hwkang.example.kr](https://hwkang.example.kr)\n:::\n:::\n\n## 핵심 역량 요약\n| 구분 | 주요 역량 및 보유 기술 | 숙련도 / 실적 |\n| :--- | :--- | :--- |\n| Frontend / Web | `TypeScript`, `React`, `Next.js`, `TanStack Query`, 디자인 시스템 | 상 · LCP 2.9s → 1.1s 단축 |\n| Backend / API | `Node.js (NestJS)`, `Java`, `Spring Boot`, `GraphQL`, `PostgreSQL` | 상 · 일 1,200만 API 안정 운영 |\n| Data / Event | `Redis`, `Kafka`, `Elasticsearch`, 쿼리 튜닝, 분산 락 | 중상 · 검색 지연 78% 개선 |\n| Cloud / DevOps | `AWS (ECS, RDS, CloudFront)`, `Docker`, `Terraform`, `GitHub Actions` | 중상 · 인프라 비용 연 1.4억 절감 |\n\n## 경력 사항\n{68L 32R} **(주)커머스웨이브** · 시니어 풀스택 엔지니어 (스토어플랫폼팀) || 2023.02 – 현재\n- **주문·체크아웃 웹 및 BFF 아키텍처 전면 개편 (기여도 85%):** `Next.js` SSR 스트리밍과 `NestJS` BFF 캐시 계층을 도입해 모바일 결제 페이지 LCP를 **2.9초 → 1.1초 (-62%)** 단축하고 결제 완료율을 **+4.6%p** 제고.\n- **셀러 통합 어드민·실시간 정산 대시보드 구축 (기여도 90%):** 4.2만 입점 판매자용 정산·배송 관리 시스템을 `React`·`GraphQL`로 통합 개발해 CS 정산 문의 건수 **-41%**·운영팀 수작업 **주 36시간** 절감.\n- **대규모 라이브 커머스 트래픽 대응 및 FinOps (기여도 75%):** `Redis` 재고 버퍼링과 `AWS ECS` 예측 오토스케일링으로 동시 접속 **14만 명** 프로모션 무장애 처리 및 클라우드 비용 연 **1.4억 원 (-29%)** 절감.\n\n{68L 32R} **(주)브릿지페이** · 풀스택 개발자 (가맹점서비스팀) || 2021.01 – 2023.01\n- **가맹점 간편 온보딩·전자계약 개발 (기여도 80%):** 사업자 진위확인 API 연동으로 심사 기간 **4.2일 → 3시간** 단축 및 월 가입 전환율 **+28%** 달성.\n- **결제 내역 통합 검색 고도화 (기여도 75%):** `Elasticsearch` 복합 인덱싱·커서 페이지네이션으로 1.8억 건 조회 응답 **1,850ms → 210ms (-88%)** 개선.\n- **모노레포(Turborepo) 공통 UI 패키지:** 6개 서비스 컴포넌트 48종 통합으로 기능 출시 기간 **35%** 단축·장애율 **54%** 저감.\n\n{68L 32R} **(주)넥스트모빌리티** · 웹 풀스택 개발자 || 2019.07 – 2020.12\n- **실시간 배차 관제 웹 및 통계 API (기여도 70%):** `WebSocket` 관제 화면과 `Spring Boot` API 구현으로 관제 1인당 관리 차량 **1.7배** 확대 및 `Playwright` E2E 자동화로 회귀 결함 **64%** 사전 차단.\n\n## 주요 프로젝트\n{68L 32R} **멀티 테넌트 브랜드몰 노코드 빌더 엔진 설계** (팀 리드 · 4인) || 2024.05 – 2024.11\n- 블록 기반 테마 에디터와 `CloudFront` 엣지 캐싱 퍼블리셔를 설계해 엔터프라이즈 브랜드 110개사의 독립몰 구축 기간을 **6주 → 3일**로 단축하고 신규 SaaS 매출 **연 18억 원** 창출에 기여.\n\n## 학력 및 자격·어학\n{68L 32R} **중앙대학교** · 소프트웨어학부 학사 (학점 3.92 / 4.5) || 2015.03 – 2019.08\n- **자격 및 어학:** 정보처리기사 (2019.05) · AWS Certified Developer – Associate (2022.08) · SQLD (2020.11) · OPIc IH · TOEIC 885\n"
+}

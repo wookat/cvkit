@@ -1,0 +1,29 @@
+{
+  "name": "深色左栏英文全栈研发（北美）",
+  "nameEn": "EN Dark Sidebar Full-Stack SWE",
+  "slug": "cv-fg_213_en_sidebar_dark_swe",
+  "archetype": "sidebar-dark-left",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "structured",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "Left Sidebar",
+    "US Letter",
+    "Full-Stack SWE",
+    "Photo-Free"
+  ],
+  "description": "Full-height deep navy left sidebar English US Letter resume with crisp skills rail and impact-first main column.",
+  "content": "::: cols\n::: header\n# Owen Gallagher\n**Staff Full-Stack Engineer**\n:location: Seattle, WA (SF / Remote)\n:phone: (206) 555-0213\n:email: owen.gallagher@example.com\n:github: [github.com/ogallagher-dev](https://github.com/ogallagher-dev)\n:linkedin: [linkedin.com/in/owengallagher](https://linkedin.com/in/owengallagher)\n\n### Core Stack\n- **Languages:** `TypeScript` `Go` `Python` `SQL`\n- **Frontend:** `React` `Next.js` `Tailwind` `GraphQL`\n- **Backend:** `Node.js` `gRPC` `PostgreSQL` `Redis`\n- **Cloud:** `AWS` `Kubernetes` `Kafka` `Terraform`\n- **Quality:** `Playwright` `Vitest` `OTel`\n\n### Education\n- **University of Washington** — B.S. Computer Science (2015–2019)\n- Magna Cum Laude · GPA 3.88/4.0 · Distributed Systems TA\n\n### Certifications\n- AWS Solutions Architect — Pro (2024)\n- Certified Kubernetes App Developer (CKAD)\n\n### Engineering Focus\n- High-throughput payment ledgers & checkout UX\n- Zero-downtime Postgres schema migrations\n- Technical mentorship across 18 engineers\n:::\n|||\n## Profile\nStaff full-stack engineer with 7 years building latency-sensitive fintech checkout surfaces and resilient `Go`/`TypeScript` APIs, scaling platforms past $2.4B annual GMV while lowering cloud spend.\n\n## Experience\n{68L 32R} **Northstar Payments** · Staff Full-Stack Engineer || Mar 2023 – Present\n- Architected a unified embedded checkout SDK (`TypeScript`, `React`) across 1,400 merchant storefronts, lifting mobile conversion **+4.8%** (**$38M** incremental volume) and cutting bundle size **52%**.\n- Rebuilt webhook delivery and idempotent ledger settlement in `Go`, `Kafka`, and `PostgreSQL`, sustaining **18,500 TPS** at **99.994%** availability with **<45ms** p99 latency.\n- Replaced legacy REST aggregation with a federated `GraphQL` gateway and `Redis` cache, cutting dashboard loads from **2.9s to 410ms** and saving **$290K/yr** on AWS compute.\n- Led an 8-engineer squad through SOC 2 Type II readiness and automated canary rollbacks, reducing Sev-2 production incidents by **76%** over 5 quarters.\n\n{68L 32R} **Redwood Commerce** · Senior Software Engineer || Jul 2020 – Feb 2023\n- Built multi-currency cart pricing and tax microservices (`Node.js`, `Go`, `PostgreSQL`) for 24 countries, accelerating international expansion revenue by **$14.2M** in Year 1.\n- Introduced incremental `Next.js` static regeneration across 600K product pages, raising Core Web Vitals pass rates from **58% to 97%** and lifting organic SEO traffic **+31%**.\n- Built a shared React design-system library adopted by 6 squads, cutting UI defect backlog **44%** and halving release cycles.\n\n{68L 32R} **Beacon Health Tech** · Software Engineer || Jun 2019 – Jun 2020\n- Developed HIPAA-compliant telehealth scheduling workflows (`React`, `Python`, `PostgreSQL`) serving **190K monthly patients**, cutting booking drop-off **23%**.\n- Automated `Playwright` regression suites and parallel CI pipelines, shrinking PR feedback time from **34 min to 6 min**.\n\n## Selected Projects\n{76L 24R} **SchemaDrift** — Zero-Downtime Postgres CLI (`Go`) || 1.6k Stars\n- Flags lock-heavy DDL in pull requests and runs throttled expand-and-contract backfills across 200M+ row tables.\n\n{76L 24R} **PulseGrid** — Checkout Telemetry Inspector (`TS`) || Open Source\n- Correlates client Web Vitals with downstream `gRPC` spans under **<6KB** gzipped overhead.\n:::\n"
+}

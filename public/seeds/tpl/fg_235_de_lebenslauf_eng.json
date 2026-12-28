@@ -1,0 +1,29 @@
+{
+  "name": "德国 DIN 左栏格工业自动化工程",
+  "nameEn": "DE DIN Grid Industrial Automation",
+  "slug": "cv-fg_235_de_lebenslauf_eng",
+  "archetype": "de-lebenslauf-grid",
+  "tier": "flagship",
+  "lang": "de",
+  "region": "de",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "engineering",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "DIN Lebenslauf",
+    "Maschinenbau",
+    "德式左栏格",
+    "纯德语"
+  ],
+  "description": "Strukturierter DIN-A4-Lebenslauf für Automatisierungs-, Energie- und Produktionsingenieure im DACH-Raum.",
+  "content": "::: header\n::: cols 82L 18R\n# Felix Zimmermann\n**Projektleiter Automatisierungstechnik & Robotik (M.Sc.) · 8 Jahre Erfahrung**\n:location: Stuttgart, Deutschland · :phone: +49 176 0000 0235 · :email: felix.zimmermann@example.de\n:linkedin: [linkedin.com/in/felix-zimmermann-auto](https://linkedin.com/in/felix-zimmermann-auto)\n|||\n![avatar](/images/avatars/eu-m.webp)\n:::\n:::\n::: main\n::: cols\n## Kurzprofil\n|||\nAutomatisierungsingenieur mit acht Jahren Praxis in schlüsselfertigem Anlagenbau, `Siemens TIA Portal`, `TwinCAT 3` und Industrierobotik — Fokus auf OEE-Steigerung, virtueller IBN und Maschinensicherheit.\n:::\n::: cols\n## Berufserfahrung\n|||\n{76L 24R} **NeckarAutomation Systems GmbH, Stuttgart** · Projektleiter || 05/2022 – heute\n- Technische Leitung automatisierter Batteriepack-Montagelinien bis **14,5 Mio. €** Auftragswert inklusive Budget- und Lieferantensteuerung.\n- SPS- und Safety-Architektur (`S7-1500F`, `PROFINET`, `OPC UA`): Taktzeit **-19,4 %** und OEE-Steigerung von **76 % auf 89,5 %**.\n- Risikobeurteilungen nach `DIN EN ISO 13849-1` (PL d/e), CE-Abnahmen und Führung eines 9-köpfigen DACH-Inbetriebnahmeteams.\n\n{76L 24R} **Schwarzwald Robotik AG, Karlsruhe** · Ingenieur Robotik || 11/2019 – 04/2022\n- Integration von **34** `KUKA`- und `ABB`-Industrierobotern mit 3D-Vision-Teileerkennung für Hochgeschwindigkeits-Handling.\n- Virtuelle Inbetriebnahme (`Process Simulate`, `TwinCAT 3`): Verkürzung der Baustellen-Inbetriebnahmezeit um **32 %**.\n- Einführung von `WinCC Unified`-Visualisierung und MES-Anbindung zur Rückverfolgbarkeit (**99,8 %** Erstausbeute).\n\n{76L 24R} **BadenEnergie Netztechnik GmbH, Mannheim** · Ingenieur Leittechnik || 10/2017 – 10/2019\n- Modernisierung industrieller Schaltanlagen (`IEC 61850`, `EPLAN Electric P8`) inklusive normgerechter Werksabnahmen (FAT/SAT).\n- Standardisierung von Störungsdiagnosen und Fernwartungs-Templates: Senkung der mittleren Entstörzeit (MTTR) um **27 %**.\n:::\n::: cols\n## Schlüsselprojekt\n|||\n{74L 26R} **Smart-Factory-Retrofit Hochvolt-Montage** · 18 Roboterzellen || 2024 · Heilbronn\n- Umbau im Dreischichtbetrieb mit **0** ungeplanten Stillstandstagen; Ausschuss **2,9 % → 0,7 %** (**1,1 Mio. € p. a.** Ersparnis).\n:::\n::: cols\n## Studium\n|||\n{76L 24R} **Universität Stuttgart** · M.Sc. Technische Kybernetik (1,4) || 10/2015 – 09/2017\n- Vertiefung Prozessautomatisierung, Robotik und ereignisdiskrete Steuerungssysteme.\n\n{76L 24R} **Hochschule Karlsruhe (HKA)** · B.Eng. Elektrotechnik (1,5) || 09/2011 – 08/2015\n:::\n::: cols\n## Kompetenzen\n|||\n- **SPS & Robotik:** `Siemens TIA Portal (SCL/FUP)`, `S7-1500F`, `TwinCAT 3`, `KUKA KRL`, `ABB RAPID`, `WinCC Unified`\n- **Netze & Normen:** `PROFINET`, `EtherCAT`, `OPC UA`, `IEC 61850`, `EPLAN P8`, `Process Simulate`, `ISO 13849-1`\n- **Zertifikate & Sprachen:** TÜV CE-Koordinator (2023) · Deutsch (Muttersprache) · Englisch (C1) · Italienisch (A2)\n:::\n:::\n"
+}

@@ -1,0 +1,179 @@
+/* cvkit Flagship Skin: fg_239_fr_cv_moderne_fin · Archetype: fr-cv-moderne · ATS 100% · A4 & US Letter */
+.markdown-transform-html {
+  width: var(--paper-width, 794px);
+  min-height: var(--paper-height, 1123px);
+  padding: 28px 36px;
+  color: #18181B;
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: 12.6px;
+  line-height: 1.44;
+}
+.markdown-transform-html h1,
+.markdown-transform-html h2,
+.markdown-transform-html h3 {
+  font-family: 'Inter', -apple-system, sans-serif;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .flex-layout {
+  padding-top: 4px;
+  align-items: baseline;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
+  margin: 0 0 0 auto;
+}
+.markdown-transform-html h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #18181B;
+  margin-top: 7px;
+  margin-bottom: 2px;
+}
+.markdown-transform-html ul,
+.markdown-transform-html ol {
+  padding-left: 17px;
+  margin-top: 3px;
+}
+.markdown-transform-html li {
+  margin-top: 2.5px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.markdown-transform-html p {
+  margin-top: 2px;
+}
+.markdown-transform-html .head-layout p {
+  color: #52525B;
+  font-size: 11.6px;
+}
+.markdown-transform-html img[data-cv-avatar="1"],
+.markdown-transform-html img[alt*="个人头像"] {
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, #0F5132) 22%, #e4e4e7);
+}
+.markdown-transform-html a {
+  color: var(--markdown-primary-bg-color, #0F5132);
+  text-decoration: none;
+}
+.markdown-transform-html code.single-code {
+  color: var(--markdown-primary-bg-color, #0F5132);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, #0F5132) 8%, transparent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11.4px;
+}
+.markdown-transform-html strong {
+  color: #18181B;
+  font-weight: 700;
+}
+.markdown-transform-html {
+  padding: 28px 30px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--markdown-primary-bg-color, #0F5132) 86%, #0b1324) 0,
+    color-mix(in srgb, var(--markdown-primary-bg-color, #0F5132) 86%, #0b1324) 252px,
+    #ffffff 252px,
+    #ffffff 100%
+  );
+}
+.markdown-transform-html > .flex-layout {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding-top: 0;
+  gap: 0;
+  break-after: auto;
+  page-break-after: auto;
+}
+.markdown-transform-html > .flex-layout > .flex-layout-item:first-child {
+  flex: 0 0 198px;
+  width: 198px;
+  margin-right: 48px;
+  color: #f1f5f9;
+}
+.markdown-transform-html > .flex-layout > .flex-layout-item:last-child {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0;
+}
+.markdown-transform-html .head-layout {
+  color: #f1f5f9;
+}
+.markdown-transform-html .head-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout img[alt*="avatar"] {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  margin: 0 auto 12px;
+  border: 3px solid rgba(255, 255, 255, 0.42);
+}
+.markdown-transform-html .head-layout h1 {
+  font-size: 21px;
+  line-height: 1.22;
+  font-weight: 800;
+  text-align: center;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+.markdown-transform-html .head-layout p {
+  color: rgba(241, 245, 249, 0.88);
+  font-size: 11.3px;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.markdown-transform-html .head-layout strong {
+  color: #ffffff;
+}
+.markdown-transform-html .head-layout a {
+  color: #dbeafe;
+}
+.markdown-transform-html .head-layout h3 {
+  font-size: 11.4px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  padding-bottom: 4px;
+  margin-top: 14px;
+  margin-bottom: 5px;
+}
+.markdown-transform-html .head-layout ul {
+  padding-left: 14px;
+}
+.markdown-transform-html .head-layout li {
+  color: rgba(241, 245, 249, 0.92);
+  font-size: 11.3px;
+  line-height: 1.46;
+  margin-top: 3px;
+}
+.markdown-transform-html .head-layout code.single-code {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 10.6px;
+}
+.markdown-transform-html > .flex-layout > .flex-layout-item:last-child h2 {
+  font-size: 13.8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--markdown-primary-bg-color, #0F5132);
+  border-bottom: 2px solid color-mix(in srgb, var(--markdown-primary-bg-color, #0F5132) 28%, #e2e8f0);
+  padding-bottom: 4px;
+  margin-top: 10px;
+  margin-bottom: 5px;
+}
+.markdown-transform-html > .flex-layout > .flex-layout-item:last-child h2:first-child {
+  margin-top: 0;
+}
+.markdown-transform-html > .flex-layout > .flex-layout-item:last-child strong {
+  color: #18181B;
+}

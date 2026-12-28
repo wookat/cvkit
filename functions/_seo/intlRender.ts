@@ -135,7 +135,7 @@ export function renderIntlSeoPage(o: {
   const header = `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="${o.homeHref}">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.name)}</span></a><nav class="cv-nav" aria-label="Main Navigation"><a href="/templates">${esc(o.navLabels.templates)}</a><a href="/master">${esc(o.navLabels.master)}</a><a href="${o.path}" class="on" aria-current="page">${esc(o.navLabels.guide)}</a><a href="/docs">${esc(o.navLabels.docs)}</a></nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">${esc(o.navLabels.cta)}</a></div></header>`
 
   const footer = `<footer class="foot"><div class="wrap"><div class="cols">
-    <div><h3>NoteCV</h3><a href="${o.homeHref}">Home (${o.lang.toUpperCase()})</a><a href="/templates">200 Templates</a><a href="/master">Master CV Archive</a><a href="/docs">Docs &amp; MCP</a></div>
+    <div><h3>NoteCV</h3><a href="${o.homeHref}">Home (${o.lang.toUpperCase()})</a><a href="/templates">240 Templates</a><a href="/master">Master CV Archive</a><a href="/docs">Docs &amp; MCP</a></div>
     <div><h3>Global Guides</h3><a href="/en/ats-resume-templates">English ATS Templates</a><a href="/ja/rirekisho">日本語 履歴書・職務経歴書</a><a href="/ko/resume-templates">한국어 이력서 템플릿</a><a href="/de/lebenslauf-vorlagen">Deutsch Lebenslauf</a><a href="/fr/modele-cv-gratuit">Français Modèle CV</a></div>
     <div><h3>Languages</h3><a href="/">English</a><a href="/zh">简体中文</a><a href="/zh-tw">繁體中文</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
     <div><h3>Legal &amp; AI</h3><a href="/en/privacy">Privacy</a><a href="/en/terms">Terms</a><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a></div>

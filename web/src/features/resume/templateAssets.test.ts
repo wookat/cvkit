@@ -8,11 +8,11 @@ import catalogJson from '../templates/catalog.json'
 
 const CATALOG = catalogJson as unknown as Record<string, CatalogEntry>
 
-describe('200-Flagship proprietary templates, WebP covers, SEO alignment & asset hygiene', () => {
-  it('enforces exact 200 1:1 alignment across catalog.json, TPL_IDS, CSS skins, seeds, and true RIFF/WEBP covers', () => {
+describe('240-Flagship proprietary templates, WebP covers, SEO alignment & asset hygiene', () => {
+  it('enforces exact 240 1:1 alignment across catalog.json, TPL_IDS, CSS skins, seeds, and true RIFF/WEBP covers', () => {
     const catalogIds = Object.keys(CATALOG).sort()
     const sortedTplIds = [...TPL_IDS].sort()
-    expect(catalogIds).toHaveLength(200)
+    expect(catalogIds).toHaveLength(240)
     expect(sortedTplIds).toEqual(catalogIds)
 
     const cssDir = resolve(process.cwd(), 'public/css')
@@ -25,9 +25,9 @@ describe('200-Flagship proprietary templates, WebP covers, SEO alignment & asset
     const seedFiles = readdirSync(tplDir).filter(f => f.endsWith('.json')).sort()
     const coverFiles = readdirSync(coverDir).filter(f => f.endsWith('.webp')).sort()
 
-    expect(cssFiles).toHaveLength(200)
-    expect(seedFiles).toHaveLength(200)
-    expect(coverFiles).toHaveLength(200)
+    expect(cssFiles).toHaveLength(240)
+    expect(seedFiles).toHaveLength(240)
+    expect(coverFiles).toHaveLength(240)
 
     const langSet = new Set<string>(TEMPLATE_LANG_CODES)
     const contentSet = new Set<string>()

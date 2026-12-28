@@ -198,7 +198,7 @@ function termsBody(lang: LegalLang): { title: string; desc: string; h1: string; 
 <section class="card">
   <h2>2. Transparent Free Beta &amp; Zero Subscription Traps</h2>
   <ul>
-    <li><strong>Free Public Beta</strong>: Core editing, Master CV Archive, 200 official flagship templates, and selectable PDF / PNG / editable Word (<code>.docx</code>) / Markdown export are currently available for free without requiring a credit card.</li>
+    <li><strong>Free Public Beta</strong>: Core editing, Master CV Archive, 240 official flagship templates, and selectable PDF / PNG / editable Word (<code>.docx</code>) / Markdown export are currently available for free without requiring a credit card.</li>
     <li><strong>No Surprise Auto-Renewals</strong>: If optional paid Pro/Max plans or advanced AI packs are introduced in the future, they will always require explicit opt-in consent with transparent upfront pricing — never silent 4-week recurring charges disguised as a $2 trial.</li>
     <li><strong>Fair-Use Quotas</strong>: To keep free cloud AI and headless PDF rendering fast for everyone, reasonable per-minute and daily rate limits apply.</li>
   </ul>
@@ -245,7 +245,7 @@ function termsBody(lang: LegalLang): { title: string; desc: string; h1: string; 
 <section class="card">
   <h2>二、免费公测期与透明计费承诺</h2>
   <ul>
-    <li><strong>当前免费公测</strong>：基础编辑、大简历母库、200 套官方旗舰模板以及高清 PDF、PNG、可编辑 Word（<code>.docx</code>）和 Markdown 导出在当前阶段均免费开放，无需绑定银行卡。</li>
+    <li><strong>当前免费公测</strong>：基础编辑、大简历母库、240 套官方旗舰模板以及高清 PDF、PNG、可编辑 Word（<code>.docx</code>）和 Markdown 导出在当前阶段均免费开放，无需绑定银行卡。</li>
     <li><strong>拒绝隐形订阅陷阱</strong>：未来若上线面向高阶 AI 精修、大批量 JD 派生等增值付费套餐，必定采用清晰明示的主动开通方式，绝不会以低价试用诱导静默续费。</li>
     <li><strong>公平使用限额</strong>：为保障全体用户的流畅体验，免登录云端 AI、云端导出与图床上传设有合理的分钟级与日级频控保护。</li>
   </ul>

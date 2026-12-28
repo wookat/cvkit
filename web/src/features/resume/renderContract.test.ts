@@ -21,9 +21,9 @@ const publicDir = resolve(process.cwd(), 'public')
 const readSeed = (id: string): TemplateSeed =>
   JSON.parse(readFileSync(resolve(publicDir, `seeds/tpl/${id}.json`), 'utf8'))
 
-describe('all 200 flagship templates use the cvkit rendering contract', () => {
-  it('keeps the full 200-template unified flagship catalog', () => {
-    expect(Object.keys(catalog)).toHaveLength(200)
+describe('all 240 flagship templates use the cvkit rendering contract', () => {
+  it('keeps the full 240-template unified flagship catalog', () => {
+    expect(Object.keys(catalog)).toHaveLength(240)
     for (const id of [
       'fg_25_cn_campus_pro',
       'fg_26_cn_tech_senior',
@@ -35,6 +35,12 @@ describe('all 200 flagship templates use the cvkit rendering contract', () => {
       'fg_189_ko_backend_swe',
       'fg_195_de_automotive_eng',
       'fg_198_fr_luxury_brand',
+      'fg_201_cn_sidebar_dark_tech',
+      'fg_213_en_sidebar_dark_swe',
+      'fg_223_ja_rirekisho_jis_grad',
+      'fg_229_ko_profile_table_swe',
+      'fg_233_de_lebenslauf_it',
+      'fg_237_fr_cv_moderne_tech',
     ]) {
       expect(id in catalog, `missing flagship ${id}`).toBe(true)
     }

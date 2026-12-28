@@ -1,0 +1,29 @@
+{
+  "name": "深色左栏全栈研发专家",
+  "nameEn": "CN Dark Sidebar Full-Stack SWE",
+  "slug": "cv-fg_201_cn_sidebar_dark_tech",
+  "archetype": "sidebar-dark-left",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "social-standard",
+  "scenarioGroup": "social",
+  "industry": "tech-ai",
+  "style": "structured",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "双栏侧边栏",
+    "深色左栏",
+    "全栈研发",
+    "社招"
+  ],
+  "description": "真双栏深海蓝左侧栏版式，左侧聚合头像、联系方式、技术栈与教育，右侧聚焦高密度项目与战绩。",
+  "content": "::: cols\n::: header\n![个人头像](/images/avatars/tech-m.webp)\n# 沈砚池\n**全栈研发专家 · 云协作应用架构（6年）**\n:location: 上海 · :phone: 138-0000-0201\n:email: yanchi.shen@example.cn\n:github: [github.com/shenyanchi](https://github.com/shenyanchi)\n:globe: [shenyanchi.example.cn](https://shenyanchi.example.cn)\n\n### 核心技能\n- **前端工程：** `TypeScript` `React 19` `Next.js` `Canvas/WebGL` `Vite`\n- **后端服务：** `Go` `Node.js` `Rust` `gRPC` `GraphQL` `WebSocket`\n- **数据存储：** `PostgreSQL` `ClickHouse` `Redis` `Kafka` `ElasticSearch`\n- **云原生：** `Kubernetes` `Docker` `Terraform` `OpenTelemetry` `GitHub Actions`\n- **架构专长：** `CRDT 实时协同` `多租户隔离` `微前端` `WebAssembly`\n\n### 教育背景\n- **同济大学** · 软件工程硕士（2017.09 – 2020.06）\n- **东华大学** · 计算机科学与技术学士（2013.09 – 2017.06）\n\n### 开源与认证\n- **开源维护：** CRDT 富文本同步库核心贡献者，累计获 **3.4k GitHub Stars**\n- **云原生认证：** CKA（Certified Kubernetes Administrator）持证工程师\n- **技术分享：** 2024 前端工程化大会受邀讲师（Wasm 协同内核实践）\n- **语言能力：** 英语 CET-6（592），可流畅阅读英文 RFC 与撰写跨国技术方案\n:::\n|||\n## 职业概览\n6 年中大型协作 SaaS 与数据应用全栈研发经验，贯通浏览器端高性能渲染、实时协同引擎及多租户分布式后端架构。擅长从 0 到 1 交付复杂商业应用，曾主导日活 **120 万+** 协作文档内核重构与云原生多区域部署，持续保持核心接口 **99.98%** 可用性与前端首屏秒开体验。\n\n## 工作经历\n{68L 32R} **澄明云协作科技有限公司** · 资深全栈技术专家 || 2023.02 – 至今\n- **协同文档引擎重构：** 基于 `Rust`（编译 `WebAssembly`）与 Yjs 状态同步模型重塑多人在线编辑内核，解决万字文档并发编辑卡顿问题，100 人同屏输入端到端延迟由 **420ms 降至 68ms**，内存占用压减 **47%**。\n- **多租户 SaaS 权限与审计中台：** 使用 `Go` + `PostgreSQL` 行级安全策略（RLS）搭建细粒度组织权限树与操作留痕中心，支撑 **1,800+ 中大型企业客户**平稳上线，年度续费率提升 **11.5 个百分点**。\n- **端到端研发效能治理：** 主导 Monorepo 工具链迁移（Turborepo + pnpm）与自动化契约测试建设，前端构建耗时从 **9.4 分钟缩至 1.8 分钟**，跨端联调返工率下降 **62%**，指导 5 名工程师完成职级晋升。\n\n{68L 32R} **星纬数智软件有限公司** · 高级全栈开发工程师 || 2021.03 – 2023.01\n- **可视化 BI 仪表盘引擎：** 采用 `React` + `Canvas` 分层渲染构建百万行明细表与交互式图表画布，FPS 稳定维持在 **58–60 帧**，大型报表首屏可交互时间（TTI）由 **4.6 秒优化至 1.1 秒**。\n- **实时查询加速层：** 设计 `Node.js` BFF 聚合层与 `ClickHouse` 物化视图路由策略，结合分层缓存将高频经营看板平均查询耗时由 **3.2 秒压降至 280ms**，承载高峰期日均 **2,400 万次**分析请求。\n- **自助嵌入式 SDK 商业化：** 封装跨框架嵌入式报表 SDK 与单点登录桥接件，帮助客户集成周期由 **3 周缩至 2 天**，直接带动年度企业版增购收入 **¥940 万**。\n\n{68L 32R} **领帆互动信息技术有限公司** · 全栈开发工程师 || 2020.07 – 2021.02\n- **实时客服工作台与消息网关：** 基于 `TypeScript` + `WebSocket` 与 `Redis Streams` 研发多渠道会话路由台，单集群承载 **15 万并发长连接**，断线重连消息零丢失，客服平均响应时长缩短 **34%**。\n- **前端监控与错误回放SDK：** 自研无侵入异常上报与性能采集探针，结合 SourceMap 精准定位白屏与长任务瓶颈，核心页面脚本报错率同比压降 **71%**。\n\n## 代表项目\n{75L 25R} **EdgeSync 实时协同白板与插件生态** · 架构负责人 || 2024.01 – 2025.03\n- 独立设计增量快照持久化、边缘节点就近接入与 Web Worker 离屏渲染管线，支持单画布 **30,000+ 矢量图元**顺滑缩放与离线编辑合并；制定沙箱插件 API 标准，吸引内部及 ISV 交付 **28 款**行业组件。\n\n{68L 32R} **SchemaFlow 全栈低代码表单与审批构建器** · 核心研发 || 2022.04 – 2022.11\n- 构建声明式 JSON Schema 渲染器、可视化规则编排器及后端自动迁移脚本，覆盖审批、采购与工单 **140+ 内部业务流程**，平均需求交付周期由 **10 人日压降至 1.5 人日**。\n:::\n"
+}

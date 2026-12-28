@@ -1,0 +1,29 @@
+{
+  "name": "浅色左栏英文产品负责人（欧美）",
+  "nameEn": "EN Tinted Sidebar Product Lead",
+  "slug": "cv-fg_214_en_sidebar_tint_pm",
+  "archetype": "sidebar-tint-left",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "eu",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "structured",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F766E",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "Left Sidebar",
+    "Product Lead",
+    "EU/UK A4",
+    "Clean Split"
+  ],
+  "description": "Scandinavian-inspired soft-tinted left sidebar A4 resume balancing product strategy metrics with crisp competency summary.",
+  "content": "::: cols\n::: header\n# Clara Lindholm\n**Group Product Manager**\n:location: Stockholm, SE (EU / UK Auth)\n:phone: +46 70 555 0214\n:email: clara.lindholm@example.se\n:linkedin: [linkedin.com/in/claralindholm](https://linkedin.com/in/claralindholm)\n:globe: [claralindholm.product](https://claralindholm.product)\n\n### Core Competencies\n- **Strategy:** B2B SaaS, Fintech Monetization, Multi-Market GTM, Pricing\n- **Discovery:** Experimentation, Cohort Retention, Jobs-to-be-Done\n- **Analytics:** `SQL` `Amplitude` `Looker` `dbt` `BigQuery`\n- **Workflow:** `Figma` `Linear` `Jira` `Miro`\n\n### Education\n- **Stockholm School of Economics** — M.Sc. Business & Management (2015–2017)\n- **Uppsala University** — B.Sc. Industrial Engineering (2012–2015)\n\n### Languages\n- **English:** Full Professional (C2)\n- **Swedish:** Native · **German:** B2\n\n### Advisory & Recognition\n- Nordic Women in Product — Mentor (14 PMs coached, 2022–Present)\n- European Fintech Product Leader Shortlist (2024)\n- Guest Lecturer, KTH Digital Product Strategy (2023)\n:::\n|||\n## Profile\nProduct leader with 8 years driving merchant payments, subscription pricing, and self-serve growth across Nordic, DACH, and UK markets. Pairs cohort economics with execution across 45-person product, engineering, and design tribes.\n\n## Experience\n{68L 32R} **NordicPay AB** · Group PM, Merchant Platform || Apr 2022 – Present\n- Owned merchant onboarding, treasury, and billing roadmap for **34,000 European SMBs**, lifting net dollar retention from **106% to 121%** and adding **€18.4M** net-new ARR.\n- Managed 3 Senior PMs and 32 engineers across Stockholm and Berlin to launch Instant SEPA Payouts, reaching **41%** adoption in 90 days and cutting settlement tickets **63%**.\n- Redesigned tiered pricing and FX add-ons via willingness-to-pay studies across 480 CFOs, raising ARPU **+27%** with **<1.1%** churn impact.\n- Instituted experimentation reviews (`Amplitude`, `SQL`) across 5 squads, lifting validated win-rate from **32% to 61%** and cutting discovery cycles by **3 weeks**.\n\n{68L 32R} **Vela Mobility** · Senior PM, Growth & Pricing || Aug 2019 – Mar 2022\n- Led commuter subscriptions and pass bundles across 9 European cities, scaling recurring subscribers from **42K to 165K** and lifting 6-month retention **+14 pp**.\n- Partnered with data science on predictive fleet rebalancing alerts, lifting peak availability **19%** and improving contribution margin **€2.6M/yr**.\n- Overhauled KYC and Apple Pay checkout on iOS/Android, cutting first-ride signup from **4.5 min to 58s** and lifting conversion **+29%**.\n\n{68L 32R} **Fjord Logistics** · Product Manager, Carrier Portal || Jun 2017 – Jul 2019\n- Built a self-serve customs and freight portal for **2,100 regional shippers**, cutting manual brokerage touches **54%** and saving **€1.1M/yr** in ops overhead.\n- Closed 14 pan-Nordic retail accounts (**€4.8M** TCV) via live API sandbox prototypes and customer advisory councils.\n- Shipped webhook and SMS shipment exception alerts across 9 Nordic corridors, lowering inbound carrier status tickets **37%** during peak Q4 volume.\n\n## Selected Product Initiatives\n{72L 28R} **Zero-Touch KYB Verification Engine** — NordicPay || 2024\n- Unified national business registry lookups across Sweden, Germany, and the UK, cutting merchant activation median time from **4.2 days to 11 min** and unlocking **€6.1M** annualized volume.\n\n{72L 28R} **Usage Telemetry & Self-Serve Billing** — NordicPay || 2023\n- Launched real-time invoice forecasting and threshold alerts for mid-market finance teams, cutting billing disputes **48%** and saving **35 hours/month** in month-end reconciliation.\n:::\n"
+}

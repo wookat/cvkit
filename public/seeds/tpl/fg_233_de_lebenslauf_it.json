@@ -1,0 +1,29 @@
+{
+  "name": "德国 DIN 左栏格云平台架构师",
+  "nameEn": "DE DIN Grid Cloud & Backend Architect",
+  "slug": "cv-fg_233_de_lebenslauf_it",
+  "archetype": "de-lebenslauf-grid",
+  "tier": "flagship",
+  "lang": "de",
+  "region": "de",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "DIN Lebenslauf",
+    "德式左栏格",
+    "Cloud / IT",
+    "纯德语"
+  ],
+  "description": "Klassisch-moderner tabellarischer Lebenslauf nach deutschem DIN-A4-Standard mit linksbündiger Rubrikspalte für IT-Architekten.",
+  "content": "::: header\n::: cols 82L 18R\n# Jonas Becker\n**Lead Cloud & Backend Architekt (M.Sc.) · 7 Jahre Erfahrung**\n:location: München, Deutschland · :phone: +49 170 0000 0233 · :email: jonas.becker@example.de\n:linkedin: [linkedin.com/in/jonas-becker-cloud](https://linkedin.com/in/jonas-becker-cloud) · :github: [github.com/jbecker-arch](https://github.com/jbecker-arch)\n|||\n![avatar](/images/avatars/eu-m.webp)\n:::\n:::\n::: main\n::: cols\n## Kurzprofil\n|||\nCloud- und Backend-Architekt mit sieben Jahren Praxis in hochverfügbaren Plattformen auf `Kubernetes`, `Rust` und `Kotlin` — Fokus auf Multi-Region-Resilienz, `ISO 27001`-Sicherheit und Cloud-FinOps.\n:::\n::: cols\n## Berufserfahrung\n|||\n{76L 24R} **IsarGrid Cloud Systems GmbH, München** · Lead Cloud Architekt || 04/2023 – heute\n- Telemetrie- und Abrechnungsplattform (`Rust`, `NATS`, `ClickHouse`, `GKE`) für **480 Mio.** Tagesereignisse (**99,995 %** SLA).\n- Multi-Region-Disaster-Recovery (`Terraform`, `OpenTelemetry`): Verkürzung der RTO von **28 Min. auf 75 Sek.**\n- FinOps (ARM-Nodes, Autoscaling, Tiering): **-240 T€ p. a. (-29,6 %)**; Führung von 7 Ingenieuren & `ISO 27001`-Audit.\n\n{76L 24R} **FrankenDigital Commerce AG, Nürnberg** · Senior Backend Engineer || 10/2020 – 03/2023\n- Reaktive Checkout-Services (`Kotlin`, `Spring WebFlux`, `PostgreSQL`, `RabbitMQ`) für **18.500** Bestellungen/Std.\n- GitOps (`ArgoCD`, `Helm`) mit Zero-Downtime-Migrationen über 14 Services (**-76 %** fehlerhafte Releases).\n- Query- und Read-Replika-Tuning: Median-Antwortzeit **210 → 42 ms** bei **99,98 %** Verfügbarkeit.\n\n{76L 24R} **AlpenData Analytics GmbH, München** · Softwareentwickler || 09/2018 – 09/2020\n- Aufbau einer föderierten `GraphQL`-API und `Docker`-CI/CD-Pipelines für 9 europäische Mandantenportale.\n- Automatisierte Last- und Chaos-Tests (`k6`): Produktionsstörungen nach Releases um **71 %** gesenkt.\n:::\n::: cols\n## Open Source\n|||\n{72L 28R} **EdgeMesh-RS** · Multi-Cluster-Layer-7-Proxy in `Rust` || 540+ GitHub Stars\n- Speichersicheres Routing mit mTLS-Rotation und `Prometheus`-Export (< **1,4 ms** bei 40.000 Verbindungen).\n:::\n::: cols\n## Studium\n|||\n{76L 24R} **Technische Universität München (TUM)** · M.Sc. Informatik (1,3) || 10/2016 – 08/2018\n- Verteilte Systeme & IT-Sicherheit · Masterarbeit Zustandsreplikation (Note **1,0**).\n\n{76L 24R} **FAU Erlangen-Nürnberg** · B.Sc. Informatik (Note 1,5) || 10/2013 – 09/2016\n- Grundlagen der Softwaretechnik, Rechnernetze und nebenläufigen Programmierung.\n:::\n::: cols\n## Kenntnisse\n|||\n- **Sprachen & APIs:** `Rust`, `Kotlin`, `TypeScript`, `SQL`, `Spring WebFlux`, `gRPC`, `GraphQL`\n- **Cloud & Daten:** `GCP`, `AWS`, `Kubernetes`, `Terraform`, `ArgoCD`, `NATS`, `PostgreSQL`, `ClickHouse`\n- **Zertifikate & Sprachen:** CKS · Google Cloud Architect · Deutsch (C2) · Englisch (C1) · Französisch (B1)\n:::\n:::\n"
+}

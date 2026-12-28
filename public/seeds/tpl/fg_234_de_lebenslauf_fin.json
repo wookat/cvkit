@@ -1,0 +1,29 @@
+{
+  "name": "德国 DIN 左栏格财务审计与控制",
+  "nameEn": "DE DIN Grid Finance & Controlling",
+  "slug": "cv-fg_234_de_lebenslauf_fin",
+  "archetype": "de-lebenslauf-grid",
+  "tier": "flagship",
+  "lang": "de",
+  "region": "de",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "finance-biz",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "DIN Lebenslauf",
+    "Finance/Audit",
+    "德式左栏格",
+    "纯德语"
+  ],
+  "description": "Klar gegliederter deutscher Lebenslauf für Controlling, Wirtschaftsprüfung und M&A mit prägnanter Zweispaltigkeit.",
+  "content": "::: header\n::: cols 82L 18R\n# Hannah Krüger\n**Senior Konzerncontrollerin & Wirtschaftsprüfung (M.Sc., CFA) · 7 Jahre Erfahrung**\n:location: Frankfurt am Main · :phone: +49 172 0000 0234 · :email: hannah.krueger@example.de\n:linkedin: [linkedin.com/in/hannah-krueger-fin](https://linkedin.com/in/hannah-krueger-fin)\n|||\n![avatar](/images/avatars/eu-f.webp)\n:::\n:::\n::: main\n::: cols\n## Kurzprofil\n|||\nFinanzspezialistin mit sieben Jahren Erfahrung in Konzerncontrolling, `IFRS`/`HGB`-Abschlüssen und Financial Due Diligence — nachweisbare Erfolge in Working-Capital-Steuerung und `SAP S/4HANA`-Planung.\n:::\n::: cols\n## Berufserfahrung\n|||\n{76L 24R} **Mainufer Industrie Holding SE, Frankfurt** · Senior Controllerin || 03/2023 – heute\n- Konzernberichterstattung nach `IFRS` und `HGB` für 14 europäische Tochtergesellschaften (**680 Mio. €** Umsatz) inklusive Banken-Covenants.\n- Einführung rollierender 18-Monats-EBITDA- und Liquiditätsforecasts in `SAP Analytics Cloud` (**-4,1 Pp.** Planungsabweichung).\n- Leitung eines Working-Capital-Programms (DSO/Vorräte) mit **27,5 Mio. €** nachhaltiger Cashflow-Freisetzung sowie PMI zweier Zukäufe.\n\n{76L 24R} **RheinMain Treuhand mbH, Frankfurt** · Senior Associate Audit & TAS || 10/2020 – 02/2023\n- Prüfungsleitung von Konzernabschlüssen (`HGB`, `IFRS`) für Industrie- und Technologiekunden mit **80–450 Mio. €** Jahresumsatz.\n- Durchführung von sechs Buy-/Sell-Side Financial Due Diligences (**35–190 Mio. €** Deal-Volumen) mit QoE- und Net-Debt-Analysen.\n- Automatisierung von Journal-Entry-Tests via `Alteryx` und `Power BI`, wodurch der manuelle Prüfungsaufwand um **38 %** sank.\n\n{76L 24R} **Taunus Corporate Finance GmbH, Eschborn** · Analystin M&A || 09/2018 – 09/2020\n- Integrierte Finanzmodelle (`Excel VBA`), Unternehmensbewertungen (`IDW S 1`, `DCF`, Multiples) und Datenraumsteuerung für 4 Transaktionen.\n:::\n::: cols\n## Mandate\n|||\n- **S/4HANA-Harmonisierung (2024):** Einheitlicher Kontenplan über 9 Landesgesellschaften (**-4 Tage** Abschlusszeit).\n- **Carve-out Spezialchemie (2022):** Kombinierte `IFRS`-Finanzinformationen für eine **165 Mio. €**-Veräußerung.\n:::\n::: cols\n## Studium\n|||\n{76L 24R} **Goethe-Universität Frankfurt** · M.Sc. Money & Finance (1,4) || 10/2016 – 08/2018\n- Internationale Rechnungslegung & Corporate Finance · Auslandssemester Universität St. Gallen (HSG).\n\n{76L 24R} **Universität Mannheim** · B.Sc. Betriebswirtschaftslehre (1,5) || 09/2013 – 08/2016\n:::\n::: cols\n## Qualifikationen\n|||\n- **Fachkompetenzen:** `IFRS`, `HGB`, Konzernkonsolidierung, `IDW S 1`, `DCF / LBO`, Working Capital, Covenants\n- **Systeme & BI:** `SAP S/4HANA (FI/CO)`, `SAP Analytics Cloud`, `Lucanet`, `Power BI`, `Alteryx`, `Excel VBA`, `SQL`\n- **Zertifikate & Sprachen:** CFA Charterholder (2023) · IHK IFRS Accountant · Deutsch (C2) · Englisch (C1) · Spanisch (B1)\n:::\n:::\n"
+}

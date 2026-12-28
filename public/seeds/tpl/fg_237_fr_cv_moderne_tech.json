@@ -1,0 +1,29 @@
+{
+  "name": "法国现代圆照左栏全栈工程师",
+  "nameEn": "FR Modern Sidebar Full-Stack Dev",
+  "slug": "cv-fg_237_fr_cv_moderne_tech",
+  "archetype": "fr-cv-moderne",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E3A5F",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "CV Moderne",
+    "法式圆照左栏",
+    "Full-Stack",
+    "纯法语"
+  ],
+  "description": "CV français contemporain à colonne latérale bleu nuit avec photo circulaire, niveaux CECRL et expériences chiffrées.",
+  "content": "::: cols\n::: header\n![avatar](/images/avatars/eu-m.webp)\n# Lucas Fontaine\n**Ingénieur Full-Stack Senior · TypeScript, Go & Cloud**\n:location: Paris 11e, France\n:phone: +33 6 00 00 02 37\n:email: lucas.fontaine@example.fr\n:linkedin: [in/lucas-fontaine-dev](https://linkedin.com/in/lucas-fontaine-dev)\n:github: [github.com/lfontaine-dev](https://github.com/lfontaine-dev)\n\n### Compétences\n- **Frontend :** `TypeScript` `React` `Next.js` `Tailwind`\n- **Backend :** `Node.js` `Go` `GraphQL` `REST`\n- **Données :** `PostgreSQL` `Redis` `Prisma`\n- **Cloud :** `AWS` `Docker` `Kubernetes` `Terraform`\n- **Qualité :** `Playwright` `Vitest` `GitHub Actions`\n\n### Langues\n- **Français :** Langue maternelle\n- **Anglais :** Courant (CECRL C1 · TOEIC 950)\n- **Espagnol :** Intermédiaire (CECRL B1)\n\n### Certifications\n- AWS Solutions Architect Associate (2024)\n- Certified Kubernetes App Dev (2023)\n- FinOps Certified Practitioner (2022)\n\n### Centres d'intérêt\n- Escalade en bloc et alpinisme\n- Contribution Open-Source TypeScript\n- Cyclisme longue distance (Brevets Audax)\n:::\n|||\n## Profil\nIngénieur diplômé Grande École avec 6 ans d'expérience dans la conception d'applications web haute performance et d'APIs distribuées en `TypeScript` et `Go`. Habitué aux environnements produit exigeants, de l'architecture cloud à la qualité d'expérience utilisateur et à l'observabilité en production.\n\n## Expériences Professionnelles\n{66L 34R} **PayPulse SAS, Paris** · Lead Ingénieur Full-Stack || Mars 2023 – Présent\n- **Architecturé** la plateforme SaaS de facturation temps réel (`Next.js`, `Go`, `PostgreSQL`) servant **68 000** entreprises européennes (SLA **99,98 %**).\n- **Réduit** le temps de chargement LCP de **2,9 s à 0,85 s (-70,7 %)** via streaming SSR, mise en cache `Redis` et découpage de bundles.\n- **Conçu** un moteur de webhooks idempotents traitant **4,5 M** d'événements par jour avec reprise automatique et observabilité `Datadog`.\n- **Encadré** une équipe de 5 développeurs : revues d'architecture, standards `TypeScript` stricts, ateliers qualité et mentorat technique.\n\n{66L 34R} **Veloce Mobility, Paris** · Ingénieur Full-Stack || Sept. 2020 – Févr. 2023\n- **Développé** le portail de gestion de flottes multimodales (`React`, `Node.js`, `GraphQL`) adopté par **140** collectivités et opérateurs européens.\n- **Refondu** la chaîne CI/CD (`GitHub Actions`, `Docker`, tests `Playwright`), abaissant le délai de mise en production de **2 jours à 18 min**.\n- **Optimisé** les requêtes géospatiales `PostGIS`, divisant par **4,2** la latence des cartes temps réel et économisant **48 k€/an** sur `AWS RDS`.\n- **Industrialisé** un design system interne de 42 composants accessibles (WCAG AA) accélérant de **35 %** la livraison front-end.\n\n{66L 34R} **Atelier Numérique Rhône, Lyon** · Développeur Web || Sept. 2019 – Août 2020\n- **Livré** 6 applications clientes B2B (`React`, `Express`, `PostgreSQL`) avec couverture de tests unitaires portée à **86 %**.\n- **Intégré** l'authentification SSO (`OAuth2 / OIDC`) et la conformité RGPD pour un portail bancaire de **120 000** utilisateurs.\n\n## Projet Open-Source\n{72L 28R} **FormPulse-TS** · Moteur de formulaires réactifs typés || 720+ GitHub Stars\n- Validation de schémas sans dépendance (< **4 Ko** gzippé) utilisé par **18 000** téléchargements mensuels sur npm avec documentation interactive.\n\n## Formation\n{78L 22R} **Télécom Paris (IP Paris)** · Diplôme d'Ingénieur (Bac+5) || 2016 – 2019\n- Spécialisation Ingénierie Logicielle, Systèmes Distribués et Sécurité Web · Semestre d'échange à KTH Stockholm.\n\n{78L 22R} **Lycée Saint-Louis, Paris** · CPGE MPSI / MP || 2014 – 2016\n- Classes préparatoires scientifiques aux Grandes Écoles d'ingénieurs.\n:::\n"
+}

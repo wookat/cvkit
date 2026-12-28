@@ -14,11 +14,50 @@ export { INDUSTRY_AXES, SCENARIO_AXES, STYLE_AXES, TEMPLATE_LANGUAGES }
 
 export type TemplateSortMode = 'recommended' | 'for-you' | 'most-used' | 'hottest'
 
+export type LayoutFamilyId =
+  | 'sidebar'
+  | 'banner-bento'
+  | 'swiss-grid'
+  | 'timeline'
+  | 'regional-native'
+  | 'classic-single'
+
+export const LAYOUT_FAMILY_IDS: readonly LayoutFamilyId[] = [
+  'sidebar',
+  'banner-bento',
+  'swiss-grid',
+  'timeline',
+  'regional-native',
+  'classic-single',
+] as const
+
+const ARCHETYPE_LAYOUT_MAP: Readonly<Record<string, LayoutFamilyId>> = {
+  'sidebar-dark-left': 'sidebar',
+  'sidebar-tint-left': 'sidebar',
+  'sidebar-right-rail': 'sidebar',
+  'editorial-magazine': 'sidebar',
+  'fr-cv-moderne': 'sidebar',
+  'banner-split-body': 'banner-bento',
+  'cn-bento-card': 'banner-bento',
+  'swiss-marginalia': 'swiss-grid',
+  'de-lebenslauf-grid': 'swiss-grid',
+  'timeline-rail': 'timeline',
+  'timeline-track': 'timeline',
+  'jp-rirekisho-grid': 'regional-native',
+  'jp-shokumu': 'regional-native',
+  'kr-profile-table': 'regional-native',
+}
+
+export function getLayoutFamily(archetype?: string): LayoutFamilyId {
+  return (archetype && ARCHETYPE_LAYOUT_MAP[archetype]) || 'classic-single'
+}
+
 export interface TemplateFilterState {
   lang?: 'all' | TemplateLang
   scenarioGroup?: string
   industry?: string
   style?: string
+  layout?: LayoutFamilyId
   withPhoto?: boolean
   multiPage?: boolean
   letterOnly?: boolean
@@ -32,6 +71,7 @@ export interface ScenarioPreset {
 }
 
 export const SCENARIO_PRESETS: ReadonlyArray<ScenarioPreset> = [
+  { id: 'sidebar', labelZh: '双栏侧边栏', labelEn: 'Two-Column Sidebar', filter: { layout: 'sidebar' } },
   { id: 'campus', labelZh: '应届校招', labelEn: 'Campus & Intern', filter: { scenarioGroup: 'campus-intern' } },
   { id: 'social', labelZh: '社招跳槽', labelEn: 'Experienced', filter: { scenarioGroup: 'social' } },
   { id: 'grad', labelZh: '考研 / 保研', labelEn: 'Grad Admissions', filter: { scenarioGroup: 'grad-school' } },
@@ -48,6 +88,7 @@ export function matchCatalogEntry(meta: CatalogEntry, filter: TemplateFilterStat
   if (filter.scenarioGroup && meta.scenarioGroup !== filter.scenarioGroup) return false
   if (filter.industry && meta.industry !== filter.industry) return false
   if (filter.style && meta.style !== filter.style) return false
+  if (filter.layout && getLayoutFamily(meta.archetype) !== filter.layout) return false
   if (filter.withPhoto && !meta.hasPhoto) return false
   if (filter.multiPage && !((meta.pages ?? 1) >= 2)) return false
   if (filter.letterOnly && meta.defaultPaper !== 'letter') return false

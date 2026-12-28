@@ -1,0 +1,29 @@
+{
+  "name": "模块卡片校招应届算法研发",
+  "nameEn": "CN Bento Card Campus AI Grad",
+  "slug": "cv-fg_211_cn_bento_card_campus",
+  "archetype": "cn-bento-card",
+  "tier": "flagship",
+  "lang": "zh",
+  "region": "cn",
+  "scenarioId": "campus-grad",
+  "scenarioGroup": "campus-intern",
+  "industry": "tech-ai",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#126CE0",
+  "font": "Noto Sans SC",
+  "lineHeight": 21,
+  "tags": [
+    "卡片模块化",
+    "校招应届",
+    "底部双栏",
+    "AI 算法"
+  ],
+  "description": "现代互联网风轻卡片模块布局，教育与实习分层清晰，底部「专业技能 / 竞赛荣誉」并排双卡饱满收口。",
+  "content": "::: header\n::: cols 82L 18R\n# 温景珩\n**2026 届硕士校招 · 自动驾驶感知与多模态视觉算法工程师**\n:location: 南京/上海/北京 · :phone: 138-0000-0211 · :email: jingheng.wen@example.cn\n:github: [github.com/wenjingheng-3dv](https://github.com/wenjingheng-3dv) · :globe: [wenjingheng.example.cn](https://wenjingheng.example.cn)\n|||\n![个人头像](/images/avatars/campus-m.webp)\n:::\n:::\n::: main\n## 教育背景\n{68L 32R} **南京大学** `985` `双一流` · 人工智能学院 · 计算机技术硕士 || 2023.09 – 2026.06\n- **学术成绩：** GPA **3.92 / 4.0**（专业前 5%），主攻三维视觉感知、占据栅格网络（Occupancy）与视觉语言导航，获研究生国家奖学金。\n{68L 32R} **哈尔滨工业大学** `985` `C9` · 计算机科学与技术 · 工学学士 || 2019.09 – 2023.06\n- **本科荣誉：** 均分 **91.4 / 100**（排名 7 / 186），连续三年一等人民奖学金，推免直录南京大学。\n\n## 实习经历\n{68L 32R} **驭界智行自动驾驶科技有限公司** · 感知算法实习生（BEV 与占用网络组） || 2025.03 – 2025.09\n- **稀疏时序 3D Occupancy 网络优化：** 针对雨雾与远距离异形障碍物漏检痛点，设计跨帧运动补偿稀疏查询模块与雷达点云特征融合头；在内部城市场景评测集上 mIoU 提升 **+3.8 个百分点**，通用异形障碍物（锥桶/掉落物）召回率升至 **94.2%**。\n- **Orin-X 车端量化与算子部署：** 将核心 BEV 编码器迁移至 `TensorRT 8.6` 并手写 `CUDA` 自定义体素池化插件，落地 INT8 敏感层混合精度校准，端侧单帧推理耗时由 **44ms 压降至 19.5ms（2.25× 提速）**，满足 30 FPS 实车闭环要求。\n\n{68L 32R} **深瞳机器人实验室（上海）** · 具身视觉算法实习生 || 2024.06 – 2024.11\n- **桌面机械臂开放词表抓取检测：** 结合视觉语言模型（VLM）语义定位与点云 6-DoF 抓取位姿估计，构建 4 万组仿真域随机化微调数据集；真机 12 类未见杂物抓取成功率由 **68% 提升至 87.5%**，推理帧率达 **14 Hz**。\n\n## 科研与竞赛项目\n{78L 22R} **SparseOcc-Flow：动态城市场景联合占据与三维流估计** · 一作（CVPR 在投） || 2024.09 – 2025.02\n- 提出语义引导的自适应体素剪枝策略，剔除 72% 冗余空气体素计算量并在 nuScenes-Occ3D 基准取得 **43.9 RayIoU**，显存占用相比稠密基线降低 **48%**；完整代码已开源并获 **620+ GitHub Stars**。\n\n{68L 32R} **面向低算力边缘端的轻量化双目深度估计引擎** · 队长 || 2023.11 – 2024.05\n- 设计轻量级多尺度代价体聚合网络与自监督光度一致性损失，在 KITTI 评测集 D1-all 误差降至 **1.89%**，成功部署至 Jetson Orin Nano 并实现 **25 FPS** 实时稠密建图。\n\n## 专业技能\n- **算法框架：** 精通 `PyTorch` `MMDetection3D` `OpenCV` `CUDA` `TensorRT` `ONNX Runtime`\n- **核心方向：** `BEV / 3D Occupancy` `多传感器融合` `模型量化剪枝` `VLA 具身感知`\n- **编程工具：** `Python` `C++17` `ROS2` `Linux` `Git` `Docker`\n\n## 论文与竞赛荣誉\n- **学术成果：** ICCV Workshop 最佳学生论文提名（一作）· CVPR 在投（一作）· 申请发明专利 **2 项**\n- **学科竞赛：** CVPR Autonomous Grand Challenge 全球第 4 名 · ACM-ICPC 区域赛银牌\n- **荣誉奖学金：** 2024 研究生国家奖学金 · 南京大学优秀研究生标兵\n:::\n"
+}

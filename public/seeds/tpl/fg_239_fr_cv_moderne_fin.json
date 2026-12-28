@@ -1,0 +1,29 @@
+{
+  "name": "法国现代圆照左栏投行与金融顾问",
+  "nameEn": "FR Modern Sidebar Finance Advisor",
+  "slug": "cv-fg_239_fr_cv_moderne_fin",
+  "archetype": "fr-cv-moderne",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "finance-biz",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F5132",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "CV Moderne",
+    "法式左栏",
+    "Finance/M&A",
+    "纯法语"
+  ],
+  "description": "CV français élégant à colonne latérale vert sapin, idéal pour conseil financier, corporate finance et cabinets parisiens.",
+  "content": "::: cols\n::: header\n![avatar](/images/avatars/eu-m.webp)\n# Théo Marchand\n**Manager Conseil Financier · Dette Structurée & FP&A**\n:location: Paris 8e, France\n:phone: +33 6 00 00 02 39\n:email: theo.marchand@example.fr\n:linkedin: [in/theo-marchand-fin](https://linkedin.com/in/theo-marchand-fin)\n\n### Savoir-Faire\n- **Financement :** Dette senior, Unitranche, financement de projet\n- **Modélisation :** Plans d'affaires 3 états, covenants, sensibilités\n- **Trésorerie :** Cash 13 semaines, BFR, hedging taux\n- **Normes :** `IFRS` `PCG` `ESG Reporting`\n\n### Outils\n- `Excel Avancé / VBA` `Power BI`\n- `Anaplan` `SAP BPC` `SQL`\n- `Refinitiv Eikon` `PowerPoint`\n\n### Langues\n- **Français :** Langue maternelle\n- **Anglais :** Bilingue (CECRL C2 · TOEFL 112)\n- **Italien :** Intermédiaire (CECRL B1)\n\n### Certifications\n- Certification `AMF` (2019)\n- `CFA ESG Investing` (2024)\n- Candidat `CFA Niveau III`\n\n### Centres d'intérêt\n- Aviron de compétition (Seine)\n- Géopolitique énergétique européenne\n- Violoncelle en orchestre amateur\n:::\n|||\n## Profil\nManager Corporate Finance (Bac+5 EDHEC / Dauphine) avec 7 ans d'expérience auprès d'ETI industrielles, d'énergéticiens et de fonds de dette privée — expert en structuration de dette, modélisation et trésorerie.\n\n## Expériences Professionnelles\n{72L 28R} **Aurelia Capital Advisory, Paris** · Manager Debt Advisory || Févr. 2023 – Présent\n- **Structuré** 9 opérations de refinancement (**740 M€** cumulés, tickets de **35 à 160 M€**) auprès de pools bancaires et fonds de dette privée.\n- **Négocié** term sheets, leviers et clauses CapEx, abaissant la marge moyenne de **45 bps** sur trois mandats industriels.\n- **Supervisé** 3 consultants sur la rédaction d'Information Memorandums, modèles intégrés et notes comités de crédit.\n- **Développé** l'offre de financements indexés ESG (Sustainability-Linked Loans) déployée sur **5** opérations récentes.\n\n{66L 34R} **Solstice Énergies SA, Paris** · Resp. FP&A & Projet || Sept. 2020 – Janv. 2023\n- **Conduit** le bouclage sans recours de 4 parcs éoliens et solaires (**215 M€** d'actifs, levier **78 %**, DSCR **1,32×**).\n- **Déployé** `Anaplan` sur 11 filiales européennes, ramenant la clôture mensuelle de **J+11 à J+5**.\n- **Sécurisé** des swaps de taux couvrant **140 M€** de dette long terme contre la remontée des taux.\n\n{68L 32R} **Mercure Conseil, Neuilly** · Analyste Financier || Sept. 2018 – Août 2020\n- **Construit** des prévisions cash 13 semaines et plans BFR (**+18 M€** de liquidité) pour 7 groupes industriels.\n- **Appuyé** la renégociation amiable de **95 M€** de lignes RCF et l'obtention de waivers bancaires.\n\n## Opérations Sélectionnées\n- **Refinancement Syndiqué (160 M€) :** Structuration d'une facilité Sustainability-Linked pour un équipementier ferroviaire européen (2024).\n- **Financement Projet Solaire (85 M€) :** Bouclage dette senior 18 ans avec deux banques françaises et un assureur institutionnel (2022).\n- **Dette Unitranche LBO (52 M€) :** Conseil à une ETI logistique pour financer deux croissances externes en Allemagne et Benelux (2023).\n\n## Formation\n{78L 22R} **EDHEC Business School** · MSc Corporate Finance & Banking || 2016 – 2018\n- Mention Bien · Mémoire sur l'essor des fonds de dette privée en Europe continentale.\n\n{78L 22R} **Université Paris-Dauphine – PSL** · Licence Gestion || 2013 – 2016\n- Parcours Finance d'Entreprise et Analyse Comptable · Semestre à l'Université Carlos III (Madrid).\n:::\n"
+}

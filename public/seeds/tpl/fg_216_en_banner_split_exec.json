@@ -1,0 +1,29 @@
+{
+  "name": "通栏分栏英文业务总监（北美）",
+  "nameEn": "EN Banner Split VP & Director",
+  "slug": "cv-fg_216_en_banner_split_exec",
+  "archetype": "banner-split-body",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "executive",
+  "industry": "finance-biz",
+  "style": "executive",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1E293B",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "Banner + Split",
+    "VP / Director",
+    "US Letter",
+    "Executive"
+  ],
+  "description": "Full-bleed dark executive header banner paired with a 65/35 asymmetric two-column body for senior P&L and strategy leaders.",
+  "content": "::: header\n# Rebecca Vance\n**VP of Commercial Operations & Revenue Strategy**\n:location: Chicago, IL · :phone: (312) 555-0216 · :email: rebecca.vance@example.com · :linkedin: [linkedin.com/in/rebeccavance-exec](https://linkedin.com/in/rebeccavance-exec)\n:::\n::: main\n## Executive Summary\nCommercial executive with 13+ years driving P&L expansion, pricing transformation, and post-merger GTM integration across $450M–$1.8B B2B industrial and medtech enterprises, delivering **$95M+** in cumulative EBITDA uplift across 60+ person global RevOps teams.\n\n## Leadership Experience\n{68L 32R} **Ironbridge Industrial** · VP, Commercial Ops || Jan 2022 – Present\n- Lead global commercial operations, pricing governance, and sales enablement across a **$1.2B** automation portfolio (64 staff, **$18M** budget).\n- Rolled out value-based pricing and rebate harmonization across 14,000 SKUs, expanding gross margin **+410 bps** (**$49M** annualized EBITDA) at **96.4%** OEM retention.\n- Directed commercial PMI for two acquisitions (**$310M** revenue), unifying territories and cross-sell playbooks for **$22M** in Year-1 revenue synergies.\n- Tightened 90-day S&OP forecast variance from **±11.4% to ±2.6%** and cut quote-to-cash cycle time **38%** with CFO and BU Presidents.\n\n{72L 28R} **Alder & Croft Medical** · Sr. Dir., Revenue || May 2018 – Dec 2021\n- Owned North American commercial strategy and GPO negotiations across **$680M** in surgical consumables and capital equipment lines.\n- Rebuilt territory quotas for 190 reps using hospital procedure-volume models, lifting quota attainment from **64% to 83%** (**+14.8% YoY** organic growth).\n- Launched recurring service-contract bundling, lifting 3-year attach rates from **42% to 74%** (**$31M** high-margin backlog) and defending **$145M** in renewals.\n\n{72L 28R} **Bramwell Packaging** · Dir., Commercial Finance || Jul 2014 – Apr 2018\n- Instituted margin-floor approvals and freight pass-through clauses across 820 enterprise accounts, recovering **$16.5M** in raw-material inflation within 3 quarters.\n- Built SKU profitability cubes (`SQL`, `Power BI`) rationalizing 19% of unprofitable tail SKUs and lifting plant utilization from **76% to 88%**.\n- Led 12 commercial finance analysts delivering annual operating plans, M&A diligence models, and quarterly board commercial KPI reviews.\n\n## Core Competencies\n- **P&L & Pricing:** Gross Margin Expansion, Rebate Governance, Value-Based Pricing, Inflation Recovery\n- **GTM Leadership:** Territory Design, Quota Architecture, Channel & GPO Contracting, S&OP\n- **M&A Execution:** Commercial Due Diligence, Post-Merger Integration, Cross-Sell Playbooks\n- **Systems:** `Salesforce` `Anaplan` `SAP` `Snowflake` `Power BI` `SQL`\n\n## Education\n- **Chicago Booth** — MBA, Finance & Strategic Management (2014)\n- **University of Michigan** — B.B.A. Finance & Economics, High Distinction (2010)\n- **Wharton Exec Ed** — M&A Strategy & Value Creation (2023)\n\n## Board & Advisory\n- **Midwest Manufacturing Alliance** — Advisory Board Member (2023–Present)\n- **Great Lakes Women in Ops** — Executive Sponsor & Mentor (2021–Present)\n- **RevOps Executive Summit** — Keynote Panelist on Pricing Governance (2024)\n- **Chicago Civic Logistics** — Pro Bono Workforce Strategy Advisor (2020–Present)\n:::\n"
+}

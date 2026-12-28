@@ -1,0 +1,29 @@
+{
+  "name": "法国杂志分栏创意与艺术指导",
+  "nameEn": "FR Editorial Magazine Art Director",
+  "slug": "cv-fg_240_fr_editorial_design",
+  "archetype": "editorial-magazine",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "creative-portfolio",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "editorial",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Noto Serif SC",
+  "lineHeight": 22,
+  "tags": [
+    "CV Éditorial",
+    "法式杂志分栏",
+    "Direction Art.",
+    "纯法语"
+  ],
+  "description": "Mise en page éditoriale parisienne en deux colonnes asymétriques pensée pour directeurs artistiques et designers.",
+  "content": "::: cols\n::: header\n![avatar](/images/avatars/eu-f.webp)\n# Léa Delacroix\n**Directrice Artistique Senior · Identité, Édition & Culture**\n:location: Paris 3e, France\n:phone: +33 6 00 00 02 40\n:email: lea.delacroix@example.fr\n:globe: [leadelacroix.studio](https://leadelacroix.studio)\n:linkedin: [in/lea-delacroix-da](https://linkedin.com/in/lea-delacroix-da)\n\n### Disciplines\n- Identité visuelle & systèmes de marque\n- Direction artistique photo & film\n- Design éditorial, livres d'art & presse\n- Typographie sur mesure & design digital\n\n### Outils\n- `InDesign` `Illustrator` `Photoshop`\n- `Figma` `After Effects` `Glyphs`\n\n### Langues\n- **Français :** Langue maternelle\n- **Anglais :** Courant (CECRL C1)\n- **Italien :** Intermédiaire (CECRL B1)\n\n### Distinctions\n- Prix Design Éditorial, Club des DA (2024)\n- Certificate of Typographic Excellence, TDC (2023)\n- Sélection Biennale de Chaumont (2022)\n- Jury Diplômes Design, École Estienne (2024)\n:::\n|||\n## Profil\nDirectrice artistique diplômée des Arts Décoratifs de Paris (ENSAD) avec 8 ans d'expérience en identité de marque, design éditorial et direction de campagnes pour maisons culturelles, hôtellerie indépendante et éditeurs européens.\n\n## Expériences Professionnelles\n{72L 28R} **Studio Verneuil, Paris** · Dir. Artistique Senior || Mai 2022 – Présent\n- **Piloté** la refonte d'identité globale de **6** institutions culturelles et hôtels parisiens (chartes typographiques, packaging, supports digitaux).\n- **Dirigé** 14 productions photo et films courts en collaboration avec photographes, stylistes et chefs opérateurs (budgets jusqu'à **280 k€**).\n- **Encadré** une équipe de 4 graphistes et designers UI, structurant les revues créatives et la relation directe avec les fondateurs.\n\n{70L 30R} **Éditions Belleville, Paris** · DA Print & Digital || Oct. 2019 – Avr. 2022\n- **Conçu** la maquette et la direction iconographique de **18** monographies d'architecture et catalogues d'exposition (**95 000** exemplaires diffusés).\n- **Refondu** le magazine numérique et la librairie en ligne (`Figma`), augmentant le temps moyen de lecture de **+41 %** et les ventes directes de **+28 %**.\n- **Supervisé** le suivi de fabrication papier, gravure et façonnage auprès d'imprimeurs d'art en France et en Italie.\n\n{68L 32R} **Atelier Marais, Paris** · Graphiste & Typographe || Sept. 2017 – Sept. 2019\n- **Développé** la signalétique et l'identité graphique de **3** musées régionaux ainsi que deux familles de caractères sur mesure sous `Glyphs`.\n- **Coordonné** l'édition de guides d'exposition bilingues français-anglais et la scénographie de vitrines saisonnières.\n\n## Expositions & Interventions\n- **« Grilles & Récits » (2024) :** Trois monographies primées, Galerie des Arts Graphiques, Paris.\n- **Enseignement (depuis 2023) :** Atelier de design éditorial en 4e année à l'ENSAD.\n\n## Formation\n{80L 20R} **ENSAD — Arts Décoratifs** · Design Graphique (Bac+5) || 2014 – 2017\n- Félicitations du jury · Mémoire sur les grilles typographiques dans l'édition européenne.\n\n{80L 20R} **École Estienne, Paris** · DSAA Design Typographique || 2012 – 2014\n:::\n"
+}

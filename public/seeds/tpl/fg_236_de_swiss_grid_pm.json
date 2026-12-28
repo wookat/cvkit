@@ -1,0 +1,29 @@
+{
+  "name": "德语区瑞士双栏产品经理简历",
+  "nameEn": "DACH Swiss Grid Product Manager",
+  "slug": "cv-fg_236_de_swiss_grid_pm",
+  "archetype": "swiss-marginalia",
+  "tier": "flagship",
+  "lang": "de",
+  "region": "de",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "product-data",
+  "style": "minimal",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F766E",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Swiss Grid",
+    "DACH Produkt",
+    "瑞士左栏",
+    "纯德语"
+  ],
+  "description": "Schweizer Typografie-Raster für Produktmanager im DACH-Raum mit klarer Marginalspalte und prägnanten KPIs.",
+  "content": "::: header\n::: cols 82L 18R\n# Lea Baumann\n**Senior Product Manager · B2B SaaS, FinTech & Plattform-Wachstum (DACH)**\n:location: Zürich, Schweiz · :phone: +41 79 000 02 36 · :email: lea.baumann@example.ch\n:linkedin: [linkedin.com/in/lea-baumann-pm](https://linkedin.com/in/lea-baumann-pm)\n|||\n![avatar](/images/avatars/eu-f.webp)\n:::\n:::\n::: main\n::: cols\n## Profil\n|||\nProduktmanagerin mit sechs Jahren Erfahrung in B2B-Zahlungsplattformen, Pricing und datengetriebener Product Discovery im DACH-Raum — nachweisbare Wirkung auf Aktivierung und Net Revenue Retention.\n:::\n::: cols\n## Berufserfahrung\n|||\n{76L 24R} **HelvetiaPay Digital AG, Zürich** · Senior Product Manager || 06/2023 – heute\n- Produktverantwortung für die Multi-Währungs-Treasury-Plattform mit **14.200** KMU-Kunden und **CHF 18,6 Mio. ARR**.\n- Neugestaltung des digitalen KYC-Onboardings: **+28,5 %** Aktivierung und Time-to-First-Transaction **6 Tage → 14 Std.**\n- Roadmap-Steuerung über zwei Squads (14 Personen aus Engineering, Design, Compliance) inkl. FINMA-Vorgaben.\n\n{76L 24R} **LimmatCloud Analytics AG, Zürich** · Product Manager Growth || 04/2021 – 05/2023\n- Einführung eines nutzungsbasierten Pricing-Modells; Steigerung der Net Revenue Retention von **104 % auf 121 %**.\n- Strukturierte Discovery (65 Kundeninterviews, `Amplitude`-Kohorten) mit **-34 %** 90-Tage-Churn.\n- Lancierung von vier ERP-Integrationen (`Abacus`, `Bexio`, `DATEV`, `SAP`), Einfluss auf **42 %** des Neugeschäfts.\n\n{76L 24R} **Basler Digital Ventures GmbH, Basel** · Associate PM || 09/2019 – 03/2021\n- Betreuung einer mobilen Vorsorge-App für **92.000** aktive Nutzerinnen und Nutzer (Bewertung **4,8 ★** im App Store).\n- Aufbau eines `Optimizely`-A/B-Test-Frameworks entlang des Sparplan-Funnels mit **+17 %** Abschlusskonversion.\n:::\n::: cols\n## Ausbildung\n|||\n{76L 24R} **Universität St. Gallen (HSG)** · M.A. Business Innovation (5,4) || 09/2017 – 07/2019\n- Schwerpunkte: Digitale Geschäftsmodelle, Product Discovery und Plattformökonomie.\n\n{76L 24R} **Universität Zürich (UZH)** · B.A. Wirtschaftswissenschaften (5,2) || 09/2014 – 07/2017\n:::\n::: cols\n## Kompetenzen\n|||\n- **Produkt & Strategie:** Product Discovery, OKR, Pricing & Packaging, PLG, B2B-SaaS-Metriken\n- **Daten & Werkzeuge:** `SQL`, `Amplitude`, `Mixpanel`, `Looker`, `Figma`, `Jira`, `Linear`, `Optimizely`\n- **Sprachen:** Deutsch (Muttersprache) · Englisch (Verhandlungssicher, C1) · Französisch (B2)\n:::\n:::\n"
+}
