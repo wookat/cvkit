@@ -43,6 +43,8 @@ import {
   buildCloudMasterPreview,
   cloneMaster,
   createMaster,
+  createMasterItem,
+  createMasterVariant,
   deleteMasterItem,
   deleteMasterVariant,
   getMasterFullBundle,
@@ -54,6 +56,13 @@ import {
   updateMasterVariant,
   upsertMasterItem,
 } from './_masterService'
+import {
+  checkMianjingGrill,
+  getCareerRubric,
+  parseBibtexToMasterItems,
+  reverseEngineerResume,
+} from './_careerIntelService'
+import { SITE_METRICS } from '../../shared/siteMetrics'
 import {
   deleteProgressRecord,
   getProgressDetail,
@@ -161,10 +170,10 @@ export default function mcpRoute() {
     }
 
     const server = new McpServer(
-      { name: 'cvkit', version: '3.3.0' },
+      { name: 'cvkit', version: '3.4.0' },
       {
         instructions:
-          'cvkit MCP v3.3 (44 tools): 265 pure-language official flagship templates (fg_*), CVMD 1.0 Markdown, full Master Resume Workbench (12 tools), Job/Academic Application Tracker (5 progress_* tools), visual inspect PNG, ATS audit, live watch & guidance.',
+          `NoteCV / cvkit MCP v3.4 (${SITE_METRICS.mcpToolCount} private tools + ${SITE_METRICS.publicMcpToolCount} zero-auth public tools at /api/mcp/public): ${SITE_METRICS.templateCount} pure-language official flagship templates (fg_*), CVMD 1.0 Markdown, full Master Resume Workbench (including BibTeX academic import), Job/Academic Application Tracker (5 progress_* tools), Career Intelligence (rubrics, Give-to-Get mianjing grill check, content-free structure reverse engineering), visual inspect PNG, ATS & Anti-AI-Slop audit, live watch & accepted Clinic PR guidance pins.`,
       },
     )
 
@@ -173,7 +182,7 @@ export default function mcpRoute() {
     // =========================================================================
     server.tool(
       'template_list',
-      '检索 cvkit 全部 265 套 100% 旗舰原创简历模板（覆盖 22 类场景 × 22 种皮肤家族 × 6 纯语种 zh/en/ja/ko/de/fr）',
+      `检索 NoteCV / cvkit 全部 ${SITE_METRICS.templateCount} 套 100% 旗舰原创简历模板（覆盖 22 类场景 × ${SITE_METRICS.archetypeCount} 种骨架 × 6 纯语种 zh/en/ja/ko/de/fr）`,
       {
         query: z.string().optional().describe('关键词搜索（如 前端 / 机械 / 考研复试 / 法务 / 英文 / 日语 / 韩语 / 极简 / 校招）'),
         lang: z.enum(TEMPLATE_LANG_CODES).optional().describe('纯主体语种精确过滤（zh / en / ja / ko / de / fr）'),
@@ -1890,6 +1899,8 @@ export default function mcpRoute() {
           score: report.score,
           metricsCount: report.metricsCount,
           wordCount: report.wordCount,
+          aiSlopFlags: report.aiSlopFlags,
+          dotBarCount: report.dotBarCount,
           issues: report.checks
             .filter(x => x.status !== 'pass')
             .map(x => ({ status: x.status, label: x.labelZh, detail: x.detailZh })),
@@ -1931,7 +1942,7 @@ export default function mcpRoute() {
 
     server.tool(
       'resume_guidance_list',
-      '读取用户在 /live/:id 实时观摩页画布上框选或提交的交互指导（含 L# 行号范围、模块名、DOM 计算样式与问题意见），便于 Agent 逐条精准修复。',
+      '读取用户在 /live/:id 实时观摩页画布上框选或提交的交互指导，以及用户在简历诊所（/review/:snapshotId）中一键采纳的同行红笔 PR 改写建议（自动同步入库，含 L# 行号范围、模块名与 diff 意见），便于 Agent 逐条精准修复。',
       {
         resumeId: z.string(),
         onlyOpen: z.boolean().optional().default(true),
@@ -2153,6 +2164,154 @@ export default function mcpRoute() {
         const ok = await deleteProgressRecord(c.env.DB, userId, progressId)
         if (!ok) return toolErr('not_found', '投递记录不存在')
         return jsonText({ ok: true, deletedId: progressId })
+      },
+    )
+
+    // =========================================================================
+    // 8. 职业情报、面经深挖预演、结构逆向与学术 BibTeX 导入（v3.4 新增 4 工具 → 总计 48 工具）
+    // =========================================================================
+    server.tool(
+      'career_rubric_get',
+      '获取指定岗位/地区/语种的官方 6 秒审稿清单、量化 KPI 指标与改前/改后对比规范（覆盖 33 篇 6 语种专家指南），建议在改写简历要点前先调用对齐标准。',
+      {
+        slug: z.string().max(80).optional().describe('指南 slug（如 qianduan / houduan / us-swe-ats / ja-shokumu / de-lebenslauf / fr-alternance）'),
+        track: z.string().max(40).optional().describe('赛道过滤（tech / product / finance / design / academic / public 等）'),
+        lang: z.enum(['zh', 'en', 'ja', 'ko', 'de', 'fr']).optional().describe('目标语种过滤'),
+        keyword: z.string().max(80).optional().describe('岗位/行业关键词'),
+      },
+      async args => {
+        const res = getCareerRubric(args)
+        return jsonText({
+          count: res.matched.length,
+          rubrics: res.matched,
+          availableSlugs: res.availableSlugs,
+          communityUrl: `${origin}/community`,
+        })
+      },
+    )
+
+    server.tool(
+      'mianjing_grill_check',
+      '对照真实社区面经库扫描简历亮点或指定经历，预测面试官高频深挖追问与穿帮风险（遵循 Give-to-Get 规则：分享 1 条真实面经或 1 条红笔 PR 被采纳即可解锁完整公司名与全部匹配）。',
+      {
+        resumeId: z.string().optional().describe('可选：直接扫描指定云端简历 ID 的正文'),
+        claim: z.string().max(1_200).optional().describe('可选：重点排查的一段简历亮点或技术声明'),
+        track: z.string().max(40).optional().describe('赛道（tech / product / finance 等）'),
+        lang: z.enum(['zh', 'en']).optional().describe('语言过滤'),
+        limit: z.number().int().min(1).max(12).optional().default(6),
+      },
+      async ({ resumeId, claim, track, lang, limit }) => {
+        let resumeMd = ''
+        if (resumeId) {
+          const [r] = await db
+            .select()
+            .from(s.resume)
+            .where(and(eq(s.resume.id, resumeId), eq(s.resume.userId, userId)))
+          if (!r) return toolErr('not_found', '简历不存在')
+          resumeMd = r.contentMd || (await composeFor(db, resumeId, r.title, userId))
+        }
+        if (!resumeMd && !claim?.trim()) {
+          return toolErr('validation_error', '请至少提供 resumeId 或 claim')
+        }
+        const res = await checkMianjingGrill(c.env.DB, userId, { resumeMd, claim, track, lang, limit })
+        return jsonText({
+          ...res,
+          debriefUrl: `${origin}/community/mianjing`,
+        })
+      },
+    )
+
+    server.tool(
+      'resume_reverse_engineer',
+      '从公开诊所快照（snapshotId）或官方模板（templateId）提取 100% 零内容抄袭的纯结构配方 StructureRecipe（章节顺序、各模块要点条数、量化密度、纸张与 ATS 等级），用于按范本结构重塑用户自己的母库素材。',
+      {
+        snapshotId: z.string().max(80).optional().describe('公开简历诊所快照 ID（如 snap_...）'),
+        templateId: z.string().max(80).optional().describe('官方模板 ID（如 fg_266_en_jakes_latex_swe）'),
+      },
+      async ({ snapshotId, templateId }) => {
+        if (!snapshotId && !templateId) {
+          return toolErr('validation_error', '请提供 snapshotId 或 templateId')
+        }
+        const recipe = await reverseEngineerResume(c.env, origin, { snapshotId, templateId })
+        if (!recipe) return toolErr('not_found', '未找到对应的公开快照或官方模板')
+        return jsonText({ ok: true, recipe })
+      },
+    )
+
+    server.tool(
+      'master_import_bibtex',
+      '批量解析学术 BibTeX（.bib）条目并写入大简历母库科研/发表板块（section=research，含结构化 meta_json.kind=publication、自动加粗本人姓名、DOI/arXiv 矢量图标，自动生成英文规范版与中文学术版双分支）。',
+      {
+        masterId: z.string().min(1).describe('目标大简历母库 ID（可先调用 master_list 获取）'),
+        bibtex: z.string().min(10).max(80_000).describe('原始 .bib BibTeX 文本（支持 @article / @inproceedings / @misc / @phdthesis 等多条批量导入）'),
+        authorName: z.string().max(120).optional().describe('可选：本人姓名（如 "Zhixing Chen" 或 "Chen, Z."），用于自动加粗作者高亮'),
+        primaryLang: z.enum(['en', 'zh']).optional().default('en').describe('默认主分支格式：en（APA/IEEE 英文规范）或 zh（中文学术规范）'),
+      },
+      async ({ masterId, bibtex, authorName, primaryLang }) => {
+        if (!(await ownM(masterId))) return toolErr('not_found', '大简历母库不存在')
+        const parsed = parseBibtexToMasterItems(bibtex, { authorName })
+        if (parsed.length === 0) {
+          return toolErr('validation_error', '未能从输入内容解析出有效的 BibTeX 条目（需包含 @article{...} 或 @inproceedings{...} 等标准格式）')
+        }
+        const created: Array<{ itemId: string; title: string; year: string; venue: string; variantIds: string[] }> = []
+        for (const pub of parsed.slice(0, 30)) {
+          const item = await createMasterItem(
+            db,
+            c.env.DB,
+            userId,
+            {
+              masterId,
+              section: 'research',
+              title: `${pub.venue}${pub.year ? ` (${pub.year})` : ''} · ${pub.title}`.slice(0, 120),
+              period: pub.year || '',
+              unified: true,
+              meta: pub.metaJson,
+            },
+            'mcp_agent',
+          )
+          const v1 = await createMasterVariant(
+            db,
+            c.env.DB,
+            userId,
+            {
+              itemId: item.id,
+              label: primaryLang === 'zh' ? '中文学术规范版' : 'Western Academic (IEEE/APA)',
+              kind: 'origin',
+              contentMd: primaryLang === 'zh' ? pub.markdownZh : pub.markdownWestern,
+            },
+            'mcp_agent',
+            'add_variant',
+            masterId,
+          )
+          const v2 = await createMasterVariant(
+            db,
+            c.env.DB,
+            userId,
+            {
+              itemId: item.id,
+              label: primaryLang === 'zh' ? 'Western Academic (IEEE/APA)' : '中文学术规范版',
+              kind: 'branch',
+              contentMd: primaryLang === 'zh' ? pub.markdownWestern : pub.markdownZh,
+            },
+            'mcp_agent',
+            'derive_variant',
+            masterId,
+          )
+          created.push({
+            itemId: item.id,
+            title: pub.title,
+            year: pub.year,
+            venue: pub.venue,
+            variantIds: [v1.id, v2.id],
+          })
+        }
+        return jsonText({
+          ok: true,
+          masterId,
+          importedCount: created.length,
+          items: created,
+          masterUrl: `${origin}/master?m=${encodeURIComponent(masterId)}`,
+        })
       },
     )
 

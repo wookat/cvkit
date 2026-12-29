@@ -54,9 +54,9 @@ export async function copyTextReliable(text: string): Promise<boolean> {
 
 export function buildOneSentencePrompt(origin: string, token: string, locale: string = 'zh'): string {
   if (locale !== 'zh' && locale !== 'zh-TW') {
-    return `Please read ${origin}/install.md and set up the NoteCV MCP server (44 tools, including resume editing, Master CV, and application tracking) and resume playbooks using my personal token ${token}. After setup, call template_list to verify connectivity and let me know when ready.`
+    return `Please read ${origin}/install.md and set up the NoteCV MCP v3.4 server (48 private tools + 4 zero-auth public tools at /api/mcp/public, covering resume editing, Master CV, BibTeX import, career rubrics, and application tracking) and resume playbooks using my personal token ${token}. After setup, call template_list to verify connectivity and let me know when ready.`
   }
-  return `请阅读 ${origin}/install.md 并按步骤帮我完成 NoteCV MCP（44 工具，含简历精修、大简历母库与投递记录追踪）与全套简历专家 Playbooks 的自动安装与接入，我的个人访问令牌是 ${token}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
+  return `请阅读 ${origin}/install.md 并按步骤帮我完成 NoteCV MCP v3.4（48 私有工具 + /api/mcp/public 4 公开工具，含简历精修、大简历母库、BibTeX 导入、职业情报与投递记录追踪）与全套简历专家 Playbooks 的自动安装与接入，我的个人访问令牌是 ${token}。完成后直接用 template_list 校验连通性并告诉我可以使用了。`
 }
 
 export function buildTerminalSetupCmd(

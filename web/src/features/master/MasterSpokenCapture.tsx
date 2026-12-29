@@ -31,6 +31,7 @@ export default function MasterSpokenCapture({
   items,
   variants,
   autoFocus = false,
+  initialPrefill,
   onCommitted,
   onOpenManualAdd,
 }: {
@@ -39,6 +40,7 @@ export default function MasterSpokenCapture({
   items: MasterItem[]
   variants: Record<string, ItemVariant[]>
   autoFocus?: boolean
+  initialPrefill?: string
   onCommitted: () => void
   onOpenManualAdd: () => void
 }) {
@@ -49,8 +51,8 @@ export default function MasterSpokenCapture({
   const { toast } = useFeedback()
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  const [notes, setNotes] = useState('')
-  const [focused, setFocused] = useState(Boolean(autoFocus))
+  const [notes, setNotes] = useState(initialPrefill || '')
+  const [focused, setFocused] = useState(Boolean(autoFocus || initialPrefill))
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -59,8 +61,15 @@ export default function MasterSpokenCapture({
   const [draft, setDraft] = useState<DraftState | null>(null)
 
   useEffect(() => {
-    if (autoFocus) inputRef.current?.focus()
-  }, [autoFocus])
+    if (initialPrefill) {
+      setNotes(initialPrefill)
+      setFocused(true)
+    }
+  }, [initialPrefill])
+
+  useEffect(() => {
+    if (autoFocus || initialPrefill) inputRef.current?.focus()
+  }, [autoFocus, initialPrefill])
 
   const buildSnapshot = (): MasterSnapshotPayload => ({
     name: master?.name || '我的大简历',

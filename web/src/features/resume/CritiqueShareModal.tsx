@@ -8,7 +8,7 @@ import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
 import { navigate } from '../../core/router'
-import { Badge, Button, Dialog, Icon, Input, Select } from '../../design-system'
+import { Badge, Button, Checkbox, Dialog, Icon, Input, Select } from '../../design-system'
 import { analyzeResumeAts } from './atsAnalyzer'
 
 interface CritiqueShareModalProps {
@@ -287,18 +287,16 @@ export default function CritiqueShareModal({
             </Badge>
           </div>
           <div className="flex items-center gap-4 flex-wrap text-[12.5px] text-[var(--ink-secondary)]">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={generalizeCompanies}
-                onChange={e => setGeneralizeCompanies(e.target.checked)}
-              />
-              <span>{isZh ? '泛化知名公司名（如“头部互联网大厂”）' : 'Generalize known company names'}</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" checked={hideAvatar} onChange={e => setHideAvatar(e.target.checked)} />
-              <span>{isZh ? '替换真实证件照为安全占位图' : 'Replace avatar photo with placeholder'}</span>
-            </label>
+            <Checkbox
+              checked={generalizeCompanies}
+              onCheckedChange={setGeneralizeCompanies}
+              label={isZh ? '泛化知名公司名（如“头部互联网大厂”）' : 'Generalize known company names'}
+            />
+            <Checkbox
+              checked={hideAvatar}
+              onCheckedChange={setHideAvatar}
+              label={isZh ? '替换真实证件照为安全占位图' : 'Replace avatar photo with placeholder'}
+            />
           </div>
         </div>
 
@@ -393,7 +391,7 @@ export default function CritiqueShareModal({
         )}
 
         {/* Action bar: Online Canvas PR Link + Offline Social Roast PNGs */}
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border-subtle)]">
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border-default)]">
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="secondary" size="sm" icon="image" onClick={() => handleDownloadSocialCard('xhs-3x4')}>
               {isZh ? '导出小红书 3:4 听劝图' : 'Export 3:4 Roast Card'}

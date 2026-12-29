@@ -1,5 +1,6 @@
 // Figma Studio UI3 个人「大简历母库」三态一体工作台：分块与分支 / 完整大简历预览与下载 / 人生修改时间线 + 口语 AI 补充 + 按 JD 自选模板派生
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { parseBibtexToMasterItems } from '../../../../shared/bibtexParser'
 import type {
   ItemVariant,
   MasterActivityActor,
@@ -85,6 +86,7 @@ export default function MasterManagerPage({
   initialOpenCapture,
   initialOpenJd,
   initialOpenAi,
+  initialPrefill,
   onSelectMaster,
   onMastersChanged,
   onRequireLogin,
@@ -96,6 +98,7 @@ export default function MasterManagerPage({
   initialOpenCapture?: boolean
   initialOpenJd?: boolean
   initialOpenAi?: boolean
+  initialPrefill?: string
   onSelectMaster: (id: string) => void
   onMastersChanged: (preferredId?: string) => void
   onRequireLogin?: (reason: string) => void
@@ -158,6 +161,57 @@ export default function MasterManagerPage({
   // JD 派生 Drawer
   const [jdDrawerOpen, setJdDrawerOpen] = useState(Boolean(initialOpenJd))
   const [jdTargetPages, setJdTargetPages] = useState<number | null>(1)
+
+  // Progressive-disclosure Academic BibTeX (.bib) Importer
+  const [bibtexOpen, setBibtexOpen] = useState(false)
+  const [bibtexRaw, setBibtexRaw] = useState('')
+  const [bibtexAuthor, setBibtexAuthor] = useState('')
+  const [bibtexImporting, setBibtexImporting] = useState(false)
+  const bibFileRef = useRef<HTMLInputElement>(null)
+  const bibtexPreview = useMemo(
+    () => parseBibtexToMasterItems(bibtexRaw, { authorName: bibtexAuthor.trim() || undefined }),
+    [bibtexRaw, bibtexAuthor],
+  )
+
+  const handleImportBibtex = async () => {
+    if (!effectiveMasterId || bibtexPreview.length === 0 || bibtexImporting) return
+    setBibtexImporting(true)
+    try {
+      for (const pub of bibtexPreview.slice(0, 30)) {
+        const created = await repo.createItem(effectiveMasterId, {
+          section: 'research',
+          title: `${pub.venue}${pub.year ? ` (${pub.year})` : ''} · ${pub.title}`.slice(0, 120),
+          period: pub.year || '',
+          unified: true,
+        })
+        await repo.createVariant(created.id, {
+          label: isEn ? 'Western Academic (IEEE/APA)' : '中文学术规范版',
+          kind: 'origin',
+          contentMd: isEn ? pub.markdownWestern : pub.markdownZh,
+        })
+        await repo.createVariant(created.id, {
+          label: isEn ? 'Chinese Academic Format' : 'Western Academic (IEEE/APA)',
+          kind: 'branch',
+          contentMd: isEn ? pub.markdownZh : pub.markdownWestern,
+        })
+      }
+      setBibtexOpen(false)
+      setBibtexRaw('')
+      setSecFilter('research')
+      await refreshAll()
+      onMastersChanged(effectiveMasterId)
+      toast(
+        isEn
+          ? `Imported ${bibtexPreview.length} publication(s) into Research section`
+          : `已成功导入 ${bibtexPreview.length} 篇学术发表至「科研与学术」板块`,
+        'success',
+      )
+    } catch (e: unknown) {
+      toast(`${isEn ? 'BibTeX import failed: ' : 'BibTeX 导入失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
+    } finally {
+      setBibtexImporting(false)
+    }
+  }
 
   useEffect(() => {
     if (initialTab) setViewTab(initialTab)
@@ -730,6 +784,7 @@ export default function MasterManagerPage({
         items={items}
         variants={variants}
         autoFocus={Boolean(initialOpenCapture)}
+        initialPrefill={initialPrefill}
         onCommitted={refreshAll}
         onOpenManualAdd={() => setManualAddOpen(true)}
       />
@@ -985,6 +1040,12 @@ export default function MasterManagerPage({
                   icon: 'upload',
                   dividerBefore: true,
                   onSelect: () => fileRef.current?.click(),
+                },
+                {
+                  id: 'import-bibtex',
+                  label: isEn ? 'Import Academic BibTeX (.bib)' : '导入学术发表 BibTeX (.bib)',
+                  icon: 'book-open',
+                  onSelect: () => setBibtexOpen(true),
                 },
                 {
                   id: 'builder',
@@ -1582,6 +1643,75 @@ export default function MasterManagerPage({
             }}
             onClose={() => setJdDrawerOpen(false)}
           />
+        </div>
+      </Dialog>
+
+      {/* 渐进式披露：学术发表 BibTeX (.bib) 批量导入弹窗 */}
+      <Dialog
+        open={bibtexOpen}
+        onClose={() => setBibtexOpen(false)}
+        title={isEn ? 'Import Academic Publications (BibTeX .bib)' : '批量导入学术发表（BibTeX .bib）'}
+        description={
+          isEn
+            ? 'Paste or upload Google Scholar / Overleaf .bib entries. Automatically creates Western (IEEE/APA) and Chinese citation branches with DOI/arXiv icons and bolded author name.'
+            : '粘贴或上传 Google Scholar / Overleaf 导出的 .bib 条目，自动按英文（IEEE/APA）与中文双规范建库，支持自动加粗本人姓名与 DOI / arXiv 图标。'
+        }
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              ref={bibFileRef}
+              type="file"
+              accept=".bib,.txt"
+              className="hidden"
+              onChange={async e => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const txt = await file.text()
+                setBibtexRaw(txt)
+                e.target.value = ''
+              }}
+            />
+            <Button variant="secondary" size="sm" icon="upload" onClick={() => bibFileRef.current?.click()}>
+              {isEn ? 'Load .bib File' : '选择本地 .bib 文件'}
+            </Button>
+            <Input
+              className="flex-1 min-w-[200px]"
+              value={bibtexAuthor}
+              onChange={e => setBibtexAuthor(e.target.value)}
+              placeholder={isEn ? 'Your name to auto-bold (e.g., Alex Morgan)' : '填写本人姓名以自动加粗高亮（如 Zhixing Chen）'}
+            />
+          </div>
+
+          <Textarea
+            rows={8}
+            value={bibtexRaw}
+            onChange={e => setBibtexRaw(e.target.value)}
+            placeholder={`@inproceedings{chen2025layout,\n  title={Hierarchical Layout Understanding for Multi-Column Documents},\n  author={Zhixing Chen and Wei Lin},\n  booktitle={NeurIPS},\n  year={2025},\n  doi={10.1145/3580305.3599888}\n}`}
+          />
+
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-default)]">
+            <Badge tone={bibtexPreview.length > 0 ? 'success' : 'neutral'}>
+              {isEn
+                ? `${bibtexPreview.length} valid BibTeX entry(s) parsed`
+                : `已解析出 ${bibtexPreview.length} 篇有效论文条目`}
+            </Badge>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setBibtexOpen(false)}>
+                {isEn ? 'Cancel' : '取消'}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={bibtexImporting}
+                disabled={bibtexPreview.length === 0}
+                onClick={() => void handleImportBibtex()}
+              >
+                {isEn ? `Import ${bibtexPreview.length} Publication(s)` : `确认导入 ${bibtexPreview.length} 篇至科研板块`}
+              </Button>
+            </div>
+          </div>
         </div>
       </Dialog>
 

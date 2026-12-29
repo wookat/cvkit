@@ -29,6 +29,7 @@ import * as s from '../../schema'
 import exportRoute, { measureResume, renderResume } from '../_export'
 import { getResumeLiveState, verifyLiveWatchToken } from '../_live'
 import mcpRoute from '../_mcp'
+import publicMcpRoute from '../_mcpPublic'
 import { dbOf, isValidMasterTemplateId, notFound, rateLimit, rl429, safeWaitUntil, type ApiEnv } from '../_ctx'
 import { logJson, problem, zodFieldErrors } from '../_errors'
 
@@ -725,5 +726,6 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     return c.json(metrics)
   })
 
+  app.all('/mcp/public', publicMcpRoute())
   app.all('/mcp', mcpRoute())
 }

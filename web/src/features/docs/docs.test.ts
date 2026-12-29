@@ -73,7 +73,7 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(buildRouteUrl({ page: 'docs', docSlug: 'mcp-setup' })).toBe('/docs/mcp-setup')
   })
 
-  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 44 tools + 265 flagship templates', () => {
+  it('keeps .agents/skills/cvkit, public/skills/cvkit, and cvkit-bridge byte-identical and updated to CVMD 1.0 + 48 tools + 275 flagship templates', () => {
     const root = process.cwd()
     const agentSkill = readFileSync(resolve(root, '.agents/skills/cvkit/SKILL.md'), 'utf8')
     const publicSkill = readFileSync(resolve(root, 'public/skills/cvkit/SKILL.md'), 'utf8')
@@ -86,9 +86,12 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(agentSyntax).toBe(publicSyntax)
     expect(pkgBridge).toBe(publicBridge)
 
-    expect(agentSkill).toContain('265')
+    expect(agentSkill).toContain('275')
     expect(agentSkill).not.toContain('160')
-    expect(agentSkill).toContain('44')
+    expect(agentSkill).toContain('48')
+    expect(agentSkill).toContain('/api/mcp/public')
+    expect(agentSkill).toContain('master_import_bibtex')
+    expect(agentSkill).toContain('career_rubric_get')
     expect(agentSkill).toContain('master_create')
     expect(agentSkill).toContain('master_preview')
     expect(agentSkill).toContain('master_history')

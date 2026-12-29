@@ -218,7 +218,7 @@ export default function CommunityPage({ initialTab = 'hub', initialId, onRequire
       />
 
       {/* Streamlined 2 Primary Hubs (Community Skins moved to /templates!) */}
-      <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--border-subtle)] pb-1">
+      <div className="flex items-center justify-between gap-3 flex-wrap border-b border-[var(--border-default)] pb-1">
         <Tabs<PrimaryChannel>
           variant="underline"
           ariaLabel={cc.title}
@@ -299,7 +299,7 @@ export default function CommunityPage({ initialTab = 'hub', initialId, onRequire
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-[11.5px] text-[var(--ink-muted)]">
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-default)] text-[11.5px] text-[var(--ink-muted)]">
                         <span>
                           {snap.pinCount ?? 0} {isZh ? '枚红笔' : 'pins'} · {snap.adoptedCount ?? 0}{' '}
                           {isZh ? '已采纳' : 'accepted'}

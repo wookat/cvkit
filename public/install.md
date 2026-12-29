@@ -81,10 +81,10 @@ MCP Endpoint：`https://notecv.com/api/mcp`（Streamable HTTP，Header：`Author
 
 ## Step 3 · 连通性自检与交付汇报
 
-1. 若当前会话已立即加载 MCP 工具，直接调用 `template_list({ limit: 3 })` 验证返回 265 套官方旗舰模板成功；
+1. 若当前会话已立即加载 MCP 工具，直接调用 `template_list({ limit: 3 })` 验证返回 275 套官方旗舰模板成功（同时支持无需令牌的零鉴权公开 MCP `https://notecv.com/api/mcp/public`，开放 `public_template_list`、`public_rubric_get`、`public_mianjing_preview`、`public_global_rules` 4 个只读工具）；
 2. 若当前客户端需要重启会话才能加载新写入的 MCP 配置，可先用 HTTP 请求验证令牌有效：
-   `GET https://notecv.com/api/resumes`（携带 `Authorization: Bearer <USER_TOKEN>`，返回 `200` 即认证成功），并提醒用户「**新开一轮对话或重启客户端即可自动启用全部 44 个 cvkit MCP 工具（含简历、大简历母库与投递记录追踪）**」。
+   `GET https://notecv.com/api/resumes`（携带 `Authorization: Bearer <USER_TOKEN>`，返回 `200` 即认证成功），并提醒用户「**新开一轮对话或重启客户端即可自动启用全部 48 个 cvkit MCP v3.4 工具（含简历精修、大简历母库与 BibTeX 导入、职业情报/面经防穿帮/结构逆向与投递记录追踪）**」。
 3. 安装成功后，用简洁中文告诉用户：
    - ✅ 已安装 cvkit Skill + 10 份全场景 Playbook（覆盖 22 种求职/升学/学术/出海场景 + 8 类人群 + 16 行业 KPI）；
-   - ✅ 已完成 44 个 MCP 工具接入并校验令牌有效（涵盖简历精修、大简历母库维护与 `progress_*` 投递记录追踪；公测阶段云端简历不限数量，网页端「账号与会员 → 会员与测试礼包」可免费一键领取 Pro / Max 会员）；
+   - ✅ 已完成 48 个私有 MCP v3.4 工具接入（另支持 `/api/mcp/public` 4 个零鉴权公开工具）并校验令牌有效（涵盖 275 套模板精修、大简历母库与 BibTeX 学术导入、面经深挖预演、`progress_*` 投递追踪与简历诊所红笔 PR 指导联动；公测阶段云端简历不限数量，网页端「账号与会员 → 会员与测试礼包」可免费一键领取 Pro / Max 会员）；
    - 💡 现在直接说「帮我基于当前仓库写一份 1 页技术简历」或「帮我把刚投递的字节跳动后端岗记入投递记录」即可实时联动网页看板！

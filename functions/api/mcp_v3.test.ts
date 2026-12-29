@@ -1192,14 +1192,65 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
     const delProg = await callToolAs(jwtA, 'progress_delete', { progressId })
     expect(delProg.isError).toBe(false)
 
-    // 10. Dual SKILL.md byte-for-byte identity & 44-tool documentation
+    // 9b. MCP v3.4 Career Intelligence & Academic BibTeX Import (48 tools total)
+    const rubric = await callToolAs(jwtA, 'career_rubric_get', { slug: 'qianduan' })
+    expect(rubric.isError).toBe(false)
+    expect(rubric.data.count).toBe(1)
+    expect(rubric.data.rubrics[0].sixSecondChecks.length).toBeGreaterThan(0)
+
+    const rev = await callToolAs(jwtA, 'resume_reverse_engineer', { templateId: 'fg_266_en_jakes_latex_swe' })
+    expect(rev.isError).toBe(false)
+    expect(rev.data.recipe.atsTier).toBe('strict')
+    expect(rev.data.recipe.sectionOrder.length).toBeGreaterThan(0)
+
+    const bib = await callToolAs(jwtA, 'master_import_bibtex', {
+      masterId: mid,
+      authorName: 'Alex Morgan',
+      bibtex: `@inproceedings{morgan2025ats,\n  title={Linear PDF Streams for Fair Hiring},\n  author={Morgan, Alex and Lin, Wei},\n  booktitle={CHI},\n  year={2025},\n  doi={10.1145/3613904.3642001}\n}`,
+    })
+    expect(bib.isError).toBe(false)
+    expect(bib.data.importedCount).toBe(1)
+    expect(bib.data.items[0].variantIds.length).toBe(2)
+
+    const grill = await callToolAs(jwtA, 'mianjing_grill_check', {
+      claim: 'Redis cache optimization P99 78ms',
+      track: 'tech',
+    })
+    expect(grill.isError).toBe(false)
+    expect(Array.isArray(grill.data.hits)).toBe(true)
+
+    // Verify private MCP v3.4 exposes exactly 48 tools
+    const listHttp = await app.fetch(
+      new Request('https://notecv.com/api/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${jwtA}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+      }),
+      env,
+    )
+    expect(listHttp.status).toBe(200)
+    const listRaw = await listHttp.text()
+    const listJsonLine = listRaw.split(/\r?\n/).find(l => l.startsWith('data: '))?.slice(6)
+    const listPayload = JSON.parse(listJsonLine || listRaw)
+    expect(listPayload.result.tools).toHaveLength(48)
+
+    // 10. Dual SKILL.md byte-for-byte identity & 48-tool v3.4 documentation
     const skillLocal = readFileSync(resolve(process.cwd(), '.agents/skills/cvkit/SKILL.md'), 'utf8')
     const skillPublic = readFileSync(resolve(process.cwd(), 'public/skills/cvkit/SKILL.md'), 'utf8')
     expect(skillLocal).toBe(skillPublic)
-    expect(skillLocal).toContain('44')
+    expect(skillLocal).toContain('48')
+    expect(skillLocal).toContain('/api/mcp/public')
     expect(skillLocal).toContain('master_create')
     expect(skillLocal).toContain('master_preview')
     expect(skillLocal).toContain('master_history')
+    expect(skillLocal).toContain('master_import_bibtex')
+    expect(skillLocal).toContain('career_rubric_get')
+    expect(skillLocal).toContain('mianjing_grill_check')
+    expect(skillLocal).toContain('resume_reverse_engineer')
     expect(skillLocal).toContain('progress_list')
     expect(skillLocal).toContain('progress_log')
     expect(skillLocal).toContain('progress_update')

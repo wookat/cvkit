@@ -225,7 +225,7 @@ export default function ClinicReviewView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Clickable Line-Anchored Anonymized Resume Sheet */}
         <Card padding="md" className="lg:col-span-7 space-y-2">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]">
             <span className="text-[12.5px] font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
               <Icon name="edit" size={14} className="text-[var(--status-danger-fg)]" />
               {isZh ? '点击任意简历行即可插红笔批注（支持改前/改后 Diff）' : 'Click any line below to drop a Red-Pen PR suggestion'}
@@ -271,7 +271,7 @@ export default function ClinicReviewView({
                       ln.raw.trim().startsWith('# ')
                         ? 'text-[18px] font-bold text-[var(--ink-primary)]'
                         : ln.raw.trim().startsWith('## ')
-                          ? 'text-[14px] font-bold text-[var(--action-primary-bg)] pt-1.5 border-b border-[var(--border-subtle)] pb-0.5'
+                          ? 'text-[14px] font-bold text-[var(--action-primary-bg)] pt-1.5 border-b border-[var(--border-default)] pb-0.5'
                           : 'text-[var(--ink-primary)]'
                     }`}
                   >
@@ -313,7 +313,7 @@ export default function ClinicReviewView({
                 <Icon name={showAts ? 'chevron-up' : 'chevron-down'} size={14} className="text-[var(--ink-muted)]" />
               </button>
               {showAts && (
-                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 text-[12px] text-[var(--ink-secondary)]">
+                <div className="pt-2 border-t border-[var(--border-default)] space-y-1.5 text-[12px] text-[var(--ink-secondary)]">
                   <div>
                     {isZh ? '量化指标：' : 'Quantified metrics: '}
                     <strong>{atsReport.metricsCount}</strong> · {isZh ? '体量：' : 'Words: '}

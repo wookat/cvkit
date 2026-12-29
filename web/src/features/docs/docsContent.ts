@@ -1,5 +1,7 @@
 // cvkit 官方内置 6 章使用指南数据源（零硬编码域名 · CVMD 1.0 唯一规范 · 外部导入自动映射 · 交互式实时预览演示 · 多模态视觉 Agent 与创作者模板生态）
 import { ICON_ALIAS_COUNT, ICON_GALLERY_ITEMS } from '../../../../shared/mth/icons'
+import { SITE_METRICS } from '../../../../shared/siteMetrics'
+import { getEnDocsChapters } from './docsContentEn'
 
 export const DOC_SLUGS = [
   'quick-start',
@@ -66,7 +68,11 @@ import catalog from '../templates/catalog.json'
 
 const TOTAL_TEMPLATES = Object.keys(catalog).length
 
-export function getDocsChapters(rawOrigin: string): DocChapter[] {
+export function getDocsChapters(rawOrigin: string, lang: string = 'zh'): DocChapter[] {
+  const isZh = lang === 'zh' || lang === 'zh-TW' || lang === 'zh-CN'
+  if (!isZh) {
+    return getEnDocsChapters(rawOrigin)
+  }
   const origin = String(rawOrigin || 'https://notecv.com').replace(/\/+$/, '')
   const mcpUrl = `${origin}/api/mcp`
 
@@ -742,8 +748,8 @@ const DOC_SLUG_ALIASES: Record<string, DocSlug> = {
   'local-bridge': 'agent-control',
 }
 
-export function getDocChapter(slug: string | undefined, rawOrigin: string): DocChapter {
-  const list = getDocsChapters(rawOrigin)
+export function getDocChapter(slug: string | undefined, rawOrigin: string, lang: string = 'zh'): DocChapter {
+  const list = getDocsChapters(rawOrigin, lang)
   const resolved = (slug && DOC_SLUG_ALIASES[slug]) || slug
   return list.find(c => c.slug === resolved) ?? list[0]
 }

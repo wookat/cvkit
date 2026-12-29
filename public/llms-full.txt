@@ -26,7 +26,7 @@ Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a
 4. **3-Way AI & Agent Collaboration**:
    - Use manually with zero AI dependency.
    - Use the built-in multimodal Cloud AI Agent (spoken-note structuring into STAR bullets, canvas region box-selection, JD tailoring, and live ATS keyword audit).
-   - Connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via **44 standard MCP tools** at `https://notecv.com/api/mcp` with a personal `cvk_*` token, Live Watch (`/live/:id`), and automated Application Tracking (`progress_list`, `progress_get`, `progress_log`, `progress_update`, `progress_delete`).
+   - Connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via **4 zero-auth public MCP tools** (`/api/mcp/public`: `public_template_list`, `public_rubric_get`, `public_mianjing_preview`, `public_global_rules`) and **48 private MCP v3.4 tools** at `https://notecv.com/api/mcp` with a personal `cvk_*` token — covering resumes, Master CV Archive + BibTeX academic import (`master_import_bibtex`), career rubrics (`career_rubric_get`), Give-to-Get interview grill checks (`mianjing_grill_check`), content-free structure reverse engineering (`resume_reverse_engineer`), Live Watch (`/live/:id`) + accepted Resume Clinic PR pins, and automated Application Tracking (`progress_*`).
 
 ---
 
@@ -39,7 +39,7 @@ Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a
 | Master CV & role branching | Native Master CV Archive + per-experience branches + 1-click JD derive | Flat duplicated resumes | Manual design copies | Single free slot; no per-experience branch | 10 out-of-sync `.docx` copies |
 | Editable Word (`.docx`) | Native editable `.docx` + PDF + PNG + MD | Paid plan only | Breaks visual layout on Word export | PDF primary | Native `.docx`, fragile spacing |
 | Global languages & paper | 275 templates · 6 languages · 44 layouts · 1-click US Letter & A4 | US/EN-centric | Manual resize | Limited CJK/regional presets | Manual reformatting |
-| AI & Local MCP | Multimodal Cloud AI + BYOK + 44-Tool MCP (`/api/mcp`) | Basic text tips | Generic Magic Write | Basic text helper | Generic plugins unaware of 1-page fit |
+| AI & Local MCP | Multimodal Cloud AI + BYOK + 48 Private (`/api/mcp`) & 4 Public (`/api/mcp/public`) MCP Tools | Basic text tips | Generic Magic Write | Basic text helper | Generic plugins unaware of 1-page fit |
 
 ---
 
@@ -66,7 +66,7 @@ Yes. Exported PDF and `.docx` files preserve clean, selectable text layers in st
 NoteCV is local-first: you can draft and export in your browser without mandatory cloud upload. Sensitive personal fields stored in your Master CV Archive (ID numbers, full street addresses, emergency contacts) are automatically redacted when deriving application resumes or invoking AI rewriting. Dedicated European legal disclosures are published at `/de/impressum`, `/de/datenschutz` (DSGVO), `/fr/mentions-legales` (LCEN), and `/fr/confidentialite` (RGPD).
 
 ### How can developers or AI agents edit NoteCV resumes via MCP?
-Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://notecv.com/api/mcp` (44 standard tools covering resumes, Master CV Archive, and job/academic application tracking) using the one-line setup guide at `https://notecv.com/docs/mcp-setup` and `https://notecv.com/install.md`.
+Connect instantly to our zero-auth public MCP at `https://notecv.com/api/mcp/public` (4 read-only tools for templates, rubrics, debrief previews & global rules), or generate a personal `cvk_*` token in Account Settings (`/account#agent`) to connect Claude Code, Codex, Antigravity, or Cursor to `https://notecv.com/api/mcp` (48 private MCP v3.4 tools covering resumes, Master CV + BibTeX import, career intelligence & application tracking) using `https://notecv.com/docs/mcp-setup` and `https://notecv.com/install.md`.
 
 ---
 
@@ -80,15 +80,19 @@ Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then c
 - German Homepage (Deutsch): https://notecv.com/de
 - French Homepage (Français): https://notecv.com/fr
 - English ATS Resume Templates: https://notecv.com/en/ats-resume-templates
+- 2026 ATS Resume Parsing Benchmark: https://notecv.com/en/ats-benchmark-2026
+- Free Resume Micro-Tools Hub: https://notecv.com/tools
 - English Master CV Archive Guide: https://notecv.com/en/master-cv
+- Free Overleaf & Jake’s Resume Alternative: https://notecv.com/en/alternatives/overleaf-jakes-resume
+- Free Teal Alternative: https://notecv.com/en/alternatives/teal
 - Free Zety Alternative: https://notecv.com/en/alternatives/zety
 - Free Resume.io Alternative: https://notecv.com/en/alternatives/resume-io
 - ATS-Safe Canva Resume Alternative: https://notecv.com/en/alternatives/canva
 - Free FlowCV Alternative: https://notecv.com/en/alternatives/flowcv
-- Japanese Rirekisho & Shokumu Templates (17 JA): https://notecv.com/ja/rirekisho
-- Korean Resume Templates (13 KO): https://notecv.com/ko/resume-templates
+- Japanese Rirekisho & Shokumu Templates (17 JA): https://notecv.com/ja/rirekisho · https://notecv.com/ja/shokumu-keirekisho
+- Korean Resume & Career Description Templates (13 KO): https://notecv.com/ko/resume-templates · https://notecv.com/ko/career-description
 - German DIN A4 Lebenslauf Templates (11 DE): https://notecv.com/de/lebenslauf-vorlagen
-- French Free ATS CV Templates (10 FR): https://notecv.com/fr/modele-cv-gratuit
+- French Free ATS CV & Alternance Templates (10 FR): https://notecv.com/fr/modele-cv-gratuit · https://notecv.com/fr/cv-alternance
 - Privacy Policy (ZH / EN): https://notecv.com/privacy · https://notecv.com/en/privacy
 - German Legal & DSGVO Privacy: https://notecv.com/de/impressum · https://notecv.com/de/datenschutz
 - French Legal & RGPD Privacy: https://notecv.com/fr/mentions-legales · https://notecv.com/fr/confidentialite

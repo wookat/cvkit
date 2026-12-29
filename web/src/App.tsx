@@ -39,6 +39,7 @@ const AccountPage = lazyWithRetry(() => import('./features/account/AccountPage')
 const AdminPage = lazyWithRetry(() => import('./features/admin/AdminPage'))
 const CommunityPage = lazyWithRetry(() => import('./features/community/CommunityPage'))
 const ClinicReviewView = lazyWithRetry(() => import('./features/community/ClinicReviewView'))
+const ToolsHubPage = lazyWithRetry(() => import('./features/tools/ToolsHubPage'))
 const ProgressPage = lazyWithRetry(() => import('./features/progress/ProgressPage'))
 const BuilderChat = lazyWithRetry(() => import('./features/builder/BuilderChat'))
 const DocsPage = lazyWithRetry(() => import('./features/docs/DocsPage'))
@@ -402,14 +403,14 @@ export default function App() {
                     aria-haspopup="menu"
                     onClick={toggle}
                     className={`relative h-full px-3.5 inline-flex items-center gap-1 text-[14px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                      route.page === 'community' || route.page === 'docs'
+                      route.page === 'community' || route.page === 'docs' || route.page === 'tools'
                         ? 'text-[var(--action-primary-bg)]'
                         : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     <span>{t('nav.discover')}</span>
                     <Icon name="chevron-down" size={13} />
-                    {(route.page === 'community' || route.page === 'docs') && (
+                    {(route.page === 'community' || route.page === 'docs' || route.page === 'tools') && (
                       <span
                         aria-hidden="true"
                         className="absolute bottom-[-1px] left-3.5 right-3.5 h-[2px] rounded-full bg-[var(--action-primary-bg)]"
@@ -423,6 +424,12 @@ export default function App() {
                     label: t('nav.community'),
                     icon: 'book-open',
                     onSelect: () => navigate({ page: 'community' }),
+                  },
+                  {
+                    id: 'tools',
+                    label: isZh ? '免费求职工具' : 'Free Resume Tools',
+                    icon: 'sparkles',
+                    onSelect: () => navigate({ page: 'tools', toolSlug: 'ats-resume-checker' }),
                   },
                   {
                     id: 'docs',
@@ -674,6 +681,7 @@ export default function App() {
                 initialOpenCapture={route.openCapture}
                 initialOpenJd={route.openJd}
                 initialOpenAi={route.openAi}
+                initialPrefill={route.prefill}
                 onSelectMaster={nextId => {
                   setMasterId(nextId)
                   navigate({ ...route, page: 'master', masterId: nextId }, { replace: true })
@@ -691,6 +699,8 @@ export default function App() {
                 snapshotId={route.snapshotId}
                 onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
               />
+            ) : route.page === 'tools' ? (
+              <ToolsHubPage toolSlug={route.toolSlug} />
             ) : route.page === 'community' ? (
               <CommunityPage
                 initialTab={route.communityTab}
@@ -767,6 +777,17 @@ export default function App() {
             >
               <Icon name="book-open" size={15} className="text-[var(--accent-fg)]" />
               <span>{t('nav.community')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMoreOpen(false)
+                navigate({ page: 'tools', toolSlug: 'ats-resume-checker' })
+              }}
+              className="w-full h-10 px-3 rounded-[var(--radius-md)] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Icon name="sparkles" size={15} className="text-[var(--accent-fg)]" />
+              <span>{isZh ? '免费求职工具' : 'Free Resume Tools'}</span>
             </button>
             <button
               type="button"

@@ -8,6 +8,7 @@ import {
   resolveIconGlyphKey,
   type GlyphKey,
 } from '../../../../shared/mth/icons'
+import { SITE_METRICS } from '../../../../shared/siteMetrics'
 import { useFeedback } from '../../components/Feedback'
 import { parseInlineTokens, type InlineToken } from '../../components/RichMarkdown'
 import { useAuth } from '../../core/auth'
@@ -243,12 +244,52 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-const ICON_CAT_LABELS = {
+const ICON_CAT_LABELS_ZH = {
   all: '全部图标',
   contact: '联系与社交',
   career: '经历与职业',
   highlight: '亮点与装饰',
 } as const
+
+const ICON_CAT_LABELS_EN = {
+  all: 'All Icons',
+  contact: 'Contact & Social',
+  career: 'Career & Academic',
+  highlight: 'Highlights',
+} as const
+
+const CAT_LABELS_EN: Record<'基础上手' | '语法与排版' | 'AI 与 Agent', string> = {
+  基础上手: 'Getting Started',
+  语法与排版: 'Syntax & Layout',
+  'AI 与 Agent': 'AI & MCP Agents',
+}
+
+const INTL_MCP_BANNER: Partial<Record<string, { badge: string; text: string; linkLabel: string; linkHref: string }>> = {
+  ja: {
+    badge: '日本語クイックガイド',
+    text: `開発者ドキュメントは英語で提供しています。アカウント不要の公開 MCP（/api/mcp/public）またはトークン認証の ${SITE_METRICS.mcpToolCount} ツール MCP（/api/mcp）を Claude Code / Cursor に即座に接続できます。`,
+    linkLabel: '職務経歴書ガイド →',
+    linkHref: '/ja/shokumu-keirekisho',
+  },
+  ko: {
+    badge: '한국어 빠른 안내',
+    text: `개발자 문서는 영문으로 제공됩니다. 로그인 없는 공개 MCP(/api/mcp/public) 또는 ${SITE_METRICS.mcpToolCount}개 도구 프라이빗 MCP(/api/mcp)를 Claude Code · Cursor에 바로 연결하세요.`,
+    linkLabel: '경력기술서 가이드 →',
+    linkHref: '/ko/career-description',
+  },
+  de: {
+    badge: 'Deutsch · Schnellstart',
+    text: `Die technische Dokumentation ist auf Englisch verfügbar. Verbinden Sie den öffentlichen MCP (/api/mcp/public) ohne Anmeldung oder den ${SITE_METRICS.mcpToolCount}-Tools-Workspace-MCP (/api/mcp) direkt mit Claude Code / Cursor.`,
+    linkLabel: 'Lebenslauf-Vorlagen →',
+    linkHref: '/de/lebenslauf-vorlagen',
+  },
+  fr: {
+    badge: 'Français · Démarrage rapide',
+    text: `La documentation technique est proposée en anglais. Connectez instantanément le MCP public sans clé (/api/mcp/public) ou les ${SITE_METRICS.mcpToolCount} outils MCP (/api/mcp) à Claude Code / Cursor.`,
+    linkLabel: 'Guide CV Alternance →',
+    linkHref: '/fr/cv-alternance',
+  },
+}
 
 export default function DocsPage({
   slug,
@@ -266,16 +307,17 @@ export default function DocsPage({
   const { locale, isZh } = useI18n()
   const dc = (WORKSPACE_COPY[locale] ?? WORKSPACE_COPY.en).docs
   const isEn = !isZh
+  const iconCatLabels = isZh ? ICON_CAT_LABELS_ZH : ICON_CAT_LABELS_EN
   const origin = resolveBrandOrigin(typeof location !== 'undefined' ? location.origin : '')
-  const chapters = useMemo(() => getDocsChapters(origin), [origin])
-  const active = useMemo(() => getDocChapter(slug, origin), [slug, origin])
+  const chapters = useMemo(() => getDocsChapters(origin, locale), [origin, locale])
+  const active = useMemo(() => getDocChapter(slug, origin, locale), [slug, origin, locale])
   const activeIdx = chapters.findIndex(c => c.slug === active.slug)
   const prevChapter = activeIdx > 0 ? chapters[activeIdx - 1] : null
   const nextChapter = activeIdx >= 0 && activeIdx < chapters.length - 1 ? chapters[activeIdx + 1] : null
 
   const [query, setQuery] = useState('')
   const [copiedKey, setCopiedKey] = useState('')
-  const [iconCat, setIconCat] = useState<keyof typeof ICON_CAT_LABELS>('all')
+  const [iconCat, setIconCat] = useState<keyof typeof ICON_CAT_LABELS_ZH>('all')
   const [sessionToken, setSessionToken] = useState(getCachedSessionToken)
 
   const filteredChapters = useMemo(() => {
@@ -355,14 +397,14 @@ export default function DocsPage({
             />
           </div>
 
-          <nav aria-label="章节列表" className="space-y-4">
+          <nav aria-label={isZh ? '章节列表' : 'Documentation chapters'} className="space-y-4">
             {(['基础上手', '语法与排版', 'AI 与 Agent'] as const).map(cat => {
               const items = filteredChapters.filter(c => c.category === cat)
               if (!items.length) return null
               return (
                 <div key={cat} className="space-y-1">
                   <div className="px-2.5 text-[11.5px] font-medium text-[var(--ink-muted)]">
-                    {cat}
+                    {isZh ? cat : CAT_LABELS_EN[cat]}
                   </div>
                   {items.map(ch => {
                     const isCur = ch.slug === active.slug
@@ -415,9 +457,9 @@ export default function DocsPage({
           {/* 章节头部 */}
           <header className="pb-5 border-b border-[var(--border-default)] space-y-2.5">
             <div className="flex items-center gap-2 flex-wrap text-xs">
-              <Badge tone="accent">{active.category}</Badge>
+              <Badge tone="accent">{isZh ? active.category : CAT_LABELS_EN[active.category]}</Badge>
               <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
-                第 {active.order} / {chapters.length} 章 · {active.readTime}
+                {isZh ? `第 ${active.order} / ${chapters.length} 章` : `Chapter ${active.order} / ${chapters.length}`} · {active.readTime}
               </span>
             </div>
             <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-normal text-[var(--ink-primary)] leading-snug">
@@ -439,23 +481,41 @@ export default function DocsPage({
             </div>
           </header>
 
-          {/* 英文模式快速指引横幅：英文用户可直达英文专题与 1 键 MCP 接入 */}
+          {/* 国际化快速指引横幅：EN 直达核心专题与 MCP，JA/KO/DE/FR 展示母语 MCP 速览 */}
           {isEn && (
             <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sky)] px-4 py-3 text-xs text-[var(--ink-secondary)] flex flex-wrap items-center justify-between gap-2">
-              <span>
-                Looking for English quick-start guides? Explore{' '}
-                <a href="/en/master-cv" className="text-[var(--accent-fg)] font-medium underline">
-                  Master CV Archive
-                </a>
-                ,{' '}
-                <a href="/en/ats-resume-templates" className="text-[var(--accent-fg)] font-medium underline">
-                  ATS Templates
-                </a>
-                , or copy your 39-tool MCP config below.
-              </span>
-              <a href="/en/privacy" className="text-[var(--accent-fg)] hover:underline font-medium">
-                Privacy &amp; GDPR →
-              </a>
+              {INTL_MCP_BANNER[locale] ? (
+                <>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge tone="accent">{INTL_MCP_BANNER[locale]!.badge}</Badge>
+                    <span>{INTL_MCP_BANNER[locale]!.text}</span>
+                  </div>
+                  <a href={INTL_MCP_BANNER[locale]!.linkHref} className="text-[var(--accent-fg)] hover:underline font-medium shrink-0">
+                    {INTL_MCP_BANNER[locale]!.linkLabel}
+                  </a>
+                </>
+              ) : (
+                <>
+                  <span>
+                    Explore{' '}
+                    <a href="/en/master-cv" className="text-[var(--accent-fg)] font-medium underline">
+                      Master CV Archive
+                    </a>
+                    ,{' '}
+                    <a href="/en/ats-resume-templates" className="text-[var(--accent-fg)] font-medium underline">
+                      {SITE_METRICS.templateCount} ATS Templates
+                    </a>
+                    ,{' '}
+                    <a href="/tools/ats-resume-checker" className="text-[var(--accent-fg)] font-medium underline">
+                      Free Resume Tools
+                    </a>
+                    , or connect our {SITE_METRICS.mcpToolCount}-tool Private + {SITE_METRICS.publicMcpToolCount}-tool Zero-Auth Public MCP below.
+                  </span>
+                  <a href="/en/ats-benchmark-2026" className="text-[var(--accent-fg)] hover:underline font-medium">
+                    2026 ATS Benchmark →
+                  </a>
+                </>
+              )}
             </div>
           )}
 
@@ -574,7 +634,7 @@ export default function DocsPage({
                   <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] p-3.5 space-y-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1 flex-wrap">
-                        {(Object.keys(ICON_CAT_LABELS) as Array<keyof typeof ICON_CAT_LABELS>).map(cat => {
+                        {(Object.keys(iconCatLabels) as Array<keyof typeof ICON_CAT_LABELS_ZH>).map(cat => {
                           const on = iconCat === cat
                           return (
                             <button
@@ -588,13 +648,15 @@ export default function DocsPage({
                                   : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]'
                               }`}
                             >
-                              {ICON_CAT_LABELS[cat]}
+                              {iconCatLabels[cat]}
                             </button>
                           )
                         })}
                       </div>
                       <span className="font-studio-mono text-[10.5px] text-[var(--ink-muted)]">
-                        {ICON_GLYPH_COUNT} 种矢量图形 · {ICON_ALIAS_COUNT} 个白名单别名 · 点击复制
+                        {isZh
+                          ? `${ICON_GLYPH_COUNT} 种矢量图形 · ${ICON_ALIAS_COUNT} 个白名单别名 · 点击复制`
+                          : `${ICON_GLYPH_COUNT} vector glyphs · ${ICON_ALIAS_COUNT} aliases · Click to copy`}
                       </span>
                     </div>
 
@@ -659,7 +721,7 @@ export default function DocsPage({
                               icon={isCopied ? 'check' : 'copy'}
                               onClick={() => void handleCopy(key, card.prompt, card.title)}
                             >
-                              {isCopied ? '已复制提示词' : '复制提示词'}
+                              {isCopied ? (isZh ? '已复制提示词' : 'Copied Prompt') : isZh ? '复制提示词' : 'Copy Prompt'}
                             </Button>
                           </div>
                           <pre className="p-3.5 whitespace-pre-wrap break-words font-studio-mono text-[11.5px] leading-[1.7] text-[var(--ink-secondary)] bg-[var(--surface-canvas)]/50">
@@ -703,7 +765,7 @@ export default function DocsPage({
               >
                 <div className="text-[11px] text-[var(--ink-muted)] flex items-center gap-1">
                   <Icon name="arrow-left" size={12} />
-                  <span>上一章</span>
+                  <span>{isZh ? '上一章' : 'Previous'}</span>
                 </div>
                 <div className="text-xs font-semibold text-[var(--ink-primary)] mt-1">{prevChapter.title}</div>
               </button>
@@ -721,7 +783,7 @@ export default function DocsPage({
                 className="p-3.5 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-card)] hover:border-[var(--brand-ring)] text-right cursor-pointer transition-colors"
               >
                 <div className="text-[11px] text-[var(--ink-muted)] inline-flex items-center gap-1">
-                  <span>下一章</span>
+                  <span>{isZh ? '下一章' : 'Next'}</span>
                   <Icon name="arrow-right" size={12} />
                 </div>
                 <div className="text-xs font-semibold text-[var(--ink-primary)] mt-1">{nextChapter.title}</div>
@@ -733,10 +795,12 @@ export default function DocsPage({
                 className="p-3.5 rounded-[var(--radius-lg)] border border-[var(--brand-ring)] bg-[var(--accent-soft)]/45 hover:bg-[var(--accent-soft)] text-right cursor-pointer transition-colors"
               >
                 <div className="text-[11px] text-[var(--accent-fg)] inline-flex items-center gap-1">
-                  <span>立即实践</span>
+                  <span>{isZh ? '立即实践' : 'Get Started'}</span>
                   <Icon name="arrow-right" size={12} />
                 </div>
-                <div className="text-xs font-semibold text-[var(--ink-primary)] mt-1">前往签发 Agent 密钥与配置 MCP</div>
+                <div className="text-xs font-semibold text-[var(--ink-primary)] mt-1">
+                  {isZh ? '前往签发 Agent 密钥与配置 MCP' : 'Mint Agent Token & Connect MCP'}
+                </div>
               </button>
             )}
           </footer>

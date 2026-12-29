@@ -107,11 +107,24 @@ describe('History SPA router', () => {
     expect(buildRouteUrl({ page: 'master' })).toBe('/master')
   })
 
-  it('parses and builds /community/* 4-channel deep-link routes', () => {
+  it('parses and builds /community/*, /review/:snapshotId & /tools/* deep-link routes', () => {
     expect(parseRoute('/community', '')).toMatchObject({
       page: 'community',
-      communityTab: 'guides',
+      communityTab: 'hub',
       communityId: undefined,
+    })
+    expect(parseRoute('/community/clinic', '')).toMatchObject({
+      page: 'community',
+      communityTab: 'clinic',
+      communityId: undefined,
+    })
+    expect(parseRoute('/review/snap_demo_cn_swe', '')).toMatchObject({
+      page: 'review',
+      snapshotId: 'snap_demo_cn_swe',
+    })
+    expect(parseRoute('/tools/ats-resume-checker', '')).toMatchObject({
+      page: 'tools',
+      toolSlug: 'ats-resume-checker',
     })
     expect(parseRoute('/community/guides/qianduan', '')).toMatchObject({
       page: 'community',
@@ -140,7 +153,11 @@ describe('History SPA router', () => {
     })
 
     expect(buildRouteUrl({ page: 'community' })).toBe('/community')
-    expect(buildRouteUrl({ page: 'community', communityTab: 'guides' })).toBe('/community')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'hub' })).toBe('/community')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'guides' })).toBe('/community/guides')
+    expect(buildRouteUrl({ page: 'community', communityTab: 'clinic' })).toBe('/community/clinic')
+    expect(buildRouteUrl({ page: 'review', snapshotId: 'snap_1' })).toBe('/review/snap_1')
+    expect(buildRouteUrl({ page: 'tools', toolSlug: 'action-verbs' })).toBe('/tools/action-verbs')
     expect(buildRouteUrl({ page: 'community', communityTab: 'guides', communityId: 'qianduan' })).toBe(
       '/community/guides/qianduan',
     )

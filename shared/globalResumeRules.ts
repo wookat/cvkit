@@ -1,0 +1,235 @@
+// 全球 9 大国家/地区简历规范合规矩阵（与模板库真实 ID、公开 MCP 与免费合规自查工具共享唯一事实源）
+
+export type PhotoPolicy = 'strictly-forbidden' | 'discouraged' | 'optional' | 'expected'
+
+export interface GlobalResumeRule {
+  code: 'US' | 'UK' | 'CA' | 'AU' | 'CN' | 'JP' | 'KR' | 'DACH' | 'FR'
+  nameEn: string
+  nameZh: string
+  regionTag: string
+  paper: 'US Letter' | 'A4'
+  photoPolicy: PhotoPolicy
+  photoRuleEn: string
+  photoRuleZh: string
+  lengthEn: string
+  lengthZh: string
+  atsLevelEn: string
+  atsLevelZh: string
+  mustIncludeEn: readonly string[]
+  mustIncludeZh: readonly string[]
+  mustExcludeEn: readonly string[]
+  mustExcludeZh: readonly string[]
+  recruiterTipEn: string
+  recruiterTipZh: string
+  recommendedTemplates: readonly string[]
+  guideHref: string
+}
+
+export const GLOBAL_RESUME_RULES: ReadonlyArray<GlobalResumeRule> = [
+  {
+    code: 'US',
+    nameEn: 'United States',
+    nameZh: '美国',
+    regionTag: 'NA',
+    paper: 'US Letter',
+    photoPolicy: 'strictly-forbidden',
+    photoRuleEn: 'Strictly NO photo (EEOC anti-discrimination compliance; some ATS auto-reject resumes with headshots).',
+    photoRuleZh: '严禁放证件照（遵循 EEOC 反就业歧视法规，部分大厂 ATS 甚至直接过滤带照片简历）。',
+    lengthEn: '1 page (<10 yrs exp); 2 pages for Staff/Executive; Academic CV unlimited.',
+    lengthZh: '10 年经验内严格 1 页 US Letter；资深架构师/高管可 2 页；学术 CV 不限页数。',
+    atsLevelEn: 'Very High (Workday, Greenhouse, Lever, iCIMS). Single-column linear text strongly preferred.',
+    atsLevelZh: '极高（Workday / Greenhouse / Lever 主导），强烈推荐单栏严格 ATS 线性排版。',
+    mustIncludeEn: ['City & State only (no street address)', 'Quantified XYZ impact bullets', 'Work authorization note only if helpful', 'LinkedIn / GitHub URL'],
+    mustIncludeZh: ['仅写城市与州（不写详细门牌号）', 'Google XYZ 量化成果要点', 'LinkedIn / GitHub 链接', '标准美式日期（May 2024 – Present）'],
+    mustExcludeEn: ['Headshot / photo', 'Date of birth / age / marital status', 'SSN / full home address', 'Skill rating dot bars or stars'],
+    mustExcludeZh: ['个人照片', '出生年月 / 年龄 / 性别 / 婚育状况', '家庭详细住址 / 身份证号', '技能进度条或圆点打分'],
+    recruiterTipEn: 'Stick to Jake’s Resume / Harvard classic single-column structure and export US Letter selectable PDF.',
+    recruiterTipZh: '优先选择单栏经典版（如 Ivy Classic / Jake’s 风格），纸张切为 US Letter 并保持文本真可选。',
+    recommendedTemplates: ['fg_266_en_jakes_latex_swe', 'fg_267_en_newgrad_swe_us', 'fg_01_ivy_classic', 'fg_02_silicon_mono'],
+    guideHref: '/en/ats-resume-templates',
+  },
+  {
+    code: 'UK',
+    nameEn: 'United Kingdom',
+    nameZh: '英国',
+    regionTag: 'UK',
+    paper: 'A4',
+    photoPolicy: 'strictly-forbidden',
+    photoRuleEn: 'No photo (Equality Act 2010 standard across London finance, tech, and NHS).',
+    photoRuleZh: '严禁放照片（遵循英国《2010 平等法案》，金融/科技/NHS 均默认无照片）。',
+    lengthEn: '2 pages A4 standard (1 page for Banking/Consulting grads).',
+    lengthZh: '常规 2 页 A4（投行/咨询校招严格 1 页 A4）。',
+    atsLevelEn: 'High (Workday, Greenhouse, SmartRecruiters, NHS Trac).',
+    atsLevelZh: '高（金融/大厂普遍启用 Workday / SmartRecruiters）。',
+    mustIncludeEn: ['A4 formatting + British English spelling', 'Right-to-work / Visa status when applicable', 'Degree classification (First-Class / 2:1)', 'Short Personal Profile (3 lines)'],
+    mustIncludeZh: ['A4 纸张与英式拼写', '签证工作权限（如 Graduate Visa / Skilled Worker）', '学位等级（First-Class / 2:1）', '3 行精炼个人摘要'],
+    mustExcludeEn: ['Photo', 'Age / DOB / Nationality', 'National Insurance Number', 'Full referee contacts ("Available on request" optional)'],
+    mustExcludeZh: ['个人照片', '年龄 / 出生日期 / 婚姻状况', '国民保险号（NI Number）', '过长推荐人联系方式'],
+    recruiterTipEn: 'Use A4 paper (not US Letter) and highlight degree classification + UK right-to-work clearly.',
+    recruiterTipZh: '务必切换为 A4 纸张，并在教育背景标注荣誉学位等级，视情况简洁注明英国工作签证状态。',
+    recommendedTemplates: ['fg_10_singapore_global', 'fg_01_ivy_classic', 'fg_04_mbb_consulting'],
+    guideHref: '/en/ats-resume-templates',
+  },
+  {
+    code: 'CA',
+    nameEn: 'Canada',
+    nameZh: '加拿大',
+    regionTag: 'NA',
+    paper: 'US Letter',
+    photoPolicy: 'strictly-forbidden',
+    photoRuleEn: 'Strictly NO photo under Canadian Human Rights Act norms.',
+    photoRuleZh: '严禁放照片（遵循加拿大人权法案反歧视规范）。',
+    lengthEn: '1–2 pages US Letter (1 page for Co-op / New Grad).',
+    lengthZh: '1–2 页 US Letter（Co-op 实习与应届生严格 1 页）。',
+    atsLevelEn: 'Very High (Workday, Lever, BambooHR).',
+    atsLevelZh: '极高，与美国高度一致，强调清晰单栏 ATS 解析。',
+    mustIncludeEn: ['City + Province (e.g., Toronto, ON)', 'Co-op / Internship term dates clearly marked', 'Bilingual EN/FR note for Quebec/Federal roles'],
+    mustIncludeZh: ['城市与省份（如 Toronto, ON）', '清晰的 Co-op 实习学期标注', '投递魁北克或联邦岗时注明英法双语能力'],
+    mustExcludeEn: ['Photo', 'SIN / DOB / Marital status', 'Gender or ethnicity'],
+    mustExcludeZh: ['照片', 'SIN 社保号 / 年龄 / 婚育', '性别与国籍信息'],
+    recruiterTipEn: 'Canadian tech & finance resumes mirror US Letter single-column ATS standards; highlight Co-op terms upfront.',
+    recruiterTipZh: '加拿大科技与金融简历基本沿用美国 US Letter 单栏 ATS 标准，应届生把 Co-op 实习放在最醒目位置。',
+    recommendedTemplates: ['fg_266_en_jakes_latex_swe', 'fg_02_silicon_mono', 'fg_05_faang_product'],
+    guideHref: '/en/ats-resume-templates',
+  },
+  {
+    code: 'AU',
+    nameEn: 'Australia & NZ',
+    nameZh: '澳大利亚与新西兰',
+    regionTag: 'APAC',
+    paper: 'A4',
+    photoPolicy: 'discouraged',
+    photoRuleEn: 'No photo (Fair Work / anti-discrimination convention).',
+    photoRuleZh: '不放照片（遵循澳新反歧视招聘惯例）。',
+    lengthEn: '2–3 pages A4 acceptable for experienced hires; 1–2 pages for grads.',
+    lengthZh: '社招普遍接受 2–3 页 A4；应届生建议 1–2 页 A4。',
+    atsLevelEn: 'High (SEEK, Workday, PageUp, LiveHire).',
+    atsLevelZh: '高（SEEK / PageUp / Workday 广泛使用）。',
+    mustIncludeEn: ['A4 paper + Australian spelling', 'PR / Citizen / Visa subclass work rights', 'Key Achievements summary at top', 'Referees section or "Available upon request"'],
+    mustIncludeZh: ['A4 纸张与澳式英语拼写', '工作签证类别（PR / Citizen / 485）', '顶部核心成就摘要', '推荐人栏（可写 Available on request）'],
+    mustExcludeEn: ['Photo', 'Date of birth / Marital status', 'TFN (Tax File Number)'],
+    mustExcludeZh: ['个人照片', '出生年月 / 婚姻状况', '税号（TFN）'],
+    recruiterTipEn: 'Australian recruiters appreciate slightly fuller role context (2 pages A4) and explicit work-rights clarity.',
+    recruiterTipZh: '澳洲招聘官偏好信息完整度稍高的 2 页 A4 简历，建议在顶部明确标注 PR/工签工作权限。',
+    recommendedTemplates: ['fg_268_en_au_corporate_2p', 'fg_10_singapore_global', 'fg_09_staff_architect'],
+    guideHref: '/en/ats-resume-templates',
+  },
+  {
+    code: 'CN',
+    nameEn: 'China (Mainland)',
+    nameZh: '中国大陆',
+    regionTag: 'CN',
+    paper: 'A4',
+    photoPolicy: 'optional',
+    photoRuleEn: 'Optional for Big Tech SWE/AI (often omitted); expected for SOEs, banks, civil service, and campus roles.',
+    photoRuleZh: '互联网技术岗可选（不放也很常见）；国企/银行/考公/校招与综合职能岗通常建议附得体商务证件照。',
+    lengthEn: 'Strictly 1 page A4 for 0–5 yrs; 2 pages A4 for Staff/Director/Academic.',
+    lengthZh: '0–5 年经验强烈建议严格 1 页 A4；高管、资深专家与学术科研岗可 2 页。',
+    atsLevelEn: 'Medium–High (Moka, Beisen, Boss Zhipin PDF preview). Both visual clarity and selectable text matter.',
+    atsLevelZh: '中高（Moka / 北森 / Boss 直聘预览解析），兼顾 6 秒视觉扫读层次与纯文本解析。',
+    mustIncludeEn: ['Target role title / availability', 'Phone + Email + WeChat (optional)', 'Quantified project impact & tech stack', 'Political status only for SOE / Civic tracks'],
+    mustIncludeZh: ['清晰求职意向与到岗时间', '手机号 + 邮箱（可选微信号 / GitHub）', 'STAR/XYZ 量化项目成果与技术栈', '国企/考公/教职按需补充政治面貌与籍贯'],
+    mustExcludeEn: ['ID card number (18-digit)', 'Full residential street address', 'Fluffy self-evaluation paragraphs without proof'],
+    mustExcludeZh: ['18 位身份证号（大简历自动脱敏）', '详细家庭门牌号', '空泛的“抗压能力强/热爱学习”自我评价'],
+    recruiterTipEn: 'Tailor one Master CV into separate branches for Big Tech (photo-free dense) vs SOE (formal structured table).',
+    recruiterTipZh: '在大简历母库里用分支区分「互联网无照片精悍版」与「央国企/考公规范版」，一键按 JD 派生。',
+    recommendedTemplates: ['fg_26_cn_tech_senior', 'fg_25_cn_campus_pro', 'fg_275_cn_official_table', 'fg_28_cn_ai_agent'],
+    guideHref: '/jianli',
+  },
+  {
+    code: 'JP',
+    nameEn: 'Japan',
+    nameZh: '日本',
+    regionTag: 'APAC',
+    paper: 'A4',
+    photoPolicy: 'expected',
+    photoRuleEn: 'Expected on Rirekisho (履歴書, JIS standard); NOT needed on Shokumu Keirekisho (職務経歴書) or Gaishikei English resumes.',
+    photoRuleZh: '日本「履歴書」必须附规范正装证件照；但「職務経歴書」与外资 IT 英文简历无需放照片。',
+    lengthEn: 'Rirekisho 1–2 pages A4/B5 + Shokumu Keirekisho 1–2 pages A4.',
+    lengthZh: '通常提交两份：履歴書（1–2 页）+ 職務経歴書（1–2 页 A4，逆时间或职业式）。',
+    atsLevelEn: 'Low–Medium for domestic (BizReach / Wantedly / Agents); High for Gaishikei.',
+    atsLevelZh: '日企本土重人工/猎头精读（BizReach / Wantedly），外资日企重 ATS。',
+    mustIncludeEn: ['Consistent Era (西暦 or 令和 — never mix)', 'Shokumu-yoyaku (職務要約) & Ikasu-keiken (活かせる経験)', 'JLPT N1/N2 or TOEIC score', 'Self-PR (自己PR) grounded in metrics'],
+    mustIncludeZh: ['严格统一纪年（全用西历 2024年 或全用令和，严禁混用）', '職務要約 + 活かせる経験・知識・技術', 'JLPT / TOEIC 等语言证书', '数据支撑的自己 PR'],
+    mustExcludeEn: ['Mixing Western & Wareki eras', 'Casual selfies as ID photo', 'Exaggerated unverified boasts'],
+    mustExcludeZh: ['西历与和历混用', '生活照充当证件照', '缺乏团队协作意识的夸张措辞'],
+    recruiterTipEn: 'Mid-career hiring in Japan is won by the Shokumu Keirekisho (職務経歴書) — lead with a crisp 4-line 職務要約.',
+    recruiterTipZh: '日本中途转职决胜点在「職務経歴書」，开篇用 4 行職務要約概括职涯全貌并附量化实绩。',
+    recommendedTemplates: ['fg_270_ja_github_shokumu', 'fg_181_ja_shokumu_swe', 'fg_182_ja_shokumu_pm'],
+    guideHref: '/ja/shokumu-keirekisho',
+  },
+  {
+    code: 'KR',
+    nameEn: 'South Korea',
+    nameZh: '韩国',
+    regionTag: 'APAC',
+    paper: 'A4',
+    photoPolicy: 'optional',
+    photoRuleEn: 'Omitted for IT/Startups (Wanted / Remember / Blind Hiring); sometimes requested in Chaebol portal forms.',
+    photoRuleZh: 'IT/科技/初创公司（Wanted/Remember）已普遍无照片；部分传统财阀大企业网申系统另行上传。',
+    lengthEn: '1–2 pages A4 Resume + detailed Career Description (경력기술서) for experienced roles.',
+    lengthZh: '1–2 页 A4 简历（이력서）+ 社招核心「경력기술서（经历技术书）」。',
+    atsLevelEn: 'Medium (Greeting, Ninehire, Wanted PDF parser).',
+    atsLevelZh: '中等（Greeting / Ninehire / Wanted 平台解析）。',
+    mustIncludeEn: ['Key Skills & Troubleshooting metrics', 'Problem → Approach → Result per project', 'Portfolio / GitHub / Velog link for tech', 'Language scores (OPIc / TOEIC) if relevant'],
+    mustIncludeZh: ['核心技术栈与线上排障指标', '按「问题背景 → 解决方案 → 量化成果」拆解项目', 'GitHub / Velog / 作品集链接', '外语成绩（OPIc / TOEIC，按需）'],
+    mustExcludeEn: ['Blind-hiring prohibited personal family/height/hometown info', 'Unverified buzzwords without project scale'],
+    mustExcludeZh: ['韩国盲聘法禁止的家庭背景/身高/籍贯等隐私项', '缺少项目规模的泛泛描述'],
+    recruiterTipEn: 'Korean IT hiring managers prioritize the 경력기술서 (troubleshooting & measurable trade-offs) over decorative bios.',
+    recruiterTipZh: '韩国科技岗面试官最看重「경력기술서」中的技术选型权衡与故障排查实录。',
+    recommendedTemplates: ['fg_271_ko_pangyo_career_2p', 'fg_189_ko_backend_swe', 'fg_192_ko_product_growth'],
+    guideHref: '/ko/career-description',
+  },
+  {
+    code: 'DACH',
+    nameEn: 'Germany, Austria & Switzerland (DACH)',
+    nameZh: '德语区（德/奥/瑞）',
+    regionTag: 'EU',
+    paper: 'A4',
+    photoPolicy: 'optional',
+    photoRuleEn: 'Optional since AGG anti-discrimination law (still ~50% in traditional German SMEs; optional/omitted in Berlin tech).',
+    photoRuleZh: '受德国 AGG 反歧视法保护属可选项（传统中大型德企仍常见专业商务照，柏林科技/外企多不放）。',
+    lengthEn: '2 pages A4 tabular Lebenslauf (strictly reverse-chronological, gap-free month/year dates).',
+    lengthZh: '标准 2 页 A4 表格式 Lebenslauf（严格倒序时间轴、精确到月且解释空窗期）。',
+    atsLevelEn: 'High (Personio, SAP SuccessFactors, Workday).',
+    atsLevelZh: '高（Personio / SAP SuccessFactors / Workday 普及）。',
+    mustIncludeEn: ['Exact MM/YYYY – MM/YYYY dates (gap-free)', 'CEFR language levels (e.g., Deutsch C1, Englisch C2)', 'EU work permit / Blue Card status (if applicable)', 'Optional Ort, Datum signature line'],
+    mustIncludeZh: ['精确到月的时间段（MM/YYYY – MM/YYYY，避免未解释空窗）', 'CEFR 欧洲语言等级（如 Deutsch C1 / Englisch C2）', '欧盟工作许可 / 蓝卡状态（如适用）', '文末可选地点与日期（Ort, Datum）'],
+    mustExcludeEn: ['Unexplained employment gaps >3 months', 'Casual photos or unformatted walls of text'],
+    mustExcludeZh: ['超过 3 个月且无说明的履历断档', '非正式生活照或密不透风的段落墙'],
+    recruiterTipEn: 'DACH recruiters verify chronological precision first — keep left-column dates crisp and specify CEFR levels.',
+    recruiterTipZh: '德语区 HR 第一眼核对时间轴连续性与 CEFR 语言等级，推荐表格式双栏或清晰时间轴排版。',
+    recommendedTemplates: ['fg_272_de_lebenslauf_2p', 'fg_273_de_swiss_cv', 'fg_196_de_software_eng'],
+    guideHref: '/de/lebenslauf-vorlagen',
+  },
+  {
+    code: 'FR',
+    nameEn: 'France, Belgium & French-speaking Switzerland',
+    nameZh: '法语区（法/比/瑞法语区）',
+    regionTag: 'EU',
+    paper: 'A4',
+    photoPolicy: 'optional',
+    photoRuleEn: 'Optional (common in consulting/retail/alternance; frequently omitted in international tech & GDPR-strict firms).',
+    photoRuleZh: '可选项（法国传统行业与 Alternance 学徒制较常见，科技/外企可不放以遵循匿名化与 RGPD）。',
+    lengthEn: 'Strictly 1 page A4 for 0–10 yrs (and all Alternance / Stage); 2 pages only for Senior/Executive.',
+    lengthZh: '10 年内及所有实习/学徒制（Alternance）严格 1 页 A4；资深高管可 2 页。',
+    atsLevelEn: 'High (Workday, Taleez, Welcome to the Jungle, SmartRecruiters).',
+    atsLevelZh: '高（Welcome to the Jungle / Taleez / Workday）。',
+    mustIncludeEn: ['Clear Poste visé / Titre at top', 'Alternance rhythm if student (e.g., 3 sem. entreprise / 1 sem. école)', 'CEFR language levels (Anglais C1 · TOEIC 940)', 'Clean A4 hierarchy + RGPD minimal PII'],
+    mustIncludeZh: ['顶部明确标注目标岗位名称（Titre）', '学徒制学生务必写明企业/学校节奏（Rythme d’alternance）', 'CEFR 语言等级与认证（如 Anglais C1）', '紧凑 1 页 A4 排版'],
+    mustExcludeEn: ['2-page CVs for students or juniors', 'Sensitive data violating RGPD (health, religion, marital status)'],
+    mustExcludeZh: ['学生/初级岗位拖到 2 页', '违反 RGPD 的敏感个人隐私信息'],
+    recruiterTipEn: 'In France, 1-page discipline is sacred for early-career & Alternance candidates — state your school/work rhythm right under your title.',
+    recruiterTipZh: '法国职场对 1 页 A4 极为执着，申请 Alternance 学徒岗务必在标题下方直接写清企业/学校周期节奏。',
+    recommendedTemplates: ['fg_274_fr_alternance_stage', 'fg_200_fr_ingenieur_data', 'fg_237_fr_cv_moderne_tech'],
+    guideHref: '/fr/cv-alternance',
+  },
+]
+
+export function getGlobalResumeRule(code: string): GlobalResumeRule | undefined {
+  const upper = code.trim().toUpperCase()
+  if (upper === 'DE' || upper === 'AT' || upper === 'CH') {
+    return GLOBAL_RESUME_RULES.find(r => r.code === 'DACH')
+  }
+  return GLOBAL_RESUME_RULES.find(r => r.code === upper)
+}

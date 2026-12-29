@@ -33,7 +33,7 @@ describe('agentOneClick helpers', () => {
   it('builds one-sentence prompt, Claude CLI, Codex TOML, MCP JSON, and Unix/PowerShell setup commands cleanly', () => {
     expect(buildOneSentencePrompt(origin, token)).toContain(`${origin}/install.md`)
     expect(buildOneSentencePrompt(origin, token)).toContain(token)
-    expect(buildOneSentencePrompt(origin, token)).toContain('44 工具')
+    expect(buildOneSentencePrompt(origin, token)).toContain('48 私有工具')
 
     expect(buildClaudeCliCmd(origin, token)).toContain('claude mcp add --scope user --transport http cvkit')
     expect(buildClaudeCliCmd(origin, token)).toContain(token)

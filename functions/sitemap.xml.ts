@@ -45,21 +45,34 @@ export const onRequestGet: PagesFunction = async context => {
     { path: '/de', changefreq: 'daily', priority: '0.95', lastmod: today, alternates: HOME_HREFLANGS },
     { path: '/fr', changefreq: 'daily', priority: '0.95', lastmod: today, alternates: HOME_HREFLANGS },
 
-    // 全球多语种高意图专题页（双向 hreflang 互链）
+    // 全球多语种高意图专题页（双向 hreflang 互链 + 日韩法垂直细分页）
     { path: '/en/ats-resume-templates', changefreq: 'weekly', priority: '0.95', lastmod: today, alternates: GUIDE_HREFLANGS },
+    { path: '/en/ats-benchmark-2026', changefreq: 'weekly', priority: '0.94', lastmod: today },
     { path: '/ja/rirekisho', changefreq: 'weekly', priority: '0.92', lastmod: today, alternates: GUIDE_HREFLANGS },
+    { path: '/ja/shokumu-keirekisho', changefreq: 'weekly', priority: '0.92', lastmod: today },
     { path: '/ko/resume-templates', changefreq: 'weekly', priority: '0.92', lastmod: today, alternates: GUIDE_HREFLANGS },
+    { path: '/ko/career-description', changefreq: 'weekly', priority: '0.92', lastmod: today },
     { path: '/de/lebenslauf-vorlagen', changefreq: 'weekly', priority: '0.92', lastmod: today, alternates: GUIDE_HREFLANGS },
     { path: '/fr/modele-cv-gratuit', changefreq: 'weekly', priority: '0.92', lastmod: today, alternates: GUIDE_HREFLANGS },
+    { path: '/fr/cv-alternance', changefreq: 'weekly', priority: '0.92', lastmod: today },
     { path: '/jianli', changefreq: 'weekly', priority: '0.92', lastmod: today, alternates: GUIDE_HREFLANGS },
 
     // 大简历母库与海外竞品对比页
     { path: '/en/master-cv', changefreq: 'weekly', priority: '0.95', lastmod: today, alternates: MASTER_HREFLANGS },
     { path: '/master', changefreq: 'weekly', priority: '0.95', lastmod: today, alternates: MASTER_HREFLANGS },
+    { path: '/en/alternatives/overleaf-jakes-resume', changefreq: 'weekly', priority: '0.92', lastmod: today },
+    { path: '/en/alternatives/teal', changefreq: 'weekly', priority: '0.92', lastmod: today },
     { path: '/en/alternatives/zety', changefreq: 'weekly', priority: '0.9', lastmod: today },
     { path: '/en/alternatives/resume-io', changefreq: 'weekly', priority: '0.9', lastmod: today },
     { path: '/en/alternatives/canva', changefreq: 'weekly', priority: '0.9', lastmod: today },
     { path: '/en/alternatives/flowcv', changefreq: 'weekly', priority: '0.9', lastmod: today },
+
+    // 免费零 API 求职微工具矩阵
+    { path: '/tools', changefreq: 'weekly', priority: '0.93', lastmod: today },
+    { path: '/tools/ats-resume-checker', changefreq: 'weekly', priority: '0.93', lastmod: today },
+    { path: '/tools/action-verbs', changefreq: 'weekly', priority: '0.9', lastmod: today },
+    { path: '/tools/bullet-rewriter', changefreq: 'weekly', priority: '0.9', lastmod: today },
+    { path: '/tools/global-resume-rules', changefreq: 'weekly', priority: '0.91', lastmod: today },
 
     // 核心产品枢纽与文档
     { path: '/templates', changefreq: 'daily', priority: '0.95', lastmod: today },

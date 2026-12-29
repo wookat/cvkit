@@ -40,9 +40,9 @@ export const SITE_METRICS = {
   archetypeCount: archetypeSet.size,
   strictAtsCount,
   /** Authenticated MCP v3.4 tool count (updated alongside functions/api/_mcp.ts) */
-  mcpToolCount: 44,
+  mcpToolCount: 48,
   /** Public read-only Agent-SEO MCP tool count (/api/mcp/public) */
-  publicMcpToolCount: 0,
+  publicMcpToolCount: 4,
   freeMicroToolCount: 4,
 } as const
 
