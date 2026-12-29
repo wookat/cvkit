@@ -183,9 +183,11 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     const ts = now()
     const author = p.name || p.email.split('@')[0] || '轻记用户'
     const summary = summarizeMd(b.contentMd)
+    const snapshotId = b.snapshotId ? b.snapshotId.trim() : null
+    const critiqueMetaJson = b.critiqueMeta ? JSON.stringify(b.critiqueMeta) : '{}'
     await c.env.DB.prepare(
-      `INSERT INTO posts (_id, user_id, title, post_type, track, category, tags, summary, content_md, author, resume_id, template_id, status, deleted, pinned, view_count, publish_time, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO posts (_id, user_id, title, post_type, track, category, tags, summary, content_md, author, resume_id, template_id, status, deleted, pinned, view_count, publish_time, created_at, updated_at, lang, snapshot_id, critique_meta_json)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     )
       .bind(
         id,
@@ -207,6 +209,9 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
         ts,
         ts,
         ts,
+        b.lang || 'zh',
+        snapshotId,
+        critiqueMetaJson,
       )
       .run()
     return c.json({ id }, 201)
@@ -366,9 +371,10 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     if (!policy.ok) return problem(c, 400, 'validation_error', policy.reason || '面经内容包含违规信息')
 
     const id = uid()
+    const ts = now()
     await c.env.DB.prepare(
-      `INSERT INTO mianjing_entries (id, user_id, title, track, role_name, resume_claim, company_name, grade, batch, round, result, school, major, anonymous, content_md, status, deleted, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO mianjing_entries (id, user_id, title, track, role_name, resume_claim, company_name, grade, batch, round, result, school, major, anonymous, content_md, status, deleted, created_at, lang, progress_id, resume_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     )
       .bind(
         id,
@@ -388,7 +394,10 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
         b.contentMd,
         'published',
         0,
-        now(),
+        ts,
+        b.lang || 'zh',
+        b.progressId ?? null,
+        b.resumeId ?? null,
       )
       .run()
     return c.json({ ok: true, id }, 201)

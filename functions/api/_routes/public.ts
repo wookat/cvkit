@@ -171,6 +171,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
   app.get('/posts', async c => {
     const typeQ = (c.req.query('type') || '').trim()
     const trackQ = (c.req.query('track') || '').trim()
+    const langQ = (c.req.query('lang') || '').trim()
     const q = (c.req.query('q') || '').trim().slice(0, 80)
     const limitRaw = Number(c.req.query('limit') || '50')
     const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(1, Math.floor(limitRaw))) : 50
@@ -185,6 +186,10 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       where.push('p.track=?')
       binds.push(trackQ)
     }
+    if (langQ && ['zh', 'en', 'ja', 'ko', 'de', 'fr'].includes(langQ)) {
+      where.push('p.lang=?')
+      binds.push(langQ)
+    }
     if (q) {
       where.push('(p.title LIKE ? OR p.summary LIKE ? OR p.tags LIKE ?)')
       const like = `%${q}%`
@@ -193,11 +198,12 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     binds.push(limit)
 
     const r = await c.env.DB.prepare(
-      `SELECT p._id AS id, p.user_id AS userId, p.title, p.post_type AS postType, p.track, p.category, p.tags,
+      `SELECT p._id AS id, p.user_id AS userId, p.title, p.post_type AS postType, p.track, p.lang, p.category, p.tags,
               p.summary, substr(p.content_md, 1, 420) AS excerptSrc, p.author,
               CASE WHEN p.resume_id IS NOT NULL AND EXISTS (
                 SELECT 1 FROM resume_extra re WHERE re.resume_id=p.resume_id AND re.field_key='share_on' AND re.value_md='1'
               ) THEN p.resume_id ELSE NULL END AS resumeId,
+              p.snapshot_id AS snapshotId, p.critique_meta_json AS critiqueMetaJson,
               p.template_id AS templateId, p.pinned, p.view_count AS viewCount, p.created_at AS createdAt,
               (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=p._id AND r.kind='like') AS likes,
               (SELECT COUNT(*) FROM post_comments cm WHERE cm.post_id=p._id) AS commentCount
@@ -208,26 +214,41 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     )
       .bind(...binds)
       .all<
-        Omit<PostSummary, 'pinned' | 'postType' | 'track'> & {
+        Omit<PostSummary, 'pinned' | 'postType' | 'track' | 'critiqueMeta'> & {
           postType?: string
           track?: string
+          lang?: string
+          snapshotId?: string | null
+          critiqueMetaJson?: string
           pinned?: number
           excerptSrc?: string
         }
       >()
-    const list: PostSummary[] = (r.results ?? []).map(({ excerptSrc, ...rest }) => ({
-      ...rest,
-      userId: rest.userId || '',
-      postType: normalizePostType(rest.postType),
-      track: normalizeTrack(rest.track),
-      resumeId: rest.resumeId || null,
-      templateId: rest.templateId || null,
-      pinned: Boolean(rest.pinned),
-      viewCount: Number(rest.viewCount ?? 0),
-      likes: Number(rest.likes ?? 0),
-      commentCount: Number(rest.commentCount ?? 0),
-      summary: makePostExcerpt(rest.summary, excerptSrc),
-    }))
+    const list: PostSummary[] = (r.results ?? []).map(({ excerptSrc, critiqueMetaJson, ...rest }) => {
+      let critiqueMeta = null
+      if (critiqueMetaJson) {
+        try {
+          const parsed = JSON.parse(critiqueMetaJson)
+          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) critiqueMeta = parsed
+        } catch {}
+      }
+      return {
+        ...rest,
+        userId: rest.userId || '',
+        postType: normalizePostType(rest.postType),
+        track: normalizeTrack(rest.track),
+        lang: rest.lang || 'zh',
+        resumeId: rest.resumeId || null,
+        snapshotId: rest.snapshotId || null,
+        critiqueMeta,
+        templateId: rest.templateId || null,
+        pinned: Boolean(rest.pinned),
+        viewCount: Number(rest.viewCount ?? 0),
+        likes: Number(rest.likes ?? 0),
+        commentCount: Number(rest.commentCount ?? 0),
+        summary: makePostExcerpt(rest.summary, excerptSrc),
+      }
+    })
     c.header('Cache-Control', q ? 'no-store' : 'public, max-age=30, s-maxage=30, stale-while-revalidate=120')
     return c.json(list)
   })
@@ -235,13 +256,13 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
   app.get('/posts/:id', async c => {
     const id = c.req.param('id')
     const p = await c.env.DB.prepare(
-      `SELECT _id AS id, user_id AS userId, title, post_type AS postType, track, content_md AS contentMd,
-              category, tags, author, resume_id AS resumeId, template_id AS templateId,
-              pinned, view_count AS viewCount, created_at AS createdAt, updated_at AS updatedAt
+      `SELECT _id AS id, user_id AS userId, title, post_type AS postType, track, lang, content_md AS contentMd,
+              category, tags, author, resume_id AS resumeId, snapshot_id AS snapshotId, critique_meta_json AS critiqueMetaJson,
+              template_id AS templateId, pinned, view_count AS viewCount, created_at AS createdAt, updated_at AS updatedAt
        FROM posts WHERE _id=? AND deleted=0 AND status='published'`,
     )
       .bind(id)
-      .first<PostRow>()
+      .first<PostRow & { lang?: string; snapshotId?: string | null; critiqueMetaJson?: string }>()
     if (!p) return notFound(c, '帖子不存在')
 
     safeWaitUntil(
@@ -286,17 +307,28 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       likedByMe = Boolean(hit)
     }
 
+    let critiqueMeta = null
+    if (p.critiqueMetaJson) {
+      try {
+        const parsed = JSON.parse(p.critiqueMetaJson)
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) critiqueMeta = parsed
+      } catch {}
+    }
+
     const detail: PostDetail = {
       id: p.id,
       userId: p.userId || '',
       title: p.title,
       postType: normalizePostType(p.postType),
       track: normalizeTrack(p.track),
+      lang: p.lang || 'zh',
       contentMd: p.contentMd || '',
       category: p.category || '',
       tags: p.tags || '',
       author: p.author || '轻记用户',
       resumeId: attachedResume ? p.resumeId : null,
+      snapshotId: p.snapshotId || null,
+      critiqueMeta,
       templateId: p.templateId && TPL_SET.has(p.templateId) ? p.templateId : null,
       pinned: Boolean(p.pinned),
       viewCount: Number(p.viewCount ?? 0) + 1,
@@ -351,6 +383,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
 
   app.get('/mianjing', async c => {
     const trackQ = (c.req.query('track') || '').trim()
+    const langQ = (c.req.query('lang') || '').trim()
     const q = (c.req.query('q') || '').trim().slice(0, 80)
     const limitRaw = Number(c.req.query('limit') || '60')
     const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(1, Math.floor(limitRaw))) : 60
@@ -361,6 +394,10 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       where.push('m.track=?')
       binds.push(trackQ)
     }
+    if (langQ && ['zh', 'en', 'ja', 'ko', 'de', 'fr'].includes(langQ)) {
+      where.push('m.lang=?')
+      binds.push(langQ)
+    }
     if (q) {
       where.push('(m.title LIKE ? OR m.company_name LIKE ? OR m.role_name LIKE ?)')
       const like = `%${q}%`
@@ -369,9 +406,10 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
     binds.push(limit)
 
     const r = await c.env.DB.prepare(
-      `SELECT m.id, CASE WHEN m.anonymous=1 THEN NULL ELSE m.user_id END AS userId, m.title, m.track,
+      `SELECT m.id, CASE WHEN m.anonymous=1 THEN NULL ELSE m.user_id END AS userId, m.title, m.track, m.lang,
               m.role_name AS roleName, m.resume_claim AS resumeClaim,
               m.company_name AS companyName, m.grade, m.batch, m.round, m.result, m.school, m.major,
+              m.progress_id AS progressId, m.resume_id AS resumeId,
               substr(m.content_md, 1, 420) AS excerptSrc, m.created_at AS createdAt,
               (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id=('mj:' || m.id) AND r.kind='like') AS likes,
               (SELECT COUNT(*) FROM post_comments cm WHERE cm.post_id=('mj:' || m.id)) AS commentCount
@@ -381,11 +419,12 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
        LIMIT ?`,
     )
       .bind(...binds)
-      .all<Omit<MianjingEntry, 'track' | 'summary'> & { track?: string; excerptSrc?: string; userId?: string | null }>()
+      .all<Omit<MianjingEntry, 'track' | 'summary'> & { track?: string; lang?: string; excerptSrc?: string; userId?: string | null }>()
     const list: MianjingEntry[] = (r.results ?? []).map(({ excerptSrc, userId, ...rest }) => ({
       ...rest,
       ...(userId ? { userId } : {}),
       track: normalizeTrack(rest.track || 'tech'),
+      lang: rest.lang || 'zh',
       roleName: rest.roleName || '',
       resumeClaim: rest.resumeClaim || '',
       summary: makePostExcerpt('', excerptSrc, 160),

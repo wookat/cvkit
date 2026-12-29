@@ -1,12 +1,13 @@
 // 简历经验宝典（6 大赛道 × 13 篇旗舰交互指南，单一数据源 shared/experienceGuides.ts）
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  EXPERIENCE_GUIDES,
   EXPERIENCE_TRACKS,
   getExperienceGuideBySlug,
+  getExperienceGuidesByLang,
   type ExperienceGuide,
   type ExperienceTrackId,
 } from '../../../../shared/experienceGuides'
+import { getLocalizedTemplateName } from '../../../../shared/templateCatalogMeta'
 import type { GuideEngagement } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import ResumeThumb from '../../components/ResumeThumb'
@@ -76,29 +77,32 @@ function ExperienceGuideDetail({
       // clipboard unavailable in non-secure context
     }
     if (openMaster) {
-      navigate({ page: 'master', openCapture: true })
+      navigate({ page: 'master', openCapture: true, prefill: formula })
     }
   }
 
   const mainTplId = guide.templates[0]
-  const mainTplName = CATALOG_MAP[mainTplId]?.name || mainTplId
+  const mainTplEntry = CATALOG_MAP[mainTplId]
+  const mainTplName = mainTplEntry ? getLocalizedTemplateName(mainTplEntry, locale) : mainTplId
 
   return (
     <div className="max-w-[960px] mx-auto space-y-6">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-          {isEn ? 'All Experience Guides' : '返回全部 13 篇简历经验'}
+          {isEn ? 'All Experience Guides' : '返回全部简历经验宝典'}
         </Button>
         <div className="flex items-center gap-2 flex-wrap">
-          <a
-            href={`/jianli/${encodeURIComponent(guide.slug)}/fanwen`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
-          >
-            <span>{isEn ? 'Full Sample Page' : '查看渲染范文'}</span>
-            <Icon name="external-link" size={12.5} />
-          </a>
+          {(!guide.lang || guide.lang === 'zh') && (
+            <a
+              href={`/jianli/${encodeURIComponent(guide.slug)}/fanwen`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-card)] text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] transition-colors"
+            >
+              <span>{isEn ? 'Full Sample Page' : '查看渲染范文'}</span>
+              <Icon name="external-link" size={12.5} />
+            </a>
+          )}
           <Button
             variant="accent"
             size="sm"
@@ -113,7 +117,7 @@ function ExperienceGuideDetail({
             icon="edit"
             onClick={() => navigate({ page: 'editor', templateId: mainTplId })}
           >
-            {isEn ? 'Use Recommended Template' : `套用「${mainTplName}」`}
+            {isEn ? `Use "${mainTplName}"` : `套用「${mainTplName}」`}
           </Button>
         </div>
       </div>
@@ -122,13 +126,12 @@ function ExperienceGuideDetail({
       <Card variant="sky" padding="lg" className="space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
           <Badge tone="accent">{getTrackLabel(guide.track, isEn)}</Badge>
-          {isEn && <Badge tone="neutral">Chinese Editorial Guide</Badge>}
           <span className="font-studio-mono text-[11px] text-[var(--ink-muted)]">
             {isEn ? `Updated ${guide.updated}` : `更新于 ${guide.updated}`}
           </span>
         </div>
         <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-normal text-[var(--ink-primary)]">
-          {isEn ? `${guide.nameEn} · ${guide.name}` : `${guide.name}简历经验宝典`}
+          {isEn ? guide.nameEn : `${guide.name}简历经验宝典`}
         </h2>
         <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
           {isEn ? guide.introEn : guide.intro}
@@ -141,7 +144,7 @@ function ExperienceGuideDetail({
         <SectionHeader
           title={isEn ? '6-Second Screening Checklist' : 'HR / 导师 6 秒初筛自查清单'}
           description={isEn ? 'Verify these hard signals on screen one before exporting PDF.' : '导出投递前，先确认第一屏是否一眼满足以下硬信号'}
-          badge={`${guide.sixSecondChecklist.length} 项`}
+          badge={isEn ? `${guide.sixSecondChecklist.length} items` : `${guide.sixSecondChecklist.length} 项`}
         />
         <Card padding="md">
           <ul className="space-y-2.5">
@@ -196,7 +199,7 @@ function ExperienceGuideDetail({
         <SectionHeader
           title={isEn ? 'Before / After Bullet Rewrites' : '改前 / 改后实战 Diff 对比与公式'}
           description={isEn ? 'Copy any rewrite formula or jump straight into Master Library AI polish.' : '支持一键复制改写公式，或直接携带公式进入大简历母库让 AI 按你的经历改写'}
-          badge={`${guide.rewrites.length} 组示范`}
+          badge={isEn ? `${guide.rewrites.length} examples` : `${guide.rewrites.length} 组示范`}
         />
         <div className="space-y-3">
           {guide.rewrites.map((rw, idx) => (
@@ -372,19 +375,21 @@ export default function ExperienceGuidesView({
 
   const activeGuide = selectedSlug ? getExperienceGuideBySlug(selectedSlug) : undefined
 
+  const localeGuides = useMemo(() => getExperienceGuidesByLang(locale), [locale])
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase()
-    return EXPERIENCE_GUIDES.filter(g => {
+    return localeGuides.filter(g => {
       if (track !== 'all' && g.track !== track) return false
       if (!kw) return true
       return (
         g.name.toLowerCase().includes(kw) ||
         g.nameEn.toLowerCase().includes(kw) ||
         g.intro.toLowerCase().includes(kw) ||
+        g.introEn.toLowerCase().includes(kw) ||
         g.kw.some(k => k.toLowerCase().includes(kw))
       )
     })
-  }, [track, q])
+  }, [localeGuides, track, q])
 
   if (activeGuide) {
     return (
@@ -410,7 +415,7 @@ export default function ExperienceGuidesView({
                 : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            {isEn ? `All (${EXPERIENCE_GUIDES.length})` : `全部赛道 (${EXPERIENCE_GUIDES.length})`}
+            {isEn ? `All (${localeGuides.length})` : `全部赛道 (${localeGuides.length})`}
           </button>
           {EXPERIENCE_TRACKS.map(tr => (
             <button
@@ -450,7 +455,7 @@ export default function ExperienceGuidesView({
                 setQ('')
               }}
             >
-              {isEn ? 'Reset Filters' : '查看全部 13 篇'}
+              {isEn ? 'Reset Filters' : `查看全部 ${localeGuides.length} 篇`}
             </Button>
           }
         />

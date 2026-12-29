@@ -69,6 +69,7 @@ export default function EditorToolbar({
   onOpenHistory,
   onCopyLiveLink,
   onOpenSubmitTemplate,
+  onOpenCritiqueShare,
   aiOpen,
   onToggleAi,
   saveErr,
@@ -138,6 +139,7 @@ export default function EditorToolbar({
   onOpenHistory: () => void
   onCopyLiveLink?: () => void
   onOpenSubmitTemplate?: () => void
+  onOpenCritiqueShare?: () => void
   aiOpen: boolean
   onToggleAi: () => void
   saveErr: string
@@ -600,6 +602,18 @@ export default function EditorToolbar({
           },
         ]}
       />
+
+      {onOpenCritiqueShare && (
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="share"
+          className="hidden sm:inline-flex shrink-0 whitespace-nowrap"
+          onClick={onOpenCritiqueShare}
+        >
+          {isZh ? '求诊 / 分享' : 'Critique'}
+        </Button>
+      )}
 
       <DropdownMenu
         align="right"

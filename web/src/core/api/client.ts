@@ -10,11 +10,13 @@ import type {
   ApiProblem,
   BridgeDevice,
   BridgeTaskView,
+  CommunityOutcomesPayload,
   CommunityPostType,
   CommunityReportStatus,
   CommunityReportTarget,
   CommunityTemplateItem,
   CommunityTrack,
+  CritiqueMeta,
   GalleryResumeSummary,
   GuideEngagement,
   ItemVariant,
@@ -41,11 +43,16 @@ import type {
   ResumeLiveGuidanceItem,
   ResumeLivePayload,
   ResumeOriginKind,
+  ResumeSnapshotDetail,
+  ResumeSnapshotSummary,
   ResumeSummary,
   ResumeVersion,
   RevertActivityResult,
   SelectionRef,
+  SnapshotReviewPin,
+  SnapshotReviewTag,
   TemplateStatEntry,
+  UserNotificationItem,
   VariantKind,
 } from '../../../../shared/types'
 import type { TemplateLang } from '../../../../shared/templateCatalogMeta'
@@ -203,10 +210,11 @@ export const api = {
 
   // 广场 & 社区
   gallery: () => req<GalleryResumeSummary[]>('/gallery'),
-  posts: (params?: { type?: CommunityPostType | ''; track?: CommunityTrack; q?: string; limit?: number }) => {
+  posts: (params?: { type?: CommunityPostType | ''; track?: CommunityTrack; lang?: string; q?: string; limit?: number }) => {
     const qs = new URLSearchParams()
     if (params?.type) qs.set('type', params.type)
     if (params?.track) qs.set('track', params.track)
+    if (params?.lang) qs.set('lang', params.lang)
     if (params?.q) qs.set('q', params.q)
     if (params?.limit) qs.set('limit', String(params.limit))
     const suffix = qs.toString() ? `?${qs.toString()}` : ''
@@ -217,9 +225,12 @@ export const api = {
     title: string
     postType: CommunityPostType
     track?: CommunityTrack
+    lang?: string
     tags?: string
     contentMd: string
     resumeId?: string | null
+    snapshotId?: string | null
+    critiqueMeta?: CritiqueMeta
     templateId?: string | null
   }) => req<{ id: string }>('/posts', { method: 'POST', body: JSON.stringify(b) }),
   updatePost: (
@@ -243,9 +254,10 @@ export const api = {
   deleteComment: (cid: string) => req<{ ok: true }>(`/comments/${encodeURIComponent(cid)}`, { method: 'DELETE' }),
   likePost: (id: string) => req<{ liked: boolean; likes: number }>(`/posts/${encodeURIComponent(id)}/like`, { method: 'POST' }),
   guideEngagement: (slug: string) => req<GuideEngagement>(`/guides/${encodeURIComponent(slug)}/engagement`),
-  mianjing: (params?: { track?: CommunityTrack; q?: string; limit?: number }) => {
+  mianjing: (params?: { track?: CommunityTrack; lang?: string; q?: string; limit?: number }) => {
     const qs = new URLSearchParams()
     if (params?.track) qs.set('track', params.track)
+    if (params?.lang) qs.set('lang', params.lang)
     if (params?.q) qs.set('q', params.q)
     if (params?.limit) qs.set('limit', String(params.limit))
     const suffix = qs.toString() ? `?${qs.toString()}` : ''
@@ -255,6 +267,7 @@ export const api = {
   submitMianjing: (b: {
     title: string
     track?: CommunityTrack
+    lang?: string
     roleName?: string
     resumeClaim?: string
     companyName?: string
@@ -264,6 +277,8 @@ export const api = {
     result?: string
     school?: string
     major?: string
+    progressId?: string | null
+    resumeId?: string | null
     anonymous?: boolean
     contentMd?: string
   }) => req<{ ok: true; id: string }>('/mianjing', { method: 'POST', body: JSON.stringify(b) }),
@@ -865,4 +880,66 @@ export const api = {
       method: 'POST',
       body: '{}',
     }),
+
+  // 社区 v2 画布 PR 诊所快照、同行红笔图钉、采纳结算、站内通知与实盘 Give-to-Get 情报
+  snapshots: (params?: { lang?: string; track?: string; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.lang) qs.set('lang', params.lang)
+    if (params?.track) qs.set('track', params.track)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const s = qs.toString()
+    return req<ResumeSnapshotSummary[]>(`/snapshots${s ? `?${s}` : ''}`)
+  },
+  snapshot: (id: string) =>
+    req<ResumeSnapshotDetail>(`/snapshots/${encodeURIComponent(id)}`, { cache: 'no-store' }),
+  createSnapshot: (
+    resumeId: string,
+    b: {
+      templateId?: string
+      title?: string
+      lang?: 'zh' | 'en' | 'ja' | 'ko' | 'de' | 'fr'
+      track?: CommunityTrack
+      contentMd?: string
+      paperOpts?: Record<string, unknown>
+      anonymize?: boolean
+      generalizeCompanies?: boolean
+      hideAvatar?: boolean
+      visibility?: 'unlisted' | 'public'
+      expiresInDays?: number | null
+      atsSummary?: Record<string, unknown>
+      critiqueMeta?: CritiqueMeta
+    },
+  ) =>
+    req<{ id: string; reviewUrl: string; templateId: string; title: string; contentMd: string; replacements: string[] }>(
+      `/resumes/${encodeURIComponent(resumeId || 'draft')}/snapshot`,
+      { method: 'POST', body: JSON.stringify(b) },
+    ),
+  createSnapshotPin: (
+    snapshotId: string,
+    b: {
+      postId?: string | null
+      tag: SnapshotReviewTag
+      lineStart?: number | null
+      lineEnd?: number | null
+      sectionTitle?: string
+      excerpt?: string
+      rect?: LiveGuidanceRect | null
+      comment: string
+      suggestedMd?: string
+    },
+  ) =>
+    req<SnapshotReviewPin>(`/snapshots/${encodeURIComponent(snapshotId)}/pins`, {
+      method: 'POST',
+      body: JSON.stringify(b),
+    }),
+  adoptSnapshotPin: (snapshotId: string, pinId: string) =>
+    req<{ ok: true; adoptedGuidanceId: string | null; rewardGranted: boolean; rewardCredits: number }>(
+      `/snapshots/${encodeURIComponent(snapshotId)}/pins/${encodeURIComponent(pinId)}/adopt`,
+      { method: 'POST', body: '{}' },
+    ),
+  notifications: (limit = 20) =>
+    req<{ items: UserNotificationItem[]; unreadCount: number }>(`/notifications?limit=${limit}`, { cache: 'no-store' }),
+  markNotificationsRead: (ids?: string[]) =>
+    req<{ ok: true }>('/notifications/read', { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) }),
+  communityOutcomes: () => req<CommunityOutcomesPayload>('/community/outcomes', { cache: 'no-store' }),
 }

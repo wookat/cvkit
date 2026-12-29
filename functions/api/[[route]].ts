@@ -5,6 +5,7 @@ import { resolvePrincipal } from '../_auth'
 import { now, safeWaitUntil, type ApiEnv } from './_ctx'
 import { logJson, problem, zodFieldErrors } from './_errors'
 import { registerPublicRoutes } from './_routes/public'
+import { registerAuthedClinicRoutes, registerPublicClinicRoutes } from './_routes/clinic'
 import { registerAuthBffRoutes } from './_routes/authBff'
 import { registerAccountRoutes } from './_routes/account'
 import { registerMasterRoutes } from './_routes/master'
@@ -39,6 +40,7 @@ app.use('*', async (c, next) => {
 
 // 1. 公开读、白标无头认证 BFF、可选鉴权导出/测量、双模鉴权 MCP、免登录可用双模 AI Agent
 registerPublicRoutes(app)
+registerPublicClinicRoutes(app)
 registerAuthBffRoutes(app)
 registerPublicTemplateRoutes(app)
 registerPublicAiRoutes(app)
@@ -65,6 +67,7 @@ registerResumeRoutes(app)
 registerAiRoutes(app)
 registerBridgeRoutes(app)
 registerWorkspaceRoutes(app)
+registerAuthedClinicRoutes(app)
 registerAuthedTemplateRoutes(app)
 registerAdminRoutes(app)
 

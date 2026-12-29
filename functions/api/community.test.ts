@@ -83,6 +83,10 @@ function makeCommunityEnv(pub: JsonWebKey) {
             const tr = args[idx++]
             list = list.filter(r => r.track === tr)
           }
+          if (/lang\s*=\s*\?/i.test(norm)) {
+            const lg = args[idx++]
+            list = list.filter(r => (r.lang ?? 'zh') === lg)
+          }
           if (/LIKE \?/i.test(norm)) {
             const pat = String(args[idx++] || '').replace(/%/g, '').toLowerCase()
             while (idx < args.length && typeof args[idx] === 'string' && String(args[idx]).startsWith('%')) idx++
@@ -133,6 +137,10 @@ function makeCommunityEnv(pub: JsonWebKey) {
           if (/track\s*=\s*\?/i.test(norm)) {
             const tr = args[idx++]
             list = list.filter(r => r.track === tr)
+          }
+          if (/lang\s*=\s*\?/i.test(norm)) {
+            const lg = args[idx++]
+            list = list.filter(r => (r.lang ?? 'zh') === lg)
           }
           if (/LIKE \?/i.test(norm)) {
             const pat = String(args[idx++] || '').replace(/%/g, '').toLowerCase()
@@ -240,19 +248,22 @@ function makeCommunityEnv(pub: JsonWebKey) {
 
       const execute = (): { meta: { changes: number } } => {
         if (/^INSERT INTO posts\b/i.test(norm)) {
-          const [id, user_id, title, post_type, track, category, tags, summary, content_md, author, resume_id, template_id, status, deleted, pinned, view_count, publish_time, created_at, updated_at] = args
+          const [id, user_id, title, post_type, track, category, tags, summary, content_md, author, resume_id, template_id, status, deleted, pinned, view_count, publish_time, created_at, updated_at, lang, snapshot_id, critique_meta_json] = args
           tables.posts.push({
             _id: id,
             user_id,
             title,
             post_type,
             track,
+            lang: lang ?? 'zh',
             category,
             tags,
             summary,
             content_md,
             author,
             resume_id: resume_id ?? null,
+            snapshot_id: snapshot_id ?? null,
+            critique_meta_json: critique_meta_json ?? '{}',
             template_id: template_id ?? null,
             status,
             deleted,

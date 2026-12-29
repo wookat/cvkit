@@ -5,6 +5,7 @@ import type { MasterSummary } from '../../shared/types'
 import { useFeedback } from './components/Feedback'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import LoginPromptModal from './components/LoginPromptModal'
+import NotificationBell from './components/NotificationBell'
 import { useAuth } from './core/auth'
 import { LOCALE_META_MAP, useI18n, type I18nKey } from './core/i18n'
 import { lazyWithRetry } from './core/lazyWithRetry'
@@ -37,6 +38,7 @@ const MasterManagerPage = lazyWithRetry(() => import('./features/master/MasterMa
 const AccountPage = lazyWithRetry(() => import('./features/account/AccountPage'))
 const AdminPage = lazyWithRetry(() => import('./features/admin/AdminPage'))
 const CommunityPage = lazyWithRetry(() => import('./features/community/CommunityPage'))
+const ClinicReviewView = lazyWithRetry(() => import('./features/community/ClinicReviewView'))
 const ProgressPage = lazyWithRetry(() => import('./features/progress/ProgressPage'))
 const BuilderChat = lazyWithRetry(() => import('./features/builder/BuilderChat'))
 const DocsPage = lazyWithRetry(() => import('./features/docs/DocsPage'))
@@ -65,6 +67,8 @@ const PAGE_TITLE_KEY: Readonly<Record<PageKey, I18nKey | null>> = {
   templates: 'nav.templates',
   editor: 'nav.editor',
   live: 'nav.live',
+  review: 'nav.community',
+  tools: 'nav.docs',
   resumes: 'nav.resumes',
   master: 'nav.master',
   progress: 'nav.progress',
@@ -490,6 +494,8 @@ export default function App() {
 
             <LanguageSwitcher />
 
+            <NotificationBell isAuthed={isAuthed} />
+
             <IconButton
               icon={dark ? 'sun' : 'moon'}
               label={dark ? t('nav.themeToLight') : t('nav.themeToDark')}
@@ -680,6 +686,11 @@ export default function App() {
               <AccountPage onLocalChanged={() => setSyncTick(t => t + 1)} />
             ) : route.page === 'admin' ? (
               <AdminPage />
+            ) : route.page === 'review' && route.snapshotId ? (
+              <ClinicReviewView
+                snapshotId={route.snapshotId}
+                onRequireLogin={reason => setLoginPrompt({ open: true, reason })}
+              />
             ) : route.page === 'community' ? (
               <CommunityPage
                 initialTab={route.communityTab}

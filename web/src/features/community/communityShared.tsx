@@ -92,10 +92,22 @@ export function parseTags(raw?: string): string[] {
     .filter(Boolean)
 }
 
-export function formatShortDate(ts?: number): string {
+export function formatShortDate(ts?: number, locale?: string): string {
   if (!ts || !Number.isFinite(ts) || ts <= 0) return ''
   try {
-    return new Date(ts).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+    const loc =
+      locale === 'ja'
+        ? 'ja-JP'
+        : locale === 'ko'
+          ? 'ko-KR'
+          : locale === 'de'
+            ? 'de-DE'
+            : locale === 'fr'
+              ? 'fr-FR'
+              : locale === 'en'
+                ? 'en-US'
+                : 'zh-CN'
+    return new Date(ts).toLocaleDateString(loc, { year: 'numeric', month: '2-digit', day: '2-digit' })
   } catch {
     return ''
   }
@@ -115,7 +127,7 @@ export function ReportContentDialog({
   const { locale } = useI18n()
   const isEn = locale !== 'zh' && locale !== 'zh-TW'
   const { toast } = useFeedback()
-  const [preset, setPreset] = useState('广告引流 / 代写代考')
+  const [preset, setPreset] = useState(isEn ? 'Spam / Ghostwriting' : '广告引流 / 代写代考')
   const [detail, setDetail] = useState('')
   const [busy, setBusy] = useState(false)
 

@@ -33,6 +33,7 @@ import { composeMd, coverImgSrc, skinHref, SORTED_CATALOG_ENTRIES, templateMeta,
 import { preloadBaseCss, preloadSkinBundle } from './cssCache'
 import CustomCssTabPane from './CustomCssTabPane'
 import { computeNextFitStep, createDraftWithQuotaFallback, shouldAutoCompose } from './editorSelection'
+import CritiqueShareModal from './CritiqueShareModal'
 import EditorToolbar, { type StudioEditMode } from './EditorToolbar'
 import {
   canonicalImageKey,
@@ -163,6 +164,7 @@ export default function EditorPage({
   const lastMdSubModeRef = useRef<'md' | 'source'>(editMode === 'source' ? 'source' : 'md')
   const [showCssPane, setShowCssPane] = useState(false)
   const [submitTplOpen, setSubmitTplOpen] = useState(false)
+  const [critiqueOpen, setCritiqueOpen] = useState(false)
   const [saveBackDlg, setSaveBackDlg] = useState<{
     open: boolean
     section: SectionKey
@@ -2432,6 +2434,7 @@ export default function EditorPage({
         rid={rid}
         onCopyLiveLink={rid && !isLocalId(rid) ? () => void handleCopyLiveLink() : undefined}
         onOpenSubmitTemplate={() => setSubmitTplOpen(true)}
+        onOpenCritiqueShare={() => setCritiqueOpen(true)}
         onOpenHistory={async () => {
           if (!rid) return
           setHist(await repo.resumeVersions(rid).catch(() => []))
@@ -3039,6 +3042,17 @@ export default function EditorPage({
           </div>
         </Drawer>
       )}
+
+      <CritiqueShareModal
+        open={critiqueOpen}
+        onClose={() => setCritiqueOpen(false)}
+        resumeId={rid}
+        templateId={tplId}
+        title={title}
+        contentMd={md}
+        paperOpts={opts as Record<string, unknown>}
+        onRequireLogin={() => login()}
+      />
 
       <TemplateSubmitDialog
         open={submitTplOpen}

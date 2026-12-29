@@ -7,6 +7,8 @@ export type PageKey =
   | 'templates'
   | 'editor'
   | 'live'
+  | 'review'
+  | 'tools'
   | 'resumes'
   | 'master'
   | 'progress'
@@ -17,7 +19,7 @@ export type PageKey =
   | 'docs'
 
 export type MasterViewTab = 'blocks' | 'profile' | 'preview' | 'history'
-export type CommunityTab = 'guides' | 'posts' | 'mianjing' | 'showcase'
+export type CommunityTab = 'clinic' | 'hub' | 'guides' | 'posts' | 'mianjing' | 'showcase'
 export type AuthPageMode = 'login' | 'register' | 'reset'
 
 export interface AppRoute {
@@ -26,6 +28,8 @@ export interface AppRoute {
   templateId: string
   communityTemplateId?: string
   resumeId?: string
+  snapshotId?: string
+  toolSlug?: string
   exampleId: string
   watchToken?: string
   docSlug?: string
@@ -36,6 +40,7 @@ export interface AppRoute {
   masterId?: string
   openCapture?: boolean
   openJd?: boolean
+  prefill?: string
   returnTo?: string
   authMode?: AuthPageMode
   authError?: string
@@ -105,11 +110,11 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     }
   }
 
-  // 社区与简历经验宝典 4 频道深链：/community, /community/guides/:slug, /community/posts(/:id), /community/mianjing(/:id), /community/showcase
+  // 社区与简历诊所深链：/community, /community/clinic|hub|guides|posts|mianjing|showcase(/:id)
   if (cleanPath === '/community') {
-    return { page: 'community', templateId: '', exampleId: '', communityTab: 'guides', communityId: undefined }
+    return { page: 'community', templateId: '', exampleId: '', communityTab: 'hub', communityId: undefined }
   }
-  const communityMatch = cleanPath.match(/^\/community\/(guides|posts|mianjing|showcase)(?:\/([^/]+))?$/)
+  const communityMatch = cleanPath.match(/^\/community\/(clinic|hub|guides|posts|mianjing|showcase)(?:\/([^/]+))?$/)
   if (communityMatch) {
     return {
       page: 'community',
@@ -117,6 +122,31 @@ export function parseRoute(pathname: string, search: string): AppRoute {
       exampleId: '',
       communityTab: communityMatch[1] as CommunityTab,
       communityId: communityMatch[2] ? safeDecodeSegment(communityMatch[2]) : undefined,
+    }
+  }
+
+  // 私人/公开脱敏画布红笔诊所路由：/review/:snapshotId
+  const reviewMatch = cleanPath.match(/^\/review\/([^/]+)$/)
+  if (reviewMatch) {
+    return {
+      page: 'review',
+      snapshotId: safeDecodeSegment(reviewMatch[1]),
+      templateId: '',
+      exampleId: '',
+    }
+  }
+
+  // 免费零 API 求职微工具矩阵：/tools, /tools/:slug, /zh/tools(/:slug)
+  if (cleanPath === '/tools' || cleanPath === '/zh/tools') {
+    return { page: 'tools', toolSlug: 'hub', templateId: '', exampleId: '' }
+  }
+  const toolsMatch = cleanPath.match(/^\/(?:zh\/)?tools\/([^/]+)$/)
+  if (toolsMatch) {
+    return {
+      page: 'tools',
+      toolSlug: safeDecodeSegment(toolsMatch[1]),
+      templateId: '',
+      exampleId: '',
     }
   }
 
@@ -166,6 +196,7 @@ export function parseRoute(pathname: string, search: string): AppRoute {
         ...(qs.get('capture') === '1' ? { openCapture: true } : {}),
         ...(qs.get('jd') === '1' ? { openJd: true } : {}),
         ...(qs.get('ai') === '1' ? { openAi: true } : {}),
+        ...(qs.get('prefill') ? { prefill: qs.get('prefill') || undefined } : {}),
       }
     }
     return { page: staticPage, templateId: '', exampleId: '' }
@@ -213,11 +244,19 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
       : '/docs'
   }
   if (route.page === 'community') {
-    const tab = route.communityTab ?? 'guides'
+    const tab = route.communityTab ?? 'hub'
     if (route.communityId) {
       return `/community/${tab}/${encodeURIComponent(route.communityId)}`
     }
-    return tab === 'guides' ? '/community' : `/community/${tab}`
+    return tab === 'hub' ? '/community' : `/community/${tab}`
+  }
+  if (route.page === 'review' && route.snapshotId) {
+    return `/review/${encodeURIComponent(route.snapshotId)}`
+  }
+  if (route.page === 'tools') {
+    return route.toolSlug && route.toolSlug !== 'hub'
+      ? `/tools/${encodeURIComponent(route.toolSlug)}`
+      : '/tools'
   }
   if (route.page === 'live' && route.resumeId) {
     const base = `/live/${encodeURIComponent(route.resumeId)}`
@@ -240,6 +279,7 @@ export function buildRouteUrl(route: Partial<AppRoute> & { page: PageKey }): str
     if (route.openCapture) qs.set('capture', '1')
     if (route.openJd) qs.set('jd', '1')
     if (route.openAi) qs.set('ai', '1')
+    if (route.prefill) qs.set('prefill', route.prefill.slice(0, 600))
     const str = qs.toString()
     return str ? `/master?${str}` : '/master'
   }

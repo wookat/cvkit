@@ -4,6 +4,7 @@ import { resolveBrandOrigin } from '../../../../shared/brand'
 import { formatRegionalDate } from '../../../../shared/localeRegion'
 import type { ProgressEvent, ProgressRecord, ProgressStage, ResumeSummary } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
+import { api } from '../../core/api/client'
 import { useAuth } from '../../core/auth'
 import { useI18n } from '../../core/i18n'
 import { isLocalId } from '../../core/localStore'
@@ -192,6 +193,10 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editLink, setEditLink] = useState('')
   const [editMark, setEditMark] = useState('')
+  const [mjPrompt, setMjPrompt] = useState<{ record: ProgressRecord; stage: ProgressStage } | null>(null)
+  const [mjClaim, setMjClaim] = useState('')
+  const [mjQuestions, setMjQuestions] = useState('')
+  const [mjBusy, setMjBusy] = useState(false)
 
   const load = useCallback(() => {
     repo
@@ -323,8 +328,53 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
           : `「${p.name || p.post}」已更新为 ${stText(nextStatus)}`,
         'success',
       )
+      if (isAuthed && ['一面', '二面', '三面', 'Offer', '流程终止'].includes(nextStatus)) {
+        setMjPrompt({ record: p, stage: nextStatus })
+        setMjClaim('')
+        setMjQuestions('')
+      }
     } catch (e: unknown) {
       toast(`${isEn ? 'Failed to update stage: ' : '更新阶段失败：'}${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
+
+  const handleQuickSubmitMianjing = async () => {
+    if (!mjPrompt) return
+    if (!mjClaim.trim() && !mjQuestions.trim()) {
+      toast(isEn ? 'Please enter the grilled resume bullet or follow-up questions' : '请填写被深挖的简历原句或追问问题', 'error')
+      return
+    }
+    setMjBusy(true)
+    try {
+      const comp = mjPrompt.record.name || (isEn ? 'Company' : '某企业')
+      const role = mjPrompt.record.post || (isEn ? 'Role' : '目标岗位')
+      await api.submitMianjing({
+        title: isEn
+          ? `${comp} ${role} (${stText(mjPrompt.stage)}) Interview Debrief`
+          : `${comp} ${role} · ${stText(mjPrompt.stage)}面经反哺`,
+        track: isAcademic ? 'academic' : 'tech',
+        lang: isEn ? 'en' : 'zh',
+        companyName: comp,
+        roleName: role,
+        round: stText(mjPrompt.stage),
+        result: mjPrompt.stage === 'Offer' ? 'Offer' : mjPrompt.stage === '流程终止' ? (isEn ? 'Rejected' : '未通过') : (isEn ? 'Pending' : '进行中'),
+        resumeClaim: mjClaim.trim(),
+        contentMd: mjQuestions.trim() || mjClaim.trim(),
+        progressId: mjPrompt.record.id,
+        resumeId: mjPrompt.record.resumeId || null,
+        anonymous: true,
+      })
+      setMjPrompt(null)
+      toast(
+        isEn
+          ? 'Anonymous debrief published! Unlocked Outcome Radar access.'
+          : '匿名面经已发布并反哺社区！已自动解锁实盘约面率雷达。',
+        'success',
+      )
+    } catch (e: unknown) {
+      toast(e instanceof Error ? e.message : isEn ? 'Failed to submit debrief' : '提交面经失败', 'error')
+    } finally {
+      setMjBusy(false)
     }
   }
 
@@ -601,6 +651,58 @@ export default function ProgressPage({ onOpenResume }: { onOpenResume?: (resumeI
 
   return (
     <PageShell tier="workspace" className="space-y-5">
+      {mjPrompt && (
+        <Card variant="sky" padding="md" className="space-y-3 border-[var(--accent-border)]">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Badge tone="accent">{isEn ? '15s Post-Interview Loop' : '15 秒面经反哺'}</Badge>
+                <span className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                  {isEn
+                    ? `Just finished ${mjPrompt.record.name || 'this company'} · ${stText(mjPrompt.stage)}?`
+                    : `刚推进「${mjPrompt.record.name || '该岗位'} · ${stText(mjPrompt.stage)}」？`}
+                </span>
+              </div>
+              <p className="text-[12px] text-[var(--ink-secondary)]">
+                {isEn
+                  ? 'Log the exact resume bullet grilled by the interviewer to strengthen your Master CV and unlock Outcome Radar.'
+                  : '顺手记下被面试官深挖的 1 条简历原句与追问，既沉淀回大简历母库防穿帮，又可匿名分享解锁实盘约面率雷达。'}
+              </p>
+            </div>
+            <IconButton icon="x" size="sm" label={isEn ? 'Dismiss' : '关闭'} onClick={() => setMjPrompt(null)} />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <Input
+              label={isEn ? 'Grilled Resume Bullet (Optional)' : '被深挖的简历原句'}
+              placeholder={isEn ? 'e.g., Cut p99 latency by 45% via Redis…' : '如：基于 Redis 分段扣减将超卖降为 0…'}
+              value={mjClaim}
+              onChange={e => setMjClaim(e.target.value)}
+            />
+            <Input
+              label={isEn ? 'Key Follow-Up Questions' : '面试官高频追问'}
+              placeholder={isEn ? 'e.g., Asked about failover & idempotency…' : '如：追问主从切换丢数据、库存倾斜与 MQ 兜底…'}
+              value={mjQuestions}
+              onChange={e => setMjQuestions(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            {mjClaim.trim() && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="sparkles"
+                onClick={() => navigate({ page: 'master', openCapture: true, prefill: mjClaim.trim() })}
+              >
+                {isEn ? 'Refine in Master CV' : '仅回母库强化'}
+              </Button>
+            )}
+            <Button variant="primary" size="sm" loading={mjBusy} onClick={() => void handleQuickSubmitMianjing()}>
+              {isEn ? 'Publish Anonymous Debrief' : '匿名发布并解锁雷达'}
+            </Button>
+          </div>
+        </Card>
+      )}
+
       <PageHeader
         title={isAcademic ? pc.titleAcademic : pc.titleJob}
         badge={

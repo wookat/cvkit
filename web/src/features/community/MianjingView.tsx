@@ -385,7 +385,7 @@ export default function MianjingView({
                       : '已复制原句，前往大简历母库强化这段经历与追问预案',
                     'success',
                   )
-                  navigate({ page: 'master', openCapture: true })
+                  navigate({ page: 'master', openCapture: true, prefill: detail.resumeClaim })
                 }}
               >
                 {isEn ? 'Strengthen in Master Library' : '去大简历母库强化这段经历 →'}
@@ -478,7 +478,7 @@ export default function MianjingView({
                   <div className="text-[14px] font-semibold text-[var(--ink-primary)]">{m.title}</div>
                   {m.resumeClaim && (
                     <div className="text-[12px] text-[var(--accent-fg)] bg-[var(--surface-sky)] px-2.5 py-1.5 rounded-[var(--radius-md)] line-clamp-2">
-                      深挖原句：{m.resumeClaim}
+                      {isEn ? 'Grilled claim: ' : '深挖原句：'}{m.resumeClaim}
                     </div>
                   )}
                   {m.summary && <p className="text-[12px] text-[var(--ink-secondary)] line-clamp-2">{m.summary}</p>}
@@ -510,7 +510,7 @@ export default function MianjingView({
                 </div>
                 {m.resumeClaim ? (
                   <div className="text-[11.5px] text-[var(--accent-fg)] truncate">
-                    深挖原句：{m.resumeClaim}
+                    {isEn ? 'Grilled claim: ' : '深挖原句：'}{m.resumeClaim}
                   </div>
                 ) : m.summary ? (
                   <div className="text-[11.5px] text-[var(--ink-muted)] truncate">{m.summary}</div>

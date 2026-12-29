@@ -394,13 +394,23 @@ export const COMMUNITY_REPORT_STATUSES = ['open', 'resolved', 'dismissed'] as co
 export const CommunityPostTypeEnum = z.enum(COMMUNITY_POST_TYPES)
 export const CommunityTrackEnum = z.enum(COMMUNITY_TRACKS)
 
+export const CritiqueMetaSchema = z.object({
+  targetRole: z.string().trim().max(80).optional(),
+  yoe: z.string().trim().max(40).optional(),
+  market: z.string().trim().max(40).optional(),
+  funnel: z.string().trim().max(80).optional(),
+})
+
 export const PostCreateSchema = z.object({
   title: z.string().trim().min(2, '标题至少 2 个字').max(120, '标题不能超过 120 字'),
   postType: CommunityPostTypeEnum.default('experience'),
   track: CommunityTrackEnum.default(''),
+  lang: z.enum(['zh', 'en', 'ja', 'ko', 'de', 'fr']).default('zh'),
   tags: z.string().trim().max(120).default(''),
   contentMd: z.string().trim().min(10, '正文至少 10 个字').max(30_000, '正文过长'),
   resumeId: z.string().trim().max(128).nullable().optional(),
+  snapshotId: z.string().trim().max(128).nullable().optional(),
+  critiqueMeta: CritiqueMetaSchema.optional(),
   templateId: z.string().trim().max(64).nullable().optional(),
 })
 
@@ -430,9 +440,48 @@ export const CommentCreateSchema = z.object({
   content: z.string().trim().min(1, '评论内容不能为空').max(1_000),
 })
 
+export const SNAPSHOT_REVIEW_TAGS = ['quantify', 'ai_slop', 'weak_verb', 'grill_risk', 'layout', 'other'] as const
+
+export const SnapshotCreateSchema = z.object({
+  templateId: z.string().trim().min(1).max(64).optional(),
+  title: z.string().trim().max(120).optional(),
+  lang: z.enum(['zh', 'en', 'ja', 'ko', 'de', 'fr']).default('zh'),
+  track: CommunityTrackEnum.default('tech'),
+  contentMd: z.string().max(60_000).optional(),
+  paperOpts: z.record(z.string(), z.unknown()).optional(),
+  anonymize: z.boolean().default(true),
+  generalizeCompanies: z.boolean().default(false),
+  hideAvatar: z.boolean().default(true),
+  visibility: z.enum(['unlisted', 'public']).default('unlisted'),
+  expiresInDays: z.number().int().min(1).max(90).nullable().optional(),
+  atsSummary: z.record(z.string(), z.unknown()).optional(),
+  critiqueMeta: CritiqueMetaSchema.optional(),
+})
+
+export const SnapshotPinCreateSchema = z.object({
+  postId: z.string().trim().max(128).nullable().optional(),
+  tag: z.enum(SNAPSHOT_REVIEW_TAGS).default('quantify'),
+  lineStart: z.number().int().min(1).max(5_000).nullable().optional(),
+  lineEnd: z.number().int().min(1).max(5_000).nullable().optional(),
+  sectionTitle: z.string().trim().max(120).default(''),
+  excerpt: z.string().trim().max(1_000).default(''),
+  rect: z
+    .object({
+      leftPct: z.number().min(0).max(100),
+      topPct: z.number().min(0).max(100),
+      widthPct: z.number().min(0.5).max(100),
+      heightPct: z.number().min(0.5).max(100),
+    })
+    .nullable()
+    .optional(),
+  comment: z.string().trim().min(4, '请至少填写 4 字具体修改建议').max(1_200),
+  suggestedMd: z.string().trim().max(1_200).default(''),
+})
+
 export const MianjingCreateSchema = z.object({
   title: z.string().trim().min(1, '请填写面经标题').max(120),
   track: CommunityTrackEnum.default('tech'),
+  lang: z.enum(['zh', 'en', 'ja', 'ko', 'de', 'fr']).default('zh'),
   roleName: z.string().trim().max(80).default(''),
   resumeClaim: z.string().trim().max(400).default(''),
   companyName: z.string().trim().max(80).default(''),
@@ -442,6 +491,8 @@ export const MianjingCreateSchema = z.object({
   result: z.string().trim().max(40).default(''),
   school: z.string().trim().max(80).default(''),
   major: z.string().trim().max(80).default(''),
+  progressId: z.string().trim().max(128).nullable().optional(),
+  resumeId: z.string().trim().max(128).nullable().optional(),
   anonymous: z.boolean().default(true),
   contentMd: z.string().trim().max(20_000).default(''),
 })

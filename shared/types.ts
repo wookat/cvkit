@@ -333,11 +333,14 @@ export interface PostSummary {
   title: string
   postType: CommunityPostType
   track: CommunityTrack
+  lang?: string
   category: string
   tags: string
   summary: string
   author: string
   resumeId: string | null
+  snapshotId?: string | null
+  critiqueMeta?: CritiqueMeta | null
   templateId: string | null
   pinned: boolean
   viewCount: number
@@ -361,17 +364,96 @@ export interface AttachedSharedResume {
   updatedAt: number
 }
 
+export interface CritiqueMeta {
+  targetRole?: string
+  yoe?: string
+  market?: string
+  funnel?: string
+}
+
+export type SnapshotReviewTag = 'quantify' | 'ai_slop' | 'weak_verb' | 'grill_risk' | 'layout' | 'other'
+
+export interface SnapshotReviewPin {
+  id: string
+  snapshotId: string
+  postId?: string | null
+  authorId: string
+  authorName: string
+  authorRole: 'peer' | 'verified_mentor' | 'owner'
+  tag: SnapshotReviewTag
+  lineStart?: number | null
+  lineEnd?: number | null
+  sectionTitle: string
+  excerpt: string
+  rect?: LiveGuidanceRect | null
+  comment: string
+  suggestedMd: string
+  upvotes: number
+  adopted: boolean
+  adoptedGuidanceId?: string | null
+  adoptedAt?: number | null
+  createdAt: number
+}
+
+export interface ResumeSnapshotSummary {
+  id: string
+  resumeId?: string | null
+  templateId: string
+  title: string
+  lang: string
+  track: CommunityTrack
+  visibility: 'unlisted' | 'public'
+  coverUrl?: string
+  atsSummary?: Record<string, unknown>
+  critiqueMeta?: CritiqueMeta
+  pinCount?: number
+  adoptedCount?: number
+  createdAt: number
+}
+
+export interface ResumeSnapshotDetail extends ResumeSnapshotSummary {
+  contentMd: string
+  paperOpts: Record<string, unknown>
+  anonymizeMode: string
+  isOwner: boolean
+  expiresAt?: number | null
+  pins: SnapshotReviewPin[]
+}
+
+export interface UserNotificationItem {
+  id: string
+  kind: string
+  title: string
+  body: string
+  linkUrl: string
+  readAt: number | null
+  createdAt: number
+}
+
+export interface CommunityOutcomesPayload {
+  unlocked: boolean
+  unlockReason: 'pro' | 'progress_contributor' | 'clinic_contributor' | 'mianjing_contributor' | 'locked'
+  requirements: { progressNeeded: number; currentProgress: number; adoptedPins: number; mianjingCount: number }
+  totalApplications: number
+  sampleSizeSufficient: boolean
+  stageBenchmarks: Array<{ stage: string; count: number; ratePct: number }>
+  topTemplates: Array<{ templateId: string; applications: number; interviewRatePct: number }>
+}
+
 export interface PostDetail {
   id: string
   userId: string
   title: string
   postType: CommunityPostType
   track: CommunityTrack
+  lang?: string
   contentMd: string
   category: string
   tags: string
   author: string
   resumeId: string | null
+  snapshotId?: string | null
+  critiqueMeta?: CritiqueMeta | null
   templateId: string | null
   pinned: boolean
   viewCount: number
@@ -395,6 +477,7 @@ export interface MianjingEntry {
   userId?: string
   title: string
   track: CommunityTrack
+  lang?: string
   roleName: string
   resumeClaim: string
   companyName: string
@@ -404,6 +487,8 @@ export interface MianjingEntry {
   result: string
   school: string
   major: string
+  progressId?: string | null
+  resumeId?: string | null
   summary: string
   likes: number
   commentCount: number

@@ -177,7 +177,7 @@ export default function CommunityShowcaseView() {
                     </div>
                     <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--ink-muted)]">
                       <span className="truncate">{skin.authorName || (isEn ? 'NoteCV Creator' : '轻记简历创作者')}</span>
-                      <span className="font-studio-mono shrink-0">{skin.usesCount} 次</span>
+                      <span className="font-studio-mono shrink-0">{skin.usesCount} {isEn ? 'uses' : '次'}</span>
                     </div>
                   </div>
                 </button>
