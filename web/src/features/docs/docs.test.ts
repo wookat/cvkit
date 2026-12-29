@@ -57,9 +57,9 @@ describe('Built-in /docs Help Center & Dual Skill Sync', () => {
     expect(allDocsSerialized).not.toContain('向下兼容')
     expect(allDocsSerialized).toContain('导入')
     expect(allDocsSerialized).toContain('映射')
-    expect(ICON_GLYPH_COUNT).toBe(21)
-    expect(ICON_ALIAS_COUNT).toBe(64)
-    expect(ICON_GALLERY_ITEMS.length).toBeGreaterThanOrEqual(18)
+    expect(ICON_GLYPH_COUNT).toBe(29)
+    expect(ICON_ALIAS_COUNT).toBe(70)
+    expect(ICON_GALLERY_ITEMS.length).toBeGreaterThanOrEqual(26)
 
     // Unknown slug safely falls back to quick-start
     expect(getDocChapter('non-existent-slug', 'https://example.cvkit.test').slug).toBe('quick-start')

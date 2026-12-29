@@ -1,16 +1,18 @@
-// 模板社区正交四轴分类体系（6 纯语种 × 8 场景大类 × 7 纯行业 × 7 纯视觉风格）+ 四态排序引擎
+// 模板社区正交四轴分类体系（6 纯语种 × 9 场景大类 × 7 纯行业 × 7 纯视觉风格）+ 四态排序引擎
 import {
   INDUSTRY_AXES,
   SCENARIO_AXES,
+  SCENARIO_AXIS_IDS,
   STYLE_AXES,
   TEMPLATE_LANGUAGES,
   type CatalogEntry,
+  type ScenarioAxisId,
   type TemplateLang,
 } from '../../../../shared/templateCatalogMeta'
 import type { TemplateStatEntry } from '../../../../shared/types'
 import { scoreTemplateForYou, type AffinityProfile } from './affinity'
 
-export { INDUSTRY_AXES, SCENARIO_AXES, STYLE_AXES, TEMPLATE_LANGUAGES }
+export { INDUSTRY_AXES, SCENARIO_AXES, SCENARIO_AXIS_IDS, STYLE_AXES, TEMPLATE_LANGUAGES }
 
 export type TemplateSortMode = 'recommended' | 'for-you' | 'most-used' | 'hottest'
 
@@ -90,9 +92,19 @@ export const SCENARIO_PRESETS: ReadonlyArray<ScenarioPreset> = [
   { id: 'multipage', labelZh: '2–3 页深度履历', labelEn: '2–3 Pages', filter: { multiPage: true } },
 ]
 
+export function resolveScenarioGroup(
+  meta: Pick<CatalogEntry, 'scenarioGroup' | 'scenarioId'>,
+): ScenarioAxisId | undefined {
+  if (meta.scenarioGroup === 'licensed-pro') return 'licensed-pro'
+  if (meta.scenarioId === 'public-licensed' && (!meta.scenarioGroup || meta.scenarioGroup === 'trade-freelance')) {
+    return 'licensed-pro'
+  }
+  return meta.scenarioGroup
+}
+
 export function matchCatalogEntry(meta: CatalogEntry, filter: TemplateFilterState): boolean {
   if (filter.lang && filter.lang !== 'all' && meta.lang !== filter.lang) return false
-  if (filter.scenarioGroup && meta.scenarioGroup !== filter.scenarioGroup) return false
+  if (filter.scenarioGroup && resolveScenarioGroup(meta) !== filter.scenarioGroup) return false
   if (filter.industry && meta.industry !== filter.industry) return false
   if (filter.style && meta.style !== filter.style) return false
   if (filter.layout && getLayoutFamily(meta.archetype) !== filter.layout) return false

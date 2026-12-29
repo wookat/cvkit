@@ -1,4 +1,8 @@
+import { SITE_METRICS } from '../../../shared/siteMetrics'
 import { renderEnSeoPage, type EnFaq } from '../../_seo/enRender'
+
+const TPL_N = SITE_METRICS.templateCount
+const MCP_N = SITE_METRICS.mcpToolCount
 
 const FAQS: ReadonlyArray<EnFaq> = [
   {
@@ -7,7 +11,7 @@ const FAQS: ReadonlyArray<EnFaq> = [
   },
   {
     q: 'Can I import my existing Zety PDF or Word resume into NoteCV?',
-    a: 'Yes. Use the built-in PDF / Word / Markdown importer inside NoteCV to pull your existing content into either the Resume Editor or Master CV Archive in seconds, then apply any of 200 ATS-clean templates.',
+    a: `Yes. Use the built-in PDF / Word / Markdown importer inside NoteCV to pull your existing content into either the Resume Editor or Master CV Archive in seconds, then apply any of ${TPL_N} ATS-clean templates.`,
   },
   {
     q: 'Does NoteCV require an account before I can test templates and download?',
@@ -19,7 +23,7 @@ const FAQS: ReadonlyArray<EnFaq> = [
   },
   {
     q: 'What unique features does NoteCV have that Zety does not?',
-    a: 'NoteCV includes a structured Master CV Archive with per-experience role branching (derive tailored resumes per JD in 1 click), 4 synchronized editing modes (Form, Direct Canvas, CVMD 1.0 Markdown, Scoped CSS), and a 39-tool MCP server for Claude Code, Codex, Antigravity, and Cursor.',
+    a: `NoteCV includes a structured Master CV Archive with per-experience role branching (derive tailored resumes per JD in 1 click), 4 synchronized editing modes (Form, Direct Canvas, CVMD 1.0 Markdown, Scoped CSS), and a ${MCP_N}-tool MCP server for Claude Code, Codex, Antigravity, and Cursor.`,
   },
 ]
 
@@ -34,7 +38,7 @@ export const onRequestGet: PagesFunction = async context => {
   </div>
   <h1>Best Free Zety Alternative (2026) — Zero Subscription Trap, Free PDF &amp; Word</h1>
   <p class="lead">
-    Spent an hour building your resume only to hit a paywall at download? NoteCV (notecv.com) is a genuinely free Zety alternative with no login wall and no surprise 4-week auto-renewals. Get 200 ATS-tested templates (US Letter &amp; A4), a Master CV Archive that tailors resumes to any job description in one click, and free selectable PDF, PNG, editable Word (<code>.docx</code>), and Markdown exports.
+    Spent an hour building your resume only to hit a paywall at download? NoteCV (notecv.com) is a genuinely free Zety alternative with no login wall and no surprise 4-week auto-renewals. Get ${TPL_N} ATS-tested templates (US Letter &amp; A4), a Master CV Archive that tailors resumes to any job description in one click, and free selectable PDF, PNG, editable Word (<code>.docx</code>), and Markdown exports.
   </p>
   <div class="cta-bar">
     <a class="btn" href="/templates">Start Free — No Credit Card</a>
@@ -52,8 +56,8 @@ export const onRequestGet: PagesFunction = async context => {
         <tr><td><strong>Billing &amp; Auto-Renewal</strong></td><td class="win">No credit card required; zero silent 4-week subscription renewals</td><td>Short paid trial commonly rolls into ~$24–$30 every 4 weeks</td></tr>
         <tr><td><strong>Sign-Up Required</strong></td><td class="win">No login required (Local-First in browser)</td><td>Account creation required before download</td></tr>
         <tr><td><strong>Master CV &amp; Role Branching</strong></td><td class="win">Native Master CV Archive + per-experience branches + 1-click JD derive</td><td>Flat duplicate resumes without master-branch lineage</td></tr>
-        <tr><td><strong>Paper Sizes &amp; Languages</strong></td><td class="win">200 templates · 6 pure languages · 1-click US Letter &amp; A4</td><td>Primarily US/EN templates (~20 core styles)</td></tr>
-        <tr><td><strong>Editing Power &amp; AI Agents</strong></td><td class="win">Form + Canvas + Markdown + CSS + Cloud AI + 39-Tool MCP</td><td>Form wizard with basic text suggestions; no MCP or Markdown</td></tr>
+        <tr><td><strong>Paper Sizes &amp; Languages</strong></td><td class="win">${TPL_N} templates · 6 pure languages · 1-click US Letter &amp; A4</td><td>Primarily US/EN templates (~20 core styles)</td></tr>
+        <tr><td><strong>Editing Power &amp; AI Agents</strong></td><td class="win">Form + Canvas + Markdown + CSS + Cloud AI + ${MCP_N}-Tool MCP</td><td>Form wizard with basic text suggestions; no MCP or Markdown</td></tr>
       </tbody>
     </table>
   </div>
@@ -80,6 +84,5 @@ export const onRequestGet: PagesFunction = async context => {
     ],
     faqs: FAQS,
     body,
-    zhAlternatePath: '/zh',
   })
 }

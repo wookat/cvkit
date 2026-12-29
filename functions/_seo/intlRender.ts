@@ -2,18 +2,24 @@
 import { BRAND, brandHostOf, brandOgImageUrl } from '../../shared/brand'
 import { coverHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
+import { renderHreflangLinks } from '../../shared/hreflang'
+import { SITE_METRICS } from '../../shared/siteMetrics'
 import catalog from '../../web/src/features/templates/catalog.json'
 import { CSP_HEADER, esc, ldScript, SSR_BRAND_MARK_HTML, SSR_NAV_CSS, type Crumb } from './render'
 
 interface CatalogMeta {
   name?: string
   nameEn?: string
+  nameLocal?: string
   slug?: string
   lang?: string
   defaultPaper?: 'a4' | 'letter'
   ats?: boolean
+  atsTier?: 'strict' | 'compatible' | 'visual'
   hasPhoto?: boolean
   tags?: string[]
+  tagsLocal?: string[]
+  descEn?: string
   recommendWeight?: number
 }
 
@@ -47,20 +53,125 @@ ${SSR_NAV_CSS}
 .foot{margin-top:44px;border-top:1px solid ${C.borderDefault};background:${C.surfaceCard};padding:28px 0 22px;font-size:12.5px}.foot .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px}.foot h3{margin:0 0 8px;font-size:12.5px;color:${C.inkPrimary}}.foot a{display:block;color:${C.inkMuted};text-decoration:none;margin:5px 0}.foot a:hover{color:${C.inkPrimary}}.foot .copy{color:${C.inkMuted};margin-top:20px;text-align:center}
 @media(max-width:760px){.hero h1{font-size:22px}.card{padding:16px}}`
 
-export function intlTemplateCardsHtml(langCode: 'ja' | 'ko' | 'de' | 'fr', labels: { useFree: string; details: string; atsBadge: string }): string {
+type IntlLang = 'ja' | 'ko' | 'de' | 'fr'
+
+interface IntlFooterLocale {
+  brandColTitle: string
+  homeLabel: string
+  templatesLabel: string
+  masterLabel: string
+  docsLabel: string
+  guidesColTitle: string
+  langsColTitle: string
+  legalColTitle: string
+  legalLinks: ReadonlyArray<readonly [string, string]>
+  navAriaLabel: string
+  crumbAriaLabel: string
+  visualBadge: string
+}
+
+function getFooterLocale(lang: IntlLang): IntlFooterLocale {
+  const n = SITE_METRICS.templateCount
+  switch (lang) {
+    case 'ja':
+      return {
+        brandColTitle: 'NoteCV',
+        homeLabel: 'ホーム（日本語）',
+        templatesLabel: `${n} 種のテンプレート一覧`,
+        masterLabel: 'マスター経歴庫',
+        docsLabel: '使い方・MCP 連携',
+        guidesColTitle: '各国ガイド',
+        langsColTitle: '言語切替',
+        legalColTitle: '規約・プライバシー・AI',
+        legalLinks: [
+          ['/en/privacy', 'プライバシーポリシー'],
+          ['/en/terms', '利用規約'],
+          ['/llms.txt', 'llms.txt'],
+          ['/llms-full.txt', 'llms-full.txt'],
+        ],
+        navAriaLabel: 'メインナビゲーション',
+        crumbAriaLabel: 'パンくずリスト',
+        visualBadge: '日本語 · デザイン重視',
+      }
+    case 'ko':
+      return {
+        brandColTitle: 'NoteCV',
+        homeLabel: '홈 (한국어)',
+        templatesLabel: `전체 ${n}개 템플릿`,
+        masterLabel: '마스터 경력함',
+        docsLabel: '사용 가이드 & MCP',
+        guidesColTitle: '글로벌 가이드',
+        langsColTitle: '언어 선택',
+        legalColTitle: '약관 · 개인정보 · AI',
+        legalLinks: [
+          ['/en/privacy', '개인정보처리방침'],
+          ['/en/terms', '이용약관'],
+          ['/llms.txt', 'llms.txt'],
+          ['/llms-full.txt', 'llms-full.txt'],
+        ],
+        navAriaLabel: '주 메뉴',
+        crumbAriaLabel: '현재 위치',
+        visualBadge: '한국어 · 비주얼형',
+      }
+    case 'de':
+      return {
+        brandColTitle: 'NoteCV',
+        homeLabel: 'Startseite (Deutsch)',
+        templatesLabel: `Alle ${n} Vorlagen`,
+        masterLabel: 'Master-CV-Archiv',
+        docsLabel: 'Anleitung & MCP',
+        guidesColTitle: 'Internationale Guides',
+        langsColTitle: 'Sprachen',
+        legalColTitle: 'Rechtliches & KI',
+        legalLinks: [
+          ['/de/impressum', 'Impressum (§ 5 DDG)'],
+          ['/de/datenschutz', 'Datenschutz (DSGVO)'],
+          ['/en/terms', 'Nutzungsbedingungen'],
+          ['/llms.txt', 'llms.txt'],
+        ],
+        navAriaLabel: 'Hauptnavigation',
+        crumbAriaLabel: 'Brotkrumen-Navigation',
+        visualBadge: 'Deutsch · Visuell',
+      }
+    case 'fr':
+      return {
+        brandColTitle: 'NoteCV',
+        homeLabel: 'Accueil (Français)',
+        templatesLabel: `Tous les ${n} modèles`,
+        masterLabel: 'Master CV',
+        docsLabel: 'Manuel & MCP',
+        guidesColTitle: 'Guides internationaux',
+        langsColTitle: 'Langues',
+        legalColTitle: 'Mentions & RGPD',
+        legalLinks: [
+          ['/fr/mentions-legales', 'Mentions légales (LCEN)'],
+          ['/fr/confidentialite', 'Confidentialité (RGPD)'],
+          ['/en/terms', 'Conditions d’utilisation'],
+          ['/llms.txt', 'llms.txt'],
+        ],
+        navAriaLabel: 'Navigation principale',
+        crumbAriaLabel: 'Fil d’Ariane',
+        visualBadge: 'Français · Design',
+      }
+  }
+}
+
+export function intlTemplateCardsHtml(langCode: IntlLang, labels: { useFree: string; details: string; atsBadge: string }): string {
+  const fl = getFooterLocale(langCode)
   const picks = Object.entries(CATALOG)
     .filter(([, m]) => m.lang === langCode)
     .sort((a, b) => (b[1].recommendWeight ?? 0) - (a[1].recommendWeight ?? 0))
-    .slice(0, 8)
   return `<div class="grid">${picks
     .map(([id, m]) => {
-      const title = m.nameEn || m.name || id
+      const title = m.nameLocal || m.nameEn || m.name || id
       const paper = m.defaultPaper === 'letter' ? 'US Letter' : 'A4'
+      const isVisual = m.atsTier === 'visual' || (m.atsTier == null && m.ats === false)
+      const badge = isVisual ? fl.visualBadge : labels.atsBadge
       const src = coverHref(id, m.slug)
       return `<article class="tpl">
   <a href="/editor?tpl=${esc(id)}" class="thumb"><img src="${esc(src)}" alt="${esc(title)}" loading="lazy" width="300" height="400"></a>
   <div class="tpl-b">
-    <div class="meta"><span class="tag acc">${esc(labels.atsBadge)}</span><span class="tag">${esc(paper)}</span></div>
+    <div class="meta"><span class="tag acc">${esc(badge)}</span><span class="tag">${esc(paper)}</span></div>
     <h3><a href="/t/${esc(id)}">${esc(title)}</a></h3>
     <div class="row"><a class="btn" style="padding:6px 13px;font-size:12.5px" href="/editor?tpl=${esc(id)}">${esc(labels.useFree)}</a><a class="lnk" href="/t/${esc(id)}">${esc(labels.details)}</a></div>
   </div>
@@ -72,7 +183,7 @@ export function intlTemplateCardsHtml(langCode: 'ja' | 'ko' | 'de' | 'fr', label
 export function renderIntlSeoPage(o: {
   origin: string
   path: string
-  lang: 'ja' | 'ko' | 'de' | 'fr'
+  lang: IntlLang
   ogLocale: string
   currency: string
   homeHref: string
@@ -86,6 +197,7 @@ export function renderIntlSeoPage(o: {
 }): Response {
   const canonical = `${o.origin}${o.path}`
   const ogImg = brandOgImageUrl(o.origin, o.lang)
+  const fl = getFooterLocale(o.lang)
 
   const graph = {
     '@context': 'https://schema.org',
@@ -132,27 +244,20 @@ export function renderIntlSeoPage(o: {
     ],
   }
 
-  const header = `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="${o.homeHref}">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.name)}</span></a><nav class="cv-nav" aria-label="Main Navigation"><a href="/templates">${esc(o.navLabels.templates)}</a><a href="/master">${esc(o.navLabels.master)}</a><a href="${o.path}" class="on" aria-current="page">${esc(o.navLabels.guide)}</a><a href="/docs">${esc(o.navLabels.docs)}</a></nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">${esc(o.navLabels.cta)}</a></div></header>`
+  const header = `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="${o.homeHref}">${SSR_BRAND_MARK_HTML}<span>${esc(BRAND.name)}</span></a><nav class="cv-nav" aria-label="${esc(fl.navAriaLabel)}"><a href="/templates">${esc(o.navLabels.templates)}</a><a href="/master">${esc(o.navLabels.master)}</a><a href="${o.path}" class="on" aria-current="page">${esc(o.navLabels.guide)}</a><a href="/docs">${esc(o.navLabels.docs)}</a></nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">${esc(o.navLabels.cta)}</a></div></header>`
 
   const footer = `<footer class="foot"><div class="wrap"><div class="cols">
-    <div><h3>NoteCV</h3><a href="${o.homeHref}">Home (${o.lang.toUpperCase()})</a><a href="/templates">265 Templates</a><a href="/master">Master CV Archive</a><a href="/docs">Docs &amp; MCP</a></div>
-    <div><h3>Global Guides</h3><a href="/en/ats-resume-templates">English ATS Templates</a><a href="/ja/rirekisho">日本語 履歴書・職務経歴書</a><a href="/ko/resume-templates">한국어 이력서 템플릿</a><a href="/de/lebenslauf-vorlagen">Deutsch Lebenslauf</a><a href="/fr/modele-cv-gratuit">Français Modèle CV</a></div>
-    <div><h3>Languages</h3><a href="/">English</a><a href="/zh">简体中文</a><a href="/zh-tw">繁體中文</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
-    <div><h3>Legal &amp; AI</h3><a href="/en/privacy">Privacy</a><a href="/en/terms">Terms</a><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a></div>
+    <div><h3>${esc(fl.brandColTitle)}</h3><a href="${o.homeHref}">${esc(fl.homeLabel)}</a><a href="/templates">${esc(fl.templatesLabel)}</a><a href="/master">${esc(fl.masterLabel)}</a><a href="/docs">${esc(fl.docsLabel)}</a></div>
+    <div><h3>${esc(fl.guidesColTitle)}</h3><a href="/en/ats-resume-templates">English ATS Templates</a><a href="/ja/rirekisho">日本語 履歴書・職務経歴書</a><a href="/ko/resume-templates">한국어 이력서 템플릿</a><a href="/de/lebenslauf-vorlagen">Deutsch Lebenslauf</a><a href="/fr/modele-cv-gratuit">Français Modèle CV</a></div>
+    <div><h3>${esc(fl.langsColTitle)}</h3><a href="/">English</a><a href="/zh">简体中文</a><a href="/zh-tw">繁體中文</a><a href="/ja">日本語</a><a href="/ko">한국어</a><a href="/de">Deutsch</a><a href="/fr">Français</a></div>
+    <div><h3>${esc(fl.legalColTitle)}</h3>${fl.legalLinks.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join('')}</div>
   </div><p class="copy">© ${new Date().getFullYear()} ${esc(BRAND.name)} · ${esc(brandHostOf(o.origin))}</p></div></footer>`
 
   const html = `<!doctype html><html lang="${o.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
 <title>${esc(o.title)}</title>
 <meta name="description" content="${esc(o.desc)}">
 <link rel="canonical" href="${esc(canonical)}">
-<link rel="alternate" hreflang="${o.lang}" href="${esc(canonical)}">
-<link rel="alternate" hreflang="en" href="${esc(`${o.origin}/en/ats-resume-templates`)}">
-<link rel="alternate" hreflang="zh-CN" href="${esc(`${o.origin}/jianli`)}">
-<link rel="alternate" hreflang="ja" href="${esc(`${o.origin}/ja/rirekisho`)}">
-<link rel="alternate" hreflang="ko" href="${esc(`${o.origin}/ko/resume-templates`)}">
-<link rel="alternate" hreflang="de" href="${esc(`${o.origin}/de/lebenslauf-vorlagen`)}">
-<link rel="alternate" hreflang="fr" href="${esc(`${o.origin}/fr/modele-cv-gratuit`)}">
-<link rel="alternate" hreflang="x-default" href="${esc(`${o.origin}/en/ats-resume-templates`)}">
+${renderHreflangLinks(o.origin, 'templates-hub')}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(BRAND.name)}">
 <meta property="og:locale" content="${esc(o.ogLocale)}">
@@ -172,7 +277,7 @@ ${ldScript(graph)}
 </head><body>
 ${header}
 <main class="wrap">
-  <nav class="crumbs" aria-label="Breadcrumb"><ol>${o.crumbs
+  <nav class="crumbs" aria-label="${esc(fl.crumbAriaLabel)}"><ol>${o.crumbs
     .map((c, i) => (i === o.crumbs.length - 1 ? `<li aria-current="page">${esc(c.name)}</li>` : `<li><a href="${c.url}">${esc(c.name)}</a></li>`))
     .join('')}</ol></nav>
   ${o.body}

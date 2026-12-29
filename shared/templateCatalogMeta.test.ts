@@ -28,7 +28,8 @@ describe('Flagship unified template metadata contract & avatar allowlist', () =>
     expect(normalizeTemplateLang('bilingual')).toBe('zh')
     expect(normalizeTemplateLang('ja')).toBe('ja')
 
-    expect(SCENARIO_AXES.map(x => x.id)).toHaveLength(8)
+    expect(SCENARIO_AXES.map(x => x.id)).toHaveLength(9)
+    expect(SCENARIO_AXES.map(x => x.id)).toContain('licensed-pro')
     expect(INDUSTRY_AXES.map(x => x.id)).toHaveLength(7)
     expect(STYLE_AXES.map(x => x.id)).toHaveLength(7)
   })

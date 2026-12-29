@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SITE_METRICS } from '../shared/siteMetrics'
 import { onRequestGet as getResumeIoAlt } from './en/alternatives/resume-io'
 import { onRequestGet as getZetyAlt } from './en/alternatives/zety'
 import { onRequestGet as getAtsTemplates } from './en/ats-resume-templates'
@@ -34,6 +35,9 @@ describe('English SEO + GEO landing pages', () => {
       expect(html).toContain(`property="og:image" content="${ORIGIN}/og-cover-en.png"`)
       expect(html).toContain(c.expectedText)
       expect(html).toContain('<table')
+      expect(html).not.toMatch(/\b200\s+(?:official\s+|pixel-calibrated\s+|ATS-[a-z]+\s+|free\s+)?templates\b/i)
+      expect(html).not.toMatch(/\b39-tool\b/i)
+      expect(html).toContain(String(SITE_METRICS.templateCount))
 
       const titleMatch = html.match(/<title>([^<]+)<\/title>/)
       expect(titleMatch).not.toBeNull()

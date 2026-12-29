@@ -24,6 +24,9 @@ export const TEMPLATE_LANGUAGES: readonly TemplateLangMeta[] = [
 export const TEMPLATE_REGION_CODES = ['cn', 'global', 'us', 'eu', 'jp', 'kr', 'de', 'fr'] as const
 export type TemplateRegion = (typeof TEMPLATE_REGION_CODES)[number]
 
+export type AtsTier = 'strict' | 'compatible' | 'visual'
+export type QualityTier = 'S' | 'A' | 'B'
+
 export const SCENARIO_AXIS_IDS = [
   'campus-intern',
   'social',
@@ -32,6 +35,7 @@ export const SCENARIO_AXIS_IDS = [
   'phd-academic',
   'public-sector',
   'overseas',
+  'licensed-pro',
   'trade-freelance',
 ] as const
 export type ScenarioAxisId = (typeof SCENARIO_AXIS_IDS)[number]
@@ -72,7 +76,8 @@ export const SCENARIO_AXES: readonly AxisMeta<ScenarioAxisId>[] = [
   { id: 'phd-academic', label: '申博 / 学术 CV', labelEn: 'PhD & Academic CV' },
   { id: 'public-sector', label: '体制 / 央国企 / 银行', labelEn: 'Public & SOE' },
   { id: 'overseas', label: '外企 / 出海 / 留学', labelEn: 'Global & Study Abroad' },
-  { id: 'trade-freelance', label: '持证专技 / 技工 / 顾问', labelEn: 'Licensed, Trade & Freelance' },
+  { id: 'licensed-pro', label: '持证专技（医护/律师/CPA）', labelEn: 'Licensed Pros (MD/JD/CPA)' },
+  { id: 'trade-freelance', label: '技工制造 / 自由顾问', labelEn: 'Trades & Freelance' },
 ] as const
 
 export const INDUSTRY_AXES: readonly AxisMeta<IndustryAxisId>[] = [
@@ -108,6 +113,7 @@ export function normalizeTemplateLang(raw: unknown): TemplateLang {
 export interface CatalogEntry {
   name: string
   nameEn?: string
+  nameLocal?: string
   slug: string
   archetype?: string
   tier: 'flagship'
@@ -120,6 +126,8 @@ export interface CatalogEntry {
   hasPhoto?: boolean
   pages?: 1 | 2 | 3
   ats?: boolean
+  atsTier?: AtsTier
+  qualityTier?: QualityTier
   defaultPaper?: 'a4' | 'letter'
   primaryColor?: string
   primaryBgColor?: string
@@ -127,5 +135,68 @@ export interface CatalogEntry {
   lineHeight?: number
   recommendWeight?: number
   tags?: string[]
+  tagsLocal?: string[]
   desc?: string
+  descEn?: string
+}
+
+const VISUAL_ATS_ARCHETYPES: ReadonlySet<string> = new Set([
+  'sidebar-dark-left',
+  'sidebar-tint-left',
+  'sidebar-right-rail',
+  'editorial-magazine',
+  'fr-cv-moderne',
+  'dark-right-elegant',
+  'diagonal-accent-eu',
+  'industrial-nameplate',
+  'banner-split-body',
+  'cn-bento-card',
+  'qiufeng-banner-split',
+  'halftone-sand-split',
+  'jp-rirekisho-grid',
+  'kr-profile-table',
+  'cn-official-table',
+])
+
+const STRICT_ATS_ARCHETYPES: ReadonlySet<string> = new Set([
+  'ivy-classic',
+  'swiss-minimal',
+  'dense-pro',
+  'academic-latex',
+  'scholar-clean',
+  'medical-clinical',
+  'corporate-double-rule',
+  'silicon-mono',
+  'readcv-editorial',
+])
+
+export function getLocalizedTemplateName(
+  entry: Pick<CatalogEntry, 'name' | 'nameEn' | 'nameLocal'>,
+  locale: string,
+): string {
+  const loc = (locale || 'en').trim().toLowerCase()
+  if (loc === 'zh' || loc.startsWith('zh-')) return entry.name
+  if (
+    loc === 'ja' || loc.startsWith('ja-') ||
+    loc === 'ko' || loc.startsWith('ko-') ||
+    loc === 'de' || loc.startsWith('de-') ||
+    loc === 'fr' || loc.startsWith('fr-')
+  ) {
+    return entry.nameLocal?.trim() || entry.nameEn?.trim() || entry.name
+  }
+  return entry.nameEn?.trim() || entry.name
+}
+
+export function getTemplateAtsTier(entry: Pick<CatalogEntry, 'atsTier' | 'ats' | 'archetype'>): AtsTier {
+  if (entry.atsTier === 'strict' || entry.atsTier === 'compatible' || entry.atsTier === 'visual') {
+    return entry.atsTier
+  }
+  if (entry.ats === false) return 'visual'
+  const arch = (entry.archetype || '').trim()
+  if (arch) {
+    if (VISUAL_ATS_ARCHETYPES.has(arch)) return 'visual'
+    if (STRICT_ATS_ARCHETYPES.has(arch)) return 'strict'
+    return 'compatible'
+  }
+  return entry.ats === true ? 'strict' : 'compatible'
 }

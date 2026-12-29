@@ -1,59 +1,22 @@
-// sitemap.xml：7 语种首页（带 xhtml:link hreflang 互链）+ 全球多语种高意图专题页 + 200 套官方旗舰模板详情页 + 职业指南 + 公开简历与帖子（零重复 URL）
+// sitemap.xml：7 语种首页（带 xhtml:link hreflang 互链）+ 全球多语种高意图专题页 + 德法合规页 + 官方旗舰模板详情页 + 中文职业指南 + 公开简历与帖子（零重复 URL）
+import { HREFLANG_GROUPS, type HreflangEntry } from '../shared/hreflang'
 import { TPL_IDS } from './_catalog'
 import { OCCUPATIONS } from './_seo/data'
 import { esc } from './_seo/render'
-
-interface HreflangAlt {
-  lang: string
-  path: string
-}
 
 interface SitemapEntry {
   path: string
   changefreq: 'daily' | 'weekly' | 'monthly'
   priority: string
   lastmod?: string
-  alternates?: ReadonlyArray<HreflangAlt>
+  alternates?: ReadonlyArray<HreflangEntry>
 }
 
-const HOME_HREFLANGS: ReadonlyArray<HreflangAlt> = [
-  { lang: 'en', path: '/' },
-  { lang: 'zh-CN', path: '/zh' },
-  { lang: 'zh-TW', path: '/zh-tw' },
-  { lang: 'ja', path: '/ja' },
-  { lang: 'ko', path: '/ko' },
-  { lang: 'de', path: '/de' },
-  { lang: 'fr', path: '/fr' },
-  { lang: 'x-default', path: '/' },
-]
-
-const GUIDE_HREFLANGS: ReadonlyArray<HreflangAlt> = [
-  { lang: 'en', path: '/en/ats-resume-templates' },
-  { lang: 'zh-CN', path: '/jianli' },
-  { lang: 'ja', path: '/ja/rirekisho' },
-  { lang: 'ko', path: '/ko/resume-templates' },
-  { lang: 'de', path: '/de/lebenslauf-vorlagen' },
-  { lang: 'fr', path: '/fr/modele-cv-gratuit' },
-  { lang: 'x-default', path: '/en/ats-resume-templates' },
-]
-
-const MASTER_HREFLANGS: ReadonlyArray<HreflangAlt> = [
-  { lang: 'en', path: '/en/master-cv' },
-  { lang: 'zh-CN', path: '/master' },
-  { lang: 'x-default', path: '/master' },
-]
-
-const PRIVACY_HREFLANGS: ReadonlyArray<HreflangAlt> = [
-  { lang: 'zh-CN', path: '/privacy' },
-  { lang: 'en', path: '/en/privacy' },
-  { lang: 'x-default', path: '/en/privacy' },
-]
-
-const TERMS_HREFLANGS: ReadonlyArray<HreflangAlt> = [
-  { lang: 'zh-CN', path: '/terms' },
-  { lang: 'en', path: '/en/terms' },
-  { lang: 'x-default', path: '/en/terms' },
-]
+const HOME_HREFLANGS = HREFLANG_GROUPS.landing
+const GUIDE_HREFLANGS = HREFLANG_GROUPS['templates-hub']
+const MASTER_HREFLANGS = HREFLANG_GROUPS.master
+const PRIVACY_HREFLANGS = HREFLANG_GROUPS.privacy
+const TERMS_HREFLANGS = HREFLANG_GROUPS.terms
 
 function isoDate(ts?: number | null): string {
   const d = ts && Number.isFinite(ts) && ts > 0 ? new Date(ts) : new Date()
@@ -110,20 +73,24 @@ export const onRequestGet: PagesFunction = async context => {
     { path: '/docs/agent-records', changefreq: 'monthly', priority: '0.75', lastmod: today },
     { path: '/docs/agent-control', changefreq: 'monthly', priority: '0.75', lastmod: today },
 
-    // 双语法律条款
+    // 多语法律与隐私合规页（中 / 英 / 德 / 法）
     { path: '/privacy', changefreq: 'monthly', priority: '0.5', lastmod: today, alternates: PRIVACY_HREFLANGS },
     { path: '/en/privacy', changefreq: 'monthly', priority: '0.5', lastmod: today, alternates: PRIVACY_HREFLANGS },
+    { path: '/de/datenschutz', changefreq: 'monthly', priority: '0.5', lastmod: today, alternates: PRIVACY_HREFLANGS },
+    { path: '/fr/confidentialite', changefreq: 'monthly', priority: '0.5', lastmod: today, alternates: PRIVACY_HREFLANGS },
     { path: '/terms', changefreq: 'monthly', priority: '0.5', lastmod: today, alternates: TERMS_HREFLANGS },
     { path: '/en/terms', changefreq: 'monthly', priority: '0.5', lastmod: today, alternates: TERMS_HREFLANGS },
+    { path: '/de/impressum', changefreq: 'monthly', priority: '0.5', lastmod: today },
+    { path: '/fr/mentions-legales', changefreq: 'monthly', priority: '0.5', lastmod: today },
 
-    // 13 大中文职业简历模板 / 怎么写 / 范文（仅收录规范 SSR 路径，去重 SPA 壳）
+    // 中文职业简历模板 / 怎么写 / 范文（仅收录规范 SSR 路径，去重 SPA 壳）
     ...OCCUPATIONS.flatMap<SitemapEntry>(o => [
       { path: `/jianli/${o.slug}`, changefreq: 'weekly', priority: '0.85', lastmod: o.updated || today },
       { path: `/jianli/${o.slug}/zenmexie`, changefreq: 'monthly', priority: '0.8', lastmod: o.updated || today },
       { path: `/jianli/${o.slug}/fanwen`, changefreq: 'monthly', priority: '0.8', lastmod: o.updated || today },
     ]),
 
-    // 200 套官方旗舰多语种模板详情页
+    // 官方旗舰多语种模板详情页（动态同步 TPL_IDS）
     ...TPL_IDS.map<SitemapEntry>(id => ({
       path: `/t/${encodeURIComponent(id)}`,
       changefreq: 'monthly',

@@ -1,4 +1,8 @@
+import { SITE_METRICS } from '../../shared/siteMetrics'
 import { intlTemplateCardsHtml, renderIntlSeoPage } from '../_seo/intlRender'
+
+const TPL_N = SITE_METRICS.templateCount
+const JA_N = SITE_METRICS.langCounts.ja
 
 const FAQS: ReadonlyArray<readonly [string, string]> = [
   ['NoteCV の履歴書・職務経歴書テンプレートは無料で PDF / Word 出力できますか？', 'はい。アカウント登録不要でブラウザ上ですぐ編集でき、テキスト選択可能なベクター PDF、PNG、編集可能な Word（.docx）、Markdown を完全無料でダウンロードできます。'],
@@ -21,13 +25,13 @@ export const onRequestGet: PagesFunction = async context => {
     NoteCV（notecv.com）は、エンジニア・PM・商社・金融・メーカー・外資系転職まで幅広く使える日本語履歴書・職務経歴書作成ツールです。マスター経歴庫に実績を一度整理しておけば、企業ごとに最適な職務経歴書や英文レジュメをワンクリックで作成し、透かしなしの PDF・編集可能な Word（.docx）を無料でダウンロードできます。
   </p>
   <div class="cta-bar">
-    <a class="btn" href="/templates">すべてのテンプレートを見る</a>
+    <a class="btn" href="/templates">全 ${TPL_N} 種のテンプレートを見る</a>
     <a class="btn ghost" href="/master">マスター経歴庫を開く</a>
   </div>
 </section>
 
 <section class="card">
-  <h2>日本語 職務経歴書・履歴書おすすめテンプレート</h2>
+  <h2>日本語 職務経歴書・履歴書おすすめテンプレート（全 ${JA_N} 種）</h2>
   <p>クリックすると登録不要ですぐ編集画面が開きます。PDF / Word の書き出しも無料です。</p>
   ${intlTemplateCardsHtml('ja', { useFree: '無料で使う', details: '詳細', atsBadge: '日本語 · ATS' })}
 </section>

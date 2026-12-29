@@ -2,6 +2,7 @@
 import { BRAND } from '../../shared/brand'
 import { coverHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
+import { SITE_METRICS } from '../../shared/siteMetrics'
 import catalog from '../../web/src/features/templates/catalog.json'
 import { TPL_IDS } from '../_catalog'
 import { occupationsForTemplate } from '../_seo/data'
@@ -10,21 +11,27 @@ import { CSP_HEADER, esc, ldScript, SSR_BRAND_MARK_HTML, SSR_NAV_CSS, ssrHeaderH
 interface CatalogMeta {
   name?: string
   nameEn?: string
+  nameLocal?: string
   slug?: string
   lang?: string
   defaultPaper?: 'a4' | 'letter'
   ats?: boolean
+  atsTier?: 'strict' | 'compatible' | 'visual'
   hasPhoto?: boolean
   pages?: number
   industry?: string
   scenarioId?: string
   recommendWeight?: number
   tags?: string[]
+  tagsLocal?: string[]
   desc?: string
+  descEn?: string
 }
 
 const CATALOG = catalog as Readonly<Record<string, CatalogMeta>>
 const TPL_SET = new Set<string>(TPL_IDS)
+const TPL_N = SITE_METRICS.templateCount
+const MCP_N = SITE_METRICS.mcpToolCount
 
 type TplLocale = 'en' | 'zh' | 'ja' | 'ko' | 'de' | 'fr'
 
@@ -47,10 +54,14 @@ interface TplLocaleCopy {
   specHeading: string
   specLabels: { lang: string; paper: string; ats: string; photo: string; pages: string; exports: string }
   langName: string
-  atsYes: string
+  atsStrict: string
+  atsCompatible: string
   atsVisual: string
+  atsTagStrict: string
+  atsTagVisual: string
   photoYes: string
   photoNo: string
+  photoFreeTag: string
   pageUnit: (n: number) => string
   exportsVal: string
   relatedHeading: string
@@ -69,7 +80,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/',
     homeLabel: 'NoteCV',
     templatesLabel: 'Templates',
-    backLabel: '← Back to all 200 resume templates',
+    backLabel: `← Back to all ${TPL_N} resume templates`,
     guideHref: '/en/ats-resume-templates',
     guideLabel: 'Free ATS Resume Guide',
     ctaUse: 'Use This Template Free →',
@@ -77,14 +88,18 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     currency: 'USD',
     titleSuffix: 'Free ATS Resume Template | NoteCV',
     fallbackDesc: (n, p) => `${n} — free ATS-friendly ${p} resume template on NoteCV. Edit online without sign-up, tailor with Master CV branches, and download selectable PDF & editable Word (.docx) free.`,
-    leadNote: 'Edit directly in your browser without creating an account: switch between structured form, direct canvas click-to-edit, CVMD 1.0 Markdown, or connect Claude Code / Cursor via 39 MCP tools. Export selectable PDF, PNG, and editable Word (.docx) free.',
+    leadNote: `Edit directly in your browser without creating an account: switch between structured form, direct canvas click-to-edit, CVMD 1.0 Markdown, or connect Claude Code / Cursor via ${MCP_N} MCP tools. Export selectable PDF, PNG, and editable Word (.docx) free.`,
     specHeading: 'Template Specifications',
     specLabels: { lang: 'Language', paper: 'Paper Size', ats: 'ATS Parser Ready', photo: 'Photo Layout', pages: 'Recommended Length', exports: 'Free Export Formats' },
     langName: 'English',
-    atsYes: 'Yes — linear selectable vector text (Greenhouse / Lever / Workday)',
-    atsVisual: 'Visual emphasis with selectable text layer',
+    atsStrict: 'Strict Single-Column ATS — linear selectable vector text (Workday / Greenhouse / Lever)',
+    atsCompatible: 'ATS-Compatible — selectable vector text with structured sections',
+    atsVisual: 'Visual Layout — designed for direct recruiter review (selectable text layer)',
+    atsTagStrict: 'ATS-Friendly',
+    atsTagVisual: 'Visual Layout',
     photoYes: 'Optional profile photo slot (toggleable)',
     photoNo: 'Photo-free ATS standard',
+    photoFreeTag: 'Photo-Free',
     pageUnit: n => `${n} page${n > 1 ? 's' : ''} (auto-fit adjustable)`,
     exportsVal: 'Vector PDF · High-DPI PNG · Editable Word (.docx) · Markdown',
     relatedHeading: 'More English Resume Templates',
@@ -92,7 +107,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     faqs: (n, p) => [
       [`Is the ${n} template really free to download as PDF and Word?`, `Yes. You can customize ${n} immediately without signing up and download selectable vector PDF, PNG, editable Word (.docx), and Markdown completely free.`],
       [`Will ${n} pass Greenhouse, Lever, and Workday ATS parsers?`, `Yes. NoteCV exports clean selectable text in strict linear reading order on ${p} (switchable between US Letter and A4 in one click) alongside a live JD keyword matcher.`],
-      ['Can I reuse my experience across multiple templates without retyping?', 'Yes. Save your career history once in NoteCV Master CV Archive (/master) and switch across all 265 templates or branch per role in one click.'],
+      ['Can I reuse my experience across multiple templates without retyping?', `Yes. Save your career history once in NoteCV Master CV Archive (/master) and switch across all ${TPL_N} templates or branch per role in one click.`],
     ],
     navMaster: 'Master CV',
     navDocs: 'Guide',
@@ -105,7 +120,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/zh',
     homeLabel: '首页',
     templatesLabel: '模板中心',
-    backLabel: '← 返回 265 套旗舰模板中心',
+    backLabel: `← 返回 ${TPL_N} 套旗舰模板中心`,
     guideHref: '/jianli',
     guideLabel: '职业简历指南',
     ctaUse: '免费使用此模板 →',
@@ -113,14 +128,18 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     currency: 'CNY',
     titleSuffix: `免费在线简历模板 | ${BRAND.nameZh}`,
     fallbackDesc: (n, p) => `${n}免费在线简历模板（${p}），免登录支持填表、画布直改与 Markdown 编辑，配合大简历母库一键派生，免费无水印导出高清 PDF / PNG / 可编辑 Word。`,
-    leadNote: `使用 ${BRAND.nameZh} 免登录在线编辑此模板：支持填表编辑 / 画布直改 / CVMD 1.0 Markdown / AI Agent MCP 四种模式，智能贴合一页，免费无水印导出高清 PDF / PNG / 可编辑 Word（.docx）。`,
+    leadNote: `使用 ${BRAND.nameZh} 免登录在线编辑此模板：支持填表编辑 / 画布直改 / CVMD 1.0 Markdown / AI Agent MCP（${MCP_N} 工具）四种模式，智能贴合一页，免费无水印导出高清 PDF / PNG / 可编辑 Word（.docx）。`,
     specHeading: '模板规格参数',
     specLabels: { lang: '模板语种', paper: '默认纸张', ats: '网申 ATS 兼容', photo: '证件照版式', pages: '建议页数', exports: '免费导出格式' },
     langName: '简体中文',
-    atsYes: '支持（可复制矢量文字层，适配主流招聘网申解析）',
-    atsVisual: '视觉排版（保留可复制矢量文字层）',
+    atsStrict: '严格单栏 ATS（可复制矢量文字层，高兼容主流网申系统）',
+    atsCompatible: '兼容网申 ATS（保留标准可复制矢量文字层）',
+    atsVisual: '视觉展示型（保留可复制矢量文字层，建议同步导出单栏 ATS 版）',
+    atsTagStrict: 'ATS 友好',
+    atsTagVisual: '视觉排版',
     photoYes: '含证件照位（可一键隐藏）',
     photoNo: '无照片极简 ATS 版式',
+    photoFreeTag: '无照片',
     pageUnit: n => `${n} 页（支持智能一页微调）`,
     exportsVal: '高清 PDF · PNG · 可编辑 Word (.docx) · Markdown',
     relatedHeading: '同类型推荐简历模板',
@@ -141,7 +160,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/ja',
     homeLabel: 'NoteCV 日本語',
     templatesLabel: 'テンプレート一覧',
-    backLabel: '← 200種のテンプレート一覧に戻る',
+    backLabel: `← ${TPL_N}種のテンプレート一覧に戻る`,
     guideHref: '/ja/rirekisho',
     guideLabel: '履歴書・職務経歴書ガイド',
     ctaUse: 'このテンプレートを無料で使う →',
@@ -149,14 +168,18 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     currency: 'JPY',
     titleSuffix: '無料履歴書・職務経歴書テンプレート | NoteCV',
     fallbackDesc: (n, p) => `${n} — 登録不要で使える NoteCV 無料テンプレート（${p}）。履歴書・職務経歴書をオンライン編集し、PDF・編集可能な Word (.docx) を無料でダウンロード。`,
-    leadNote: 'アカウント登録不要でそのまま編集可能。フォーム・直接編集・Markdown・AI推敲・MCP連携に対応し、A4 / US Letter 切替と PDF・Word（.docx）・PNG の無料書き出しができます。',
+    leadNote: `アカウント登録不要でそのまま編集可能。フォーム・直接編集・Markdown・AI推敲・${MCP_N}ツール MCP 連携に対応し、A4 / US Letter 切替と PDF・Word（.docx）・PNG の無料書き出しができます。`,
     specHeading: 'テンプレート仕様',
     specLabels: { lang: '対応言語', paper: '用紙サイズ', ats: 'ATS 対応', photo: '証明写真枠', pages: '推奨ページ数', exports: '無料書き出し形式' },
     langName: '日本語',
-    atsYes: '対応（テキスト選択可能なベクターPDF出力）',
+    atsStrict: '厳格 ATS 対応（単一カラム・テキスト選択可能なベクターPDF）',
+    atsCompatible: 'ATS 互換（テキスト選択可能なベクターPDF出力）',
     atsVisual: 'デザイン重視（テキスト選択可能）',
+    atsTagStrict: 'ATS対応',
+    atsTagVisual: 'デザイン重視',
     photoYes: '証明写真あり（非表示切替可）',
     photoNo: '写真なしスッキリ構成',
+    photoFreeTag: '写真なし',
     pageUnit: n => `${n} ページ（余白自動調整対応）`,
     exportsVal: 'ベクター PDF · PNG · 編集可能 Word (.docx) · Markdown',
     relatedHeading: '関連する日本語テンプレート',
@@ -177,7 +200,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/ko',
     homeLabel: 'NoteCV 한국어',
     templatesLabel: '템플릿 갤러리',
-    backLabel: '← 200개 이력서 템플릿 모두 보기',
+    backLabel: `← ${TPL_N}개 이력서 템플릿 모두 보기`,
     guideHref: '/ko/resume-templates',
     guideLabel: '한국어 이력서 가이드',
     ctaUse: '이 템플릿 무료 사용하기 →',
@@ -185,14 +208,18 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     currency: 'KRW',
     titleSuffix: '무료 이력서·경력기술서 템플릿 | NoteCV',
     fallbackDesc: (n, p) => `${n} — 로그인 없이 바로 편집하는 NoteCV 무료 ${p} 이력서 템플릿. ATS 호환 PDF, 편집 가능한 Word(.docx), PNG 무료 저장.`,
-    leadNote: '회원가입 없이 브라우저에서 바로 편집하세요. 폼 편집, 캔버스 직접 수정, Markdown, AI 다듬기 및 39개 MCP 도구를 지원하며 PDF·Word(.docx)·PNG를 무료로 내려받을 수 있습니다.',
+    leadNote: `회원가입 없이 브라우저에서 바로 편집하세요. 폼 편집, 캔버스 직접 수정, Markdown, AI 다듬기 및 ${MCP_N}개 MCP 도구를 지원하며 PDF·Word(.docx)·PNG를 무료로 내려받을 수 있습니다.`,
     specHeading: '템플릿 사양',
     specLabels: { lang: '언어', paper: '기본 용지', ats: 'ATS 호환', photo: '증명사진', pages: '권장 분량', exports: '무료 내보내기' },
     langName: '한국어',
-    atsYes: '호환 (선형 텍스트 선택 가능 벡터 PDF)',
+    atsStrict: '엄격한 단일 컬럼 ATS (선형 텍스트 선택 가능 벡터 PDF)',
+    atsCompatible: 'ATS 호환 (선형 텍스트 선택 가능 벡터 PDF)',
     atsVisual: '시각 강조형 (텍스트 선택 가능)',
+    atsTagStrict: 'ATS 호환',
+    atsTagVisual: '비주얼형',
     photoYes: '사진 영역 포함 (숨김 가능)',
     photoNo: '사진 없는 ATS 표준형',
+    photoFreeTag: '무사진',
     pageUnit: n => `${n}페이지 (자동 분량 조절)`,
     exportsVal: '벡터 PDF · 고해상도 PNG · Word (.docx) · Markdown',
     relatedHeading: '관련 한국어 이력서 템플릿',
@@ -213,7 +240,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/de',
     homeLabel: 'NoteCV Deutsch',
     templatesLabel: 'Vorlagen',
-    backLabel: '← Alle 200 Lebenslauf-Vorlagen ansehen',
+    backLabel: `← Alle ${TPL_N} Lebenslauf-Vorlagen ansehen`,
     guideHref: '/de/lebenslauf-vorlagen',
     guideLabel: 'Lebenslauf-Ratgeber (A4 · DSGVO)',
     ctaUse: 'Vorlage kostenlos nutzen →',
@@ -221,14 +248,18 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     currency: 'EUR',
     titleSuffix: 'Kostenlose Lebenslauf-Vorlage | NoteCV',
     fallbackDesc: (n, p) => `${n} — kostenlose, ATS-kompatible ${p} Lebenslauf-Vorlage auf NoteCV. Ohne Anmeldung DSGVO-freundlich bearbeiten und gratis als PDF & Word (.docx) exportieren.`,
-    leadNote: 'Ohne Registrierung direkt im Browser anpassen (DSGVO-freundlich lokal): Formular, Direktbearbeitung, Markdown, KI-Optimierung und 39 MCP-Tools. Durchsuchbares PDF und bearbeitbares Word (.docx) kostenlos herunterladen.',
+    leadNote: `Ohne Registrierung direkt im Browser anpassen (DSGVO-freundlich lokal): Formular, Direktbearbeitung, Markdown, KI-Optimierung und ${MCP_N} MCP-Tools. Durchsuchbares PDF und bearbeitbares Word (.docx) kostenlos herunterladen.`,
     specHeading: 'Vorlagen-Details',
     specLabels: { lang: 'Sprache', paper: 'Papierformat', ats: 'ATS-Kompatibel', photo: 'Bewerbungsfoto', pages: 'Seitenumfang', exports: 'Kostenlose Exporte' },
     langName: 'Deutsch',
-    atsYes: 'Ja — sauberer, linear durchsuchbarer Text-Layer',
+    atsStrict: 'Strikter ATS-Standard — einspaltiger, linear durchsuchbarer Text-Layer',
+    atsCompatible: 'ATS-kompatibel — sauberer, linear durchsuchbarer Text-Layer',
     atsVisual: 'Visueller Stil mit durchsuchbarem Text',
+    atsTagStrict: 'ATS-kompatibel',
+    atsTagVisual: 'Visuelles Layout',
     photoYes: 'Optionales Bewerbungsfoto (ausblendbar)',
     photoNo: 'Ohne Foto (internationaler ATS-Standard)',
+    photoFreeTag: 'Ohne Foto',
     pageUnit: n => `${n} Seite${n > 1 ? 'n' : ''} (automatisch skalierbar)`,
     exportsVal: 'Vektor-PDF · PNG · Word (.docx) · Markdown',
     relatedHeading: 'Weitere deutsche Lebenslauf-Vorlagen',
@@ -249,7 +280,7 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     homeHref: '/fr',
     homeLabel: 'NoteCV Français',
     templatesLabel: 'Modèles',
-    backLabel: '← Voir les 200 modèles de CV',
+    backLabel: `← Voir les ${TPL_N} modèles de CV`,
     guideHref: '/fr/modele-cv-gratuit',
     guideLabel: 'Guide CV Gratuit (A4 · RGPD)',
     ctaUse: 'Utiliser ce modèle gratuitement →',
@@ -257,14 +288,18 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
     currency: 'EUR',
     titleSuffix: 'Modèle de CV Gratuit ATS | NoteCV',
     fallbackDesc: (n, p) => `${n} — modèle de CV gratuit compatible ATS (${p}) sur NoteCV. Éditez sans inscription (RGPD) et exportez gratuitement en PDF vectoriel et Word (.docx).`,
-    leadNote: 'Personnalisez directement dans votre navigateur sans inscription (stockage local RGPD) : formulaire, édition directe, Markdown, IA et MCP. Export gratuit en PDF sélectionnable, PNG et Word modifiable (.docx).',
+    leadNote: `Personnalisez directement dans votre navigateur sans inscription (stockage local RGPD) : formulaire, édition directe, Markdown, IA et ${MCP_N} outils MCP. Export gratuit en PDF sélectionnable, PNG et Word modifiable (.docx).`,
     specHeading: 'Caractéristiques du modèle',
     specLabels: { lang: 'Langue', paper: 'Format papier', ats: 'Compatible ATS', photo: 'Photo', pages: 'Longueur recommandée', exports: 'Exports gratuits' },
     langName: 'Français',
-    atsYes: 'Oui — texte vectoriel linéaire sélectionnable',
+    atsStrict: 'Standard ATS strict — colonne unique, texte vectoriel linéaire sélectionnable',
+    atsCompatible: 'Compatible ATS — texte vectoriel linéaire sélectionnable',
     atsVisual: 'Design soigné avec texte sélectionnable',
+    atsTagStrict: 'Compatible ATS',
+    atsTagVisual: 'Design soigné',
     photoYes: 'Emplacement photo optionnel',
     photoNo: 'Sans photo (norme ATS internationale)',
+    photoFreeTag: 'Sans photo',
     pageUnit: n => `${n} page${n > 1 ? 's' : ''} (ajustement automatique)`,
     exportsVal: 'PDF vectoriel · PNG · Word (.docx) · Markdown',
     relatedHeading: 'Autres modèles de CV en français',
@@ -280,6 +315,135 @@ const COPY: Readonly<Record<TplLocale, TplLocaleCopy>> = {
   },
 }
 
+const INDUSTRY_LABELS: Readonly<Record<Exclude<TplLocale, 'zh'>, Readonly<Record<string, string>>>> = {
+  en: {
+    tech: 'Software & Tech',
+    finance: 'Finance & IB',
+    consulting: 'Strategy Consulting',
+    product: 'Product & Growth',
+    data: 'Data & AI',
+    academic: 'Academic & PhD',
+    design: 'Design & UX',
+    marketing: 'Marketing & Brand',
+    engineering: 'Engineering',
+    medical: 'Healthcare & Biotech',
+    legal: 'Legal & Compliance',
+    executive: 'Executive Leadership',
+    general: 'Professional Resume',
+  },
+  ja: {
+    tech: 'IT・エンジニア',
+    finance: '金融・コンサル',
+    consulting: '戦略コンサル',
+    product: 'PdM・プロダクト',
+    data: 'データ・AI',
+    academic: '研究・学術',
+    design: 'UI/UXデザイン',
+    marketing: 'マーケティング',
+    engineering: 'メーカー・技術職',
+    medical: '医療・医薬',
+    legal: '法務・知財',
+    executive: 'マネジメント',
+    general: 'ビジネス全般',
+  },
+  ko: {
+    tech: 'IT·개발',
+    finance: '금융·회계',
+    consulting: '전략·컨설팅',
+    product: '프로덕트·PM',
+    data: '데이터·AI',
+    academic: '연구·학술',
+    design: 'UI/UX 디자인',
+    marketing: '마케팅·브랜드',
+    engineering: '엔지니어링·반도체',
+    medical: '의료·바이오',
+    legal: '법무',
+    executive: '임원·리더십',
+    general: '일반 직무',
+  },
+  de: {
+    tech: 'IT & Software',
+    finance: 'Finanzen & Controlling',
+    consulting: 'Beratung & Strategie',
+    product: 'Produktmanagement',
+    data: 'Data & KI',
+    academic: 'Studium & Forschung',
+    design: 'Design & UX',
+    marketing: 'Marketing & Marke',
+    engineering: 'Ingenieurwesen',
+    medical: 'Medizin & Pharma',
+    legal: 'Recht & Compliance',
+    executive: 'Führungskräfte',
+    general: 'Tabellarischer Lebenslauf',
+  },
+  fr: {
+    tech: 'Tech & Développement',
+    finance: 'Finance & Audit',
+    consulting: 'Conseil & Stratégie',
+    product: 'Produit & Growth',
+    data: 'Data & IA',
+    academic: 'Académique & Recherche',
+    design: 'Design & Direction Artistique',
+    marketing: 'Marketing & Luxe',
+    engineering: 'Ingénierie',
+    medical: 'Santé & Biotech',
+    legal: 'Juridique',
+    executive: 'Direction & Cadres',
+    general: 'CV Professionnel',
+  },
+}
+
+const HAN_RE = /\p{Script=Han}/u
+// Characters distinctive to Simplified Chinese labels that should never leak into Japanese template tags/descriptions
+const SIMPLIFIED_CN_TAG_RE = /[页简历企历书满纯双栏网申风版标专套向照]/
+
+function isSafeNonZhText(locale: Exclude<TplLocale, 'zh'>, text: string): boolean {
+  const clean = text.trim()
+  if (!clean) return false
+  if (locale === 'ja') {
+    return !SIMPLIFIED_CN_TAG_RE.test(clean)
+  }
+  return !HAN_RE.test(clean)
+}
+
+function resolveLocalizedTags(locale: TplLocale, meta: CatalogMeta | undefined, rawTags: string[], copy: TplLocaleCopy): string[] {
+  if (locale === 'zh') return rawTags
+  if (Array.isArray(meta?.tagsLocal) && meta.tagsLocal.length > 0) {
+    const cleanLocal = meta.tagsLocal.map(String).filter(t => isSafeNonZhText(locale, t))
+    if (cleanLocal.length > 0) return cleanLocal
+  }
+  const filtered = rawTags.filter(t => isSafeNonZhText(locale, t))
+  const out = new Set<string>(filtered)
+
+  const indMap = INDUSTRY_LABELS[locale]
+  if (meta?.industry && indMap[meta.industry]) {
+    out.add(indMap[meta.industry])
+  }
+  const isVisual = meta?.atsTier === 'visual' || (meta?.atsTier == null && meta?.ats === false)
+  out.add(isVisual ? copy.atsTagVisual : copy.atsTagStrict)
+  out.add(meta?.defaultPaper === 'letter' ? 'US Letter' : 'A4')
+  if (meta?.hasPhoto === false) {
+    out.add(copy.photoFreeTag)
+  }
+  return Array.from(out).slice(0, 5)
+}
+
+function resolveLocalizedDesc(locale: TplLocale, meta: CatalogMeta | undefined, seedDesc: string | undefined, copy: TplLocaleCopy, name: string, paper: string): string {
+  if (locale === 'zh') {
+    return (meta?.desc || seedDesc || '').slice(0, 160) || copy.fallbackDesc(name, paper)
+  }
+  if (locale === 'en') {
+    const enCandidate = (meta?.descEn || '').trim()
+    if (enCandidate && !HAN_RE.test(enCandidate)) return enCandidate.slice(0, 160)
+    return copy.fallbackDesc(name, paper)
+  }
+  const nativeCandidate = (meta?.desc || '').trim()
+  if (nativeCandidate && isSafeNonZhText(locale, nativeCandidate)) {
+    return nativeCandidate.slice(0, 160)
+  }
+  return copy.fallbackDesc(name, paper)
+}
+
 function normalizeTplLocale(raw?: string): TplLocale {
   if (raw === 'en' || raw === 'ja' || raw === 'ko' || raw === 'de' || raw === 'fr') return raw
   return 'zh'
@@ -288,6 +452,13 @@ function normalizeTplLocale(raw?: string): TplLocale {
 function localizedHeader(c: TplLocaleCopy): string {
   if (c.htmlLang === 'zh-CN') return ssrHeaderHtml('templates')
   return `<header class="cv-top"><div class="cv-top-in"><a class="cv-brand" href="${c.homeHref}">${SSR_BRAND_MARK_HTML}<span>${esc(c.brand)}</span></a><nav class="cv-nav" aria-label="Main Navigation"><a href="/templates" class="on" aria-current="page">${esc(c.templatesLabel)}</a><a href="/master">${esc(c.navMaster)}</a><a href="${c.guideHref}">${esc(c.guideLabel)}</a><a href="/docs">${esc(c.navDocs)}</a></nav><span class="cv-sp"></span><a class="cv-cta" href="/templates">${esc(c.ctaTop)}</a></div></header>`
+}
+
+function resolveAtsSpecText(meta: CatalogMeta | undefined, copy: TplLocaleCopy): string {
+  if (meta?.atsTier === 'strict') return copy.atsStrict
+  if (meta?.atsTier === 'compatible') return copy.atsCompatible
+  if (meta?.atsTier === 'visual' || meta?.ats === false) return copy.atsVisual
+  return copy.atsStrict
 }
 
 export const onRequestGet: PagesFunction = async context => {
@@ -304,11 +475,14 @@ export const onRequestGet: PagesFunction = async context => {
   const meta = CATALOG[id]
   const locale = normalizeTplLocale(meta?.lang)
   const copy = COPY[locale]
-  const name = locale === 'zh' ? meta?.name || d.name || `简历模板 ${id}` : meta?.nameEn || meta?.name || d.name || `Resume Template ${id}`
+  const name =
+    locale === 'zh'
+      ? meta?.name || d.name || `简历模板 ${id}`
+      : meta?.nameLocal || meta?.nameEn || meta?.name || d.name || `Resume Template ${id}`
   const paper = meta?.defaultPaper === 'letter' ? 'US Letter (8.5×11 in)' : 'A4 (210×297 mm)'
-  const rawDesc = locale === 'zh' ? (meta?.desc || d.description || '').slice(0, 160) : ''
-  const metaDesc = rawDesc || copy.fallbackDesc(name, paper)
-  const tags: string[] = Array.isArray(meta?.tags) ? meta.tags : Array.isArray(d.tags) ? d.tags.map(String) : []
+  const metaDesc = resolveLocalizedDesc(locale, meta, d.description, copy, name, paper)
+  const rawTags: string[] = Array.isArray(meta?.tags) ? meta.tags : Array.isArray(d.tags) ? d.tags.map(String) : []
+  const tags = resolveLocalizedTags(locale, meta, rawTags, copy)
   const title = `${name} — ${copy.titleSuffix}`
   const cover = coverHref(id, meta?.slug || d.slug)
   const relOccupations = locale === 'zh' ? occupationsForTemplate(id) : []
@@ -372,7 +546,7 @@ export const onRequestGet: PagesFunction = async context => {
   const relatedHtml = relatedTpls.length
     ? `<section class="subcard"><h2>${esc(copy.relatedHeading)}</h2><div class="rel-grid">${relatedTpls
         .map(([rid, rm]) => {
-          const rName = locale === 'zh' ? rm.name || rid : rm.nameEn || rm.name || rid
+          const rName = locale === 'zh' ? rm.name || rid : rm.nameLocal || rm.nameEn || rm.name || rid
           const rPaper = rm.defaultPaper === 'letter' ? 'US Letter' : 'A4'
           return `<a class="rel-card" href="/t/${esc(rid)}"><img src="${esc(coverHref(rid, rm.slug))}" alt="${esc(rName)}" loading="lazy" width="220" height="310"><b>${esc(rName)}</b><span>${esc(rPaper)}</span></a>`
         })
@@ -440,7 +614,7 @@ ${localizedHeader(copy)}
   <table class="tbl"><tbody>
     <tr><th>${esc(copy.specLabels.lang)}</th><td>${esc(copy.langName)}</td></tr>
     <tr><th>${esc(copy.specLabels.paper)}</th><td>${esc(paper)}</td></tr>
-    <tr><th>${esc(copy.specLabels.ats)}</th><td>${esc(meta?.ats === false ? copy.atsVisual : copy.atsYes)}</td></tr>
+    <tr><th>${esc(copy.specLabels.ats)}</th><td>${esc(resolveAtsSpecText(meta, copy))}</td></tr>
     <tr><th>${esc(copy.specLabels.photo)}</th><td>${esc(meta?.hasPhoto ? copy.photoYes : copy.photoNo)}</td></tr>
     <tr><th>${esc(copy.specLabels.pages)}</th><td>${esc(copy.pageUnit(meta?.pages || 1))}</td></tr>
     <tr><th>${esc(copy.specLabels.exports)}</th><td>${esc(copy.exportsVal)}</td></tr>

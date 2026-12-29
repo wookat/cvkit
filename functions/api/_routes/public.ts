@@ -295,7 +295,7 @@ export function registerPublicRoutes(app: Hono<ApiEnv>) {
       contentMd: p.contentMd || '',
       category: p.category || '',
       tags: p.tags || '',
-      author: p.author || 'cvkit 用户',
+      author: p.author || '轻记用户',
       resumeId: attachedResume ? p.resumeId : null,
       templateId: p.templateId && TPL_SET.has(p.templateId) ? p.templateId : null,
       pinned: Boolean(p.pinned),

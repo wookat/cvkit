@@ -1,9 +1,13 @@
+import { SITE_METRICS } from '../../shared/siteMetrics'
 import { intlTemplateCardsHtml, renderIntlSeoPage } from '../_seo/intlRender'
+
+const TPL_N = SITE_METRICS.templateCount
+const FR_N = SITE_METRICS.langCounts.fr
 
 const FAQS: ReadonlyArray<readonly [string, string]> = [
   ['Les modèles de CV NoteCV sont-ils vraiment gratuits en PDF et Word sans abonnement ?', 'Oui. Commencez immédiatement sans créer de compte ni carte bancaire, et téléchargez gratuitement en PDF vectoriel sélectionnable, PNG, Word modifiable (.docx) et Markdown.'],
   ['Les CV créés sur NoteCV passent-ils les logiciels ATS et respectent-ils le RGPD ?', 'Oui. Tous les exports conservent un texte linéaire propre lisible par les ATS (Workday, Greenhouse, Lever) et vos brouillons restent stockés localement dans votre navigateur selon les principes du RGPD.'],
-  ['Puis-je créer un CV en français (A4) et un CV en anglais (US Letter) depuis le même parcours ?', 'Oui. Enregistrez votre parcours une seule fois dans le Master CV (/master), créez des variantes en français et en anglais, puis basculez entre 200 modèles A4 et US Letter en un clic.'],
+  ['Puis-je créer un CV en français (A4) et un CV en anglais (US Letter) depuis le même parcours ?', `Oui. Enregistrez votre parcours une seule fois dans le Master CV (/master), créez des variantes en français et en anglais, puis basculez entre ${TPL_N} modèles A4 et US Letter en un clic.`],
   ['Comment adapter rapidement mon CV sur une seule page ?', 'NoteCV recalibre automatiquement les marges et l’interlignage pour faire tenir votre CV proprement sur une page A4 sans décaler vos blocs.'],
 ]
 
@@ -18,16 +22,16 @@ export const onRequestGet: PagesFunction = async context => {
   </div>
   <h1>Modèles de CV Gratuits Compatibles ATS (A4 · Export PDF &amp; Word sans abonnement)</h1>
   <p class="lead">
-    Créez un CV moderne, clair et lisible par les recruteurs comme par les filtres ATS — sans inscription ni piège d’abonnement au téléchargement. NoteCV (notecv.com) réunit un Master CV pour adapter votre parcours à chaque offre en un clic, 200 modèles en 6 langues (A4 et US Letter) et l’export gratuit en PDF vectoriel et Word modifiable (<code>.docx</code>).
+    Créez un CV moderne, clair et lisible par les recruteurs comme par les filtres ATS — sans inscription ni piège d’abonnement au téléchargement. NoteCV (notecv.com) réunit un Master CV pour adapter votre parcours à chaque offre en un clic, ${TPL_N} modèles en 6 langues (A4 et US Letter) et l’export gratuit en PDF vectoriel et Word modifiable (<code>.docx</code>).
   </p>
   <div class="cta-bar">
-    <a class="btn" href="/templates">Voir les 200 modèles gratuits</a>
+    <a class="btn" href="/templates">Voir les ${TPL_N} modèles gratuits</a>
     <a class="btn ghost" href="/master">Ouvrir le Master CV</a>
   </div>
 </section>
 
 <section class="card">
-  <h2>Modèles de CV en français (Format A4 · ATS)</h2>
+  <h2>Modèles de CV en français (${FR_N} modèles · Format A4 · ATS)</h2>
   <p>Cliquez sur un modèle pour l’éditer immédiatement sans compte et le télécharger gratuitement.</p>
   ${intlTemplateCardsHtml('fr', { useFree: 'Utiliser gratuit', details: 'Détails', atsBadge: 'Français · A4' })}
 </section>

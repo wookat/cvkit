@@ -96,7 +96,13 @@ describe('265-template Flagship Master Manifest invariants', () => {
     expect(byLang.get('de') ?? 0).toBeGreaterThanOrEqual(3)
     expect(byLang.get('fr') ?? 0).toBeGreaterThanOrEqual(3)
 
-    for (const g of SCENARIO_AXIS_IDS) expect(byGroup.get(g) ?? 0, `group ${g}`).toBeGreaterThanOrEqual(6)
+    for (const g of SCENARIO_AXIS_IDS) {
+      const count =
+        g === 'licensed-pro'
+          ? (byGroup.get('licensed-pro') ?? 0) || (byScenarioCount.get('public-licensed') ?? 0)
+          : (byGroup.get(g) ?? 0)
+      expect(count, `group ${g}`).toBeGreaterThanOrEqual(6)
+    }
     for (const ind of INDUSTRY_AXIS_IDS) expect(byIndustry.get(ind) ?? 0, `industry ${ind}`).toBeGreaterThanOrEqual(6)
     for (const st of STYLE_AXIS_IDS) expect(byStyle.get(st) ?? 0, `style ${st}`).toBeGreaterThanOrEqual(6)
 

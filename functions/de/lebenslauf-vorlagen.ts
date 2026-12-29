@@ -1,4 +1,8 @@
+import { SITE_METRICS } from '../../shared/siteMetrics'
 import { intlTemplateCardsHtml, renderIntlSeoPage } from '../_seo/intlRender'
+
+const TPL_N = SITE_METRICS.templateCount
+const DE_N = SITE_METRICS.langCounts.de
 
 const FAQS: ReadonlyArray<readonly [string, string]> = [
   ['Sind die deutschen Lebenslauf-Vorlagen auf NoteCV wirklich kostenlos ohne Abofalle?', 'Ja. Sie starten ohne Anmeldung direkt im Browser und laden durchsuchbares Vektor-PDF, PNG, bearbeitbares Word (.docx) und Markdown kostenlos herunter — ohne versteckte 4-Wochen-Abos.'],
@@ -21,13 +25,13 @@ export const onRequestGet: PagesFunction = async context => {
     Erstellen Sie einen überzeugenden tabellarischen Lebenslauf für Deutschland, Österreich und die Schweiz — ohne Kontozwang und ohne Abofalle. NoteCV (notecv.com) kombiniert DSGVO-freundliche lokale Bearbeitung, ein zentrales Master-CV-Archiv für schnelle Anpassung pro Stellenanzeige und kostenlose PDF- sowie bearbeitbare Word-Exporte (<code>.docx</code>).
   </p>
   <div class="cta-bar">
-    <a class="btn" href="/templates">Alle 200 Vorlagen ansehen</a>
+    <a class="btn" href="/templates">Alle ${TPL_N} Vorlagen ansehen</a>
     <a class="btn ghost" href="/master">Master-CV öffnen</a>
   </div>
 </section>
 
 <section class="card">
-  <h2>Deutsche Lebenslauf-Vorlagen (DIN A4 · ATS-klar)</h2>
+  <h2>Deutsche Lebenslauf-Vorlagen (${DE_N} Vorlagen · DIN A4 · ATS-klar)</h2>
   <p>Wählen Sie eine Vorlage und starten Sie sofort kostenlos im Browser — kein Konto erforderlich.</p>
   ${intlTemplateCardsHtml('de', { useFree: 'Kostenlos nutzen', details: 'Details', atsBadge: 'Deutsch · A4' })}
 </section>

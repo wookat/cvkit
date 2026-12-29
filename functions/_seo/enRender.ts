@@ -3,6 +3,7 @@
 import { BRAND, brandHostOf, brandOgImageUrl } from '../../shared/brand'
 import { coverHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
+import { renderHreflangLinks } from '../../shared/hreflang'
 import catalog from '../../web/src/features/templates/catalog.json'
 import { CSP_HEADER, esc, ldScript, SSR_BRAND_MARK_HTML, SSR_NAV_CSS, type Crumb } from './render'
 
@@ -170,10 +171,23 @@ export function renderEnSeoPage(o: {
   faqs: ReadonlyArray<EnFaq>
   body: string
   zhAlternatePath?: string
+  hreflangGroup?: 'landing' | 'templates-hub'
 }): Response {
   const canonical = `${o.origin}${o.path}`
-  const zhAlt = `${o.origin}${o.zhAlternatePath || '/zh'}`
   const ogImg = brandOgImageUrl(o.origin, 'en')
+  const group = o.hreflangGroup ?? (o.path === '/en/ats-resume-templates' ? 'templates-hub' : undefined)
+  const hreflangHtml = group
+    ? renderHreflangLinks(o.origin, group)
+    : o.zhAlternatePath
+      ? [
+          `<link rel="alternate" hreflang="en" href="${esc(canonical)}" />`,
+          `<link rel="alternate" hreflang="zh-CN" href="${esc(`${o.origin}${o.zhAlternatePath}`)}" />`,
+          `<link rel="alternate" hreflang="x-default" href="${esc(`${o.origin}${o.zhAlternatePath}`)}" />`,
+        ].join('\n')
+      : [
+          `<link rel="alternate" hreflang="en" href="${esc(canonical)}" />`,
+          `<link rel="alternate" hreflang="x-default" href="${esc(canonical)}" />`,
+        ].join('\n')
 
   const graph = {
     '@context': 'https://schema.org',
@@ -240,9 +254,7 @@ export function renderEnSeoPage(o: {
 <title>${esc(o.title)}</title>
 <meta name="description" content="${esc(o.desc)}">
 <link rel="canonical" href="${esc(canonical)}">
-<link rel="alternate" hreflang="en" href="${esc(canonical)}">
-<link rel="alternate" hreflang="zh-CN" href="${esc(zhAlt)}">
-<link rel="alternate" hreflang="x-default" href="${esc(canonical)}">
+${hreflangHtml}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(BRAND.name)}">
 <meta property="og:locale" content="en_US">

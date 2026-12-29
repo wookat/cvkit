@@ -1,5 +1,6 @@
-// 本地零消耗 ATS 纯文本提取器、合规检查引擎与中英双语 JD 关键词匹配雷达
+// 本地零消耗 ATS 纯文本提取器、合规检查引擎、反 AI 套话检测与多语种 JD 关键词匹配雷达
 import { ICON_NAME_SET } from '../../../../shared/mth/icons'
+import type { AtsTier } from '../../../../shared/templateCatalogMeta'
 import {
   isCvmdClose,
   isCvmdColSep,
@@ -34,6 +35,10 @@ export interface AtsReport {
   jdMatch?: JdKeywordMatch
   metricsCount: number
   wordCount: number
+  aiSlopFlags: string[]
+  dotBarCount: number
+  hasMultiColumnOrTable?: boolean
+  avgBoldPerBullet?: number
 }
 
 export interface AtsAnalyzeOptions {
@@ -45,6 +50,7 @@ export interface AtsAnalyzeOptions {
   paperSize?: PaperSize
   hasPhoto?: boolean
   atsBlind?: boolean
+  atsTier?: AtsTier
 }
 
 const EN_STOP_WORDS = new Set([
@@ -62,6 +68,58 @@ const EN_STOP_WORDS = new Set([
   'software', 'systems', 'company', 'startup', 'global', 'remote', 'hybrid', 'onsite', 'full', 'time', 'degree',
   'bachelor', 'master', 'phd', 'computer', 'science', 'related', 'field', 'equivalent',
 ])
+
+export const DE_STOP_WORDS = new Set([
+  'und', 'oder', 'aber', 'denn', 'sowie', 'mit', 'ohne', 'für', 'fuer', 'von', 'vom', 'aus', 'bei', 'beim',
+  'nach', 'seit', 'vor', 'über', 'ueber', 'unter', 'durch', 'gegen', 'bis', 'zwischen', 'in', 'im', 'ins',
+  'an', 'am', 'auf', 'zu', 'zum', 'zur', 'um', 'als', 'wie', 'der', 'die', 'das', 'den', 'dem', 'des',
+  'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'kein', 'keine', 'keinen', 'wir', 'ihr', 'sie', 'uns',
+  'unser', 'unsere', 'unserem', 'unseren', 'unserer', 'du', 'dich', 'dir', 'dein', 'deine', 'deinem',
+  'deinen', 'deiner', 'ich', 'mich', 'mir', 'mein', 'meine', 'es', 'er', 'sich', 'ist', 'sind', 'war',
+  'waren', 'sein', 'seine', 'seinen', 'seiner', 'wird', 'werden', 'wurde', 'wurden', 'hat', 'haben', 'hatte',
+  'kann', 'können', 'koennen', 'muss', 'müssen', 'muessen', 'soll', 'sollen', 'darf', 'will', 'wollen',
+  'nicht', 'auch', 'noch', 'nur', 'schon', 'sehr', 'mehr', 'alle', 'alles', 'diese', 'dieser', 'dieses',
+  'diesen', 'diesem', 'dass', 'daß', 'wenn', 'weil', 'damit', 'wobei', 'hier', 'dort', 'heute', 'immer',
+  'bereits', 'etwa', 'rund', 'mindestens', 'suchen', 'gesucht', 'bieten', 'erwarten', 'aufgaben', 'profil',
+  'anforderungen', 'vorteile', 'erfahrung', 'erfahrungen', 'kenntnisse', 'fähigkeiten', 'faehigkeiten',
+  'team', 'stelle', 'position', 'arbeit', 'arbeiten', 'zusammenarbeit', 'bereich', 'unternehmen', 'kunden',
+  'projekte', 'projekten', 'entwicklung', 'umsetzung', 'verantwortung', 'gute', 'guten', 'idealerweise',
+  'wünschenswert', 'wuenschenswert', 'abgeschlossenes', 'studium', 'vergleichbare', 'qualifikation', 'jahre',
+  'jahren', 'vollzeit', 'teilzeit', 'remote', 'hybrid', 'standort', 'bewerbung', 'm/w/d', 'w/m/d', 'd/m/w',
+])
+
+export const FR_STOP_WORDS = new Set([
+  'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'au', 'aux', 'et', 'ou', 'mais', 'donc', 'or', 'ni',
+  'car', 'pour', 'par', 'avec', 'sans', 'dans', 'sur', 'sous', 'vers', 'chez', 'entre', 'contre', 'depuis',
+  'pendant', 'avant', 'après', 'apres', 'en', 'ce', 'cet', 'cette', 'ces', 'celui', 'celle', 'ceux', 'qui',
+  'que', 'quoi', 'dont', 'où', 'si', 'comme', 'plus', 'moins', 'très', 'tres', 'bien', 'tout', 'tous',
+  'toute', 'toutes', 'autre', 'autres', 'même', 'meme', 'aussi', 'ainsi', 'nous', 'vous', 'ils', 'elles',
+  'je', 'tu', 'il', 'elle', 'on', 'notre', 'votre', 'nos', 'vos', 'leur', 'leurs', 'mon', 'ma', 'mes',
+  'son', 'sa', 'ses', 'se', 'est', 'sont', 'être', 'etre', 'été', 'ete', 'avoir', 'ont', 'avez', 'avons',
+  'sera', 'seront', 'peut', 'peuvent', 'doit', 'doivent', 'faire', 'fait', 'faisant', 'recherchons',
+  'recrutons', 'rejoindre', 'poste', 'mission', 'missions', 'profil', 'expérience', 'experience',
+  'expériences', 'experiences', 'expérimenté', 'experimente', 'compétences', 'competences', 'maîtrise',
+  'maitrise', 'connaissance', 'connaissances', 'équipe', 'equipe', 'travail', 'travailler', 'projet',
+  'projets', 'entreprise', 'client', 'clients', 'ans', 'années', 'annees', 'minimum', 'formation',
+  'diplôme', 'diplome', 'niveau', 'bac', 'cdi', 'cdd', 'stage', 'alternance', 'temps', 'plein',
+  'télétravail', 'teletravail', 'hybride', 'capacité', 'capacite', 'sens', 'esprit', 'bonne', 'bon',
+  'fort', 'forte', 'solide', 'solides', 'auprès', 'aupres', 'sein', 'afin', 'selon', 'notamment',
+  'environ', 'h/f', 'f/h',
+])
+
+const EN_AI_SLOP_TERMS = [
+  'spearheaded',
+  'orchestrated',
+  'synergized',
+  'leveraged',
+  'results-driven',
+  'delve',
+  'passionate',
+] as const
+
+const ZH_AI_SLOP_ALWAYS = ['赋能', '抓手', '闭环'] as const
+
+const SKILL_DOT_BAR_RE = /(?:[●○★☆▓▒]\s*){3,}/g
 
 const KNOWN_EN_PHRASES = [
   'Cloudflare Workers',
@@ -272,9 +330,15 @@ function countMetrics(text: string): number {
 }
 
 function countWordsAndCjk(text: string): number {
-  const cjk = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
-  const latinWords = (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/[A-Za-z0-9][A-Za-z0-9._+-]*/g) ?? []).length
-  return cjk + latinWords
+  const cjk = (text.match(/[\u4e00-\u9fff\u3040-\u30ff]/g) ?? []).length
+  const nonCjkWords = (
+    text.replace(/[\u4e00-\u9fff\u3040-\u30ff]/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}._+-]*/gu) ?? []
+  ).length
+  return cjk + nonCjkWords
+}
+
+function isStopWord(lower: string): boolean {
+  return EN_STOP_WORDS.has(lower) || DE_STOP_WORDS.has(lower) || FR_STOP_WORDS.has(lower)
 }
 
 function extractJdKeywords(jd: string): string[] {
@@ -304,12 +368,13 @@ function extractJdKeywords(jd: string): string[] {
     if (raw.includes(term)) add(term)
   }
 
-  // 3. English/tech single tokens (split slash-joined skills like React/TypeScript while preserving CI/CD via KNOWN_EN_PHRASES)
-  const enTokens = raw.match(/[A-Za-z][A-Za-z0-9.+#-]{1,24}/g) ?? []
-  for (const tok of enTokens) {
+  // 3. Unicode Latin / European / tech single tokens (preserving äöüßéèêëàâçîïôùûœ without grabbing CJK runs)
+  const nonCjkRaw = raw.replace(/[\u4e00-\u9fff\u3040-\u30ff]+/g, ' ')
+  const unicodeTokens = nonCjkRaw.match(/[\p{L}][\p{L}\p{N}.+#-]{1,28}/gu) ?? []
+  for (const tok of unicodeTokens) {
     if (seen.size >= MAX_COLLECTED) break
     const lower = tok.toLowerCase().replace(/\.$/, '')
-    if (lower.length < 2 || EN_STOP_WORDS.has(lower)) continue
+    if (lower.length < 2 || isStopWord(lower)) continue
     if (/^\d+$/.test(lower)) continue
     const coveredByPhrase = Array.from(seen.keys()).some(
       k => (k.includes(' ') || k.includes('/')) && k.split(/[\s/]+/).includes(lower),
@@ -334,11 +399,106 @@ function extractJdKeywords(jd: string): string[] {
 
 function textContainsKeyword(plainLower: string, keyword: string): boolean {
   const k = keyword.toLowerCase()
-  if (/[\u4e00-\u9fff]/.test(k) || k.includes(' ') || /[.#+/]/.test(k)) {
+  if (/[\u4e00-\u9fff\u3040-\u30ff]/.test(k) || k.includes(' ') || /[.#+/]/.test(k)) {
     return plainLower.includes(k)
   }
   const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(plainLower)
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').test(plainLower)
+}
+
+function detectAiSlopFlags(plainText: string): string[] {
+  const flags: string[] = []
+  for (const term of EN_AI_SLOP_TERMS) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu')
+    const count = (plainText.match(re) ?? []).length
+    if (count >= 1) {
+      flags.push(count > 1 ? `${term} ×${count}` : term)
+    }
+  }
+
+  for (const term of ZH_AI_SLOP_ALWAYS) {
+    const count = (plainText.match(new RegExp(term, 'g')) ?? []).length
+    if (count >= 1) {
+      flags.push(count > 1 ? `${term} ×${count}` : term)
+    }
+  }
+
+  const zhudaoCount = (plainText.match(/主导/g) ?? []).length
+  if (zhudaoCount >= 4) {
+    flags.push(`主导 ×${zhudaoCount}`)
+  }
+
+  const zeroErrorCount = (plainText.match(/(?:零差错|零事故)/g) ?? []).length
+  if (zeroErrorCount >= 2) {
+    flags.push(`零差错/零事故 ×${zeroErrorCount}`)
+  }
+
+  return flags
+}
+
+function detectBodyColsOrMarkdownTable(md: string): boolean {
+  const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
+  let inHeader = false
+  let headerNestedDepth = 0
+  let prevPipeRow = false
+
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    if (isCvmdHeaderOpen(trimmed) || /^:::\s*headStart\b/i.test(trimmed)) {
+      inHeader = true
+      headerNestedDepth = 0
+      prevPipeRow = false
+      continue
+    }
+    if (/^:::\s*headEnd\b/i.test(trimmed)) {
+      inHeader = false
+      headerNestedDepth = 0
+      prevPipeRow = false
+      continue
+    }
+    if (isCvmdColsOpen(trimmed)) {
+      if (inHeader) {
+        headerNestedDepth += 1
+      } else {
+        return true
+      }
+      prevPipeRow = false
+      continue
+    }
+    if (isCvmdClose(trimmed)) {
+      if (inHeader) {
+        if (headerNestedDepth > 0) headerNestedDepth -= 1
+        else inHeader = false
+      }
+      prevPipeRow = false
+      continue
+    }
+
+    const isPipeRow = trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.slice(1, -1).includes('|')
+    const isTableSep = /^\|[\s:-]+(?:\|[\s:-]+)+\|?$/.test(trimmed)
+    if (prevPipeRow && isTableSep) {
+      return true
+    }
+    prevPipeRow = isPipeRow
+  }
+  return false
+}
+
+function computeAvgBoldPerBullet(md: string): { bulletCount: number; avgBoldPerBullet: number } {
+  const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
+  let bulletCount = 0
+  let totalBold = 0
+  for (const raw of lines) {
+    if (/^\s*[-*+]\s+\S/.test(raw)) {
+      bulletCount += 1
+      totalBold += (raw.match(/\*\*[^*\n]+?\*\*/g) ?? []).length
+    }
+  }
+  return {
+    bulletCount,
+    avgBoldPerBullet: bulletCount > 0 ? totalBold / bulletCount : 0,
+  }
 }
 
 export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsReport {
@@ -513,6 +673,58 @@ export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsR
     })
   }
 
+  // 7. Skill-rating Unicode dot/star bar check (critical ATS & recruiter red flag)
+  const dotBarCount = (String(md || '').match(SKILL_DOT_BAR_RE) ?? []).length
+  if (dotBarCount > 0) {
+    checks.push({
+      id: 'skill-dot-bars',
+      status: 'fail',
+      labelZh: `检测到 ${dotBarCount} 处技能点阵/星级条（ATS 与 HR 红灯）`,
+      labelEn: `${dotBarCount} skill rating dot/star bar(s) detected (ATS & recruiter red flag)`,
+      detailZh: 'Unicode 点阵/星级条（如 ●●●●○、★★★★☆）在 ATS 中无法机读且缺乏客观标尺，请改为文字熟练度或具体项目量化佐证。',
+      detailEn: 'Unicode dot/star bars (e.g. ●●●●○, ★★★★☆) garble ATS parsers and signal subjective fluff. Replace with concrete proficiency tiers or quantified evidence.',
+    })
+  }
+
+  // 8. Anti-AI-Slop cliché check
+  const aiSlopFlags = detectAiSlopFlags(plainText)
+  if (aiSlopFlags.length > 0) {
+    checks.push({
+      id: 'ai-slop',
+      status: 'warn',
+      labelZh: `检测到 ${aiSlopFlags.length} 类 AI 套话 / 空泛高频词`,
+      labelEn: `${aiSlopFlags.length} AI cliché / buzzword flag(s) detected`,
+      detailZh: `高频套话（${aiSlopFlags.slice(0, 6).join('、')}）易引发面试官审美疲劳，建议替换为具体动作与可验证业务结果。`,
+      detailEn: `Overused clichés (${aiSlopFlags.slice(0, 6).join(', ')}) read as AI-generated fluff. Replace with concrete actions and measurable outcomes.`,
+    })
+  }
+
+  // 9. Honest ATS parsing note for dual-column ::: cols, Markdown tables, or visual-tier templates
+  const hasMultiColumnOrTable = detectBodyColsOrMarkdownTable(md)
+  if (hasMultiColumnOrTable || opts.atsTier === 'visual') {
+    checks.push({
+      id: 'layout-ats-risk',
+      status: 'warn',
+      labelZh: '现代分栏 / 表格版式 — 直投观感出众，严格 ATS 建议使用「一源双生导出」',
+      labelEn: 'Modern visual layout — great for direct send; use One-Source Dual Export for strict Workday/Taleo portals',
+      detailZh: '检测到双栏 ::: cols、Markdown 表格或视觉分栏模板；人工直投效果佳，投递 Workday/Taleo 等严格解析门户时建议同步导出纯线性单栏 ATS 版。',
+      detailEn: 'Detected dual-column ::: cols, Markdown table, or visual-tier layout. Modern visual layout — great for direct send; use One-Source Dual Export for strict Workday/Taleo portals.',
+    })
+  }
+
+  // 10. Excessive bolding ("Christmas tree effect": > 2.5 **...** spans per bullet on average)
+  const { bulletCount, avgBoldPerBullet } = computeAvgBoldPerBullet(md)
+  if (bulletCount >= 1 && avgBoldPerBullet > 2.5) {
+    checks.push({
+      id: 'bold-overuse',
+      status: 'warn',
+      labelZh: `加粗过度「圣诞树效应」（每条要点平均 ${avgBoldPerBullet.toFixed(1)} 处加粗）`,
+      labelEn: `Excessive bolding ("Christmas tree effect": ${avgBoldPerBullet.toFixed(1)} bold spans/bullet)`,
+      detailZh: '每条要点建议仅加粗 1–2 处核心量化数字或结论，过多加粗会削弱视觉重点。',
+      detailEn: 'Bold only 1–2 key metrics or outcomes per bullet (>2.5 spans/bullet dilutes visual hierarchy).',
+    })
+  }
+
   // Score calculation
   let score = 100
   for (const c of checks) {
@@ -546,5 +758,9 @@ export function analyzeResumeAts(md: string, opts: AtsAnalyzeOptions = {}): AtsR
     jdMatch,
     metricsCount,
     wordCount,
+    aiSlopFlags,
+    dotBarCount,
+    hasMultiColumnOrTable,
+    avgBoldPerBullet,
   }
 }

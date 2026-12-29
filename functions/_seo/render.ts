@@ -2,6 +2,7 @@
 import { BRAND, brandHostOf, brandOgImageUrl, ssrBrandMarkHtml } from '../../shared/brand'
 import { coverHref } from '../../shared/compose'
 import { DESIGN_TOKENS } from '../../shared/designTokens'
+import { renderHreflangLinks } from '../../shared/hreflang'
 import catalog from '../../web/src/features/templates/catalog.json'
 import { OCCUPATIONS, type Faq } from './data'
 
@@ -127,11 +128,13 @@ h1{font-size:24px;line-height:1.3;margin:8px 0 10px;letter-spacing:0}h2{font-siz
 .foot{margin-top:40px;border-top:1px solid ${C.borderDefault};background:${C.surfaceCard};padding:28px 0 20px;font-size:12px}.foot .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px}.foot h3{margin:0 0 8px;font-size:12.5px;color:${C.inkPrimary}}.foot a{display:block;color:${C.inkMuted};text-decoration:none;margin:4px 0}.foot a:hover{color:${C.inkPrimary}}.foot .copy{color:${C.inkMuted};margin-top:20px;text-align:center}
 @media(max-width:860px){h1{font-size:20px}.card{padding:16px}.cmp{grid-template-columns:1fr}.paper-wrap{padding:8px}.paper{zoom:.44;padding:20px}}`
 
-export function page(o: { origin: string; path: string; title: string; desc: string; crumbs: Crumb[]; body: string; ld: unknown[]; ogImage?: string; extraHead?: string; status?: number }) {
+export function page(o: { origin: string; path: string; title: string; desc: string; crumbs: Crumb[]; body: string; ld: unknown[]; ogImage?: string; extraHead?: string; status?: number; hreflangGroup?: 'landing' | 'templates-hub' }) {
   const canonical = `${o.origin}${o.path}`
   const ogImg = o.ogImage || brandOgImageUrl(o.origin)
+  const hreflangGroup = o.hreflangGroup ?? (o.path === '/jianli' ? 'templates-hub' : undefined)
+  const hreflangHtml = hreflangGroup ? `\n${renderHreflangLinks(o.origin, hreflangGroup)}` : ''
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${BRAND.primaryHex}">
-<title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}"><link rel="canonical" href="${esc(canonical)}">
+<title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}"><link rel="canonical" href="${esc(canonical)}">${hreflangHtml}
 <meta property="og:type" content="article"><meta property="og:site_name" content="${esc(BRAND.name)}"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${esc(ogImg)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(o.desc)}"><meta name="twitter:image" content="${esc(ogImg)}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"><link rel="manifest" href="/manifest.webmanifest">

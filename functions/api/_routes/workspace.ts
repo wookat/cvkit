@@ -181,7 +181,7 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     const p = c.get('principal')
     const id = uid()
     const ts = now()
-    const author = p.name || p.email.split('@')[0] || 'cvkit 用户'
+    const author = p.name || p.email.split('@')[0] || '轻记用户'
     const summary = summarizeMd(b.contentMd)
     await c.env.DB.prepare(
       `INSERT INTO posts (_id, user_id, title, post_type, track, category, tags, summary, content_md, author, resume_id, template_id, status, deleted, pinned, view_count, publish_time, created_at, updated_at)
@@ -310,7 +310,7 @@ export function registerWorkspaceRoutes(app: Hono<ApiEnv>) {
     await c.env.DB.prepare(
       'INSERT INTO post_comments (id, post_id, user_id, author_name, content, created_at) VALUES (?,?,?,?,?,?)',
     )
-      .bind(cid, pid, p.userId, p.name || p.email.split('@')[0] || 'cvkit 用户', content, now())
+      .bind(cid, pid, p.userId, p.name || p.email.split('@')[0] || '轻记用户', content, now())
       .run()
     return c.json({ ok: true, id: cid }, 201)
   })

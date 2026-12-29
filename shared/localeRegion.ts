@@ -4,6 +4,7 @@ import type { TemplateLang } from './templateCatalogMeta'
 export type RegionCode = 'cn' | 'hk-tw-sg' | 'na' | 'uk-au' | 'eu' | 'jp' | 'kr'
 export type PhotoNorm = 'standard' | 'optional' | 'avoid'
 export type ProfileRegionNorm = 'cn' | 'zh-tw' | 'intl' | 'eu' | 'jp' | 'kr'
+export type RegionSortPolicy = 'strict-ats-first' | 'balanced-visual' | 'native-first'
 
 export interface RegionProfile {
   code: RegionCode
@@ -11,6 +12,7 @@ export interface RegionProfile {
   defaultPaper: 'a4' | 'letter'
   photoNorm: PhotoNorm
   profileNorm: ProfileRegionNorm
+  regionSortPolicy: RegionSortPolicy
   dateLocale: string
   badgeZh: string
   badgeEn: string
@@ -27,6 +29,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'a4',
     photoNorm: 'standard',
     profileNorm: 'cn',
+    regionSortPolicy: 'balanced-visual',
     dateLocale: 'zh-CN',
     badgeZh: 'A4 · 中文优先',
     badgeEn: 'A4 · Chinese Priority',
@@ -41,6 +44,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'a4',
     photoNorm: 'optional',
     profileNorm: 'zh-tw',
+    regionSortPolicy: 'balanced-visual',
     dateLocale: 'zh-TW',
     badgeZh: 'A4 · 繁體與雙語',
     badgeEn: 'A4 · Bilingual Ready',
@@ -55,6 +59,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'letter',
     photoNorm: 'avoid',
     profileNorm: 'intl',
+    regionSortPolicy: 'strict-ats-first',
     dateLocale: 'en-US',
     badgeZh: 'US Letter · 无照 ATS',
     badgeEn: 'US Letter · Photo-Free ATS',
@@ -69,6 +74,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'a4',
     photoNorm: 'avoid',
     profileNorm: 'intl',
+    regionSortPolicy: 'strict-ats-first',
     dateLocale: 'en-GB',
     badgeZh: 'A4 · 无照 ATS',
     badgeEn: 'A4 · Photo-Free ATS',
@@ -83,6 +89,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'a4',
     photoNorm: 'optional',
     profileNorm: 'eu',
+    regionSortPolicy: 'balanced-visual',
     dateLocale: 'de-DE',
     badgeZh: 'A4 · 欧洲版式',
     badgeEn: 'A4 · European Standard',
@@ -97,6 +104,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'a4',
     photoNorm: 'standard',
     profileNorm: 'jp',
+    regionSortPolicy: 'native-first',
     dateLocale: 'ja-JP',
     badgeZh: 'A4 · 日本語優先',
     badgeEn: 'A4 · Japanese Priority',
@@ -111,6 +119,7 @@ export const REGION_PROFILES: Readonly<Record<RegionCode, RegionProfile>> = {
     defaultPaper: 'a4',
     photoNorm: 'optional',
     profileNorm: 'kr',
+    regionSortPolicy: 'native-first',
     dateLocale: 'ko-KR',
     badgeZh: 'A4 · 한국어 우선',
     badgeEn: 'A4 · Korean Priority',
@@ -131,13 +140,48 @@ const COUNTRY_TO_UI_LOCALE: Readonly<Record<string, 'zh' | 'zh-TW' | 'ja' | 'ko'
   DE: 'de',
   AT: 'de',
   LI: 'de',
+  CH: 'de',
   FR: 'fr',
   MC: 'fr',
+  LU: 'fr',
 }
 
-export function localeFromGeoCountry(cfCountry: string | null | undefined): 'en' | 'zh' | 'zh-TW' | 'ja' | 'ko' | 'de' | 'fr' | null {
+const EU_ENGLISH_COUNTRIES: ReadonlySet<string> = new Set([
+  'NL',
+  'BE',
+  'SE',
+  'NO',
+  'DK',
+  'ES',
+  'IT',
+  'PL',
+  'PT',
+  'FI',
+  'CZ',
+])
+
+export function localeFromGeoCountry(
+  cfCountry: string | null | undefined,
+  browserLang?: string | null,
+): 'en' | 'zh' | 'zh-TW' | 'ja' | 'ko' | 'de' | 'fr' | null {
   const code = (cfCountry || '').trim().toUpperCase()
   if (!/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') return null
+  const lang = (browserLang || '').trim().toLowerCase()
+  if (code === 'CH') {
+    if (lang.startsWith('fr')) return 'fr'
+    if (lang.startsWith('it')) return 'en'
+    return 'de'
+  }
+  if (code === 'BE') {
+    if (lang.startsWith('fr')) return 'fr'
+    if (lang.startsWith('de')) return 'de'
+    return 'en'
+  }
+  if (code === 'LU') {
+    if (lang.startsWith('de')) return 'de'
+    if (lang.startsWith('fr') || !lang) return 'fr'
+    return 'en'
+  }
   return COUNTRY_TO_UI_LOCALE[code] ?? 'en'
 }
 
@@ -170,8 +214,25 @@ export function detectRegionProfile(
     if (cc === 'GB' || cc === 'AU' || cc === 'NZ' || cc === 'IE') return REGION_PROFILES['uk-au']
     if (cc === 'US' || cc === 'CA') return REGION_PROFILES.na
     if (cc === 'FR' || cc === 'MC') return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-FR' }
-    if (cc === 'DE' || cc === 'AT' || cc === 'CH' || cc === 'LI' || cc === 'NL' || cc === 'BE' || cc === 'SE' || cc === 'NO' || cc === 'DK' || cc === 'ES' || cc === 'IT') {
+    if (cc === 'DE' || cc === 'AT' || cc === 'LI') {
       return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-DE' }
+    }
+    if (cc === 'CH') {
+      if (raw.startsWith('fr')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-CH' }
+      if (raw.startsWith('de')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-CH' }
+      return { ...REGION_PROFILES.eu, preferredTemplateLang: 'en', dateLocale: 'en-GB' }
+    }
+    if (cc === 'BE') {
+      if (raw.startsWith('fr')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-BE' }
+      return { ...REGION_PROFILES.eu, preferredTemplateLang: 'en', dateLocale: 'en-GB' }
+    }
+    if (cc === 'LU') {
+      if (raw.startsWith('fr')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'fr', dateLocale: 'fr-LU' }
+      if (raw.startsWith('de')) return { ...REGION_PROFILES.eu, preferredTemplateLang: 'de', dateLocale: 'de-LU' }
+      return { ...REGION_PROFILES.eu, preferredTemplateLang: 'en', dateLocale: 'en-GB' }
+    }
+    if (EU_ENGLISH_COUNTRIES.has(cc)) {
+      return { ...REGION_PROFILES.eu, preferredTemplateLang: 'en', dateLocale: 'en-GB' }
     }
     if (cc === 'SG' || cc === 'HK' || cc === 'TW' || cc === 'MO') {
       return { ...REGION_PROFILES['hk-tw-sg'], preferredTemplateLang: 'en', dateLocale: 'en-SG' }

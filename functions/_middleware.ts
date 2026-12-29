@@ -98,7 +98,7 @@ export const onRequest: PagesFunction = async context => {
   const isHtml = ct.toLowerCase().includes('text/html') && res.status < 300
   const cfCountry = isHtml && shouldInjectGeoMeta(pathname) ? readRequestCountry(context.request) : ''
 
-  // 私有工作台页面强制 noindex（同时透传区域 meta 供自动语言/纸张识别）
+  // 私有工作台页面强制 noindex + private 缓存（同时透传区域 meta 供自动语言/纸张识别）
   if (isPrivateNoIndexPath(pathname)) {
     if (isHtml && cfCountry) {
       const body = injectGeoCountryMeta(await res.text(), cfCountry)
@@ -110,6 +110,7 @@ export const onRequest: PagesFunction = async context => {
     }
     const out = new Response(res.body, res)
     out.headers.set('x-robots-tag', 'noindex, nofollow')
+    out.headers.set('cache-control', 'private, no-cache, must-revalidate')
     return out
   }
 
@@ -132,15 +133,16 @@ export const onRequest: PagesFunction = async context => {
     return new Response(markdown, { status: res.status, headers })
   }
 
-  // 普通浏览器与 HTML 爬虫：补齐 Vary: Accept、llms.txt 发现头；对动态 SPA 壳透传 Cloudflare 边缘国家码供自动切换语种与地区
+  // 普通浏览器与 HTML 爬虫：补齐 Vary: Accept、llms.txt 发现头；对公开 SPA 壳按国家维度透传边缘国家码并保持 CDN 分国家缓存
   if (cfCountry) {
     const body = injectGeoCountryMeta(await res.text(), cfCountry)
     const headers = new Headers(res.headers)
     appendVary(headers, 'Accept')
+    appendVary(headers, 'CF-IPCountry')
     if (!headers.has('link')) {
       headers.set('link', `<${url.origin}/llms.txt>; rel="describedby"; type="text/plain"`)
     }
-    headers.set('cache-control', 'private, no-cache, must-revalidate')
+    headers.set('cache-control', 'public, max-age=300, s-maxage=600')
     headers.delete('content-length')
     return new Response(body, { status: res.status, headers })
   }

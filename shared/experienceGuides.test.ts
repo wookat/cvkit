@@ -4,27 +4,41 @@ import { checkCommunityContentPolicy } from './communityPolicy'
 import {
   EXPERIENCE_GUIDES,
   EXPERIENCE_TRACKS,
+  ZH_EXPERIENCE_GUIDES,
   getExperienceGuideBySlug,
+  getExperienceGuidesByLang,
   guidesForTemplate,
 } from './experienceGuides'
 
 const CATALOG_IDS = new Set(Object.keys(catalog))
 
-describe('shared/experienceGuides (6 tracks × 13 flagship guides single source of truth)', () => {
-  it('defines 6 pillar tracks and 13 flagship guides preserving all 5 legacy /jianli slugs', () => {
+describe('shared/experienceGuides (6 tracks × 33 multi-locale flagship guides single source of truth)', () => {
+  it('defines 6 pillar tracks, 19 CN guides (preserving all legacy /jianli slugs), and 14 native global guides', () => {
     expect(EXPERIENCE_TRACKS.length).toBe(6)
-    expect(EXPERIENCE_GUIDES.length).toBe(13)
+    expect(ZH_EXPERIENCE_GUIDES.length).toBe(19)
+    expect(getExperienceGuidesByLang('zh').length).toBe(19)
+    expect(getExperienceGuidesByLang('en').length).toBe(6)
+    expect(getExperienceGuidesByLang('ja').length).toBe(2)
+    expect(getExperienceGuidesByLang('ko').length).toBe(2)
+    expect(getExperienceGuidesByLang('de').length).toBe(2)
+    expect(getExperienceGuidesByLang('fr').length).toBe(2)
+    expect(EXPERIENCE_GUIDES.length).toBe(33)
 
     const slugs = new Set(EXPERIENCE_GUIDES.map(g => g.slug))
-    expect(slugs.size).toBe(13)
+    expect(slugs.size).toBe(33)
     for (const legacy of ['qianduan', 'java-houduan', 'shuju-fenxi', 'xinmeiti-yunying', 'hushi']) {
       expect(slugs.has(legacy), `missing legacy SEO slug: ${legacy}`).toBe(true)
       expect(getExperienceGuideBySlug(legacy)).toBeDefined()
     }
+    expect(getExperienceGuideBySlug('hushi')?.example.seed).toBe('fg_118_cn_icu_nurse')
+    expect(getExperienceGuideBySlug('hushi')?.example.tpl).toBe('fg_118_cn_icu_nurse')
   })
 
-  it('references only valid 200-flagship template IDs and includes full interactive playbook data', () => {
+  it('references only valid flagship template IDs, contains zero legacy cvkit leaks, and includes full interactive playbook data', () => {
     const validTracks = new Set(EXPERIENCE_TRACKS.map(t => t.id))
+    const serialized = JSON.stringify(EXPERIENCE_GUIDES)
+    expect(/\bcvkit\b/i.test(serialized)).toBe(false)
+
     for (const g of EXPERIENCE_GUIDES) {
       expect(validTracks.has(g.track), `invalid track on ${g.slug}: ${g.track}`).toBe(true)
       expect(g.nameEn.trim().length).toBeGreaterThan(2)

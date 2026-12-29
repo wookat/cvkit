@@ -1,4 +1,7 @@
+import { formatLangBreakdownEn, SITE_METRICS } from '../../shared/siteMetrics'
 import { CURATED_EN_ATS_TEMPLATES, enTemplateCardHtml, renderEnSeoPage, type EnFaq } from '../_seo/enRender'
+
+const TPL_N = SITE_METRICS.templateCount
 
 const FAQS: ReadonlyArray<EnFaq> = [
   {
@@ -28,16 +31,16 @@ export const onRequestGet: PagesFunction = async context => {
   const body = `
 <section class="hero">
   <div class="pill-row">
-    <span class="pill">200 Pixel-Calibrated Templates</span>
+    <span class="pill">${TPL_N} Pixel-Calibrated Templates</span>
     <span class="pill">US Letter &amp; A4</span>
     <span class="pill">Free Selectable PDF &amp; .docx</span>
   </div>
   <h1>Free ATS-Friendly Resume Templates (US Letter &amp; A4)</h1>
   <p class="lead">
-    NoteCV offers 200 ATS-tested resume templates across 6 languages — including photo-free US Letter formats for North America and clean A4 layouts for the UK, Europe, and APAC. Open any template without signing up, edit via structured form, direct canvas, or Markdown, verify keyword coverage against your target JD, and export clean selectable PDF and editable Word (.docx) for free.
+    NoteCV offers ${TPL_N} ATS-tested resume templates across ${SITE_METRICS.languageCount} languages (${formatLangBreakdownEn()}) — including photo-free US Letter formats for North America and clean A4 layouts for the UK, Europe, and APAC. Open any template without signing up, edit via structured form, direct canvas, or Markdown, verify keyword coverage against your target JD, and export clean selectable PDF and editable Word (.docx) for free.
   </p>
   <div class="cta-bar">
-    <a class="btn" href="/templates">Browse All 200 Templates</a>
+    <a class="btn" href="/templates">Browse All ${TPL_N} Templates</a>
     <a class="btn ghost" href="/master">Open Master CV Archive</a>
   </div>
 </section>
@@ -88,6 +91,6 @@ export const onRequestGet: PagesFunction = async context => {
     ],
     faqs: FAQS,
     body,
-    zhAlternatePath: '/jianli',
+    hreflangGroup: 'templates-hub',
   })
 }

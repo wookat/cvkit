@@ -50,12 +50,14 @@ describe('functions/_middleware legacy domain redirect', () => {
 })
 
 describe('functions/_middleware edge geo-country meta & cache safety', () => {
-  it('injects cvkit-country meta and private cache headers on dynamic SPA routes only', async () => {
+  it('injects cvkit-country meta with Vary: Accept, CF-IPCountry and edge-cacheable Cache-Control on public SPA routes', async () => {
     expect(shouldInjectGeoMeta('/')).toBe(true)
     expect(shouldInjectGeoMeta('/templates')).toBe(true)
     expect(shouldInjectGeoMeta('/editor')).toBe(true)
     expect(shouldInjectGeoMeta('/t/fg_01_ivy_classic')).toBe(false)
     expect(shouldInjectGeoMeta('/jianli/qianduan')).toBe(false)
+    expect(shouldInjectGeoMeta('/en/ats-resume-templates')).toBe(false)
+    expect(shouldInjectGeoMeta('/de/lebenslauf-vorlagen')).toBe(false)
 
     const req = new Request('https://notecv.com/', {
       headers: { 'cf-ipcountry': 'CN' },
@@ -74,8 +76,9 @@ describe('functions/_middleware edge geo-country meta & cache safety', () => {
       ),
     )
     expect(spaRes.status).toBe(200)
-    expect(spaRes.headers.get('cache-control')).toBe('private, no-cache, must-revalidate')
+    expect(spaRes.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=600')
     expect(spaRes.headers.get('vary')).toContain('Accept')
+    expect(spaRes.headers.get('vary')).toContain('CF-IPCountry')
     expect(await spaRes.text()).toContain('<meta name="cvkit-country" content="CN" />')
   })
 
@@ -95,7 +98,7 @@ describe('functions/_middleware edge geo-country meta & cache safety', () => {
     expect(await ssrRes.text()).not.toContain('cvkit-country')
   })
 
-  it('injects both noindex and cvkit-country on private workspace routes', async () => {
+  it('injects both noindex and private cache-control on private workspace routes (with or without CF-IPCountry)', async () => {
     const req = new Request('https://notecv.com/editor?tpl=fg_01_ivy_classic', {
       headers: { 'cf-ipcountry': 'JP' },
     })
@@ -110,6 +113,17 @@ describe('functions/_middleware edge geo-country meta & cache safety', () => {
     expect(res.headers.get('x-robots-tag')).toBe('noindex, nofollow')
     expect(res.headers.get('cache-control')).toBe('private, no-cache, must-revalidate')
     expect(await res.text()).toContain('<meta name="cvkit-country" content="JP" />')
+
+    const noGeoRes = await onRequest(
+      mockCtx(
+        new Request('https://notecv.com/account'),
+        new Response('<!doctype html><html><head><title>Account</title></head><body>ok</body></html>', {
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }),
+      ),
+    )
+    expect(noGeoRes.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    expect(noGeoRes.headers.get('cache-control')).toBe('private, no-cache, must-revalidate')
   })
 
   it('preserves Accept: text/markdown AI content negotiation even when CF-IPCountry is set', async () => {

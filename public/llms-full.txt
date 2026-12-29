@@ -3,8 +3,8 @@
 > Canonical URL: https://notecv.com/ (English Global: https://notecv.com/ · Simplified Chinese: https://notecv.com/zh · Traditional Chinese: https://notecv.com/zh-tw · Japanese: https://notecv.com/ja · Korean: https://notecv.com/ko · German: https://notecv.com/de · French: https://notecv.com/fr)
 > Brand Name: NoteCV (Global: EN/JA/KO/DE/FR) / 轻记简历 (Simplified Chinese) / 輕記履歷 (Traditional Chinese)
 > Category: Online Resume Builder, Master CV Archive ("大简历母库"), ATS Resume Studio & AI Agent MCP Workspace
-> Pricing: Free to start without login; core editing, Master CV Archive, 200 official flagship templates, and ATS-clean vector PDF / PNG / editable Word (.docx) / Markdown export are free with zero $29/mo subscription traps.
-> Supported Languages (Templates): English (41), Chinese (139), Japanese (8), Korean (6), German (3), French (3) — 200 total flagship templates.
+> Pricing: Free to start without login; core editing, Master CV Archive, 265 official flagship templates, and ATS-clean vector PDF / PNG / editable Word (.docx) / Markdown export are free with zero $29/mo subscription traps.
+> Supported Languages (Templates): English (59), Chinese (160), Japanese (16), Korean (12), German (9), French (9) — 265 total flagship templates across 42 structural archetypes.
 > Supported Paper Sizes: US Letter (8.5 × 11 in) and A4 (210 × 297 mm).
 > AI Markdown Access: Every public page supports HTTP content negotiation via `Accept: text/markdown`, returning YAML frontmatter + clean GitHub-Flavored Markdown directly from Cloudflare Edge.
 
@@ -17,7 +17,7 @@ NoteCV (轻记简历) is a free, local-first, browser-based global resume builde
 Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a $2 trial before auto-renewing at $26–$30 every 4 weeks, graphic tools (such as Canva) whose floating text boxes scramble ATS reading order, or Word documents that break alignment whenever a bullet is added, NoteCV separates **career experience data** from **visual presentation**:
 
 1. **Master CV Archive (大简历母库, `/master`)**: Store your full personal & academic profile (name, education, contacts, QQ, ORCID, Google Scholar, research interests, attachments) and every career/project/research block once. Each experience block supports an original master record (`origin`) plus multiple role-tailored expression branches (`branch`, e.g., Backend Scale, Full-Stack, 1-Page Concise, Bilingual English/Chinese/Japanese). Sensitive fields such as ID card numbers, street addresses, and emergency contacts are automatically redacted when deriving target resumes or calling AI assistants.
-2. **200 Original Flagship Templates (`/templates`, `/t/:id`)**: Switch skins in one click without retyping. Covers 22 career and academic scenarios across 6 pure languages, with native multi-locale template detail pages (`/t/:id`) and automated 200-template render regression testing. Automatically adapts default template prioritization and regional norms (US Letter & photo-free ATS for North America; A4 & GDPR local-first for Europe; A4 Rirekisho/Shokumu for Japan; bilingual A4 for China/HK/TW/SG/KR).
+2. **265 Original Flagship Templates (`/templates`, `/t/:id`)**: Switch skins in one click without retyping. Covers 22 career and academic scenarios across 6 pure languages (59 EN, 160 ZH, 16 JA, 12 KO, 9 DE, 9 FR) and 42 structural layouts, with native multi-locale template detail pages (`/t/:id`) and automated 265-template render regression testing. Automatically adapts default template prioritization and regional norms (US Letter & photo-free ATS for North America; A4 & GDPR local-first for Europe; A4 Rirekisho/Shokumu for Japan; bilingual A4 for China/HK/TW/SG/KR).
 3. **4 Synchronized Editing Modes**:
    - **Structured Form Mode**: Add/reorder/toggle experience blocks with zero markup syntax.
    - **Direct Canvas Edit**: Click directly on the live A4 / US Letter paper to edit text, drag/resize avatars & inline images, or configure watermarks.
@@ -38,14 +38,14 @@ Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a
 | ATS compatibility | Strict linear selectable vector text + live JD keyword audit | Clean templates, paywalled export | Floating text boxes often scramble ATS text | Clean PDF | Tables/text boxes easily break ATS |
 | Master CV & role branching | Native Master CV Archive + per-experience branches + 1-click JD derive | Flat duplicated resumes | Manual design copies | Single free slot; no per-experience branch | 10 out-of-sync `.docx` copies |
 | Editable Word (`.docx`) | Native editable `.docx` + PDF + PNG + MD | Paid plan only | Breaks visual layout on Word export | PDF primary | Native `.docx`, fragile spacing |
-| Global languages & paper | 200 templates · 6 languages · 1-click US Letter & A4 | US/EN-centric | Manual resize | Limited CJK/regional presets | Manual reformatting |
+| Global languages & paper | 265 templates · 6 languages · 42 layouts · 1-click US Letter & A4 | US/EN-centric | Manual resize | Limited CJK/regional presets | Manual reformatting |
 | AI & Local MCP | Multimodal Cloud AI + BYOK + 44-Tool MCP (`/api/mcp`) | Basic text tips | Generic Magic Write | Basic text helper | Generic plugins unaware of 1-page fit |
 
 ---
 
 ## 3. Core Workflow (How NoteCV Works)
 
-1. **Choose Your Starting Point**: Pick any of the 200 templates at `/templates`, import an existing PDF / Word (`.docx`) / Markdown resume, or open `/master` to build your lifelong Master CV Archive.
+1. **Choose Your Starting Point**: Pick any of the 265 templates at `/templates`, import an existing PDF / Word (`.docx`) / Markdown resume, or open `/master` to build your lifelong Master CV Archive.
 2. **Edit & Tailor Effortlessly**: Fill out structured cards or edit directly on the paper; switch role or language branches, or paste a target Job Description (JD) to generate a tailored 1–2 page resume in one click.
 3. **Audit & Export**: Run the built-in ATS keyword check and page-fit inspection, then export clean selectable vector PDF, high-DPI PNG, editable Word (`.docx`), or raw CVMD 1.0 Markdown for free.
 
@@ -54,7 +54,7 @@ Unlike legacy resume websites (such as Zety or Resume.io) that lure users with a
 ## 4. Frequently Asked Questions (Awareness, Comparison & Decision)
 
 ### Is NoteCV really free without a $29/month subscription trap?
-Yes. You can open https://notecv.com/ (English Global) or https://notecv.com/zh (Simplified Chinese) and start editing immediately with zero sign-up—drafts are saved locally in your browser. Switching across 200 official templates and exporting selectable vector PDF, PNG, editable Word (.docx), and Markdown is free, with zero hidden 4-week auto-renewals.
+Yes. You can open https://notecv.com/ (English Global) or https://notecv.com/zh (Simplified Chinese) and start editing immediately with zero sign-up—drafts are saved locally in your browser. Switching across 265 official templates and exporting selectable vector PDF, PNG, editable Word (.docx), and Markdown is free, with zero hidden 4-week auto-renewals.
 
 ### What is the Master CV Archive (大简历母库) and how does it save time?
 Instead of maintaining 10 scattered Word files when applying to different roles or countries, you record all your education, work, internships, research, projects, and personal/academic metadata once in `/master`. Each experience supports multiple role-specific and language-specific branches, so you can paste any JD to generate a tailored resume in one click.
@@ -63,7 +63,7 @@ Instead of maintaining 10 scattered Word files when applying to different roles 
 Yes. Exported PDF and `.docx` files preserve clean, selectable text layers in strict linear reading order without floating text-box traps. NoteCV supports photo-free US Letter layouts for North America, DIN A4 GDPR layouts for Europe, A4 Rirekisho/Shokumu for Japan, A4 resumes for Korea/China, and an instant built-in ATS keyword matcher.
 
 ### How does NoteCV protect GDPR privacy and sensitive personal details?
-NoteCV is local-first: you can draft and export in your browser without mandatory cloud upload. Sensitive personal fields stored in your Master CV Archive (ID numbers, full street addresses, emergency contacts) are automatically redacted when deriving application resumes or invoking AI rewriting.
+NoteCV is local-first: you can draft and export in your browser without mandatory cloud upload. Sensitive personal fields stored in your Master CV Archive (ID numbers, full street addresses, emergency contacts) are automatically redacted when deriving application resumes or invoking AI rewriting. Dedicated European legal disclosures are published at `/de/impressum`, `/de/datenschutz` (DSGVO), `/fr/mentions-legales` (LCEN), and `/fr/confidentialite` (RGPD).
 
 ### How can developers or AI agents edit NoteCV resumes via MCP?
 Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then connect any MCP-compatible client (Claude Code, Codex, Antigravity, Cursor) to `https://notecv.com/api/mcp` (44 standard tools covering resumes, Master CV Archive, and job/academic application tracking) using the one-line setup guide at `https://notecv.com/docs/mcp-setup` and `https://notecv.com/install.md`.
@@ -85,15 +85,17 @@ Generate a personal `cvk_*` token in Account Settings (`/account#agent`), then c
 - Free Resume.io Alternative: https://notecv.com/en/alternatives/resume-io
 - ATS-Safe Canva Resume Alternative: https://notecv.com/en/alternatives/canva
 - Free FlowCV Alternative: https://notecv.com/en/alternatives/flowcv
-- Japanese Rirekisho & Shokumu Templates: https://notecv.com/ja/rirekisho
-- Korean Resume Templates: https://notecv.com/ko/resume-templates
-- German DIN A4 Lebenslauf Templates: https://notecv.com/de/lebenslauf-vorlagen
-- French Free ATS CV Templates: https://notecv.com/fr/modele-cv-gratuit
+- Japanese Rirekisho & Shokumu Templates (16 JA): https://notecv.com/ja/rirekisho
+- Korean Resume Templates (12 KO): https://notecv.com/ko/resume-templates
+- German DIN A4 Lebenslauf Templates (9 DE): https://notecv.com/de/lebenslauf-vorlagen
+- French Free ATS CV Templates (9 FR): https://notecv.com/fr/modele-cv-gratuit
 - Privacy Policy (ZH / EN): https://notecv.com/privacy · https://notecv.com/en/privacy
+- German Legal & DSGVO Privacy: https://notecv.com/de/impressum · https://notecv.com/de/datenschutz
+- French Legal & RGPD Privacy: https://notecv.com/fr/mentions-legales · https://notecv.com/fr/confidentialite
 - Terms of Service (ZH / EN): https://notecv.com/terms · https://notecv.com/en/terms
 - Master CV Archive: https://notecv.com/master
-- 200 Flagship Templates: https://notecv.com/templates
-- Role Resume Guides Hub: https://notecv.com/jianli
+- 265 Flagship Templates: https://notecv.com/templates
+- Role Resume Guides Hub (19 CN hubs + 14 native global playbooks): https://notecv.com/jianli
 - Public Resume Gallery: https://notecv.com/gallery
 - Community & Interview Debriefs: https://notecv.com/community
 - Documentation Hub: https://notecv.com/docs

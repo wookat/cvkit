@@ -1,4 +1,7 @@
+import { SITE_METRICS } from '../../../shared/siteMetrics'
 import { renderEnSeoPage, type EnFaq } from '../../_seo/enRender'
+
+const TPL_N = SITE_METRICS.templateCount
 
 const FAQS: ReadonlyArray<EnFaq> = [
   {
@@ -11,7 +14,7 @@ const FAQS: ReadonlyArray<EnFaq> = [
   },
   {
     q: 'Can I switch layouts or fit my resume onto 1 page automatically like I cannot in Canva?',
-    a: 'Yes. In Canva, adding one bullet forces you to drag every box below it manually. In NoteCV, content and visual layout are separated: switch across 200 templates or auto-fit spacing onto 1 page in one click without dragging text boxes.',
+    a: `Yes. In Canva, adding one bullet forces you to drag every box below it manually. In NoteCV, content and visual layout are separated: switch across ${TPL_N} templates or auto-fit spacing onto 1 page in one click without dragging text boxes.`,
   },
   {
     q: 'Does NoteCV export editable Word (.docx) files for recruiters who require Word?',
@@ -34,10 +37,10 @@ export const onRequestGet: PagesFunction = async context => {
   </div>
   <h1>Best ATS-Safe Canva Resume Alternative (2026) — Auto 1-Page Fit &amp; Editable Word</h1>
   <p class="lead">
-    Canva makes beautiful posters, but graphic text boxes break ATS parsers and force tedious manual box dragging every time you edit a line. NoteCV (notecv.com) is a free, purpose-built resume studio: 200 ATS-tested templates (US Letter &amp; A4), automatic 1-page reflow, Master CV role branching, built-in JD keyword matching, and free selectable PDF and editable Word (<code>.docx</code>) export — no sign-up required.
+    Canva makes beautiful posters, but graphic text boxes break ATS parsers and force tedious manual box dragging every time you edit a line. NoteCV (notecv.com) is a free, purpose-built resume studio: ${TPL_N} ATS-tested templates (US Letter &amp; A4), automatic 1-page reflow, Master CV role branching, built-in JD keyword matching, and free selectable PDF and editable Word (<code>.docx</code>) export — no sign-up required.
   </p>
   <div class="cta-bar">
-    <a class="btn" href="/templates">Browse 200 ATS Templates Free</a>
+    <a class="btn" href="/templates">Browse ${TPL_N} ATS Templates Free</a>
     <a class="btn ghost" href="/en/ats-resume-templates">Read ATS Guide</a>
   </div>
 </section>
@@ -50,7 +53,7 @@ export const onRequestGet: PagesFunction = async context => {
       <tbody>
         <tr><td><strong>ATS Reading Order</strong></td><td class="win">Strict linear DOM &amp; selectable vector text built for Workday, Lever &amp; Greenhouse</td><td>Floating text boxes and graphic columns often scramble extracted text</td></tr>
         <tr><td><strong>Adding Bullets &amp; 1-Page Fit</strong></td><td class="win">Automatic reflow + 1-click spacing balance onto 1 clean page</td><td>Manual dragging and resizing of every text box on the canvas</td></tr>
-        <tr><td><strong>Switching Templates</strong></td><td class="win">Switch across 200 templates (US Letter &amp; A4) in 1 click without retyping</td><td>Must copy-paste every section manually into a new design file</td></tr>
+        <tr><td><strong>Switching Templates</strong></td><td class="win">Switch across ${TPL_N} templates (US Letter &amp; A4) in 1 click without retyping</td><td>Must copy-paste every section manually into a new design file</td></tr>
         <tr><td><strong>Editable Word (.docx) Export</strong></td><td class="win">Native editable Word (.docx), vector PDF, PNG &amp; Markdown free</td><td>PDF/PNG primary; Word export often breaks visual alignment</td></tr>
         <tr><td><strong>Multi-Role Tailoring</strong></td><td class="win">Master CV Archive + per-experience branches + live JD keyword audit</td><td>Duplicate design pages with no shared experience lineage or ATS check</td></tr>
         <tr><td><strong>Sign-Up &amp; Privacy</strong></td><td class="win">No account required (GDPR Local-First)</td><td>Account required; designs stored in cloud</td></tr>
@@ -73,13 +76,12 @@ export const onRequestGet: PagesFunction = async context => {
     path: '/en/alternatives/canva',
     active: 'canva',
     title: 'Free ATS-Safe Canva Resume Alternative — PDF & Word | NoteCV',
-    desc: 'Why Canva resumes fail ATS parsers and how NoteCV fixes it: 200 ATS-clean templates (US Letter & A4), automatic 1-page reflow, Master CV branching, and free PDF & Word export.',
+    desc: `Why Canva resumes fail ATS parsers and how NoteCV fixes it: ${TPL_N} ATS-clean templates (US Letter & A4), automatic 1-page reflow, Master CV branching, and free PDF & Word export.`,
     crumbs: [
       { name: 'NoteCV', url: '/' },
       { name: 'ATS-Safe Canva Alternative', url: '/en/alternatives/canva' },
     ],
     faqs: FAQS,
     body,
-    zhAlternatePath: '/zh',
   })
 }

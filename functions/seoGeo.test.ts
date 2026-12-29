@@ -1,16 +1,23 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { SITE_METRICS } from '../shared/siteMetrics'
 import { htmlToAgentMarkdown, prefersMarkdown } from './_markdown'
 import { isPrivateNoIndexPath, onRequest as middlewareOnRequest } from './_middleware'
 import { onRequestGet as getCommunitySub } from './community/[[path]]'
+import { onRequestGet as getDeDatenschutz } from './de/datenschutz'
+import { onRequestGet as getDeImpressum } from './de/impressum'
 import { onRequestGet as getDeGuide } from './de/lebenslauf-vorlagen'
 import { onRequestGet as getDocsIndex } from './docs/index'
 import { onRequestGet as getDocsSlug } from './docs/[slug]'
 import { onRequestGet as getCanvaAlt } from './en/alternatives/canva'
 import { onRequestGet as getFlowcvAlt } from './en/alternatives/flowcv'
+import { onRequestGet as getAtsTemplates } from './en/ats-resume-templates'
+import { onRequestGet as getFrConfidentialite } from './fr/confidentialite'
+import { onRequestGet as getFrMentions } from './fr/mentions-legales'
 import { onRequestGet as getFrGuide } from './fr/modele-cv-gratuit'
 import { onRequestGet as getJaGuide } from './ja/rirekisho'
+import { onRequestGet as getJianliIndex } from './jianli/index'
 import { onRequestGet as getKoGuide } from './ko/resume-templates'
 import { onRequestGet as getMaster } from './master'
 import { onRequestGet as getSitemap } from './sitemap.xml'
@@ -149,6 +156,83 @@ describe('P0 Native 6-Language /t/:id Template Detail SSR', () => {
     expect(html).toContain(expectedA)
     expect(html).toContain(expectedB)
     expect(html).toContain('FAQPage')
+    expect(html).not.toContain('39 MCP')
+    expect(html).not.toContain('39개 MCP')
+    expect(html).not.toContain('39 MCP-Tools')
+    if (htmlLang === 'en' || htmlLang === 'de' || htmlLang === 'fr' || htmlLang === 'ko') {
+      const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
+      expect(ldMatch).not.toBeNull()
+      const graph = JSON.parse(ldMatch![1])['@graph'] as Array<{ '@type': string; keywords?: string; description?: string }>
+      const cw = graph.find(g => g['@type'] === 'CreativeWork')
+      expect(cw).toBeDefined()
+      expect(/\p{Script=Han}/u.test(cw!.keywords || '')).toBe(false)
+      expect(/\p{Script=Han}/u.test(cw!.description || '')).toBe(false)
+    }
+  })
+})
+
+describe('Reciprocal 6-locale hreflang, full intl template catalog & DE/FR legal pages', () => {
+  it.each([
+    ['/en/ats-resume-templates', getAtsTemplates],
+    ['/jianli', getJianliIndex],
+    ['/ja/rirekisho', getJaGuide],
+    ['/ko/resume-templates', getKoGuide],
+    ['/de/lebenslauf-vorlagen', getDeGuide],
+    ['/fr/modele-cv-gratuit', getFrGuide],
+  ] as const)('emits exact reciprocal 6-locale hreflang with ZERO duplicate langs on %s', async (path, handler) => {
+    const res = await handler({ request: new Request(`${ORIGIN}${path}`) } as any)
+    expect(res.status).toBe(200)
+    const html = await res.text()
+    const matches = [...html.matchAll(/<link\s+rel="alternate"\s+hreflang="([^"]+)"\s+href="([^"]+)"/g)]
+    const langs = matches.map(m => m[1])
+    expect(new Set(langs).size).toBe(langs.length)
+    expect(langs).toEqual(['en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'x-default'])
+  })
+
+  it('renders ALL language templates without 8-card truncation and localizes DE/FR footers', async () => {
+    const jaHtml = await (await getJaGuide({ request: new Request(`${ORIGIN}/ja/rirekisho`) } as any)).text()
+    expect((jaHtml.match(/<article class="tpl">/g) || []).length).toBe(SITE_METRICS.langCounts.ja)
+
+    const deHtml = await (await getDeGuide({ request: new Request(`${ORIGIN}/de/lebenslauf-vorlagen`) } as any)).text()
+    expect((deHtml.match(/<article class="tpl">/g) || []).length).toBe(SITE_METRICS.langCounts.de)
+    expect(deHtml).toContain('/de/impressum')
+    expect(deHtml).toContain('/de/datenschutz')
+    expect(deHtml).not.toContain('Global Guides')
+
+    const frHtml = await (await getFrGuide({ request: new Request(`${ORIGIN}/fr/modele-cv-gratuit`) } as any)).text()
+    expect((frHtml.match(/<article class="tpl">/g) || []).length).toBe(SITE_METRICS.langCounts.fr)
+    expect(frHtml).toContain('/fr/mentions-legales')
+    expect(frHtml).toContain('/fr/confidentialite')
+    expect(frHtml).not.toContain('Global Guides')
+  })
+
+  it.each([
+    ['/de/impressum', getDeImpressum, 'de', '§ 5'],
+    ['/de/datenschutz', getDeDatenschutz, 'de', 'DSGVO'],
+    ['/fr/mentions-legales', getFrMentions, 'fr', 'LCEN'],
+    ['/fr/confidentialite', getFrConfidentialite, 'fr', 'RGPD'],
+  ] as const)('renders native European legal compliance page %s', async (path, handler, lang, keyword) => {
+    const res = await handler({ request: new Request(`${ORIGIN}${path}`) } as any)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'self'")
+    const html = await res.text()
+    expect(html).toContain(`<html lang="${lang}">`)
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${path}">`)
+    expect(html).toContain(keyword)
+    expect(html).toContain('@notecv.com')
+  })
+
+  it('keeps public/llms.txt and public/llms-full.txt free of 200-template and 39-tool drift', () => {
+    const llms = readFileSync(resolve(process.cwd(), 'public/llms.txt'), 'utf8')
+    const llmsFull = readFileSync(resolve(process.cwd(), 'public/llms-full.txt'), 'utf8')
+    for (const txt of [llms, llmsFull]) {
+      expect(txt).toContain(String(SITE_METRICS.templateCount))
+      expect(txt).toContain(String(SITE_METRICS.mcpToolCount))
+      expect(txt).not.toMatch(/\b200\s+(?:official\s+|original\s+)?(?:flagship\s+)?templates\b/i)
+      expect(txt).not.toMatch(/\b39(?:-|\s+)tool/i)
+      expect(txt).toContain('/de/impressum')
+      expect(txt).toContain('/fr/confidentialite')
+    }
   })
 })
 
@@ -228,6 +312,12 @@ describe('GEO Accept:text/markdown Negotiation, X-Robots-Tag & Sitemap hreflang'
     expect(xml).toContain('<loc>https://notecv.com/fr/modele-cv-gratuit</loc>')
     expect(xml).toContain('<loc>https://notecv.com/en/alternatives/canva</loc>')
     expect(xml).toContain('<loc>https://notecv.com/en/alternatives/flowcv</loc>')
+    expect(xml).toContain('<loc>https://notecv.com/de/impressum</loc>')
+    expect(xml).toContain('<loc>https://notecv.com/de/datenschutz</loc>')
+    expect(xml).toContain('<loc>https://notecv.com/fr/mentions-legales</loc>')
+    expect(xml).toContain('<loc>https://notecv.com/fr/confidentialite</loc>')
+    expect(xml).toContain('<loc>https://notecv.com/jianli/jinrong-cpa</loc>')
+    expect(xml).not.toContain('/jianli/en-ats-reality-2026')
     expect(xml).not.toContain('/community/guides/')
     expect(xml).not.toContain('<loc>https://notecv.com/en</loc>')
   })
