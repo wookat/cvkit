@@ -1,8 +1,8 @@
-# cvkit
+﻿# cvkit
 
 **免登录即用的本地优先在线简历系统 · 全局简历母库 + 多版本条目 + 按岗位 JD 智能拼装 + Z Account 统一账户 + MCP / Agent 闭环。**
 
-- **唯一线上域名**：https://codecv.zalize.com（`resume.zalize.com` 已配置 301 重定向至此）
+- **唯一线上域名**：https://notecv.com（`resume.zalize.com` 与 `codecv.zalize.com` 均已 301 重定向至此）
 - **统一账户中心**：Z Account（`https://account.zalize.com`，`.zalize.com` 跨子域 Cookie SSO + Ed25519 JWKS 无状态验签）
 - **Cloudflare 部署**：Pages 项目 `cvkit`（D1：`codecv-db`，KV：`UPSTASH_KV`，Service Binding：`RENDERER -> cvkit-render`、`ZACCOUNT -> zalize-account`）
 - **唯一维护仓库**：`https://github.com/wookat/cvkit`
