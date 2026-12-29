@@ -105,8 +105,65 @@ export function evaluateLayoutMetrics(metrics, targetPages = 1) {
 const LEGACY_LEAK_RE = /codecv|acmenlei|小C|掘金签约作者|xxxx|XX大学|XX公司|XXXX-XX/i
 const SLOP_RE = /负责日常工作|精通\s*Office|熟练使用办公软件|性格开朗|抗压能力强|Responsible for daily tasks/i
 const BILINGUAL_HEADING_RE = /^##\s+.+\s*\/\s*(?:Education|Work Experience|Experience|Projects|Skills|Summary|教育背景|工作经历|实习经历|项目经历|专业技能|个人简介)/gim
+const ACADEMIC_CITATION_LINE_RE =
+  /\[(?:[A-Z]\d+|\d+)\]|(?:^|\W)(?:DOI|arXiv|IEEE|ACM|NeurIPS|ICML|ICLR|CVPR|ECCV|ICCV|ACL|EMNLP|AAAI|Nature|Science|Cell|Lancet|NEJM|JAMA|SOSP|OSDI|SIGMOD|VLDB|PLDI|POPL|NSDI|Circulation|PNAS|JACM|TOCS|TOPLAS|TPAMI|TDSC|TMI|MICCAI|Bioinformatics|et\s+al\.|Proc\.|Trans\.|Vol\.|pp\.\s*\d)/i
+const ACADEMIC_BIBLIO_LINE_RE =
+  /(?:["“][^"”]{16,}["”]|\*[^*]{8,}\*|\b(?:19|20)\d{2}\b.*(?:\b[A-Z]\.\s+[A-Z][a-z]+|\b[A-Z][a-z]+,\s*[A-Z]\.))/
+const SKILL_DOT_BAR_RE = /[●○★☆▓▒]{3,}/
 
-export function checkContentPurity(md, lang = 'zh') {
+const GATE_VISUAL_ARCHETYPES = new Set([
+  'sidebar-dark-left',
+  'sidebar-tint-left',
+  'sidebar-right-rail',
+  'editorial-magazine',
+  'fr-cv-moderne',
+  'dark-right-elegant',
+  'diagonal-accent-eu',
+  'industrial-nameplate',
+  'banner-split-body',
+  'cn-bento-card',
+  'qiufeng-banner-split',
+  'halftone-sand-split',
+  'jp-rirekisho-grid',
+  'kr-profile-table',
+  'cn-official-table',
+])
+
+const GATE_STRICT_ARCHETYPES = new Set([
+  'ivy-classic',
+  'swiss-minimal',
+  'dense-pro',
+  'academic-latex',
+  'scholar-clean',
+  'medical-clinical',
+  'corporate-double-rule',
+  'silicon-mono',
+  'readcv-editorial',
+])
+
+function resolveGateAtsTier(sp) {
+  if (sp?.atsTier === 'strict' || sp?.atsTier === 'compatible' || sp?.atsTier === 'visual') {
+    return sp.atsTier
+  }
+  if (sp?.ats === false) return 'visual'
+  const arch = String(sp?.archetype || '').trim()
+  if (arch) {
+    if (GATE_VISUAL_ARCHETYPES.has(arch)) return 'visual'
+    if (GATE_STRICT_ARCHETYPES.has(arch)) return 'strict'
+    return 'compatible'
+  }
+  return sp?.ats === true ? 'strict' : 'compatible'
+}
+
+function isAcademicWhitelistContext(opts = {}) {
+  return (
+    opts.scenarioGroup === 'phd-academic' ||
+    opts.scenarioGroup === 'grad-school' ||
+    opts.industry === 'medical-edu-law'
+  )
+}
+
+export function checkContentPurity(md, lang = 'zh', opts = {}) {
   const text = String(md || '')
   const reasons = []
 
@@ -142,8 +199,17 @@ export function checkContentPurity(md, lang = 'zh') {
   if (lang === 'zh') {
     if (hanCount < 120) reasons.push(`zh template has too few Chinese chars (${hanCount})`)
     if (hangulCount > 5) reasons.push(`zh template contains Hangul (${hangulCount})`)
-    // Catch disguised English resumes labeled zh
-    const longEnSentences = stripped.match(/\b[A-Za-z]{3,}(?:\s+[A-Za-z]{2,}){10,}\b/g) ?? []
+    // Catch disguised English resumes labeled zh while exempting authentic academic/medical publication citations
+    const allowAcademic = isAcademicWhitelistContext(opts)
+    const proseOnly = stripped
+      .split(/\r?\n/)
+      .filter(line => {
+        if (ACADEMIC_CITATION_LINE_RE.test(line)) return false
+        if (allowAcademic && ACADEMIC_BIBLIO_LINE_RE.test(line)) return false
+        return true
+      })
+      .join('\n')
+    const longEnSentences = proseOnly.match(/\b[A-Za-z]{3,}(?:\s+[A-Za-z]{2,}){10,}\b/g) ?? []
     if (longEnSentences.length >= 3) {
       reasons.push(`zh template contains ${longEnSentences.length} long English prose sentences`)
     }
@@ -164,6 +230,63 @@ export function checkContentPurity(md, lang = 'zh') {
   }
 
   return { ok: reasons.length === 0, reasons }
+}
+
+export function runContentGateV2(manifest = [], seedsMap = new Map()) {
+  const readSeedContent = id => {
+    const raw = seedsMap instanceof Map ? seedsMap.get(id) : seedsMap?.[id]
+    if (typeof raw === 'string') return raw
+    if (raw && typeof raw === 'object' && typeof raw.content === 'string') return raw.content
+    return ''
+  }
+
+  const failures = []
+  for (const sp of manifest) {
+    const id = String(sp?.id || '')
+    const lang = String(sp?.lang || 'zh')
+    const reasons = []
+
+    // (a) Non-CJK templates (en/de/fr) must NOT declare Noto Serif SC
+    if (lang === 'en' || lang === 'de' || lang === 'fr') {
+      const fonts = [sp.font, sp.bodyFont, sp.headingFont].filter(Boolean).join(' ')
+      if (/Noto\s+Serif\s+SC/i.test(fonts)) {
+        reasons.push(`non-CJK (${lang}) template declares Noto Serif SC`)
+      }
+    }
+
+    // (b) Strict ATS or Western/CN templates must NOT contain Unicode dot/star/block skill bars
+    const atsTier = resolveGateAtsTier(sp)
+    const md = readSeedContent(id)
+    if (
+      md &&
+      (atsTier === 'strict' || lang === 'en' || lang === 'de' || lang === 'fr' || lang === 'zh') &&
+      SKILL_DOT_BAR_RE.test(md)
+    ) {
+      reasons.push(`contains Unicode dot/star skill bar (${atsTier}/${lang})`)
+    }
+
+    // (c) US, UK, or Japanese Shokumu-keirekisho templates must NOT default to hasPhoto: true
+    // (Japanese Rirekisho legitimately requires 証明写真 even when rendered with clean jp-shokumu skin)
+    const isJpShokumu =
+      (sp.archetype === 'jp-shokumu' && !/rirekisho/i.test(id)) || /shokumu/i.test(id)
+    if (
+      sp.hasPhoto === true &&
+      (sp.region === 'us' || /(?:^|_)uk(?:_|$)/i.test(id) || isJpShokumu)
+    ) {
+      reasons.push(`regional photo violation: hasPhoto=true not allowed for region=${sp.region || 'n/a'} archetype=${sp.archetype || 'n/a'}`)
+    }
+
+    if (reasons.length > 0) {
+      failures.push({ id, reasons })
+    }
+  }
+
+  return {
+    ok: failures.length === 0,
+    total: manifest.length,
+    passed: manifest.length - failures.length,
+    failures,
+  }
 }
 
 function normalizeForShingles(text) {
@@ -317,7 +440,10 @@ const PAGED_MEASURE_SCRIPT = `(paperH) => {
         if (!(child instanceof HTMLElement)) continue;
         if (child.getAttribute('data-cv-avatar') === '1' && child.style.position === 'absolute') continue;
         if (child.getAttribute('data-cv-layer') === 'watermark' || child.getAttribute('data-cv-layer') === 'floating') continue;
-        if (child.classList.contains('resume-module') || child.tagName === 'UL' || child.tagName === 'OL' || child.tagName === 'TBODY') {
+        const isBlockMain =
+          child.classList.contains('main-layout') &&
+          window.getComputedStyle(child).display === 'block';
+        if (child.classList.contains('resume-module') || isBlockMain || child.tagName === 'UL' || child.tagName === 'OL' || child.tagName === 'TBODY') {
           walk(child);
         } else {
           out.push(child);
@@ -653,6 +779,7 @@ async function runCli() {
         nextCat[sp.id] = {
           name: sp.name,
           nameEn: sp.nameEn,
+          ...(sp.nameLocal ? { nameLocal: sp.nameLocal } : {}),
           slug: `cv-${sp.id}`,
           archetype: sp.archetype,
           tier: 'flagship',
@@ -665,6 +792,8 @@ async function runCli() {
           hasPhoto: Boolean(sp.hasPhoto),
           pages: sp.pages,
           ats: sp.ats !== false,
+          ...(sp.atsTier ? { atsTier: sp.atsTier } : {}),
+          ...(sp.qualityTier ? { qualityTier: sp.qualityTier } : {}),
           defaultPaper: sp.defaultPaper,
           primaryColor: sp.primaryColor,
           primaryBgColor: sp.primaryBgColor,
@@ -672,7 +801,9 @@ async function runCli() {
           lineHeight: sp.lineHeight,
           recommendWeight: sp.recommendWeight,
           tags: sp.tags,
+          ...(sp.tagsLocal ? { tagsLocal: sp.tagsLocal } : {}),
           desc: sp.desc,
+          ...(sp.descEn ? { descEn: sp.descEn } : {}),
         }
       }
       writeFileSync(CATALOG_PATH, `${JSON.stringify(nextCat, null, 2)}\n`, 'utf8')
@@ -688,20 +819,37 @@ async function runCli() {
   }
 
   if (cmd === 'audit-content') {
-    const failures = []
+    const failureMap = new Map()
+    const pushFailure = (id, reasons) => {
+      const list = failureMap.get(id) ?? []
+      list.push(...reasons)
+      failureMap.set(id, list)
+    }
     const shinglesMap = []
+    const seedsMap = new Map()
     for (const sp of selected) {
       const seedFile = join(TPL_DIR, `${sp.id}.json`)
       if (!existsSync(seedFile)) {
-        failures.push({ id: sp.id, reasons: ['missing seed file'] })
+        pushFailure(sp.id, ['missing seed file'])
         continue
       }
       const seed = JSON.parse(readFileSync(seedFile, 'utf8'))
       const md = String(seed.content || '')
-      const purity = checkContentPurity(md, sp.lang)
-      if (!purity.ok) failures.push({ id: sp.id, reasons: purity.reasons })
+      seedsMap.set(sp.id, md)
+      const purity = checkContentPurity(md, sp.lang, {
+        scenarioGroup: sp.scenarioGroup,
+        industry: sp.industry,
+      })
+      if (!purity.ok) pushFailure(sp.id, purity.reasons)
       shinglesMap.push({ id: sp.id, shingles: buildShingles(md, 5) })
     }
+
+    const gateV2 = runContentGateV2(selected, seedsMap)
+    for (const gf of gateV2.failures) {
+      pushFailure(gf.id, gf.reasons.map(r => `[gate-v2] ${r}`))
+    }
+
+    const failures = Array.from(failureMap.entries()).map(([id, reasons]) => ({ id, reasons }))
 
     // Pairwise n-gram duplicate check across selected seeds
     const dupPairs = []
@@ -714,10 +862,16 @@ async function runCli() {
       }
     }
 
-    const summary = { total: selected.length, passed: selected.length - failures.length, failures, dupPairs }
+    const summary = {
+      total: selected.length,
+      passed: selected.length - failures.length,
+      failures,
+      gateV2: { passed: gateV2.passed, total: gateV2.total, failedCount: gateV2.failures.length },
+      dupPairs,
+    }
     if (jsonOut) console.log(JSON.stringify(summary, null, 2))
     else {
-      console.log(`audit-content: ${summary.passed}/${summary.total} passed, dupPairs=${dupPairs.length}`)
+      console.log(`audit-content: ${summary.passed}/${summary.total} passed (gate-v2 failed=${gateV2.failures.length}), dupPairs=${dupPairs.length}`)
       for (const f of failures) console.log(`  FAIL ${f.id}: ${f.reasons.join('; ')}`)
       for (const d of dupPairs.slice(0, 20)) console.log(`  DUP  ${d.a} <-> ${d.b} (sim=${d.sim})`)
     }

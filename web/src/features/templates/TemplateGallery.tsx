@@ -1,7 +1,13 @@
-// 旗舰模板社区：官方旗舰 (240) · 社区原创 · 我的收藏 | 四态排序（默认推荐/猜你喜欢/使用最多/最热门）| 正交五维筛选（6 纯语种 × 6 版式结构 × 8 场景 × 7 行业 × 7 风格）
+// 旗舰模板社区：官方旗舰 · 社区原创皮肤 · 我的收藏 | 地区自适应排序 + 三级诚实 ATS 徽章 + 原生语种标题
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { detectRegionProfile, readEdgeGeoCountry } from '../../../../shared/localeRegion'
-import { DEFAULT_TEMPLATE_ID, type TemplateLang } from '../../../../shared/templateCatalogMeta'
+import { detectRegionProfile, readEdgeGeoCountry, type RegionSortPolicy } from '../../../../shared/localeRegion'
+import {
+  DEFAULT_TEMPLATE_ID,
+  getLocalizedTemplateName,
+  getTemplateAtsTier,
+  type AtsTier,
+  type TemplateLang,
+} from '../../../../shared/templateCatalogMeta'
 import type { CommunityTemplateItem, TemplateStatEntry } from '../../../../shared/types'
 import { useFeedback } from '../../components/Feedback'
 import QuickImportButton from '../../components/QuickImportButton'
@@ -21,6 +27,7 @@ import {
   INDUSTRY_AXES,
   LAYOUT_FAMILY_IDS,
   matchCatalogEntry,
+  resolveScenarioGroup,
   SCENARIO_AXES,
   SCENARIO_PRESETS,
   sortTemplates,
@@ -32,13 +39,152 @@ import {
   type TemplateSortMode,
 } from './taxonomy'
 
+export interface GalleryFilterState extends TemplateFilterState {
+  atsTier?: AtsTier
+  newGrad?: boolean
+  ukAu2Page?: boolean
+  visualSidebar?: boolean
+}
+
+export interface GalleryQuickPreset {
+  id: string
+  labelZh: string
+  labelEn: string
+  filter: GalleryFilterState
+}
+
 function stripInternalLangPrefix(name: string): string {
   return name.replace(/^(?:EN|JP|JA|KR|KO|DE|FR|CN|DACH)\s+/i, '').trim()
 }
 
-function getLocalizedTplTitle(meta: CatalogEntry, isZh: boolean): string {
-  if (!isZh && meta.nameEn) return stripInternalLangPrefix(meta.nameEn)
-  return meta.name
+export function getLocalizedTplTitle(meta: CatalogEntry, locale: string): string {
+  const raw = getLocalizedTemplateName(meta, locale)
+  const loc = (locale || 'en').toLowerCase()
+  if (loc === 'zh' || loc.startsWith('zh-')) return raw
+  return stripInternalLangPrefix(raw)
+}
+
+export function getAtsBadgeSpec(
+  tier: AtsTier,
+  isZh: boolean,
+): { label: string; shortLabel: string; className: string } {
+  if (tier === 'strict') {
+    return {
+      label: isZh ? 'ATS 严苛单栏' : 'ATS-Strict',
+      shortLabel: isZh ? 'ATS 严苛单栏' : 'ATS-Strict',
+      className:
+        'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]',
+    }
+  }
+  if (tier === 'visual') {
+    return {
+      label: isZh ? '视觉直投（支持一源双生）' : 'Visual · Dual ATS Export',
+      shortLabel: isZh ? '视觉直投（支持一源双生）' : 'Visual · Dual ATS Export',
+      className:
+        'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]',
+    }
+  }
+  return {
+    label: isZh ? 'ATS 兼容' : 'ATS-Friendly',
+    shortLabel: isZh ? 'ATS 兼容' : 'ATS-Friendly',
+    className: 'bg-[var(--accent-soft)] text-[var(--accent-fg)] border border-transparent',
+  }
+}
+
+export function matchGalleryFilter(
+  id: string,
+  meta: CatalogEntry,
+  filter: GalleryFilterState,
+): boolean {
+  if (!matchCatalogEntry(meta, filter)) return false
+  if (filter.atsTier && getTemplateAtsTier(meta) !== filter.atsTier) return false
+  if (filter.newGrad) {
+    const sg = resolveScenarioGroup(meta)
+    const isGradLike =
+      sg === 'campus-intern' ||
+      sg === 'grad-school' ||
+      /new_grad|intern|master|grad|campus|fellowship|mba/i.test(
+        `${id} ${meta.nameEn ?? ''} ${meta.scenarioId ?? ''}`,
+      )
+    if (!isGradLike) return false
+  }
+  if (filter.ukAu2Page) {
+    const isUkAu =
+      meta.defaultPaper === 'a4' &&
+      ((meta.pages ?? 1) >= 2 || /_uk_|_au_|london/i.test(`${id} ${meta.nameEn ?? ''}`))
+    if (!isUkAu) return false
+  }
+  if (filter.visualSidebar) {
+    const isVisual = getTemplateAtsTier(meta) === 'visual' || getLayoutFamily(meta.archetype) === 'sidebar'
+    if (!isVisual) return false
+  }
+  return true
+}
+
+export function sortGalleryTemplatesByRegion<T extends readonly [string, CatalogEntry]>(
+  entries: ReadonlyArray<T>,
+  policy: RegionSortPolicy,
+  stats: Readonly<Record<string, TemplateStatEntry>> = {},
+  preferredLang?: TemplateLang,
+  preferredPaper?: 'a4' | 'letter',
+): T[] {
+  const list = [...entries]
+  const baseScore = (id: string, meta: CatalogEntry) =>
+    (meta.recommendWeight ?? 80) + Math.min(8, Math.log1p(stats[id]?.uses ?? 0))
+
+  if (policy === 'strict-ats-first') {
+    const rankBucket = (meta: CatalogEntry): number => {
+      const tier = getTemplateAtsTier(meta)
+      const isSingle = getLayoutFamily(meta.archetype) === 'classic-single'
+      if (tier === 'strict' && !meta.hasPhoto && isSingle) return 0
+      if (tier === 'strict' && !meta.hasPhoto) return 1
+      if (tier === 'compatible' && !meta.hasPhoto) return 2
+      if (tier !== 'visual') return 3
+      return 4
+    }
+    list.sort((a, b) => {
+      const ba = rankBucket(a[1])
+      const bb = rankBucket(b[1])
+      if (ba !== bb) return ba - bb
+      const pa = preferredPaper && a[1].defaultPaper === preferredPaper ? 3 : 0
+      const pb = preferredPaper && b[1].defaultPaper === preferredPaper ? 3 : 0
+      const sa = baseScore(a[0], a[1]) + pa
+      const sb = baseScore(b[0], b[1]) + pb
+      if (Math.abs(sb - sa) > 1e-6) return sb - sa
+      return a[0].localeCompare(b[0])
+    })
+    return list
+  }
+
+  if (policy === 'native-first') {
+    const rankNative = (meta: CatalogEntry): number => {
+      const matchesLang = Boolean(preferredLang && meta.lang === preferredLang)
+      const compliant = !(meta.archetype === 'jp-shokumu' && meta.hasPhoto)
+      if (matchesLang && compliant) return 0
+      if (matchesLang) return 1
+      if (compliant) return 2
+      return 3
+    }
+    list.sort((a, b) => {
+      const ra = rankNative(a[1])
+      const rb = rankNative(b[1])
+      if (ra !== rb) return ra - rb
+      const sa = baseScore(a[0], a[1])
+      const sb = baseScore(b[0], b[1])
+      if (Math.abs(sb - sa) > 1e-6) return sb - sa
+      return a[0].localeCompare(b[0])
+    })
+    return list
+  }
+
+  // balanced-visual (CN / HK-TW-SG / EU): keep high-craft structural & classic single-column balanced
+  list.sort((a, b) => {
+    const sa = baseScore(a[0], a[1])
+    const sb = baseScore(b[0], b[1])
+    if (Math.abs(sb - sa) > 1e-6) return sb - sa
+    return a[0].localeCompare(b[0])
+  })
+  return list
 }
 
 function getLocalizedTplTags(
@@ -48,6 +194,9 @@ function getLocalizedTplTags(
   max = 3,
 ): string[] {
   if (isZh) return cleanCardTags(meta.tags ?? [], max)
+  if (meta.tagsLocal && meta.tagsLocal.length > 0) {
+    return meta.tagsLocal.slice(0, max)
+  }
   const out: string[] = []
   const layoutLbl = layoutLabels[getLayoutFamily(meta.archetype)]
   if (layoutLbl) out.push(layoutLbl)
@@ -74,15 +223,26 @@ const STYLE_EN_MAP: Readonly<Record<string, string>> = Object.fromEntries(
   STYLE_AXES.map(a => [a.id, a.labelEn]),
 )
 
-const GLOBAL_QUICK_PRESETS: ReadonlyArray<ScenarioPreset> = [
-  { id: 'sidebar', labelZh: '双栏侧边栏', labelEn: 'Sidebar & Split', filter: { layout: 'sidebar' } },
+export const GLOBAL_QUICK_PRESETS: ReadonlyArray<GalleryQuickPreset> = [
+  {
+    id: 'ats-single',
+    labelZh: 'ATS 严苛单栏',
+    labelEn: 'ATS Single-Column',
+    filter: { atsTier: 'strict', layout: 'classic-single' },
+  },
+  { id: 'new-grad', labelZh: '应届与实习', labelEn: 'New Grad & Intern', filter: { newGrad: true } },
+  { id: 'us-letter', labelZh: 'US Letter', labelEn: 'US Letter', filter: { letterOnly: true } },
+  { id: 'uk-au-2p', labelZh: '英澳 2 页 CV', labelEn: 'UK / AU 2-Page', filter: { ukAu2Page: true } },
+  { id: 'sidebar', labelZh: '视觉与双栏', labelEn: 'Visual & Sidebar', filter: { visualSidebar: true } },
   { id: 'tech', labelZh: '技术研发', labelEn: 'Tech & Eng', filter: { industry: 'tech-ai' } },
   { id: 'finance', labelZh: '金融与咨询', labelEn: 'Finance & Consulting', filter: { industry: 'finance-biz' } },
-  { id: 'product', labelZh: '产品与数据', labelEn: 'Product & Data', filter: { industry: 'product-data' } },
-  { id: 'design', labelZh: '设计与市场', labelEn: 'Design & Marketing', filter: { industry: 'design-media' } },
   { id: 'phd', labelZh: '学术与申博', labelEn: 'PhD & Academic', filter: { scenarioGroup: 'phd-academic' } },
+  { id: 'licensed', labelZh: '持证专技', labelEn: 'Licensed Pros', filter: { scenarioGroup: 'licensed-pro' } },
   { id: 'exec', labelZh: '高管与管理', labelEn: 'Executive', filter: { scenarioGroup: 'executive' } },
-  { id: 'multipage', labelZh: '2–3 页深度履历', labelEn: '2–3 Pages', filter: { multiPage: true } },
+]
+
+const ZH_EXTRA_PRESETS: ReadonlyArray<GalleryQuickPreset> = [
+  { id: 'licensed', labelZh: '持证专技（医护/律师/CPA）', labelEn: 'Licensed Pros', filter: { scenarioGroup: 'licensed-pro' } },
 ]
 
 const SORT_OPTIONS: ReadonlyArray<{ value: TemplateSortMode; labelKey: I18nKey }> = [
@@ -163,7 +323,7 @@ export default function TemplateGallery({
   const [stats, setStats] = useState<Record<string, TemplateStatEntry>>({})
   const [signalRev, setSignalRev] = useState(0)
   const [communityTpls, setCommunityTpls] = useState<CommunityTemplateItem[]>([])
-  const [filter, setFilter] = useState<TemplateFilterState>({ lang: defaultLang })
+  const [filter, setFilter] = useState<GalleryFilterState>({ lang: defaultLang })
   const [q, setQ] = useState('')
   const [activeScenario, setActiveScenario] = useState<string>('')
 
@@ -187,7 +347,13 @@ export default function TemplateGallery({
       .catch(() => {})
     api
       .communityTemplates()
-      .then(setCommunityTpls)
+      .catch(async () => {
+        const res = await fetch('/api/community/templates', { credentials: 'same-origin' })
+        return res.ok ? ((await res.json()) as CommunityTemplateItem[]) : []
+      })
+      .then(list => {
+        if (Array.isArray(list)) setCommunityTpls(list)
+      })
       .catch(() => {})
     api
       .templateStats()
@@ -212,19 +378,43 @@ export default function TemplateGallery({
     const query = q.trim().toLowerCase()
     const filtered = ALL_ENTRIES.filter(([id, t]) => {
       if (tab === 'favorites' && !favSet.has(id)) return false
-      if (!matchCatalogEntry(t, filter)) return false
+      if (!matchGalleryFilter(id, t, filter)) return false
       if (!query) return true
       return (
         t.name.toLowerCase().includes(query) ||
         (t.nameEn ?? '').toLowerCase().includes(query) ||
+        (t.nameLocal ?? '').toLowerCase().includes(query) ||
         id.toLowerCase().includes(query) ||
         (t.scenarioId ?? '').toLowerCase().includes(query) ||
         (t.desc ?? '').toLowerCase().includes(query) ||
-        (t.tags ?? []).some(x => x.toLowerCase().includes(query))
+        (t.descEn ?? '').toLowerCase().includes(query) ||
+        (t.tags ?? []).some(x => x.toLowerCase().includes(query)) ||
+        (t.tagsLocal ?? []).some(x => x.toLowerCase().includes(query))
       )
     })
+    if (sortMode === 'recommended') {
+      return sortGalleryTemplatesByRegion(
+        filtered,
+        regionProfile.regionSortPolicy,
+        stats,
+        regionProfile.preferredTemplateLang,
+        regionProfile.defaultPaper,
+      )
+    }
     return sortTemplates(filtered, sortMode, stats, affinity, browserLang)
-  }, [tab, favSet, filter, q, sortMode, stats, affinity, browserLang])
+  }, [
+    tab,
+    favSet,
+    filter,
+    q,
+    sortMode,
+    regionProfile.regionSortPolicy,
+    regionProfile.preferredTemplateLang,
+    regionProfile.defaultPaper,
+    stats,
+    affinity,
+    browserLang,
+  ])
 
   const shownCommunity = useMemo(() => {
     const query = q.trim().toLowerCase()
@@ -248,6 +438,10 @@ export default function TemplateGallery({
       filter.industry ||
       filter.style ||
       filter.layout ||
+      filter.atsTier ||
+      filter.newGrad ||
+      filter.ukAu2Page ||
+      filter.visualSidebar ||
       filter.withPhoto ||
       filter.multiPage ||
       filter.letterOnly ||
@@ -373,7 +567,7 @@ export default function TemplateGallery({
     setActiveScenario('')
   }
 
-  const applyScenario = (preset: ScenarioPreset) => {
+  const applyScenario = (preset: ScenarioPreset | GalleryQuickPreset) => {
     if (activeScenario === preset.id) {
       resetFilters()
       return
@@ -388,17 +582,27 @@ export default function TemplateGallery({
     () => ALL_ENTRIES.filter(([, meta]) => meta.lang === defaultLang).length,
     [defaultLang],
   )
-  const visiblePresets = useMemo(
-    () => (isMainlandZh ? SCENARIO_PRESETS.filter(p => p.id !== 'global-ja' && p.id !== 'global-ko') : GLOBAL_QUICK_PRESETS),
+  const visiblePresets: ReadonlyArray<GalleryQuickPreset> = useMemo(
+    () =>
+      isMainlandZh
+        ? [...SCENARIO_PRESETS.filter(p => p.id !== 'global-ja' && p.id !== 'global-ko'), ...ZH_EXTRA_PRESETS]
+        : GLOBAL_QUICK_PRESETS,
     [isMainlandZh],
   )
   const visibleScenarioAxes = useMemo(
-    () => (isMainlandZh ? SCENARIO_AXES : SCENARIO_AXES.filter(a => a.id !== 'public-sector' && a.id !== 'grad-school' && a.id !== 'campus-intern' && a.id !== 'social')),
+    () =>
+      isMainlandZh
+        ? SCENARIO_AXES
+        : SCENARIO_AXES.filter(a => a.id !== 'public-sector' && a.id !== 'grad-school' && a.id !== 'social'),
     [isMainlandZh],
   )
+  const communityTabLabel = isZh
+    ? `社区原创皮肤 (${communityTpls.length})`
+    : `Community Skins (${communityTpls.length})`
 
   const granularFilterCount =
     (filter.layout ? 1 : 0) +
+    (filter.atsTier ? 1 : 0) +
     (filter.scenarioGroup ? 1 : 0) +
     (filter.industry ? 1 : 0) +
     (filter.style ? 1 : 0) +
@@ -452,7 +656,7 @@ export default function TemplateGallery({
                 }}
                 options={[
                   { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
-                  { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
+                  { value: 'community', label: communityTabLabel },
                   { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
                 ]}
               />
@@ -473,9 +677,7 @@ export default function TemplateGallery({
               </button>
               {visiblePresets.map(preset => {
                 const selected = activeScenario === preset.id
-                const presetLabel = isMainlandZh
-                  ? preset.labelZh
-                  : wc.templates.presets[preset.id as keyof typeof wc.templates.presets] ?? preset.labelEn
+                const presetLabel = isMainlandZh ? preset.labelZh : preset.labelEn
                 return (
                   <button
                     key={preset.id}
@@ -509,7 +711,7 @@ export default function TemplateGallery({
                   }}
                   options={[
                     { value: 'official', label: tr('tpl.tabOfficial', { count: officialDefaultCount }) },
-                    { value: 'community', label: tr('tpl.tabCommunity', { count: communityTpls.length }) },
+                    { value: 'community', label: communityTabLabel },
                     { value: 'favorites', label: tr('tpl.tabFavorites', { count: favs.length }) },
                   ]}
                 />
@@ -566,6 +768,36 @@ export default function TemplateGallery({
                           <Button variant="ghost" size="xs" icon="x" onClick={close} aria-label={wc.common.close} />
                         </div>
                       </div>
+
+                    {/* ATS 兼容等级 */}
+                    <div className="space-y-1.5">
+                      <div className="text-[12px] font-medium text-[var(--ink-muted)]">
+                        {isZh ? 'ATS 解析等级' : 'ATS Compatibility'}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(['strict', 'compatible', 'visual'] as const).map(tier => {
+                          const selected = filter.atsTier === tier
+                          const badge = getAtsBadgeSpec(tier, isZh)
+                          return (
+                            <button
+                              key={tier}
+                              type="button"
+                              onClick={() => {
+                                setActiveScenario('')
+                                setFilter(prev => ({ ...prev, atsTier: selected ? undefined : tier }))
+                              }}
+                              className={`h-7 px-3 rounded-full text-[12px] cursor-pointer transition-colors ${
+                                selected
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)] font-medium'
+                                  : 'bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:border-[var(--brand-ring)]'
+                              }`}
+                            >
+                              {badge.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
 
                     {/* 版式结构（双栏侧边栏 / 通栏卡片 / 瑞士德式左栏 / 时间轴 / 日韩表格 / 单栏） */}
                     <div className="space-y-1.5">
@@ -742,7 +974,7 @@ export default function TemplateGallery({
                   >
                     <button
                       type="button"
-                      aria-label={`使用社区原创模板 ${item.name}`}
+                      aria-label={isZh ? `使用社区原创皮肤 ${item.name}` : `Use community skin ${item.name}`}
                       onMouseEnter={() => warmTemplate(baseId, baseMeta?.slug)}
                       onClick={() => {
                         warmTemplate(baseId, baseMeta?.slug)
@@ -761,7 +993,13 @@ export default function TemplateGallery({
                             style={{ backgroundColor: item.primaryColor }}
                           />
                         )}
-                        {item.customCss ? '自定义 CSS' : '社区原创'}
+                        {item.customCss
+                          ? isZh
+                            ? '自定义 CSS'
+                            : 'Custom CSS'
+                          : isZh
+                            ? '社区皮肤'
+                            : 'Community Skin'}
                       </span>
                     </div>
                   </div>
@@ -779,7 +1017,9 @@ export default function TemplateGallery({
                         </span>
                         <span className="truncate">by {item.authorName}</span>
                         {item.usesCount > 0 && (
-                          <span className="font-studio-mono shrink-0">{item.usesCount} 用</span>
+                          <span className="font-studio-mono shrink-0">
+                            {item.usesCount} {wc.common.usesUnit}
+                          </span>
                         )}
                       </div>
                       <Button
@@ -827,8 +1067,10 @@ export default function TemplateGallery({
         <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-x-3.5 sm:gap-x-5 lg:gap-x-6 gap-y-5 sm:gap-y-7">
           {shown.map(([id, t], idx) => {
             const isFav = favSet.has(id)
-            const tags = cleanCardTags(t.tags ?? [], 2)
-            const displayName = getLocalizedTplTitle(t, isZh)
+            const tags = getLocalizedTplTags(t, isZh, wc.templates.layouts, 2)
+            const displayName = getLocalizedTplTitle(t, locale)
+            const atsTier = getTemplateAtsTier(t)
+            const atsBadge = getAtsBadgeSpec(atsTier, isZh)
             const st = stats[id]
             return (
               <div key={id} className="group">
@@ -882,19 +1124,26 @@ export default function TemplateGallery({
                     {displayName}
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <span
+                        data-ats-tier={atsTier}
+                        title={atsBadge.label}
+                        className={`text-[10.5px] font-medium px-1.5 py-0.5 rounded-[var(--radius-sm)] truncate max-w-[168px] ${atsBadge.className}`}
+                      >
+                        {atsBadge.shortLabel}
+                      </span>
                       {t.lang !== defaultLang && (
                         <span className="font-studio-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
                           {LANG_LABEL_MAP[t.lang] ?? t.lang.toUpperCase()}
                         </span>
                       )}
-                      <span className="text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate">
-                        {!isZh
-                          ? (wc.templates.layouts[getLayoutFamily(t.archetype)] || INDUSTRY_EN_MAP[t.industry ?? ''] || STYLE_EN_MAP[t.style ?? ''] || 'ATS Clean')
-                          : (tags[0] || '通用版式')}
-                      </span>
+                      {tags[0] && (
+                        <span className="hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] truncate max-w-[110px]">
+                          {tags[0]}
+                        </span>
+                      )}
                       {st && st.uses > 0 && (
-                        <span className="hidden sm:inline font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
+                        <span className="hidden xl:inline font-studio-mono text-[10.5px] text-[var(--ink-muted)] shrink-0">
                           {st.uses} {wc.common.usesUnit}
                         </span>
                       )}
@@ -920,14 +1169,15 @@ export default function TemplateGallery({
       <Dialog
         open={dialogOpen}
         onClose={closePreview}
-        title={pvMeta ? getLocalizedTplTitle(pvMeta, isZh) : activeId ?? tr('tpl.title')}
+        title={pvMeta ? getLocalizedTplTitle(pvMeta, locale) : activeId ?? tr('tpl.title')}
         description={
           pvMeta
             ? [
+                getAtsBadgeSpec(getTemplateAtsTier(pvMeta), isZh).label,
                 LANG_LABEL_MAP[pvMeta.lang],
                 `${pvMeta.pages ?? 1}${!isZh ? 'P' : ' 页'}`,
                 pvMeta.defaultPaper === 'letter' ? 'US Letter' : 'A4',
-                ...getLocalizedTplTags(pvMeta, isZh, wc.templates.layouts, 3),
+                ...getLocalizedTplTags(pvMeta, isZh, wc.templates.layouts, 2),
               ].join(' · ')
             : undefined
         }
@@ -987,7 +1237,7 @@ export default function TemplateGallery({
                           : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                       }`}
                     >
-                      <div className="truncate">{getLocalizedTplTitle(t, isZh)}</div>
+                      <div className="truncate">{getLocalizedTplTitle(t, locale)}</div>
                       <div
                         className={`text-[11px] truncate mt-0.5 ${
                           active ? 'text-[var(--accent-fg)]/80' : 'text-[var(--ink-muted)]'

@@ -1,0 +1,29 @@
+{
+  "name": "Jake's LaTeX 经典美式 SWE 单栏",
+  "nameEn": "Jake's Resume LaTeX SWE (US Letter)",
+  "slug": "cv-fg_266_en_jakes_latex_swe",
+  "archetype": "academic-latex",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "global-us-uk",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "academic",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Georgia",
+  "lineHeight": 21,
+  "tags": [
+    "Jake's Resume",
+    "LaTeX SWE",
+    "US Letter",
+    "Strict ATS"
+  ],
+  "description": "Authentic Jake's Resume LaTeX single-column US Letter SWE template: zero icons, zero photo, strict ATS parsing, Education + Experience + Projects + Technical Skills.",
+  "content": "::: header\n# Connor McAllister\n512-555-0266 | connor.mcallister@example.com | [linkedin.com/in/connormcallister-swe](https://linkedin.com/in/connormcallister-swe) | [github.com/cmcallister-dev](https://github.com/cmcallister-dev)\n:::\n\n## Education\n{74L 26R} **The University of Texas at Austin** || Austin, TX\n{74L 26R} *Bachelor of Science in Computer Science (GPA: 3.84/4.00)* || Aug 2018 – May 2022\n\n## Experience\n{74L 26R} **Software Engineer II, Backend Infrastructure** || Jun 2023 – Present\n{74L 26R} *Clearpath Billing Systems* || Austin, TX\n- Designed a high-throughput invoice pipeline in `Go` and `Kafka` processing 1.9M daily webhook events with zero duplicate charges via idempotent PostgreSQL ledger keys.\n- Rewrote hot-path SQL aggregations and added composite partial indexes on a 1.4B-row transactions table, cutting p95 billing dashboard latency from 1,420ms to 165ms (-88%).\n- Built shadow-traffic replay and `Testcontainers` integration suites in `GitHub Actions`, reducing production rollbacks from 7 per quarter to 1.\n- Migrated 14 stateless Go services to `AWS EKS` ARM64 Graviton nodes with HPA, cutting monthly compute spend by $28,400 (-33%), and shipped a webhook replay CLI cutting support escalations 47%.\n\n{74L 26R} **Software Engineer I, Platform APIs** || Jul 2022 – May 2023\n{74L 26R} *Brazos Cloud Technologies* || Austin, TX\n- Built multi-tenant OAuth 2.0 / OIDC token exchange and RBAC middleware (`TypeScript`, `Node.js`) serving 480 enterprise workspaces; added `Redis` caching cutting PostgreSQL peak CPU from 78% to 31%.\n- Instrumented `OpenTelemetry` tracing and `Grafana` alerts across 9 core APIs (-42% triage time), shipped `Redis` token-bucket rate limiting for SOC 2 Type II, and earlier built a staging schema-drift CLI (Intern, Summer 2021).\n\n## Projects\n{74L 26R} **GraftKV** | *Go, Raft, BoltDB, gRPC, Docker* || Jan 2025 – Present\n- Implemented a 3-node Raft KV store with log compaction and linearizable reads; benchmarked 48K reads/s & 19.5K writes/s at <6.4ms p99 under chaos tests.\n\n{74L 26R} **QueryLens** | *TypeScript, React, PostgreSQL, WebAssembly* || Aug 2024 – Dec 2024\n- Built a browser-based PostgreSQL `EXPLAIN ANALYZE` flame-graph inspector flagging sequential scans and skew (310+ GitHub stars, 1,800 MAU).\n\n## Technical Skills\n- **Languages:** `Go`, `TypeScript`, `Python`, `Java`, `SQL (PostgreSQL)`, `C`, `Bash`\n- **Frameworks & APIs:** `gRPC`, `Node.js`, `Express`, `React`, `GraphQL`, `REST`, `Protobuf`\n- **Infrastructure & Tools:** `AWS (EKS, RDS, SQS, S3)`, `Docker`, `Kubernetes`, `Terraform`, `Kafka`, `Redis`, `GitHub Actions`, `OpenTelemetry`, `Prometheus`, `Linux`\n"
+}

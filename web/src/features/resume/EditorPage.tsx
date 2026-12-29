@@ -16,7 +16,7 @@ import { useFeedback } from '../../components/Feedback'
 import LoginPromptModal from '../../components/LoginPromptModal'
 import ResumeThumb from '../../components/ResumeThumb'
 import { api, ApiError } from '../../core/api/client'
-import { DEFAULT_TEMPLATE_ID } from '../../../../shared/templateCatalogMeta'
+import { DEFAULT_TEMPLATE_ID, getTemplateAtsTier } from '../../../../shared/templateCatalogMeta'
 import { useAuth } from '../../core/auth'
 import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
@@ -323,7 +323,7 @@ export default function EditorPage({
     }
   }, [md])
 
-  const { exporting, exportCloud, exportMarkdown, exportDocx, printPdf } = useResumeExport({
+  const { exporting, exportCloud, exportDualPdf, exportMarkdown, exportDocx, printPdf } = useResumeExport({
     md,
     tplId,
     meta,
@@ -2451,6 +2451,8 @@ export default function EditorPage({
         onAskAi={prompt => launchAgent({ prompt, autoSend: true })}
         onPrintPdf={printPdf}
         onExportCloud={kind => void exportCloud(kind)}
+        onExportDualPdf={() => void exportDualPdf()}
+        templateAtsTier={meta ? getTemplateAtsTier(meta) : undefined}
         onExportMd={exportMarkdown}
         onExportDocx={() => void exportDocx()}
         onInspectElements={() => preview.current?.inspectElements() ?? {}}

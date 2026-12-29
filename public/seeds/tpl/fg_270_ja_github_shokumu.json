@@ -1,0 +1,29 @@
+{
+  "name": "日本 GitHub 风高级后端/SRE 职务经历书",
+  "nameEn": "JP GitHub-Style Backend/SRE Shokumu (2-Page)",
+  "slug": "cv-fg_270_ja_github_shokumu",
+  "archetype": "jp-shokumu",
+  "tier": "flagship",
+  "lang": "ja",
+  "region": "jp",
+  "scenarioId": "global-japan",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "structured",
+  "hasPhoto": false,
+  "pages": 2,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Noto Sans JP",
+  "lineHeight": 22,
+  "tags": [
+    "職務経歴書",
+    "無写真準拠",
+    "GitHub/Zenn",
+    "SRE / Backend"
+  ],
+  "description": "日本のメガベンチャー・自社開発IT企業向けGitHub/Markdownスタイルの無写真2ページ職務経歴書。Zenn/Qiita発信・技術年数・以上表記を完備。",
+  "content": "::: header\n{60L 40R} **職務経歴書** || 2026年12月15日現在\n# 吉田 拓真\nふりがな：よしだ たくま ｜ シニアバックエンドエンジニア / SRE（Go・Kubernetes・高信頼基盤）\n:location: 東京都渋谷区 · :phone: 090-0000-0270 · :email: takuma.yoshida@example.jp\n:github: [github.com/tyoshida-sre](https://github.com/tyoshida-sre) · :zenn: [zenn.dev/tyoshida_infra](https://zenn.dev/tyoshida_infra) · :qiita: [qiita.com/tyoshida_go](https://qiita.com/tyoshida_go)\n:::\n\n## 職務要約\n自社開発SaaSおよび大規模Webサービスにて約8年間、バックエンド開発とSREに従事してまいりました。直近4年間は認証・決済基盤のシニアSRE兼リードとして、Go製マイクロサービスの高速化、Kubernetes冗長化、OpenTelemetry導入、クラウド原価最適化（FinOps）を主導しております。計測に基づく障害予防と開発生産性の両立が強みです。\n\n## 職務経歴\n\n{66L 34R} **株式会社クリアゲート・テクノロジー** || 2022年10月 ～ 現在（正社員）\n事業内容：法人向けクラウド認証・APIゲートウェイおよび請求基盤SaaSの開発・運営｜従業員数：340名\n**所属・役職：** プラットフォーム基盤本部 シニアバックエンドエンジニア / SREリード（メンバー5名統括）\n- **【担当領域】** 月間28億リクエストを捌く認証・認可API基盤（Go / gRPC / AWS EKS）の設計、SLI/SLO運用、障害指揮、TerraformによるIaC標準化および原価管理を担当。\n- **【主な成果】**\n  - 認証トークン検証レイヤーのホットパスを分析し、インメモリLRUキャッシュとRedis Cluster読み取り分散を導入。ピーク時スループットを **4,200 RPS → 12,500 RPS（約3倍）** へ拡張、p99レイテンシを **310ms → 42ms（-86%）** へ改善。\n  - OpenTelemetry・Grafana Tempo・Prometheusによる分散トレーシングとエラーバジェット運用を全42サービスへ展開。重大障害（Sev-1）の年間発生件数を6件から **0件** に抑え、年間稼働率 **99.995%** を達成。\n  - AWS EKSのGraviton4移行、Karpenterによるスポット自動最適化、S3ライフサイクル見直しを主導し、インフラ月額コストを **約320万円（-31%）削減**。\n  - 開発者向け内部ポータルと自動カナリアリリース基盤（Argo Rollouts）を構築し、全社デプロイ頻度を週4回から **1日18回** へ向上、ロールバック所要時間を25分から **90秒** へ短縮。\n\n{66L 34R} **株式会社ミナトデジタル・コマース** || 2020年4月 ～ 2022年9月（正社員）\n事業内容：アパレル・ライフスタイル特化型ECモールおよび物流連携プラットフォーム運営｜従業員数：610名\n**所属・役職：** 基盤開発部 バックエンドエンジニア\n- **【担当領域】** 会員480万人規模のEC注文・在庫・決済マイクロサービス（Go / Rails / Aurora）の設計開発、セール前負荷試験、DBチューニングを担当。\n- **【主な成果】**\n  - 年末セール時に頻発していた在庫引当デッドロックに対し、Redis Luaによる先着枠制御とAmazon SQS非同期注文確定へ刷新。同時アクセス前年比2.6倍環境で **注文エラー率0.01%未満・無停止完走** を実現。\n  - 注文履歴テーブル（約3.8億件）のパーティショニングと遅いSQL上位30件のインデックス再設計を実施し、Aurora Writer CPU使用率を88%から **39%** へ低減。\n  - k6による自動負荷テストをGitHub Actionsへ組み込み、性能退行をマージ前に検知する品質ゲートを確立。\n\n{66L 34R} **株式会社ネクストフィールド・システムズ** || 2018年4月 ～ 2020年3月（正社員）\n事業内容：中堅企業向け業務Webシステム受託開発およびクラウド移行支援｜従業員数：160名\n**所属・役職：** クラウドソリューション部 ソフトウェアエンジニア\n- **【担当領域】** 物流・製造顧客向け受発注Webシステム（Java / Spring Boot / PostgreSQL / AWS）の設計・実装・保守運用。\n- **【主な成果】** オンプレミス基幹バッチのAWS ECS移行とSQL並列化で夜間処理時間を3時間40分から **48分** へ短縮し、監視手順標準化で夜間オンコール対応を **65%削減**。\n\n## 技術スタック（実務年数）\n\n| カテゴリ | 技術・ツール | 実務年数 | 担当レベル・補足 |\n| :--- | :--- | :---: | :--- |\n| 言語・フレームワーク | Go / Ruby (Rails) / Java (Spring Boot) / TypeScript | 8年 | Goによる高トラフィック基盤の設計・性能プロファイリング主導 |\n| クラウド・コンテナ | AWS (EKS, Aurora, SQS, Lambda) / Kubernetes / Docker | 6年 | マルチAZ冗長設計・Karpenter最適化・FinOps原価削減 |\n| IaC・CI/CD | Terraform / Argo CD / Argo Rollouts / GitHub Actions | 6年 | 再現可能な環境構築・自動カナリア・セキュリティスキャン統合 |\n| データベース・監視 | MySQL (Aurora) / PostgreSQL / Redis / OpenTelemetry / Grafana | 8年 | 実行計画解析・SLI/SLO運用・分散トレースによるボトルネック特定 |\n\n## 技術発信・OSS・資格\n- **技術発信：** ZennにてGo並行処理・Kubernetes障害対策・OpenTelemetry実践記事を38本公開（累計ストック・いいね **4,200+**）。SRE NEXT 2025 公募枠登壇。\n- **OSS活動：** 社内製Go分散レートリミッタおよびArgo Rollouts連携メトリクスエクスポーターを公開・メンテナンス。\n- **資格・語学：** CKA（Certified Kubernetes Administrator）／ AWS Certified Solutions Architect – Professional ／ 応用情報技術者 ／ TOEIC L&R 835点（英語一次ドキュメント・RFC読解および海外OSS Issue議論可）。\n\n## 自己PR\n**1. 定量計測（プロファイリング・トレース）を起点とした根本的な性能改善**\n推測に頼らずpprofやOpenTelemetryでボトルネックを可視化し、費用対効果の高い設計判断を徹底しております。現職でもAPIレイテンシ86%短縮と月額320万円の原価削減を同時達成いたしました。\n\n**2. 開発生産性と信頼性を両立するプラットフォームエンジニアリング**\nSREを単なる運用監視ではなく「開発者が安全かつ高速にリリースできる仕組みづくり」と位置づけ、自動カナリア配信や負荷テスト自動化を推進してまいりました。貴社においても事業成長を支える強固な技術基盤の進化に貢献いたします。\n\n{85L 15R} || 以上\n"
+}

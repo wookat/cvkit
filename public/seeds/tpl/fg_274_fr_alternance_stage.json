@@ -1,0 +1,29 @@
+{
+  "name": "法国高商/工程师学徒制与实习 CV（Alternance）",
+  "nameEn": "FR CV Alternance & Stage (A4)",
+  "slug": "cv-fg_274_fr_alternance_stage",
+  "archetype": "fr-cv-moderne",
+  "tier": "flagship",
+  "lang": "fr",
+  "region": "fr",
+  "scenarioId": "campus-intern",
+  "scenarioGroup": "campus-intern",
+  "industry": "product-data",
+  "style": "ribbon",
+  "hasPhoto": true,
+  "pages": 1,
+  "ats": false,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0F4C81",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "CV Alternance",
+    "Contrat d'apprentissage",
+    "Permis B",
+    "纯法语"
+  ],
+  "description": "CV français dédié aux candidatures en Alternance et Stage (Bac+4/5) avec rythme école/entreprise explicite, Permis B, Savoir-être et niveaux CECRL.",
+  "content": "::: cols\n::: header\n![photo](/images/avatars/eu-f.webp)\n# Inès Garnier\n**Candidate Alternance Data & Product Analyst**\nContrat d'apprentissage (12–24 mois)\nRythme : 3 semaines entreprise / 1 semaine école\n:location: Lyon & Paris (mobilité nationale)\n:phone: +33 6 00 00 02 74\n:email: ines.garnier@example.fr\n:linkedin: [in/ines-garnier-data](https://linkedin.com/in/ines-garnier-data)\n:github: [github.com/igarnier-analytics](https://github.com/igarnier-analytics)\nPermis B (véhiculée) · Disponible sept. 2026\n\n### Compétences Techniques\n- **Données :** `SQL` (`PostgreSQL`, `BigQuery`), `Python` (`pandas`, `scikit-learn`), `Excel` avancé\n- **BI & Produit :** `Power BI`, `Looker Studio`, `GA4`, `Figma`, `Notion`, `Jira`\n\n### Savoir-être\n- Curiosité produit et esprit d'analyse\n- Autonomie rapide en environnement agile\n- Sens de la synthèse et travail d'équipe\n\n### Langues (CECRL)\n- **Français :** Langue maternelle (C2)\n- **Anglais :** Courant (C1 — TOEIC 935)\n- **Espagnol :** Intermédiaire (B1)\n\n### Centres d'intérêt\n- Handball en club universitaire (capitaine, 6 ans)\n- Bénévolat soutien scolaire (Association AFEV Lyon)\n- Photographie urbaine et podcasts tech/économie\n:::\n|||\n## Accroche\nÉtudiante en Master 2 Data & Stratégie Digitale (emlyon / Centrale Lyon), je recherche un **contrat d'apprentissage de 12 à 24 mois** dès septembre 2026 (**rythme : 3 semaines entreprise / 1 semaine école**) en tant que Data / Product Analyst. Forte de deux stages en e-commerce et SaaS, je transforme les données utilisateurs en décisions produit mesurables.\n\n## Formation\n{72L 28R} **emlyon business school & Centrale Lyon** · MSc Data Science & Digital Business || 2025 – 2027\n- Spécialisation : Analyse produit, SQL/Python avancé, statistiques appliquées, gestion de projet Agile et RGPD.\n- Lauréate du Hackathon Data Retail Lyon 2025 (1re place sur 28 équipes — prévision de rupture de stock).\n\n{72L 28R} **Université Claude Bernard Lyon 1** · Licence MIASHS (Mention Bien) || 2022 – 2025\n- Mathématiques appliquées, probabilités, économétrie, bases de données relationnelles et programmation Python.\n\n## Expériences & Projets\n{70L 30R} **VerteLaine E-Commerce, Lyon** · Stagiaire Data & CRM Analyst (6 mois) || Mars 2025 – Août 2025\n- Automatisé le suivi hebdomadaire des ventes et cohortes clients sous `SQL` et `Power BI` pour 42 000 acheteurs actifs, réduisant le temps de reporting de 7 heures à 45 minutes par semaine.\n- Analysé le tunnel panier mobile (`GA4`, `Hotjar`) et proposé 3 simplifications de livraison qui ont relevé le taux de conversion checkout de +1,8 point (+115 k€ de GMV sur l'été).\n- Segmenté la base CRM (modèle RFM sous `Python`) pour réactiver 3 400 clients inactifs avec un taux d'ouverture de 34 % (+9 pts vs campagne générique).\n\n{70L 30R} **Kubeo SaaS RH, Paris** · Stagiaire Product Operations (3 mois) || Juin 2024 – Août 2024\n- Catégorisé 680 retours clients et tickets support dans `Notion` et `Linear` afin d'alimenter la priorisation trimestrielle des 2 Product Managers.\n- Rédigé 14 guides d'onboarding illustrés (`Figma`), faisant baisser les tickets de prise en main de 22 % chez les nouveaux comptes PME.\n\n{70L 30R} **Projet Académique — Prédiction d'attrition abonnés (Python & SQL)** || Oct. 2025 – Janv. 2026\n- Nettoyage d'un jeu de données de 120 000 abonnements et entraînement d'un modèle XGBoost (AUC 0,87) couplé à un tableau de bord `Looker Studio` recommandant des actions de rétention ciblées.\n\n{70L 30R} **Bureau des Étudiants (BDE) · Responsable Partenariats** || 2024 – 2025\n- Négocié 11 partenariats entreprises locaux générant 14 500 € de budget annuel pour financer 6 événements étudiants (900 participants).\n:::\n"
+}

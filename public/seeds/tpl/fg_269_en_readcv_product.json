@@ -1,0 +1,29 @@
+{
+  "name": "Read.cv 极简单栏产品设计师",
+  "nameEn": "Read.cv Linear Product Designer (US Letter)",
+  "slug": "cv-fg_269_en_readcv_product",
+  "archetype": "readcv-editorial",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "creative-portfolio",
+  "scenarioGroup": "overseas",
+  "industry": "design-media",
+  "style": "minimal",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#18181B",
+  "font": "Inter",
+  "lineHeight": 22,
+  "tags": [
+    "Read.cv Style",
+    "Product Designer",
+    "US Letter",
+    "Quiet Craft"
+  ],
+  "description": "Read.cv-inspired ultra-clean linear ATS resume for Staff Product Designers and Design Engineers — quiet typography, zero photo, sharp shipping craft.",
+  "content": "::: header\n# Naomi Sato\nStaff Product Designer · Design Systems, AI Authoring Tools & Interaction Craft\nSan Francisco, CA · naomi.sato@example.com · [naomisato.design](https://naomisato.design) · [github.com/naomisato-ui](https://github.com/naomisato-ui) · [linkedin.com/in/naomisato-design](https://linkedin.com/in/naomisato-design)\n:::\n\n## About\nStaff product designer and prototyper with 8 years building developer tools, collaborative editors, and multi-platform design systems; works directly in Figma and React/CSS to unify visual nuance, latency, and shipped quality.\n\n## Experience\n{74L 26R} **Loomworks Studio** · Staff Product Designer, Core Editor || May 2023 – Present\n- Lead interaction design for a browser-based collaborative document and diagramming canvas used by 1.4M monthly product and engineering teams.\n- Redesigned the inline command palette, keyboard grammar, and AI editing popover; cut median multi-block editing steps by 41% and lifted weekly AI retention to 63%.\n- Created *Loom Tokens*, syncing `Figma Variables` directly to `Tailwind` and `React` packages across 6 surfaces (-68% visual regression bugs) and mentored 4 designers on WCAG 2.2 AA craft.\n\n{74L 26R} **Cinder DevTools** · Senior Product Designer, Observability || Jun 2020 – Apr 2023\n- Owned IA and UI for real-time log search, trace flame graphs, and alert routing across 3,200 paying engineering organizations.\n- Simplified query-builder autocomplete after 35 SRE shadowing sessions, cutting average incident root-cause lookup from 11 min to 3.8 min.\n- Built 48 accessible data-dense primitives in `Figma` and `Storybook` (-35% frontend delivery time) and retired 19 duplicate legacy components.\n\n{74L 26R} **Fieldnote Digital** · Product Designer || Jul 2018 – May 2020\n- Shipped v1 iOS, macOS, and web reading/annotation clients (App Store Editor's Pick, 4.8★ across 9,400 ratings).\n- Designed custom serif/sans reading themes, margin-note threading, and offline sync, doubling paid annual subscriber conversion from 4.1% to 8.6%.\n\n## Selected Writing & Side Projects\n{74L 26R} **TypeScale Studio** — Open-source optical sizing & fluid typography inspector (`React`, `CSS`) || 2025\n- Interactive Latin/CJK line-height and tabular-numeral alignment tool across print and screen viewports (1,100+ GitHub stars).\n{74L 26R} **Designing Calm AI Interfaces** — Talk & Essay, Config Community Track || 2024\n- Case study on progressive disclosure, reversible diff previews, and latency masking in creative tools.\n\n## Education & Tools\n{74L 26R} **Rhode Island School of Design (RISD)** — B.F.A. in Graphic Design (Honors) || 2014 – 2018\n- **Tools & Code:** `Figma`, `React`, `TypeScript`, `CSS / Tailwind`, `Storybook`, `Framer`, `Linear`, `Git`, `WCAG 2.2 AA`\n"
+}

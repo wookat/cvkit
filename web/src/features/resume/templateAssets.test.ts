@@ -8,11 +8,11 @@ import catalogJson from '../templates/catalog.json'
 
 const CATALOG = catalogJson as unknown as Record<string, CatalogEntry>
 
-describe('265-Flagship proprietary templates, WebP covers, SEO alignment & asset hygiene', () => {
-  it('enforces exact 265 1:1 alignment across catalog.json, TPL_IDS, CSS skins, seeds, and true RIFF/WEBP covers', () => {
+describe('275-Flagship proprietary templates, WebP covers, SEO alignment & asset hygiene', () => {
+  it('enforces exact 275 1:1 alignment across catalog.json, TPL_IDS, CSS skins, seeds, atsTier, and true RIFF/WEBP covers', () => {
     const catalogIds = Object.keys(CATALOG).sort()
     const sortedTplIds = [...TPL_IDS].sort()
-    expect(catalogIds).toHaveLength(265)
+    expect(catalogIds).toHaveLength(275)
     expect(sortedTplIds).toEqual(catalogIds)
 
     const cssDir = resolve(process.cwd(), 'public/css')
@@ -25,21 +25,29 @@ describe('265-Flagship proprietary templates, WebP covers, SEO alignment & asset
     const seedFiles = readdirSync(tplDir).filter(f => f.endsWith('.json')).sort()
     const coverFiles = readdirSync(coverDir).filter(f => f.endsWith('.webp')).sort()
 
-    expect(cssFiles).toHaveLength(265)
-    expect(seedFiles).toHaveLength(265)
-    expect(coverFiles).toHaveLength(265)
+    expect(cssFiles).toHaveLength(275)
+    expect(seedFiles).toHaveLength(275)
+    expect(coverFiles).toHaveLength(275)
 
     const langSet = new Set<string>(TEMPLATE_LANG_CODES)
     const contentSet = new Set<string>()
     const importantFiles: string[] = []
     const mmFiles: string[] = []
     const badCovers: string[] = []
+    const dotBarFiles: string[] = []
+    const SKILL_DOT_BAR_RE = /[●○★☆▓▒]{3,}/
 
     for (const id of catalogIds) {
       const meta = CATALOG[id]
       expect(id.startsWith('fg_'), `non-flagship id ${id}`).toBe(true)
       expect(meta.tier, `${id} tier must be flagship`).toBe('flagship')
       expect(langSet.has(meta.lang), `${id} invalid lang ${meta.lang}`).toBe(true)
+      expect(['strict', 'compatible', 'visual'], `${id} missing valid atsTier`).toContain(meta.atsTier)
+      expect(meta.ats, `${id} ats boolean must match atsTier !== 'visual'`).toBe(meta.atsTier !== 'visual')
+      expect(['S', 'A', 'B'], `${id} missing valid qualityTier`).toContain(meta.qualityTier)
+      if (meta.lang === 'en' || meta.lang === 'de' || meta.lang === 'fr') {
+        expect(meta.font ?? '', `${id} non-CJK template must not declare Noto Serif SC`).not.toMatch(/Noto\s+Serif\s+SC/i)
+      }
 
       const cssPath = join(cssDir, `style_${id}.css`)
       const seedPath = join(tplDir, `${id}.json`)
@@ -58,6 +66,7 @@ describe('265-Flagship proprietary templates, WebP covers, SEO alignment & asset
       expect(md.length, `short seed content on ${id}`).toBeGreaterThan(200)
       expect(contentSet.has(md), `duplicate seed content on ${id}`).toBe(false)
       contentSet.add(md)
+      if (SKILL_DOT_BAR_RE.test(md)) dotBarFiles.push(id)
 
       const hdr = readFileSync(coverPath).subarray(0, 12)
       const isTrueWebp = hdr.subarray(0, 4).toString('ascii') === 'RIFF' && hdr.subarray(8, 12).toString('ascii') === 'WEBP'
@@ -66,6 +75,7 @@ describe('265-Flagship proprietary templates, WebP covers, SEO alignment & asset
 
     expect(importantFiles, `CSS with !important: ${importantFiles.join(', ')}`).toEqual([])
     expect(mmFiles, `CSS with hardcoded mm: ${mmFiles.join(', ')}`).toEqual([])
+    expect(dotBarFiles, `Seeds with Unicode dot/star skill bars: ${dotBarFiles.join(', ')}`).toEqual([])
     expect(badCovers, `Fake/non-RIFF WebP covers: ${badCovers.join(', ')}`).toEqual([])
   })
 

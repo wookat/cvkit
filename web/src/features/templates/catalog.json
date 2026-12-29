@@ -2,6 +2,7 @@
   "fg_01_ivy_classic": {
     "name": "常春藤经典投行英文版",
     "nameEn": "Ivy League Classic IB",
+    "nameLocal": "Ivy League Classic IB",
     "slug": "cv-fg_01_ivy_classic",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -14,23 +15,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
-    "recommendWeight": 96,
+    "font": "Georgia",
+    "lineHeight": 21,
+    "recommendWeight": 100,
     "tags": [
       "投行金融",
       "US Letter",
       "ATS 无照",
       "常春藤"
     ],
-    "desc": "经典华尔街与常春藤单栏英文 ATS 简历，适用投行、私募与财务分析。"
+    "tagsLocal": [
+      "Investment Banking",
+      "US Letter",
+      "Strict ATS",
+      "Photo-Free"
+    ],
+    "desc": "经典华尔街与常春藤单栏英文 ATS 简历，内置 Deal Sheet 与并购建模指标，适用投行、私募与财务分析。",
+    "descEn": "Classic Wall Street & Ivy League single-column US Letter ATS resume with Deal Sheet and M&A metrics for IB, PE, and corporate finance."
   },
   "fg_02_silicon_mono": {
     "name": "硅谷极简研发工程师",
     "nameEn": "Silicon Mono SWE",
+    "nameLocal": "Silicon Mono Software Engineer",
     "slug": "cv-fg_02_silicon_mono",
     "archetype": "silicon-mono",
     "tier": "flagship",
@@ -43,23 +54,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 98,
+    "recommendWeight": 100,
     "tags": [
       "硅谷 SWE",
       "US Letter",
       "ATS 无照",
       "代码标签"
     ],
-    "desc": "硅谷一线科技公司软件工程师英文 ATS 模板，采用 Google XYZ 量化叙事。"
+    "tagsLocal": [
+      "Software Engineer",
+      "US Letter",
+      "Strict ATS",
+      "Google XYZ"
+    ],
+    "desc": "硅谷一线科技公司软件工程师英文 ATS 模板，采用 Google XYZ 量化叙事。",
+    "descEn": "Clean Silicon Valley single-column US Letter ATS resume for software engineers built around Google XYZ impact bullets and technical tags."
   },
   "fg_03_wallstreet_quant": {
     "name": "华尔街量化研究与交易",
     "nameEn": "Wall Street Quant Researcher",
+    "nameLocal": "Wall Street Quantitative Researcher",
     "slug": "cv-fg_03_wallstreet_quant",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -72,10 +93,12 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
-    "font": "Noto Serif SC",
+    "font": "Georgia",
     "lineHeight": 21,
     "recommendWeight": 92,
     "tags": [
@@ -84,11 +107,19 @@
       "US Letter",
       "ATS 无照"
     ],
-    "desc": "面向对冲基金与自营交易的英文量化研究简历，突出数学建模与实盘夏普。"
+    "tagsLocal": [
+      "Quant Research",
+      "Hedge Fund",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "面向对冲基金与自营交易的英文量化研究简历，突出数学建模与实盘夏普。",
+    "descEn": "Compact US Letter ATS resume for quantitative researchers and prop traders highlighting mathematical modeling, alpha signals, and Sharpe metrics."
   },
   "fg_04_mbb_consulting": {
     "name": "MBB 战略咨询英文版",
     "nameEn": "MBB Strategy Consulting",
+    "nameLocal": "MBB Strategy Consulting",
     "slug": "cv-fg_04_mbb_consulting",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -101,23 +132,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
     "font": "Inter",
-    "lineHeight": 22,
-    "recommendWeight": 95,
+    "lineHeight": 21,
+    "recommendWeight": 99,
     "tags": [
       "战略咨询",
       "MBB",
       "US Letter",
       "ATS 无照"
     ],
-    "desc": "麦肯锡/波士顿/贝恩风英文战略咨询简历，聚焦商业诊断与 EBITDA 影响。"
+    "tagsLocal": [
+      "Strategy Consulting",
+      "MBB",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "麦肯锡/波士顿/贝恩风英文战略咨询简历，聚焦商业诊断、并购尽调与可量化 EBITDA 影响。",
+    "descEn": "McKinsey/BCG/Bain-inspired single-column US Letter consulting resume focused on commercial due diligence and quantified EBITDA impact."
   },
   "fg_05_faang_product": {
     "name": "硅谷高级产品经理",
     "nameEn": "Silicon Valley Senior PM",
+    "nameLocal": "Silicon Valley Senior Product Manager",
     "slug": "cv-fg_05_faang_product",
     "archetype": "atelier-rail",
     "tier": "flagship",
@@ -130,23 +171,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
     "font": "Inter",
-    "lineHeight": 22,
-    "recommendWeight": 94,
+    "lineHeight": 21,
+    "recommendWeight": 99,
     "tags": [
       "产品经理",
       "北美外企",
       "US Letter",
       "增长指标"
     ],
-    "desc": "北美科技大厂高级产品经理英文版，北极星指标与跨职能 GTM 清晰呈现。"
+    "tagsLocal": [
+      "Product Manager",
+      "US Letter",
+      "Growth Metrics",
+      "Strict ATS"
+    ],
+    "desc": "北美科技大厂高级产品经理英文版，北极星指标、AI 产品商业化与跨职能 GTM 清晰呈现。",
+    "descEn": "Senior PM US Letter ATS resume tailored for tech leaders highlighting North Star metrics, AI product monetization, and cross-functional GTM."
   },
   "fg_06_london_minimal": {
-    "name": "伦敦与欧洲极简商务",
-    "nameEn": "London & EU Minimal",
+    "name": "伦敦与英国标准双页商务 CV",
+    "nameEn": "UK 2-Page Corporate CV (A4)",
+    "nameLocal": "UK 2-Page Corporate CV (A4)",
     "slug": "cv-fg_06_london_minimal",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -157,25 +208,35 @@
     "industry": "finance-biz",
     "style": "minimal",
     "hasPhoto": false,
-    "pages": 1,
+    "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 90,
+    "recommendWeight": 98,
     "tags": [
-      "英欧外企",
+      "英国 2 页 CV",
       "A4 国际",
-      "商业分析",
-      "极简"
+      "纯英式拼写",
+      "无照 ATS"
     ],
-    "desc": "英伦与欧陆外企标准 A4 英文简历，含工作许可与跨区域协同指标。"
+    "tagsLocal": [
+      "UK 2-Page CV",
+      "A4 Standard",
+      "British English",
+      "Photo-Free"
+    ],
+    "desc": "地道英式英语 2 页标准 A4 企业 CV，无照合规，含 Personal Profile、商业策略量化实绩与 References。",
+    "descEn": "Authentic 2-page British English A4 corporate CV (photo-free for UK compliance) featuring Personal Profile, quantified strategy wins, and References."
   },
   "fg_07_nordic_crisp": {
     "name": "北欧清爽产品设计",
     "nameEn": "Nordic Crisp Product Design",
+    "nameLocal": "Nordic Crisp Product Designer",
     "slug": "cv-fg_07_nordic_crisp",
     "archetype": "atelier-rail",
     "tier": "flagship",
@@ -188,6 +249,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -200,11 +263,19 @@
       "A4 国际",
       "作品集"
     ],
-    "desc": "北欧极简审美英文产品设计模板，突出设计系统与欧洲多市场落地。"
+    "tagsLocal": [
+      "Product Design",
+      "European A4",
+      "Design Systems",
+      "Portfolio"
+    ],
+    "desc": "北欧极简审美英文产品设计模板，突出设计系统与欧洲多市场落地。",
+    "descEn": "Scandinavian minimalist A4 English product design resume emphasizing design systems, accessibility, and multi-market European launches."
   },
   "fg_08_boardroom_vp": {
     "name": "跨国企业高管 VP 双页版",
     "nameEn": "Boardroom Executive VP (2-Page)",
+    "nameLocal": "Boardroom Executive VP (2-Page)",
     "slug": "cv-fg_08_boardroom_vp",
     "archetype": "executive-banner",
     "tier": "flagship",
@@ -217,6 +288,8 @@
     "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -229,11 +302,19 @@
       "P&L 经营",
       "US Letter"
     ],
-    "desc": "北美跨国企业 VP/SVP 两页满页高管简历，完整呈现 P&L、组织变革与董事会履历。"
+    "tagsLocal": [
+      "Executive VP",
+      "2-Page Full",
+      "P&L Leadership",
+      "US Letter"
+    ],
+    "desc": "北美跨国企业 VP/SVP 两页满页高管简历，完整呈现 P&L、组织变革与董事会履历。",
+    "descEn": "Two-page US Letter executive resume for VP and SVP leaders detailing multi-million P&L ownership, org transformation, and board reporting."
   },
   "fg_09_staff_architect": {
     "name": "硅谷 Staff 架构师双页版",
     "nameEn": "Staff Systems Architect (2-Page)",
+    "nameLocal": "Staff Systems Architect (2-Page)",
     "slug": "cv-fg_09_staff_architect",
     "archetype": "blueprint-spec",
     "tier": "flagship",
@@ -246,6 +327,8 @@
     "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -258,11 +341,19 @@
       "分布式系统",
       "US Letter"
     ],
-    "desc": "硅谷 Staff/Principal 工程师两页英文简历，展现跨团队 RFC、容灾与 FinOps 战绩。"
+    "tagsLocal": [
+      "Staff Architect",
+      "2-Page Full",
+      "Distributed Systems",
+      "US Letter"
+    ],
+    "desc": "硅谷 Staff/Principal 工程师两页英文简历，展现跨团队 RFC、容灾与 FinOps 战绩。",
+    "descEn": "Two-page US Letter resume for Staff and Principal engineers showcasing cross-org RFCs, multi-region resilience, and cloud FinOps savings."
   },
   "fg_10_singapore_global": {
     "name": "新加坡与亚太跨国英文版",
     "nameEn": "Singapore & APAC Global",
+    "nameLocal": "Singapore & APAC Global Professional",
     "slug": "cv-fg_10_singapore_global",
     "archetype": "metro-ribbon",
     "tier": "flagship",
@@ -275,6 +366,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -287,11 +380,19 @@
       "A4 国际",
       "跨区域增长"
     ],
-    "desc": "面向新加坡、港澳及亚太总部的纯英文 A4 简历，清晰交代签证资格与多语能力。"
+    "tagsLocal": [
+      "Singapore / APAC",
+      "A4 International",
+      "Regional Growth",
+      "Photo-Free"
+    ],
+    "desc": "面向新加坡、港澳及亚太总部的纯英文 A4 简历，清晰交代签证资格与多语能力。",
+    "descEn": "International A4 English resume for Singapore, Hong Kong, and APAC hubs highlighting work authorization clarity and cross-market execution."
   },
   "fg_11_latex_academic": {
     "name": "LaTeX 经典海外学术 CV",
     "nameEn": "LaTeX Academic CV (3-Page)",
+    "nameLocal": "LaTeX Academic CV (3-Page)",
     "slug": "cv-fg_11_latex_academic",
     "archetype": "academic-latex",
     "tier": "flagship",
@@ -304,23 +405,33 @@
     "hasPhoto": false,
     "pages": 3,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
-    "lineHeight": 21,
-    "recommendWeight": 96,
+    "font": "Georgia",
+    "lineHeight": 22,
+    "recommendWeight": 98,
     "tags": [
       "学术 CV",
       "3 页满页",
       "LaTeX 衬线",
       "高校教职"
     ],
-    "desc": "经典三页满页海外教职与博后英文学术 CV，含编号论著、基金、授课与审稿服务。"
+    "tagsLocal": [
+      "Academic CV",
+      "3-Page Full",
+      "LaTeX Serif",
+      "Faculty / Postdoc"
+    ],
+    "desc": "经典三页满页海外教职与博后英文学术 CV，含编号论著、基金、授课与审稿服务。",
+    "descEn": "Classic 3-page LaTeX-inspired US Letter academic CV for faculty and postdoc candidates with numbered publications, grants, teaching, and service."
   },
   "fg_12_ai_researcher": {
     "name": "海外 AI 实验室研究员",
     "nameEn": "AI / ML Research Scientist",
+    "nameLocal": "AI / ML Research Scientist (2-Page)",
     "slug": "cv-fg_12_ai_researcher",
     "archetype": "silicon-mono",
     "tier": "flagship",
@@ -333,6 +444,8 @@
     "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
@@ -345,11 +458,19 @@
       "顶会论文",
       "申博"
     ],
-    "desc": "面向 NeurIPS/ICML 方向实验室与海外 PhD 的两页英文科研简历。"
+    "tagsLocal": [
+      "AI Research",
+      "2-Page Full",
+      "Top Venues",
+      "US Letter"
+    ],
+    "desc": "面向 NeurIPS/ICML 方向实验室与海外 PhD 的两页英文科研简历。",
+    "descEn": "Two-page US Letter research resume for ML scientists and PhD applicants targeting NeurIPS/ICML labs and frontier AI research teams."
   },
   "fg_13_phd_fellowship": {
     "name": "海外博士与奖学金申请",
     "nameEn": "PhD & Fellowship Application",
+    "nameLocal": "PhD & Fellowship Application CV (2-Page)",
     "slug": "cv-fg_13_phd_fellowship",
     "archetype": "academic-latex",
     "tier": "flagship",
@@ -362,11 +483,13 @@
     "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 90,
     "tags": [
       "海外申博",
@@ -374,11 +497,19 @@
       "奖学金",
       "A4 学术"
     ],
-    "desc": "欧洲与英联邦博士及全奖申请两页英文学术 CV，清晰展示研究兴趣与独立实验。"
+    "tagsLocal": [
+      "PhD Application",
+      "2-Page Full",
+      "Fellowship",
+      "A4 Academic"
+    ],
+    "desc": "欧洲与英联邦博士及全奖申请两页英文学术 CV，清晰展示研究兴趣、独立实验、DOI 论著与推荐人。",
+    "descEn": "Two-page A4 academic CV for European and Commonwealth PhD and fellowship admissions featuring research interests, DOI papers, and referees."
   },
   "fg_14_clinical_medical": {
     "name": "国际临床与生物医学 CV",
     "nameEn": "Clinical & Biomedical CV",
+    "nameLocal": "Clinical & Biomedical Research CV (3-Page)",
     "slug": "cv-fg_14_clinical_medical",
     "archetype": "medical-clinical",
     "tier": "flagship",
@@ -391,11 +522,13 @@
     "hasPhoto": false,
     "pages": 3,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
-    "font": "Noto Serif SC",
-    "lineHeight": 21,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 88,
     "tags": [
       "生物医学",
@@ -403,11 +536,19 @@
       "临床研究",
       "英文 CV"
     ],
-    "desc": "三页满页国际临床医学与生命科学科研 CV，覆盖基金、临床试验与期刊论著。"
+    "tagsLocal": [
+      "Biomedical CV",
+      "3-Page Full",
+      "Clinical Trials",
+      "US Letter"
+    ],
+    "desc": "三页满页国际临床医学与生命科学科研 CV，覆盖基金、临床试验、DOI 论著与学术推荐人。",
+    "descEn": "Three-page US Letter academic CV for clinical researchers and biomedical scientists covering grants, clinical trials, DOI publications, and references."
   },
   "fg_15_faculty_tenure": {
     "name": "高校长聘教职评定 CV",
     "nameEn": "Faculty Tenure-Track Dossier",
+    "nameLocal": "Faculty Tenure-Track Dossier (3-Page)",
     "slug": "cv-fg_15_faculty_tenure",
     "archetype": "academic-latex",
     "tier": "flagship",
@@ -420,11 +561,13 @@
     "hasPhoto": false,
     "pages": 3,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C2D12",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 89,
     "tags": [
       "高校教职",
@@ -432,11 +575,19 @@
       "基金与教学",
       "人文社科"
     ],
-    "desc": "面向海外高校助理/副教授评审的三页英文学术 CV，完整记录专著、基金与授课。"
+    "tagsLocal": [
+      "Tenure-Track",
+      "3-Page Full",
+      "Grants & Teaching",
+      "US Letter"
+    ],
+    "desc": "面向海外高校助理/副教授评审的三页英文学术 CV，完整记录专著、DOI 论著、在审稿件、基金与推荐人。",
+    "descEn": "Three-page US Letter faculty dossier for assistant and associate professor reviews covering monographs, DOI articles, grants, teaching, and referees."
   },
   "fg_16_arch_portfolio": {
     "name": "国际建筑与空间设计",
     "nameEn": "Architecture & Spatial Design",
+    "nameLocal": "Architecture & Spatial Design",
     "slug": "cv-fg_16_arch_portfolio",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -449,6 +600,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#27272A",
@@ -461,11 +614,19 @@
       "欧洲 A4",
       "极简"
     ],
-    "desc": "国际建筑事务所与城市设计英文简历，突出竞赛方案、BIM 落地与作品集链接。"
+    "tagsLocal": [
+      "Architecture",
+      "Portfolio",
+      "European A4",
+      "Minimalist"
+    ],
+    "desc": "国际建筑事务所与城市设计英文简历，突出竞赛方案、BIM 落地与作品集链接。",
+    "descEn": "Minimalist A4 English resume for international architectural studios and urban designers highlighting competitions, BIM delivery, and portfolio links."
   },
   "fg_17_swiss_grid": {
     "name": "瑞士网格前端研发英文版",
     "nameEn": "Swiss Grid Frontend Engineer",
+    "nameLocal": "Swiss Grid Frontend Engineer",
     "slug": "cv-fg_17_swiss_grid",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -478,6 +639,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -490,11 +653,19 @@
       "欧洲外企",
       "A4 国际"
     ],
-    "desc": "瑞士极简网格英文前端工程师简历，强调 Web 性能、可访问性与设计系统工程。"
+    "tagsLocal": [
+      "Frontend Engineer",
+      "Swiss Minimal",
+      "European A4",
+      "Web Perf"
+    ],
+    "desc": "瑞士极简网格英文前端工程师简历，强调 Web 性能、可访问性与设计系统工程。",
+    "descEn": "Swiss-grid A4 English resume for frontend engineers highlighting Core Web Vitals, accessibility standards, and component architecture."
   },
   "fg_18_atelier_rail": {
     "name": "左轨现代全栈工程师",
     "nameEn": "Atelier Rail Full-Stack",
+    "nameLocal": "Atelier Rail Full-Stack Engineer",
     "slug": "cv-fg_18_atelier_rail",
     "archetype": "atelier-rail",
     "tier": "flagship",
@@ -507,6 +678,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -519,11 +692,19 @@
       "现代色带",
       "A4 国际"
     ],
-    "desc": "左侧钴蓝竖轨英文全栈工程师模板，适合海外远程及跨国科技团队。"
+    "tagsLocal": [
+      "Full-Stack",
+      "Global Remote",
+      "Modern Rail",
+      "A4 International"
+    ],
+    "desc": "左侧钴蓝竖轨英文全栈工程师模板，适合海外远程及跨国科技团队。",
+    "descEn": "Clean cobalt-rail A4 English resume for full-stack engineers built for international remote and cross-border product engineering teams."
   },
   "fg_19_editorial_serif": {
     "name": "杂志编辑品牌策略英文版",
     "nameEn": "Editorial Brand Strategy",
+    "nameLocal": "Editorial Brand Strategist",
     "slug": "cv-fg_19_editorial_serif",
     "archetype": "editorial-serif",
     "tier": "flagship",
@@ -536,6 +717,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7B2CBF",
@@ -548,11 +731,19 @@
       "海外市场",
       "创意"
     ],
-    "desc": "杂志编辑风英文品牌与内容策略简历，大字号衬线标题配克制留白。"
+    "tagsLocal": [
+      "Brand Strategy",
+      "Editorial Serif",
+      "Global Market",
+      "Creative"
+    ],
+    "desc": "杂志编辑风英文品牌与内容策略简历，大字号衬线标题配克制留白。",
+    "descEn": "Magazine-editorial A4 English resume for brand and content strategists pairing classic serif headings with restrained whitespace."
   },
   "fg_20_metro_clean": {
     "name": "现代色带云原生工程师",
     "nameEn": "Metro Cloud Infrastructure",
+    "nameLocal": "Metro Cloud Infrastructure & SRE",
     "slug": "cv-fg_20_metro_clean",
     "archetype": "metro-ribbon",
     "tier": "flagship",
@@ -565,6 +756,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D7A40",
@@ -577,11 +770,19 @@
       "ATS 无照",
       "现代色带"
     ],
-    "desc": "欧美云基础设施与 SRE 英文简历，突出 Kubernetes 集群稳定性与自动化发布。"
+    "tagsLocal": [
+      "Cloud / SRE",
+      "US Letter",
+      "Strict ATS",
+      "Modern Ribbon"
+    ],
+    "desc": "欧美云基础设施与 SRE 英文简历，突出 Kubernetes 集群稳定性与自动化发布。",
+    "descEn": "US Letter English resume for cloud infrastructure and SRE engineers highlighting Kubernetes reliability, SLOs, and automated delivery."
   },
   "fg_21_graphite_tech": {
     "name": "极客石墨安全与基础设施",
     "nameEn": "Graphite Security Engineer",
+    "nameLocal": "Graphite Security & Infrastructure Engineer",
     "slug": "cv-fg_21_graphite_tech",
     "archetype": "obsidian-geek",
     "tier": "flagship",
@@ -594,6 +795,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -606,11 +809,19 @@
       "US Letter",
       "ATS 无照"
     ],
-    "desc": "深石墨页眉英文信息安全与底层架构模板，专注零信任、渗透测试与合规治理。"
+    "tagsLocal": [
+      "Cybersecurity",
+      "Graphite Header",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "深石墨页眉英文信息安全与底层架构模板，专注零信任、渗透测试与合规治理。",
+    "descEn": "Dark-graphite header US Letter resume for security and systems engineers covering zero-trust architecture, penetration testing, and compliance."
   },
   "fg_22_blueprint_spec": {
     "name": "蓝图规格开源核心维护者",
     "nameEn": "Blueprint Open-Source Maintainer",
+    "nameLocal": "Blueprint Open-Source Maintainer",
     "slug": "cv-fg_22_blueprint_spec",
     "archetype": "blueprint-spec",
     "tier": "flagship",
@@ -623,6 +834,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -635,11 +848,19 @@
       "US Letter",
       "系统研发"
     ],
-    "desc": "等宽编号蓝图风英文开发者模板，专为开源维护者与基础软件工程师打造。"
+    "tagsLocal": [
+      "Open Source",
+      "Blueprint Spec",
+      "US Letter",
+      "Systems Eng"
+    ],
+    "desc": "等宽编号蓝图风英文开发者模板，专为开源维护者与基础软件工程师打造。",
+    "descEn": "Blueprint-numbered US Letter developer resume tailored for open-source maintainers and core infrastructure engineers."
   },
   "fg_23_warm_sand": {
     "name": "暖灰画廊增长营销英文版",
     "nameEn": "Warm Gallery Growth Marketing",
+    "nameLocal": "Warm Gallery Growth Marketing",
     "slug": "cv-fg_23_warm_sand",
     "archetype": "warm-gallery",
     "tier": "flagship",
@@ -652,6 +873,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#B45309",
@@ -664,11 +887,19 @@
       "欧美市场",
       "DTC 品牌"
     ],
-    "desc": "暖色调编辑画廊风英文增长与品牌营销简历，突出国际社媒投放与 LTV/CAC。"
+    "tagsLocal": [
+      "Growth Marketing",
+      "Warm Gallery",
+      "EU / Global A4",
+      "DTC Brand"
+    ],
+    "desc": "暖色调编辑画廊风英文增长与品牌营销简历，突出国际社媒投放与 LTV/CAC。",
+    "descEn": "Warm editorial gallery A4 English resume for growth and brand marketers emphasizing paid acquisition efficiency and LTV/CAC ratios."
   },
   "fg_24_cobalt_precision": {
     "name": "钴蓝精密数据分析英文版",
     "nameEn": "Cobalt Precision Data Science",
+    "nameLocal": "Cobalt Precision Data Scientist",
     "slug": "cv-fg_24_cobalt_precision",
     "archetype": "dense-pro",
     "tier": "flagship",
@@ -681,6 +912,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -693,7 +926,14 @@
       "高密度干货",
       "ATS 无照"
     ],
-    "desc": "北美科技公司数据科学家英文高密度单页模板，突出因果推断与实验平台。"
+    "tagsLocal": [
+      "Data Science",
+      "US Letter",
+      "High Density",
+      "Strict ATS"
+    ],
+    "desc": "北美科技公司数据科学家英文高密度单页模板，突出因果推断与实验平台。",
+    "descEn": "High-density single-page US Letter resume for North American data scientists emphasizing causal inference, experimentation, and ML impact."
   },
   "fg_25_cn_campus_pro": {
     "name": "清朗校招秋招通用 Pro",
@@ -710,6 +950,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -739,6 +981,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -768,6 +1012,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -797,6 +1043,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
@@ -826,6 +1074,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -855,6 +1105,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -884,6 +1136,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -913,6 +1167,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7B2CBF",
@@ -942,6 +1198,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#C93312",
@@ -971,6 +1229,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -1000,6 +1260,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -1029,6 +1291,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -1058,6 +1322,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -1087,6 +1353,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -1116,6 +1384,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -1145,6 +1415,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -1168,12 +1440,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "minimal",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -1197,12 +1471,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "finance-biz",
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -1226,12 +1502,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D7A40",
@@ -1261,6 +1539,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#C93312",
@@ -1276,20 +1556,22 @@
     "desc": "聚焦内容矩阵、爆款播放量与危机舆情响应，杂志编辑风突出传媒审美与传播 ROI。"
   },
   "fg_45_cn_medical_nurse": {
-    "name": "临床医疗与护理药学专版",
-    "nameEn": "CN Clinical Medical & Nursing",
+    "name": "三甲医院临床责任护士专版",
+    "nameEn": "Clinical Nurse Specialist",
     "slug": "cv-fg_45_cn_medical_nurse",
     "archetype": "medical-clinical",
     "tier": "flagship",
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "academic",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -1297,12 +1579,12 @@
     "lineHeight": 22,
     "recommendWeight": 92,
     "tags": [
-      "临床医护",
-      "执业资格",
-      "医疗洁净",
-      "三甲规培"
+      "临床护理",
+      "执业护士",
+      "护师职称",
+      "三甲医院"
     ],
-    "desc": "医疗洁净风格，执业医师/护师与规培证置顶，规范量化管床、操作考核与零医疗差错。"
+    "desc": "面向三甲及综合医院临床护理岗位，执业护士证、护师职称、穿刺成功率与 PDCA 质控实绩一目了然。"
   },
   "fg_46_cn_hr_admin": {
     "name": "人力资源 HRBP 与行政职能",
@@ -1319,6 +1601,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -1348,6 +1632,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -1377,6 +1663,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -1406,6 +1694,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#06B6D4",
@@ -1435,6 +1725,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -1464,6 +1756,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -1493,6 +1787,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0891B2",
@@ -1510,6 +1806,7 @@
   "fg_53_en_ml_infra_swe": {
     "name": "欧美外企机器学习基础设施研发",
     "nameEn": "EN ML Infrastructure & Systems SWE",
+    "nameLocal": "ML Infrastructure & Systems SWE",
     "slug": "cv-fg_53_en_ml_infra_swe",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -1522,6 +1819,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#2563EB",
@@ -1534,7 +1833,14 @@
       "ATS 无照",
       "PyTorch/CUDA"
     ],
-    "desc": "US Letter ATS-blind English resume for ML systems, distributed training and GPU inference engineers."
+    "tagsLocal": [
+      "ML Infra",
+      "US Letter",
+      "PyTorch / CUDA",
+      "Strict ATS"
+    ],
+    "desc": "US Letter ATS-blind English resume for ML systems, distributed training and GPU inference engineers.",
+    "descEn": "US Letter photo-free ATS resume for ML systems, distributed training, and GPU inference engineers."
   },
   "fg_54_cn_dotnet_enterprise": {
     "name": ".NET / C# 企业级后端研发",
@@ -1551,6 +1857,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4338CA",
@@ -1580,6 +1888,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -1597,6 +1907,7 @@
   "fg_56_en_mobile_ios_swe": {
     "name": "国际资深 iOS 移动研发英文版",
     "nameEn": "EN Senior iOS Mobile Engineer",
+    "nameLocal": "Senior iOS Mobile Engineer",
     "slug": "cv-fg_56_en_mobile_ios_swe",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -1609,6 +1920,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -1621,7 +1934,14 @@
       "ATS 无照",
       "移动端性能"
     ],
-    "desc": "US Letter English resume for senior iOS engineers focusing on SwiftUI, cold-start speed and crash-free rates."
+    "tagsLocal": [
+      "iOS / Swift",
+      "US Letter",
+      "Mobile Perf",
+      "Strict ATS"
+    ],
+    "desc": "US Letter English resume for senior iOS engineers focusing on SwiftUI, cold-start speed and crash-free rates.",
+    "descEn": "US Letter English resume for senior iOS engineers focusing on SwiftUI, cold-start latency, and 99.9%+ crash-free sessions."
   },
   "fg_57_cn_android_mobile": {
     "name": "Android 与跨端移动研发",
@@ -1638,6 +1958,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D7A40",
@@ -1667,6 +1989,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C3AED",
@@ -1696,6 +2020,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -1725,6 +2051,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -1754,6 +2082,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -1771,6 +2101,7 @@
   "fg_62_en_platform_sre": {
     "name": "欧亚外企云平台与 SRE 英文版",
     "nameEn": "EN Cloud Platform & SRE Engineer",
+    "nameLocal": "Cloud Platform & SRE Engineer",
     "slug": "cv-fg_62_en_platform_sre",
     "archetype": "sidebar-accent",
     "tier": "flagship",
@@ -1783,6 +2114,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -1795,7 +2128,14 @@
       "A4 国际",
       "SLA 99.99%"
     ],
-    "desc": "International A4 English resume for DevOps, Kubernetes platform and site reliability engineers."
+    "tagsLocal": [
+      "Platform SRE",
+      "Kubernetes",
+      "A4 International",
+      "SLA 99.99%"
+    ],
+    "desc": "International A4 English resume for DevOps, Kubernetes platform and site reliability engineers.",
+    "descEn": "International A4 English resume for DevOps, Kubernetes platform, and site reliability engineers."
   },
   "fg_63_cn_qa_automation": {
     "name": "高级测试开发与质量效能专家",
@@ -1812,6 +2152,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D9488",
@@ -1841,6 +2183,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#DC2626",
@@ -1870,6 +2214,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
@@ -1899,6 +2245,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4338CA",
@@ -1928,6 +2276,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -1938,9 +2288,9 @@
       "数字 IC",
       "Verilog/UVM",
       "蓝图规格",
-      "一次流片"
+      "芯片流片"
     ],
-    "desc": "面向芯片研发企业，清晰标注工艺节点、主频 PPA、代码覆盖率与一次流片成功。"
+    "desc": "面向芯片研发企业，清晰标注工艺节点、等效门规模、PPA 权衡、覆盖率签核与流片量产经历。"
   },
   "fg_68_cn_analog_fpga": {
     "name": "FPGA 与模拟硬件芯片研发",
@@ -1957,6 +2307,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -1974,6 +2326,7 @@
   "fg_69_en_web3_protocol": {
     "name": "全球 Web3 协议与智能合约英文版",
     "nameEn": "EN Web3 & Rust Protocol Engineer",
+    "nameLocal": "Web3 & Rust Protocol Engineer",
     "slug": "cv-fg_69_en_web3_protocol",
     "archetype": "obsidian-geek",
     "tier": "flagship",
@@ -1986,6 +2339,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#10B981",
@@ -1998,7 +2353,14 @@
       "Remote Global",
       "极客石墨"
     ],
-    "desc": "English resume for remote Web3 protocol, ZK cryptography and Solidity security engineers."
+    "tagsLocal": [
+      "Web3 / Rust",
+      "Smart Contracts",
+      "Global Remote",
+      "A4 Tech"
+    ],
+    "desc": "English resume for remote Web3 protocol, ZK cryptography and Solidity security engineers.",
+    "descEn": "English resume for remote Web3 protocol, zero-knowledge cryptography, and Solidity security engineers."
   },
   "fg_70_cn_ai_pm": {
     "name": "AI 产品经理（大模型应用）",
@@ -2015,6 +2377,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#6366F1",
@@ -2044,6 +2408,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -2073,6 +2439,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0891B2",
@@ -2102,6 +2470,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -2119,6 +2489,7 @@
   "fg_74_en_tpm_program": {
     "name": "跨国科技技术项目经理 TPM",
     "nameEn": "EN Technical Program Manager (TPM)",
+    "nameLocal": "Technical Program Manager (TPM)",
     "slug": "cv-fg_74_en_tpm_program",
     "archetype": "split-header-card",
     "tier": "flagship",
@@ -2131,6 +2502,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -2143,7 +2516,14 @@
       "ATS 无照",
       "跨团队交付"
     ],
-    "desc": "US Letter English resume for Technical Program Managers leading multi-org infrastructure launches."
+    "tagsLocal": [
+      "Technical PM",
+      "US Letter",
+      "Cross-Org",
+      "Strict ATS"
+    ],
+    "desc": "US Letter English resume for Technical Program Managers leading multi-org infrastructure launches.",
+    "descEn": "US Letter English resume for Technical Program Managers leading multi-org infrastructure and platform launches."
   },
   "fg_75_cn_ev_automotive": {
     "name": "新能源汽车三电与车辆工程",
@@ -2160,6 +2540,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -2189,6 +2571,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -2218,6 +2602,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -2247,6 +2633,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -2276,6 +2664,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -2305,6 +2695,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -2322,6 +2714,7 @@
   "fg_81_en_global_supply_chain": {
     "name": "全球供应链与战略采购英文版",
     "nameEn": "EN Global Supply Chain & Sourcing",
+    "nameLocal": "Global Supply Chain & Strategic Sourcing",
     "slug": "cv-fg_81_en_global_supply_chain",
     "archetype": "split-header-card",
     "tier": "flagship",
@@ -2334,6 +2727,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -2346,7 +2741,14 @@
       "A4 国际",
       "Cost Down"
     ],
-    "desc": "International English A4 resume for global procurement, manufacturing supply chain and S&OP leaders."
+    "tagsLocal": [
+      "Supply Chain",
+      "S&OP / Sourcing",
+      "A4 International",
+      "Cost Down"
+    ],
+    "desc": "International English A4 resume for global procurement, manufacturing supply chain and S&OP leaders.",
+    "descEn": "International A4 English resume for global procurement, manufacturing supply chain, and S&OP leaders."
   },
   "fg_82_cn_logistics_wms": {
     "name": "仓储物流与运输调度经理",
@@ -2363,6 +2765,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -2392,6 +2796,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0369A1",
@@ -2421,6 +2827,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D7A40",
@@ -2450,6 +2858,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -2479,6 +2889,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -2508,6 +2920,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -2537,6 +2951,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
@@ -2566,6 +2982,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -2595,6 +3013,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -2624,6 +3044,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D9488",
@@ -2653,6 +3075,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -2682,6 +3106,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -2711,6 +3137,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#2563EB",
@@ -2719,15 +3147,16 @@
     "recommendWeight": 92,
     "tags": [
       "应届通用",
-      "经管文法",
+      "普通一本",
       "瑞士极简",
-      "校招必备"
+      "校招实干"
     ],
-    "desc": "极简百搭的高校秋招通用模板，适配商科、职能、运营与跨专业综合投递。"
+    "desc": "面向普通一本经管文法应届生的通用秋招模板，用两段扎实的中小公司实习与可复盘数据打破学历焦虑。"
   },
   "fg_95_en_pe_vc_associate": {
     "name": "国际私募股权 PE/VC 英文版",
     "nameEn": "EN Private Equity & VC Associate",
+    "nameLocal": "Private Equity & Venture Capital Associate",
     "slug": "cv-fg_95_en_pe_vc_associate",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -2740,11 +3169,13 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
-    "font": "Noto Serif SC",
-    "lineHeight": 21,
+    "font": "Georgia",
+    "lineHeight": 22,
     "recommendWeight": 92,
     "tags": [
       "PE / VC",
@@ -2752,7 +3183,14 @@
       "US Letter",
       "ATS 无照"
     ],
-    "desc": "US Letter Wall Street standard English resume for Private Equity and Venture Capital associates."
+    "tagsLocal": [
+      "PE / VC",
+      "Deal Sheet",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "US Letter Wall Street standard English resume for Private Equity and Venture Capital associates.",
+    "descEn": "US Letter Wall Street standard English resume for Private Equity and Venture Capital associates."
   },
   "fg_96_cn_quant_cn": {
     "name": "国内私募量化研究与策略",
@@ -2769,6 +3207,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -2798,6 +3238,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -2827,6 +3269,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -2856,6 +3300,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -2873,6 +3319,7 @@
   "fg_100_en_risk_actuary": {
     "name": "国际风控与精算分析英文版",
     "nameEn": "EN Quantitative Risk & Actuary",
+    "nameLocal": "Quantitative Risk & Actuarial Analyst",
     "slug": "cv-fg_100_en_risk_actuary",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -2885,6 +3332,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -2897,7 +3346,14 @@
       "A4 国际",
       "金融风控"
     ],
-    "desc": "A4 European/APAC English resume for credit risk, insurance actuarial and regulatory modeling specialists."
+    "tagsLocal": [
+      "Risk & Actuary",
+      "Basel / IFRS",
+      "A4 International",
+      "Finance"
+    ],
+    "desc": "A4 European/APAC English resume for credit risk, insurance actuarial and regulatory modeling specialists.",
+    "descEn": "A4 European and APAC English resume for credit risk, insurance actuarial, and regulatory modeling specialists."
   },
   "fg_101_cn_ip_patent": {
     "name": "知识产权与专利代理律师",
@@ -2908,12 +3364,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "minimal",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -2943,6 +3401,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#9A3412",
@@ -2972,6 +3432,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -3001,6 +3463,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#EC4899",
@@ -3030,6 +3494,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -3059,6 +3525,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#B45309",
@@ -3076,6 +3544,7 @@
   "fg_107_en_ux_researcher": {
     "name": "跨国用户研究与体验策略英文版",
     "nameEn": "EN UX Researcher & Product Strategist",
+    "nameLocal": "UX Researcher & Product Strategist",
     "slug": "cv-fg_107_en_ux_researcher",
     "archetype": "metro-ribbon",
     "tier": "flagship",
@@ -3088,6 +3557,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C3AED",
@@ -3100,7 +3571,14 @@
       "A4 国际",
       "Global SaaS"
     ],
-    "desc": "English A4 resume for UX researchers and service designers combining qualitative studies with product metrics."
+    "tagsLocal": [
+      "UX Research",
+      "Design Strategy",
+      "A4 International",
+      "Global SaaS"
+    ],
+    "desc": "English A4 resume for UX researchers and service designers combining qualitative studies with product metrics.",
+    "descEn": "English A4 resume for UX researchers and service designers combining qualitative insights with product metrics."
   },
   "fg_108_cn_fmcg_marketing": {
     "name": "快消品牌市场营销经理",
@@ -3117,6 +3595,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#DC2626",
@@ -3146,6 +3626,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -3175,6 +3657,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#E11D48",
@@ -3204,11 +3688,13 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#EA580C",
     "font": "Noto Sans SC",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 91,
     "tags": [
       "电商运营",
@@ -3233,6 +3719,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -3262,6 +3750,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -3279,6 +3769,7 @@
   "fg_114_en_apac_bd_lead": {
     "name": "亚太区大客户商务拓展英文版",
     "nameEn": "EN APAC Enterprise Sales & BD",
+    "nameLocal": "APAC Enterprise Sales & BD Lead",
     "slug": "cv-fg_114_en_apac_bd_lead",
     "archetype": "split-header-card",
     "tier": "flagship",
@@ -3291,6 +3782,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -3303,7 +3796,14 @@
       "A4 国际",
       "SaaS 出海"
     ],
-    "desc": "International A4 English resume for APAC enterprise sales and strategic partnerships leads."
+    "tagsLocal": [
+      "APAC Enterprise BD",
+      "Quota 140%",
+      "A4 International",
+      "SaaS Sales"
+    ],
+    "desc": "International A4 English resume for APAC enterprise sales and strategic partnerships leads.",
+    "descEn": "International A4 English resume for APAC enterprise sales and strategic partnerships leaders."
   },
   "fg_115_cn_crossborder_amazon": {
     "name": "跨境电商运营（Amazon / TikTok）",
@@ -3320,11 +3820,13 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
     "font": "Noto Sans SC",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 91,
     "tags": [
       "跨境电商",
@@ -3349,6 +3851,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -3372,12 +3876,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "academic",
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -3390,7 +3896,7 @@
       "手术/论文",
       "医疗洁净"
     ],
-    "desc": "两页满页临床医师专版，执业证/规培/主治职称置顶，规范呈现诊疗台次与 SCI 科研。"
+    "desc": "两页满页临床医师专版，执业证/专硕四证合一/主治职称置顶，规范呈现手术台次与中英文论著。"
   },
   "fg_118_cn_icu_nurse": {
     "name": "三甲医院重症与临床护理师",
@@ -3401,12 +3907,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "academic",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -3430,12 +3938,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D9488",
@@ -3453,6 +3963,7 @@
   "fg_120_en_biotech_clinical": {
     "name": "跨国药企临床研究与生信英文版",
     "nameEn": "EN Biotech Clinical Trials & Pharma",
+    "nameLocal": "Biotech Clinical Trials & Pharma",
     "slug": "cv-fg_120_en_biotech_clinical",
     "archetype": "medical-clinical",
     "tier": "flagship",
@@ -3465,6 +3976,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -3477,7 +3990,14 @@
       "US Letter",
       "FDA/GCP"
     ],
-    "desc": "US Letter English resume for pharmaceutical clinical operations, regulatory affairs and biostatistics roles."
+    "tagsLocal": [
+      "Biotech / Pharma",
+      "Phase I–III",
+      "US Letter",
+      "FDA / GCP"
+    ],
+    "desc": "US Letter English resume for pharmaceutical clinical operations, regulatory affairs and biostatistics roles.",
+    "descEn": "US Letter English resume for pharmaceutical clinical operations, regulatory affairs, and biostatistics roles."
   },
   "fg_121_cn_k12_teacher": {
     "name": "重点中学学科骨干教师",
@@ -3488,12 +4008,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "academic",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0D7A40",
@@ -3517,12 +4039,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#D97706",
@@ -3552,6 +4076,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#2563EB",
@@ -3581,6 +4107,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -3610,6 +4138,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -3639,6 +4169,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -3668,6 +4200,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -3685,6 +4219,7 @@
   "fg_128_en_mba_applicant": {
     "name": "顶尖商学院 MBA 申请英文版",
     "nameEn": "EN Top MBA & MiM Application",
+    "nameLocal": "Top MBA & MiM Admissions",
     "slug": "cv-fg_128_en_mba_applicant",
     "archetype": "editorial-serif",
     "tier": "flagship",
@@ -3697,6 +4232,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -3709,7 +4246,14 @@
       "US Letter",
       "领导力"
     ],
-    "desc": "US Letter English resume crafted for M7/INSEAD/LBS MBA admissions highlighting leadership and global impact."
+    "tagsLocal": [
+      "MBA Admissions",
+      "GMAT 740",
+      "US Letter",
+      "Leadership"
+    ],
+    "desc": "US Letter English resume crafted for M7/INSEAD/LBS MBA admissions highlighting leadership and global impact.",
+    "descEn": "US Letter English resume crafted for M7, INSEAD, and LBS MBA admissions highlighting leadership and global impact."
   },
   "fg_129_cn_consulting_ba": {
     "name": "管理咨询与数字化转型顾问",
@@ -3726,6 +4270,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -3749,12 +4295,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "medical-edu-law",
     "style": "minimal",
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -3778,12 +4326,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "finance-biz",
     "style": "executive",
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -3807,12 +4357,14 @@
     "lang": "zh",
     "region": "cn",
     "scenarioId": "public-licensed",
-    "scenarioGroup": "trade-freelance",
+    "scenarioGroup": "licensed-pro",
     "industry": "engineering",
     "style": "executive",
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -3842,6 +4394,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -3871,6 +4425,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#C93312",
@@ -3900,6 +4456,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#8B1E24",
@@ -3929,6 +4487,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -3937,11 +4497,11 @@
     "recommendWeight": 93,
     "tags": [
       "零实习突围",
-      "硬核毕设",
+      "双非普通一本",
       "时间轴",
       "可实习时长"
     ],
-    "desc": "专为暂无商业实习的大二/大三学生设计，把课程设计与开源项目打造成工业级战绩。"
+    "desc": "面向普通一本/双非零实习大三大四同学，用真实落地的校园项目、课程实战与开源 PR 证明工程动手能力。"
   },
   "fg_137_cn_pivot_edu_to_pm": {
     "name": "跨行转岗：教培转互联网产品",
@@ -3958,6 +4518,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -3966,11 +4528,11 @@
     "recommendWeight": 91,
     "tags": [
       "跨行转岗",
-      "转行产品",
+      "双非转产品",
       "现代色带",
       "迁移优势"
     ],
-    "desc": "顶部 3 行转型价值主张 + 独立产品作品置顶，将教培续费与教研精准翻译为产品语言。"
+    "desc": "面向非科班双非文科/教培从业者转行 B 端/教育产品经理，用真实教研痛点、自研原型与续费闭环拿面试。"
   },
   "fg_138_cn_pivot_ops_to_data": {
     "name": "跨行转岗：业务运营转数据分析",
@@ -3987,6 +4549,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -4016,6 +4580,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -4045,6 +4611,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0284C7",
@@ -4074,11 +4642,13 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
     "font": "Noto Sans SC",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 95,
     "tags": [
       "AI 架构专家",
@@ -4086,7 +4656,7 @@
       "千卡集群",
       "蓝图规格"
     ],
-    "desc": "两页满页资深大模型推理与训练架构师模板，覆盖千卡调度、推理降本与专利开源。"
+    "desc": "两页满页资深大模型推理与训练架构师模板，覆盖千卡调度、PD 分离降本、架构权衡与专利开源。"
   },
   "fg_142_cn_senior_product_2p": {
     "name": "资深产品专家与产研负责人（双页）",
@@ -4103,6 +4673,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -4132,6 +4704,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -4161,6 +4735,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -4178,6 +4754,7 @@
   "fg_145_en_exec_vp_prod_2p": {
     "name": "海外产品副总裁 VP 双页英文版",
     "nameEn": "Global VP of Product (2-Page)",
+    "nameLocal": "Global VP of Product (2-Page)",
     "slug": "cv-fg_145_en_exec_vp_prod_2p",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -4190,11 +4767,13 @@
     "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 92,
     "tags": [
       "VP Product",
@@ -4202,7 +4781,14 @@
       "ARR Growth",
       "ATS Blind"
     ],
-    "desc": "Two-page US Letter executive resume for VP/CPO roles covering global SaaS P&L and M&A."
+    "tagsLocal": [
+      "VP Product",
+      "2-Page US Letter",
+      "ARR Growth",
+      "Strict ATS"
+    ],
+    "desc": "Two-page US Letter executive resume for VP/CPO roles covering global SaaS P&L and M&A.",
+    "descEn": "Two-page US Letter executive resume for VP and CPO leaders covering global SaaS P&L, GTM, and M&A."
   },
   "fg_146_cn_freelance_dev": {
     "name": "独立全栈技术顾问与外包交付",
@@ -4219,6 +4805,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -4248,6 +4836,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#B45309",
@@ -4277,6 +4867,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -4294,6 +4886,7 @@
   "fg_149_en_freelance_cto_2p": {
     "name": "海外远程 Fractional CTO 顾问（双页）",
     "nameEn": "Global Fractional CTO Advisor (2-Page)",
+    "nameLocal": "Global Fractional CTO Advisor (2-Page)",
     "slug": "cv-fg_149_en_freelance_cto_2p",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -4306,6 +4899,8 @@
     "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -4318,7 +4913,14 @@
       "Global Remote",
       "Advisory"
     ],
-    "desc": "Two-page English advisory resume for remote fractional engineering leaders and consultants."
+    "tagsLocal": [
+      "Fractional CTO",
+      "2-Page A4",
+      "Global Remote",
+      "Advisory"
+    ],
+    "desc": "Two-page English advisory resume for remote fractional engineering leaders and consultants.",
+    "descEn": "Two-page English advisory resume for remote fractional engineering leaders and technical consultants."
   },
   "fg_150_cn_founder_saas_bp": {
     "name": "SaaS 联合创始人与 BP 融资简历",
@@ -4335,6 +4937,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -4364,6 +4968,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
@@ -4393,6 +4999,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#9A3412",
@@ -4422,6 +5030,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -4451,6 +5061,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -4480,6 +5092,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -4509,6 +5123,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -4538,6 +5154,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -4567,6 +5185,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -4596,6 +5216,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -4625,6 +5247,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C2D12",
@@ -4654,11 +5278,13 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Noto Serif SC",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 94,
     "tags": [
       "国内申博",
@@ -4666,7 +5292,7 @@
       "申请-考核",
       "LaTeX 学术"
     ],
-    "desc": "面向国内 985/中科院申请-考核制申博，详列硕士学位论文、一作顶会与独立课题。"
+    "desc": "面向国内 985/中科院申请-考核制申博，规范呈现英文原题论著、在审分层、研究设想与推荐人。"
   },
   "fg_162_cn_phd_biomed_2p": {
     "name": "国内申博申请-考核：生物医学（双页）",
@@ -4683,6 +5309,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -4695,7 +5323,7 @@
       "SCI 一区",
       "医疗洁净"
     ],
-    "desc": "两页满页生物医学申博 CV，突出湿实验/生信技术树、SCI 影响因子与国自然参与课题。"
+    "desc": "两页满页生物医学申博 CV，规范呈现英文原题 SCI 论著、在审分层、湿实验/生信技能树与推荐人。"
   },
   "fg_163_cn_phd_social_2p": {
     "name": "国内申博申请-考核：经管社科（双页）",
@@ -4712,6 +5340,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C2D12",
@@ -4741,11 +5371,13 @@
     "hasPhoto": false,
     "pages": 3,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Noto Serif SC",
-    "lineHeight": 21,
+    "lineHeight": 24,
     "recommendWeight": 94,
     "tags": [
       "高校教职 CV",
@@ -4753,7 +5385,7 @@
       "国自然基金",
       "LaTeX 学术"
     ],
-    "desc": "面向国内高校百人计划、青年研究员与青基申报的三页满页中文学术 CV。"
+    "desc": "面向国内高校百人计划、青年研究员与青基申报的三页满页中文学术 CV，含英文原题论著、基金与推荐人。"
   },
   "fg_165_cn_academic_postdoc_3p": {
     "name": "博士后出站与科研院所 CV（三页）",
@@ -4770,11 +5402,13 @@
     "hasPhoto": false,
     "pages": 3,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Noto Serif SC",
-    "lineHeight": 21,
+    "lineHeight": 24,
     "recommendWeight": 91,
     "tags": [
       "博士后 CV",
@@ -4782,7 +5416,7 @@
       "专利论著",
       "学术清雅"
     ],
-    "desc": "完整记录博后科研项目、纵横向经费、代表性 SCI 论文、发明专利与指导学生去向。"
+    "desc": "完整记录博后科研项目、纵横向经费、英文原题 SCI 论著、专利转化与学术推荐人。"
   },
   "fg_166_cn_academic_med_prof_3p": {
     "name": "临床科研教授与主任医师 CV（三页）",
@@ -4799,11 +5433,13 @@
     "hasPhoto": false,
     "pages": 3,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
     "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "lineHeight": 24,
     "recommendWeight": 89,
     "tags": [
       "临床科研 CV",
@@ -4811,7 +5447,7 @@
       "医学教授",
       "经典衬线"
     ],
-    "desc": "面向附属医院科研型专家与硕博导评审，涵盖临床队列、国自然与中华/SCI 论著。"
+    "desc": "面向附属医院科研型主任医师与硕博导评审，涵盖临床队列、国自然基金、英文原题 SCI 与中华论著。"
   },
   "fg_167_cn_civil_xuandiao": {
     "name": "名校选调生定向报考专版",
@@ -4828,6 +5464,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -4857,6 +5495,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -4886,6 +5526,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -4915,6 +5557,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#8B1E24",
@@ -4944,6 +5588,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -4973,6 +5619,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5002,6 +5650,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5031,6 +5681,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -5060,6 +5712,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#B45309",
@@ -5072,7 +5726,7 @@
       "左侧色带",
       "零事故"
     ],
-    "desc": "应急部高压/低压电工证置顶，量化变配电巡检、LOTO 安全零事故与节电改造。"
+    "desc": "应急部高压/低压电工证置顶，用接地气的一线老师傅口吻呈现变配电倒闸、停电挂牌检修与节电改造成果。"
   },
   "fg_176_cn_craft_ev_repair": {
     "name": "新能源汽车三电维修高级技师",
@@ -5089,6 +5743,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -5118,6 +5774,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -5135,6 +5793,7 @@
   "fg_178_en_master_cs_us": {
     "name": "美国计算机硕士留学申请",
     "nameEn": "US MSCS Graduate Application",
+    "nameLocal": "US MSCS Graduate Admissions",
     "slug": "cv-fg_178_en_master_cs_us",
     "archetype": "silicon-mono",
     "tier": "flagship",
@@ -5147,6 +5806,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5159,11 +5820,19 @@
       "US Letter",
       "ATS 无照"
     ],
-    "desc": "US Letter one-page graduate admissions resume for top MSCS programs with GPA/GRE & research."
+    "tagsLocal": [
+      "US Grad School",
+      "MSCS Admissions",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "US Letter one-page graduate admissions resume for top MSCS programs with GPA/GRE & research.",
+    "descEn": "US Letter one-page graduate admissions resume for top MSCS programs with GPA, GRE, and systems research."
   },
   "fg_179_en_master_fin_uk": {
     "name": "英港新金融商科硕士申请",
     "nameEn": "UK/HK/SG Master in Finance",
+    "nameLocal": "UK / HK / SG Master in Finance",
     "slug": "cv-fg_179_en_master_fin_uk",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -5176,11 +5845,13 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 92,
     "tags": [
       "英港新留学",
@@ -5188,11 +5859,19 @@
       "A4 学术",
       "GMAT/IELTS"
     ],
-    "desc": "A4 classical serif admissions resume for UK, Hong Kong, and Singapore MFin/MiM programs."
+    "tagsLocal": [
+      "Master in Finance",
+      "UK / HK / SG",
+      "A4 Academic",
+      "GMAT / IELTS"
+    ],
+    "desc": "A4 classical serif admissions resume for UK, Hong Kong, and Singapore MFin/MiM programs.",
+    "descEn": "A4 classical serif admissions resume for UK, Hong Kong, and Singapore MFin and MiM programs."
   },
   "fg_180_en_master_ds_eu": {
     "name": "欧美数据科学硕士留学申请",
     "nameEn": "Global MS Data Science Application",
+    "nameLocal": "Global MS Data Science Admissions",
     "slug": "cv-fg_180_en_master_ds_eu",
     "archetype": "scholar-clean",
     "tier": "flagship",
@@ -5205,6 +5884,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -5217,11 +5898,19 @@
       "US Letter",
       "定量科研"
     ],
-    "desc": "Clean academic graduate application resume showcasing quantitative coursework, modeling and internships."
+    "tagsLocal": [
+      "MS Data Science",
+      "Grad Admissions",
+      "US Letter",
+      "Quant Research"
+    ],
+    "desc": "Clean academic graduate application resume showcasing quantitative coursework, modeling and internships.",
+    "descEn": "Clean academic graduate application resume showcasing quantitative coursework, modeling projects, and internships."
   },
   "fg_181_ja_shokumu_swe": {
     "name": "日企 IT 后端职务经历书（2 页纯日语）",
     "nameEn": "JP Shokumu Backend Engineer (2-Page)",
+    "nameLocal": "ITバックエンド職務経歴書（2ページ・無写真）",
     "slug": "cv-fg_181_ja_shokumu_swe",
     "archetype": "jp-shokumu",
     "tier": "flagship",
@@ -5231,9 +5920,11 @@
     "scenarioGroup": "overseas",
     "industry": "tech-ai",
     "style": "structured",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5246,11 +5937,19 @@
       "IT バックエンド",
       "純日本語"
     ],
-    "desc": "日本 IT 企業向け逆編年体職務経歴書（2 ページ）。職務要約・スキルマトリクス・自己PRを完備。"
+    "tagsLocal": [
+      "職務経歴書",
+      "2ページ",
+      "ITバックエンド",
+      "A4標準"
+    ],
+    "desc": "日本 IT 企業向け逆編年体職務経歴書（2 ページ）。職務要約・スキルマトリクス・自己PRを完備。",
+    "descEn": "Two-page photo-free Japanese reverse-chronological Shokumu-keirekisho for backend engineers with summary, skills matrix, and self-PR."
   },
   "fg_182_ja_shokumu_pm": {
     "name": "日企产品经理职务经历书（2 页纯日语）",
     "nameEn": "JP Shokumu Product Manager (2-Page)",
+    "nameLocal": "プロダクトマネージャー職務経歴書（2ページ）",
     "slug": "cv-fg_182_ja_shokumu_pm",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -5260,9 +5959,11 @@
     "scenarioGroup": "overseas",
     "industry": "product-data",
     "style": "minimal",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -5275,11 +5976,19 @@
       "職務経歴書",
       "SaaS"
     ],
-    "desc": "BtoB SaaS・WebサービスのPdM向け2ページ職務経歴書。改善指標と部門横断推進を明記。"
+    "tagsLocal": [
+      "職務経歴書",
+      "プロダクトPdM",
+      "2ページ",
+      "SaaS"
+    ],
+    "desc": "BtoB SaaS・WebサービスのPdM向け2ページ職務経歴書。改善指標と部門横断推進を明記。",
+    "descEn": "Two-page photo-free Japanese Shokumu-keirekisho for B2B SaaS and web Product Managers emphasizing KPI impact and cross-team leadership."
   },
   "fg_183_ja_shokumu_shosha": {
     "name": "日本综合商社营业职务经历书（2 页）",
     "nameEn": "JP Shokumu Trading & Sales (2-Page)",
+    "nameLocal": "総合商社・法人営業 職務経歴書（2ページ）",
     "slug": "cv-fg_183_ja_shokumu_shosha",
     "archetype": "civic-formal",
     "tier": "flagship",
@@ -5289,14 +5998,16 @@
     "scenarioGroup": "overseas",
     "industry": "general-ops",
     "style": "executive",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
     "font": "Noto Sans JP",
-    "lineHeight": 22,
+    "lineHeight": 21,
     "recommendWeight": 91,
     "tags": [
       "日企商社",
@@ -5304,11 +6015,19 @@
       "2 页满页",
       "職務経歴書"
     ],
-    "desc": "日系商社・メーカー法人営業向け職務経歴書。担当顧客規模・売上達成率・改善提案を詳述。"
+    "tagsLocal": [
+      "職務経歴書",
+      "法人営業",
+      "総合商社",
+      "2ページ"
+    ],
+    "desc": "日系商社・メーカー法人営業向け職務経歴書。担当顧客規模・売上達成率・改善提案を詳述。",
+    "descEn": "Two-page Japanese Shokumu-keirekisho for trading company and enterprise sales professionals detailing account scale and quota attainment."
   },
   "fg_184_ja_shokumu_mfg": {
     "name": "日企汽车与机械设计职务经历书（2 页）",
     "nameEn": "JP Shokumu Automotive Engineer (2-Page)",
+    "nameLocal": "自動車・機械設計 職務経歴書（2ページ）",
     "slug": "cv-fg_184_ja_shokumu_mfg",
     "archetype": "blueprint-spec",
     "tier": "flagship",
@@ -5318,9 +6037,11 @@
     "scenarioGroup": "overseas",
     "industry": "engineering",
     "style": "geek",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -5333,11 +6054,19 @@
       "2 页满页",
       "KAIZEN"
     ],
-    "desc": "日系自動車・精密機器メーカー向け技術職職務経歴書。CAD/CAE・量産立上げ・品質改善を網羅。"
+    "tagsLocal": [
+      "職務経歴書",
+      "機械設計",
+      "製造・自動車",
+      "KAIZEN"
+    ],
+    "desc": "日系自動車・精密機器メーカー向け技術職職務経歴書。CAD/CAE・量産立上げ・品質改善を網羅。",
+    "descEn": "Two-page Japanese Shokumu-keirekisho for automotive and precision machinery engineers covering CAD/CAE, mass-production ramp, and Kaizen."
   },
   "fg_185_ja_shokumu_finance": {
     "name": "日企金融财会与咨询职务经历书（2 页）",
     "nameEn": "JP Shokumu Finance & Consulting (2-Page)",
+    "nameLocal": "金融・経理財務 職務経歴書（2ページ）",
     "slug": "cv-fg_185_ja_shokumu_finance",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -5347,9 +6076,11 @@
     "scenarioGroup": "overseas",
     "industry": "finance-biz",
     "style": "minimal",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5362,11 +6093,19 @@
       "2 页满页",
       "簿記/TOEIC"
     ],
-    "desc": "日系金融機関・事業会社経理財務向けの端正な2ページ職務経歴書。IFRS・予算管理実績を記載。"
+    "tagsLocal": [
+      "職務経歴書",
+      "経理・財務",
+      "2ページ",
+      "簿記・TOEIC"
+    ],
+    "desc": "日系金融機関・事業会社経理財務向けの端正な2ページ職務経歴書。IFRS・予算管理実績を記載。",
+    "descEn": "Two-page Japanese Shokumu-keirekisho for finance, accounting, and advisory specialists covering IFRS, budgeting, and audit readiness."
   },
   "fg_186_ja_shokumu_bridge": {
     "name": "对日桥梁工程师 BrSE 职务经历书（2 页）",
     "nameEn": "JP Shokumu Bridge SE (2-Page)",
+    "nameLocal": "ブリッジSE（BrSE）職務経歴書（2ページ）",
     "slug": "cv-fg_186_ja_shokumu_bridge",
     "archetype": "atelier-rail",
     "tier": "flagship",
@@ -5376,9 +6115,11 @@
     "scenarioGroup": "overseas",
     "industry": "tech-ai",
     "style": "ribbon",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -5391,11 +6132,19 @@
       "2 页满页",
       "要件定義"
     ],
-    "desc": "日本顧客向けオフショア・ブリッジSE専用2ページ職務経歴書。要件定義から受入品質管理まで詳述。"
+    "tagsLocal": [
+      "職務経歴書",
+      "ブリッジSE",
+      "JLPT N1",
+      "要件定義"
+    ],
+    "desc": "日本顧客向けオフショア・ブリッジSE専用2ページ職務経歴書。要件定義から受入品質管理まで詳述。",
+    "descEn": "Two-page Japanese Shokumu-keirekisho for Bridge SEs detailing client requirements definition, offshore coordination, and acceptance quality."
   },
   "fg_187_ja_rirekisho_shinsotsu": {
     "name": "日企新卒校招标准履历书（1 页纯日语）",
     "nameEn": "JP Rirekisho New Grad (1-Page)",
+    "nameLocal": "新卒採用 標準履歴書（厚生労働省様式例準拠）",
     "slug": "cv-fg_187_ja_rirekisho_shinsotsu",
     "archetype": "jp-shokumu",
     "tier": "flagship",
@@ -5408,23 +6157,33 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Noto Sans JP",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 92,
     "tags": [
       "日企履历书",
       "新卒採用",
-      "JIS 形式",
+      "厚生労働省様式例準拠",
       "純日本語"
     ],
-    "desc": "日本企業の新卒・第二新卒採用向けA4標準履歴書。学歴昇順・資格・志望動機・本人希望欄を網羅。"
+    "tagsLocal": [
+      "履歴書",
+      "新卒採用",
+      "厚労省様式準拠",
+      "A4 1ページ"
+    ],
+    "desc": "日本企業の新卒・第二新卒採用向け厚生労働省履歴書様式例準拠A4履歴書。学歴昇順・資格・志望動機・本人希望欄を網羅。",
+    "descEn": "One-page MHLW-compliant Japanese Rirekisho for new graduates covering ascending education history, qualifications, motivation, and preferences."
   },
   "fg_188_ja_rirekisho_tenshoku": {
     "name": "日企中途社招标准履历书（1 页纯日语）",
     "nameEn": "JP Rirekisho Mid-Career (1-Page)",
+    "nameLocal": "中途転職 標準履歴書（厚生労働省様式例準拠）",
     "slug": "cv-fg_188_ja_rirekisho_tenshoku",
     "archetype": "jp-shokumu",
     "tier": "flagship",
@@ -5437,6 +6196,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
@@ -5449,11 +6210,19 @@
       "A4 標準",
       "純日本語"
     ],
-    "desc": "中途採用向け厚生労働省様式準拠A4履歴書。職務経歴書と対になる基本情報・職歴一覧を綺麗に整理。"
+    "tagsLocal": [
+      "履歴書",
+      "中途転職",
+      "厚労省様式準拠",
+      "A4 1ページ"
+    ],
+    "desc": "中途採用向け厚生労働省様式準拠A4履歴書。職務経歴書と対になる基本情報・職歴一覧を綺麗に整理。",
+    "descEn": "One-page MHLW-compliant Japanese Rirekisho for mid-career transfers designed to pair cleanly with a two-page Shokumu-keirekisho."
   },
   "fg_189_ko_backend_swe": {
     "name": "韩企后端研发工程师简历（纯韩语）",
     "nameEn": "KR Backend Software Engineer",
+    "nameLocal": "백엔드 소프트웨어 엔지니어 이력서 (무사진)",
     "slug": "cv-fg_189_ko_backend_swe",
     "archetype": "silicon-mono",
     "tier": "flagship",
@@ -5463,9 +6232,11 @@
     "scenarioGroup": "overseas",
     "industry": "tech-ai",
     "style": "geek",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -5475,14 +6246,22 @@
     "tags": [
       "韩企研发",
       "백엔드",
-      "순수 한국어",
+      "블라인드 무사진",
       "Spring/Kafka"
     ],
-    "desc": "네이버·카카오·쿠팡 스타일의 한국어 백엔드 개발자 이력서. 문제-해결-수치 중심 구성."
+    "tagsLocal": [
+      "백엔드 개발",
+      "블라인드 무사진",
+      "Spring·Kafka",
+      "A4 1페이지"
+    ],
+    "desc": "판교·원티드 블라인드 채용 기준에 맞춘 무사진 한국어 백엔드 개발자 이력서. 문제-의사결정-수치 중심 구성.",
+    "descEn": "Photo-free blind-hiring Korean backend engineer resume modeled on Pangyo/Wanted standards with problem-decision-impact bullets."
   },
   "fg_190_ko_game_client": {
     "name": "韩企游戏客户端研发简历（纯韩语）",
     "nameEn": "KR Game Client Engineer",
+    "nameLocal": "게임 클라이언트 개발자 이력서 (Unity / UE5)",
     "slug": "cv-fg_190_ko_game_client",
     "archetype": "obsidian-geek",
     "tier": "flagship",
@@ -5495,6 +6274,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C3AED",
@@ -5507,11 +6288,19 @@
       "순수 한국어",
       "최적화"
     ],
-    "desc": "한국 대형 게임사(넥슨·크래프톤 등) 지원용 게임 클라이언트 개발자 이력서."
+    "tagsLocal": [
+      "게임 클라이언트",
+      "Unity·UE5",
+      "성능 최적화",
+      "A4 1페이지"
+    ],
+    "desc": "한국 대형 게임사(넥슨·크래프톤 등) 지원용 게임 클라이언트 개발자 이력서.",
+    "descEn": "Korean game client developer resume tailored for major Korean game studios highlighting rendering optimization and combat frameworks."
   },
   "fg_191_ko_semiconductor": {
     "name": "韩企半导体工艺与芯片工程（纯韩语）",
     "nameEn": "KR Semiconductor Process Engineer",
+    "nameLocal": "반도체 공정·소자 엔지니어 이력서",
     "slug": "cv-fg_191_ko_semiconductor",
     "archetype": "blueprint-spec",
     "tier": "flagship",
@@ -5524,6 +6313,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
@@ -5536,11 +6327,19 @@
       "순수 한국어",
       "수율 개선"
     ],
-    "desc": "삼성·SK하이닉스 등 한국 반도체·디스플레이 기업 지원용 공정·소자 엔지니어 이력서."
+    "tagsLocal": [
+      "반도체 공정",
+      "수율 개선",
+      "엔지니어",
+      "A4 1페이지"
+    ],
+    "desc": "삼성·SK하이닉스 등 한국 반도체·디스플레이 기업 지원용 공정·소자 엔지니어 이력서.",
+    "descEn": "Korean semiconductor and display process engineer resume highlighting yield improvement, lithography, and reliability validation."
   },
   "fg_192_ko_product_growth": {
     "name": "韩企产品经理与增长运营（纯韩语）",
     "nameEn": "KR Product Manager & Growth",
+    "nameLocal": "프로덕트 매니저·그로스 기획 이력서",
     "slug": "cv-fg_192_ko_product_growth",
     "archetype": "metro-ribbon",
     "tier": "flagship",
@@ -5553,6 +6352,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -5565,11 +6366,19 @@
       "순수 한국어",
       "그로스 지표"
     ],
-    "desc": "플랫폼·커머스 서비스 기획자(PM/PO)를 위한 데이터 기반 한국어 이력서."
+    "tagsLocal": [
+      "프로덕트 매니저",
+      "서비스 기획",
+      "그로스 지표",
+      "A4 1페이지"
+    ],
+    "desc": "플랫폼·커머스 서비스 기획자(PM/PO)를 위한 데이터 기반 한국어 이력서.",
+    "descEn": "Metrics-driven Korean resume for platform and commerce Product Managers and Product Owners focusing on funnel growth."
   },
   "fg_193_ko_brand_marketing": {
     "name": "韩企美妆快消品牌市场（纯韩语）",
     "nameEn": "KR Brand & Beauty Marketing",
+    "nameLocal": "글로벌 브랜드·뷰티 마케터 이력서",
     "slug": "cv-fg_193_ko_brand_marketing",
     "archetype": "editorial-serif",
     "tier": "flagship",
@@ -5582,6 +6391,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#C93312",
@@ -5594,11 +6405,19 @@
       "순수 한국어",
       "K-Beauty"
     ],
-    "desc": "화장품·소비재 글로벌 브랜드 마케터를 위한 세련된 한국어 이력서."
+    "tagsLocal": [
+      "브랜드 마케팅",
+      "K-뷰티·소비재",
+      "에디토리얼",
+      "A4 1페이지"
+    ],
+    "desc": "화장품·소비재 글로벌 브랜드 마케터를 위한 세련된 한국어 이력서.",
+    "descEn": "Refined editorial Korean resume for global beauty and consumer brand marketers highlighting campaign ROAS and market share."
   },
   "fg_194_ko_global_biz": {
     "name": "中韩跨境商务拓展经历书（2 页纯韩语）",
     "nameEn": "KR Global Business Dev (2-Page)",
+    "nameLocal": "글로벌 사업개발 경력기술서 (2페이지)",
     "slug": "cv-fg_194_ko_global_biz",
     "archetype": "executive-banner",
     "tier": "flagship",
@@ -5611,6 +6430,8 @@
     "hasPhoto": true,
     "pages": 2,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5623,11 +6444,19 @@
       "2 页满页",
       "순수 한국어"
     ],
-    "desc": "재중 한국 대기업 및 글로벌 사업개발 시니어 직군용 2페이지 상세 경력기술서."
+    "tagsLocal": [
+      "경력기술서",
+      "글로벌 사업개발",
+      "2페이지",
+      "A4 표준"
+    ],
+    "desc": "재중 한국 대기업 및 글로벌 사업개발 시니어 직군용 2페이지 상세 경력기술서.",
+    "descEn": "Two-page Korean career description for senior cross-border business development and enterprise alliance leads."
   },
   "fg_195_de_automotive_eng": {
     "name": "德企汽车与机械工程简历（纯德语）",
     "nameEn": "DE Automotive & Mechanical Lebenslauf",
+    "nameLocal": "Lebenslauf Automobil- & Maschinenbau (DIN A4)",
     "slug": "cv-fg_195_de_automotive_eng",
     "archetype": "swiss-minimal",
     "tier": "flagship",
@@ -5640,6 +6469,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5652,11 +6483,19 @@
       "纯德语",
       "Maschinenbau"
     ],
-    "desc": "Antichronologischer deutscher Lebenslauf für Automobil- und Maschinenbauingenieure."
+    "tagsLocal": [
+      "Lebenslauf",
+      "Maschinenbau",
+      "Automobil",
+      "DIN A4"
+    ],
+    "desc": "Antichronologischer deutscher Lebenslauf für Automobil- und Maschinenbauingenieure.",
+    "descEn": "Reverse-chronological German DIN A4 Lebenslauf tailored for automotive, powertrain, and mechanical engineers."
   },
   "fg_196_de_software_eng": {
     "name": "德企软件与云平台研发简历（纯德语）",
     "nameEn": "DE Software Engineer Lebenslauf",
+    "nameLocal": "IT-Lebenslauf Software- & Cloud-Entwicklung",
     "slug": "cv-fg_196_de_software_eng",
     "archetype": "silicon-mono",
     "tier": "flagship",
@@ -5669,6 +6508,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -5681,11 +6522,19 @@
       "纯德语",
       "A4 德标"
     ],
-    "desc": "Strukturierter deutscher IT-Lebenslauf für Backend-, Cloud- und KI-Entwicklung."
+    "tagsLocal": [
+      "IT-Lebenslauf",
+      "Softwareentwicklung",
+      "Cloud / KI",
+      "DIN A4"
+    ],
+    "desc": "Strukturierter deutscher IT-Lebenslauf für Backend-, Cloud- und KI-Entwicklung.",
+    "descEn": "Structured German DIN A4 Lebenslauf for backend, cloud platform, and AI software engineers."
   },
   "fg_197_de_master_study": {
     "name": "德国高校硕士留学申请简历（纯德语）",
     "nameEn": "DE Master Admissions Lebenslauf",
+    "nameLocal": "Akademischer Lebenslauf Masterstudium (TU9)",
     "slug": "cv-fg_197_de_master_study",
     "archetype": "academic-latex",
     "tier": "flagship",
@@ -5698,11 +6547,13 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 89,
     "tags": [
       "德国留学",
@@ -5710,11 +6561,19 @@
       "纯德语",
       "TU9 申请"
     ],
-    "desc": "Akademischer Lebenslauf für die Bewerbung an deutschen Universitäten (TU9 / RWTH / TUM)."
+    "tagsLocal": [
+      "Masterstudium",
+      "TU9-Bewerbung",
+      "Akademisch",
+      "DIN A4"
+    ],
+    "desc": "Akademischer Lebenslauf für die Bewerbung an deutschen Universitäten (TU9 / RWTH / TUM).",
+    "descEn": "Academic German Lebenslauf tailored for TU9, RWTH, and TUM master program applications without unnecessary clutter."
   },
   "fg_198_fr_luxury_brand": {
     "name": "法企奢侈品与品牌战略简历（纯法语）",
     "nameEn": "FR Luxury & Brand Strategy CV",
+    "nameLocal": "CV Luxe & Stratégie de Marque (A4)",
     "slug": "cv-fg_198_fr_luxury_brand",
     "archetype": "editorial-serif",
     "tier": "flagship",
@@ -5727,11 +6586,13 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 91,
     "tags": [
       "法企奢侈品",
@@ -5739,11 +6600,19 @@
       "纯法语",
       "A4 法标"
     ],
-    "desc": "CV français élégant dédié aux maisons de luxe, marketing stratégique et retail international."
+    "tagsLocal": [
+      "Marketing Luxe",
+      "Éditorial Serif",
+      "Retail Global",
+      "Format A4"
+    ],
+    "desc": "CV français élégant dédié aux maisons de luxe, marketing stratégique et retail international.",
+    "descEn": "Elegant French A4 CV tailored for luxury maisons, strategic brand marketing, and international retail roles."
   },
   "fg_199_fr_finance_audit": {
     "name": "法企金融审计与咨询简历（纯法语）",
     "nameEn": "FR Finance & Audit CV",
+    "nameLocal": "CV Finance, Audit & Conseil en Stratégie",
     "slug": "cv-fg_199_fr_finance_audit",
     "archetype": "ivy-classic",
     "tier": "flagship",
@@ -5756,11 +6625,13 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
-    "font": "Noto Serif SC",
-    "lineHeight": 21,
+    "font": "Georgia",
+    "lineHeight": 22,
     "recommendWeight": 90,
     "tags": [
       "法企金融",
@@ -5768,11 +6639,19 @@
       "纯法语",
       "Grande École"
     ],
-    "desc": "CV français structuré pour la banque d’investissement, l’audit et le conseil en stratégie."
+    "tagsLocal": [
+      "Audit & M&A",
+      "Grande École",
+      "ATS Strict",
+      "Format A4"
+    ],
+    "desc": "CV français structuré pour la banque d’investissement, l’audit et le conseil en stratégie.",
+    "descEn": "Structured French A4 CV designed for investment banking, transaction audit, and strategy consulting roles."
   },
   "fg_200_fr_ingenieur_data": {
     "name": "法企数据与人工智能工程师（纯法语）",
     "nameEn": "FR Data & AI Engineer CV",
+    "nameLocal": "CV Ingénieur Data & Intelligence Artificielle",
     "slug": "cv-fg_200_fr_ingenieur_data",
     "archetype": "atelier-rail",
     "tier": "flagship",
@@ -5785,6 +6664,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -5797,7 +6678,14 @@
       "纯法语",
       "A4 法标"
     ],
-    "desc": "CV français moderne pour ingénieurs Data, Machine Learning et Cloud en entreprise internationale."
+    "tagsLocal": [
+      "Ingénieur IA",
+      "Data & Cloud",
+      "ATS Strict",
+      "Format A4"
+    ],
+    "desc": "CV français moderne pour ingénieurs Data, Machine Learning et Cloud en entreprise internationale.",
+    "descEn": "Modern French A4 CV for Data, Machine Learning, and Cloud engineers targeting international tech teams."
   },
   "fg_201_cn_sidebar_dark_tech": {
     "name": "深色左栏全栈研发专家",
@@ -5813,7 +6701,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -5842,7 +6732,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#312E81",
@@ -5871,7 +6763,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -5900,7 +6794,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -5929,7 +6825,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -5958,7 +6856,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#C2410C",
@@ -5987,7 +6887,9 @@
     "style": "executive",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -6017,6 +6919,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -6045,7 +6949,9 @@
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C2D12",
@@ -6075,6 +6981,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -6103,7 +7011,9 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#126CE0",
@@ -6132,7 +7042,9 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -6150,6 +7062,7 @@
   "fg_213_en_sidebar_dark_swe": {
     "name": "深色左栏英文全栈研发（北美）",
     "nameEn": "EN Dark Sidebar Full-Stack SWE",
+    "nameLocal": "Dark Sidebar Full-Stack SWE",
     "slug": "cv-fg_213_en_sidebar_dark_swe",
     "archetype": "sidebar-dark-left",
     "tier": "flagship",
@@ -6161,24 +7074,34 @@
     "style": "structured",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 99,
+    "recommendWeight": 96,
     "tags": [
       "Left Sidebar",
       "US Letter",
       "Full-Stack SWE",
       "Photo-Free"
     ],
-    "desc": "Full-height deep navy left sidebar English US Letter resume with crisp skills rail and impact-first main column."
+    "tagsLocal": [
+      "Left Sidebar",
+      "US Letter",
+      "Full-Stack SWE",
+      "Photo-Free"
+    ],
+    "desc": "Full-height deep navy left sidebar English US Letter resume with crisp skills rail and impact-first main column.",
+    "descEn": "Full-height deep navy left sidebar US Letter resume with crisp skills rail and impact-first main column."
   },
   "fg_214_en_sidebar_tint_pm": {
     "name": "浅色左栏英文产品负责人（欧美）",
     "nameEn": "EN Tinted Sidebar Product Lead",
+    "nameLocal": "Tinted Sidebar Product Lead",
     "slug": "cv-fg_214_en_sidebar_tint_pm",
     "archetype": "sidebar-tint-left",
     "tier": "flagship",
@@ -6190,24 +7113,34 @@
     "style": "structured",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 98,
+    "recommendWeight": 95,
     "tags": [
       "Left Sidebar",
       "Product Lead",
       "EU/UK A4",
       "Clean Split"
     ],
-    "desc": "Scandinavian-inspired soft-tinted left sidebar A4 resume balancing product strategy metrics with crisp competency summary."
+    "tagsLocal": [
+      "Left Sidebar",
+      "Product Lead",
+      "EU / UK A4",
+      "Clean Split"
+    ],
+    "desc": "Scandinavian-inspired soft-tinted left sidebar A4 resume balancing product strategy metrics with crisp competency summary.",
+    "descEn": "Scandinavian-inspired soft-tinted left sidebar A4 resume balancing product strategy metrics with crisp competencies."
   },
   "fg_215_en_sidebar_right_data": {
     "name": "右栏双拼英文数据科学专家",
     "nameEn": "EN Right Rail Data Science Lead",
+    "nameLocal": "Right Rail Data Science Lead",
     "slug": "cv-fg_215_en_sidebar_right_data",
     "archetype": "sidebar-right-rail",
     "tier": "flagship",
@@ -6219,24 +7152,34 @@
     "style": "structured",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1D4ED8",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 97,
+    "recommendWeight": 95,
     "tags": [
       "Right Sidebar",
       "Data Science",
       "US Letter",
       "Photo-Free"
     ],
-    "desc": "Two-column right-rail US Letter resume putting experimentation & ML impact on the prime left and stack/education on the right."
+    "tagsLocal": [
+      "Right Sidebar",
+      "Data Science",
+      "US Letter",
+      "Photo-Free"
+    ],
+    "desc": "Two-column right-rail US Letter resume putting experimentation & ML impact on the prime left and stack/education on the right.",
+    "descEn": "Two-column right-rail US Letter resume putting experimentation and ML impact on the prime left and stack on the right."
   },
   "fg_216_en_banner_split_exec": {
     "name": "通栏分栏英文业务总监（北美）",
     "nameEn": "EN Banner Split VP & Director",
+    "nameLocal": "Banner Split VP & Director",
     "slug": "cv-fg_216_en_banner_split_exec",
     "archetype": "banner-split-body",
     "tier": "flagship",
@@ -6248,24 +7191,34 @@
     "style": "executive",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 98,
+    "recommendWeight": 95,
     "tags": [
       "Banner + Split",
       "VP / Director",
       "US Letter",
       "Executive"
     ],
-    "desc": "Full-bleed dark executive header banner paired with a 65/35 asymmetric two-column body for senior P&L and strategy leaders."
+    "tagsLocal": [
+      "Banner + Split",
+      "VP / Director",
+      "US Letter",
+      "Executive"
+    ],
+    "desc": "Full-bleed dark executive header banner paired with a 65/35 asymmetric two-column body for senior P&L and strategy leaders.",
+    "descEn": "Full-bleed dark executive header banner paired with a 65/35 asymmetric two-column body for senior P&L leaders."
   },
   "fg_217_en_banner_split_eng": {
     "name": "通栏分栏英文云平台技术负责人",
     "nameEn": "EN Banner Split Staff Eng Lead",
+    "nameLocal": "Banner Split Staff Engineering Lead",
     "slug": "cv-fg_217_en_banner_split_eng",
     "archetype": "banner-split-body",
     "tier": "flagship",
@@ -6277,24 +7230,34 @@
     "style": "executive",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 96,
+    "recommendWeight": 94,
     "tags": [
       "Banner + Split",
       "Staff Engineer",
       "A4 Global",
       "Cloud Arch"
     ],
-    "desc": "Commanding slate-blue top banner with asymmetric two-column split body for global engineering leads and principal architects."
+    "tagsLocal": [
+      "Banner + Split",
+      "Staff Engineer",
+      "A4 Global",
+      "Cloud Arch"
+    ],
+    "desc": "Commanding slate-blue top banner with asymmetric two-column split body for global engineering leads and principal architects.",
+    "descEn": "Commanding slate-blue top banner with asymmetric two-column split body for global engineering leads and principal architects."
   },
   "fg_218_en_swiss_marginalia_uk": {
     "name": "瑞士左栏格英文伦敦架构与设计",
     "nameEn": "EN Swiss Marginalia Grid (UK/EU)",
+    "nameLocal": "Swiss Marginalia Grid (UK / EU)",
     "slug": "cv-fg_218_en_swiss_marginalia_uk",
     "archetype": "swiss-marginalia",
     "tier": "flagship",
@@ -6307,23 +7270,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 97,
+    "recommendWeight": 95,
     "tags": [
       "Swiss Grid",
       "Marginalia",
       "UK/EU A4",
       "Minimalist"
     ],
-    "desc": "Authentic Swiss International Style two-column marginalia layout with uppercase left section labels and razor-sharp alignment."
+    "tagsLocal": [
+      "Swiss Grid",
+      "Marginalia",
+      "UK / EU A4",
+      "Minimalist"
+    ],
+    "desc": "Authentic Swiss International Style two-column marginalia layout with uppercase left section labels and razor-sharp alignment.",
+    "descEn": "Authentic Swiss International Style two-column marginalia layout with uppercase left section labels and razor-sharp alignment."
   },
   "fg_219_en_editorial_creative": {
     "name": "杂志编辑分栏英文创意总监",
     "nameEn": "EN Editorial Magazine Creative Lead",
+    "nameLocal": "Editorial Magazine Creative Director",
     "slug": "cv-fg_219_en_editorial_creative",
     "archetype": "editorial-magazine",
     "tier": "flagship",
@@ -6335,24 +7308,34 @@
     "style": "editorial",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#9A3412",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 96,
+    "recommendWeight": 94,
     "tags": [
       "Editorial Split",
       "Creative Dir",
       "Serif Masthead",
       "A4 Global"
     ],
-    "desc": "Warm ivory asymmetric editorial spread crafted for brand directors, creative strategists and editorial designers."
+    "tagsLocal": [
+      "Editorial Split",
+      "Creative Dir",
+      "Serif Masthead",
+      "A4 Global"
+    ],
+    "desc": "Warm ivory asymmetric editorial spread crafted for brand directors, creative strategists and editorial designers.",
+    "descEn": "Warm ivory asymmetric editorial spread crafted for brand directors, creative strategists, and editorial designers."
   },
   "fg_220_en_timeline_consulting": {
-    "name": "时间轴纵贯英文管理咨询顾问",
-    "nameEn": "EN Timeline Rail Strategy Consultant",
+    "name": "时间轴纵贯英文气候科技与能源战略顾问",
+    "nameEn": "EN Timeline Rail Climate Tech Strategy Consultant",
+    "nameLocal": "Timeline Rail Climate Tech Strategy",
     "slug": "cv-fg_220_en_timeline_consulting",
     "archetype": "timeline-rail",
     "tier": "flagship",
@@ -6365,23 +7348,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 96,
+    "recommendWeight": 95,
     "tags": [
       "Timeline Rail",
-      "Consulting",
-      "US Letter",
-      "Photo-Free"
+      "Climate Strategy",
+      "Energy Transition",
+      "US Letter"
     ],
-    "desc": "Structured chronological timeline spine with milestone rings and pill dates tailored for consulting and corporate strategy."
+    "tagsLocal": [
+      "Timeline Rail",
+      "Climate Strategy",
+      "Energy Transition",
+      "US Letter"
+    ],
+    "desc": "Structured chronological timeline spine crafted for climate-tech, grid decarbonization, and energy-transition strategy consultants.",
+    "descEn": "Structured chronological timeline spine crafted for climate-tech, grid decarbonization, and energy-transition strategy consultants."
   },
   "fg_221_en_bento_startup": {
     "name": "模块卡片英文初创全栈产品研发",
     "nameEn": "EN Bento Card Startup Engineer",
+    "nameLocal": "Bento Card Startup Engineer",
     "slug": "cv-fg_221_en_bento_startup",
     "archetype": "cn-bento-card",
     "tier": "flagship",
@@ -6393,24 +7386,34 @@
     "style": "ribbon",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#2563EB",
     "font": "Inter",
     "lineHeight": 21,
-    "recommendWeight": 95,
+    "recommendWeight": 94,
     "tags": [
       "Bento Cards",
       "Startup SWE",
       "US Letter",
       "Modern Grid"
     ],
-    "desc": "Clean modular card resume with subtle bordered panels and side-by-side bottom bento cards for fast-moving startup roles."
+    "tagsLocal": [
+      "Bento Cards",
+      "Startup SWE",
+      "US Letter",
+      "Modern Grid"
+    ],
+    "desc": "Clean modular card resume with subtle bordered panels and side-by-side bottom bento cards for fast-moving startup roles.",
+    "descEn": "Clean modular card resume with subtle bordered panels and side-by-side bottom bento cards for fast-moving startup roles."
   },
   "fg_222_en_sidebar_dark_uk_ux": {
-    "name": "深色左栏英文欧洲 UX 设计主管",
-    "nameEn": "EN Dark Sidebar EU UX Design Lead",
+    "name": "深色左栏英文英欧无照 UX 设计主管",
+    "nameEn": "EN Dark Sidebar UK/EU UX Design Lead",
+    "nameLocal": "Dark Sidebar UK / EU UX Design Lead",
     "slug": "cv-fg_222_en_sidebar_dark_uk_ux",
     "archetype": "sidebar-dark-left",
     "tier": "flagship",
@@ -6420,9 +7423,11 @@
     "scenarioGroup": "overseas",
     "industry": "design-media",
     "style": "structured",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -6432,14 +7437,22 @@
     "tags": [
       "Dark Sidebar",
       "UX Design Lead",
-      "EU A4",
-      "Portrait"
+      "UK A4",
+      "Photo-Free"
     ],
-    "desc": "Deep emerald-slate left sidebar European A4 resume with circular portrait, research toolkit rail and clean case-study metrics."
+    "tagsLocal": [
+      "Dark Sidebar",
+      "UX Design Lead",
+      "UK A4",
+      "Photo-Free"
+    ],
+    "desc": "Deep emerald-slate left sidebar UK/EU A4 resume (photo-free for UK compliance), with research toolkit rail and clean WCAG AA design-system metrics.",
+    "descEn": "Deep emerald-slate left sidebar UK/EU A4 resume (photo-free for UK compliance) with research toolkit rail and WCAG AA metrics."
   },
   "fg_223_ja_rirekisho_jis_grad": {
-    "name": "日企标准框线 JIS 新卒履历书",
-    "nameEn": "JP Authentic JIS Rirekisho (New Grad)",
+    "name": "日企标准框线厚劳省新卒履历书",
+    "nameEn": "JP MHLW Standard Rirekisho (New Grad)",
+    "nameLocal": "厚労省様式 罫線グリッド新卒履歴書",
     "slug": "cv-fg_223_ja_rirekisho_jis_grad",
     "archetype": "jp-rirekisho-grid",
     "tier": "flagship",
@@ -6452,23 +7465,33 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Noto Sans JP",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 98,
     "tags": [
-      "JIS 履歴書",
+      "厚生労働省履歴書様式例準拠",
       "框线表格",
       "新卒採用",
       "純日本語"
     ],
-    "desc": "日本の新卒採用で標準的に用いられるJIS準拠の罫線グリッド履歴書。証明写真枠・学歴職歴表・志望動機を端正に配置。"
+    "tagsLocal": [
+      "厚労省様式準拠",
+      "罫線グリッド",
+      "新卒採用",
+      "証明写真枠"
+    ],
+    "desc": "日本の新卒採用で標準的に用いられる厚生労働省履歴書様式例準拠の罫線グリッド履歴書。証明写真枠・学歴職歴表・志望動機を端正に配置。",
+    "descEn": "Authentic boxed-grid MHLW Japanese Rirekisho for new graduates with photo frame, chronological education table, and motivation section."
   },
   "fg_224_ja_rirekisho_jis_mid": {
-    "name": "日企标准框线 JIS 中途履历书",
-    "nameEn": "JP Authentic JIS Rirekisho (Mid-Career)",
+    "name": "日企标准框线厚劳省中途履历书",
+    "nameEn": "JP MHLW Standard Rirekisho (Mid-Career)",
+    "nameLocal": "厚労省様式 罫線グリッド中途履歴書",
     "slug": "cv-fg_224_ja_rirekisho_jis_mid",
     "archetype": "jp-rirekisho-grid",
     "tier": "flagship",
@@ -6481,23 +7504,33 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Noto Sans JP",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 97,
     "tags": [
-      "JIS 履歴書",
+      "厚生労働省履歴書様式例準拠",
       "中途転職",
       "框线表格",
       "純日本語"
     ],
-    "desc": "中途採用の書類選考にそのまま提出できるJIS規格風の罫線テーブル履歴書。職歴・免許資格・本人希望欄を完備。"
+    "tagsLocal": [
+      "厚労省様式準拠",
+      "罫線グリッド",
+      "中途転職",
+      "証明写真枠"
+    ],
+    "desc": "中途採用の書類選考にそのまま提出できる厚生労働省履歴書様式例準拠の罫線テーブル履歴書。職歴・免許資格・本人希望欄を完備。",
+    "descEn": "Submission-ready boxed-grid MHLW Japanese Rirekisho for mid-career candidates with work history, licenses, and candidate preference fields."
   },
   "fg_225_ja_rirekisho_jis_it": {
-    "name": "日企标准框线 IT 技术职履历书",
-    "nameEn": "JP Authentic JIS Rirekisho (IT Eng)",
+    "name": "日企标准框线厚劳省 IT 履历书",
+    "nameEn": "JP MHLW Standard Rirekisho (IT Eng)",
+    "nameLocal": "厚労省様式 IT技術職 罫線履歴書",
     "slug": "cv-fg_225_ja_rirekisho_jis_it",
     "archetype": "jp-rirekisho-grid",
     "tier": "flagship",
@@ -6510,23 +7543,33 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
     "font": "Noto Sans JP",
-    "lineHeight": 21,
+    "lineHeight": 22,
     "recommendWeight": 96,
     "tags": [
-      "JIS 履歴書",
+      "厚生労働省履歴書様式例準拠",
       "IT 技術職",
       "框线表格",
       "純日本語"
     ],
-    "desc": "SIer・自社開発企業向けIT技術職のJIS標準罫線履歴書。保有資格テーブルと技術特技欄を明快に整理。"
+    "tagsLocal": [
+      "厚労省様式準拠",
+      "IT技術職",
+      "罫線グリッド",
+      "資格テーブル"
+    ],
+    "desc": "SIer・自社開発企業向けIT技術職の厚生労働省履歴書様式例準拠罫線履歴書。保有資格テーブルと技術特技欄を明快に整理。",
+    "descEn": "Boxed-grid MHLW Japanese Rirekisho tailored for SIer and product-company IT engineers highlighting certifications and technical strengths."
   },
   "fg_226_ja_sidebar_modern_ux": {
     "name": "日本现代浅左栏 UI/UX 设计师",
     "nameEn": "JP Modern Sidebar UI/UX Designer",
+    "nameLocal": "モダン左サイドバー UI/UXデザイナー",
     "slug": "cv-fg_226_ja_sidebar_modern_ux",
     "archetype": "sidebar-tint-left",
     "tier": "flagship",
@@ -6538,7 +7581,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -6551,11 +7596,19 @@
       "Web 系企業",
       "純日本語"
     ],
-    "desc": "日本のWeb・スタートアップ企業に好まれる2カラム左サイドバー形式のクリエイティブ職務経歴サマリー。"
+    "tagsLocal": [
+      "2カラム左帯",
+      "UI/UXデザイン",
+      "Web・IT業界",
+      "A4 1ページ"
+    ],
+    "desc": "日本のWeb・スタートアップ企業に好まれる2カラム左サイドバー形式のクリエイティブ職務経歴サマリー。",
+    "descEn": "Modern two-column left-sidebar Japanese summary resume favored by Tokyo web startups and digital product design studios."
   },
   "fg_227_ja_banner_split_gaishi": {
     "name": "日本外资系通栏分栏技术经理",
     "nameEn": "JP Gaishi Banner Split Eng Manager",
+    "nameLocal": "外資系バナー分割 エンジニアリングマネージャー",
     "slug": "cv-fg_227_ja_banner_split_gaishi",
     "archetype": "banner-split-body",
     "tier": "flagship",
@@ -6567,7 +7620,9 @@
     "style": "executive",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -6580,11 +7635,19 @@
       "EM / テック",
       "純日本語"
     ],
-    "desc": "外資系IT・日系グローバル企業向けのモダンなトップバナー＋2カラム構成。英語力と組織マネジメント実績を1枚で訴求。"
+    "tagsLocal": [
+      "外資系IT",
+      "バナー2段構成",
+      "EM・マネジメント",
+      "A4 1ページ"
+    ],
+    "desc": "外資系IT・日系グローバル企業向けのモダンなトップバナー＋2カラム構成。英語力と組織マネジメント実績を1枚で訴求。",
+    "descEn": "Modern top-banner two-column Japanese resume for Gaishi IT and global engineering managers highlighting English fluency and org impact."
   },
   "fg_228_ja_timeline_consultant": {
     "name": "日本时间轴战略咨询职务履历",
     "nameEn": "JP Timeline Rail Strategy Consultant",
+    "nameLocal": "タイムライン構成 戦略コンサルタント",
     "slug": "cv-fg_228_ja_timeline_consultant",
     "archetype": "timeline-rail",
     "tier": "flagship",
@@ -6597,6 +7660,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -6609,11 +7674,19 @@
       "職務サマリー",
       "純日本語"
     ],
-    "desc": "時系列ラインで昇進・担当案件の進化を視覚化したコンサルティング・経営企画向け日本語レジュメ。"
+    "tagsLocal": [
+      "タイムライン",
+      "戦略コンサル",
+      "経営戦略",
+      "A4 1ページ"
+    ],
+    "desc": "時系列ラインで昇進・担当案件の進化を視覚化したコンサルティング・経営企画向け日本語レジュメ。",
+    "descEn": "Chronological timeline-rail Japanese resume for strategy consultants and corporate planning leads visualizing career progression."
   },
   "fg_229_ko_profile_table_swe": {
     "name": "韩企表格式左照全栈开发简历",
     "nameEn": "KR Structured Table Full-Stack SWE",
+    "nameLocal": "표준 테이블형 풀스택 개발자 이력서",
     "slug": "cv-fg_229_ko_profile_table_swe",
     "archetype": "kr-profile-table",
     "tier": "flagship",
@@ -6626,6 +7699,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -6638,11 +7713,19 @@
       "풀스택",
       "순수 한국어"
     ],
-    "desc": "한국 대기업·IT 기업에 익숙한 좌측 증명사진＋핵심 역량 요약 테이블 구조의 한국어 개발자 이력서."
+    "tagsLocal": [
+      "테이블형 이력서",
+      "풀스택 개발",
+      "증명사진형",
+      "A4 1페이지"
+    ],
+    "desc": "한국 대기업·IT 기업에 익숙한 좌측 증명사진＋핵심 역량 요약 테이블 구조의 한국어 개발자 이력서.",
+    "descEn": "Korean enterprise-standard table-header resume with left portrait and core competency summary for full-stack engineers."
   },
   "fg_230_ko_profile_table_corp": {
     "name": "韩企表格式经营企划与财务简历",
     "nameEn": "KR Structured Table Corp Strategy",
+    "nameLocal": "표준 테이블형 경영기획·재무전략 이력서",
     "slug": "cv-fg_230_ko_profile_table_corp",
     "archetype": "kr-profile-table",
     "tier": "flagship",
@@ -6655,6 +7738,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -6667,11 +7752,19 @@
       "재무전략",
       "순수 한국어"
     ],
-    "desc": "국내 대기업·금융권 서류 전형에 최적화된 인적사항 카드＋경력 요약표 기반 한국어 표준 이력서."
+    "tagsLocal": [
+      "테이블형 이력서",
+      "경영기획",
+      "재무전략",
+      "A4 1페이지"
+    ],
+    "desc": "국내 대기업·금융권 서류 전형에 최적화된 인적사항 카드＋경력 요약표 기반 한국어 표준 이력서.",
+    "descEn": "Structured Korean table-format resume tailored for corporate planning, strategy, and financial analysis applications."
   },
   "fg_231_ko_profile_table_grad": {
     "name": "韩企表格式校招新入职员简历",
     "nameEn": "KR Structured Table New Grad",
+    "nameLocal": "표준 테이블형 신입 공채 이력서",
     "slug": "cv-fg_231_ko_profile_table_grad",
     "archetype": "kr-profile-table",
     "tier": "flagship",
@@ -6684,6 +7777,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -6691,16 +7786,24 @@
     "lineHeight": 21,
     "recommendWeight": 95,
     "tags": [
-      "韩企新卒",
-      "공채 이력서",
+      "应届公招",
+      "신입 공채",
       "表格式",
       "순수 한국어"
     ],
-    "desc": "한국 신입 공채·인턴 지원용 정통 테이블형 이력서. 학력·어학·자격증·대외활동을 한눈에 정리."
+    "tagsLocal": [
+      "신입 공채",
+      "테이블형 이력서",
+      "인턴·신입",
+      "A4 1페이지"
+    ],
+    "desc": "한국 신입 공채·인턴 지원용 정통 테이블형 이력서. 학력·어학·자격증·대외활동을 한눈에 정리.",
+    "descEn": "Traditional Korean table-format resume for new graduate open recruitment and internships covering GPA, languages, and certificates."
   },
   "fg_232_ko_sidebar_right_design": {
     "name": "韩企现代右栏 UX 产品设计师",
     "nameEn": "KR Right Rail UX Product Designer",
+    "nameLocal": "우측 사이드바 UX 프로덕트 디자이너 (무사진)",
     "slug": "cv-fg_232_ko_sidebar_right_design",
     "archetype": "sidebar-right-rail",
     "tier": "flagship",
@@ -6710,9 +7813,11 @@
     "scenarioGroup": "overseas",
     "industry": "design-media",
     "style": "structured",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#4F46E5",
@@ -6723,13 +7828,21 @@
       "韩企右栏",
       "프로덕트 디자인",
       "UX/UI",
-      "순수 한국어"
+      "블라인드 무사진"
     ],
-    "desc": "좌측 프로젝트 성과와 우측 프로필·툴스택을 분리한 한국 스타트업·플랫폼 프로덕트 디자이너 2단 이력서."
+    "tagsLocal": [
+      "우측 사이드바",
+      "프로덕트 디자인",
+      "블라인드 무사진",
+      "UX·UI"
+    ],
+    "desc": "블라인드 채용 기준에 맞춘 무사진 2단 한국 스타트업·판교 플랫폼 프로덕트 디자이너 이력서.",
+    "descEn": "Photo-free two-column Korean product designer resume pairing left-side case-study impact with a clean right-side toolkit rail."
   },
   "fg_233_de_lebenslauf_it": {
     "name": "德国 DIN 左栏格云平台架构师",
     "nameEn": "DE DIN Grid Cloud & Backend Architect",
+    "nameLocal": "DIN-Raster Lebenslauf Cloud- & Backend-Architekt",
     "slug": "cv-fg_233_de_lebenslauf_it",
     "archetype": "de-lebenslauf-grid",
     "tier": "flagship",
@@ -6742,6 +7855,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -6754,11 +7869,19 @@
       "Cloud / IT",
       "纯德语"
     ],
-    "desc": "Klassisch-moderner tabellarischer Lebenslauf nach deutschem DIN-A4-Standard mit linksbündiger Rubrikspalte für IT-Architekten."
+    "tagsLocal": [
+      "DIN-Lebenslauf",
+      "Cloud-Architektur",
+      "Linke Rubrikspalte",
+      "DIN A4"
+    ],
+    "desc": "Klassisch-moderner tabellarischer Lebenslauf nach deutschem DIN-A4-Standard mit linksbündiger Rubrikspalte für IT-Architekten.",
+    "descEn": "Classic-modern German DIN A4 tabular Lebenslauf with left section column for cloud and backend architects."
   },
   "fg_234_de_lebenslauf_fin": {
     "name": "德国 DIN 左栏格财务审计与控制",
     "nameEn": "DE DIN Grid Finance & Controlling",
+    "nameLocal": "DIN-Raster Lebenslauf Finance & Controlling",
     "slug": "cv-fg_234_de_lebenslauf_fin",
     "archetype": "de-lebenslauf-grid",
     "tier": "flagship",
@@ -6771,6 +7894,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -6783,11 +7908,19 @@
       "德式左栏格",
       "纯德语"
     ],
-    "desc": "Klar gegliederter deutscher Lebenslauf für Controlling, Wirtschaftsprüfung und M&A mit prägnanter Zweispaltigkeit."
+    "tagsLocal": [
+      "DIN-Lebenslauf",
+      "Finance & Audit",
+      "Controlling",
+      "DIN A4"
+    ],
+    "desc": "Klar gegliederter deutscher Lebenslauf für Controlling, Wirtschaftsprüfung und M&A mit prägnanter Zweispaltigkeit.",
+    "descEn": "Structured German DIN A4 Lebenslauf for corporate controlling, external audit, and M&A advisory specialists."
   },
   "fg_235_de_lebenslauf_eng": {
     "name": "德国 DIN 左栏格工业自动化工程",
     "nameEn": "DE DIN Grid Industrial Automation",
+    "nameLocal": "DIN-Raster Lebenslauf Industrie- & Automatisierungstechnik",
     "slug": "cv-fg_235_de_lebenslauf_eng",
     "archetype": "de-lebenslauf-grid",
     "tier": "flagship",
@@ -6800,6 +7933,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -6812,11 +7947,19 @@
       "德式左栏格",
       "纯德语"
     ],
-    "desc": "Strukturierter DIN-A4-Lebenslauf für Automatisierungs-, Energie- und Produktionsingenieure im DACH-Raum."
+    "tagsLocal": [
+      "DIN-Lebenslauf",
+      "Automatisierung",
+      "DACH-Industrie",
+      "DIN A4"
+    ],
+    "desc": "Strukturierter DIN-A4-Lebenslauf für Automatisierungs-, Energie- und Produktionsingenieure im DACH-Raum.",
+    "descEn": "Structured DIN A4 Lebenslauf for automation, energy systems, and production engineers across the DACH region."
   },
   "fg_236_de_swiss_grid_pm": {
     "name": "德语区瑞士双栏产品经理简历",
     "nameEn": "DACH Swiss Grid Product Manager",
+    "nameLocal": "Schweizer Raster Lebenslauf Produktmanagement",
     "slug": "cv-fg_236_de_swiss_grid_pm",
     "archetype": "swiss-marginalia",
     "tier": "flagship",
@@ -6829,6 +7972,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F766E",
@@ -6841,11 +7986,19 @@
       "瑞士左栏",
       "纯德语"
     ],
-    "desc": "Schweizer Typografie-Raster für Produktmanager im DACH-Raum mit klarer Marginalspalte und prägnanten KPIs."
+    "tagsLocal": [
+      "Swiss Grid",
+      "DACH Produkt",
+      "Marginalspalte",
+      "DIN A4"
+    ],
+    "desc": "Schweizer Typografie-Raster für Produktmanager im DACH-Raum mit klarer Marginalspalte und prägnanten KPIs.",
+    "descEn": "Swiss typographic grid Lebenslauf for DACH product managers pairing clean left marginalia with concise KPIs."
   },
   "fg_237_fr_cv_moderne_tech": {
     "name": "法国现代圆照左栏全栈工程师",
     "nameEn": "FR Modern Sidebar Full-Stack Dev",
+    "nameLocal": "CV Moderne Colonne Latérale — Développeur Full-Stack",
     "slug": "cv-fg_237_fr_cv_moderne_tech",
     "archetype": "fr-cv-moderne",
     "tier": "flagship",
@@ -6857,7 +8010,9 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -6870,11 +8025,19 @@
       "Full-Stack",
       "纯法语"
     ],
-    "desc": "CV français contemporain à colonne latérale bleu nuit avec photo circulaire, niveaux CECRL et expériences chiffrées."
+    "tagsLocal": [
+      "CV Moderne",
+      "Colonne Latérale",
+      "Full-Stack",
+      "Niveaux CECRL"
+    ],
+    "desc": "CV français contemporain à colonne latérale bleu nuit avec photo circulaire, niveaux CECRL et expériences chiffrées.",
+    "descEn": "Contemporary French deep-navy left-sidebar CV with circular portrait, CECRL language levels, and quantified engineering impact."
   },
   "fg_238_fr_cv_moderne_mkt": {
     "name": "法国现代圆照左栏市场营销总监",
     "nameEn": "FR Modern Sidebar Brand Marketing",
+    "nameLocal": "CV Moderne Colonne Latérale — Marketing & Marque",
     "slug": "cv-fg_238_fr_cv_moderne_mkt",
     "archetype": "fr-cv-moderne",
     "tier": "flagship",
@@ -6886,7 +8049,9 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C2D12",
@@ -6899,11 +8064,19 @@
       "Marketing",
       "纯法语"
     ],
-    "desc": "CV français moderne bordeaux/terracotta à barre latérale complète pour profils marketing digital, marque et retail."
+    "tagsLocal": [
+      "CV Moderne",
+      "Colonne Latérale",
+      "Marketing Digital",
+      "Format A4"
+    ],
+    "desc": "CV français moderne bordeaux/terracotta à barre latérale complète pour profils marketing digital, marque et retail.",
+    "descEn": "Burgundy-accent French left-sidebar CV tailored for digital marketing, brand growth, and retail managers."
   },
   "fg_239_fr_cv_moderne_fin": {
     "name": "法国现代圆照左栏投行与金融顾问",
     "nameEn": "FR Modern Sidebar Finance Advisor",
+    "nameLocal": "CV Moderne Colonne Latérale — Finance & Conseil",
     "slug": "cv-fg_239_fr_cv_moderne_fin",
     "archetype": "fr-cv-moderne",
     "tier": "flagship",
@@ -6915,7 +8088,9 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F5132",
@@ -6928,11 +8103,19 @@
       "Finance/M&A",
       "纯法语"
     ],
-    "desc": "CV français élégant à colonne latérale vert sapin, idéal pour conseil financier, corporate finance et cabinets parisiens."
+    "tagsLocal": [
+      "CV Moderne",
+      "Colonne Latérale",
+      "Finance / M&A",
+      "Format A4"
+    ],
+    "desc": "CV français élégant à colonne latérale vert sapin, idéal pour conseil financier, corporate finance et cabinets parisiens.",
+    "descEn": "Refined forest-green French left-sidebar CV suited for corporate finance, advisory, and Paris financial firms."
   },
   "fg_240_fr_editorial_design": {
     "name": "法国杂志分栏创意与艺术指导",
     "nameEn": "FR Editorial Magazine Art Director",
+    "nameLocal": "CV Éditorial Direction Artistique & Design",
     "slug": "cv-fg_240_fr_editorial_design",
     "archetype": "editorial-magazine",
     "tier": "flagship",
@@ -6944,11 +8127,13 @@
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
+    "font": "Georgia",
     "lineHeight": 22,
     "recommendWeight": 95,
     "tags": [
@@ -6957,7 +8142,14 @@
       "Direction Art.",
       "纯法语"
     ],
-    "desc": "Mise en page éditoriale parisienne en deux colonnes asymétriques pensée pour directeurs artistiques et designers."
+    "tagsLocal": [
+      "CV Éditorial",
+      "Direction Art.",
+      "Accroche & Savoir-être",
+      "Format A4"
+    ],
+    "desc": "Mise en page éditoriale parisienne avec Accroche, Savoir-être, Centres d'intérêt et résultats chiffrés pour directeurs artistiques.",
+    "descEn": "Parisian two-column editorial CV with Accroche, Savoir-être, Centres d’intérêt, and quantified results for art directors."
   },
   "fg_241_cn_qiufeng_dark_swe": {
     "name": "深色顶栏纯白双栏后端研发（秋风款）",
@@ -6973,7 +8165,9 @@
     "style": "executive",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -7002,7 +8196,9 @@
     "style": "executive",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F5132",
@@ -7015,7 +8211,7 @@
       "产品经理",
       "细线技能"
     ],
-    "desc": "深森墨绿通栏配纯白极细竖线双栏，细下划线技能词与 5 点圆点熟练度让一页履历通透高级。"
+    "desc": "深森墨绿通栏配纯白极细竖线双栏，细下划线技能词与结构化专长标签让一页履历通透高级。"
   },
   "fg_243_cn_halftone_brand": {
     "name": "半页暖沙色块品牌与增长总监",
@@ -7031,7 +8227,9 @@
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#9A3412",
@@ -7060,7 +8258,9 @@
     "style": "minimal",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -7089,7 +8289,9 @@
     "style": "structured",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
@@ -7099,10 +8301,10 @@
     "tags": [
       "居中黑框铭牌",
       "暖米左栏",
-      "五点熟练度",
+      "结构化技能",
       "商业运营"
     ],
-    "desc": "顶部居中粗框铭牌配左侧暖米色资料与圆点熟练度栏，兼顾设计感与清晰业务指标阅读体验。"
+    "desc": "顶部居中粗框铭牌配左侧暖米色资料与结构化技能栏，兼顾设计感与清晰业务指标阅读体验。"
   },
   "fg_246_cn_dark_right_architect": {
     "name": "深海蓝右侧栏资深架构师",
@@ -7118,7 +8320,9 @@
     "style": "executive",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -7131,7 +8335,7 @@
       "强对比双栏",
       "高阶研发"
     ],
-    "desc": "左侧纯净白底放大核心架构与业务影响，右侧满高深海蓝栏聚合头像、技术雷达与五点语言刻度。"
+    "desc": "左侧纯净白底放大核心架构与业务影响，右侧满高深海蓝栏聚合头像、技术栈矩阵与资质认证。"
   },
   "fg_247_cn_diagonal_modern_ux": {
     "name": "斜切角标圆照体验设计师",
@@ -7147,7 +8351,9 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
@@ -7177,6 +8383,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0072E5",
@@ -7192,8 +8400,8 @@
     "desc": "20/80 左侧日期轴配全宽浅灰居中标题条，时间脉络清晰直观，彻底摆脱密集流水账压迫感。"
   },
   "fg_249_cn_double_rule_finance": {
-    "name": "双细线暖象牙金融咨询与法务",
-    "nameEn": "CN Double-Rule Ivory Finance & Law",
+    "name": "投行并购与资本市场双线典范",
+    "nameEn": "M&A & Capital Markets VP",
     "slug": "cv-fg_249_cn_double_rule_finance",
     "archetype": "corporate-double-rule",
     "tier": "flagship",
@@ -7206,23 +8414,26 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "lineHeight": 21,
     "recommendWeight": 97,
     "tags": [
       "上下双细线",
       "暖象牙纸",
-      "金融法务",
+      "投行并购",
       "经典无照"
     ],
-    "desc": "暖象牙底面配居中衬线报头与上下双细线居中章节条，端庄克制，适合投行、律所与高端咨询。"
+    "desc": "暖象牙底面配居中衬线报头与上下双细线章节条，端庄克制，专为投行并购、资本市场与私募股权打造。"
   },
   "fg_250_en_qiufeng_creative_pm": {
     "name": "深色顶栏纯白双栏英文 PM（北美）",
     "nameEn": "EN Dark Banner Clean Split PM",
+    "nameLocal": "Dark Banner Clean Split PM",
     "slug": "cv-fg_250_en_qiufeng_creative_pm",
     "archetype": "qiufeng-banner-split",
     "tier": "flagship",
@@ -7234,24 +8445,34 @@
     "style": "executive",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 100,
+    "recommendWeight": 96,
     "tags": [
       "Dark Banner",
       "Clean 62/38 Split",
       "US Letter",
       "Photo-Free"
     ],
-    "desc": "Full-bleed deep navy top banner over a crisp borderless 62/38 white split with hairline divider and underline skill tags."
+    "tagsLocal": [
+      "Dark Banner",
+      "Clean 62/38 Split",
+      "US Letter",
+      "Photo-Free"
+    ],
+    "desc": "Full-bleed deep navy top banner over a crisp borderless 62/38 white split with hairline divider and underline skill tags.",
+    "descEn": "Full-bleed deep navy top banner over a crisp borderless 62/38 white split with hairline divider and underline skill tags."
   },
   "fg_251_en_halftone_marketing": {
     "name": "半页暖沙色块英文市场负责人",
     "nameEn": "EN Half-Tone Warm Sand Marketing",
+    "nameLocal": "Half-Tone Warm Sand Marketing Lead",
     "slug": "cv-fg_251_en_halftone_marketing",
     "archetype": "halftone-sand-split",
     "tier": "flagship",
@@ -7263,24 +8484,34 @@
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#9A3412",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 99,
+    "recommendWeight": 95,
     "tags": [
       "Half-Tone Top",
       "Warm Sand",
       "Brand & Growth",
       "EU A4"
     ],
-    "desc": "Signature warm-sand upper block framing portrait, lead summary and core skills above a stark white career section."
+    "tagsLocal": [
+      "Half-Tone Top",
+      "Warm Sand",
+      "Brand & Growth",
+      "EU A4"
+    ],
+    "desc": "Signature warm-sand upper block framing portrait, lead summary and core skills above a stark white career section.",
+    "descEn": "Signature warm-sand upper block framing portrait, lead summary, and core skills above a stark white career section."
   },
   "fg_252_en_authority_framed_fin": {
     "name": "建筑细框线英文金融总监（伦敦）",
     "nameEn": "EN Framed Architectural Finance Dir",
+    "nameLocal": "Framed Architectural Finance Director",
     "slug": "cv-fg_252_en_authority_framed_fin",
     "archetype": "authority-framed",
     "tier": "flagship",
@@ -7292,24 +8523,34 @@
     "style": "minimal",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Inter",
-    "lineHeight": 22,
-    "recommendWeight": 99,
+    "lineHeight": 24,
+    "recommendWeight": 95,
     "tags": [
       "Framed Page",
       "Swiss Grid",
       "London Finance",
       "A4 Minimal"
     ],
-    "desc": "Crisp 1.5px architectural outer page frame paired with bold uppercase masthead and disciplined Swiss marginalia."
+    "tagsLocal": [
+      "Framed Page",
+      "Swiss Grid",
+      "London Finance",
+      "A4 Minimal"
+    ],
+    "desc": "Crisp 1.5px architectural outer page frame paired with bold uppercase masthead and disciplined Swiss marginalia.",
+    "descEn": "Crisp 1.5px architectural outer page frame paired with bold uppercase masthead and disciplined Swiss marginalia."
   },
   "fg_253_en_industrial_nameplate": {
     "name": "黑框铭牌暖米左栏英文运营专家",
     "nameEn": "EN Boxed Nameplate Cream-Rail Ops",
+    "nameLocal": "Boxed Nameplate Cream-Rail Ops Lead",
     "slug": "cv-fg_253_en_industrial_nameplate",
     "archetype": "industrial-nameplate",
     "tier": "flagship",
@@ -7321,24 +8562,34 @@
     "style": "structured",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 98,
+    "recommendWeight": 95,
     "tags": [
       "Nameplate Box",
       "Cream Sidebar",
-      "Dot Meters",
+      "Core Skills",
       "US Letter"
     ],
-    "desc": "Centered thick-bordered nameplate above a warm cream left info & 5-dot skills rail paired with clean white experience."
+    "tagsLocal": [
+      "Nameplate Box",
+      "Cream Sidebar",
+      "Core Skills",
+      "US Letter"
+    ],
+    "desc": "Centered thick-bordered nameplate above a warm cream left info & structured skills rail paired with clean white experience.",
+    "descEn": "Centered thick-bordered nameplate above a warm cream left info and structured skills rail paired with clean white experience."
   },
   "fg_254_en_dark_right_elegant": {
     "name": "深海蓝右侧栏英文高级工程师",
     "nameEn": "EN Deep Navy Right Sidebar SWE",
+    "nameLocal": "Deep Navy Right Sidebar Senior SWE",
     "slug": "cv-fg_254_en_dark_right_elegant",
     "archetype": "dark-right-elegant",
     "tier": "flagship",
@@ -7350,24 +8601,34 @@
     "style": "executive",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 99,
+    "recommendWeight": 95,
     "tags": [
       "Dark Right Rail",
       "Senior SWE",
       "US Letter",
       "Photo-Free"
     ],
-    "desc": "High-contrast crisp white left impact column balanced by a full-height deep navy right rail with 5-dot proficiency scales."
+    "tagsLocal": [
+      "Dark Right Rail",
+      "Senior SWE",
+      "US Letter",
+      "Photo-Free"
+    ],
+    "desc": "High-contrast crisp white left impact column balanced by a full-height deep navy right rail with structured skills and credentials.",
+    "descEn": "High-contrast crisp white left impact column balanced by a full-height deep navy right rail with structured skills and credentials."
   },
   "fg_255_en_diagonal_coral_pm": {
     "name": "斜切几何角标英文产品经理（欧洲）",
     "nameEn": "EN Diagonal Wedge Product Manager",
+    "nameLocal": "Diagonal Wedge Product Manager (EU)",
     "slug": "cv-fg_255_en_diagonal_coral_pm",
     "archetype": "diagonal-accent-eu",
     "tier": "flagship",
@@ -7379,24 +8640,34 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 97,
+    "recommendWeight": 94,
     "tags": [
       "Diagonal Wedge",
       "Circular Photo",
       "EU A4",
       "Product Lead"
     ],
-    "desc": "Modern European layout with a sharp diagonal navy corner wedge framing a white-ringed circular portrait and soft slate rail."
+    "tagsLocal": [
+      "Diagonal Wedge",
+      "Circular Photo",
+      "EU A4",
+      "Product Lead"
+    ],
+    "desc": "Modern European layout with a sharp diagonal navy corner wedge framing a white-ringed circular portrait and soft slate rail.",
+    "descEn": "Modern European layout with a sharp diagonal navy corner wedge framing a white-ringed circular portrait and soft slate rail."
   },
   "fg_256_en_date_left_flow": {
     "name": "左日期栏灰带英文技术负责人",
     "nameEn": "EN Left-Date Shaded Band Eng Lead",
+    "nameLocal": "Left-Date Shaded Band Engineering Lead",
     "slug": "cv-fg_256_en_date_left_flow",
     "archetype": "date-left-flow",
     "tier": "flagship",
@@ -7409,23 +8680,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#334155",
     "font": "Inter",
-    "lineHeight": 22,
-    "recommendWeight": 99,
+    "lineHeight": 21,
+    "recommendWeight": 96,
     "tags": [
       "Left-Date Column",
       "Shaded Headers",
       "US Letter",
       "ATS-Clean"
     ],
-    "desc": "Clean 20/80 left-date timeline layout with soft mist top banner, centered shaded section bars and underline skill tags."
+    "tagsLocal": [
+      "Left-Date Column",
+      "Shaded Headers",
+      "US Letter",
+      "ATS-Friendly"
+    ],
+    "desc": "Clean 20/80 left-date timeline layout with soft mist top banner, centered shaded section bars and evidence-backed skill groupings.",
+    "descEn": "Clean 20/80 left-date timeline layout with soft mist top banner, centered shaded section bars, and evidence-backed skill groupings."
   },
   "fg_257_en_double_rule_exec": {
     "name": "双细线暖象牙英文企业高管",
     "nameEn": "EN Double-Rule Ivory Executive",
+    "nameLocal": "Double-Rule Ivory Executive",
     "slug": "cv-fg_257_en_double_rule_exec",
     "archetype": "corporate-double-rule",
     "tier": "flagship",
@@ -7438,23 +8719,33 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
     "defaultPaper": "letter",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
-    "recommendWeight": 98,
+    "font": "Georgia",
+    "lineHeight": 21,
+    "recommendWeight": 97,
     "tags": [
       "Double Rules",
       "Warm Ivory",
       "Executive Serif",
       "US Letter"
     ],
-    "desc": "Timeless warm-ivory editorial stationery with centered serif masthead, double-ruled section bands and refined spacing."
+    "tagsLocal": [
+      "Double Rules",
+      "Warm Ivory",
+      "Executive Serif",
+      "US Letter"
+    ],
+    "desc": "Timeless warm-ivory editorial stationery with centered serif masthead, double-ruled section bands and refined executive density.",
+    "descEn": "Timeless warm-ivory editorial stationery with centered serif masthead, double-ruled section bands, and refined executive density."
   },
   "fg_258_de_diagonal_lebenslauf": {
     "name": "德国斜切角标圆照现代 Lebenslauf",
     "nameEn": "DE Diagonal Wedge Lebenslauf",
+    "nameLocal": "Moderner Lebenslauf mit Diagonal-Akzent",
     "slug": "cv-fg_258_de_diagonal_lebenslauf",
     "archetype": "diagonal-accent-eu",
     "tier": "flagship",
@@ -7466,24 +8757,34 @@
     "style": "ribbon",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
     "font": "Inter",
     "lineHeight": 22,
-    "recommendWeight": 99,
+    "recommendWeight": 98,
     "tags": [
       "Diagonale Streifen",
       "Lebenslauf",
       "德式圆照",
       "纯德语"
     ],
-    "desc": "Moderner deutscher Lebenslauf mit markantem diagonalem Eckstreifen, rundem Bewerbungsfoto und 5-Punkt-Sprachskala."
+    "tagsLocal": [
+      "Diagonal-Akzent",
+      "Lebenslauf",
+      "CEFR-Sprachen",
+      "DIN A4"
+    ],
+    "desc": "Moderner deutscher Lebenslauf mit markantem diagonalem Eckstreifen, rundem Bewerbungsfoto und strukturiertem CEFR-Sprachprofil.",
+    "descEn": "Modern German Lebenslauf featuring a crisp diagonal corner accent, circular photo frame, and structured CEFR language levels."
   },
   "fg_259_de_date_left_modern": {
     "name": "德国左日期栏现代灰带 Lebenslauf",
     "nameEn": "DE Left-Date Modern Lebenslauf",
+    "nameLocal": "Tabellarischer Lebenslauf (Linke Datumsspalte)",
     "slug": "cv-fg_259_de_date_left_modern",
     "archetype": "date-left-flow",
     "tier": "flagship",
@@ -7496,11 +8797,13 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#0F4C81",
     "font": "Inter",
-    "lineHeight": 22,
+    "lineHeight": 24,
     "recommendWeight": 98,
     "tags": [
       "Linke Datumsspalte",
@@ -7508,11 +8811,19 @@
       "Lebenslauf",
       "纯德语"
     ],
-    "desc": "Klarer deutscher Lebenslauf mit klassischer 20/80-Datumsspalte links, hellgrauen Balkenüberschriften und Orts-/Datumszeile."
+    "tagsLocal": [
+      "Linke Datumsspalte",
+      "DIN A4",
+      "Lebenslauf",
+      "Unterschriftszeile"
+    ],
+    "desc": "Klarer deutscher Lebenslauf mit 20/80-Datumsspalte links, hellgrauen Balkenüberschriften, CEFR-Sprachangaben und Unterschriftszeile.",
+    "descEn": "Clean German 20/80 left-date Lebenslauf with light-gray section bands, CEFR language levels, and city/date signature line."
   },
   "fg_260_fr_halftone_creative": {
     "name": "法国半页暖沙色块创意市场 CV",
     "nameEn": "FR Half-Tone Warm Sand Marketing CV",
+    "nameLocal": "CV Bicolore Sable & Blanc — Marketing Créatif",
     "slug": "cv-fg_260_fr_halftone_creative",
     "archetype": "halftone-sand-split",
     "tier": "flagship",
@@ -7524,12 +8835,14 @@
     "style": "editorial",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#7C2D12",
-    "font": "Noto Serif SC",
-    "lineHeight": 22,
+    "font": "Georgia",
+    "lineHeight": 24,
     "recommendWeight": 98,
     "tags": [
       "CV Bicolore",
@@ -7537,11 +8850,19 @@
       "Marketing",
       "纯法语"
     ],
-    "desc": "CV français bicolore au haut de page sable chaleureux mettant en valeur profil, compétences clés et parcours chiffré."
+    "tagsLocal": [
+      "CV Bicolore",
+      "Sable & Blanc",
+      "Marketing",
+      "Format A4"
+    ],
+    "desc": "CV français bicolore au haut de page sable chaleureux mettant en valeur profil, compétences clés et parcours chiffré.",
+    "descEn": "Two-tone warm-sand French CV highlighting executive summary, core skills, and quantified growth campaigns."
   },
   "fg_261_fr_dark_right_conseil": {
     "name": "法国深海蓝右侧栏战略咨询 CV",
     "nameEn": "FR Deep Navy Right Rail Consulting CV",
+    "nameLocal": "CV Colonne Droite Bleu Nuit — Conseil en Stratégie",
     "slug": "cv-fg_261_fr_dark_right_conseil",
     "archetype": "dark-right-elegant",
     "tier": "flagship",
@@ -7553,7 +8874,9 @@
     "style": "executive",
     "hasPhoto": true,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "S",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -7566,11 +8889,19 @@
       "CECRL",
       "纯法语"
     ],
-    "desc": "CV français élégant à colonne latérale bleu nuit à droite avec photo circulaire, niveaux CECRL et expériences à gauche."
+    "tagsLocal": [
+      "Colonne Droite",
+      "Conseil",
+      "CECRL",
+      "Savoir-être"
+    ],
+    "desc": "CV français élégant à colonne latérale bleu nuit avec Accroche, Savoir-être, niveaux CECRL, Centres d'intérêt et résultats chiffrés.",
+    "descEn": "Deep-navy right-rail French consulting CV featuring Accroche, Savoir-être, CECRL levels, Centres d’intérêt, and quantified results."
   },
   "fg_262_ja_date_left_modern": {
     "name": "日本左日期栏现代灰带 IT 职务履历",
     "nameEn": "JP Left-Date Shaded Band IT Resume",
+    "nameLocal": "左日付レイアウト ITモダン職務サマリー",
     "slug": "cv-fg_262_ja_date_left_modern",
     "archetype": "date-left-flow",
     "tier": "flagship",
@@ -7583,6 +8914,8 @@
     "hasPhoto": true,
     "pages": 1,
     "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E3A5F",
@@ -7595,11 +8928,19 @@
       "IT 転職",
       "純日本語"
     ],
-    "desc": "左側に在籍期間を揃えた20/80構成と中央グレー帯見出しで、外資系・モダンWeb企業に映える1枚日本語レジュメ。"
+    "tagsLocal": [
+      "左日付レイアウト",
+      "IT転職",
+      "モダン履歴",
+      "A4 1ページ"
+    ],
+    "desc": "左側に在籍期間を揃えた20/80構成と中央グレー帯見出しで、外資系・モダンWeb企業に映える1枚日本語レジュメ。",
+    "descEn": "Clean 20/80 left-date Japanese one-page resume with shaded section headers tailored for modern web and international tech firms."
   },
   "fg_263_ja_double_rule_exec": {
     "name": "日本双细线暖象牙高管职务履历",
     "nameEn": "JP Double-Rule Ivory Executive Resume",
+    "nameLocal": "二重罫線アイボリー エグゼクティブ職務要約",
     "slug": "cv-fg_263_ja_double_rule_exec",
     "archetype": "corporate-double-rule",
     "tier": "flagship",
@@ -7612,6 +8953,8 @@
     "hasPhoto": false,
     "pages": 1,
     "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
@@ -7624,11 +8967,19 @@
       "経営管理",
       "純日本語"
     ],
-    "desc": "上品なアイボリー紙面に上下二重罫線見出しを配した、金融・経営企画・管理職向けの端正な日本語職務要約。"
+    "tagsLocal": [
+      "二重罫線",
+      "エグゼクティブ",
+      "経営管理",
+      "A4 1ページ"
+    ],
+    "desc": "上品なアイボリー紙面に上下二重罫線見出しを配した、金融・経営企画・管理職向けの端正な日本語職務要約。",
+    "descEn": "Refined warm-ivory double-ruled Japanese resume for finance directors, corporate strategy leads, and executive managers."
   },
   "fg_264_ko_industrial_nameplate": {
     "name": "韩国居中铭牌暖米双栏策划简历",
     "nameEn": "KR Boxed Nameplate Cream-Rail PM",
+    "nameLocal": "네임플레이트 크림 사이드바 서비스 기획 이력서",
     "slug": "cv-fg_264_ko_industrial_nameplate",
     "archetype": "industrial-nameplate",
     "tier": "flagship",
@@ -7640,12 +8991,14 @@
     "style": "structured",
     "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#1E293B",
     "font": "Noto Sans KR",
-    "lineHeight": 22,
+    "lineHeight": 24,
     "recommendWeight": 97,
     "tags": [
       "네임플레이트",
@@ -7653,11 +9006,19 @@
       "서비스 기획",
       "순수 한국어"
     ],
-    "desc": "중앙 프레임 명판과 따뜻한 크림색 좌측 스킬·역량 바를 결합한 세련된 한국어 프로덕트 기획자 이력서."
+    "tagsLocal": [
+      "네임플레이트",
+      "크림 사이드바",
+      "서비스 기획",
+      "A4 1페이지"
+    ],
+    "desc": "중앙 프레임 명판과 따뜻한 크림색 좌측 역량 바를 결합한 세련된 한국어 커머스 프로덕트 매니저 이력서.",
+    "descEn": "Centered nameplate Korean commerce PM resume combining a warm cream left competency rail with clean metrics-driven experience."
   },
   "fg_265_ko_authority_framed_swe": {
     "name": "韩国建筑外框瑞士分栏架构师简历",
     "nameEn": "KR Architectural Frame Senior SWE",
+    "nameLocal": "프레임 스위스 그리드 시니어 개발자 이력서 (무사진)",
     "slug": "cv-fg_265_ko_authority_framed_swe",
     "archetype": "authority-framed",
     "tier": "flagship",
@@ -7667,14 +9028,16 @@
     "scenarioGroup": "overseas",
     "industry": "tech-ai",
     "style": "minimal",
-    "hasPhoto": true,
+    "hasPhoto": false,
     "pages": 1,
-    "ats": true,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "A",
     "defaultPaper": "a4",
     "primaryColor": "#18181B",
     "primaryBgColor": "#18181B",
     "font": "Noto Sans KR",
-    "lineHeight": 22,
+    "lineHeight": 24,
     "recommendWeight": 97,
     "tags": [
       "프레임 레이아웃",
@@ -7682,6 +9045,395 @@
       "백엔드",
       "순수 한국어"
     ],
-    "desc": "페이지 외곽 1.5px 프레임과 좌측 섹션 레이블 축으로 완성한 모던 미니멀 한국어 시니어 개발자 이력서."
+    "tagsLocal": [
+      "프레임 레이아웃",
+      "스위스 그리드",
+      "백엔드 시니어",
+      "블라인드 무사진"
+    ],
+    "desc": "페이지 외곽 1.5px 프레임과 좌측 섹션 레이블 축으로 완성한 모던 미니멀 한국어 시니어 개발자 이력서.",
+    "descEn": "Photo-free 1.5px architectural framed Swiss-grid Korean resume crafted for senior backend and distributed systems engineers."
+  },
+  "fg_266_en_jakes_latex_swe": {
+    "name": "Jake's LaTeX 经典美式 SWE 单栏",
+    "nameEn": "Jake's Resume LaTeX SWE (US Letter)",
+    "nameLocal": "Jake's Resume LaTeX SWE (US Letter)",
+    "slug": "cv-fg_266_en_jakes_latex_swe",
+    "archetype": "academic-latex",
+    "tier": "flagship",
+    "lang": "en",
+    "region": "us",
+    "scenarioId": "global-us-uk",
+    "scenarioGroup": "overseas",
+    "industry": "tech-ai",
+    "style": "academic",
+    "hasPhoto": false,
+    "pages": 1,
+    "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
+    "defaultPaper": "letter",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#18181B",
+    "font": "Georgia",
+    "lineHeight": 21,
+    "recommendWeight": 100,
+    "tags": [
+      "Jake's Resume",
+      "LaTeX SWE",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "tagsLocal": [
+      "Jake's Resume",
+      "LaTeX SWE",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "Authentic Jake's Resume LaTeX single-column US Letter SWE template: zero icons, zero photo, strict ATS parsing, Education + Experience + Projects + Technical Skills.",
+    "descEn": "Authentic Jake's Resume LaTeX single-column US Letter SWE template: zero icons, zero photo, strict ATS parsing, Education + Experience + Projects + Skills."
+  },
+  "fg_267_en_newgrad_swe_us": {
+    "name": "北美/加拿大 CS 应届与实习生 SWE",
+    "nameEn": "US/CA New Grad & SWE Intern (US Letter)",
+    "nameLocal": "US / Canada New Grad & SWE Intern",
+    "slug": "cv-fg_267_en_newgrad_swe_us",
+    "archetype": "silicon-mono",
+    "tier": "flagship",
+    "lang": "en",
+    "region": "us",
+    "scenarioId": "campus-grad",
+    "scenarioGroup": "campus-intern",
+    "industry": "tech-ai",
+    "style": "geek",
+    "hasPhoto": false,
+    "pages": 1,
+    "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
+    "defaultPaper": "letter",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0072E5",
+    "font": "Inter",
+    "lineHeight": 21,
+    "recommendWeight": 99,
+    "tags": [
+      "New Grad SWE",
+      "US/CA Intern",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "tagsLocal": [
+      "New Grad SWE",
+      "US / CA Intern",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "Authentic US/Canada New Grad and SWE Intern US Letter resume tailored for 0–1 YoE CS students with 1 mid-size internship and verifiable projects.",
+    "descEn": "Authentic US/Canada New Grad and SWE Intern US Letter resume tailored for 0–1 YoE CS students with verifiable internship and project impact."
+  },
+  "fg_268_en_au_corporate_2p": {
+    "name": "澳大利亚企业标准双页商务 CV",
+    "nameEn": "Australia 2-Page Corporate CV (A4)",
+    "nameLocal": "Australia 2-Page Corporate CV (A4)",
+    "slug": "cv-fg_268_en_au_corporate_2p",
+    "archetype": "swiss-minimal",
+    "tier": "flagship",
+    "lang": "en",
+    "region": "global",
+    "scenarioId": "global-eu-apac",
+    "scenarioGroup": "overseas",
+    "industry": "finance-biz",
+    "style": "minimal",
+    "hasPhoto": false,
+    "pages": 2,
+    "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0F4C81",
+    "font": "Inter",
+    "lineHeight": 22,
+    "recommendWeight": 98,
+    "tags": [
+      "Australia CV",
+      "2-Page A4",
+      "Business Analyst",
+      "Photo-Free"
+    ],
+    "tagsLocal": [
+      "Australia CV",
+      "2-Page A4",
+      "Business Analyst",
+      "Photo-Free"
+    ],
+    "desc": "Authentic Australian 2-page A4 corporate CV in Australian English for Senior Business Analysts and Project Managers with full work rights and referees section.",
+    "descEn": "Authentic Australian 2-page A4 corporate CV in Australian English for Senior Business Analysts and PMs with full work rights and referees."
+  },
+  "fg_269_en_readcv_product": {
+    "name": "Read.cv 极简单栏产品设计师",
+    "nameEn": "Read.cv Linear Product Designer (US Letter)",
+    "nameLocal": "Read.cv Linear Product Designer",
+    "slug": "cv-fg_269_en_readcv_product",
+    "archetype": "readcv-editorial",
+    "tier": "flagship",
+    "lang": "en",
+    "region": "us",
+    "scenarioId": "creative-portfolio",
+    "scenarioGroup": "overseas",
+    "industry": "design-media",
+    "style": "editorial",
+    "hasPhoto": false,
+    "pages": 1,
+    "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
+    "defaultPaper": "letter",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#18181B",
+    "font": "Inter",
+    "lineHeight": 21,
+    "recommendWeight": 99,
+    "tags": [
+      "Read.cv Style",
+      "Product Designer",
+      "US Letter",
+      "Quiet Craft"
+    ],
+    "tagsLocal": [
+      "Read.cv Style",
+      "Product Designer",
+      "US Letter",
+      "Strict ATS"
+    ],
+    "desc": "Read.cv-inspired ultra-clean linear ATS resume for Staff Product Designers and Design Engineers — quiet typography, zero photo, sharp shipping craft.",
+    "descEn": "Read.cv-inspired ultra-clean linear ATS resume for Staff Product Designers and Design Engineers with quiet typography and zero photo."
+  },
+  "fg_270_ja_github_shokumu": {
+    "name": "日本 GitHub 风高级后端/SRE 职务经历书",
+    "nameEn": "JP GitHub-Style Backend/SRE Shokumu (2-Page)",
+    "nameLocal": "GitHub・Zenn連携 シニアバックエンド／SRE職務経歴書",
+    "slug": "cv-fg_270_ja_github_shokumu",
+    "archetype": "jp-shokumu",
+    "tier": "flagship",
+    "lang": "ja",
+    "region": "jp",
+    "scenarioId": "global-japan",
+    "scenarioGroup": "overseas",
+    "industry": "tech-ai",
+    "style": "structured",
+    "hasPhoto": false,
+    "pages": 2,
+    "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#18181B",
+    "font": "Noto Sans JP",
+    "lineHeight": 22,
+    "recommendWeight": 99,
+    "tags": [
+      "職務経歴書",
+      "無写真準拠",
+      "GitHub/Zenn",
+      "SRE / Backend"
+    ],
+    "tagsLocal": [
+      "職務経歴書",
+      "無写真準拠",
+      "GitHub・Zenn",
+      "SRE・バックエンド"
+    ],
+    "desc": "日本のメガベンチャー・自社開発IT企業向けGitHub/Markdownスタイルの無写真2ページ職務経歴書。Zenn/Qiita発信・技術年数・以上表記を完備。",
+    "descEn": "Photo-free 2-page GitHub/Markdown-style Japanese Shokumu-keirekisho for senior backend and SRE engineers with Zenn/Qiita links and tenure matrix."
+  },
+  "fg_271_ko_pangyo_career_2p": {
+    "name": "韩国板桥/Wanted 两页 STAR 经历技术书",
+    "nameEn": "KR Pangyo 2-Page STAR Career Description",
+    "nameLocal": "판교·원티드 2페이지 STAR 경력기술서 (무사진)",
+    "slug": "cv-fg_271_ko_pangyo_career_2p",
+    "archetype": "silicon-mono",
+    "tier": "flagship",
+    "lang": "ko",
+    "region": "kr",
+    "scenarioId": "global-eu-apac",
+    "scenarioGroup": "overseas",
+    "industry": "tech-ai",
+    "style": "geek",
+    "hasPhoto": false,
+    "pages": 2,
+    "ats": true,
+    "atsTier": "strict",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#1D4ED8",
+    "font": "Noto Sans KR",
+    "lineHeight": 24,
+    "recommendWeight": 99,
+    "tags": [
+      "경력기술서",
+      "판교 IT 2p",
+      "블라인드 무사진",
+      "STAR 구조"
+    ],
+    "tagsLocal": [
+      "경력기술서",
+      "판교 IT 2페이지",
+      "블라인드 무사진",
+      "STAR 구조"
+    ],
+    "desc": "판교·원티드·리멤버 채용 전형에 최적화된 무사진 2페이지 STAR 경력기술서. 문제-의사결정-성과 개조식과 Velog/GitHub 링크 완비.",
+    "descEn": "Photo-free 2-page Korean STAR career description tailored for Pangyo tech and Wanted hiring with Problem-Decision-Outcome structure."
+  },
+  "fg_272_de_lebenslauf_2p": {
+    "name": "德国标准两页资深表格式履历 Lebenslauf",
+    "nameEn": "DE Senior 2-Page Tabellarischer Lebenslauf",
+    "nameLocal": "Tabellarischer Senior-Lebenslauf (2 Seiten DIN A4)",
+    "slug": "cv-fg_272_de_lebenslauf_2p",
+    "archetype": "date-left-flow",
+    "tier": "flagship",
+    "lang": "de",
+    "region": "de",
+    "scenarioId": "global-eu-apac",
+    "scenarioGroup": "overseas",
+    "industry": "tech-ai",
+    "style": "minimal",
+    "hasPhoto": true,
+    "pages": 2,
+    "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#1E3A5F",
+    "font": "Inter",
+    "lineHeight": 22,
+    "recommendWeight": 99,
+    "tags": [
+      "Tabellarischer Lebenslauf",
+      "2-Seiter DIN A4",
+      "XING / CEFR",
+      "纯德语"
+    ],
+    "tagsLocal": [
+      "Tabellarischer Lebenslauf",
+      "2-Seiter DIN A4",
+      "XING / CEFR",
+      "Unterschriftszeile"
+    ],
+    "desc": "Klassischer deutscher 2-Seiten-Lebenslauf mit linker Datumsspalte, CEFR-Sprachstufen, XING/LinkedIn-Profilen sowie Orts-, Datums- und Unterschriftszeile.",
+    "descEn": "Authentic 2-page German senior Lebenslauf with left date column, CEFR language levels, XING/LinkedIn links, and signature block."
+  },
+  "fg_273_de_swiss_cv": {
+    "name": "瑞士德语两页标准简历（瑞士高地德语 / 居留与推荐人）",
+    "nameEn": "Swiss German 2-Page CV (Zürich, Schweizer Hochdeutsch)",
+    "nameLocal": "Schweizer Lebenslauf (2 Seiten · Zürich)",
+    "slug": "cv-fg_273_de_swiss_cv",
+    "archetype": "swiss-marginalia",
+    "tier": "flagship",
+    "lang": "de",
+    "region": "de",
+    "scenarioId": "global-eu-apac",
+    "scenarioGroup": "overseas",
+    "industry": "finance-biz",
+    "style": "minimal",
+    "hasPhoto": true,
+    "pages": 2,
+    "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0F4C81",
+    "font": "Inter",
+    "lineHeight": 22,
+    "recommendWeight": 99,
+    "tags": [
+      "Schweizer Lebenslauf",
+      "Zürich / Schweizer Hochdeutsch",
+      "Bewilligung B",
+      "Referenzen"
+    ],
+    "tagsLocal": [
+      "Schweizer Lebenslauf",
+      "Zürich / DACH",
+      "Bewilligung B",
+      "Referenzen"
+    ],
+    "desc": "Authentischer Schweizer 2-Seiten-Lebenslauf in Schweizer Hochdeutsch (konsequent ss statt Eszett) mit Kurzprofil, Bewilligung B, Referenzen und ohne Schlussunterschrift.",
+    "descEn": "Authentic 2-page Swiss German CV written in Schweizer Hochdeutsch (consistent ss) with Kurzprofil, Bewilligung B, and Referenzen."
+  },
+  "fg_274_fr_alternance_stage": {
+    "name": "法国高商/工程师学徒制与实习 CV（Alternance）",
+    "nameEn": "FR CV Alternance & Stage (A4)",
+    "nameLocal": "CV Alternance & Stage Data / Produit (Bac+4/5)",
+    "slug": "cv-fg_274_fr_alternance_stage",
+    "archetype": "fr-cv-moderne",
+    "tier": "flagship",
+    "lang": "fr",
+    "region": "fr",
+    "scenarioId": "campus-intern",
+    "scenarioGroup": "campus-intern",
+    "industry": "product-data",
+    "style": "ribbon",
+    "hasPhoto": true,
+    "pages": 1,
+    "ats": false,
+    "atsTier": "visual",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#0F4C81",
+    "font": "Inter",
+    "lineHeight": 21,
+    "recommendWeight": 99,
+    "tags": [
+      "CV Alternance",
+      "Contrat d'apprentissage",
+      "Permis B",
+      "纯法语"
+    ],
+    "tagsLocal": [
+      "CV Alternance",
+      "Contrat d'apprentissage",
+      "Permis B",
+      "Niveaux CECRL"
+    ],
+    "desc": "CV français dédié aux candidatures en Alternance et Stage (Bac+4/5) avec rythme école/entreprise explicite, Permis B, Savoir-être et niveaux CECRL.",
+    "descEn": "French A4 CV crafted for Alternance and Stage applicants (Bac+4/5) with explicit school/company rhythm, Permis B, Savoir-être, and CECRL."
+  },
+  "fg_275_cn_official_table": {
+    "name": "公务员/选调生/国企标准表格式简历",
+    "nameEn": "CN Civil Service & SOE Official Table Resume",
+    "slug": "cv-fg_275_cn_official_table",
+    "archetype": "cn-official-table",
+    "tier": "flagship",
+    "lang": "zh",
+    "region": "cn",
+    "scenarioId": "public-licensed",
+    "scenarioGroup": "licensed-pro",
+    "industry": "general-ops",
+    "style": "structured",
+    "hasPhoto": true,
+    "pages": 1,
+    "ats": true,
+    "atsTier": "compatible",
+    "qualityTier": "S",
+    "defaultPaper": "a4",
+    "primaryColor": "#18181B",
+    "primaryBgColor": "#1E3A5F",
+    "font": "Noto Serif SC",
+    "lineHeight": 21,
+    "recommendWeight": 99,
+    "tags": [
+      "选调生/国企",
+      "标准表格式",
+      "中共党员",
+      "公文组织"
+    ],
+    "desc": "面向中央/省市选调生、公务员遴选与央国企党建综合岗的标准框线表格简历，规范呈现政治面貌、基层实践与公文实绩。"
   }
 }

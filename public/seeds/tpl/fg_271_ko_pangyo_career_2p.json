@@ -1,0 +1,29 @@
+{
+  "name": "韩国板桥/Wanted 两页 STAR 经历技术书",
+  "nameEn": "KR Pangyo 2-Page STAR Career Description",
+  "slug": "cv-fg_271_ko_pangyo_career_2p",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "ko",
+  "region": "kr",
+  "scenarioId": "global-eu-apac",
+  "scenarioGroup": "overseas",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": false,
+  "pages": 2,
+  "ats": true,
+  "defaultPaper": "a4",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#1D4ED8",
+  "font": "Noto Sans KR",
+  "lineHeight": 22,
+  "tags": [
+    "경력기술서",
+    "판교 IT 2p",
+    "블라인드 무사진",
+    "STAR 구조"
+  ],
+  "description": "판교·원티드·리멤버 채용 전형에 최적화된 무사진 2페이지 STAR 경력기술서. 문제-의사결정-성과 개조식과 Velog/GitHub 링크 완비.",
+  "content": "::: header\n# 서지훈\n**시니어 백엔드 · 플랫폼 엔지니어** · B2B 핀테크·정산 분산 시스템 및 대용량 트래픽 아키텍처 (경력 7년)\n:location: 경기 성남시 분당구 판교 · :phone: 010-0000-0271 · :email: jihoon.seo@example.kr\n:github: [github.com/jihoon-platform](https://github.com/jihoon-platform) · :velog: [velog.io/@jihoon_dev](https://velog.io/@jihoon_dev) · :linkedin: [linkedin.com/in/jihoon-seo-kr](https://linkedin.com/in/jihoon-seo-kr)\n:::\n\n## 소개\n핀테크 결제·정산과 B2B SaaS 환경에서 7년간 안정적인 백엔드 시스템과 데이터 파이프라인을 설계해 온 시니어 백엔드 엔지니어입니다. 비즈니스 병목을 지표와 프로파일링으로 먼저 정의하고, 유지보수 비용과 장애 복원력의 트레이드오프를 명확히 기록한 뒤 구현하는 개발 문화를 지향합니다. 현재 6명의 코어 플랫폼 스쿼드 리딩을 맡아 초당 14,000 TPS 규모의 금융 원장 처리와 멀티 리전 무중단 운영을 책임지고 있습니다.\n\n## 핵심 경력 요약\n| 재직 기간 | 회사 및 부서 | 직책 | 핵심 담당 영역 및 대표 성과 |\n| :---: | :--- | :--- | :--- |\n| 2023.02 – 현재 | (주)세틀코어 파이낸스 · 코어원장팀 | 시니어 백엔드 리드 | 정산 원장 이벤트 소싱 전환 · p99 78% 단축 · 월 인프라비 24% 절감 |\n| 2020.06 – 2023.01 | (주)링크워크스 · 빌링플랫폼팀 | 백엔드 엔지니어 | B2B 구독 과금 엔진 구축 · 장애 건수 월 4건 → 0건 · API 응답 3.1배 개선 |\n| 2019.01 – 2020.05 | (주)브릿지커머스 · 주문개발팀 | 주니어 백엔드 | 주문·쿠폰 발급 동시성 제어 · 세일 피크 타임 초과 발급 0건 달성 |\n\n## 상세 경력기술서\n\n{56L 24C 20R} **(주)세틀코어 파이낸스 · 코어원장팀** || 시니어 백엔드 리드 || 2023.02 – 현재\n가맹점 8.4만 곳, 일 정산 거래액 360억 원 규모의 B2B 간편결제·정산 플랫폼 핵심 백엔드 설계 및 6인 팀 기술 리딩 담당.\n\n### 1. 가맹점 실시간 정산 원장 아키텍처 전환 (Kotlin, Spring Boot, Kafka, MySQL)\n- **문제:** 대형 프로모션 직후 익일 오전 정산 배치가 단일 MySQL 테이블 락 경합으로 4시간 이상 지연되며 가맹점 입금 SLA(오전 10시) 위반 위험 발생.\n- **의사결정:** 기존 동기 일괄 집계 방식 대신 거래 승인 이벤트를 `Kafka` 파티션 키(가맹점 ID) 단위로 분배하고, Outbox 패턴 + 멱등 원장 테이블로 실시간 누계 집계하는 이벤트 드리븐 구조 채택.\n- **성과:** 일 1,200만 건 정산 마감 소요 시간을 **4시간 15분 → 19분(-92%)** 으로 단축, 18개월 연속 입금 SLA **100%** 준수 및 재무팀 대사 불일치 건수 **0건** 달성.\n\n### 2. 멀티 리전 결제 API 고가용성 및 지연 시간 최적화 (Go, Redis Cluster, EKS)\n- **문제:** 카드사 VAN 응답 지연 시 스레드 풀 고갈이 전체 결제 API로 전파되어 p99 응답이 1.4초까지 치솟는 연쇄 장애 발생.\n- **의사결정:** VAN 연동 게이트웨이를 경량 `Go` 서비스로 분리하고, 카드사별 서킷 브레이커(`Resilience4j` 패턴)·벌크헤드 격리 및 `Redis` 멱등 캐시 도입.\n- **성과:** 최대 **14,000 TPS** 부하 환경에서 결제 승인 API p99 지연을 **1,410ms → 310ms(-78%)** 로 개선하고 연간 서비스 가용성 **99.994%** 유지.\n\n### 3. 클라우드 FinOps 및 관측성 표준화 (AWS, Terraform, OpenTelemetry)\n- **문제:** 트래픽 증가 대비 과도한 온디맨드 인스턴스 고정 할당과 분산 추적 부재로 장애 원인 파악(MTTD) 평균 42분 소요.\n- **의사결정:** `OpenTelemetry`·`Grafana Tempo` 기반 전 구간 트레이싱과 `Karpenter` 기반 Graviton 스팟 혼합 스케줄링 정책을 전사 표준 RFC로 도입.\n- **성과:** 평균 장애 원인 식별 시간 **42분 → 8분(-81%)** 단축, 월 AWS 인프라 비용 약 **2,900만 원(-24%)** 절감.\n\n{56L 24C 20R} **(주)링크워크스 · 빌링플랫폼팀** || 백엔드 엔지니어 || 2020.06 – 2023.01\n기업 고객 6,200곳이 사용하는 협업 SaaS의 요금제·사용량 과금·세금계산서 발행 엔진 개발 및 운영.\n\n### 4. 사용량 기반 종량제 과금 및 자동 재결제 엔진 구축 (Java, Spring Batch, PostgreSQL)\n- **문제:** 고정 좌석 요금제 중심의 레거시 과금 로직이 신규 AI 크레딧·API 호출량 종량제 상품 출시를 가로막고, 카드 한도 초과 실패 시 수동 재청구로 월 미수금 1.2억 원 누적.\n- **의사결정:** 요금 정책을 DSL 규칙 테이블로 분리해 무배포 플랜 출시가 가능하도록 설계하고, 실패 사유 코드별 지수 백오프 스마트 재시도 스케줄러 구현.\n- **성과:** 신규 과금 상품 출시 리드타임을 **3주 → 2일** 로 단축하고 미수금 자동 회수율 **64% → 89%** 제고(연간 약 **9.4억 원** 매출 방어).\n\n### 5. 대용량 감사 로그 조회 성능 개선 (PostgreSQL, Elasticsearch)\n- **문제:** 엔터프라이즈 고객 보안 감사 로그가 6억 건을 돌파하면서 관리자 검색 API 타임아웃(504) 빈발.\n- **의사결정:** 핫 데이터(90일)는 `Elasticsearch` 일자별 인덱스로 분리하고, 콜드 데이터는 S3 Parquet 아카이빙 + Athena 비동기 추출 구조로 전환.\n- **성과:** 감사 로그 검색 응답 속도 **6.8초 → 280ms** 개선 및 DB 스토리지 비용 **52%** 절감.\n\n{56L 24C 20R} **(주)브릿지커머스 · 주문개발팀** || 주니어 백엔드 개발자 || 2019.01 – 2020.05\n- **선착순 쿠폰·재고 동시성 제어:** `Redis Lua` 스크립트 원자적 차감과 DB 유니크 제약 조건 이중 방어로 타임세일 이벤트(동시 접속 4.5만 명) 초과 발급 **0건** 달성.\n- **테스트 자동화 도입:** `Testcontainers` 기반 통합 테스트 파이프라인을 팀 내 최초 도입해 주문 도메인 회귀 버그 비율 **47%** 저감.\n\n## 기술 스택\n- **Backend (주력 7년):** `Kotlin`, `Java 21`, `Go`, `Spring Boot / WebFlux / Batch`, `gRPC`, `JPA / QueryDSL`\n- **Data & Messaging:** `MySQL`, `PostgreSQL`, `Redis Cluster`, `Apache Kafka`, `Elasticsearch`\n- **Infra & Observability:** `AWS (EKS, Aurora, MSK, S3)`, `Kubernetes`, `Docker`, `Terraform`, `OpenTelemetry`, `Prometheus`, `Grafana`\n\n## 기술 공유, 학력 및 자격\n- **기술 블로그 및 발표:** Velog 백엔드·분산시스템 아티클 32편 연재(누적 조회 21만); 사내 아키텍처 리뷰(RFC) 주간 세션 리드.\n- **학력:** 한양대학교 컴퓨터소프트웨어학부 학사 (2015.03 – 2019.02 · 학점 3.92/4.5)\n- **자격 및 어학:** AWS Solutions Architect – Professional (2024) · 정보처리기사 · SQLD · OPIc IH (영문 RFC·기술 문서 작성 원활)\n"
+}

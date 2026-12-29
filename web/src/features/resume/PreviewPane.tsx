@@ -62,10 +62,12 @@ import {
   buildPaperExtraCss,
   DEFAULT_WATERMARK_OPACITY,
   ELEMENT_STYLE_SPECS,
+  formatRunningPageNumber,
   PAPER_DIMENSIONS,
   PAPER_RESET,
   resolvePaperSize,
   resolvePaperViewMode,
+  sanitizeRunningHeaderText,
   type AvatarConfig,
   type AvatarShape,
   type ElementStyleKey,
@@ -3740,13 +3742,25 @@ const PreviewPane = forwardRef<
                   )}
                 </div>
 
-                {/* 模式 A「固定分页」1:1 物理纸张外框 + 不透明点阵页间断层桥接 */}
+                {/* 模式 A「固定分页」1:1 物理纸张外框 + 多页 Running Header / 页码 + 不透明点阵页间断层桥接 */}
                 {paperView === 'paged' && cssReady && (
                   <div className="absolute inset-0 pointer-events-none z-10">
                     {Array.from({ length: metrics.pageCount }, (_, pIdx) => {
                       const topPx = Math.round(pIdx * stridePx * effectiveZoom)
                       const hPx = Math.round(pageH * effectiveZoom)
                       const pageOver = Boolean(targetPages && pIdx + 1 > targetPages)
+                      const rh = opts.runningHeader
+                      const showRunningOnPage =
+                        Boolean(rh?.enabled) &&
+                        metrics.pageCount >= 2 &&
+                        !(pIdx === 0 && rh?.hideFirstPage !== false)
+                      const rhLeft = showRunningOnPage ? sanitizeRunningHeaderText(rh?.left) : ''
+                      const rhRight = showRunningOnPage ? sanitizeRunningHeaderText(rh?.right) : ''
+                      const rhPageNum = showRunningOnPage
+                        ? formatRunningPageNumber(rh?.pageNumbers, pIdx + 1, metrics.pageCount)
+                        : ''
+                      const rhPadX = Math.max(12, Math.round(36 * effectiveZoom))
+                      const rhFontSize = Math.max(8, Math.round(9.5 * effectiveZoom))
                       return (
                         <div
                           key={`sheet-${pIdx}`}
@@ -3756,6 +3770,33 @@ const PreviewPane = forwardRef<
                           }`}
                           style={{ top: topPx, height: hPx }}
                         >
+                          {showRunningOnPage && (rhLeft || rhRight) && (
+                            <div
+                              data-cv-running-header={pIdx + 1}
+                              className="absolute top-0 left-0 right-0 flex items-center justify-between text-zinc-500 border-b border-zinc-200/70 select-none"
+                              style={{
+                                padding: `${Math.max(4, Math.round(8 * effectiveZoom))}px ${rhPadX}px ${Math.max(2, Math.round(4 * effectiveZoom))}px`,
+                                fontSize: `${rhFontSize}px`,
+                                lineHeight: 1.2,
+                              }}
+                            >
+                              <span className="truncate">{rhLeft}</span>
+                              <span className="truncate shrink-0 ml-2">{rhRight}</span>
+                            </div>
+                          )}
+                          {showRunningOnPage && rhPageNum && (
+                            <div
+                              data-cv-running-footer={pIdx + 1}
+                              className="absolute bottom-0 left-0 right-0 flex items-center justify-center text-zinc-500 font-studio-mono select-none"
+                              style={{
+                                paddingBottom: `${Math.max(4, Math.round(8 * effectiveZoom))}px`,
+                                fontSize: `${rhFontSize}px`,
+                                lineHeight: 1.2,
+                              }}
+                            >
+                              <span>{rhPageNum}</span>
+                            </div>
+                          )}
                           <span
                             className={`absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded-[var(--radius-sm)] font-studio-mono text-[9.5px] select-none ${
                               pageOver
@@ -3796,9 +3837,57 @@ const PreviewPane = forwardRef<
                   </div>
                 )}
 
-                {/* 模式 B「连续拼接」1:1 锐利 A4 分页底线与页码标尺（仅在真实跨页时显示） */}
+                {/* 模式 B「连续拼接」1:1 锐利 A4 分页底线与页码标尺 + 可选多页 Running Header（仅在真实跨页时显示） */}
                 {paperView === 'stitched' && cssReady && metrics.pageCount > 1 && (
                   <div className="absolute inset-0 pointer-events-none z-10">
+                    {opts.runningHeader?.enabled &&
+                      Array.from({ length: metrics.pageCount }, (_, pIdx) => {
+                        if (pIdx === 0 && opts.runningHeader?.hideFirstPage !== false) return null
+                        const rhLeft = sanitizeRunningHeaderText(opts.runningHeader?.left)
+                        const rhRight = sanitizeRunningHeaderText(opts.runningHeader?.right)
+                        const rhPageNum = formatRunningPageNumber(
+                          opts.runningHeader?.pageNumbers,
+                          pIdx + 1,
+                          metrics.pageCount,
+                        )
+                        if (!rhLeft && !rhRight && !rhPageNum) return null
+                        const pageTopPx = Math.round(pIdx * pageH * effectiveZoom)
+                        const pageBottomPx = Math.round((pIdx + 1) * pageH * effectiveZoom)
+                        const rhPadX = Math.max(12, Math.round(36 * effectiveZoom))
+                        const rhFontSize = Math.max(8, Math.round(9.5 * effectiveZoom))
+                        return (
+                          <div key={`stitched-rh-${pIdx}`}>
+                            {(rhLeft || rhRight) && (
+                              <div
+                                data-cv-running-header={pIdx + 1}
+                                className="absolute left-0 right-0 flex items-center justify-between text-zinc-500 border-b border-zinc-200/70 select-none"
+                                style={{
+                                  top: pageTopPx,
+                                  padding: `${Math.max(4, Math.round(8 * effectiveZoom))}px ${rhPadX}px ${Math.max(2, Math.round(4 * effectiveZoom))}px`,
+                                  fontSize: `${rhFontSize}px`,
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                <span className="truncate">{rhLeft}</span>
+                                <span className="truncate shrink-0 ml-2">{rhRight}</span>
+                              </div>
+                            )}
+                            {rhPageNum && (
+                              <div
+                                data-cv-running-footer={pIdx + 1}
+                                className="absolute left-0 right-0 flex items-center justify-center text-zinc-500 font-studio-mono select-none"
+                                style={{
+                                  top: Math.max(pageTopPx, pageBottomPx - Math.max(18, Math.round(22 * effectiveZoom))),
+                                  fontSize: `${rhFontSize}px`,
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                <span>{rhPageNum}</span>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     {Array.from({ length: metrics.pageCount - 1 }, (_, idx) => {
                       const pageNum = idx + 1
                       const yPx = Math.round(pageNum * pageH * effectiveZoom)

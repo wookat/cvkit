@@ -677,18 +677,18 @@ describe('Agent-Native v3: unified cvk_* REST auth + /api/live/:id + MCP v3 full
       return parseMcpText(await res.text())
     }
 
-    // 1. Discovery: template_list (265 flagships + 6 pure languages + scenarioId filter) + snippet_list
+    // 1. Discovery: template_list (275 flagships + 6 pure languages + scenarioId filter) + snippet_list
     const tpls = await callTool('template_list', { query: '前端', limit: 5 })
     expect(tpls.isError).toBe(false)
     expect(tpls.data.templates.length).toBeGreaterThan(0)
 
     const allFlagships = await callTool('template_list', { limit: 5 })
     expect(allFlagships.isError).toBe(false)
-    expect(allFlagships.data.total).toBe(265)
+    expect(allFlagships.data.total).toBe(275)
 
     const jaTpls = await callTool('template_list', { lang: 'ja', limit: 20 })
     expect(jaTpls.isError).toBe(false)
-    expect(jaTpls.data.total).toBe(16)
+    expect(jaTpls.data.total).toBe(17)
 
     const snips = await callTool('snippet_list', {})
     expect(snips.data.snippets.length).toBe(10)

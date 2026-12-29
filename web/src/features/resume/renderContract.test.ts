@@ -6,12 +6,24 @@ import { convertResumeDOM, fontMark } from '../../../../shared/mth/render'
 import { markdownToHTML } from '../../../../shared/mth'
 import {
   buildPaperExtraCss,
+  buildRunningHeaderPageCss,
   createResumePaper,
+  formatRunningPageNumber,
   paperStyle,
   sanitizeCustomCss,
+  sanitizeRunningHeaderText,
   scopeCustomCss,
   type TemplateSeed,
 } from './renderContract'
+import { buildPuppeteerHeaderFooter } from '../../../../services/renderer/src/index'
+import { getTemplateAtsTier, type CatalogEntry } from '../../../../shared/templateCatalogMeta'
+import {
+  getAtsBadgeSpec,
+  getLocalizedTplTitle,
+  GLOBAL_QUICK_PRESETS,
+  matchGalleryFilter,
+  sortGalleryTemplatesByRegion,
+} from '../templates/TemplateGallery'
 import { sanitizeClientPaperOpts } from './paperOpts'
 import { buildPrintHtml } from './useResumeExport'
 import { skinHref } from './composer'
@@ -21,9 +33,9 @@ const publicDir = resolve(process.cwd(), 'public')
 const readSeed = (id: string): TemplateSeed =>
   JSON.parse(readFileSync(resolve(publicDir, `seeds/tpl/${id}.json`), 'utf8'))
 
-describe('all 265 flagship templates use the cvkit rendering contract', () => {
-  it('keeps the full 265-template unified flagship catalog', () => {
-    expect(Object.keys(catalog)).toHaveLength(265)
+describe('all 275 flagship templates use the cvkit rendering contract', () => {
+  it('keeps the full 275-template unified flagship catalog', () => {
+    expect(Object.keys(catalog)).toHaveLength(275)
     for (const id of [
       'fg_25_cn_campus_pro',
       'fg_26_cn_tech_senior',
@@ -300,5 +312,91 @@ describe('all 265 flagship templates use the cvkit rendering contract', () => {
     expect(mods[1].getAttribute('data-module-idx')).toBe('1')
     expect(mods[1].getAttribute('data-module-title')).toBe('Skills')
     expect(mods[1].getAttribute('data-module-line')).toBe('5')
+  })
+
+  it('supports optional multi-page runningHeader CSS, Puppeteer templates, and clean backwards compatibility', () => {
+    // Omitted or disabled preserves exact legacy @page output
+    expect(buildRunningHeaderPageCss(undefined, 'A4')).toBe(
+      '@page{size:A4 portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}',
+    )
+    expect(buildRunningHeaderPageCss({ enabled: false, left: 'Ignored' }, 'Letter')).toBe(
+      '@page{size:Letter portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}',
+    )
+
+    // Enabled with left/right/pageNumbers and hideFirstPage default true
+    const rhCss = buildRunningHeaderPageCss(
+      { enabled: true, left: 'Dr. Jane "Ada" Doe', right: 'Curriculum Vitae', pageNumbers: 'x-of-y' },
+      'Letter',
+    )
+    expect(rhCss).toContain('@top-left{content:"Dr. Jane \\"Ada\\" Doe"')
+    expect(rhCss).toContain('@top-right{content:"Curriculum Vitae"')
+    expect(rhCss).toContain('@bottom-right{content:counter(page) " / " counter(pages)')
+    expect(rhCss).toContain('@page :first{margin:0 0 34px 0;@top-left{content:none}')
+
+    expect(formatRunningPageNumber('x-of-y', 2, 3)).toBe('2 / 3')
+    expect(formatRunningPageNumber('plain', 2, 3)).toBe('2')
+    expect(formatRunningPageNumber('none', 2, 3)).toBe('')
+    expect(sanitizeRunningHeaderText('  Jane\nDoe\tCV  ')).toBe('Jane Doe CV')
+
+    // Puppeteer displayHeaderFooter builder escapes HTML and formats pageNumber/totalPages
+    expect(buildPuppeteerHeaderFooter(undefined).displayHeaderFooter).toBe(false)
+    const hf = buildPuppeteerHeaderFooter({
+      enabled: true,
+      left: '<script>alert(1)</script> Jane Doe',
+      right: 'CV',
+      pageNumbers: 'x-of-y',
+    })
+    expect(hf.displayHeaderFooter).toBe(true)
+    expect(hf.headerTemplate).not.toContain('<script>')
+    expect(hf.headerTemplate).toContain('&lt;script&gt;alert(1)&lt;/script&gt; Jane Doe')
+    expect(hf.footerTemplate).toContain('class="pageNumber"')
+    expect(hf.footerTemplate).toContain('class="totalPages"')
+  })
+
+  it('TemplateGallery applies region-adaptive strict-ATS-first sorting, honest 3-tier badges, localized names, and ATS-first global presets', () => {
+    const entries = Object.entries(catalog as unknown as Record<string, CatalogEntry>)
+    const enEntries = entries.filter(([, m]) => m.lang === 'en')
+
+    // NA / UK-AU strict-ats-first puts 100% strict ATS photo-free single-column EN templates in top 10
+    const naSorted = sortGalleryTemplatesByRegion(enEntries, 'strict-ats-first', {}, 'en', 'letter')
+    expect(naSorted.length).toBeGreaterThanOrEqual(10)
+    for (const [id, meta] of naSorted.slice(0, 10)) {
+      expect(getTemplateAtsTier(meta), `top-10 EN ${id} must be strict ATS`).toBe('strict')
+      expect(Boolean(meta.hasPhoto), `top-10 EN ${id} must be photo-free`).toBe(false)
+    }
+
+    // Global quick presets start with ATS Single-Column -> New Grad & Intern -> US Letter -> UK / AU 2-Page -> Visual & Sidebar
+    expect(GLOBAL_QUICK_PRESETS.slice(0, 5).map(p => p.labelEn)).toEqual([
+      'ATS Single-Column',
+      'New Grad & Intern',
+      'US Letter',
+      'UK / AU 2-Page',
+      'Visual & Sidebar',
+    ])
+    for (const preset of GLOBAL_QUICK_PRESETS.slice(0, 5)) {
+      const matched = enEntries.filter(([id, m]) => matchGalleryFilter(id, m, preset.filter))
+      expect(matched.length, `global preset ${preset.id} must match EN templates`).toBeGreaterThanOrEqual(2)
+    }
+
+    // Native localized titles for JA/KO/DE/FR
+    const jaSample: CatalogEntry = {
+      name: '日企 IT 职务经历书',
+      nameEn: 'JP IT Shokumu-Keirekisho',
+      nameLocal: 'ITエンジニア職務経歴書',
+      slug: 'cv-sample',
+      tier: 'flagship',
+      lang: 'ja',
+    }
+    expect(getLocalizedTplTitle(jaSample, 'ja')).toBe('ITエンジニア職務経歴書')
+    expect(getLocalizedTplTitle(jaSample, 'zh')).toBe('日企 IT 职务经历书')
+    expect(getLocalizedTplTitle(jaSample, 'en')).toBe('IT Shokumu-Keirekisho')
+
+    // Honest 3-tier badges
+    expect(getAtsBadgeSpec('strict', true).label).toBe('ATS 严苛单栏')
+    expect(getAtsBadgeSpec('strict', false).label).toBe('ATS-Strict')
+    expect(getAtsBadgeSpec('compatible', true).label).toBe('ATS 兼容')
+    expect(getAtsBadgeSpec('compatible', false).label).toBe('ATS-Friendly')
+    expect(getAtsBadgeSpec('visual', true).label).toBe('视觉直投（支持一源双生）')
+    expect(getAtsBadgeSpec('visual', false).label).toBe('Visual · Dual ATS Export')
   })
 })

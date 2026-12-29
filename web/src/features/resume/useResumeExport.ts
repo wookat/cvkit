@@ -12,13 +12,175 @@ import { expandMediaUrlsForExport } from './imageMarkdown'
 import type { PreviewHandle } from './PreviewPane'
 import {
   buildPaperExtraCss,
+  buildRunningHeaderPageCss,
   FONT_STYLESHEETS,
   PAPER_DIMENSIONS,
   resolvePaperSize,
   type PaperOptions,
   type PaperSize,
+  type RunningHeaderConfig,
   type TemplateSeed,
 } from './renderContract'
+
+export const STRICT_ATS_WESTERN_TEMPLATE_ID = 'fg_02_silicon_mono'
+export const STRICT_ATS_CJK_TEMPLATE_ID = 'fg_26_cn_tech_senior'
+
+const CJK_SCRIPT_RE = /[\u4E00-\u9FFF\u3040-\u309F\u30A0-\u30FF\uAC00-\uD7AF]/g
+
+/** 根据当前模板语种与正文语种，自动选择严苛 ATS 单栏线性皮肤（西文 -> fg_02_silicon_mono，中日韩 -> fg_26_cn_tech_senior） */
+export function resolveStrictAtsTemplateId(
+  meta: Pick<CatalogEntry, 'lang'> | null | undefined,
+  md: string,
+): string {
+  const lang = meta?.lang
+  if (lang === 'en' || lang === 'de' || lang === 'fr') return STRICT_ATS_WESTERN_TEMPLATE_ID
+  if (lang === 'zh' || lang === 'ja' || lang === 'ko') return STRICT_ATS_CJK_TEMPLATE_ID
+  const cjkCount = (String(md || '').match(CJK_SCRIPT_RE) ?? []).length
+  return cjkCount >= 20 ? STRICT_ATS_CJK_TEMPLATE_ID : STRICT_ATS_WESTERN_TEMPLATE_ID
+}
+
+/** 将多栏 ::: cols / ::: start 容器无损展开为单栏线性 CVMD，确保 ATS 解析 100% 顺序可读 */
+export function linearizeCvmdForAts(md: string): string {
+  const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
+  const out: string[] = []
+  type StackKind = 'cols' | 'header' | 'main' | 'legacy_cols' | 'legacy_header' | 'legacy_main'
+  const stack: Array<{ kind: StackKind; splitHeaderClosed?: boolean; insideCols?: boolean }> = []
+  let inFence = false
+
+  const isColsTop = () => {
+    const top = stack[stack.length - 1]
+    return top?.kind === 'cols' || top?.kind === 'legacy_cols'
+  }
+  const hasColsAncestor = () => stack.some(s => s.kind === 'cols' || s.kind === 'legacy_cols')
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (/^```/.test(trimmed)) {
+      inFence = !inFence
+      out.push(line)
+      continue
+    }
+    if (inFence) {
+      out.push(line)
+      continue
+    }
+
+    // Multi-column block open: ::: cols ... / ::: start ...
+    if (/^:::\s*cols(?:\s+.*)?$/i.test(trimmed)) {
+      stack.push({ kind: 'cols' })
+      continue
+    }
+    if (/^:::\s*start(?:\s+.*)?$/i.test(trimmed)) {
+      stack.push({ kind: 'legacy_cols' })
+      continue
+    }
+
+    // Header / Main containers
+    if (/^:::\s*header\s*$/i.test(trimmed)) {
+      stack.push({ kind: 'header', insideCols: hasColsAncestor(), splitHeaderClosed: false })
+      out.push(line)
+      continue
+    }
+    if (/^:::\s*headStart\s*$/i.test(trimmed)) {
+      stack.push({ kind: 'legacy_header', insideCols: hasColsAncestor(), splitHeaderClosed: false })
+      out.push(line)
+      continue
+    }
+    if (/^:::\s*main\s*$/i.test(trimmed)) {
+      stack.push({ kind: 'main' })
+      out.push(line)
+      continue
+    }
+    if (/^:::\s*mainStart\s*$/i.test(trimmed)) {
+      stack.push({ kind: 'legacy_main' })
+      out.push(line)
+      continue
+    }
+
+    // Column separators inside cols blocks: ||| / ::: left / ::: right
+    if (
+      isColsTop() &&
+      (/^\|\|\|(?:\s+.*)?$/.test(trimmed) || /^:::\s*(?:left|right)(?:\s+.*)?$/i.test(trimmed))
+    ) {
+      if (out.length > 0 && out[out.length - 1] !== '') out.push('')
+      continue
+    }
+
+    // Closing fences
+    if (/^:::\s*headEnd\s*$/i.test(trimmed)) {
+      const top = stack.pop()
+      if (!top?.splitHeaderClosed) out.push(line)
+      continue
+    }
+    if (/^:::\s*mainEnd\s*$/i.test(trimmed)) {
+      stack.pop()
+      out.push(line)
+      continue
+    }
+    if (/^:::\s*end\s*$/i.test(trimmed)) {
+      const top = stack.pop()
+      if (top && top.kind !== 'legacy_cols' && top.kind !== 'cols') out.push(line)
+      continue
+    }
+    if (/^:::\s*$/.test(trimmed)) {
+      const top = stack.pop()
+      if (!top) {
+        out.push(line)
+      } else if (top.kind === 'cols' || top.kind === 'legacy_cols') {
+        if (out.length > 0 && out[out.length - 1] !== '') out.push('')
+      } else if (!top.splitHeaderClosed) {
+        out.push(line)
+      }
+      continue
+    }
+
+    // When a sidebar ::: header inside ::: cols starts listing ### subsections (Core Stack, Education...),
+    // close the header right before the first ### and promote sidebar ### sections to ## linear sections.
+    const top = stack[stack.length - 1]
+    if (top && (top.kind === 'header' || top.kind === 'legacy_header') && top.insideCols) {
+      if (/^###\s+/.test(trimmed)) {
+        if (!top.splitHeaderClosed) {
+          out.push(top.kind === 'legacy_header' ? '::: headEnd' : ':::')
+          out.push('')
+          top.splitHeaderClosed = true
+        }
+        out.push(line.replace(/^(\s*)###(\s+)/, '$1##$2'))
+        continue
+      }
+    }
+
+    out.push(line)
+  }
+
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
+}
+
+/** 构造一源双生导出中的严苛 ATS 线性版导出载荷（隐藏头像、剔除多栏与视觉自定义 CSS） */
+export function buildStrictAtsExportPayload(params: {
+  md: string
+  meta?: Pick<CatalogEntry, 'lang' | 'defaultPaper' | 'name'> | null
+  opts?: PaperOptions
+  title?: string
+  targetPages?: number | null
+}) {
+  const baseName = params.title?.trim() || params.meta?.name || 'resume'
+  const templateId = resolveStrictAtsTemplateId(params.meta, params.md)
+  const { customCss: _dropCustomCss, avatar: prevAvatar, ...restOpts } = params.opts ?? {}
+  const atsOpts: PaperOptions = {
+    ...restOpts,
+    atsBlind: true,
+    avatar: { ...prevAvatar, hidden: true },
+  }
+  return {
+    md: linearizeCvmdForAts(params.md),
+    templateId,
+    opts: atsOpts,
+    photo: undefined as string | undefined,
+    name: `${baseName}-ats`,
+    type: 'pdf' as const,
+    targetPages: params.targetPages ?? null,
+  }
+}
 
 export function buildPrintHtml(params: {
   origin: string
@@ -28,6 +190,7 @@ export function buildPrintHtml(params: {
   showBrand: boolean
   paperSize?: PaperSize
   extraCss?: string
+  runningHeader?: RunningHeaderConfig
 }): string {
   const dim = PAPER_DIMENSIONS[params.paperSize === 'letter' ? 'letter' : 'a4']
   const baseOrigin = params.origin.replace(/\/+$/, '')
@@ -37,12 +200,13 @@ export function buildPrintHtml(params: {
   const fontLinks = FONT_STYLESHEETS.map(
     href => `<link rel="stylesheet" href="${safeOrigin}${escapeAttr(href)}">`,
   ).join('')
+  const pageCss = buildRunningHeaderPageCss(params.runningHeader, dim.cssPage)
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${safeOrigin}/"><title>${safeTitle}</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}</style>
 <link rel="stylesheet" href="${safeOrigin}/common.css">
 <link rel="stylesheet" href="${safeOrigin}${safeSkin}">
 ${fontLinks}
-<style>@page{size:${dim.cssPage} portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--paper-width:${dim.widthPx}px;--paper-height:${dim.heightPx}px;--A4_width:${dim.widthPx}px;--A4_height:${dim.heightPx}px;--icon_height:1.05em;--super-link:#005ec4;width:${dim.widthPx}px;min-height:${dim.heightPx}px;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html{padding-bottom:0 !important;min-height:0 !important}.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
+<style>${pageCss}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:'Noto Sans SC',sans-serif;font-size:16px;line-height:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.markdown-transform-html{--paper-width:${dim.widthPx}px;--paper-height:${dim.heightPx}px;--A4_width:${dim.widthPx}px;--A4_height:${dim.heightPx}px;--icon_height:1.05em;--super-link:#005ec4;width:${dim.widthPx}px;min-height:${dim.heightPx}px;margin:0 auto;box-shadow:none}@media print{.markdown-transform-html{padding-bottom:0 !important;min-height:0 !important}.markdown-transform-html h2,.markdown-transform-html h3,.markdown-transform-html .flex-layout{break-after:avoid;page-break-after:avoid}.markdown-transform-html li,.markdown-transform-html tr{break-inside:avoid;page-break-inside:avoid}}</style>
 ${params.extraCss ? `<style>${params.extraCss}</style>` : ''}
 </head><body>${params.bodyHtml}
 ${params.showBrand ? `<div style="position:fixed;bottom:6mm;right:10mm;font-size:9px;color:#b0b0b0;font-family:'Noto Sans SC',sans-serif;letter-spacing:.5px;z-index:9999;pointer-events:none">${escapeAttr(brandWatermarkText(baseOrigin))}</div>` : ''}
@@ -343,7 +507,61 @@ export function useResumeExport(params: {
         setExporting('')
       }
     },
-    [toast],
+    [locale, toast],
+  )
+
+  const exportDualPdf = useCallback(
+    async (overrides?: ExportOverrides) => {
+      const p = { ...paramsRef.current, ...overrides }
+      const baseName = p.title.trim() || p.meta?.name || 'resume'
+      const isNonZh = locale !== 'zh' && locale !== 'zh-TW'
+      setExporting('pdf')
+      const triggerDownload = (blob: Blob, filename: string) => {
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      }
+      try {
+        const atsPayload = buildStrictAtsExportPayload({
+          md: p.md,
+          meta: p.meta,
+          opts: p.opts,
+          title: baseName,
+          targetPages: p.targetPages,
+        })
+        const [visualBlob, atsBlob] = await Promise.all([
+          api.exportFile({
+            md: p.md,
+            templateId: p.tplId,
+            opts: p.opts,
+            photo: p.photo || undefined,
+            name: `${baseName}-visual`,
+            type: 'pdf',
+            targetPages: p.targetPages,
+          }),
+          api.exportFile(atsPayload),
+        ])
+        triggerDownload(visualBlob, `${baseName}-visual.pdf`)
+        await new Promise(resolve => setTimeout(resolve, 220))
+        triggerDownload(atsBlob, `${baseName}-ats.pdf`)
+        trackFunnelEvent('export_pdf', locale)
+        toast(
+          isNonZh
+            ? `Exported 2 PDFs: ${baseName}-visual.pdf & ${baseName}-ats.pdf`
+            : `已导出双版本 PDF：${baseName}-visual.pdf（视觉版）与 ${baseName}-ats.pdf（纯 ATS 单栏版）`,
+          'success',
+        )
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        toast(isNonZh ? `Dual export failed: ${msg}` : `一源双生导出失败：${msg}`, 'error')
+      } finally {
+        setExporting('')
+      }
+    },
+    [locale, toast],
   )
 
   const exportMarkdown = useCallback(
@@ -361,7 +579,7 @@ export function useResumeExport(params: {
       trackFunnelEvent('export_md', locale)
       toast((locale !== 'zh' && locale !== 'zh-TW') ? 'Downloaded Markdown (.md)' : '已下载 Markdown 源文件', 'success')
     },
-    [toast],
+    [locale, toast],
   )
 
   const exportDocx = useCallback(
@@ -396,7 +614,7 @@ export function useResumeExport(params: {
         toast(`导出 Word 失败：${msg}`, 'error')
       }
     },
-    [toast],
+    [locale, toast],
   )
 
   const printPdf = useCallback(() => {
@@ -420,6 +638,7 @@ export function useResumeExport(params: {
       showBrand,
       paperSize: resolvePaperSize(p.opts, { defaultPaper: p.meta?.defaultPaper }),
       extraCss: buildPaperExtraCss(p.opts),
+      runningHeader: p.opts.runningHeader,
     })
     w.document.open()
     w.document.write(html)
@@ -431,7 +650,7 @@ export function useResumeExport(params: {
       w.focus()
       w.print()
     })
-  }, [toast])
+  }, [locale, toast])
 
-  return { exporting, exportCloud, exportMarkdown, exportDocx, printPdf }
+  return { exporting, exportCloud, exportDualPdf, exportMarkdown, exportDocx, printPdf }
 }

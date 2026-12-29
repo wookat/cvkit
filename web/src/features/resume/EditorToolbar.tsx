@@ -1,4 +1,5 @@
 // 编辑器 44px Figma UI3 紧凑工作室顶栏：默认「填表编辑 / 画布直改」双主态 + 渐进式「专业模式 ▾」下拉 + 撤销重做 + 唯一主导出菜单
+import type { AtsTier } from '../../../../shared/templateCatalogMeta'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
 import { getEditorCopy } from '../../core/editorCopy'
 import { useI18n } from '../../core/i18n'
@@ -82,6 +83,8 @@ export default function EditorToolbar({
   onAskAi,
   onPrintPdf,
   onExportCloud,
+  onExportDualPdf,
+  templateAtsTier,
   onExportMd,
   onExportDocx,
   onInspectElements,
@@ -149,17 +152,20 @@ export default function EditorToolbar({
   onAskAi?: (prompt: string) => void
   onPrintPdf: () => void
   onExportCloud: (kind: 'pdf' | 'png') => void
+  onExportDualPdf?: () => void
+  templateAtsTier?: AtsTier
   onExportMd: () => void
   onExportDocx?: () => void
   onInspectElements?: () => Partial<Record<ElementStyleKey, InspectedElementInfo>>
   onBack: () => void
 }) {
   const { dark, toggleDark } = useTheme()
-  const { locale, t } = useI18n()
+  const { locale, isZh, t } = useI18n()
   const ec = getEditorCopy(locale)
   const snippets = getInsertSnippets(locale)
   const needsFit = Boolean(targetPages && pageMetrics && !pageMetrics.fits)
   const mdModeActive = isProMode(editMode)
+  const dualExportProminent = templateAtsTier === 'visual' || templateAtsTier === 'compatible'
 
   return (
     <header className="h-[52px] sm:h-[56px] shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-card)] px-2 sm:px-5 flex items-center gap-1 sm:gap-2 overflow-hidden">
@@ -597,7 +603,7 @@ export default function EditorToolbar({
 
       <DropdownMenu
         align="right"
-        widthClass="min-w-[200px]"
+        widthClass="min-w-[276px]"
         trigger={({ open, toggle }) => (
           <Button
             variant="primary"
@@ -622,6 +628,20 @@ export default function EditorToolbar({
             icon: 'printer',
             onSelect: onPrintPdf,
           },
+          ...(onExportDualPdf && dualExportProminent
+            ? [
+                {
+                  id: 'dual-pdf',
+                  label: isZh
+                    ? '一源双生导出（视觉版 + 纯 ATS 单栏版）'
+                    : 'Dual Export (Visual + Strict ATS PDF)',
+                  hint: isZh ? '推荐双投' : 'Visual + ATS',
+                  icon: 'layers' as const,
+                  disabled: Boolean(exporting),
+                  onSelect: onExportDualPdf,
+                },
+              ]
+            : []),
           {
             id: 'cloud-pdf',
             label: t('editor.exportCloudPdf'),
@@ -629,6 +649,20 @@ export default function EditorToolbar({
             disabled: Boolean(exporting),
             onSelect: () => onExportCloud('pdf'),
           },
+          ...(onExportDualPdf && !dualExportProminent
+            ? [
+                {
+                  id: 'dual-pdf',
+                  label: isZh
+                    ? '一源双生导出（视觉版 + 纯 ATS 单栏版）'
+                    : 'Dual Export (Visual + Strict ATS PDF)',
+                  hint: '2 PDFs',
+                  icon: 'layers' as const,
+                  disabled: Boolean(exporting),
+                  onSelect: onExportDualPdf,
+                },
+              ]
+            : []),
           ...(onExportDocx
             ? [
                 {

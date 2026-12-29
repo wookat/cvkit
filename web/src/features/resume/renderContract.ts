@@ -7,6 +7,71 @@ export type PaperViewMode = 'paged' | 'stitched' | 'infinite'
 export type ImageShadow = 'none' | 'soft' | 'strong'
 export type ImageAlign = 'left' | 'center' | 'right'
 export type ImagePlacement = 'inline' | 'floating' | 'watermark'
+export type RunningHeaderPageNumbers = 'none' | 'x-of-y' | 'plain'
+
+export interface RunningHeaderConfig {
+  enabled?: boolean
+  left?: string
+  right?: string
+  hideFirstPage?: boolean
+  pageNumbers?: RunningHeaderPageNumbers
+}
+
+export function sanitizeRunningHeaderText(raw: unknown): string {
+  if (typeof raw !== 'string') return ''
+  return raw.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 120)
+}
+
+export function formatRunningPageNumber(
+  mode: RunningHeaderPageNumbers | undefined,
+  pageNum: number,
+  totalPages: number,
+): string {
+  if (mode === 'x-of-y') return `${pageNum} / ${totalPages}`
+  if (mode === 'plain') return `${pageNum}`
+  return ''
+}
+
+function escapeCssContentString(raw: string): string {
+  return raw.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+export function buildRunningHeaderPageCss(
+  cfg: RunningHeaderConfig | undefined,
+  cssPage: string,
+): string {
+  if (!cfg?.enabled) {
+    return `@page{size:${cssPage} portrait;margin:34px 0 34px 0}@page :first{margin:0 0 34px 0}`
+  }
+  const left = sanitizeRunningHeaderText(cfg.left)
+  const right = sanitizeRunningHeaderText(cfg.right)
+  const pn = cfg.pageNumbers ?? 'none'
+  const marginBoxes: string[] = []
+  if (left) {
+    marginBoxes.push(
+      `@top-left{content:"${escapeCssContentString(left)}";font-size:9px;color:#64748b;padding-left:36px;vertical-align:bottom;padding-bottom:8px}`,
+    )
+  }
+  if (right) {
+    marginBoxes.push(
+      `@top-right{content:"${escapeCssContentString(right)}";font-size:9px;color:#64748b;padding-right:36px;vertical-align:bottom;padding-bottom:8px}`,
+    )
+  }
+  if (pn === 'x-of-y') {
+    marginBoxes.push(
+      `@bottom-right{content:counter(page) " / " counter(pages);font-size:9px;color:#64748b;padding-right:36px;vertical-align:top;padding-top:8px}`,
+    )
+  } else if (pn === 'plain') {
+    marginBoxes.push(
+      `@bottom-right{content:counter(page);font-size:9px;color:#64748b;padding-right:36px;vertical-align:top;padding-top:8px}`,
+    )
+  }
+  const firstPageRule =
+    cfg.hideFirstPage !== false
+      ? '@page :first{margin:0 0 34px 0;@top-left{content:none}@top-right{content:none}@bottom-right{content:none}}'
+      : '@page :first{margin:34px 0 34px 0}'
+  return `@page{size:${cssPage} portrait;margin:34px 0 34px 0;${marginBoxes.join('')}}${firstPageRule}`
+}
 
 export function resolvePaperViewMode(opts?: Pick<PaperOptions, 'paperView' | 'showPages'>): PaperViewMode {
   if (opts?.paperView === 'paged' || opts?.paperView === 'stitched' || opts?.paperView === 'infinite') {
@@ -204,6 +269,7 @@ export type PaperOptions = {
   justify?: boolean
   elementStyles?: Partial<Record<ElementStyleKey, ElementStyleOverride>>
   customCss?: string
+  runningHeader?: RunningHeaderConfig
 }
 
 export const MAX_CUSTOM_CSS_CHARS = 3000

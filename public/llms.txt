@@ -1,12 +1,12 @@
 # NoteCV (轻记简历 / 輕記履歷)
 
-> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French). It provides 265 original flagship resume templates across 6 languages (59 EN, 160 ZH, 16 JA, 12 KO, 9 DE, 9 FR) and 42 structural layouts, both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 44-tool MCP server (resumes, Master CV & application tracking) for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
+> NoteCV / 轻记简历 (https://notecv.com) is a free, no-login global online resume builder and Master CV Archive ("大简历母库") studio available in 7 UI languages (English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French). It provides 275 original flagship resume templates across 6 languages (63 EN, 161 ZH, 17 JA, 13 KO, 11 DE, 10 FR) and 44 structural layouts, both US Letter and A4 paper sizing, 4 editing modes, a multimodal Cloud AI Agent, a 44-tool MCP server (resumes, Master CV & application tracking) for local AI coding agents, and free ATS-clean vector PDF, PNG, editable Word (.docx), and Markdown export.
 > Machine-readable Markdown access: send `Accept: text/markdown` to any public `https://notecv.com` page to receive clean YAML-frontmatter + GitHub-Flavored Markdown directly from Cloudflare Edge.
 
 ## Core Capabilities
 
-- **Master CV Archive (大简历母库)**: Record all personal, academic (ORCID, Google Scholar, research interests), and career experiences once with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, street address, emergency contact), and one-click JD-tailored resume derivation across any of the 265 templates.
-- **265 Flagship Templates (6 Languages · 42 Archetypes · 22 Scenarios · US Letter & A4)**: Pixel-calibrated layouts for US/UK/EU photo-free ATS hiring (59 EN), Chinese campus/experienced/Kaoyan/Baoyan/PhD resumes (160 ZH), Japanese Rirekisho/Shokumu Keirekisho (16 JA), Korean IT/bilingual resumes (12 KO), German DIN A4 Lebenslauf (9 DE), and French A4 CV Moderne (9 FR).
+- **Master CV Archive (大简历母库)**: Record all personal, academic (ORCID, Google Scholar, research interests), and career experiences once with origin + multi-role expression branches, chronological edit timeline, automatic privacy redaction (ID card, street address, emergency contact), and one-click JD-tailored resume derivation across any of the 275 templates.
+- **275 Flagship Templates (6 Languages · 44 Archetypes · 22 Scenarios · US Letter & A4)**: Pixel-calibrated layouts for US/UK/EU/AU photo-free ATS hiring (63 EN), Chinese campus/experienced/Kaoyan/Baoyan/PhD resumes (161 ZH), Japanese Rirekisho/Shokumu Keirekisho (17 JA), Korean IT/bilingual resumes (13 KO), German & Swiss DIN A4 Lebenslauf (11 DE), and French A4 CV Moderne & Alternance (10 FR).
 - **4 Synchronized Editing Modes**: Structured Form Editor (zero syntax), Direct Canvas Click-to-Edit, CVMD 1.0 multi-column Markdown (1–6 dynamic columns with L/C/R/J alignment), and Scoped Custom CSS.
 - **3-Way AI & Agent Collaboration**: Edit manually in the browser, collaborate with the built-in multimodal Cloud AI Agent (canvas region box-selection, spoken draft to STAR, live ATS keyword audit), or connect local AI agents (Claude Code, Codex, Antigravity, Cursor) via 44 standard MCP tools at `/api/mcp` (including `progress_list`/`progress_log`/`progress_update` for automated job & academic application tracking).
 - **Free Export & GDPR Local-First Privacy**: Start immediately in browser local storage without creating an account; export selectable vector PDF, PNG, editable `.docx` Word, and `.md` Markdown for free with zero $29/mo renewal traps.
@@ -25,13 +25,13 @@
 - [Free Zety Alternative (EN)](https://notecv.com/en/alternatives/zety): Side-by-side comparison showing how NoteCV removes the $29/mo subscription trap with free vector PDF & editable Word export.
 - [Free Resume.io Alternative (EN)](https://notecv.com/en/alternatives/resume-io): Comparison with Resume.io highlighting no-login GDPR local-first editing, Master CV branching, and 44-tool MCP.
 - [ATS-Safe Canva Resume Alternative (EN)](https://notecv.com/en/alternatives/canva): Why Canva floating text boxes break ATS parsers and how NoteCV delivers automatic 1-page reflow & editable Word export.
-- [Free FlowCV Alternative (EN)](https://notecv.com/en/alternatives/flowcv): Comparison with FlowCV highlighting unlimited local Master CV branching, 265 multi-script templates, `.docx` export, and 44-tool MCP.
-- [日本語 履歴書・職務経歴書無料テンプレート (JA)](https://notecv.com/ja/rirekisho): All 16 Japanese Rirekisho & Shokumu Keirekisho templates with A4 / US Letter bilingual switching and free PDF/Word export.
-- [한국어 무료 이력서·경력기술서 템플릿 (KO)](https://notecv.com/ko/resume-templates): All 12 Korean ATS resume templates with free PDF/Word export and Master CV branching.
-- [Kostenlose Lebenslauf-Vorlagen DIN A4 (DE)](https://notecv.com/de/lebenslauf-vorlagen): All 9 German DSGVO local-first DIN A4 Lebenslauf templates with free PDF & Word export.
-- [Modèles de CV Gratuits ATS A4 (FR)](https://notecv.com/fr/modele-cv-gratuit): All 9 French RGPD local-first A4 CV templates with free PDF & Word export.
+- [Free FlowCV Alternative (EN)](https://notecv.com/en/alternatives/flowcv): Comparison with FlowCV highlighting unlimited local Master CV branching, 275 multi-script templates, `.docx` export, and 44-tool MCP.
+- [日本語 履歴書・職務経歴書無料テンプレート (JA)](https://notecv.com/ja/rirekisho): All 17 Japanese Rirekisho & Shokumu Keirekisho templates with A4 / US Letter bilingual switching and free PDF/Word export.
+- [한국어 무료 이력서·경력기술서 템플릿 (KO)](https://notecv.com/ko/resume-templates): All 13 Korean ATS resume templates with free PDF/Word export and Master CV branching.
+- [Kostenlose Lebenslauf-Vorlagen DIN A4 (DE)](https://notecv.com/de/lebenslauf-vorlagen): All 11 German & Swiss DSGVO local-first DIN A4 Lebenslauf templates with free PDF & Word export.
+- [Modèles de CV Gratuits ATS A4 (FR)](https://notecv.com/fr/modele-cv-gratuit): All 10 French RGPD local-first A4 CV templates with free PDF & Word export.
 - [Master CV Archive (大简历母库)](https://notecv.com/master): Manage full personal/academic profile, experience blocks, role branches, timeline, and JD derivation.
-- [265 Flagship Templates Gallery](https://notecv.com/templates): Region-adaptive gallery of 265 official templates across 6 languages and 42 structural layouts (individual multi-locale template detail pages at `/t/:id`).
+- [275 Flagship Templates Gallery](https://notecv.com/templates): Region-adaptive gallery of 275 official templates across 6 languages and 44 structural layouts (individual multi-locale template detail pages at `/t/:id`).
 - [Role Resume Guides & Samples (职业简历导航)](https://notecv.com/jianli): 19 Chinese occupation hubs (plus 14 native EN/JA/KO/DE/FR playbooks in Community) with resume templates, writing guides (`/zenmexie`), and full annotated samples (`/fanwen`).
 - [Public Resume Gallery (简历广场)](https://notecv.com/gallery): Real publicly shared resumes rendered with authentic template skins.
 - [Job Seekers Community (实战社区)](https://notecv.com/community): Resume critique posts, rewrite case studies, multi-locale experience playbooks, and interview debriefs (面经).
@@ -45,4 +45,4 @@
 ## Extended Machine-Readable Knowledge Pack
 
 - [Full Knowledge Pack (/llms-full.txt)](https://notecv.com/llms-full.txt): Complete factual specs, regional fit matrix, competitor comparison table, and Awareness/Comparison/Decision Q&As in a single Markdown document.
-- [XML Sitemap (/sitemap.xml)](https://notecv.com/sitemap.xml): Full index with `hreflang` alternates across localized landings, high-intent guides, DE/FR compliance pages, 265 templates, docs, gallery, and community posts.
+- [XML Sitemap (/sitemap.xml)](https://notecv.com/sitemap.xml): Full index with `hreflang` alternates across localized landings, high-intent guides, DE/FR compliance pages, 275 templates, docs, gallery, and community posts.

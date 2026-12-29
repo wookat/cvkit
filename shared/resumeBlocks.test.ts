@@ -19,10 +19,10 @@ const readSeedMd = (id: string): string => {
   return String(raw.content || '')
 }
 
-describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templates)', () => {
-  it('round-trips ALL 265 template seeds byte-identically when untouched and produces ZERO raw fallback sections', () => {
+describe('shared/resumeBlocks bidirectional lossless engine (275 flagship templates)', () => {
+  it('round-trips ALL 275 template seeds byte-identically when untouched and produces ZERO raw fallback sections', () => {
     const ids = Object.keys(catalog)
-    expect(ids).toHaveLength(265)
+    expect(ids).toHaveLength(275)
 
     for (const id of ids) {
       const md = readSeedMd(id)
@@ -266,7 +266,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templa
     expect(docSide.sections.length).toBeGreaterThanOrEqual(1)
     expect(docSide.sections.every(s => s.kind !== 'raw')).toBe(true)
     expect(docSide.header.structuralMeta?.outerColArgs).toBeUndefined()
-    expect(asSidebar).toContain('极光汇付科技')
+    expect(asSidebar).toContain('汇川智付科技')
     expect(asSidebar).toContain('南京理工大学')
     expect(asSidebar).not.toContain('****')
 
@@ -277,7 +277,7 @@ describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templa
     expect(docRows.header.sidebarSections).toBeUndefined()
     expect(docRows.sections.length).toBeGreaterThanOrEqual(4)
     expect(docRows.sections.every(s => s.kind !== 'raw')).toBe(true)
-    expect(asRows).toContain('极光汇付科技')
+    expect(asRows).toContain('汇川智付科技')
     expect(asRows).toContain('南京理工大学')
 
     // 3. sidebar-rows -> standard (date-left-flow)
@@ -286,14 +286,14 @@ describe('shared/resumeBlocks bidirectional lossless engine (265 flagship templa
     expect(docStd.pageEnvelope).toBe('standard')
     expect(docStd.sections.length).toBeGreaterThanOrEqual(4)
     expect(docStd.sections.every(s => s.kind !== 'raw')).toBe(true)
-    expect(asStd).toContain('极光汇付科技')
+    expect(asStd).toContain('汇川智付科技')
 
     // 4. standard -> main-wrap (qiufeng-banner-split): experience sits in Module 1
     const backQiufeng = adaptMarkdownToArchetype(asStd, 'qiufeng-banner-split')
     const docQ = parseMarkdownToBlocks(backQiufeng)
     expect(docQ.pageEnvelope).toBe('main-wrap')
     expect(docQ.sections[0].title).toMatch(/工作|经历/)
-    expect(backQiufeng).toContain('极光汇付科技')
+    expect(backQiufeng).toContain('汇川智付科技')
     expect(backQiufeng).toContain('南京理工大学')
   })
 

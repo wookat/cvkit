@@ -1,4 +1,4 @@
-// cvkit 42 套声明式原创旗舰皮肤家族引擎（零 !important、零 mm、全 CSS 变量主题响应、对标 FlowCV/Resume.io/Enhancv/木及/Lebenslauf 招牌结构版式、A4 & US Letter 双纸幅、100% ATS 线性流、分页防孤立标题）
+// cvkit 44 套声明式原创旗舰皮肤家族引擎（零 !important、零 mm、全 CSS 变量主题响应、对标 FlowCV/Resume.io/Enhancv/Read.cv/木及/Lebenslauf 招牌结构版式、A4 & US Letter 双纸幅、100% ATS 线性流、分页防孤立标题）
 
 export const ARCHETYPE_STYLE_MAP = {
   // minimal（极简经典）
@@ -39,6 +39,7 @@ export const ARCHETYPE_STYLE_MAP = {
   'warm-gallery': 'editorial',
   'editorial-magazine': 'editorial',
   'halftone-sand-split': 'editorial',
+  'readcv-editorial': 'editorial',
   // structured（分栏 / 时间轴 / 规整表单）
   'timeline-track': 'structured',
   'sidebar-accent': 'structured',
@@ -50,6 +51,7 @@ export const ARCHETYPE_STYLE_MAP = {
   'timeline-rail': 'structured',
   'jp-rirekisho-grid': 'structured',
   'industrial-nameplate': 'structured',
+  'cn-official-table': 'structured',
 }
 
 export const ARCHETYPE_IDS = Object.keys(ARCHETYPE_STYLE_MAP)
@@ -58,6 +60,52 @@ const DENSITY_TOKENS = {
   compact: { padY: 28, padX: 36, fs: 12.6, lh: 1.44, h2Mt: 11, h2Mb: 5, liMt: 2.5 },
   standard: { padY: 36, padX: 44, fs: 13.3, lh: 1.5, h2Mt: 14, h2Mb: 6, liMt: 3.5 },
   airy: { padY: 42, padX: 48, fs: 13.8, lh: 1.56, h2Mt: 16, h2Mb: 7, liMt: 4 },
+}
+
+const WESTERN_DENSITY_TOKENS = {
+  compact: { padY: 26, padX: 34, fs: 12.2, lh: 1.38, h2Mt: 10, h2Mb: 4, liMt: 2 },
+  standard: { padY: 30, padX: 38, fs: 12.6, lh: 1.42, h2Mt: 12, h2Mb: 5, liMt: 2.5 },
+  airy: { padY: 36, padX: 42, fs: 13.1, lh: 1.48, h2Mt: 14, h2Mb: 6, liMt: 3 },
+}
+
+const MONO_FONT_STACK = "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace"
+
+function understatedCodeRule(t, ink) {
+  return `.markdown-transform-html code.single-code {
+  background: rgba(15, 23, 42, 0.045);
+  color: ${ink};
+  border: none;
+  border-bottom: none;
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: ${Number((t.fs - 0.8).toFixed(1))}px;
+}`
+}
+
+function academicPublicationRules(t) {
+  return `.markdown-transform-html .academic-pub-list,
+.markdown-transform-html .resume-module[data-module-title*="Publication" i] > ul,
+.markdown-transform-html .resume-module[data-module-title*="Journal" i] > ul,
+.markdown-transform-html .resume-module[data-module-title*="Conference" i] > ul,
+.markdown-transform-html .resume-module[data-module-title*="Paper" i] > ul,
+.markdown-transform-html .resume-module[data-module-title*="发表"] > ul,
+.markdown-transform-html .resume-module[data-module-title*="论文"] > ul,
+.markdown-transform-html .resume-module[data-module-title*="论著"] > ul {
+  list-style-type: none;
+  padding-left: 0;
+}
+.markdown-transform-html .academic-pub-list li,
+.markdown-transform-html .resume-module[data-module-title*="Publication" i] > ul > li,
+.markdown-transform-html .resume-module[data-module-title*="Journal" i] > ul > li,
+.markdown-transform-html .resume-module[data-module-title*="Conference" i] > ul > li,
+.markdown-transform-html .resume-module[data-module-title*="Paper" i] > ul > li,
+.markdown-transform-html .resume-module[data-module-title*="发表"] > ul > li,
+.markdown-transform-html .resume-module[data-module-title*="论文"] > ul > li,
+.markdown-transform-html .resume-module[data-module-title*="论著"] > ul > li {
+  padding-left: 1.4em;
+  text-indent: -1.4em;
+  margin-top: ${Number((t.liMt + 1).toFixed(1))}px;
+}`
 }
 
 const DEFAULT_LANG_FONT = {
@@ -78,6 +126,7 @@ function baseRules(t, accent, ink, muted, bodyFont, headingFont) {
   font-family: ${bodyFont};
   font-size: ${t.fs}px;
   line-height: ${t.lh};
+  font-variant-numeric: tabular-nums;
 }
 .markdown-transform-html h1,
 .markdown-transform-html h2,
@@ -88,13 +137,33 @@ function baseRules(t, accent, ink, muted, bodyFont, headingFont) {
 }
 .markdown-transform-html .flex-layout {
   padding-top: 4px;
+  gap: 10px;
   align-items: baseline;
   break-after: avoid;
   page-break-after: avoid;
 }
+.markdown-transform-html .flex-layout > .flex-layout-item {
+  margin-right: 0;
+}
+.markdown-transform-html .flex-layout > .flex-layout-item:not(:last-child):not(:has(h1, h2, h3, ul, ol, table, .flex-layout, .head-layout, .main-layout, img)) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.markdown-transform-html .flex-layout > .flex-layout-item:last-child:not(:has(h1, h2, h3, ul, ol, table, .flex-layout, .head-layout, .main-layout, img)) {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .markdown-transform-html .head-layout .flex-layout {
   align-items: center;
   padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout:has(img) {
+  flex-wrap: nowrap;
+}
+.markdown-transform-html .head-layout .flex-layout > .flex-layout-item:last-child,
+.markdown-transform-html .main-layout > .flex-layout > .flex-layout-item:last-child {
+  white-space: normal;
+  flex-shrink: 1;
 }
 .markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
 .markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
@@ -172,7 +241,8 @@ const ARCHETYPE_LAYERS = {
   padding-bottom: 3px;
   margin-top: ${t.h2Mt}px;
   margin-bottom: ${t.h2Mb}px;
-}`,
+}
+${understatedCodeRule(t, ink)}`,
 
   'swiss-minimal': ({ t, accent, ink }) => `
 .markdown-transform-html {
@@ -435,7 +505,9 @@ const ARCHETYPE_LAYERS = {
   padding-bottom: 2px;
   margin-top: ${t.h2Mt}px;
   margin-bottom: ${t.h2Mb}px;
-}`,
+}
+${understatedCodeRule(t, ink)}
+${academicPublicationRules(t)}`,
 
   'scholar-clean': ({ t, accent, ink }) => `
 .markdown-transform-html {
@@ -464,7 +536,8 @@ const ARCHETYPE_LAYERS = {
   padding-right: 14px;
   margin-top: ${t.h2Mt}px;
   margin-bottom: ${t.h2Mb}px;
-}`,
+}
+${academicPublicationRules(t)}`,
 
   'medical-clinical': ({ t, accent, ink }) => `
 .markdown-transform-html {
@@ -518,7 +591,7 @@ const ARCHETYPE_LAYERS = {
   margin-bottom: ${t.h2Mb}px;
 }
 .markdown-transform-html code.single-code {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-family: ${MONO_FONT_STACK};
   font-size: ${Number((t.fs - 1.5).toFixed(1))}px;
   border: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 20%, transparent);
 }`,
@@ -554,9 +627,13 @@ const ARCHETYPE_LAYERS = {
 }
 .markdown-transform-html h2::before {
   content: "0" counter(cvsec) " / ";
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: ${MONO_FONT_STACK};
   font-size: 11.5px;
   opacity: 0.72;
+}
+.markdown-transform-html code.single-code {
+  font-family: ${MONO_FONT_STACK};
+  font-size: ${Number((t.fs - 1.5).toFixed(1))}px;
 }`,
 
   'obsidian-geek': ({ t, accent, ink }) => `
@@ -599,14 +676,17 @@ const ARCHETYPE_LAYERS = {
 }
 .markdown-transform-html h2::before {
   content: "> ";
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: ${MONO_FONT_STACK};
   color: var(--markdown-primary-bg-color, ${accent});
 }
 .markdown-transform-html code.single-code {
-  font-family: ui-monospace, Consolas, monospace;
-  background: #111827;
-  color: #f8fafc;
-  font-size: ${Number((t.fs - 1.6).toFixed(1))}px;
+  font-family: ${MONO_FONT_STACK};
+  background: #F1F5F9;
+  color: #0F172A;
+  border: 1px solid #CBD5E1;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: ${Number((t.fs - 1.5).toFixed(1))}px;
 }`,
 
   'editorial-serif': ({ t, accent, ink }) => `
@@ -632,7 +712,8 @@ const ARCHETYPE_LAYERS = {
   padding-bottom: 4px;
   margin-top: ${t.h2Mt}px;
   margin-bottom: ${t.h2Mb}px;
-}`,
+}
+${understatedCodeRule(t, ink)}`,
 
   'creative-accent': ({ t, accent, ink }) => `
 .markdown-transform-html h1 {
@@ -1844,15 +1925,7 @@ const ARCHETYPE_LAYERS = {
   margin-top: 0;
   margin-bottom: 7px;
 }
-.markdown-transform-html code.single-code {
-  background: transparent;
-  color: ${ink};
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 48%, #cbd5e1);
-  border-radius: 0;
-  padding: 0 2px 1px;
-  margin-right: 4px;
-  font-weight: 500;
-}
+${understatedCodeRule(t, ink)}
 .markdown-transform-html .main-layout > .resume-module:nth-child(n+2) p,
 .markdown-transform-html .main-layout > .resume-module:nth-child(n+2) li {
   font-size: ${Number((t.fs - 0.8).toFixed(1))}px;
@@ -1861,22 +1934,15 @@ const ARCHETYPE_LAYERS = {
 
   'halftone-sand-split': ({ t, accent, ink, muted }) => `
 .markdown-transform-html {
-  padding: 32px 38px;
+  padding: ${t.padY}px ${t.padX}px;
   color: #2d3136;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 9%, #f3ece1) 0,
-    color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 9%, #f3ece1) 392px,
-    color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 22%, #dfd6c7) 392px,
-    color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 22%, #dfd6c7) 393px,
-    #ffffff 393px,
-    #ffffff 100%
-  );
+  background: #ffffff;
 }
 .markdown-transform-html .head-layout {
-  padding-bottom: 14px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 22%, #d6cec0);
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 9%, #f3ece1);
+  margin: -${t.padY}px -${t.padX}px 0 -${t.padX}px;
+  padding: ${t.padY}px ${t.padX}px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 22%, #dfd6c7);
 }
 .markdown-transform-html .head-layout img[data-cv-avatar="1"],
 .markdown-transform-html .head-layout img[alt*="个人头像"],
@@ -1897,19 +1963,25 @@ const ARCHETYPE_LAYERS = {
 .markdown-transform-html .head-layout p {
   color: ${muted};
 }
-.markdown-transform-html .main-layout > .resume-module:nth-child(1):not(:has(.flex-layout, ul, ol, table)) > h2 {
+.markdown-transform-html .main-layout > .resume-module:first-of-type {
+  background: color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 7%, #f6f0e6);
+  margin: 0 -${t.padX}px 14px -${t.padX}px;
+  padding: 12px ${t.padX}px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 24%, #dfd6c7);
+}
+.markdown-transform-html .main-layout > .resume-module:first-of-type:not(:has(.flex-layout, ul, ol, table)) > h2 {
   display: none;
 }
-.markdown-transform-html .main-layout > .resume-module:nth-child(1) p {
-  font-size: ${Number((t.fs + 0.7).toFixed(1))}px;
-  line-height: 1.56;
+.markdown-transform-html .main-layout > .resume-module:first-of-type p {
+  font-size: ${Number((t.fs + 0.6).toFixed(1))}px;
+  line-height: 1.54;
   color: ${ink};
   font-weight: 500;
-  margin-bottom: 10px;
+  margin-bottom: 4px;
 }
 .markdown-transform-html .main-layout > .resume-module:nth-child(2) {
-  padding-bottom: 16px;
-  margin-bottom: 14px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
 }
 .markdown-transform-html h2 {
   font-size: 12.6px;
@@ -1926,14 +1998,7 @@ const ARCHETYPE_LAYERS = {
 .markdown-transform-html .main-layout > .resume-module:nth-child(2) h2 {
   margin-top: 4px;
 }
-.markdown-transform-html code.single-code {
-  background: transparent;
-  color: ${ink};
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 42%, #cbd5e1);
-  border-radius: 0;
-  padding: 0 2px 1px;
-  margin-right: 4px;
-}`,
+${understatedCodeRule(t, ink)}`,
 
   'authority-framed': ({ t, accent, ink, muted }) => `
 .markdown-transform-html {
@@ -2004,14 +2069,7 @@ const ARCHETYPE_LAYERS = {
 .markdown-transform-html .main-layout > .flex-layout > .flex-layout-item:last-child > .flex-layout:first-child {
   padding-top: 0;
 }
-.markdown-transform-html code.single-code {
-  background: transparent;
-  color: ${ink};
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 42%, #a1a1aa);
-  border-radius: 0;
-  padding: 0 2px 1px;
-  margin-right: 4px;
-}`,
+${understatedCodeRule(t, ink)}`,
 
   'industrial-nameplate': ({ t, accent, ink, muted }) => `
 .markdown-transform-html {
@@ -2353,14 +2411,7 @@ const ARCHETYPE_LAYERS = {
 .markdown-transform-html .resume-module > .flex-layout ~ ul {
   margin-left: 154px;
 }
-.markdown-transform-html code.single-code {
-  background: transparent;
-  color: ${ink};
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 42%, #cbd5e1);
-  border-radius: 0;
-  padding: 0 2px 1px;
-  margin-right: 4px;
-}`,
+${understatedCodeRule(t, ink)}`,
 
   'corporate-double-rule': ({ t, accent, ink, muted }) => `
 .markdown-transform-html {
@@ -2396,13 +2447,185 @@ const ARCHETYPE_LAYERS = {
   margin-top: ${Math.max(13, t.h2Mt)}px;
   margin-bottom: 8px;
 }
-.markdown-transform-html code.single-code {
-  background: transparent;
+${understatedCodeRule(t, ink)}`,
+
+  // =========================================================================
+  // 2 NEW GLOBAL EDITORIAL & OFFICIAL FORM ARCHETYPES
+  // =========================================================================
+
+  'readcv-editorial': ({ t, accent, ink, muted }) => `
+.markdown-transform-html {
+  padding: ${Math.max(30, t.padY + 2)}px ${Math.max(40, t.padX + 4)}px;
   color: ${ink};
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 42%, #cbd5e1);
+  background: #ffffff;
+}
+.markdown-transform-html .head-layout {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.markdown-transform-html h1 {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: ${ink};
+  margin-bottom: 5px;
+}
+.markdown-transform-html .head-layout p {
+  color: ${muted};
+  font-size: ${Number((t.fs - 0.8).toFixed(1))}px;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.markdown-transform-html .head-layout a {
+  color: ${muted};
+  border-bottom: 1px solid #d4d4d8;
+}
+.markdown-transform-html h2 {
+  font-size: 11.4px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${muted};
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
+  margin-top: ${Math.max(12, t.h2Mt)}px;
+  margin-bottom: ${Math.max(6, t.h2Mb)}px;
+}
+.markdown-transform-html .resume-module:first-of-type > h2 {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 2px;
+}
+.markdown-transform-html .resume-module > .flex-layout {
+  padding-top: 6px;
+}
+.markdown-transform-html .resume-module > .flex-layout > .flex-layout-item:last-child p {
+  color: ${muted};
+  font-size: ${Number((t.fs - 0.9).toFixed(1))}px;
+  font-weight: 500;
+}
+.markdown-transform-html h3 {
+  font-size: ${Number((t.fs + 0.5).toFixed(1))}px;
+  font-weight: 600;
+  color: ${ink};
+  margin-top: 8px;
+  margin-bottom: 2px;
+}
+.markdown-transform-html ul {
+  padding-left: 15px;
+}
+.markdown-transform-html li::marker {
+  color: color-mix(in srgb, var(--markdown-primary-bg-color, ${accent}) 60%, #9ca3af);
+}
+${understatedCodeRule(t, ink)}`,
+
+  'cn-official-table': ({ t, accent, ink, muted }) => `
+.markdown-transform-html {
+  padding: ${Math.max(24, t.padY - 4)}px ${Math.max(30, t.padX - 4)}px;
+  color: ${ink};
+  background: #ffffff;
+}
+.markdown-transform-html .head-layout {
+  border: 1px solid #334155;
+  border-top: 3px solid var(--markdown-primary-bg-color, ${accent});
+  background: #F8FAFC;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+}
+.markdown-transform-html .head-layout .flex-layout {
+  align-items: center;
+  gap: 16px;
+}
+.markdown-transform-html .head-layout img[data-cv-avatar="1"],
+.markdown-transform-html .head-layout img[alt*="个人头像"],
+.markdown-transform-html .head-layout img[alt*="证件照"],
+.markdown-transform-html .head-layout img[alt*="avatar"] {
+  width: 88px;
+  height: 116px;
   border-radius: 0;
-  padding: 0 2px 1px;
-  margin-right: 5px;
+  border: 1px solid #334155;
+  margin: 0 0 0 auto;
+  background: #ffffff;
+}
+.markdown-transform-html h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: ${ink};
+  margin-bottom: 5px;
+}
+.markdown-transform-html .head-layout p {
+  color: ${muted};
+  font-size: ${Number((t.fs - 0.8).toFixed(1))}px;
+  line-height: 1.5;
+}
+.markdown-transform-html h2 {
+  font-size: 13.2px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: ${ink};
+  background: #F8FAFC;
+  border: 1px solid #334155;
+  border-left: 4px solid var(--markdown-primary-bg-color, ${accent});
+  padding: 4px 10px;
+  margin-top: ${Math.max(10, t.h2Mt - 2)}px;
+  margin-bottom: 0;
+}
+.markdown-transform-html .resume-module > ul,
+.markdown-transform-html .resume-module > p,
+.markdown-transform-html .resume-module > .flex-layout {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.markdown-transform-html .resume-module > ul {
+  padding-left: 24px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  border-left: 1px solid #334155;
+  border-right: 1px solid #334155;
+  border-bottom: 1px solid #334155;
+  margin-top: 0;
+}
+.markdown-transform-html table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #334155;
+  margin-top: 0;
+  margin-bottom: 2px;
+}
+.markdown-transform-html table thead {
+  background: #F8FAFC;
+  color: ${ink};
+  border-radius: 0;
+}
+.markdown-transform-html table thead th {
+  border: 1px solid #334155;
+  background: #F8FAFC;
+  font-weight: 700;
+  font-size: ${Number((t.fs - 0.7).toFixed(1))}px;
+  padding: 5px 8px;
+  color: ${ink};
+  text-align: center;
+}
+.markdown-transform-html table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.markdown-transform-html table tbody td {
+  border: 1px solid #334155;
+  font-size: ${Number((t.fs - 0.6).toFixed(1))}px;
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown-transform-html table tbody td:first-child {
+  background: #F8FAFC;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  text-align: center;
 }`,
 }
 
@@ -2420,7 +2643,9 @@ export function renderSkinCss(spec) {
   if (!layerFn) {
     throw new Error(`Unknown skin archetype: ${archetype}`)
   }
-  const t = DENSITY_TOKENS[density] ?? DENSITY_TOKENS.standard
+  const isWestern = lang === 'en' || lang === 'de' || lang === 'fr'
+  const densityMap = isWestern ? WESTERN_DENSITY_TOKENS : DENSITY_TOKENS
+  const t = densityMap[density] ?? densityMap.standard
   const fallbackFont = DEFAULT_LANG_FONT[lang] ?? DEFAULT_LANG_FONT.zh
   const bodyFont = spec.bodyFont || fallbackFont
   const headingFont = spec.headingFont || bodyFont

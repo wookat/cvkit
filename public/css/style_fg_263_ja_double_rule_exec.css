@@ -7,6 +7,7 @@
   font-family: 'Noto Sans JP', 'Noto Sans SC', sans-serif;
   font-size: 13.3px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 .markdown-transform-html h1,
 .markdown-transform-html h2,
@@ -17,13 +18,33 @@
 }
 .markdown-transform-html .flex-layout {
   padding-top: 4px;
+  gap: 10px;
   align-items: baseline;
   break-after: avoid;
   page-break-after: avoid;
 }
+.markdown-transform-html .flex-layout > .flex-layout-item {
+  margin-right: 0;
+}
+.markdown-transform-html .flex-layout > .flex-layout-item:not(:last-child):not(:has(h1, h2, h3, ul, ol, table, .flex-layout, .head-layout, .main-layout, img)) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.markdown-transform-html .flex-layout > .flex-layout-item:last-child:not(:has(h1, h2, h3, ul, ol, table, .flex-layout, .head-layout, .main-layout, img)) {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .markdown-transform-html .head-layout .flex-layout {
   align-items: center;
   padding-top: 0;
+}
+.markdown-transform-html .head-layout .flex-layout:has(img) {
+  flex-wrap: nowrap;
+}
+.markdown-transform-html .head-layout .flex-layout > .flex-layout-item:last-child,
+.markdown-transform-html .main-layout > .flex-layout > .flex-layout-item:last-child {
+  white-space: normal;
+  flex-shrink: 1;
 }
 .markdown-transform-html .head-layout .flex-layout img[data-cv-avatar="1"],
 .markdown-transform-html .head-layout .flex-layout img[alt*="个人头像"] {
@@ -107,10 +128,11 @@
   margin-bottom: 8px;
 }
 .markdown-transform-html code.single-code {
-  background: transparent;
+  background: rgba(15, 23, 42, 0.045);
   color: #18181B;
-  border-bottom: 1.5px solid color-mix(in srgb, var(--markdown-primary-bg-color, #18181B) 42%, #cbd5e1);
-  border-radius: 0;
-  padding: 0 2px 1px;
-  margin-right: 5px;
+  border: none;
+  border-bottom: none;
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 12.5px;
 }

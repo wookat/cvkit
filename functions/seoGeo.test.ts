@@ -55,7 +55,7 @@ function mockDb(posts: Array<{ _id: string; title: string; category?: string; au
 }
 
 describe('P0 Edge HTML Snapshots for Interactive SPA Routes', () => {
-  it('injects 265-template catalog & self canonical on /templates', async () => {
+  it('injects 275-template catalog & self canonical on /templates', async () => {
     const res = await getTemplates({
       request: new Request(`${ORIGIN}/templates`),
       env: { ASSETS: mockAssets() },
@@ -63,13 +63,15 @@ describe('P0 Edge HTML Snapshots for Interactive SPA Routes', () => {
     expect(res.status).toBe(200)
     const html = await res.text()
     expect(html).toContain('<link rel="canonical" href="https://notecv.com/templates" />')
-    expect(html).toContain('265 Free ATS-Friendly Resume Templates')
+    expect(html).toContain(`${SITE_METRICS.templateCount} Free ATS-Friendly Resume Templates`)
     expect(html).toContain('/t/fg_01_ivy_classic')
     expect(html).toContain('/t/fg_181_ja_shokumu_swe')
     expect(html).toContain('/t/fg_201_cn_sidebar_dark_tech')
     expect(html).toContain('/t/fg_237_fr_cv_moderne_tech')
     expect(html).toContain('/t/fg_241_cn_qiufeng_dark_swe')
     expect(html).toContain('/t/fg_258_de_diagonal_lebenslauf')
+    expect(html).toContain('/t/fg_266_en_jakes_latex_swe')
+    expect(html).toContain('/t/fg_275_cn_official_table')
     expect(html).toContain('CollectionPage')
     expect(html).toContain('ItemList')
   })

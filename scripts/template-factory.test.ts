@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { ARCHETYPE_IDS, ARCHETYPE_STYLE_MAP, renderSkinCss } from './skin-engine.mjs'
 import {
   checkContentPurity,
   computeNgramSimilarity,
   countPdfPages,
   evaluateLayoutMetrics,
+  runContentGateV2,
   withChromeCdp,
 } from './template-factory.mjs'
 
@@ -78,6 +80,101 @@ describe('Chrome CDP template factory gates (layout, PDF count, language purity,
 
     const bilingualZh = `# 林知夏\n## Education / 教育背景\n## Work Experience / 工作经历\n## Professional Summary / 个人简介\n- Led platform migration and reduced latency by 45% across production clusters in Singapore and Beijing offices.`
     expect(checkContentPurity(bilingualZh, 'zh').ok).toBe(false)
+  })
+
+  it('whitelists authentic English publication citations in zh academic/medical resumes while still rejecting non-citation English prose', () => {
+    const zhAcademic = `# 陆明远\n北京大学计算机学院分布式系统方向博士研究生，主要研究高可用共识算法与形式化验证，在国内外顶会顶刊发表多篇论文并担任审稿人。\n## 教育背景\n- 北京大学 · 计算机系统结构博士（2021.09 – 2026.06），导师：陈教授，GPA 3.92/4.0，获国家奖学金与校级三好学生标兵。\n## 发表论文\n- [J1] M. Lu, H. Chen, and L. Wang. "Compositional Linearizability Verification for Geo-Distributed Replicated Storage Systems under Partial Synchrony." ACM Transactions on Computer Systems (TOCS), 2025. DOI: 10.1145/3690001.\n- [C1] M. Lu and H. Chen. "IronConsensus: Machine-Checked Liveness Proofs for Dynamic Membership Reconfiguration in Multi-Paxos Clusters." ACM SOSP, 2024.\n- [C2] Y. Zhao, M. Lu, and H. Chen. "Deterministic Replay and Fault Injection for Cloud-Native Consensus Protocols at Scale." NeurIPS Workshop on ML for Systems, arXiv:2408.11223, 2024.\n- [J2] M. Lu, K. Lin, and H. Chen. "Automated Invariant Synthesis for Byzantine Fault Tolerant State Machine Replication." IEEE Transactions on Dependable and Secure Computing, 2023.\n## 科研项目\n- 主导分布式日志引擎形式化验证框架研发，完成核心共识协议安全与活性定理机检证明，开源获 900+ 星标并落地云数据库集群。`
+    expect(checkContentPurity(zhAcademic, 'zh', { scenarioGroup: 'phd-academic' }).ok).toBe(true)
+    expect(checkContentPurity(zhAcademic, 'zh').ok).toBe(true)
+
+    const zhDisguisedEn = `# 林知夏\n具备六年后端研发与架构设计经验，熟悉分布式存储、微服务治理与多活容灾体系建设，曾主导多个核心交易链路重构与稳定性治理项目，带领团队完成关键版本迭代与性能压测验收。\n## 工作经历\n- Architected and delivered distributed payment settlement services across global cloud regions with strict latency budgets.\n- Designed multi-tenant authorization control planes and automated rollout pipelines for enterprise SaaS customers.\n- Spearheaded quarterly reliability drills and observability migrations across forty production microservices worldwide.`
+    const disguisedRes = checkContentPurity(zhDisguisedEn, 'zh')
+    expect(disguisedRes.ok).toBe(false)
+    expect(disguisedRes.reasons.join(' ')).toMatch(/long English prose/i)
+  })
+
+  it('runContentGateV2 enforces non-CJK font ban, dot/star skill bar ban, and regional photo compliance', () => {
+    const manifest = [
+      { id: 'fg_ok_en', lang: 'en', region: 'us', archetype: 'readcv-editorial', font: 'Inter', hasPhoto: false, atsTier: 'strict' },
+      { id: 'fg_bad_font_de', lang: 'de', region: 'de', archetype: 'de-lebenslauf-grid', font: 'Noto Serif SC', hasPhoto: true },
+      { id: 'fg_bad_dots_zh', lang: 'zh', region: 'cn', archetype: 'cn-official-table', font: 'Noto Sans SC', hasPhoto: true },
+      { id: 'fg_bad_photo_us', lang: 'en', region: 'us', archetype: 'ivy-classic', font: 'Georgia', hasPhoto: true },
+      { id: 'fg_bad_photo_uk_ux', lang: 'en', region: 'eu', archetype: 'swiss-minimal', font: 'Inter', hasPhoto: true },
+      { id: 'fg_bad_photo_uk', lang: 'en', region: 'eu', archetype: 'swiss-minimal', font: 'Inter', hasPhoto: true },
+      { id: 'fg_bad_photo_jp', lang: 'ja', region: 'jp', archetype: 'jp-shokumu', font: 'Noto Sans JP', hasPhoto: true },
+    ]
+    const seedsMap = new Map([
+      ['fg_ok_en', '# Alex Morgan\n## Experience\n- Built resilient services.'],
+      ['fg_bad_font_de', '# Anna Weber\n## Berufserfahrung\n- Cloud Architektur.'],
+      ['fg_bad_dots_zh', '# 王明\n## 专业技能\n- TypeScript ●●●●○\n- Go ★★★★☆'],
+      ['fg_bad_photo_us', '# Sam Lee\n## Experience\n- Delivered core product.'],
+      ['fg_bad_photo_uk_ux', '# Emma Clark\n## Experience\n- Delivered core product.'],
+      ['fg_bad_photo_uk', '# Oliver Grant\n## Experience\n- Delivered core product.'],
+      ['fg_bad_photo_jp', '# 佐藤健太\n## 職務経歴\n- Goによる開発。'],
+    ])
+    const res = runContentGateV2(manifest, seedsMap)
+    expect(res.ok).toBe(false)
+    expect(res.total).toBe(7)
+    expect(res.passed).toBe(1)
+    const byId = Object.fromEntries(res.failures.map(f => [f.id, f.reasons.join(' | ')]))
+    expect(byId.fg_ok_en).toBeUndefined()
+    expect(byId.fg_bad_font_de).toMatch(/Noto Serif SC/i)
+    expect(byId.fg_bad_dots_zh).toMatch(/dot\/star skill bar/i)
+    expect(byId.fg_bad_photo_us).toMatch(/regional photo violation/i)
+    expect(byId.fg_bad_photo_uk_ux).toMatch(/regional photo violation/i)
+    expect(byId.fg_bad_photo_uk).toMatch(/regional photo violation/i)
+    expect(byId.fg_bad_photo_jp).toMatch(/regional photo violation/i)
+  })
+
+  it('skin-engine renders all archetypes with zero !important, zero mm, Western vs CJK density tokens, tabular-nums, and fixed halftone-sand-split', () => {
+    expect(ARCHETYPE_STYLE_MAP['readcv-editorial']).toBe('editorial')
+    expect(ARCHETYPE_STYLE_MAP['cn-official-table']).toBe('structured')
+    expect(ARCHETYPE_IDS).toContain('readcv-editorial')
+    expect(ARCHETYPE_IDS).toContain('cn-official-table')
+
+    for (const arch of ARCHETYPE_IDS) {
+      const css = renderSkinCss({ id: `test_${arch}`, archetype: arch, lang: 'en', density: 'standard' })
+      expect(css, `${arch} must not use !important`).not.toMatch(/!important/i)
+      expect(css, `${arch} must not use mm units`).not.toMatch(/\d+(?:\.\d+)?mm\b/i)
+      expect(css).toContain('font-variant-numeric: tabular-nums;')
+      expect(css).toContain('gap: 10px;')
+      expect(css).toContain('white-space: nowrap;')
+    }
+
+    // Western density tightened vs CJK density preserved
+    const enStd = renderSkinCss({ id: 'en_std', archetype: 'readcv-editorial', lang: 'en', density: 'standard' })
+    const enCmp = renderSkinCss({ id: 'en_cmp', archetype: 'readcv-editorial', lang: 'en', density: 'compact' })
+    const zhStd = renderSkinCss({ id: 'zh_std', archetype: 'cn-official-table', lang: 'zh', density: 'standard' })
+    expect(enStd).toContain('font-size: 12.6px;')
+    expect(enStd).toContain('line-height: 1.42;')
+    expect(enStd).toContain('padding: 30px 38px;')
+    expect(enCmp).toContain('font-size: 12.2px;')
+    expect(enCmp).toContain('line-height: 1.38;')
+    expect(enCmp).toContain('padding: 26px 34px;')
+    expect(zhStd).toContain('font-size: 13.3px;')
+    expect(zhStd).toContain('line-height: 1.5;')
+    expect(zhStd).toContain('padding: 36px 44px;')
+
+    // halftone-sand-split uses block-scoped sand bands instead of fragile 392px gradient
+    const sandCss = renderSkinCss({ id: 'sand', archetype: 'halftone-sand-split', lang: 'en' })
+    expect(sandCss).not.toContain('392px')
+    expect(sandCss).toContain('.resume-module:first-of-type')
+
+    // obsidian-geek uses light-slate monospace pills instead of heavy black #111827 pills
+    const obsCss = renderSkinCss({ id: 'obs', archetype: 'obsidian-geek', lang: 'en' })
+    expect(obsCss).toContain("background: #F1F5F9;")
+    expect(obsCss).toContain("border: 1px solid #CBD5E1;")
+    expect(obsCss).toContain("'JetBrains Mono'")
+
+    // Academic hanging-indent publication style & understated code.single-code (no fake-link border-bottom)
+    const latexCss = renderSkinCss({ id: 'latex', archetype: 'academic-latex', lang: 'en' })
+    expect(latexCss).toContain('text-indent: -1.4em;')
+    expect(latexCss).toContain('background: rgba(15, 23, 42, 0.045);')
+    expect(latexCss).not.toMatch(/code\.single-code[\s\S]{0,160}border-bottom:\s*1\.5px/)
+
+    // cn-official-table crisp #334155 table borders & #F8FAFC label cells
+    expect(zhStd).toContain('1px solid #334155')
+    expect(zhStd).toContain('#F8FAFC')
   })
 
   it('measures 5-gram Jaccard similarity accurately', () => {

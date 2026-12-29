@@ -1,0 +1,29 @@
+{
+  "name": "北美/加拿大 CS 应届与实习生 SWE",
+  "nameEn": "US/CA New Grad & SWE Intern (US Letter)",
+  "slug": "cv-fg_267_en_newgrad_swe_us",
+  "archetype": "silicon-mono",
+  "tier": "flagship",
+  "lang": "en",
+  "region": "us",
+  "scenarioId": "campus-grad",
+  "scenarioGroup": "campus-intern",
+  "industry": "tech-ai",
+  "style": "geek",
+  "hasPhoto": false,
+  "pages": 1,
+  "ats": true,
+  "defaultPaper": "letter",
+  "primaryColor": "#18181B",
+  "primaryBgColor": "#0072E5",
+  "font": "Inter",
+  "lineHeight": 21,
+  "tags": [
+    "New Grad SWE",
+    "US/CA Intern",
+    "US Letter",
+    "Strict ATS"
+  ],
+  "description": "Authentic US/Canada New Grad and SWE Intern US Letter resume tailored for 0–1 YoE CS students with 1 mid-size internship and verifiable projects.",
+  "content": "::: header\n# Priya Subramanian\nNew Grad Software Engineer (Class of 2026) · US & Canada Work Authorized\nWaterloo, ON / San Jose, CA · +1 (519) 555-0267 · priya.subramanian@example.edu · [github.com/psubramanian-cs](https://github.com/psubramanian-cs) · [linkedin.com/in/priyasubramanian-cs](https://linkedin.com/in/priyasubramanian-cs)\n:::\n\n## Education\n{74L 26R} **University of Waterloo** — B.C.S. Honours Co-op (Avg: 89.4% / 3.86 GPA) || Sep 2022 – Apr 2026\n- Dean's Honours List · Coursework: Operating Systems (CS 350), Algorithms (CS 341), Databases (CS 348), Networks (CS 456), Machine Learning (CS 480).\n\n## Experience\n{52L 28C 20R} **MapleGrid Logistics Software** || Software Engineering Intern (Backend) || May 2025 – Aug 2025\n- Built `Python` (`FastAPI`) and `PostgreSQL` webhook ingestion APIs processing 140,000 daily parcel-tracking events across 11 North American freight carriers.\n- Eliminated N+1 ORM queries via indexed batch joins and `Redis` TTL caching, cutting p95 shipment-search latency from 1.8s to 210ms (-88%).\n- Authored 64 `pytest` unit/integration tests with mocked carrier sandboxes, raising tracking-module coverage from 51% to 89% and shipping delivery ETA alerts to 380 SMB shippers.\n\n{52L 28C 20R} **UW Systems & Data Research Group** || Undergraduate Research Assistant || Sep 2024 – Apr 2025\n- Built a `C++`/`Python` SSD storage benchmark harness comparing B-Tree vs. LSM-Tree write amplification across 6 IoT workloads and automated percentile plotting (4 hrs → 15 min).\n\n{52L 28C 20R} **University of Waterloo, Faculty of Math** || Instructional Support Assistant (CS 246) || Jan 2024 – Apr 2024\n- Led C++ OOP office hours for 180 students and authored 5 RAII/Valgrind debugging guides (-30% midterm help requests).\n\n## Projects\n{74L 26R} **PulseBoard — Real-Time Collaborative Sprint Tracker** (`TypeScript`, `Next.js`, `PostgreSQL`, `Redis`) || Jan 2025 – Apr 2025\n- Shipped live cursor presence, optimistic UI, and GitHub issue sync with Redis Pub/Sub fan-out sustaining 400 concurrent clients in `k6` (<55ms p95), deployed with `Docker` and Playwright CI.\n\n{74L 26R} **Open-Source Contribution — FastAPI / Pydantic Ecosystem** (`Python`, `pytest`) || Oct 2024 – Present\n- Authored 3 merged PRs fixing nested validation error formatting and async docs with 14 regression tests across Python 3.11–3.12.\n\n## Technical Skills\n- **Languages:** `Python`, `TypeScript`, `JavaScript`, `C++`, `Go`, `SQL`, `Java`, `Bash`\n- **Web & Data:** `FastAPI`, `React`, `Next.js`, `Node.js`, `PostgreSQL`, `Redis`, `Prisma`, `Tailwind CSS`\n- **Tools & Testing:** `Git`, `Docker`, `Linux`, `AWS (EC2, S3, RDS)`, `GitHub Actions`, `pytest`, `Playwright`, `k6`\n"
+}

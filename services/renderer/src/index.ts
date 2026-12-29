@@ -14,6 +14,14 @@ const PAPER_SPEC = {
   letter: { width: 816, height: 1056, format: 'Letter' as const },
 }
 
+export interface RunningHeaderConfig {
+  enabled?: boolean
+  left?: string
+  right?: string
+  hideFirstPage?: boolean
+  pageNumbers?: 'none' | 'x-of-y' | 'plain'
+}
+
 interface RenderBody {
   html: string
   type?: 'pdf' | 'png'
@@ -22,6 +30,48 @@ interface RenderBody {
   width?: number
   fullPage?: boolean
   allowedOrigin?: string
+  runningHeader?: RunningHeaderConfig
+}
+
+function escapeHeaderHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ')
+    .trim()
+    .slice(0, 120)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+export function buildPuppeteerHeaderFooter(cfg?: RunningHeaderConfig): {
+  displayHeaderFooter: boolean
+  headerTemplate?: string
+  footerTemplate?: string
+} {
+  if (!cfg?.enabled) return { displayHeaderFooter: false }
+  const left = escapeHeaderHtml(cfg.left)
+  const right = escapeHeaderHtml(cfg.right)
+  const pn = cfg.pageNumbers ?? 'none'
+  const headerTemplate =
+    left || right
+      ? `<div style="width:100%;font-size:9px;color:#64748b;font-family:-apple-system,'Inter','Noto Sans SC',sans-serif;padding:0 36px;display:flex;justify-content:space-between;align-items:center;box-sizing:border-box;"><span>${left}</span><span>${right}</span></div>`
+      : '<span></span>'
+  const footerInner =
+    pn === 'x-of-y'
+      ? '<span><span class="pageNumber"></span> / <span class="totalPages"></span></span>'
+      : pn === 'plain'
+        ? '<span class="pageNumber"></span>'
+        : ''
+  const footerTemplate = footerInner
+    ? `<div style="width:100%;font-size:9px;color:#64748b;font-family:-apple-system,'Inter','Noto Sans SC',sans-serif;padding:0 36px;display:flex;justify-content:flex-end;align-items:center;box-sizing:border-box;">${footerInner}</div>`
+    : '<span></span>'
+  return {
+    displayHeaderFooter: true,
+    headerTemplate,
+    footerTemplate,
+  }
 }
 
 function logJson(level: 'info' | 'error', event: string, extra: Record<string, unknown> = {}) {
@@ -171,11 +221,26 @@ export default {
         outBytes = shot instanceof Uint8Array ? shot : new Uint8Array(shot as ArrayBuffer)
         contentType = 'image/png'
       } else {
+        const useRunningHeader =
+          Boolean(body.runningHeader?.enabled) &&
+          (metrics.pageCount >= 2 || body.runningHeader?.hideFirstPage === false)
+        const hf = useRunningHeader
+          ? buildPuppeteerHeaderFooter(body.runningHeader)
+          : { displayHeaderFooter: false }
         const pdf = await page.pdf({
           format: paper.format,
           printBackground: true,
-          margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
+          margin: hf.displayHeaderFooter
+            ? { top: '34px', right: '0px', bottom: '34px', left: '0px' }
+            : { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
           preferCSSPageSize: true,
+          ...(hf.displayHeaderFooter
+            ? {
+                displayHeaderFooter: true,
+                headerTemplate: hf.headerTemplate,
+                footerTemplate: hf.footerTemplate,
+              }
+            : {}),
         })
         outBytes = pdf instanceof Uint8Array ? pdf : new Uint8Array(pdf as ArrayBuffer)
         contentType = 'application/pdf'
